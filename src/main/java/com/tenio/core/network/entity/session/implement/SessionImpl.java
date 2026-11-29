@@ -55,6 +55,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.LongSupplier;
 
 /**
  * The implementation for session.
@@ -771,7 +772,7 @@ public class SessionImpl extends AbstractLogger implements Session {
             this(System::nanoTime);
         }
 
-        FullQueueWarnings(java.util.function.LongSupplier clock) {
+        FullQueueWarnings(LongSupplier clock) {
             inbound = new SlowQueueWarning(1, clock);
             outbound = new SlowQueueWarning(1, clock);
         }
