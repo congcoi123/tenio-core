@@ -29,6 +29,7 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.session.Session;
 
 import java.time.Duration;
+import java.util.function.Supplier;
 
 /**
  * Optional application bean enabling authenticated recovery for TCP and WebSocket sessions. The
@@ -116,7 +117,7 @@ public interface RecoveryPolicy {
      * entire operation, or submit it to the room's ordered executor and await completion. This method
      * must finish synchronously before the server emits PLAYER_CONNECTION_RESUMED.
      */
-    default void recover(Player player, Session session, java.util.function.Supplier<RecoveryManager.Result> capture) {
+    default void recover(Player player, Session session, Supplier<RecoveryManager.Result> capture) {
         resumed(player, session, capture.get());
     }
 

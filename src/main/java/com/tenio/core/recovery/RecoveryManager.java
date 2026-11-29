@@ -36,6 +36,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -53,7 +54,7 @@ public final class RecoveryManager implements AutoCloseable {
     private final Clock clock;
     private final Consumer<Player> expiration;
     private final Map<String, Entry> players = new HashMap<>();
-    private final Map<Player, Entry> identities = new java.util.IdentityHashMap<>();
+    private final Map<Player, Entry> identities = new IdentityHashMap<>();
     private final int maxPlayers;
     private final int maxReplayBytes;
     private final int maxReplayEvents;
