@@ -170,20 +170,6 @@ public interface Response {
     boolean needsEncrypted();
 
     /**
-     * Writes down the content data to sessions for sending to client sides.
-     */
-    void write();
-
-    /**
-     * Writes the final response and closes its TCP/WebSocket recipients after the write completes.
-     * If the final response cannot be admitted or written, those recipients are closed without
-     * waiting for the unsent packet. Unexpected synchronous failures still propagate to the caller.
-     *
-     * @since 0.5.0
-     */
-    void writeThenClose();
-
-    /**
      * Selects queued-message mode, replacement key and lifetime before write(). Queue admission is
      * determined separately by the outbound queue policy. Never use replaceable/best-effort for
      * results or transactions that must be retained. This method stores options without starting
@@ -198,4 +184,18 @@ public interface Response {
      * @return queued-message behavior, or null for basic FIFO without expiry or replacement
      */
     DeliveryOptions getDeliveryOptions();
+
+    /**
+     * Writes down the content data to sessions for sending to client sides.
+     */
+    void write();
+
+    /**
+     * Writes the final response and closes its TCP/WebSocket recipients after the write completes.
+     * If the final response cannot be admitted or written, those recipients are closed without
+     * waiting for the unsent packet. Unexpected synchronous failures still propagate to the caller.
+     *
+     * @since 0.5.0
+     */
+    void writeThenClose();
 }
