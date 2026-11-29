@@ -30,6 +30,7 @@
   <a href="#installation">Installation</a> ·
   <a href="https://github.com/congcoi123/tenio">TenIO</a> ·
   <a href="https://github.com/congcoi123/tenio-core#readme">Core guide</a> ·
+  <a href="#java-client-sdk">Java Client SDK</a> ·
   <a href="https://github.com/congcoi123/tenio-examples#readme">Examples</a> ·
   <a href="https://javadoc.io/doc/io.github.congcoi123/tenio-core">API reference</a>
 </p>
@@ -548,6 +549,24 @@ startup. Do not use test keys or disable certificate verification in deployed cl
 Application login and authorization remain required; an HTTP upgrade is not a player login.
 
 Example 7 includes a JDK WebSocket test client for login, fragmented movement, ping and close.
+
+## Java Client SDK
+
+Use the official [TenIO Java Client SDK](https://github.com/congcoi123/tenio-java-client-sdk) to connect Java applications to TenIO servers. SDK **1.0.0** supports Java **7+**, manually registered event listeners, TCP/TLS, WebSocket, UDP and Zero/MessagePack payloads. It integrates with console applications, Swing, LibGDX and other Java frameworks. Server-side Core **1.1.0** still requires Java **21+**.
+
+Add the SDK dependency to your **client application's** `pom.xml`:
+
+```xml
+<dependency>
+    <groupId>io.github.congcoi123</groupId>
+    <artifactId>tenio-client</artifactId>
+    <version>1.0.0</version>
+</dependency>
+```
+
+Maven downloads it from [Maven Central](https://central.sonatype.com/artifact/io.github.congcoi123/tenio-client/1.0.0); no custom repository or local SDK build is required. The client does not need Core or Engine as runtime dependencies.
+
+See the [SDK README](https://github.com/congcoi123/tenio-java-client-sdk#readme) for connection setup, listener registration and event pumping. [Example 14](https://github.com/congcoi123/tenio-examples#example-14-standalone-java-client-sdk) demonstrates server/client integration.
 
 ## Guides and examples
 
