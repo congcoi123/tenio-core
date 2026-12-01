@@ -172,3 +172,8 @@
 - Preserved legacy retention for unenrolled players, rejected commands without required context, and closed connections when final writes fail.
 - Rate-limited slow/full queue warnings while preserving drop counters and unexpected error logs.
 - Removed writeInDelay, ResponseGuarantee and delivery priorities; updated documentation and regression tests.
+
+## Unreleased (1.2.0-SNAPSHOT)
+
+- Added an optional Spring Boot starter that starts and stops TenIO with the application context and registers Spring-managed handlers.
+- Added Spring-aware wrappers for TenIO class registration annotations, including event handlers, client commands and extension points.

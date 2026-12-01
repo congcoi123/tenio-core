@@ -582,6 +582,12 @@ See the [SDK README](https://github.com/congcoi123/tenio-java-client-sdk#readme)
   `DisabledFeatureBenchmark.main()` in IntelliJ. The [benchmark instructions](./docs/benchmarks/disabled-results.md)
   include command-line steps for Windows, Linux and macOS.
 
+## Spring Boot integration
+
+The optional `tenio-spring-boot-starter:1.2.0-SNAPSHOT` starts and stops TenIO with the Spring application context. Its composed annotations let Spring discover TenIO handlers and inject services into their constructors.
+
+The [Spring Boot integration manual](integrations/spring-boot/README.md) covers local snapshot installation, XML configuration, IntelliJ setup, handler registration, and the Example 15 walkthrough.
+
 ## Requirements
 Java 21+
 
@@ -599,7 +605,8 @@ Please check out the [changelog](./CHANGELOG.md) for more details.
 Please check out the [checklist](./CHECKLIST.md) and [contributing guideline](./CONTRIBUTING.md) for more details.
 
 ## Installation
-Maven Central
+Latest stable release on Maven Central
+
 ```xml
 <dependency>
     <groupId>io.github.congcoi123</groupId>

@@ -41,6 +41,7 @@ public final class ProfileSelection {
 
   /** Immutable normalized, case-sensitive active names. */
   private final Set<String> active;
+  private final ComponentAnnotations annotations;
 
   /**
    * Creates a detached selection; null/empty supports legacy unrestricted programmatic scans.
@@ -48,6 +49,11 @@ public final class ProfileSelection {
    * @param profiles active names, including optional CSV entries
    */
   public ProfileSelection(Set<String> profiles) {
+    this(profiles, ComponentAnnotations.REFLECTION);
+  }
+
+  ProfileSelection(Set<String> profiles, ComponentAnnotations annotations) {
+    this.annotations = annotations;
     active = Collections.unmodifiableSet(normalize(profiles == null ? null : profiles.toArray(String[]::new)));
   }
 
@@ -101,17 +107,30 @@ public final class ProfileSelection {
           .equals(BOOTSTRAP_ANNOTATION)) {
         continue;
       }
-      try {
-        if (!matches((String[]) annotation.annotationType().getMethod(PROFILE_TAG).invoke(annotation))) {
+      if (!matchesProfile(annotation)) {
+        return false;
+      }
+    }
+    if (annotations != ComponentAnnotations.REFLECTION && element instanceof Class<?> type) {
+      for (var candidate : ComponentAnnotations.TYPES) {
+        if (type.isAnnotationPresent(candidate)) {
+          continue;
+        }
+        var annotation = annotations.find(type, candidate);
+        if (annotation != null && !matchesProfile(annotation)) {
           return false;
         }
-      } catch (NoSuchMethodException
-          | IllegalAccessException
-          | InvocationTargetException exception) {
-        throw new IllegalStateException("Cannot inspect bootstrap annotation profile", exception);
       }
     }
     return true;
+  }
+
+  private boolean matchesProfile(Annotation annotation) {
+    try {
+      return matches((String[]) annotation.annotationType().getMethod(PROFILE_TAG).invoke(annotation));
+    } catch (NoSuchMethodException | IllegalAccessException | InvocationTargetException exception) {
+      throw new IllegalStateException("Cannot inspect bootstrap annotation profile", exception);
+    }
   }
 
   private static Set<String> normalize(String[] values) {

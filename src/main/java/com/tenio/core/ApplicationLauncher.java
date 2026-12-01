@@ -35,6 +35,7 @@ import com.tenio.core.monitoring.system.SystemMonitoring;
 import com.tenio.core.server.Server;
 import com.tenio.core.server.ServerImpl;
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.logging.log4j.core.tools.picocli.CommandLine;
 import org.apache.logging.log4j.util.Strings;
 
@@ -69,6 +70,7 @@ import org.apache.logging.log4j.util.Strings;
  */
 public final class ApplicationLauncher extends SystemLogger {
 
+  private static final AtomicBoolean started = new AtomicBoolean();
   private static final ApplicationLauncher instance = new ApplicationLauncher();
 
   private ApplicationLauncher() {
@@ -124,42 +126,15 @@ public final class ApplicationLauncher extends SystemLogger {
     systemInfo.logNetCardsInfo();
     systemInfo.logDiskInfo();
 
-    Bootstrapper bootstrap = null;
-    ConfigurationSource source = null;
-    if (entryClass != null) {
-      bootstrap = new Bootstrapper();
-      try {
-        source = ConfigurationSource.read(params == null || params.length == 0 ? null : params[0],
-            entryClass.getClassLoader());
-        bootstrap.runWithProfiles(
-            entryClass,
-            source.profiles(),
-            CoreConstant.DEFAULT_BOOTSTRAP_PACKAGE,
-            CoreConstant.DEFAULT_EVENT_PACKAGE,
-            CoreConstant.DEFAULT_COMMAND_PACKAGE,
-            CoreConstant.DEFAULT_SCHEDULER_PACKAGE,
-            CoreConstant.DEFAULT_REST_CONTROLLER_PACKAGE
-        );
-      } catch (Exception exception) {
-        if (isErrorEnabled()) {
-          error(exception, "The application started with exceptions occurred: ", exception.getMessage());
-        }
-        // exit with errors
-        System.exit(1);
-      }
-    }
-
-    var server = ServerImpl.getInstance();
+    Server server;
     try {
-      assert bootstrap != null;
-      server.start(bootstrap.getBootstrapHandler(), params, source);
+      server = startEmbedded(entryClass, params, new Bootstrapper());
     } catch (Exception exception) {
       if (isErrorEnabled()) {
         error(exception, "The application started with exceptions occurred: ", exception.getMessage());
       }
-      server.shutdown();
-      // exit with errors
       System.exit(1);
+      return;
     }
 
     // suddenly shutdown
@@ -170,5 +145,41 @@ public final class ApplicationLauncher extends SystemLogger {
       }
       server.shutdown();
     }));
+  }
+
+  /**
+   * Starts the process-wide server under a host that owns logging and shutdown.
+   *
+   * @param entryClass bootstrap entry point
+   * @param params optional XML path as the first argument
+   * @param bootstrap host-configured bootstrapper
+   * @return the running server, which the host must shut down
+   * @throws Exception when configuration, discovery or startup fails
+   */
+  public static Server startEmbedded(Class<?> entryClass, String[] params, Bootstrapper bootstrap)
+      throws Exception {
+    var source = ConfigurationSource.read(params == null || params.length == 0 ? null : params[0],
+        entryClass.getClassLoader());
+    bootstrap.runWithProfiles(entryClass, source.profiles(), CoreConstant.DEFAULT_BOOTSTRAP_PACKAGE,
+        CoreConstant.DEFAULT_EVENT_PACKAGE, CoreConstant.DEFAULT_COMMAND_PACKAGE,
+        CoreConstant.DEFAULT_SCHEDULER_PACKAGE, CoreConstant.DEFAULT_REST_CONTROLLER_PACKAGE);
+    if (bootstrap.getBootstrapHandler() == null) {
+      throw new IllegalArgumentException("Inactive or missing @Bootstrap on " + entryClass.getName());
+    }
+    if (!started.compareAndSet(false, true)) {
+      throw new IllegalStateException("TenIO supports one server lifetime per JVM");
+    }
+    var server = ServerImpl.getInstance();
+    try {
+      server.start(bootstrap.getBootstrapHandler(), params, source);
+    } catch (Exception exception) {
+      try {
+        server.shutdown();
+      } catch (RuntimeException shutdownFailure) {
+        exception.addSuppressed(shutdownFailure);
+      }
+      throw exception;
+    }
+    return server;
   }
 }

@@ -68,6 +68,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -136,15 +137,50 @@ public final class Injector extends SystemLogger {
    */
   private ProfileSelection profiles;
 
+  private final ComponentAnnotations annotations;
+  private final Set<Class<?>> suppliedTypes;
+  private final Map<Class<?>, Object> suppliedBeans;
+
+  /** Creates an injector that discovers classes in the configured packages. */
   public Injector() {
+    this(null, Map.of());
+  }
+
+  /**
+   * Creates an injector for a host container.
+   *
+   * @param types complete discovery result, or null for normal package scanning
+   * @param beans existing singleton instances indexed by their concrete type
+   */
+  public Injector(Set<Class<?>> types, Map<Class<?>, Object> beans) {
+    this(types, beans, ComponentAnnotations.REFLECTION);
+  }
+
+  /**
+   * Creates an injector that resolves registration annotations through a host container.
+   *
+   * @param types complete discovery result, or null for normal package scanning
+   * @param beans existing singleton instances indexed by concrete type
+   * @param annotations annotation resolver used by discovery and command registration
+   */
+  public Injector(Set<Class<?>> types, Map<Class<?>, Object> beans, ComponentAnnotations annotations) {
+    this.annotations = Objects.requireNonNull(annotations);
+    suppliedTypes = types == null ? null : Set.copyOf(types);
+    suppliedBeans = Map.copyOf(beans);
+    for (var entry : suppliedBeans.entrySet()) {
+      if (entry.getKey() != entry.getValue().getClass()
+          || suppliedTypes == null || !suppliedTypes.contains(entry.getKey())) {
+        throw new IllegalArgumentException("Invalid supplied bean: " + entry.getKey());
+      }
+    }
     classesMap = new HashMap<>();
     manualClassesSet = new HashSet<>();
     classBeansMap = new HashMap<>();
     servletBeansMap = new HashMap<>();
-    systemCommandManager = new SystemCommandManager();
-    clientCommandManager = new ClientCommandManager();
+    systemCommandManager = new SystemCommandManager(annotations);
+    clientCommandManager = new ClientCommandManager(annotations);
     scheduledJobs = new ScheduledJobs();
-    profiles = new ProfileSelection(Set.of());
+    profiles = new ProfileSelection(Set.of(), annotations);
   }
 
   /**
@@ -204,7 +240,8 @@ public final class Injector extends SystemLogger {
     }
 
     // fetches all classes that are in the same package as the root one
-    var allClasses = ClassLoaderUtility.getClasses(allPackageNames).stream()
+    var candidates = suppliedTypes == null ? ClassLoaderUtility.getClasses(allPackageNames) : suppliedTypes;
+    var allClasses = candidates.stream()
             .filter(profiles::matches)
             .filter(clazz -> !Modifier.isAbstract(clazz.getModifiers()) && !clazz.isInterface())
             .sorted(Comparator.comparing(Class::getName))
@@ -214,17 +251,13 @@ public final class Injector extends SystemLogger {
     // The implemented class is defined with the "Component" annotation declared inside it
     // in case you need more annotations with the same effect with this one, you should put them in here
     var listAnnotations = new Class[] {Component.class, EventHandler.class, Setting.class};
-    var implementedComponentClasses = new HashSet<Class<?>>();
-    Arrays.stream(listAnnotations)
-        .forEach(annotation -> implementedComponentClasses.addAll(ClassLoaderUtility.getTypesAnnotatedWith(allClasses, annotation)));
     // scans all interfaces with their implemented classes
-    for (var implementedClass : implementedComponentClasses) {
-      classesMap.put(implementedClass, implementedTypes(implementedClass));
-    }
+    allClasses.stream().filter(type -> isClassAnnotated(type, listAnnotations))
+        .forEach(type -> classesMap.put(type, implementedTypes(type)));
 
     // Retrieves all classes those are declared by the @Bean annotation
     var implementedBeanClasses = new HashSet<Class<?>>();
-    var beanFactoryClasses = ClassLoaderUtility.getTypesAnnotatedWith(allClasses, BeanFactory.class);
+    var beanFactoryClasses = allClasses.stream().filter(type -> annotations.find(type, BeanFactory.class) != null).toList();
     for (var configurationClass : beanFactoryClasses) {
       for (var method : configurationClass.getMethods()) {
         if (method.isAnnotationPresent(Bean.class)
@@ -254,7 +287,7 @@ public final class Injector extends SystemLogger {
     }
 
     // Add all classes annotated by @RestController
-    var implementedRestClasses = ClassLoaderUtility.getTypesAnnotatedWith(allClasses, RestController.class);
+    var implementedRestClasses = allClasses.stream().filter(type -> annotations.find(type, RestController.class) != null).toList();
 
     // Append all classes
     for (var implementedClass : implementedRestClasses) {
@@ -274,13 +307,13 @@ public final class Injector extends SystemLogger {
         if (classBeansMap.containsKey(beanClass)) {
           throw new DuplicatedBeanCreationException(beanClass.clazz(), beanClass.name());
         }
-        var bean = clazz.getDeclaredConstructor().newInstance();
+        var bean = instanceFor(clazz);
         classBeansMap.put(beanClass, bean);
 
         // create beans manually
-      } else if (clazz.isAnnotationPresent(BeanFactory.class)) {
+      } else if (annotations.find(clazz, BeanFactory.class) != null) {
         // fetches all bean instances and save them to classes map
-        var beanFactoryInstance = clazz.getDeclaredConstructor().newInstance();
+        var beanFactoryInstance = instanceFor(clazz);
         for (var method : clazz.getMethods()) {
           if (method.isAnnotationPresent(Bean.class)
               && profiles.matches(method)
@@ -305,10 +338,10 @@ public final class Injector extends SystemLogger {
             }
           }
         }
-      } else if (clazz.isAnnotationPresent(RestController.class)) {
+      } else if (annotations.find(clazz, RestController.class) != null) {
         // fetches all bean instances and save them to rest controller map
-        var restControllerInstance = clazz.getDeclaredConstructor().newInstance();
-        var beanClass = new BeanClass(clazz, clazz.getAnnotation(RestController.class).value());
+        var restControllerInstance = instanceFor(clazz);
+        var beanClass = new BeanClass(clazz, annotations.find(clazz, RestController.class).value());
         if (classBeansMap.containsKey(beanClass)) {
           throw new DuplicatedBeanCreationException(beanClass.clazz(), beanClass.name());
         }
@@ -322,7 +355,7 @@ public final class Injector extends SystemLogger {
               } else {
                 String uri = String.join(
                         "/",
-                        StringUtility.trimStringByString(clazz.getAnnotation(RestController.class).value(), "/"),
+                        StringUtility.trimStringByString(annotations.find(clazz, RestController.class).value(), "/"),
                         StringUtility.trimStringByString(method.getAnnotation(RestMapping.class).value(), "/"));
                 uri = StringUtility.trimStringByString(uri, "/");
 
@@ -338,10 +371,10 @@ public final class Injector extends SystemLogger {
             }
           }
         }
-      } else if (clazz.isAnnotationPresent(SystemCommand.class)) {
+      } else if (annotations.find(clazz, SystemCommand.class) != null) {
         try {
-          var systemCommandAnnotation = clazz.getAnnotation(SystemCommand.class);
-          var systemCommandInstance = clazz.getDeclaredConstructor().newInstance();
+          var systemCommandAnnotation = annotations.find(clazz, SystemCommand.class);
+          var systemCommandInstance = instanceFor(clazz);
           if (systemCommandInstance instanceof AbstractSystemCommandHandler handler) {
             // manages by the class bean system
             var beanClass = new BeanClass(clazz, String.valueOf(systemCommandAnnotation.label()));
@@ -362,10 +395,10 @@ public final class Injector extends SystemLogger {
             error(exception, "Failed to register command handler for ", clazz.getSimpleName());
           }
         }
-      } else if (clazz.isAnnotationPresent(ClientCommand.class)) {
+      } else if (annotations.find(clazz, ClientCommand.class) != null) {
         try {
-          var clientCommandAnnotation = clazz.getAnnotation(ClientCommand.class);
-          var clientCommandInstance = clazz.getDeclaredConstructor().newInstance();
+          var clientCommandAnnotation = annotations.find(clazz, ClientCommand.class);
+          var clientCommandInstance = instanceFor(clazz);
           if (clientCommandInstance instanceof AbstractClientCommandHandler<?, ?> handler) {
             // manages by the class bean system
             var beanClass = new BeanClass(clazz, String.valueOf(clientCommandAnnotation.value()));
@@ -430,7 +463,7 @@ public final class Injector extends SystemLogger {
    * @param names active startup profile names
    */
   public void setProfiles(Set<String> names) {
-    profiles = new ProfileSelection(names);
+    profiles = new ProfileSelection(names, annotations);
   }
 
   /**
@@ -544,12 +577,18 @@ public final class Injector extends SystemLogger {
       if (classBeansMap.containsKey(beanClass)) {
         throw new DuplicatedBeanCreationException(beanClass.clazz(), beanClass.name());
       }
-      var bean = implementedClass.getDeclaredConstructor().newInstance();
+      var bean = instanceFor(implementedClass);
       classBeansMap.put(beanClass, bean);
       return bean;
     }
 
     return null;
+  }
+
+  private Object instanceFor(Class<?> type) throws NoSuchMethodException, InstantiationException,
+      IllegalAccessException, InvocationTargetException {
+    var existing = suppliedBeans.get(type);
+    return existing == null ? type.getDeclaredConstructor().newInstance() : existing;
   }
 
   /** Includes ancestors so a concrete profiled handler inherits its abstract parent's events. */
@@ -577,18 +616,18 @@ public final class Injector extends SystemLogger {
 
     Map<String, String> registrations = new HashMap<>();
     for (Class<?> definition : definitions) {
-      if (definition.isAnnotationPresent(ClientCommand.class)) {
+      if (annotations.find(definition, ClientCommand.class) != null) {
         warnRegistration(
             registrations,
-            "client-command:" + definition.getAnnotation(ClientCommand.class).value(),
+            "client-command:" + annotations.find(definition, ClientCommand.class).value(),
             definition.getName()
         );
       }
 
-      if (definition.isAnnotationPresent(SystemCommand.class)) {
+      if (annotations.find(definition, SystemCommand.class) != null) {
         warnRegistration(
             registrations,
-            "system-command:" + definition.getAnnotation(SystemCommand.class).label(),
+            "system-command:" + annotations.find(definition, SystemCommand.class).label(),
             definition.getName()
         );
       }
@@ -598,7 +637,7 @@ public final class Injector extends SystemLogger {
           continue;
         }
 
-        if (definition.isAnnotationPresent(BeanFactory.class)
+        if (annotations.find(definition, BeanFactory.class) != null
             && method.isAnnotationPresent(Bean.class)
             && profiles.matches(method.getReturnType())) {
           warnRegistration(
@@ -611,11 +650,11 @@ public final class Injector extends SystemLogger {
           );
         }
 
-        if (definition.isAnnotationPresent(RestController.class)
+        if (annotations.find(definition, RestController.class) != null
             && method.isAnnotationPresent(RestMapping.class)) {
           String uri = String.join(
                   "/",
-                  StringUtility.trimStringByString(definition.getAnnotation(RestController.class).value(), "/"),
+                  StringUtility.trimStringByString(annotations.find(definition, RestController.class).value(), "/"),
                   StringUtility.trimStringByString(method.getAnnotation(RestMapping.class).value(), "/"));
           warnRegistration(
               registrations,
@@ -659,9 +698,9 @@ public final class Injector extends SystemLogger {
     }
   }
 
-  private boolean isClassAnnotated(Class<?> clazz, Class<? extends Annotation>[] annotations) {
-    for (Class<? extends Annotation> annotation : annotations) {
-      if (clazz.isAnnotationPresent(annotation)) {
+  private boolean isClassAnnotated(Class<?> clazz, Class<? extends Annotation>[] candidates) {
+    for (Class<? extends Annotation> annotation : candidates) {
+      if (annotations.find(clazz, annotation) != null) {
         return true;
       }
     }

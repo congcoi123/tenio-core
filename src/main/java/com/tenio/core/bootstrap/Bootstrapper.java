@@ -73,7 +73,16 @@ public final class Bootstrapper extends SystemLogger {
 
   /** Creates a bootstrapper with its own injector and startup profile selection. */
   public Bootstrapper() {
-    injector = new Injector();
+    this(new Injector());
+  }
+
+  /**
+   * Creates a bootstrapper using a host-provided injector.
+   *
+   * @param injector component discovery and construction strategy
+   */
+  public Bootstrapper(Injector injector) {
+    this.injector = injector;
     profileSelection = new ProfileSelection(Set.of());
   }
 
