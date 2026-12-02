@@ -8,7 +8,7 @@ Use Java 21 and a Spring Boot 4.2 application. When building the release from so
 
 ```sh
 mvn -Dgpg.skip=true install
-mvn -f integrations/spring-boot/pom.xml install
+mvn -f integrations/spring-boot/pom.xml -Dgpg.skip=true install
 ```
 
 Add the starter to the application's `pom.xml`.

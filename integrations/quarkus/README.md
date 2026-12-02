@@ -12,7 +12,7 @@ When building the release from source, run these commands from the TenIO Core re
 
 ```sh
 mvn -Dgpg.skip=true install
-mvn -f integrations/quarkus/pom.xml install
+mvn -f integrations/quarkus/pom.xml -Dgpg.skip=true install
 ```
 
 Add the adapter to a Quarkus Maven app.
