@@ -177,3 +177,5 @@
 
 - Added an optional Spring Boot starter that starts and stops TenIO with the application context and registers Spring-managed handlers.
 - Added Spring-aware wrappers for TenIO class registration annotations, including event handlers, client commands and extension points.
+- Added the optional Micronaut integration for embedded lifecycle and Micronaut-managed TenIO handlers.
+- Added optional Quarkus and Vert.x adapters for embedding TenIO with host-managed startup and shutdown.

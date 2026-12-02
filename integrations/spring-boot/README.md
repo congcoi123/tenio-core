@@ -126,7 +126,7 @@ Import the registration annotations below from `com.tenio.spring.boot.annotation
 
 Keep using the Core annotations for fields and methods. For example, put Core's `@Scheduled` on a method of a class annotated with the integration's `@Component`. Spring Boot starts the server through its lifecycle. The application entry point uses `@SpringBootApplication`.
 
-For existing code, a Spring singleton carrying a Core registration annotation works as well. Use concrete handlers, and put transactional or asynchronous Spring advice on their injected services. TenIO XML profiles control TenIO registration. Add Spring's `@Profile` when bean construction itself should depend on a Spring profile.
+For existing code, a Spring singleton carrying a Core registration annotation works as well. Use concrete handlers, and put transactional or asynchronous Spring advice on their injected services. TenIO XML profiles control TenIO registration. Add Spring's `@Profile` when bean construction itself should depend on a Spring profile. See [TenIO profiles and host-managed beans](../../README.md#tenio-profiles-and-host-managed-beans).
 
 
 ## Run the leaderboard example

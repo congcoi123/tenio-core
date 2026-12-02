@@ -31,27 +31,40 @@ import com.tenio.core.bootstrap.annotation.EventHandler;
 import com.tenio.core.bootstrap.annotation.RestController;
 import com.tenio.core.bootstrap.annotation.Setting;
 import com.tenio.core.bootstrap.annotation.SystemCommand;
+
 import java.lang.annotation.Annotation;
 import java.util.List;
 
-/** Resolves TenIO registration annotations on component classes. */
+/**
+ * Resolves TenIO registration annotations on component classes.
+ */
 public interface ComponentAnnotations {
 
-  /** Registration annotations recognized during component discovery. */
-  List<Class<? extends Annotation>> TYPES = List.of(
-      Component.class, EventHandler.class, Setting.class, BeanFactory.class,
-      RestController.class, ClientCommand.class, SystemCommand.class);
+    /**
+     * Registration annotations recognized during component discovery.
+     */
+    List<Class<? extends Annotation>> TYPES = List.of(
+            Component.class,
+            EventHandler.class,
+            Setting.class,
+            BeanFactory.class,
+            RestController.class,
+            ClientCommand.class,
+            SystemCommand.class
+    );
 
-  /** Uses Java reflection to resolve directly declared and inherited annotations. */
-  ComponentAnnotations REFLECTION = Class::getAnnotation;
+    /**
+     * Uses Java reflection to resolve directly declared and inherited annotations.
+     */
+    ComponentAnnotations REFLECTION = Class::getAnnotation;
 
-  /**
-   * Finds the registration annotation for a component.
-   *
-   * @param type component class
-   * @param annotation registration annotation type
-   * @param <A> annotation type
-   * @return the annotation, or null when absent
-   */
-  <A extends Annotation> A find(Class<?> type, Class<A> annotation);
+    /**
+     * Finds the registration annotation for a component.
+     *
+     * @param type       component class
+     * @param annotation registration annotation type
+     * @param <A>        annotation type
+     * @return the annotation, or null when absent
+     */
+    <A extends Annotation> A find(Class<?> type, Class<A> annotation);
 }
