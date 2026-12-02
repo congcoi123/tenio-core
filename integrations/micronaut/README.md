@@ -12,7 +12,7 @@ When building the release from source, run these commands from the TenIO Core re
 
 ```sh
 mvn -Dgpg.skip=true install
-mvn -f integrations/micronaut/pom.xml install
+mvn -f integrations/micronaut/pom.xml -Dgpg.skip=true install
 ```
 
 Add the integration to your Micronaut application. Keep Micronaut Java annotation processing (`micronaut-inject-java`) enabled in the application's build.
