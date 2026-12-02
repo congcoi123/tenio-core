@@ -602,20 +602,6 @@ Maven downloads it from [Maven Central](https://central.sonatype.com/artifact/io
 
 See the [SDK README](https://github.com/congcoi123/tenio-java-client-sdk#readme) for connection setup, listener registration and event pumping. [Example 14](https://github.com/congcoi123/tenio-examples#example-14-standalone-java-client-sdk) demonstrates server/client integration.
 
-## Guides and examples
-
-- [Framework services guide](./docs/framework-services.md): command execution, recovery,
-  response delivery, performance history, room discovery and replicated state.
-- [Server initialization example](./docs/examples/ApplicationFeatures.java): room discovery and replicated state setup.
-- [Room command example](./docs/examples/ReadyCommand.java): ordered room mutation and state snapshots.
-- [Recovery policy example](./docs/examples/SnapshotRecovery.java): application handshake and recovery delivery.
-- [Runnable server/client example](https://github.com/congcoi123/tenio-examples#example-13-framework-services):
-  a TCP walkthrough of the framework services and client protocol.
-- [Validation](./docs/validation.md): regression coverage, integration checks and benchmark scope.
-- [Benchmark source](./src/test/java/com/tenio/core/benchmark/DisabledFeatureBenchmark.java): run
-  `DisabledFeatureBenchmark.main()` in IntelliJ. The [benchmark instructions](./docs/benchmarks/disabled-results.md)
-  include command-line steps for Windows, Linux and macOS.
-
 ## Framework integrations
 
 Run TenIO inside the application framework you already use. The adapters connect the host's startup and shutdown lifecycle to TenIO. The versions below are the combinations verified on the JVM with the dedicated examples. Each adapter uses the matching TenIO Core version.
@@ -659,6 +645,20 @@ Run TenIO inside the application framework you already use. The adapters connect
 | `1.2.0`     | `1.2.0`      | `5.0.12`        | `21`         |
 
 [Integration manual](integrations/vertx/README.md) · [Example 18 · Vert.x greeting](https://github.com/congcoi123/tenio-examples/blob/master/docs/example18.md)
+
+## Guides and examples
+
+- [Framework services guide](./docs/framework-services.md): command execution, recovery,
+  response delivery, performance history, room discovery and replicated state.
+- [Server initialization example](./docs/examples/ApplicationFeatures.java): room discovery and replicated state setup.
+- [Room command example](./docs/examples/ReadyCommand.java): ordered room mutation and state snapshots.
+- [Recovery policy example](./docs/examples/SnapshotRecovery.java): application handshake and recovery delivery.
+- [Runnable server/client example](https://github.com/congcoi123/tenio-examples#example-13-framework-services):
+  a TCP walkthrough of the framework services and client protocol.
+- [Validation](./docs/validation.md): regression coverage, integration checks and benchmark scope.
+- [Benchmark source](./src/test/java/com/tenio/core/benchmark/DisabledFeatureBenchmark.java): run
+  `DisabledFeatureBenchmark.main()` in IntelliJ. The [benchmark instructions](./docs/benchmarks/disabled-results.md)
+  include command-line steps for Windows, Linux and macOS.
 
 ## Requirements
 Java 21+
