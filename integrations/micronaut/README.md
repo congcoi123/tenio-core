@@ -4,11 +4,11 @@ Micronaut creates application beans and injects their services. TenIO registers 
 
 | TenIO Micronaut integration | TenIO Core dependency | Micronaut verified | JDK verified |
 | --- | --- | --- | --- |
-| `1.2.0-SNAPSHOT` | `1.2.0-SNAPSHOT` | `4.9.4` | `21` |
+| `1.2.0` | `1.2.0` | `4.9.4` | `21` |
 
-## Install the snapshot
+## Install
 
-Run these commands from the TenIO Core repository root.
+When building the release from source, run these commands from the TenIO Core repository root.
 
 ```sh
 mvn -Dgpg.skip=true install
@@ -21,7 +21,7 @@ Add the integration to your Micronaut application. Keep Micronaut Java annotatio
 <dependency>
     <groupId>io.github.congcoi123</groupId>
     <artifactId>tenio-micronaut</artifactId>
-    <version>1.2.0-SNAPSHOT</version>
+    <version>1.2.0</version>
 </dependency>
 ```
 

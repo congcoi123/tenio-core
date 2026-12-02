@@ -4,11 +4,11 @@ Deploy `TenioVerticle` to start an embedded TenIO server. Deploy and undeploy co
 
 | Adapter | TenIO Core | Vert.x verified | JDK verified |
 | --- | --- | --- | --- |
-| `1.2.0-SNAPSHOT` | `1.2.0-SNAPSHOT` | `5.0.12` | `21` |
+| `1.2.0` | `1.2.0` | `5.0.12` | `21` |
 
 ## Install
 
-Run these commands from the TenIO Core repository root.
+When building the release from source, run these commands from the TenIO Core repository root.
 
 ```sh
 mvn -Dgpg.skip=true install
@@ -21,7 +21,7 @@ Add the adapter to your app.
 <dependency>
     <groupId>io.github.congcoi123</groupId>
     <artifactId>tenio-vertx</artifactId>
-    <version>1.2.0-SNAPSHOT</version>
+    <version>1.2.0</version>
 </dependency>
 ```
 

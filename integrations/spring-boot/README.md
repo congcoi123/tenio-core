@@ -2,9 +2,9 @@
 
 Run a TenIO game server inside a Spring Boot application. Spring constructs application handlers and injects business services. TenIO registers those same instances and owns network I/O, event dispatch, command execution modes and rate limits.
 
-## Install the snapshot
+## Install
 
-Use Java 21 and a Spring Boot 4.2 application. Run these commands from the TenIO Core repository root to install the starter and its matching Core artifact into your local Maven repository.
+Use Java 21 and a Spring Boot 4.2 application. When building the release from source, run these commands from the TenIO Core repository root.
 
 ```sh
 mvn -Dgpg.skip=true install
@@ -17,7 +17,7 @@ Add the starter to the application's `pom.xml`.
 <dependency>
     <groupId>io.github.congcoi123</groupId>
     <artifactId>tenio-spring-boot-starter</artifactId>
-    <version>1.2.0-SNAPSHOT</version>
+    <version>1.2.0</version>
 </dependency>
 ```
 
@@ -137,7 +137,7 @@ For existing code, a Spring singleton carrying a Core registration annotation wo
 
 | Symptom | Check |
 | --- | --- |
-| Maven or IntelliJ cannot resolve the starter artifact | Install both snapshots from the Core checkout, then reload Maven in IntelliJ. Check that IntelliJ and the terminal use the same local Maven repository. |
+| Maven or IntelliJ cannot resolve the starter artifact | If you are building from source, install Core and the matching starter version, then reload Maven in IntelliJ. Check that IntelliJ and the terminal use the same local Maven repository. |
 | Spring starts, and the TenIO listener is missing | Check `tenio.enabled=true` and confirm the starter is on the application's runtime classpath. |
 | TenIO reports a missing configuration file | Check the run configuration's working directory and confirm the XML exists at the path in `tenio.config`. |
 | TenIO starts but a handler is missing | Check Spring's component scan path, the wrapper import, and the active TenIO XML profile. For a client command, check its registration in `[CLIENT COMMANDS]` and its routing policy. |

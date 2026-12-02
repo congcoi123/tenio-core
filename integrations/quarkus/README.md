@@ -4,11 +4,11 @@ The Quarkus adapter starts TenIO from its startup event and shuts it down from i
 
 | Adapter | TenIO Core | Quarkus verified | JDK verified |
 | --- | --- | --- | --- |
-| `1.2.0-SNAPSHOT` | `1.2.0-SNAPSHOT` | `3.33.5` in JVM mode | `21` |
+| `1.2.0` | `1.2.0` | `3.33.5` in JVM mode | `21` |
 
 ## Install
 
-From the TenIO Core repository root, install both snapshots locally.
+When building the release from source, run these commands from the TenIO Core repository root.
 
 ```sh
 mvn -Dgpg.skip=true install
@@ -21,7 +21,7 @@ Add the adapter to a Quarkus Maven app.
 <dependency>
     <groupId>io.github.congcoi123</groupId>
     <artifactId>tenio-quarkus</artifactId>
-    <version>1.2.0-SNAPSHOT</version>
+    <version>1.2.0</version>
 </dependency>
 ```
 
