@@ -180,5 +180,4 @@
 - Added optional Quarkus and Vert.x adapters for embedding TenIO with host-managed startup and shutdown.
 
 ## 1.2.1 2026-12-03 Patch release
-
 - Fail Spring Boot startup when a class uses a Core registration annotation without a matching Spring bean.
