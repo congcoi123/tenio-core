@@ -36,6 +36,7 @@ import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.event.ShutdownEvent;
 import io.micronaut.context.event.StartupEvent;
+import io.micronaut.core.naming.conventions.StringConvention;
 import io.micronaut.inject.ProxyBeanDefinition;
 import io.micronaut.runtime.event.annotation.EventListener;
 import jakarta.inject.Singleton;
@@ -83,7 +84,10 @@ final class TenioLifecycle {
             var types = ClassLoaderUtility.getClasses(FRAMEWORK_PACKAGES);
             types.addAll(beans.keySet());
             var bootstrap = new Bootstrapper(new Injector(types, beans));
-            server = ApplicationLauncher.startEmbedded(EntryPoint.class, config == null ? null : new String[]{config}, bootstrap);
+            var overrides = new HashMap<String, String>();
+            context.getEnvironment().getProperties("tenio.overrides", StringConvention.RAW)
+                    .forEach((key, value) -> overrides.put(key, String.valueOf(value)));
+            server = ApplicationLauncher.startEmbedded(EntryPoint.class, config, overrides, bootstrap);
         } catch (Exception exception) {
             throw new IllegalStateException("Could not start TenIO", exception);
         }

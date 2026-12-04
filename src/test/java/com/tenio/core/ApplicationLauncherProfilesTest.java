@@ -66,6 +66,15 @@ class ApplicationLauncherProfilesTest {
     assertSelectedProfile("game", "game");
   }
 
+  @Test
+  void commandLineProfileTakesPrecedenceBeforeComponentDiscovery() throws Exception {
+    var result = launch("args", writeConfiguration("game").toString(), "--profile=world");
+
+    assertEquals(1, result.exitCode(), result.output());
+    assertEquals(List.of("common", "world"), Files.readAllLines(result.marker()), result.output());
+    assertTrue(result.output().contains("Launcher profile probe completed: world"), result.output());
+  }
+
   @ParameterizedTest
   @NullSource
   @ValueSource(strings = {" , , "})

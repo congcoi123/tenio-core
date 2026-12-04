@@ -4,7 +4,7 @@ Deploy `TenioVerticle` to start an embedded TenIO server. Deploy and undeploy co
 
 | Adapter | TenIO Core | Vert.x verified | JDK verified |
 | --- | --- | --- | --- |
-| `1.2.1` | `1.2.1` | `5.0.12` | `21` |
+| `1.3.0` | `1.3.0` | `5.0.12` | `21` |
 
 ## Install
 
@@ -21,7 +21,7 @@ Add the adapter to your app.
 <dependency>
     <groupId>io.github.congcoi123</groupId>
     <artifactId>tenio-vertx</artifactId>
-    <version>1.2.1</version>
+    <version>1.3.0</version>
 </dependency>
 ```
 
@@ -41,3 +41,7 @@ The returned future completes when startup finishes. The adapter shuts TenIO dow
 TenIO XML profiles control which components register. See [TenIO profiles and host-managed beans](../../README.md#tenio-profiles-and-host-managed-beans). A component that uses a Vert.x service can compose a future and send its TenIO response from the callback. Keep event-loop callbacks short.
 
 [Example 18](https://github.com/congcoi123/tenio-examples/blob/master/docs/example18.md) uses the Vert.x event bus to compute the reply to a TenIO TCP command.
+
+## Override XML configuration
+
+See [Configuration overrides](../../docs/configuration-overrides.md#embedded-integrations) for the override settings this adapter accepts.

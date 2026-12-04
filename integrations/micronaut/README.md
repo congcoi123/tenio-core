@@ -4,7 +4,7 @@ Micronaut creates application beans and injects their services. TenIO registers 
 
 | TenIO Micronaut integration | TenIO Core dependency | Micronaut verified | JDK verified |
 | --- | --- | --- | --- |
-| `1.2.1` | `1.2.1` | `4.9.4` | `21` |
+| `1.3.0` | `1.3.0` | `4.9.4` | `21` |
 
 ## Install
 
@@ -21,7 +21,7 @@ Add the integration to your Micronaut application. Keep Micronaut Java annotatio
 <dependency>
     <groupId>io.github.congcoi123</groupId>
     <artifactId>tenio-micronaut</artifactId>
-    <version>1.2.1</version>
+    <version>1.3.0</version>
 </dependency>
 ```
 
@@ -67,3 +67,7 @@ public final class ReadyCommand extends AbstractClientCommandHandler<Player, Dat
 ```
 
 Add a `ClientCommandPolicy` singleton annotated with TenIO's `@Component` to route incoming messages to the command. The standalone SDK client in [Example 16](https://github.com/congcoi123/tenio-examples/blob/master/docs/example16.md) demonstrates login, routing and a reply produced by an injected Micronaut service.
+
+## Override XML configuration
+
+See [Configuration overrides](../../docs/configuration-overrides.md#embedded-integrations) for the override settings this adapter accepts.

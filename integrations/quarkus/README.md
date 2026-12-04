@@ -4,7 +4,7 @@ The Quarkus adapter starts TenIO from its startup event and shuts it down from i
 
 | Adapter | TenIO Core | Quarkus verified | JDK verified |
 | --- | --- | --- | --- |
-| `1.2.1` | `1.2.1` | `3.33.5` in JVM mode | `21` |
+| `1.3.0` | `1.3.0` | `3.33.5` in JVM mode | `21` |
 
 ## Install
 
@@ -21,7 +21,7 @@ Add the adapter to a Quarkus Maven app.
 <dependency>
     <groupId>io.github.congcoi123</groupId>
     <artifactId>tenio-quarkus</artifactId>
-    <version>1.2.1</version>
+    <version>1.3.0</version>
 </dependency>
 ```
 
@@ -53,3 +53,7 @@ Use concrete singleton handlers. Keep CDI interceptors on services injected into
 This integration was verified with the Quarkus Arc extension and a packaged JVM application. Native images, live reload, and additional Quarkus extensions have separate compatibility requirements. In an application using Quarkus networking extensions, check the resolved Netty versions against the TenIO Core version.
 
 [Example 17](https://github.com/congcoi123/tenio-examples/blob/master/docs/example17.md) contains a runnable JVM application and a TCP walkthrough.
+
+## Override XML configuration
+
+See [Configuration overrides](../../docs/configuration-overrides.md#embedded-integrations) for the override settings this adapter accepts.
