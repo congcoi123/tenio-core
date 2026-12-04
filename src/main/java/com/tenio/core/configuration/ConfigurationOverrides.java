@@ -50,10 +50,13 @@ final class ConfigurationOverrides {
   private ConfigurationOverrides() {
   }
 
-  static void apply(Element server, Map<String, String> overrides) throws XPathExpressionException {
+  static Map<String, String> apply(Element server, Map<String, String> overrides)
+      throws XPathExpressionException {
     if (!"Server".equals(server.getTagName())) {
       throw new IllegalArgumentException("Expected a <Server> configuration root");
     }
+    var fieldPaths = new HashMap<String, String>();
+    overrides.keySet().forEach(key -> fieldPaths.put(key, ""));
     var sockets = new EnumMap<TransportType, Map<String, String>>(TransportType.class);
     for (var entry : overrides.entrySet()) {
       var key = entry.getKey();
@@ -69,15 +72,19 @@ final class ConfigurationOverrides {
           addNamedValue(section(server, "Extension", "Properties"), "Property", name, value);
         }
       } else {
-        applyScalar(server, key, value);
+        var type = applyScalar(server, key, value);
+        if (type != null) {
+          fieldPaths.put(key, "/" + type.name());
+        }
       }
     }
     if (!sockets.isEmpty()) {
-      applySockets(server, sockets);
+      applySockets(server, sockets, fieldPaths);
     }
+    return fieldPaths;
   }
 
-  private static void applyScalar(Element server, String key, String value)
+  private static CoreConfigurationType applyScalar(Element server, String key, String value)
       throws XPathExpressionException {
     var type = CoreConfigurationType.getByValue(key);
     if (type == CoreConfigurationType.NETWORK_TCP || type == CoreConfigurationType.NETWORK_UDP
@@ -86,7 +93,7 @@ final class ConfigurationOverrides {
       throw invalid(key, "use socket.<transport>.<field> for socket configuration");
     }
     if (replaceNamedValues(server, SCALAR_NODES, key, value)) {
-      return;
+      return type;
     }
     if (type == null) {
       throw invalid(key, "unknown setting. Use extension.<name> for application properties");
@@ -106,6 +113,7 @@ final class ConfigurationOverrides {
       default ->
           addNamedValue(section(server, "Configuration", "Properties"), "Property", key, value);
     }
+    return type;
   }
 
   private static boolean replaceNamedValues(Element root, String xpath, String key, String value)
@@ -153,7 +161,7 @@ final class ConfigurationOverrides {
   }
 
   private static void applySockets(Element server,
-      Map<TransportType, Map<String, String>> overrides)
+      Map<TransportType, Map<String, String>> overrides, Map<String, String> fieldPaths)
       throws XPathExpressionException {
     var existing = new EnumMap<TransportType, List<Element>>(TransportType.class);
     var nodes = XmlUtility.getNodeList(server, "Network/Sockets/Port");
@@ -212,6 +220,19 @@ final class ConfigurationOverrides {
       if (fields.containsKey("cache-size")) {
         port.setAttribute("cacheSize", integer(fields.get("cache-size"), prefix + "cache-size",
             1, Integer.MAX_VALUE));
+      }
+      var socketKey = switch (targetType) {
+        case TCP -> CoreConfigurationType.NETWORK_TCP;
+        case UDP -> CoreConfigurationType.NETWORK_UDP;
+        case WEB_SOCKET -> CoreConfigurationType.NETWORK_WEBSOCKET;
+        case HTTP -> CoreConfigurationType.NETWORK_HTTP;
+        case UNKNOWN -> throw new IllegalStateException("Unknown socket transport");
+      };
+      for (var field : fields.keySet()) {
+        if (!"enabled".equals(field)) {
+          var fieldName = "cache-size".equals(field) ? "cacheSize" : field;
+          fieldPaths.put(prefix + field, "/" + socketKey.name() + "/" + fieldName);
+        }
       }
     }
   }

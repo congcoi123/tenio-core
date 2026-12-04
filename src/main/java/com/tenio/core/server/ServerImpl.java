@@ -206,7 +206,8 @@ public final class ServerImpl extends SystemLogger implements Server {
 
         // Put the current configurations to the logger
         if (isInfoEnabled()) {
-            info("CONFIGURATION", configuration.toString());
+            var rendered = configuration.toString();
+            info("CONFIGURATION", source == null ? rendered : source.formatStartupLog(rendered));
         }
 
         this.configuration = configuration;

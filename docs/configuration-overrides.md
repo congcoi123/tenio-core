@@ -18,6 +18,8 @@ The leading positional path is also supported, for example `configuration.xml --
 
 Arguments override the base in memory. The XML file stays intact. If a key appears twice on the command line, its last value wins. Use the first `=` to separate the key from the value. Known keys can be supplied even if their element or section is missing. When using a custom XML file, supply any other settings the server requires in that file or through arguments.
 
+The startup configuration log marks supplied values with `[overridden]`, including values that match the XML. For sockets, the label appears beside the exact field. Options without a matching field in the log, such as a disabled socket or an application-only extension, appear below the configuration by option name.
+
 ## Properties and workers
 
 Use the XML `name` value as the argument key, for example `--processor=2` or `--max-number-rooms=100`.

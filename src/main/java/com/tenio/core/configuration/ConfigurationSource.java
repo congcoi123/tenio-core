@@ -43,14 +43,15 @@ public final class ConfigurationSource {
   private final Document document;
   private final String description;
   private final String path;
-  private final boolean overridden;
+  private final Map<String, String> overrideFieldPaths;
 
   private ConfigurationSource(Document document, String description, String path,
-      boolean overridden) {
+      Map<String, String> overrides) throws XPathExpressionException {
     this.document = document;
     this.description = description;
     this.path = path;
-    this.overridden = overridden;
+    overrideFieldPaths = overrides.isEmpty() ? Map.of()
+        : Map.copyOf(ConfigurationOverrides.apply(document.getDocumentElement(), overrides));
   }
 
   /**
@@ -76,11 +77,15 @@ public final class ConfigurationSource {
    */
   public static ConfigurationSource read(String path, ClassLoader loader,
       Map<String, String> overrides) throws Exception {
-    var source = readXml(path, loader, !overrides.isEmpty());
-    if (source.overridden) {
-      ConfigurationOverrides.apply(source.document.getDocumentElement(), overrides);
+    if (path != null && new File(path).exists()) {
+      return new ConfigurationSource(XmlUtility.parseFile(new File(path)),
+          "The external configuration file: " + path, path, overrides);
     }
-    return source;
+    try (var stream = loader.getResourceAsStream(CoreConstant.DEFAULT_CONFIGURATION_FILE)) {
+      return new ConfigurationSource(XmlUtility.parseStream(stream),
+          "The external configuration file is not found, use the default: "
+              + CoreConstant.DEFAULT_CONFIGURATION_FILE, path, overrides);
+    }
   }
 
   /**
@@ -126,19 +131,6 @@ public final class ConfigurationSource {
     return read(path, loader, overrides);
   }
 
-  private static ConfigurationSource readXml(String path, ClassLoader loader, boolean overridden)
-      throws Exception {
-    if (path != null && new File(path).exists()) {
-      return new ConfigurationSource(XmlUtility.parseFile(new File(path)),
-          "The external configuration file: " + path, path, overridden);
-    }
-    try (var stream = loader.getResourceAsStream(CoreConstant.DEFAULT_CONFIGURATION_FILE)) {
-      return new ConfigurationSource(XmlUtility.parseStream(stream),
-          "The external configuration file is not found, use the default: "
-              + CoreConstant.DEFAULT_CONFIGURATION_FILE, path, overridden);
-    }
-  }
-
   /**
    * Returns the profile selection from the effective XML.
    *
@@ -168,7 +160,17 @@ public final class ConfigurationSource {
    * @return true when overrides were supplied
    */
   public boolean hasOverrides() {
-    return overridden;
+    return !overrideFieldPaths.isEmpty();
+  }
+
+  /**
+   * Labels overridden fields in the human-readable startup log.
+   *
+   * @param configuration the rendered configuration
+   * @return the startup log text
+   */
+  public String formatStartupLog(String configuration) {
+    return hasOverrides() ? ConfigurationLog.format(configuration, overrideFieldPaths) : configuration;
   }
 
   Document document() {

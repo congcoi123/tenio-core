@@ -118,6 +118,48 @@ class ConfigurationOverridesTest {
   }
 
   @ParameterizedTest
+  @ValueSource(strings = {"\n", "\r\n"})
+  void labelsTheSuppliedScalarAndExactSocketFieldsOnlyInTheStartupLog(String newline) throws Exception {
+    var source = read("--server-name=Game Server", "--socket.tcp.port=8033",
+        "--socket.udp.port=20004", "--socket.udp.cache-size=2", "--extension.greeting=Hello");
+    var configuration = load(source);
+    var json = configuration.toString();
+    var rendered = json.replace("\r\n", "\n").replace("\n", newline);
+    var log = source.formatStartupLog(rendered);
+
+    assertTrue(log.contains("\"SERVER_NAME\" : \"Game Server\""), log);
+    assertTrue(log.matches("(?s).*\"Game Server\",? \\[overridden\\].*"), log);
+    assertTrue(log.contains("\"port\" : 8033, [overridden]"), log);
+    assertTrue(log.contains("\"port\" : 20004, [overridden]"), log);
+    assertTrue(log.contains("\"cacheSize\" : 2 [overridden]"), log);
+    assertTrue(log.lines().anyMatch(line -> line.strip().equals("\"cacheSize\" : 1")), log);
+    assertTrue(log.endsWith("extension.greeting [overridden]"), log);
+    assertEquals(json, configuration.toString());
+    assertTrue(!json.contains("[overridden]"), json);
+  }
+
+  @Test
+  void labelsRetypedSocketsAndListsDisabledSocketsByOptionName() throws Exception {
+    var source = read("--socket.tcp.type=websocket", "--socket.tcp.port=8034");
+    var log = source.formatStartupLog(load(source).toString());
+    assertTrue(log.contains("\"NETWORK_WEBSOCKET\""), log);
+    assertTrue(log.contains("\"type\" : \"WEB_SOCKET\", [overridden]"), log);
+    assertTrue(log.contains("\"port\" : 8034, [overridden]"), log);
+
+    var disabled = read("--socket.tcp.enabled=false");
+    log = disabled.formatStartupLog(load(disabled).toString());
+    assertTrue(!log.contains("\"NETWORK_TCP\""), log);
+    assertTrue(log.endsWith("socket.tcp.enabled [overridden]"), log);
+  }
+
+  @Test
+  void preservesTheOriginalLogIfNoOverridesWereSupplied() throws Exception {
+    var source = read();
+    var json = load(source).toString();
+    assertEquals(json, source.formatStartupLog(json));
+  }
+
+  @ParameterizedTest
   @ValueSource(strings = {"--unknown=55", "--server-name", "--socket.udp.cache-size=2",
       "--socket.tcp.port=65536", "--socket.udp.enabled=maybe", "--socket.http.port=bad",
       "--socket.tcp.cache-size=0", "--extension.=value", "--config=not-present.xml"})
