@@ -31,6 +31,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Arrays;
 
 /** A fork-only launcher probe that stops during DI, before any server sockets are opened. */
 @Bootstrap
@@ -42,6 +43,7 @@ public class LauncherProfileApplication {
     String[] parameters = switch (args[0]) {
       case "null" -> null;
       case "empty" -> new String[0];
+      case "args" -> Arrays.copyOfRange(args, 1, args.length);
       case "xml" -> new String[] {args[1]};
       default -> throw new IllegalArgumentException("Unknown launcher probe mode");
     };

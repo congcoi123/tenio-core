@@ -78,8 +78,9 @@ final class TenioLifecycle implements SmartLifecycle {
             var types = frameworkTypes();
             types.addAll(beans.keySet());
             var bootstrap = new Bootstrapper(new Injector(types, beans, new SpringComponentAnnotations()));
-            server = ApplicationLauncher.startEmbedded(EntryPoint.class,
-                    path == null ? null : new String[]{path}, bootstrap);
+            var overrides = Binder.get(context.getEnvironment())
+                    .bind("tenio.overrides", Bindable.mapOf(String.class, String.class)).orElse(Map.of());
+            server = ApplicationLauncher.startEmbedded(EntryPoint.class, path, overrides, bootstrap);
         } catch (Exception exception) {
             throw new IllegalStateException("Could not start TenIO", exception);
         }

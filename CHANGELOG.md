@@ -181,3 +181,7 @@
 
 ## 1.2.1 2026-12-03 Patch release
 - Fail Spring Boot startup when a class uses a Core registration annotation without a matching Spring bean.
+
+## 1.3.0 2026-12-04 Feature release
+- Support startup overrides for XML properties, workers, sockets, and application extension values. Overrides can add missing entries and take effect before profile selection.
+- Forward host configuration overrides through the Spring Boot, Micronaut, Quarkus, and Vert.x integrations.

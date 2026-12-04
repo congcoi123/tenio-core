@@ -31,6 +31,7 @@ import io.vertx.core.VerticleBase;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Runs TenIO for the lifetime of a Vert.x deployment.
@@ -39,6 +40,7 @@ public final class TenioVerticle extends VerticleBase {
 
     private final String configurationPath;
     private final List<?> components;
+    private final Map<String, String> overrides;
     private Server server;
 
     /**
@@ -48,8 +50,20 @@ public final class TenioVerticle extends VerticleBase {
      * @param components        application instances with TenIO registration annotations
      */
     public TenioVerticle(String configurationPath, Collection<?> components) {
+        this(configurationPath, components, Map.of());
+    }
+
+    /**
+     * Creates a deployment with overrides for the server configuration.
+     *
+     * @param configurationPath XML path, or null to use Core's bundled configuration
+     * @param components application instances with TenIO registration annotations
+     * @param overrides XML configuration keys and values
+     */
+    public TenioVerticle(String configurationPath, Collection<?> components, Map<String, String> overrides) {
         this.configurationPath = configurationPath;
         this.components = List.copyOf(components);
+        this.overrides = Map.copyOf(overrides);
     }
 
     /**
@@ -57,7 +71,7 @@ public final class TenioVerticle extends VerticleBase {
      */
     @Override
     public Future<?> start() {
-        return vertx.executeBlocking(() -> ApplicationLauncher.startEmbedded(configurationPath, components))
+        return vertx.executeBlocking(() -> ApplicationLauncher.startEmbedded(configurationPath, components, overrides))
                 .map(started -> {
                     server = started;
                     return null;

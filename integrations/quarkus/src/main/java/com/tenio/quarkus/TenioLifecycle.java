@@ -32,8 +32,10 @@ import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 
@@ -43,15 +45,20 @@ import java.util.Optional;
 @Singleton
 final class TenioLifecycle {
 
+    private static final String OVERRIDES_PREFIX = "tenio.overrides.";
+
+    private final Config config;
     private final boolean enabled;
     private final Optional<String> configuration;
     private final Instance<TenioComponents> applicationComponents;
     private Server server;
 
     @Inject
-    TenioLifecycle(@ConfigProperty(name = "tenio.enabled", defaultValue = "false") boolean enabled,
+    TenioLifecycle(Config config,
+                   @ConfigProperty(name = "tenio.enabled", defaultValue = "false") boolean enabled,
                    @ConfigProperty(name = "tenio.config") Optional<String> configuration,
                    Instance<TenioComponents> applicationComponents) {
+        this.config = config;
         this.enabled = enabled;
         this.configuration = configuration;
         this.applicationComponents = applicationComponents;
@@ -60,7 +67,16 @@ final class TenioLifecycle {
     void onStartup(@Observes StartupEvent event) throws Exception {
         if (enabled) {
             var components = applicationComponents.isUnsatisfied() ? List.of() : applicationComponents.get().instances();
-            server = ApplicationLauncher.startEmbedded(configuration.orElse(null), components);
+            var overrides = new HashMap<String, String>();
+            for (var name : config.getPropertyNames()) {
+                if (name.startsWith(OVERRIDES_PREFIX)) {
+                    var value = config.getConfigValue(name).getValue();
+                    if (value != null) {
+                        overrides.put(name.substring(OVERRIDES_PREFIX.length()), value);
+                    }
+                }
+            }
+            server = ApplicationLauncher.startEmbedded(configuration.orElse(null), components, overrides);
         }
     }
 
