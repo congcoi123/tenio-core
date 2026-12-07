@@ -140,12 +140,13 @@ class TenioLifecycleTest {
         var xml = directory.resolve("server.xml");
         try (var stream = getClass().getResourceAsStream("/configuration.tenio.xml")) {
             Files.writeString(xml, new String(stream.readAllBytes(), StandardCharsets.UTF_8)
-                    .replace("8032", Integer.toString(port)).replace("0.0.0.0", "127.0.0.1"));
+                    .replace("0.0.0.0", "127.0.0.1"));
         }
         var events = new ArrayList<String>();
         try (var context = new AnnotationConfigApplicationContext()) {
             context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("test",
-                    Map.of("tenio.enabled", "true", "tenio.config", xml.toString())));
+                    Map.of("tenio.enabled", "true", "tenio.config", xml.toString(),
+                            "tenio.overrides.socket.tcp.port", Integer.toString(port))));
             registerApplication(context, events);
             context.register(ApplicationPackage.class);
             context.registerBean(CoreObserver.class, () -> new CoreObserver(events));

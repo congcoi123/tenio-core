@@ -1,6 +1,10 @@
 # TenIO Spring Boot Starter
 
-Run a TenIO game server inside a Spring Boot application. Spring constructs application handlers and injects business services. TenIO registers those same instances and owns network I/O, event dispatch, command execution modes and rate limits.
+Run a TenIO game server inside a Spring Boot application. The starter starts TenIO through Spring’s application context lifecycle and shuts it down when the context closes. Spring creates application handlers and injects their services. The starter passes those same instances to TenIO Core, which handles network I/O, event dispatch, command execution modes and rate limits.
+
+| Starter | TenIO Core | Spring Boot verified | JDK verified |
+| --- | --- | --- | --- |
+| `1.3.0` | `1.3.0` | `4.2.0` | `21` |
 
 ## Install
 
@@ -17,7 +21,7 @@ Add the starter to the application's `pom.xml`.
 <dependency>
     <groupId>io.github.congcoi123</groupId>
     <artifactId>tenio-spring-boot-starter</artifactId>
-    <version>1.2.1</version>
+    <version>1.3.0</version>
 </dependency>
 ```
 
@@ -153,3 +157,7 @@ tenio.validation-packages=com.example.game,com.example.matchmaking
 | TenIO reports missing Spring bean registration | Use the Spring wrapper named in the error or register the class as a Spring singleton. |
 | TenIO starts but a handler is missing | Check Spring's component scan path, the wrapper import, and the active TenIO XML profile. For a client command, check its registration in `[CLIENT COMMANDS]` and its routing policy. |
 | A port is already in use | Check the exact listener in the startup log. Set Spring HTTP's port in Spring properties and TenIO's listener ports in the XML. |
+
+## Override XML configuration
+
+See [Configuration overrides](../../docs/configuration-overrides.md#embedded-integrations) for the override settings this adapter accepts.

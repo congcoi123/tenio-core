@@ -26,38 +26,43 @@ package com.tenio.core.fixture.launcher;
 
 import com.tenio.core.ApplicationLauncher;
 import com.tenio.core.bootstrap.annotation.Bootstrap;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Arrays;
 
-/** A fork-only launcher probe that stops during DI, before any server sockets are opened. */
+/**
+ * A fork-only launcher probe that stops during DI, before any server sockets are opened.
+ */
 @Bootstrap
 public class LauncherProfileApplication {
 
-  public static final String MARKER_PROPERTY = "tenio.test.launcher.marker";
+    public static final String MARKER_PROPERTY = "tenio.test.launcher.marker";
 
-  public static void main(String[] args) {
-    String[] parameters = switch (args[0]) {
-      case "null" -> null;
-      case "empty" -> new String[0];
-      case "xml" -> new String[] {args[1]};
-      default -> throw new IllegalArgumentException("Unknown launcher probe mode");
-    };
-    ApplicationLauncher.run(LauncherProfileApplication.class, parameters);
-    throw new AssertionError("The launcher probe must stop before starting the server");
-  }
+    public static void main(String[] args) {
+        String[] parameters = switch (args[0]) {
+            case "null" -> null;
+            case "empty" -> new String[0];
+            case "args" -> Arrays.copyOfRange(args, 1, args.length);
+            case "xml" -> new String[]{args[1]};
+            default -> throw new IllegalArgumentException("Unknown launcher probe mode");
+        };
+        ApplicationLauncher.run(LauncherProfileApplication.class, parameters);
+        throw new AssertionError("The launcher probe must stop before starting the server");
+    }
 
-  public static void recordConstruction(String profile, boolean stop) {
-    try {
-      Files.writeString(Path.of(System.getProperty(MARKER_PROPERTY)), profile + "\n",
-          StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-    } catch (IOException exception) {
-      throw new UncheckedIOException(exception);
+    public static void recordConstruction(String profile, boolean stop) {
+        try {
+            Files.writeString(Path.of(System.getProperty(MARKER_PROPERTY)), profile + "\n",
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+        if (stop) {
+            throw new IllegalStateException("Launcher profile probe completed: " + profile);
+        }
     }
-    if (stop) {
-      throw new IllegalStateException("Launcher profile probe completed: " + profile);
-    }
-  }
 }

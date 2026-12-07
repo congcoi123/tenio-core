@@ -30,6 +30,7 @@
   <a href="#installation">Installation</a> ·
   <a href="https://github.com/congcoi123/tenio">TenIO</a> ·
   <a href="https://github.com/congcoi123/tenio-core#readme">Core guide</a> ·
+  <a href="#configuration-overrides">Configuration overrides</a> ·
   <a href="#framework-integrations">Framework integrations</a> ·
   <a href="#java-client-sdk">Java Client SDK</a> ·
   <a href="https://github.com/congcoi123/tenio-examples#readme">Examples</a> ·
@@ -379,6 +380,16 @@ These modes govern queued-message behavior, not end-to-end acknowledgement or du
 packets cannot be replaced. The current direct Netty WebSocket output bypasses these queue semantics.
 See **Queued delivery** in the [framework services guide](./docs/framework-services.md) for limits and transport support.
 
+## Configuration overrides
+
+Pass program arguments as `--key=value` when launching TenIO. An override replaces the XML value for that run. It can also add a known property, worker, socket, or application extension property that the XML omits. Keep the optional XML path as the first argument or pass `--config=path/to/server.xml`. With no path, TenIO uses its bundled configuration.
+
+```text
+--server-name="My Game" --server-address=127.0.0.1 --socket.tcp.port=8039 --profile=default,metrics
+```
+
+Forward `main(String[] args)` to `ApplicationLauncher.run(MyServer.class, args)`. In IntelliJ, put the options under **Program arguments**. See the [complete override reference](docs/configuration-overrides.md) for all keys, socket settings, custom properties, and embedded integrations.
+
 ## Built-in profiles
 
 Set `profile` under the server's top-level `<Properties>`. Profile names are case-sensitive,
@@ -586,7 +597,7 @@ Example 7 includes a JDK WebSocket test client for login, fragmented movement, p
 
 ## Java Client SDK
 
-Use the official [TenIO Java Client SDK](https://github.com/congcoi123/tenio-java-client-sdk) to connect Java applications to TenIO servers. SDK **1.0.0** supports Java **7+**, manually registered event listeners, TCP/TLS, WebSocket, UDP and Zero/MessagePack payloads. It integrates with console applications, Swing, LibGDX and other Java frameworks. Server-side Core **1.2.1** still requires Java **21+**.
+Use the official [TenIO Java Client SDK](https://github.com/congcoi123/tenio-java-client-sdk) to connect Java applications to TenIO servers. SDK **1.0.0** supports Java **7+**, manually registered event listeners, TCP/TLS, WebSocket, UDP and Zero/MessagePack payloads. It integrates with console applications, Swing, LibGDX and other Java frameworks. Server-side Core **1.3.0** still requires Java **21+**.
 
 Add the SDK dependency to your **client application's** `pom.xml`:
 
@@ -612,7 +623,7 @@ Run TenIO inside the application framework you already use. The adapters connect
 
 | TenIO Spring Boot Starter | TenIO Core dependency | Spring Boot verified | JDK verified |
 | ------------------------- | --------------------- | -------------------- | ------------ |
-| `1.2.1`          | `1.2.1`      | `4.2.0`              | `21`         |
+| `1.3.0`          | `1.3.0`      | `4.2.0`              | `21`         |
 
 [Integration manual](integrations/spring-boot/README.md) · [Example 15 · Spring Boot leaderboard](https://github.com/congcoi123/tenio-examples/blob/master/docs/example15.md)
 
@@ -622,7 +633,7 @@ Run TenIO inside the application framework you already use. The adapters connect
 
 | TenIO Micronaut Adapter | TenIO Core dependency | Micronaut verified | JDK verified |
 | ----------------------- | --------------------- | ------------------ | ------------ |
-| `1.2.1`        | `1.2.1`      | `4.9.4`            | `21`         |
+| `1.3.0`        | `1.3.0`      | `4.9.4`            | `21`         |
 
 [Integration manual](integrations/micronaut/README.md) · [Example 16 · Micronaut greeting](https://github.com/congcoi123/tenio-examples/blob/master/docs/example16.md)
 
@@ -632,7 +643,7 @@ Run TenIO inside the application framework you already use. The adapters connect
 
 | TenIO Quarkus Adapter | TenIO Core dependency | Quarkus verified    | JDK verified |
 | --------------------- | --------------------- | ------------------- | ------------ |
-| `1.2.1`      | `1.2.1`      | `3.33.5` (JVM mode) | `21`         |
+| `1.3.0`      | `1.3.0`      | `3.33.5` (JVM mode) | `21`         |
 
 [Integration manual](integrations/quarkus/README.md) · [Example 17 · Quarkus greeting](https://github.com/congcoi123/tenio-examples/blob/master/docs/example17.md)
 
@@ -642,7 +653,7 @@ Run TenIO inside the application framework you already use. The adapters connect
 
 | TenIO Vert.x Adapter | TenIO Core dependency | Vert.x verified | JDK verified |
 | -------------------- | --------------------- | --------------- | ------------ |
-| `1.2.1`     | `1.2.1`      | `5.0.12`        | `21`         |
+| `1.3.0`     | `1.3.0`      | `5.0.12`        | `21`         |
 
 [Integration manual](integrations/vertx/README.md) · [Example 18 · Vert.x greeting](https://github.com/congcoi123/tenio-examples/blob/master/docs/example18.md)
 
@@ -683,7 +694,7 @@ Maven dependency
 <dependency>
     <groupId>io.github.congcoi123</groupId>
     <artifactId>tenio-core</artifactId>
-    <version>1.2.1</version>
+    <version>1.3.0</version>
 </dependency>
 ```
 GitHub

@@ -38,6 +38,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -55,13 +56,14 @@ class TenioVerticleTest {
         var config = temp.resolve("tenio.xml");
         try (var stream = getClass().getResourceAsStream("/configuration.tenio.xml")) {
             Files.writeString(config, new String(stream.readAllBytes(), StandardCharsets.UTF_8)
-                    .replace("8032", Integer.toString(port)).replace("0.0.0.0", "127.0.0.1"));
+                    .replace("0.0.0.0", "127.0.0.1"));
         }
 
         var observer = new Observer();
         var vertx = Vertx.vertx();
         try {
-            var deployment = vertx.deployVerticle(new TenioVerticle(config.toString(), List.of(observer)))
+            var deployment = vertx.deployVerticle(new TenioVerticle(config.toString(), List.of(observer),
+                            Map.of("socket.tcp.port", Integer.toString(port))))
                     .toCompletionStage().toCompletableFuture().get(15, TimeUnit.SECONDS);
             try (var socket = new Socket("127.0.0.1", port)) {
                 assertEquals(port, socket.getPort());

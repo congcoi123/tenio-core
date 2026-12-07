@@ -180,14 +180,20 @@ public final class ServerImpl extends SystemLogger implements Server {
             configuration = new DefaultCoreConfiguration();
         }
 
-        // get the file path
-        var file = params == null ? null : (params.length == 0 ? null : params[0]);
+        var file = params == null || params.length == 0 ? null : params[0];
+        if (source == null && (params != null && params.length > 1 || file != null && file.startsWith("-"))) {
+            source = ConfigurationSource.readArguments(params, configuration.getClass().getClassLoader());
+        }
 
-        // load the file
-        if (source != null && configuration instanceof CoreConfiguration core) {
-            core.loadPrepared(file, source);
-        } else {
+        if (source == null) {
             configuration.load(file);
+        } else if (configuration instanceof CoreConfiguration core) {
+            core.loadPrepared(source.path(), source);
+        } else {
+            if (source.hasOverrides()) {
+                throw new IllegalArgumentException("TenIO overrides require a configuration extending CoreConfiguration");
+            }
+            configuration.load(source.path());
         }
 
         // verify profile
@@ -200,7 +206,8 @@ public final class ServerImpl extends SystemLogger implements Server {
 
         // Put the current configurations to the logger
         if (isInfoEnabled()) {
-            info("CONFIGURATION", configuration.toString());
+            var rendered = configuration.toString();
+            info("CONFIGURATION", source == null ? rendered : source.formatStartupLog(rendered));
         }
 
         this.configuration = configuration;
@@ -371,14 +378,14 @@ public final class ServerImpl extends SystemLogger implements Server {
         network.setSocketAcceptorWorkers(CoreConstant.DEFAULT_ENGINE_THREAD_POOL_SIZE);
 
         var tcpSocketConfiguration = configuration.get(CoreConfigurationType.NETWORK_TCP) != null
-                        ? (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_TCP)
-                        : null;
+                ? (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_TCP)
+                : null;
         var udpChannelConfiguration = configuration.get(CoreConfigurationType.NETWORK_UDP) != null
-                        ? (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_UDP)
-                        : null;
+                ? (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_UDP)
+                : null;
         var webSocketConfiguration = configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET) != null
-                        ? (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET)
-                        : null;
+                ? (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET)
+                : null;
         network.setSocketConfigurations(tcpSocketConfiguration, udpChannelConfiguration, webSocketConfiguration);
 
         if (udpChannelConfiguration != null) {

@@ -70,11 +70,12 @@ class TenioLifecycleTest {
         var config = temp.resolve("tenio.xml");
         try (var stream = getClass().getResourceAsStream("/configuration.tenio.xml")) {
             Files.writeString(config, new String(stream.readAllBytes(), StandardCharsets.UTF_8)
-                    .replace("8032", Integer.toString(port)).replace("0.0.0.0", "127.0.0.1"));
+                    .replace("0.0.0.0", "127.0.0.1"));
         }
 
         TestService service;
-        try (var context = ApplicationContext.run(Map.of("tenio.enabled", true, "tenio.config", config.toString(), "tenio.test-fixtures", true))) {
+        try (var context = ApplicationContext.run(Map.of("tenio.enabled", true, "tenio.config", config.toString(),
+                "tenio.test-fixtures", true, "tenio.overrides.socket.tcp.port", Integer.toString(port)))) {
             service = context.getBean(TestService.class);
             var commands = ServerImpl.getInstance().getClientCommandManager();
             assertSame(context.getBean(TestCommand.class), commands.getHandlers().get((short) 42));

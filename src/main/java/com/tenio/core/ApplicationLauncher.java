@@ -43,6 +43,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -64,7 +65,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p>Command-line options:
  *
  * <ul>
- *   <li>The first parameter: Path to the configuration file (default: configuration.xml)
+ *   <li>An optional XML path followed by {@code --key=value} configuration overrides
  * </ul>
  *
  * <p>Note: This class is designed to be the single entry point for the application and should not
@@ -98,7 +99,7 @@ public final class ApplicationLauncher extends SystemLogger {
      * Run the application.
      *
      * @param entryClass the {@link Class} which is placed in the root package
-     * @param params     the additional parameters
+     * @param params     optional XML path and configuration overrides
      */
     public static void run(Class<?> entryClass, String[] params) {
         // Logger Configuration
@@ -131,9 +132,20 @@ public final class ApplicationLauncher extends SystemLogger {
      * @throws Exception when configuration, discovery or startup fails
      */
     public static Server startEmbedded(String configurationPath, Collection<?> components) throws Exception {
-        if (configurationPath != null && !Files.isRegularFile(Path.of(configurationPath))) {
-            throw new IllegalArgumentException("TenIO configuration file does not exist: " + configurationPath);
-        }
+        return startEmbedded(configurationPath, components, Map.of());
+    }
+
+    /**
+     * Starts TenIO with application components and configuration overrides.
+     *
+     * @param configurationPath XML path, or null to use the bundled configuration
+     * @param components        concrete application instances with TenIO registration annotations
+     * @param overrides         configuration keys and values without the command-line prefix
+     * @return the running server, which the host must shut down
+     * @throws Exception when configuration, discovery or startup fails
+     */
+    public static Server startEmbedded(String configurationPath, Collection<?> components,
+                                       Map<String, String> overrides) throws Exception {
         var beans = new HashMap<Class<?>, Object>();
         for (var component : components) {
             var type = component.getClass();
@@ -144,21 +156,44 @@ public final class ApplicationLauncher extends SystemLogger {
         var types = ClassLoaderUtility.getClasses(Set.of(FRAMEWORK_PACKAGES));
         types.addAll(beans.keySet());
         var bootstrap = new Bootstrapper(new Injector(types, beans));
-        var args = configurationPath == null ? null : new String[]{configurationPath};
-        return startEmbedded(EmbeddedEntryPoint.class, args, bootstrap);
+        return startEmbedded(EmbeddedEntryPoint.class, configurationPath, overrides, bootstrap);
     }
 
     /**
      * Starts the process-wide server under a host that owns logging and shutdown.
      *
      * @param entryClass bootstrap entry point
-     * @param params     optional XML path as the first argument
+     * @param params     optional XML path and configuration overrides
      * @param bootstrap  host-configured bootstrapper
      * @return the running server, which the host must shut down
      * @throws Exception when configuration, discovery or startup fails
      */
     public static Server startEmbedded(Class<?> entryClass, String[] params, Bootstrapper bootstrap) throws Exception {
-        var source = ConfigurationSource.read(params == null || params.length == 0 ? null : params[0], entryClass.getClassLoader());
+        var source = ConfigurationSource.readArguments(params, entryClass.getClassLoader());
+        return startEmbedded(entryClass, bootstrap, source);
+    }
+
+    /**
+     * Starts TenIO using XML and overrides resolved by the host.
+     *
+     * @param entryClass        bootstrap entry point
+     * @param configurationPath XML path, or null to use the bundled configuration
+     * @param overrides         configuration keys and values without the command-line prefix
+     * @param bootstrap         host-configured bootstrapper
+     * @return the running server, which the host must shut down
+     * @throws Exception when configuration, discovery or startup fails
+     */
+    public static Server startEmbedded(Class<?> entryClass, String configurationPath,
+                                       Map<String, String> overrides, Bootstrapper bootstrap) throws Exception {
+        if (configurationPath != null && !Files.isRegularFile(Path.of(configurationPath))) {
+            throw new IllegalArgumentException("TenIO configuration file does not exist: " + configurationPath);
+        }
+        var source = ConfigurationSource.read(configurationPath, entryClass.getClassLoader(), overrides);
+        return startEmbedded(entryClass, bootstrap, source);
+    }
+
+    private static Server startEmbedded(Class<?> entryClass, Bootstrapper bootstrap,
+                                        ConfigurationSource source) throws Exception {
         bootstrap.runWithProfiles(entryClass, source.profiles(), FRAMEWORK_PACKAGES);
         if (bootstrap.getBootstrapHandler() == null) {
             throw new IllegalArgumentException("Inactive or missing @Bootstrap on " + entryClass.getName());
@@ -172,7 +207,7 @@ public final class ApplicationLauncher extends SystemLogger {
         }
         var server = ServerImpl.getInstance();
         try {
-            server.start(bootstrap.getBootstrapHandler(), params, source);
+            server.start(bootstrap.getBootstrapHandler(), null, source);
         } catch (Exception exception) {
             try {
                 server.shutdown();
@@ -188,7 +223,7 @@ public final class ApplicationLauncher extends SystemLogger {
      * Start the game server with DI mechanism.
      *
      * @param entryClass the {@link Class} which is placed in the root package
-     * @param params     the additional parameters
+     * @param params     optional XML path and configuration overrides
      */
     public void start(Class<?> entryClass, String[] params) {
         // show system information
