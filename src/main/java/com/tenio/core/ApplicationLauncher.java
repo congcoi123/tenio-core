@@ -139,8 +139,8 @@ public final class ApplicationLauncher extends SystemLogger {
      * Starts TenIO with application components and configuration overrides.
      *
      * @param configurationPath XML path, or null to use the bundled configuration
-     * @param components concrete application instances with TenIO registration annotations
-     * @param overrides configuration keys and values without the command-line prefix
+     * @param components        concrete application instances with TenIO registration annotations
+     * @param overrides         configuration keys and values without the command-line prefix
      * @return the running server, which the host must shut down
      * @throws Exception when configuration, discovery or startup fails
      */
@@ -176,10 +176,10 @@ public final class ApplicationLauncher extends SystemLogger {
     /**
      * Starts TenIO using XML and overrides resolved by the host.
      *
-     * @param entryClass bootstrap entry point
+     * @param entryClass        bootstrap entry point
      * @param configurationPath XML path, or null to use the bundled configuration
-     * @param overrides configuration keys and values without the command-line prefix
-     * @param bootstrap host-configured bootstrapper
+     * @param overrides         configuration keys and values without the command-line prefix
+     * @param bootstrap         host-configured bootstrapper
      * @return the running server, which the host must shut down
      * @throws Exception when configuration, discovery or startup fails
      */

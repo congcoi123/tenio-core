@@ -27,67 +27,70 @@ package com.tenio.core.configuration;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.core.io.JsonStringEncoder;
+
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/** Adds startup-only labels without changing the configuration or its JSON representation. */
+/**
+ * Adds startup-only labels without changing the configuration or its JSON representation.
+ */
 final class ConfigurationLog {
 
-  private static final JsonFactory JSON_FACTORY = new JsonFactory();
-  private static final String OVERRIDDEN = " [overridden]";
+    private static final JsonFactory JSON_FACTORY = new JsonFactory();
+    private static final String OVERRIDDEN = " [overridden]";
 
-  private ConfigurationLog() {
-  }
-
-  static String format(String configuration, Map<String, String> fieldPaths) {
-    var keysByPath = new HashMap<String, String>();
-    fieldPaths.forEach((key, path) -> {
-      if (!path.isEmpty()) {
-        keysByPath.put(path, key);
-      }
-    });
-    var remaining = new TreeSet<>(fieldPaths.keySet());
-    var output = new StringBuilder(configuration.length());
-    int copied = 0;
-    try (var parser = JSON_FACTORY.createParser(configuration)) {
-      while (parser.nextToken() != null) {
-        if (!parser.hasToken(JsonToken.FIELD_NAME)) {
-          continue;
-        }
-        var key = keysByPath.get(parser.getParsingContext().pathAsPointer().toString());
-        if (key == null) {
-          continue;
-        }
-        parser.nextToken();
-        parser.finishToken();
-        parser.skipChildren();
-        int end = (int) parser.currentLocation().getCharOffset();
-        if (end < configuration.length() && configuration.charAt(end) == ',') {
-          end++;
-        }
-        output.append(configuration, copied, end).append(OVERRIDDEN);
-        copied = end;
-        remaining.remove(key);
-      }
-    } catch (IOException ignored) {
-      // A custom configuration may render plain text instead of JSON.
-      return appendRemaining(new StringBuilder(configuration), new TreeSet<>(fieldPaths.keySet()));
+    private ConfigurationLog() {
     }
-    output.append(configuration, copied, configuration.length());
-    return appendRemaining(output, remaining);
-  }
 
-  private static String appendRemaining(StringBuilder output, Set<String> keys) {
-    if (!keys.isEmpty()) {
-      output.append("\nConfiguration overrides without a logged field:");
-      for (var key : keys) {
-        output.append("\n  ").append(JsonStringEncoder.getInstance().quoteAsString(key))
-            .append(OVERRIDDEN);
-      }
+    static String format(String configuration, Map<String, String> fieldPaths) {
+        var keysByPath = new HashMap<String, String>();
+        fieldPaths.forEach((key, path) -> {
+            if (!path.isEmpty()) {
+                keysByPath.put(path, key);
+            }
+        });
+        var remaining = new TreeSet<>(fieldPaths.keySet());
+        var output = new StringBuilder(configuration.length());
+        int copied = 0;
+        try (var parser = JSON_FACTORY.createParser(configuration)) {
+            while (parser.nextToken() != null) {
+                if (!parser.hasToken(JsonToken.FIELD_NAME)) {
+                    continue;
+                }
+                var key = keysByPath.get(parser.getParsingContext().pathAsPointer().toString());
+                if (key == null) {
+                    continue;
+                }
+                parser.nextToken();
+                parser.finishToken();
+                parser.skipChildren();
+                int end = (int) parser.currentLocation().getCharOffset();
+                if (end < configuration.length() && configuration.charAt(end) == ',') {
+                    end++;
+                }
+                output.append(configuration, copied, end).append(OVERRIDDEN);
+                copied = end;
+                remaining.remove(key);
+            }
+        } catch (IOException ignored) {
+            // A custom configuration may render plain text instead of JSON.
+            return appendRemaining(new StringBuilder(configuration), new TreeSet<>(fieldPaths.keySet()));
+        }
+        output.append(configuration, copied, configuration.length());
+        return appendRemaining(output, remaining);
     }
-    return output.toString();
-  }
+
+    private static String appendRemaining(StringBuilder output, Set<String> keys) {
+        if (!keys.isEmpty()) {
+            output.append("\nConfiguration overrides without a logged field:");
+            for (var key : keys) {
+                output.append("\n  ").append(JsonStringEncoder.getInstance().quoteAsString(key))
+                        .append(OVERRIDDEN);
+            }
+        }
+        return output.toString();
+    }
 }

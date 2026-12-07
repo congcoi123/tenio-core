@@ -378,14 +378,14 @@ public final class ServerImpl extends SystemLogger implements Server {
         network.setSocketAcceptorWorkers(CoreConstant.DEFAULT_ENGINE_THREAD_POOL_SIZE);
 
         var tcpSocketConfiguration = configuration.get(CoreConfigurationType.NETWORK_TCP) != null
-                        ? (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_TCP)
-                        : null;
+                ? (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_TCP)
+                : null;
         var udpChannelConfiguration = configuration.get(CoreConfigurationType.NETWORK_UDP) != null
-                        ? (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_UDP)
-                        : null;
+                ? (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_UDP)
+                : null;
         var webSocketConfiguration = configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET) != null
-                        ? (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET)
-                        : null;
+                ? (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET)
+                : null;
         network.setSocketConfigurations(tcpSocketConfiguration, udpChannelConfiguration, webSocketConfiguration);
 
         if (udpChannelConfiguration != null) {

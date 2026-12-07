@@ -28,156 +28,159 @@ import com.tenio.common.utility.XmlUtility;
 import com.tenio.core.bootstrap.injector.ProfileSelection;
 import com.tenio.core.configuration.constant.CoreConstant;
 import com.tenio.core.configuration.define.CoreConfigurationType;
+import org.w3c.dom.Document;
+
+import javax.xml.xpath.XPathExpressionException;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-import javax.xml.xpath.XPathExpressionException;
-import org.w3c.dom.Document;
 
-/** XML read once for bootstrap profile selection and runtime configuration. */
+/**
+ * XML read once for bootstrap profile selection and runtime configuration.
+ */
 public final class ConfigurationSource {
 
-  private final Document document;
-  private final String description;
-  private final String path;
-  private final Map<String, String> overrideFieldPaths;
+    private final Document document;
+    private final String description;
+    private final String path;
+    private final Map<String, String> overrideFieldPaths;
 
-  private ConfigurationSource(Document document, String description, String path,
-      Map<String, String> overrides) throws XPathExpressionException {
-    this.document = document;
-    this.description = description;
-    this.path = path;
-    overrideFieldPaths = overrides.isEmpty() ? Map.of()
-        : Map.copyOf(ConfigurationOverrides.apply(document.getDocumentElement(), overrides));
-  }
-
-  /**
-   * Reads XML without configuration overrides.
-   *
-   * @param path optional XML file path
-   * @param loader class loader for the bundled XML
-   * @return the selected XML configuration
-   * @throws Exception if the XML cannot be loaded
-   */
-  public static ConfigurationSource read(String path, ClassLoader loader) throws Exception {
-    return read(path, loader, Map.of());
-  }
-
-  /**
-   * Prepares XML with override keys supplied by an embedding application.
-   *
-   * @param path optional XML file path
-   * @param loader class loader for the bundled XML
-   * @param overrides keys and values without the command-line prefix
-   * @return the effective configuration
-   * @throws Exception if the XML or overrides are invalid
-   */
-  public static ConfigurationSource read(String path, ClassLoader loader,
-      Map<String, String> overrides) throws Exception {
-    if (path != null && new File(path).exists()) {
-      return new ConfigurationSource(XmlUtility.parseFile(new File(path)),
-          "The external configuration file: " + path, path, overrides);
+    private ConfigurationSource(Document document, String description, String path,
+                                Map<String, String> overrides) throws XPathExpressionException {
+        this.document = document;
+        this.description = description;
+        this.path = path;
+        overrideFieldPaths = overrides.isEmpty() ? Map.of()
+                : Map.copyOf(ConfigurationOverrides.apply(document.getDocumentElement(), overrides));
     }
-    try (var stream = loader.getResourceAsStream(CoreConstant.DEFAULT_CONFIGURATION_FILE)) {
-      return new ConfigurationSource(XmlUtility.parseStream(stream),
-          "The external configuration file is not found, use the default: "
-              + CoreConstant.DEFAULT_CONFIGURATION_FILE, path, overrides);
+
+    /**
+     * Reads XML without configuration overrides.
+     *
+     * @param path   optional XML file path
+     * @param loader class loader for the bundled XML
+     * @return the selected XML configuration
+     * @throws Exception if the XML cannot be loaded
+     */
+    public static ConfigurationSource read(String path, ClassLoader loader) throws Exception {
+        return read(path, loader, Map.of());
     }
-  }
 
-  /**
-   * Reads the selected XML and applies overrides before TenIO selects startup profiles.
-   *
-   * @param arguments optional leading XML path and options in the form {@code --key=value}
-   * @param loader class loader for the bundled XML
-   * @return the effective configuration
-   * @throws Exception if the arguments or XML are invalid
-   */
-  public static ConfigurationSource readArguments(String[] arguments, ClassLoader loader)
-      throws Exception {
-    String path = null;
-    var overrides = new LinkedHashMap<String, String>();
-    if (arguments != null) {
-      for (int i = 0; i < arguments.length; i++) {
-        String argument = arguments[i];
-        if (i == 0 && !argument.startsWith("-")) {
-          path = argument;
-          continue;
+    /**
+     * Prepares XML with override keys supplied by an embedding application.
+     *
+     * @param path      optional XML file path
+     * @param loader    class loader for the bundled XML
+     * @param overrides keys and values without the command-line prefix
+     * @return the effective configuration
+     * @throws Exception if the XML or overrides are invalid
+     */
+    public static ConfigurationSource read(String path, ClassLoader loader,
+                                           Map<String, String> overrides) throws Exception {
+        if (path != null && new File(path).exists()) {
+            return new ConfigurationSource(XmlUtility.parseFile(new File(path)),
+                    "The external configuration file: " + path, path, overrides);
         }
-        int separator = argument.indexOf('=');
-        if (!argument.startsWith("--") || separator <= 2) {
-          throw new IllegalArgumentException(
-              "Expected TenIO argument " + (i + 1) + " in the form --key=value");
+        try (var stream = loader.getResourceAsStream(CoreConstant.DEFAULT_CONFIGURATION_FILE)) {
+            return new ConfigurationSource(XmlUtility.parseStream(stream),
+                    "The external configuration file is not found, use the default: "
+                            + CoreConstant.DEFAULT_CONFIGURATION_FILE, path, overrides);
         }
-        String key = argument.substring(2, separator);
-        String value = argument.substring(separator + 1);
-        if ("config".equals(key)) {
-          if (path != null) {
-            throw new IllegalArgumentException("Specify the TenIO configuration file only once");
-          }
-          if (value.isBlank() || !Files.isRegularFile(Path.of(value))) {
-            throw new IllegalArgumentException(
-                "TenIO configuration file does not exist: " + value);
-          }
-          path = value;
-        } else {
-          overrides.put(key, value);
-        }
-      }
     }
-    return read(path, loader, overrides);
-  }
 
-  /**
-   * Returns the profile selection from the effective XML.
-   *
-   * @return the selected profile names
-   * @throws XPathExpressionException if the XML query fails
-   */
-  public Set<String> profiles() throws XPathExpressionException {
-    var profiles = XmlUtility.getNodeList(document, "//Server/Properties/Property[@name='"
-        + CoreConfigurationType.PROFILE.getValue() + "']");
-    int count = profiles.getLength();
-    String value = count == 0 ? null : profiles.item(count - 1).getTextContent();
-    return value != null && value.isBlank() ? Set.of() : ProfileSelection.parseRequired(value);
-  }
+    /**
+     * Reads the selected XML and applies overrides before TenIO selects startup profiles.
+     *
+     * @param arguments optional leading XML path and options in the form {@code --key=value}
+     * @param loader    class loader for the bundled XML
+     * @return the effective configuration
+     * @throws Exception if the arguments or XML are invalid
+     */
+    public static ConfigurationSource readArguments(String[] arguments, ClassLoader loader)
+            throws Exception {
+        String path = null;
+        var overrides = new LinkedHashMap<String, String>();
+        if (arguments != null) {
+            for (int i = 0; i < arguments.length; i++) {
+                String argument = arguments[i];
+                if (i == 0 && !argument.startsWith("-")) {
+                    path = argument;
+                    continue;
+                }
+                int separator = argument.indexOf('=');
+                if (!argument.startsWith("--") || separator <= 2) {
+                    throw new IllegalArgumentException(
+                            "Expected TenIO argument " + (i + 1) + " in the form --key=value");
+                }
+                String key = argument.substring(2, separator);
+                String value = argument.substring(separator + 1);
+                if ("config".equals(key)) {
+                    if (path != null) {
+                        throw new IllegalArgumentException("Specify the TenIO configuration file only once");
+                    }
+                    if (value.isBlank() || !Files.isRegularFile(Path.of(value))) {
+                        throw new IllegalArgumentException(
+                                "TenIO configuration file does not exist: " + value);
+                    }
+                    path = value;
+                } else {
+                    overrides.put(key, value);
+                }
+            }
+        }
+        return read(path, loader, overrides);
+    }
 
-  /**
-   * Returns the original file argument.
-   *
-   * @return the supplied path, or null when no path was supplied
-   */
-  public String path() {
-    return path;
-  }
+    /**
+     * Returns the profile selection from the effective XML.
+     *
+     * @return the selected profile names
+     * @throws XPathExpressionException if the XML query fails
+     */
+    public Set<String> profiles() throws XPathExpressionException {
+        var profiles = XmlUtility.getNodeList(document, "//Server/Properties/Property[@name='"
+                + CoreConfigurationType.PROFILE.getValue() + "']");
+        int count = profiles.getLength();
+        String value = count == 0 ? null : profiles.item(count - 1).getTextContent();
+        return value != null && value.isBlank() ? Set.of() : ProfileSelection.parseRequired(value);
+    }
 
-  /**
-   * Indicates whether startup supplied configuration overrides.
-   *
-   * @return true when overrides were supplied
-   */
-  public boolean hasOverrides() {
-    return !overrideFieldPaths.isEmpty();
-  }
+    /**
+     * Returns the original file argument.
+     *
+     * @return the supplied path, or null when no path was supplied
+     */
+    public String path() {
+        return path;
+    }
 
-  /**
-   * Labels overridden fields in the human-readable startup log.
-   *
-   * @param configuration the rendered configuration
-   * @return the startup log text
-   */
-  public String formatStartupLog(String configuration) {
-    return hasOverrides() ? ConfigurationLog.format(configuration, overrideFieldPaths) : configuration;
-  }
+    /**
+     * Indicates whether startup supplied configuration overrides.
+     *
+     * @return true when overrides were supplied
+     */
+    public boolean hasOverrides() {
+        return !overrideFieldPaths.isEmpty();
+    }
 
-  Document document() {
-    return document;
-  }
+    /**
+     * Labels overridden fields in the human-readable startup log.
+     *
+     * @param configuration the rendered configuration
+     * @return the startup log text
+     */
+    public String formatStartupLog(String configuration) {
+        return hasOverrides() ? ConfigurationLog.format(configuration, overrideFieldPaths) : configuration;
+    }
 
-  String description() {
-    return description;
-  }
+    Document document() {
+        return document;
+    }
+
+    String description() {
+        return description;
+    }
 }
