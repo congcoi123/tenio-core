@@ -1,6 +1,10 @@
 # TenIO Spring Boot Starter
 
-Run a TenIO game server inside a Spring Boot application. Spring constructs application handlers and injects business services. TenIO registers those same instances and owns network I/O, event dispatch, command execution modes and rate limits.
+Run a TenIO game server inside a Spring Boot application. The starter starts TenIO through Spring’s application context lifecycle and shuts it down when the context closes. Spring creates application handlers and injects their services. The starter passes those same instances to TenIO Core, which handles network I/O, event dispatch, command execution modes and rate limits.
+
+| Starter | TenIO Core | Spring Boot verified | JDK verified |
+| --- | --- | --- | --- |
+| `1.3.0` | `1.3.0` | `4.2.0` | `21` |
 
 ## Install
 
