@@ -1,7 +1,7 @@
 /*
 The MIT License
 
-Copyright (c) 2016-2026 kong <congcoi123@gmail.com>
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -45,6 +45,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Exercises tenio verticle behavior through {@code startupAndShutdownRunOnWorkerThreads}.
+ */
 class TenioVerticleTest {
 
     @Test
@@ -76,6 +79,10 @@ class TenioVerticleTest {
         }
     }
 
+    /**
+     * Test observer used by {@code TenioVerticleTest}, with {@code onServerInitialization}, {@code onServerTeardown}
+     * operations.
+     */
     @EventHandler
     public static final class Observer implements EventServerInitialization, EventServerTeardown {
 

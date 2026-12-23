@@ -1,0 +1,114 @@
+/*
+The MIT License
+
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+
+package com.tenio.core.transport.nio;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.SocketAddress;
+import java.net.StandardProtocolFamily;
+import java.net.StandardSocketOptions;
+import java.nio.ByteBuffer;
+import java.nio.channels.DatagramChannel;
+import java.util.Objects;
+
+/**
+ * Bounded, nonblocking local UDP delivery for the staged TCP adapter.
+ * A datagram is never retried, fragmented by this adapter, or sent through TCP.
+ *
+ * @since 2.0.0
+ */
+public final class LocalDatagramDelivery {
+    /** Conservative IPv4 maximum UDP payload including the Core packet header. */
+    public static final int MAX_PAYLOAD_BYTES = 65_507;
+
+    private LocalDatagramDelivery() { }
+
+    /**
+     * Binds one exclusive local IPv4 UDP channel with no reuse or fallback.
+     *
+     * @param port the fixed configured UDP port
+     * @return the caller-owned nonblocking bound channel
+     * @throws IOException if the exact endpoint cannot be bound
+     */
+    public static DatagramChannel bindExclusive(int port) throws IOException {
+        if (port < 1 || port > 65_535) {
+            throw new IllegalArgumentException("Expected a fixed local UDP port");
+        }
+        var channel = DatagramChannel.open(StandardProtocolFamily.INET);
+        try {
+            channel.configureBlocking(false);
+            channel.setOption(StandardSocketOptions.SO_REUSEADDR, false);
+            if (channel.supportedOptions().contains(StandardSocketOptions.SO_REUSEPORT)) {
+                channel.setOption(StandardSocketOptions.SO_REUSEPORT, false);
+            }
+            channel.setOption(StandardSocketOptions.SO_BROADCAST, false);
+            channel.bind(new InetSocketAddress("127.0.0.1", port));
+            return channel;
+        } catch (IOException | RuntimeException | Error failure) {
+            try {
+                channel.close();
+            } catch (IOException cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
+        }
+    }
+
+    /**
+     * Checks that an authenticated UDP association has the same local IP as its TCP peer.
+     *
+     * @param tcpPeer physical TCP remote address
+     * @param udpPeer proposed UDP remote address
+     * @return true only for the same resolved loopback IP and a nonzero UDP port
+     */
+    public static boolean matchesLoopbackPeer(SocketAddress tcpPeer, SocketAddress udpPeer) {
+        return tcpPeer instanceof InetSocketAddress tcp && udpPeer instanceof InetSocketAddress udp
+                && tcp.getAddress() != null && udp.getAddress() != null
+                && tcp.getAddress().isLoopbackAddress() && tcp.getAddress().equals(udp.getAddress())
+                && udp.getPort() > 0;
+    }
+
+    /**
+     * Sends one complete datagram on the existing shared nonblocking channel.
+     *
+     * @param channel the already bound UDP channel; not owned by this adapter
+     * @param tcpPeer physical TCP peer
+     * @param udpPeer the fixed authenticated UDP peer
+     * @param bytes complete encoded datagram, with no stream length prefix
+     * @return true only if the entire datagram was accepted locally
+     * @throws IOException if the local send fails
+     */
+    public static boolean send(DatagramChannel channel, SocketAddress tcpPeer,
+            SocketAddress udpPeer, ByteBuffer bytes) throws IOException {
+        Objects.requireNonNull(bytes, "bytes");
+        int size = bytes.remaining();
+        if (channel == null || !channel.isOpen() || channel.isBlocking()
+                || channel.getLocalAddress() == null
+                || !matchesLoopbackPeer(tcpPeer, udpPeer) || size < 1 || size > MAX_PAYLOAD_BYTES) {
+            return false;
+        }
+        return channel.send(bytes.asReadOnlyBuffer(), udpPeer) == size;
+    }
+}

@@ -28,6 +28,10 @@
             <Port name="http" type="http">9999</Port>
         </Sockets>
         <Properties>
+            <!-- Local test modes: legacy-with-local-staged:19005:32 or local-staged-replacement:8032:32.
+                 Replacement requires server-address=127.0.0.1 and distinct fixed listener ports.
+                 If UDP is enabled: one channel/reader. Standalone HTTP binds only IPv4 loopback in replacement. -->
+            <Property name="tcp-transport-selection">legacy</Property>
             <Property name="websocket-using-ssl">false</Property>
             <!--
                 1 KB  -> 1024

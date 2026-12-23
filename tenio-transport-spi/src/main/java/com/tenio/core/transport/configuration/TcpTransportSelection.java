@@ -1,0 +1,224 @@
+/*
+The MIT License
+
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+
+package com.tenio.core.transport.configuration;
+
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+/**
+ * Immutable startup selection for the TCP transport. Both experimental modes are
+ * loopback-only; replacement is restricted to a dedicated local test configuration.
+ *
+ * @since 2.0.0
+ */
+public final class TcpTransportSelection {
+    /** Default, unchanged TCP transport selection. */
+    public static final String LEGACY = "legacy";
+    private static final Pattern STAGED = Pattern.compile(
+            "(legacy-with-local-staged|local-staged-replacement):([1-9][0-9]{0,4}):([1-9][0-9]?)");
+    private final LocalStagedTcpSettings localStaged;
+    private final boolean replacement;
+
+    private TcpTransportSelection(LocalStagedTcpSettings localStaged, boolean replacement) {
+        this.localStaged = localStaged;
+        this.replacement = replacement;
+    }
+
+    /**
+     * Parses a single complete startup setting. An omitted setting selects legacy.
+     * A staged selection requires an explicit fixed port and connection limit.
+     *
+     * @param value configuration value, or null when omitted
+     * @return validated immutable selection
+     */
+    public static TcpTransportSelection parse(String value) {
+        if (value == null || LEGACY.equals(value.strip())) {
+            return new TcpTransportSelection(null, false);
+        }
+        var match = STAGED.matcher(value.strip());
+        if (!match.matches()) {
+            throw new IllegalArgumentException(
+                    "tcp-transport-selection must be legacy, legacy-with-local-staged:<port>:<limit>"
+                            + " or local-staged-replacement:<port>:<limit>");
+        }
+        int port = Integer.parseInt(match.group(2));
+        int limit = Integer.parseInt(match.group(3));
+        return new TcpTransportSelection(new LocalStagedTcpSettings(port, limit),
+                "local-staged-replacement".equals(match.group(1)));
+    }
+
+    /**
+     * Rejects ambiguous listener assignment without binding a socket.
+     * Legacy TCP must remain configured for this companion-only selection.
+     *
+     * @param legacyTcpConfigured whether the normal TCP endpoint is configured
+     * @param listenerPorts all configured listener ports
+     */
+    public void validateListeners(boolean legacyTcpConfigured, int... listenerPorts) {
+        if (localStaged == null) {
+            return;
+        }
+        if (replacement) {
+            throw new IllegalArgumentException("Use replacement-specific listener validation");
+        }
+        if (!legacyTcpConfigured) {
+            throw new IllegalArgumentException("Local staged TCP requires a configured legacy TCP");
+        }
+        for (int port : listenerPorts) {
+            if (port == localStaged.port()) {
+                throw new IllegalArgumentException(
+                        "Local staged TCP port conflicts with a configured listener");
+            }
+        }
+    }
+
+    /**
+     * Validates the isolated replacement mode. The configured TCP endpoint provides
+     * the precise port but is not instantiated as a legacy listener. This overload
+     * validates the TCP-only case; UDP requires the complete configuration below.
+     *
+     * @param serverAddress configured server address
+     * @param legacyTcpPort configured TCP port or zero if absent
+     * @param udpConfigured whether UDP is configured
+     * @param httpConfigured whether HTTP is configured
+     * @param webSocketPort configured WebSocket port or minus one if absent
+     */
+    public void validateReplacement(String serverAddress, int legacyTcpPort,
+            boolean udpConfigured, boolean httpConfigured, int webSocketPort) {
+        if (!replacement) {
+            throw new IllegalArgumentException("Expected local staged replacement mode");
+        }
+        if (!"127.0.0.1".equals(serverAddress)) {
+            throw new IllegalArgumentException(
+                    "Local staged replacement requires server-address=127.0.0.1");
+        }
+        if (legacyTcpPort != localStaged.port()) {
+            throw new IllegalArgumentException(
+                    "Local staged replacement must match the configured TCP port");
+        }
+        if (udpConfigured || httpConfigured) {
+            throw new IllegalArgumentException("Local staged replacement requires UDP and HTTP disabled");
+        }
+        if (webSocketPort == 0 || webSocketPort < -1 || webSocketPort > 65_535) {
+            throw new IllegalArgumentException(
+                    "Local staged replacement requires a fixed WebSocket port");
+        }
+        if (webSocketPort == localStaged.port()) {
+            throw new IllegalArgumentException("Local staged replacement conflicts with WebSocket port");
+        }
+    }
+
+    /**
+     * Validates replacement with an optional independent local UDP reader.
+     * The local UDP service is deliberately a single exclusive channel and reader.
+     *
+     * @param serverAddress configured server address
+     * @param legacyTcpPort configured TCP port or zero if absent
+     * @param udpPort configured UDP port or minus one if absent
+     * @param udpCacheSize configured UDP channel count
+     * @param readerWorkers configured socket reader worker count
+     * @param readerBufferBytes maximum encoded UDP payload accepted by the reader
+     * @param httpConfigured whether HTTP is configured
+     * @param webSocketPort configured WebSocket port or minus one if absent
+     */
+    public void validateReplacementWithUdp(String serverAddress, int legacyTcpPort,
+            int udpPort, int udpCacheSize, int readerWorkers, int readerBufferBytes,
+            boolean httpConfigured, int webSocketPort) {
+        if (httpConfigured) {
+            throw new IllegalArgumentException("Local staged replacement requires HTTP disabled");
+        }
+        validateReplacementListeners(serverAddress, legacyTcpPort, udpPort, udpCacheSize,
+                readerWorkers, readerBufferBytes, -1, webSocketPort);
+    }
+
+    /**
+     * Validates all explicitly configured private replacement listeners. Absent optional
+     * listeners use -1; present listeners must use distinct fixed ports on IPv4 loopback.
+     *
+     * @param serverAddress configured server address
+     * @param legacyTcpPort configured TCP port or zero if absent
+     * @param udpPort configured UDP port or minus one if absent
+     * @param udpCacheSize configured UDP channel count
+     * @param readerWorkers configured socket reader worker count
+     * @param readerBufferBytes maximum encoded UDP payload
+     * @param httpPort configured standalone HTTP port or minus one if absent
+     * @param webSocketPort configured WebSocket port or minus one if absent
+     */
+    public void validateReplacementListeners(String serverAddress, int legacyTcpPort,
+            int udpPort, int udpCacheSize, int readerWorkers, int readerBufferBytes,
+            int httpPort, int webSocketPort) {
+        validateReplacement(serverAddress, legacyTcpPort, false, false, webSocketPort);
+        if (httpPort != -1 && (httpPort < 1 || httpPort > 65_535 || httpPort == legacyTcpPort
+                || httpPort == udpPort || httpPort == webSocketPort)) {
+            throw new IllegalArgumentException(
+                    "Local staged replacement requires a distinct fixed HTTP port");
+        }
+        if (udpPort == -1) {
+            return;
+        }
+        if (udpPort < 1 || udpPort > 65_535 || udpPort == legacyTcpPort || udpPort == webSocketPort) {
+            throw new IllegalArgumentException(
+                    "Local staged replacement requires a distinct fixed UDP port");
+        }
+        if (udpCacheSize != 1 || readerWorkers != 1) {
+            throw new IllegalArgumentException(
+                    "Local staged replacement UDP requires cache-size=1 and socket-reader=1");
+        }
+        if (readerBufferBytes < 1 || readerBufferBytes > 65_507) {
+            throw new IllegalArgumentException(
+                    "Local staged replacement UDP requires socket-reader-buffer-size=1..65507");
+        }
+    }
+
+    /**
+     * Whether the configured legacy TCP listener must be suppressed for a local test.
+     *
+     * @return true only for isolated replacement
+     */
+    public boolean replacesLegacyTcp() {
+        return replacement;
+    }
+
+    /**
+     * Returns the selected mode name for startup diagnostics.
+     *
+     * @return the selected TCP startup mode
+     */
+    public String modeName() {
+        if (replacement) {
+            return "local-staged-replacement";
+        }
+        return localStaged == null ? LEGACY : "legacy-with-local-staged";
+    }
+
+    /**
+     * Returns local staging settings only when explicitly selected.
+     *
+     * @return empty for legacy-only startup
+     */
+    public Optional<LocalStagedTcpSettings> localStaged() {
+        return Optional.ofNullable(localStaged);
+    }
+}

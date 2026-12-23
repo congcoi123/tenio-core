@@ -128,8 +128,19 @@ $RECYCLE.BIN/
 
 
 #---------------------------------------#
-# AI Agents Ignores                       #
+# Local Development Ignores             #
 #---------------------------------------#
 
-# Claude Code
-.claude
+/tools/
+/docs/architecture/
+/docs/validation/
+/AGENTS.md
+/AI-HANDOFF.md
+/CLAUDE.md
+/.claude/
+/.codex/
+/.agents/
+/.ai/
+/ai/
+/*.patch
+/*.diff

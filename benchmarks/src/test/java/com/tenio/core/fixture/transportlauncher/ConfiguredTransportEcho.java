@@ -1,0 +1,166 @@
+/*
+The MIT License
+
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+
+package com.tenio.core.fixture.transportlauncher;
+
+import com.tenio.common.data.DataCollection;
+import com.tenio.common.data.DataUtility;
+import com.tenio.common.data.msgpack.element.MsgPackMap;
+import com.tenio.common.data.zero.ZeroMap;
+import com.tenio.core.bootstrap.annotation.Component;
+import com.tenio.core.entity.Player;
+import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
+import com.tenio.core.handler.event.EventConnectionEstablishedResult;
+import com.tenio.core.handler.event.EventReceivedMessageFromPlayer;
+import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.server.ServerImpl;
+import java.util.UUID;
+
+/** Responds to an actual connection request, identifying the physical Core session route. */
+@Component
+public final class ConfiguredTransportEcho
+    implements EventConnectionEstablishedResult<DataCollection>,
+    EventReceivedMessageFromPlayer<Player, DataCollection> {
+  @Override
+  public void onConnectionEstablishedResult(Connection session, DataCollection message,
+      ConnectionEstablishedResult result) {
+    if (result != ConnectionEstablishedResult.SUCCESS) {
+      throw new IllegalStateException("Unexpected fixture admission result " + result);
+    }
+    String route = session.isStagedTcp() ? "staged-tcp"
+        : session.isWebSocket() ? "websocket" : "legacy-tcp";
+    DataCollection reply;
+    if (message instanceof ZeroMap zero) {
+      String proof = zero.getString("proof");
+      if (proof.startsWith("udp-auth-")) {
+        // A unique disposable fixture credential exercises real player/session association.
+        ServerImpl.getInstance().getApi().login(proof, session);
+        verifyInitialOwner(proof, session);
+      }
+      var zeroReply = DataUtility.newZeroMap().putString("proof", proof).putString("route", route);
+      if (proof.startsWith("udp-auth-recovery-")) {
+        var enrollment = enroll(proof, session);
+        zeroReply.putString("token", enrollment.getString("token"));
+        zeroReply.putString("logical", enrollment.getString("logical"));
+        zeroReply.putString("physical", enrollment.getString("physical"));
+      }
+      reply = zeroReply;
+    } else if (message instanceof MsgPackMap msg) {
+      String proof = msg.getString("proof");
+      if (proof.startsWith("ws-auth-")) {
+        ServerImpl.getInstance().getApi().login(proof, session);
+        verifyInitialOwner(proof, session);
+      }
+      var webReply = DataUtility.newMsgMap().putString("proof", proof).putString("route", route);
+      if (proof.startsWith("ws-auth-recovery-")) {
+        var enrollment = enroll(proof, session);
+        webReply.putString("token", enrollment.getString("token"));
+        webReply.putString("logical", enrollment.getString("logical"));
+        webReply.putString("physical", enrollment.getString("physical"));
+      }
+      reply = webReply;
+    } else {
+      throw new IllegalArgumentException("Expected a map in the launcher fixture");
+    }
+    ServerImpl.getInstance().write(ResponseImpl.newInstance()
+        .setContent(reply).setRecipientConnection(session), false);
+  }
+
+  @Override
+  public void onReceivedMessageFromPlayer(Player player, DataCollection message) {
+    if (message instanceof MsgPackMap msg) {
+      String proof = msg.getString("proof");
+      var session = player.getConnection().orElseThrow();
+      if (!session.isWebSocket() || !proof.startsWith("ws-data-")) {
+        throw new IllegalArgumentException("Unexpected fixture WebSocket message");
+      }
+      var reply = DataUtility.newMsgMap().putString("proof", proof);
+      if (proof.startsWith("ws-data-recovery-")) {
+        synchronized (player) {
+          var mutation = mutate(player);
+          reply.putInteger("score", mutation.getInteger("score"));
+          reply.putInteger("cursor", mutation.getInteger("cursor"));
+        }
+      }
+      ServerImpl.getInstance().write(ResponseImpl.newInstance()
+          .setContent(reply).setRecipientSession(player.getSession().orElseThrow()), false);
+      return;
+    }
+    if (!(message instanceof ZeroMap zero)) {
+      throw new IllegalArgumentException("Expected a Zero map in the UDP fixture");
+    }
+    String proof = zero.getString("proof");
+    var session = player.getConnection().orElseThrow();
+    var reply = DataUtility.newZeroMap().putString("proof", proof);
+    if (proof.startsWith("tcp-data-recovery-")) {
+      synchronized (player) {
+        var mutation = mutate(player);
+        reply.putInteger("score", mutation.getInteger("score")).putInteger("cursor", mutation.getInteger("cursor"));
+      }
+    }
+    var response = ResponseImpl.newInstance().setContent(reply);
+    if (proof.startsWith("udp-data-")) {
+      response.onlyUdp();
+    } else if (!proof.startsWith("tcp-data-")) {
+      throw new IllegalArgumentException("Unexpected fixture message");
+    }
+    ServerImpl.getInstance().write(response.setRecipientSession(player.getSession().orElseThrow()), false);
+  }
+  private static void verifyInitialOwner(String identity, Connection connection) {
+    var server = ServerImpl.getInstance();
+    var player = server.getPlayerManager().getPlayerByIdentity(identity);
+    var logical = player.getSession().orElseThrow();
+    var initial = server.getSessionManager().currentBinding(identity).orElseThrow();
+    if (initial.session() != logical || initial.physicalConnectionId() != connection.getId()
+        || server.getSessionManager().find(identity).orElseThrow() != logical) {
+      throw new IllegalStateException("Authenticated login has inconsistent logical ownership");
+    }
+  }
+
+  private static ZeroMap enroll(String identity, Connection session) {
+    var server = ServerImpl.getInstance();
+    var player = server.getPlayerManager().getPlayerByIdentity(identity);
+    player.setProperty(ConfiguredTransportRecovery.SCORE, 0);
+    var binding = server.getSessionManager().currentBinding(identity).orElseThrow();
+    if (binding.physicalConnectionId() != session.getId()
+        || player.getSession().orElseThrow() != binding.session()) {
+      throw new IllegalStateException("Enrollment has no current physical owner");
+    }
+    String logical = UUID.randomUUID().toString();
+    binding.session().putAttribute(ConfiguredTransportRecovery.LOGICAL_MARKER, logical);
+    return DataUtility.newZeroMap().putString("token", server.getRecoveryManager().issue(player))
+        .putString("logical", logical).putString("physical", Long.toString(binding.physicalConnectionId()));
+  }
+
+  private static ZeroMap mutate(Player player) {
+    int score = (Integer) player.getProperty(ConfiguredTransportRecovery.SCORE) + 1;
+    player.setProperty(ConfiguredTransportRecovery.SCORE, score);
+    long cursor = ServerImpl.getInstance().getRecoveryManager().record(player,
+        DataUtility.newZeroMap().putInteger("score", score));
+    return DataUtility.newZeroMap().putInteger("score", score)
+        .putInteger("cursor", Math.toIntExact(cursor));
+  }
+
+}

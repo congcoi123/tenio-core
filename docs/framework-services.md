@@ -71,10 +71,10 @@ Unexpected read/write loss and connection exceptions can retain enrolled players
 player does not make messages durable across a process restart. Existing idle-player maintenance
 can end a recovery window earlier; choose an idle timeout longer than the desired grace period.
 
-`credentials(session, message)` returns the identity, opaque token and last applied sequence when
+`credentials(connection, message)` returns the identity, opaque token and last applied sequence when
 the handshake requests recovery, or null for the existing login/retry flow. Never return an identity
 based only on a player name as proof of recovery. A present invalid/expired token closes the fresh
-session; it does not fall back to a normal login. One claim wins concurrent attempts. Successful
+connection; it does not fall back to a normal login. One claim wins concurrent attempts. Successful
 recovery rotates the token. Failed attachment/delivery revokes the prior credential and requires a
 new authenticated login.
 
@@ -91,12 +91,12 @@ used by state changes/broadcasts: override it to hold that context across `captu
 `resumed(...)`. The default implementation is appropriate only when the application already
 serializes those operations. The application supplies a consistent snapshot/cursor pair.
 
-The new session is attached before `resumed` delivers the snapshot, ordered replay and rotated
-token. The session's virtual reader waits up to five seconds for an in-flight delivery before dispatching
+The new physical connection is attached before `resumed` delivers the snapshot, ordered replay and rotated
+token. The connection's virtual reader waits up to five seconds for an in-flight delivery before dispatching
 queued gameplay, preserving the recovery barrier without silently discarding commands. Failed or
 timed-out delivery closes the new connection. Clients must still wait for the recovery response
 before sending gameplay commands. PLAYER_CONNECTION_RESUMED
-is emitted after the callback completes. Existing old-session fencing remains active. An application
+is emitted after the callback completes. Existing old-connection fencing remains active. An application
 must serialize live broadcasts with recovery delivery to prevent newer output overtaking the
 snapshot; it must not block network threads indefinitely waiting for external services.
 
@@ -166,7 +166,7 @@ TLS/framing/compression overhead. Packets must not be mutated after enqueue. Rep
 one unclaimed update with the same key and transport and appends the newer one, preserving FIFO
 among retained important events. A replacement rejected by policy restores the prior packet at
 its original position. Expiry uses monotonic time. Packet TTL starts at `setDeliveryOptions`,
-which the framework calls while creating a packet during `Response.write()`/`writeThenClose()`.
+which the framework calls while creating a packet during `Response.write()`/`ConnectionResponse.writeThenClose()`.
 Assigning `Response.delivery(...)` beforehand does not start a TTL. Serialization, encoding and
 admission wait after packet creation consume that lifetime. Claimed, fragmented and final-close packets
 are protected. Data already handed to a socket cannot be replaced or expired. A failed or rejected
@@ -297,11 +297,10 @@ Server shutdown closes the registry. Client adapters must apply ordered revision
 revisions, request a fresh snapshot, and check the resync marker. State changes are not automatically
 written to sockets: applications choose their envelopes, authentication and send cadence.
 
-## Validation and rollout
+## Validation
 
-Run `mvn clean verify -Dgpg.skip=true` on Java 21. GPG skip affects signing only. Include all existing
-unit tests, new concurrency/boundary tests, the compile-checked Java examples and disabled-path
-benchmark evidence. Integration tests exercise recovery through the common processor for TCP and
+Run `mvn clean verify checkstyle:check` at the repository root on Java 21. The suite includes
+concurrency, module-boundary and documented-example compilation tests. Integration tests exercise recovery through the common processor for TCP and
 WebSocket; they are not an end-to-end test of a real remote client or TLS deployment.
 
 Start with command routing and delivery policies, then implement the client's recovery handshake.
@@ -310,3 +309,18 @@ discovery and replicated state use application-defined client envelopes; negotia
 versions before sending those messages to older deployed clients. Example 13 in tenio-examples
 provides a runnable TCP server/client integration; TLS and remote deployment remain application
 integration checks.
+
+### Logical response addressing
+
+For ordinary authenticated gameplay, `response().setRecipientPlayer(player)` addresses the
+player's logical session, and `response().setRecipientSession(session)` addresses it directly.
+Both capture the current physical ownership generation. A delayed response does not follow a
+replacement socket, and a detached target is not automatically queued for replay. Use the existing
+recovery policy for replay when needed. Use `connectionResponse().setRecipientConnection(connection)` for
+pre-authentication, recovery handshakes, and reliable final writes. The logical Response interface
+no longer exposes connection targeting, physical recipient groups or final close. The
+ConnectionResponse interface does not expose logical targets. Both runtime views retain the
+explicit generation and mixed-target validation. An authenticated command/event's synchronous reply to its own
+session remains fenced to the original connection even if the command is still running during
+reconnection. Capture an address before handing work to an independent asynchronous task if it
+must remain tied to that generation.

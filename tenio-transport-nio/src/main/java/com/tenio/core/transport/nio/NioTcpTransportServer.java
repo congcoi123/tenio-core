@@ -1,0 +1,269 @@
+/*
+The MIT License
+
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+
+package com.tenio.core.transport.nio;
+
+import com.tenio.core.transport.api.TransportConnection;
+import com.tenio.core.transport.api.TransportListener;
+import com.tenio.core.transport.api.TransportServer;
+import com.tenio.core.transport.configuration.TransportServerConfig;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.channels.SelectionKey;
+import java.nio.channels.Selector;
+import java.nio.channels.ServerSocketChannel;
+import java.nio.channels.SocketChannel;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+
+/**
+ * A single-use selector-driven TCP acceptor. One worker owns the listening socket
+ * and selector. The listener owns an accepted connection after its callback
+ * returns normally; stopping the acceptor does not close handed-off sockets.
+ * Callbacks run on the acceptor worker and must not wait for that worker to stop.
+ *
+ * @since 2.0.0
+ */
+public final class NioTcpTransportServer implements TransportServer {
+
+    private final TransportServerConfig config;
+    private final int backlog;
+    private final AcceptedConnectionFactory connectionFactory;
+    private final CompletableFuture<Void> started = new CompletableFuture<>();
+    private final CompletableFuture<Void> stopped = new CompletableFuture<>();
+    private final CompletionStage<Void> startView = started.minimalCompletionStage();
+    private final CompletionStage<Void> stopView = stopped.minimalCompletionStage();
+    private TransportListener listener;
+    private Selector acceptSelector;
+    private InetSocketAddress localAddress;
+    private boolean startRequested;
+    private boolean stopRequested;
+    private boolean terminated;
+
+    NioTcpTransportServer(TransportServerConfig config) {
+        this(config, channel -> new NioTcpTransportConnection(channel, null));
+    }
+
+    NioTcpTransportServer(TransportServerConfig config, AcceptedConnectionFactory connectionFactory) {
+        this.config = config;
+        this.backlog = parseBacklog(config);
+        this.connectionFactory = Objects.requireNonNull(connectionFactory, "connectionFactory");
+    }
+
+    @Override
+    public synchronized void setListener(TransportListener listener) {
+        if (startRequested || stopRequested || terminated) {
+            throw new IllegalStateException("Listener cannot change after startup or shutdown");
+        }
+        this.listener = Objects.requireNonNull(listener, "listener");
+    }
+
+    /**
+     * Returns the bound address while the listener is available.
+     *
+     * @return the actual local socket address, including any OS-selected port
+     */
+    @Override
+    public synchronized Optional<InetSocketAddress> localAddress() {
+        return Optional.ofNullable(localAddress);
+    }
+
+    @Override
+    public CompletionStage<Void> start() {
+        TransportListener selected;
+        synchronized (this) {
+            if (stopRequested || terminated) {
+                return CompletableFuture.failedStage(
+                        new IllegalStateException("TCP acceptor cannot restart after shutdown"));
+            }
+            if (startRequested) {
+                return startView;
+            }
+            if (listener == null) {
+                return CompletableFuture.failedStage(
+                        new IllegalStateException("Install a listener before starting the TCP acceptor"));
+            }
+            startRequested = true;
+            selected = listener;
+        }
+        try {
+            Thread.ofVirtual().name("tenio-nio-tcp-accept").start(() -> serve(selected));
+        } catch (RuntimeException | Error failure) {
+            terminate(selected, false, failure);
+        }
+        return startView;
+    }
+
+    @Override
+    public CompletionStage<Void> stop() {
+        Selector selector;
+        boolean neverStarted;
+        synchronized (this) {
+            if (stopRequested || terminated) {
+                return stopView;
+            }
+            stopRequested = true;
+            localAddress = null;
+            selector = acceptSelector;
+            neverStarted = !startRequested;
+        }
+        if (selector != null) {
+            selector.wakeup();
+        }
+        if (neverStarted) {
+            terminate(null, false, null);
+        }
+        return stopView;
+    }
+
+    private void serve(TransportListener selected) {
+        boolean ready = false;
+        Throwable failure = null;
+        try (Selector selector = Selector.open();
+                ServerSocketChannel server = ServerSocketChannel.open()) {
+            synchronized (this) {
+                if (stopRequested) {
+                    return;
+                }
+                acceptSelector = selector;
+            }
+            server.configureBlocking(false);
+            server.bind(new InetSocketAddress(config.bindAddress(), config.port()), backlog);
+            server.register(selector, SelectionKey.OP_ACCEPT);
+            InetSocketAddress bound = (InetSocketAddress) server.getLocalAddress();
+            synchronized (this) {
+                if (stopRequested) {
+                    return;
+                }
+                localAddress = bound;
+                ready = true;
+            }
+            started.complete(null);
+
+            while (!stopping()) {
+                int selectedCount = selector.select();
+                selector.selectedKeys().clear();
+                if (selectedCount != 0 && !stopping()) {
+                    handOff(server.accept(), selected);
+                }
+            }
+        } catch (IOException | RuntimeException | Error error) {
+            failure = error;
+        } finally {
+            terminate(selected, ready, failure);
+        }
+    }
+
+    private void handOff(SocketChannel candidate, TransportListener selected) throws IOException {
+        if (candidate == null) {
+            return;
+        }
+        TransportConnection connection = null;
+        try {
+            if (stopping()) {
+                candidate.close();
+                return;
+            }
+            candidate.configureBlocking(false);
+            connection = Objects.requireNonNull(connectionFactory.create(candidate), "accepted connection");
+            selected.onConnection(connection);
+        } catch (IOException | RuntimeException | Error failure) {
+            try {
+                if (connection instanceof NioTcpStreamConnection streamConnection) {
+                    streamConnection.abort(failure);
+                } else {
+                    candidate.close();
+                }
+            } catch (IOException closeFailure) {
+                if (failure != closeFailure) {
+                    failure.addSuppressed(closeFailure);
+                }
+            }
+            throw failure;
+        }
+    }
+
+    private synchronized boolean stopping() {
+        return stopRequested;
+    }
+
+    private void terminate(TransportListener selected, boolean ready, Throwable failure) {
+        synchronized (this) {
+            terminated = true;
+            acceptSelector = null;
+            localAddress = null;
+        }
+        if (!ready) {
+            started.completeExceptionally(failure == null
+                    ? new CancellationException("TCP acceptor stopped before readiness") : failure);
+            // A startup failure is reported by start(); its resources are already closed.
+            stopped.complete(null);
+            return;
+        }
+        if (failure == null) {
+            stopped.complete(null);
+        } else {
+            try {
+                selected.onFailure(failure);
+            } catch (RuntimeException | Error callbackFailure) {
+                if (failure != callbackFailure) {
+                    failure.addSuppressed(callbackFailure);
+                }
+            } finally {
+                stopped.completeExceptionally(failure);
+            }
+        }
+    }
+
+    private static int parseBacklog(TransportServerConfig config) {
+        for (String name : config.options().keySet()) {
+            if (!"backlog".equals(name)) {
+                throw new IllegalArgumentException("Unsupported NIO TCP option: " + name);
+            }
+        }
+        String raw = config.options().get("backlog");
+        if (raw == null) {
+            return 0;
+        }
+        try {
+            int value = Integer.parseInt(raw);
+            if (value > 0) {
+                return value;
+            }
+        } catch (NumberFormatException ignored) {
+            // Report the same validation message for all invalid values.
+        }
+        throw new IllegalArgumentException("NIO TCP backlog must be a positive integer");
+    }
+    /**
+     * Builds the provider-specific connection adapter for an accepted socket.
+     */
+    @FunctionalInterface
+    interface AcceptedConnectionFactory {
+        TransportConnection create(SocketChannel channel) throws IOException;
+    }
+}

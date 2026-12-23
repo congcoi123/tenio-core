@@ -1,0 +1,296 @@
+/*
+The MIT License
+
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+
+package com.tenio.core.command.client;
+
+import com.tenio.common.data.DataCollection;
+import com.tenio.common.data.zero.ZeroMap;
+import com.tenio.common.data.zero.utility.ZeroUtility;
+import com.tenio.core.bootstrap.annotation.ClientCommand;
+import com.tenio.core.entity.Player;
+import com.tenio.core.entity.implement.DefaultPlayer;
+import com.tenio.core.server.session.SessionManager;
+import com.tenio.core.transport.session.ConnectionBinding;
+import com.tenio.core.network.entity.connection.Connection;
+import org.junit.jupiter.api.Test;
+
+import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * Exercises command execution behavior through {@code detachesQueuedInputAndPreservesSessionOrder}, {@code
+ * queuedCommandsFromReplacedSessionAreSuppressed}, {@code
+ * authenticatedReplacementUsesTheSameLogicalLaneAndDropsOldQueuedWork} and related scenarios.
+ */
+class CommandExecutionTest {
+
+    @Test
+    void detachesQueuedInputAndPreservesSessionOrder() {
+        var manager = new ClientCommandManager();
+        var handler = new Ordered();
+        Player player = mock(Player.class);
+        Connection session = mock(Connection.class);
+        when(player.getConnection()).thenReturn(Optional.of(session));
+        when(session.isActivated()).thenReturn(true);
+        when(session.getId()).thenReturn(1L);
+        try {
+            manager.registerCommand((short) 10, handler);
+            manager.invoke((short) 10, player, ZeroUtility.newZeroMap());
+            CommandDispatcherTest.await(handler.entered);
+            var input = ZeroUtility.newZeroMap().putString("value", "before");
+            manager.invoke((short) 10, player, input);
+            input.putString("value", "after");
+            handler.release.countDown();
+            CommandDispatcherTest.await(handler.done);
+            assertEquals("before", handler.observed.get());
+        } finally {
+            handler.release.countDown();
+            manager.clear();
+        }
+    }
+
+    @Test
+    void queuedCommandsFromReplacedSessionAreSuppressed() {
+        var manager = new ClientCommandManager();
+        var handler = new Ordered();
+        Player player = mock(Player.class);
+        Connection session = mock(Connection.class);
+        var bound = new AtomicReference<>(session);
+        when(player.getConnection()).thenAnswer(call -> Optional.ofNullable(bound.get()));
+        when(session.isActivated()).thenReturn(true);
+        when(session.getId()).thenReturn(3L);
+        try {
+            manager.registerCommand((short) 10, handler);
+            manager.invoke((short) 10, player, ZeroUtility.newZeroMap());
+            CommandDispatcherTest.await(handler.entered);
+            manager.invoke((short) 10, player, ZeroUtility.newZeroMap().putString("value", "stale"));
+            bound.set(mock(Connection.class));
+            handler.release.countDown();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (manager.outstandingCommands() > 0 && System.nanoTime() < deadline) {
+                Thread.onSpinWait();
+            }
+            assertEquals(0, manager.outstandingCommands());
+            assertNull(handler.observed.get());
+        } finally {
+            handler.release.countDown();
+            manager.clear();
+        }
+    }
+
+    @Test
+    void authenticatedReplacementUsesTheSameLogicalLaneAndDropsOldQueuedWork() throws Exception {
+        var commands = new ClientCommandManager();
+        var sessions = new SessionManager();
+        var handler = new LogicalOrdered();
+        Player player = DefaultPlayer.newInstance("alice");
+        Connection first = connect(player, 11L);
+        var oldPhysical = new ConnectionBinding();
+        var logical = sessions.login(player, first, oldPhysical);
+        var old = sessions.capture(logical).orElseThrow();
+        try {
+            commands.registerCommand((short) 61, handler);
+            commands.invokeAuthenticated((short) 61, player, ZeroUtility.newZeroMap().putString("value", "first"),
+                    sessions, first, old);
+            CommandDispatcherTest.await(handler.entered);
+            commands.invokeAuthenticated((short) 61, player, ZeroUtility.newZeroMap().putString("value", "stale"),
+                    sessions, first, old);
+            Connection replacement = connect(player, 12L);
+            assertTrue(sessions.attach(player, replacement, new ConnectionBinding()));
+            commands.invokeAuthenticated((short) 61, player, ZeroUtility.newZeroMap().putString("value", "new"),
+                    sessions, replacement, sessions.capture(logical).orElseThrow());
+            assertFalse(handler.newEntered.await(250, TimeUnit.MILLISECONDS));
+            handler.release.countDown();
+            CommandDispatcherTest.await(handler.newEntered);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (commands.outstandingCommands() > 0 && System.nanoTime() < deadline) {
+                Thread.onSpinWait();
+            }
+            assertEquals(0, commands.outstandingCommands());
+            assertEquals(java.util.List.of("first", "new"), handler.executed);
+        } finally {
+            handler.release.countDown();
+            commands.clear();
+        }
+    }
+
+    @Test
+    void staleGenerationIsRejectedEvenOnTheSamePhysicalConnection() {
+        var commands = new ClientCommandManager();
+        var sessions = new SessionManager();
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        Player player = DefaultPlayer.newInstance("alice");
+        Connection connection = connect(player, 21L);
+        var physical = new ConnectionBinding();
+        var logical = sessions.login(player, connection, physical);
+        var old = sessions.capture(logical).orElseThrow();
+        assertTrue(sessions.attach(player, connection, physical));
+        var current = sessions.capture(logical).orElseThrow();
+        try {
+            commands.registerCommand((short) 62, new AbstractClientCommandHandler<>() {
+                @Override
+                public void execute(Player sender, DataCollection data) {
+                    calls.incrementAndGet();
+                }
+            });
+            commands.invokeAuthenticated((short) 62, player, null, sessions, connection, old);
+            assertEquals(0, calls.get());
+            commands.invokeAuthenticated((short) 62, player, null, sessions, connection, current);
+            assertEquals(1, calls.get());
+        } finally {
+            commands.clear();
+        }
+    }
+
+    private static Connection connect(Player player, long id) {
+        Connection connection = mock(Connection.class);
+        when(connection.getId()).thenReturn(id);
+        when(connection.getName()).thenReturn("alice");
+        when(connection.isActivated()).thenReturn(true);
+        when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+        player.setConnection(connection);
+        return connection;
+    }
+
+    /**
+     * Test logical ordered used by {@code CommandExecutionTest}, with {@code execute} operations.
+     */
+    @ClientCommand(value = 61, execution = ExecutionMode.SESSION, mailboxCapacity = 4)
+    static class LogicalOrdered extends AbstractClientCommandHandler<Player, DataCollection> {
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        final CountDownLatch newEntered = new CountDownLatch(1);
+        final java.util.List<String> executed = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        @Override
+        public void execute(Player player, DataCollection message) {
+            String value = ((ZeroMap) message).getString("value");
+            executed.add(value);
+            if ("first".equals(value)) {
+                entered.countDown();
+                CommandDispatcherTest.await(release);
+            } else if ("new".equals(value)) {
+                newEntered.countDown();
+            }
+        }
+    }
+
+    @Test
+    void existingUnannotatedHandlersRemainSynchronous() {
+        var manager = new ClientCommandManager();
+        var called = new AtomicReference<Thread>();
+        var handler = new AbstractClientCommandHandler<>() {
+            @Override
+            public void execute(Player player, DataCollection data) {
+                called.set(Thread.currentThread());
+            }
+        };
+        manager.registerCommand((short) 1, handler);
+        manager.invoke((short) 1, null, null);
+        assertSame(Thread.currentThread(), called.get());
+        assertEquals(0, manager.outstandingCommands());
+        manager.clear();
+    }
+
+    @Test
+    void differentPlayersAndHandlersShareTheRoomMailboxBound() {
+        var manager = new ClientCommandManager();
+        var first = new RoomOrdered();
+        var second = new RoomOrdered();
+        var room = mock(com.tenio.core.entity.Room.class);
+        when(room.getId()).thenReturn(88L);
+        Player a = mock(Player.class);
+        Player b = mock(Player.class);
+        Connection sa = mock(Connection.class);
+        Connection sb = mock(Connection.class);
+        when(a.getConnection()).thenReturn(Optional.of(sa));
+        when(b.getConnection()).thenReturn(Optional.of(sb));
+        when(sa.getId()).thenReturn(1L);
+        when(sb.getId()).thenReturn(2L);
+        when(sa.isActivated()).thenReturn(true);
+        when(sb.isActivated()).thenReturn(true);
+        when(a.getCurrentRoom()).thenReturn(Optional.of(room));
+        when(b.getCurrentRoom()).thenReturn(Optional.of(room));
+        try {
+            manager.registerCommand((short) 12, first);
+            manager.registerCommand((short) 13, second);
+            manager.invoke((short) 12, a, ZeroUtility.newZeroMap());
+            CommandDispatcherTest.await(first.entered);
+            manager.invoke((short) 13, b, ZeroUtility.newZeroMap());
+            assertThrows(
+                    RejectedExecutionException.class,
+                    () -> manager.invoke((short) 13, b, ZeroUtility.newZeroMap())
+            );
+        } finally {
+            first.release.countDown();
+            second.release.countDown();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (manager.outstandingCommands() > 0 && System.nanoTime() < deadline) {
+                Thread.onSpinWait();
+            }
+            manager.clear();
+        }
+    }
+
+    /**
+     * Test ordered used by {@code CommandExecutionTest}, with {@code execute} operations.
+     */
+    @ClientCommand(value = 10, execution = ExecutionMode.SESSION, mailboxCapacity = 2)
+    static class Ordered extends AbstractClientCommandHandler<Player, DataCollection> {
+        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        final CountDownLatch done = new CountDownLatch(2);
+        final AtomicReference<String> observed = new AtomicReference<>();
+
+        @Override
+        public void execute(Player player, DataCollection message) {
+            if (entered.getCount() > 0) {
+                entered.countDown();
+                CommandDispatcherTest.await(release);
+            } else {
+                observed.set(((ZeroMap) message).getString("value"));
+            }
+            done.countDown();
+        }
+    }
+
+    /**
+     * Fixture room ordered type used by {@code CommandExecutionTest}.
+     */
+    @ClientCommand(value = 12, execution = ExecutionMode.ROOM, mailboxCapacity = 2)
+    static class RoomOrdered extends Ordered {
+    }
+}

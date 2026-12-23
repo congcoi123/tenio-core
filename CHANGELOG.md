@@ -1,5 +1,28 @@
 # CHANGELOG
 
+## Unreleased (2.0.0)
+
+### Architecture and API
+- Reorganized the framework into the `tenio-core` Maven parent and nine JAR modules. Applications depend on `tenio-runtime`; the parent is not an executable artifact.
+- Extracted the Netty WebSocket listener and physical connection adapter, and Jetty HTTP listener, into separate modules; existing runtime application integration remains.
+- Added cross-platform benchmark CI and full first-party MIT source headers.
+- Distinguished the authenticated logical `Session` from the physical `Connection`, with runtime-owned binding generations and transport-independent recovery.
+- Separated logical `Response` and physical `ConnectionResponse` addressing. Stale input and delayed output cannot act on a replacement connection.
+- Separated logical session services, transport contracts, NIO provider, stream protocol and local staging orchestration into dedicated modules.
+- Retained the connection-replacing event for physical final-response delivery, separate from successful connection resumption.
+
+### Networking and lifecycle
+- Preserved standalone application startup with TCP, UDP, WebSocket and HTTP; retained host lifecycle adapters for Spring Boot, Micronaut, Quarkus and Vert.x.
+- Added bounded stream ingress, ordered writes, explicit cancellation and drain deadlines, admission limits and transport diagnostics.
+- Improved connection replacement, recovery fencing, shutdown ordering and cleanup after disconnect.
+- Fenced recovery completion/abort with logical-session incarnation and recovery-generation tokens; added stale-claim regression coverage.
+- Kept QUIC and WebTransport outside this release.
+
+### Build and documentation
+- Updated module guides, JavaDocs, license notices, examples and architecture illustration.
+- Added regression coverage for modular classpaths, transport recovery, connection lifecycle and standalone startup.
+- Consolidated reproducible headless benchmarks in a dedicated directory with CMD and shell launchers, readable summaries and structured receipts.
+
 ## 0.0.1 2021-10-13 Feature release
 **Initial release**
 - NIO mechanism  

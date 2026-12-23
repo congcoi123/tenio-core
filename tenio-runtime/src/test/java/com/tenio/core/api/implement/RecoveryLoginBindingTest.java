@@ -1,0 +1,145 @@
+/*
+The MIT License
+
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+
+package com.tenio.core.api.implement;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.entity.Player;
+import com.tenio.core.entity.implement.DefaultPlayer;
+import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
+import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.entity.manager.PlayerManager;
+import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.recovery.RecoveryManager;
+import com.tenio.core.server.Server;
+import com.tenio.core.server.session.SessionManager;
+import com.tenio.core.transport.session.ConnectionBinding;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Exercises recovery login binding behavior through {@code
+ * directLoginPublishesRecoverableLogicalOwnerBeforeApplicationLoginEvent}, {@code
+ * customPlayerLoginHasSameRecoveryBinding}, {@code racingCloseCannotPublishSuccessfulLoginOrLeaveCurrentOwner} and
+ * related scenarios.
+ */
+class RecoveryLoginBindingTest {
+  private final Server server = mock(Server.class);
+  private final PlayerManager players = mock(PlayerManager.class);
+  private final EventManager events = mock(EventManager.class);
+  private final ConnectionManager sessions = mock(ConnectionManager.class);
+  private final Player player = DefaultPlayer.newInstance("alice");
+  private final Connection session = mock(Connection.class);
+  private final SessionManager registry = new SessionManager();
+  private final ConnectionBinding physical = new ConnectionBinding();
+
+  @BeforeEach
+  void setUp() {
+    when(server.getPlayerManager()).thenReturn(players);
+    when(server.getEventManager()).thenReturn(events);
+    when(server.getConnectionManager()).thenReturn(sessions);
+    when(server.getSessionManager()).thenReturn(registry);
+    var recovery = mock(RecoveryManager.class);
+    when(server.getRecoveryManager()).thenReturn(recovery);
+    when(players.createPlayerWithConnection("alice", session)).thenReturn(player);
+    player.setConnection(session);
+    when(session.getId()).thenReturn(7L);
+    when(session.getName()).thenReturn("alice");
+    when(session.isActivated()).thenReturn(true);
+    when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+    when(sessions.getConnectionBinding(7L)).thenReturn(Optional.of(physical));
+
+  }
+
+  @Test
+  void directLoginPublishesRecoverableLogicalOwnerBeforeApplicationLoginEvent() {
+    doAnswer(ignored -> {
+      var association = physical.playerAssociation().orElseThrow();
+      var bound = registry.currentBinding("alice").orElseThrow();
+      assertEquals(7L, bound.physicalConnectionId());
+      assertSame(bound.session(), association.session());
+      assertSame(bound.session(), player.getSession().orElseThrow());
+      assertEquals(bound.generation(), association.generation());
+      return null;
+    }).when(events).emit(ServerEvent.PLAYER_LOGIN, player);
+
+    ServerApiImpl.newInstance(server).login("alice", session);
+    verify(events).emit(ServerEvent.PLAYER_LOGIN, player);
+  }
+
+  @Test
+  void customPlayerLoginHasSameRecoveryBinding() {
+    ServerApiImpl.newInstance(server).login(player);
+    verify(players).addPlayer(player);
+    assertSame(registry.find("alice").orElseThrow(), physical.session().orElseThrow());
+    verify(events).emit(ServerEvent.PLAYER_LOGIN, player);
+  }
+
+  @Test
+  void racingCloseCannotPublishSuccessfulLoginOrLeaveCurrentOwner() throws Exception {
+    when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true, true, false);
+    assertThrows(IllegalStateException.class,
+        () -> ServerApiImpl.newInstance(server).login("alice", session));
+    assertFalse(registry.currentBinding("alice").isPresent());
+    assertFalse(physical.playerAssociation().isPresent());
+    assertTrue(player.getSession().isEmpty());
+    assertTrue(registry.find("alice").isEmpty());
+    verify(events, never()).emit(ServerEvent.PLAYER_LOGIN, player);
+    verify(session).close(ConnectionDisconnectMode.REFUSED_CONNECTION,
+        PlayerDisconnectMode.CONNECTION_LOST);
+  }
+
+  @Test
+  void ordinaryLoginWithoutRecoveryHasTheSameLogicalOwner() {
+    when(server.getRecoveryManager()).thenReturn(null);
+    ServerApiImpl.newInstance(server).login("alice", session);
+    assertSame(player.getSession().orElseThrow(), registry.find("alice").orElseThrow());
+    assertSame(player.getSession().orElseThrow(), physical.session().orElseThrow());
+    verify(events).emit(ServerEvent.PLAYER_LOGIN, player);
+  }
+
+  @Test
+  void serverSideLoginHasALogicalSessionWithoutAPhysicalOwner() {
+    Player bot = DefaultPlayer.newInstance("bot");
+    when(players.createPlayer("bot")).thenReturn(bot);
+    ServerApiImpl.newInstance(server).login("bot");
+    assertSame(bot.getSession().orElseThrow(), registry.find("bot").orElseThrow());
+    assertTrue(registry.currentBinding("bot").isEmpty());
+    verify(events).emit(ServerEvent.PLAYER_LOGIN, bot);
+  }
+}

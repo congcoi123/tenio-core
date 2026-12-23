@@ -19,6 +19,19 @@ Once you've come up with a good design, go ahead and submit a pull request (PR).
 - Follow appropriate style for code contributions and commit messages.
 - Be sure your author field in git is properly filled out with your full name and email address so we can credit you.
 
+## Java conventions
+
+- Use descriptive names, explicit imports, braces around control-flow bodies, four-space
+  member indentation and eight-space continuation indentation for new code. Keep existing
+  formatting consistent when changing an established class.
+- Write meaningful JavaDocs for classes (including tests), public and protected members,
+  record components and applicable exceptions. Document ownership, ordering, concurrency
+  and failure contracts where relevant. Include `@since` for newly introduced APIs.
+- Preserve the original license and copyright notices. Include the MIT header in new
+  first-party Java source, including test classes.
+- Run `mvn clean verify checkstyle:check` from the repository root before submitting a
+  change. Include tests for behavioral changes. Do not publish unreleased coordinates.
+
 ## Commit conventions
 `TenIO` is using [conventional commits](https://www.conventionalcommits.org), you can enter commit with the message:
 ```sh

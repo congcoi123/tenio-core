@@ -1,7 +1,7 @@
 /*
 The MIT License
 
-Copyright (c) 2016-2026 kong <congcoi123@gmail.com>
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -35,15 +35,24 @@ import org.springframework.context.annotation.Profile;
 
 import java.util.List;
 
+/**
+ * Fixture registration fixtures type used by {@code RegistrationFixtures}.
+ */
 public final class RegistrationFixtures {
 
     private RegistrationFixtures() {
     }
 
+    /**
+     * Fixture application package type used by {@code RegistrationFixtures}.
+     */
     @AutoConfigurationPackage
     public static class ApplicationPackage {
     }
 
+    /**
+     * Test core observer used by {@code RegistrationFixtures}, with {@code onServerTeardown} operations.
+     */
     @EventHandler
     public static final class CoreObserver implements EventServerTeardown {
 
@@ -59,6 +68,9 @@ public final class RegistrationFixtures {
         }
     }
 
+    /**
+     * Test core command used by {@code RegistrationFixtures}, with {@code execute} operations.
+     */
     @ClientCommand(44)
     @Profile("unmanaged-command")
     public static final class CoreCommand extends AbstractClientCommandHandler<Player, DataCollection> {

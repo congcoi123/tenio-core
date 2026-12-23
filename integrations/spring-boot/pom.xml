@@ -39,7 +39,7 @@
     <dependencies>
         <dependency>
             <groupId>io.github.congcoi123</groupId>
-            <artifactId>tenio-core</artifactId>
+            <artifactId>tenio-runtime</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

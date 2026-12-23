@@ -1,0 +1,208 @@
+/*
+The MIT License
+
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+
+package com.tenio.core.transport.session;
+
+import com.tenio.core.transport.api.ClientConnection;
+import com.tenio.core.api.session.Session;
+import com.tenio.core.session.internal.LogicalSessionRegistry;
+import com.tenio.core.transport.api.TransportConnection;
+
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * Fenced association between a logical session and its current physical connection.
+ *
+ * @since 2.0.0
+ */
+public final class ConnectionBinding {
+
+    private boolean retired;
+    private long lastAssociatedGeneration;
+    private final AtomicReference<LogicalSessionRegistry.Binding> playerAssociation = new AtomicReference<>();
+    private final AtomicReference<Snapshot> current = new AtomicReference<>(new Snapshot(null, 0));
+
+    /**
+     * Creates a physical binding without a logical session. Authentication may associate one later.
+     * @since 2.0.0
+     */
+    public ConnectionBinding() {
+        // Pre-authentication connections have no player session.
+    }
+
+    /**
+     * Returns the authenticated logical session associated with this connection, if any.
+     *
+     * @return the associated session or empty before authentication or after retirement
+     * @since 2.0.0
+     */
+    public Optional<Session> session() {
+        return playerAssociation().map(LogicalSessionRegistry.Binding::session);
+    }
+
+    /**
+     * Publishes the player-scoped logical session and exact registry generation after authentication.
+     *
+     * @param association the exact logical ownership token
+     * @return whether the token was installed or was already current
+     * @throws NullPointerException if the association is null
+     */
+    public synchronized boolean associate(LogicalSessionRegistry.Binding association) {
+        Objects.requireNonNull(association, "association");
+        if (retired) {
+            return false;
+        }
+        LogicalSessionRegistry.Binding previous = playerAssociation.get();
+        if (previous == association) {
+            return true;
+        }
+        // Never allow an older generation to return after clearing a newer association.
+        if (association.generation() <= lastAssociatedGeneration) {
+            return false;
+        }
+        playerAssociation.set(association);
+        lastAssociatedGeneration = association.generation();
+        return true;
+    }
+
+    /**
+     * Retrieves the exact installed logical ownership token.
+     *
+     * @return the association token when present
+     */
+    public Optional<LogicalSessionRegistry.Binding> playerAssociation() {
+        return Optional.ofNullable(playerAssociation.get());
+    }
+
+    /**
+     * Clears only the exact supplied ownership token.
+     *
+     * @param expected the previously installed token
+     * @return whether this token was still current and cleared
+     * @throws NullPointerException if the token is null
+     */
+    public synchronized boolean clearAssociation(LogicalSessionRegistry.Binding expected) {
+        return playerAssociation.compareAndSet(Objects.requireNonNull(expected, "expected"), null);
+    }
+
+    /**
+     * Permanently fences this physical binding against later association and clears its token.
+     * This does not close the logical session, which is independently owned by the registry.
+     * @since 2.0.0
+     */
+    public synchronized void retire() {
+        retired = true;
+        playerAssociation.set(null);
+    }
+
+    /**
+     * Installs a physical connection and advances its fencing generation.
+     *
+     * @param connection the new physical connection
+     * @return the installed immutable snapshot
+     * @throws NullPointerException if the connection is null
+     * @throws IllegalStateException if this binding is retired
+     */
+    public synchronized Snapshot bind(ClientConnection connection) {
+        Objects.requireNonNull(connection, "connection");
+        if (retired) {
+            throw new IllegalStateException("Physical connection binding is retired");
+        }
+        while (true) {
+            Snapshot previous = current.get();
+            Snapshot next = new Snapshot(connection, previous.generation() + 1);
+            if (current.compareAndSet(previous, next)) {
+                return next;
+            }
+        }
+    }
+
+    /**
+     * Detaches only the matching physical connection and generation.
+     *
+     * @param connection the exact previously installed physical connection
+     * @param generation the generation of the owner to detach
+     * @return whether the matching owner was detached
+     * @throws NullPointerException if the connection is null
+     */
+    public boolean unbind(ClientConnection connection, long generation) {
+        Objects.requireNonNull(connection, "connection");
+        while (true) {
+            Snapshot previous = current.get();
+            if (previous.connection() != connection || previous.generation() != generation) {
+                return false;
+            }
+            if (current.compareAndSet(previous, new Snapshot(null, previous.generation()))) {
+                return true;
+            }
+        }
+    }
+
+    /**
+     * Retrieves a consistent immutable snapshot of the physical binding.
+     *
+     * @return the current connection and generation snapshot
+     */
+    public Snapshot snapshot() {
+        return current.get();
+    }
+    /**
+     * Retrieves the current provider-independent physical connection.
+     *
+     * @return the physical connection, or empty when detached
+     */
+    public Optional<ClientConnection> clientConnection() {
+        return Optional.ofNullable(current.get().connection());
+    }
+    /**
+     * Retrieves the current raw provider connection.
+     *
+     * @return the raw provider connection, if present
+     */
+    public Optional<TransportConnection> connection() {
+        return clientConnection().map(ClientConnection::transportConnection);
+    }
+
+    /**
+     * Immutable physical connection and fencing generation.
+     *
+     * @param connection the current connection, or null when detached
+     * @param generation the nonnegative generation
+     * @since 2.0.0
+     */
+    public record Snapshot(ClientConnection connection, long generation) {
+        /**
+         * Validates the physical binding generation.
+         *
+         * @throws IllegalArgumentException if the generation is negative
+         */
+        public Snapshot {
+            if (generation < 0) {
+                throw new IllegalArgumentException("generation cannot be negative");
+            }
+        }
+    }
+}

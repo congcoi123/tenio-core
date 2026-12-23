@@ -1,7 +1,7 @@
 /*
 The MIT License
 
-Copyright (c) 2016-2026 kong <congcoi123@gmail.com>
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -61,6 +61,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Exercises tenio lifecycle behavior through {@code preservesSystemCommandMetadata}, {@code disabledByDefault},
+ * {@code rejectsMissingExplicitConfiguration} and related scenarios.
+ */
 class TenioLifecycleTest {
 
     @Test
@@ -170,15 +174,24 @@ class TenioLifecycleTest {
         context.registerBean(Events.class, () -> new Events(events));
     }
 
+    /**
+     * Fixture application type used by {@code TenioLifecycleTest}.
+     */
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration
     @ComponentScan(basePackageClasses = TenioLifecycleTest.class)
     static class Application {
     }
 
+    /**
+     * Carries {@code values} for {@code TenioLifecycleTest}.
+     */
     private record Events(List<String> values) {
     }
 
+    /**
+     * Test observer used by {@code TenioLifecycleTest}, with {@code onServerInitialization} operations.
+     */
     @EventHandler(profile = "default")
     public static final class Observer implements EventServerInitialization {
 
@@ -194,6 +207,9 @@ class TenioLifecycleTest {
         }
     }
 
+    /**
+     * Test ready command used by {@code TenioLifecycleTest}, with {@code execute} operations.
+     */
     @ClientCommand(value = 42, name = "Ready", description = "Marks a player ready",
             profile = "default", requestsPerSecond = 2, burst = 3)
     public static final class ReadyCommand extends AbstractClientCommandHandler<Player, DataCollection> {
@@ -209,6 +225,9 @@ class TenioLifecycleTest {
         }
     }
 
+    /**
+     * Test inactive command used by {@code TenioLifecycleTest}, with {@code execute} operations.
+     */
     @ClientCommand(value = 43, profile = "inactive")
     public static final class InactiveCommand extends AbstractClientCommandHandler<Player, DataCollection> {
 
@@ -218,6 +237,9 @@ class TenioLifecycleTest {
         }
     }
 
+    /**
+     * Test check command used by {@code TenioLifecycleTest}, with {@code execute} operations.
+     */
     @SystemCommand(label = "check", usage = "status", description = "Checks status",
             isBackgroundRunning = true, profile = "monitor")
     public static final class CheckCommand extends AbstractSystemCommandHandler {

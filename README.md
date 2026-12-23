@@ -12,8 +12,8 @@
 
 <p align="center">
   <a href="https://github.com/congcoi123/tenio"><img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat&logo=openjdk&logoColor=white" alt="Java 21 or newer"></a>
-  <a href="https://central.sonatype.com/artifact/io.github.congcoi123/tenio-core"><img src="https://img.shields.io/maven-central/v/io.github.congcoi123/tenio-core?style=flat&label=Maven%20Central" alt="Maven Central version"></a>
-  <a href="https://javadoc.io/doc/io.github.congcoi123/tenio-core"><img src="https://javadoc.io/badge2/io.github.congcoi123/tenio-core/javadoc.svg" alt="API documentation"></a>
+  <a href="https://central.sonatype.com/artifact/io.github.congcoi123/tenio-core"><img src="https://img.shields.io/maven-central/v/io.github.congcoi123/tenio-core?style=flat&label=Previous%20release" alt="Previously published Core version"></a>
+  <a href="https://javadoc.io/doc/io.github.congcoi123/tenio-core"><img src="https://javadoc.io/badge2/io.github.congcoi123/tenio-core/javadoc.svg" alt="Previous release API documentation"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat" alt="MIT license"></a>
 </p>
 
@@ -34,12 +34,52 @@
   <a href="#framework-integrations">Framework integrations</a> ·
   <a href="#java-client-sdk">Java Client SDK</a> ·
   <a href="https://github.com/congcoi123/tenio-examples#readme">Examples</a> ·
-  <a href="https://javadoc.io/doc/io.github.congcoi123/tenio-core">API reference</a>
+  <a href="https://javadoc.io/doc/io.github.congcoi123/tenio-core">Previous release API reference</a>
 </p>
 
 TenIO Core is an open-source Java networking runtime for real-time multiplayer games, with integrations for Spring Boot, Micronaut, Quarkus, and Vert.x.
 
 Run it as a standalone game server or embed it in an existing Java application. TenIO provides TCP, UDP, WebSocket, and HTTP transports, plus sessions, rooms, command routing, and scheduling.
+
+### Session and connection model
+
+A logical `com.tenio.core.api.session.Session` represents the authenticated
+player independently of a physical
+`com.tenio.core.network.entity.connection.Connection`. The runtime manages
+session ownership, recovery and current connection binding; applications can
+read the state and update session metadata. Use `response()` for authenticated
+gameplay addressed to a player or logical session, and `connectionResponse()`
+for a particular physical connection. Delayed responses are generation-fenced
+to prevent delivery to a replacement connection.
+
+## Module architecture
+
+![TenIO Maven reactor structure: parent and runtime modules](assets/tenio-core-module-architecture.jpg)
+
+The repository now has a Maven parent (`tenio-core`, packaging POM) and nine
+JAR modules. The application dependency for standalone and embedded use is `tenio-runtime`.
+Java package names stay under `com.tenio.core`.
+
+Supported transports are TCP, UDP, WebSocket and HTTP. QUIC and WebTransport
+are not supported in this release.
+
+| Module | Responsibility |
+| --- | --- |
+| [tenio-api](tenio-api/README.md) | Logical session contract |
+| [tenio-services](tenio-services/README.md) | Logical session registry and generation fencing |
+| [tenio-transport-spi](tenio-transport-spi/README.md) | Provider, channel and capability contracts |
+| [tenio-protocol](tenio-protocol/README.md) | Reliable stream packet ordering and ingress |
+| [tenio-transport-nio](tenio-transport-nio/README.md) | Standalone NIO TCP provider |
+| [tenio-transport-staging](tenio-transport-staging/README.md) | Explicit local staging orchestration |
+| [tenio-transport-websocket](tenio-transport-websocket/README.md) | Netty listener and SPI-backed physical WebSocket connections |
+| [tenio-http](tenio-http/README.md) | Jetty servlet container and HTTP listener |
+| [tenio-runtime](tenio-runtime/README.md) | Runtime composition and central integration tests |
+
+Runtime retains the existing application handshake, codec, session, controller and service-lifecycle adapters.
+
+Build and test all modules from the repository root with Java 21 and Maven.
+See the [benchmarks](benchmarks/README.md), [installation](#installation) and [validation](docs/validation.md)
+guides.
 
 ## Framework features
 
@@ -129,8 +169,8 @@ TenIO implementations can override them; an unavailable diagnostic is not the sa
 | `Room` | Short `addPlayer` overloads delegate without a password, with the default slot and participant role; short spectator promotion uses the default slot. `clear()` throws unless implemented. | Override only to customize those defaults; implement cleanup for a custom room. |
 | `RoomManager` | Ownerless creation delegates with `null` owner. `clear()` and discovery enablement throw unless supported; `getDirectory()` returns `null`. `refreshDiscovery(room)` refreshes an existing directory, otherwise does nothing. | Custom managers must implement discovery/cleanup. Publish rooms explicitly; direct room mutations require refresh. |
 | `ChannelManager` | `createChannel(id)` delegates with `null` properties. | Supply properties through the full overload. |
-| `Session` | `close()` uses `EXCEPTION` for connection and player reasons. Inbound monitoring enablement is a no-op; statistics return `null`. `pollSlowConsumingOutboundQueueWarning()` delegates to the backlog getter; `pollOutboundQueueFullWarning()` permits reporting an outbound capacity/policy rejection. | Use explicit close reasons; custom sessions implement diagnostics and warning suppression if offered. `SessionImpl` supports monitor-gated diagnostics and per-session warning suppression. |
-| `SessionManager` | `getOperationalHistory()` returns `null`. | Custom managers return their configured recorder; callers handle absence. |
+| `Connection` | `close()` uses `EXCEPTION` for connection and player reasons. Inbound monitoring enablement is a no-op; statistics return `null`. `pollSlowConsumingOutboundQueueWarning()` delegates to the backlog getter; `pollOutboundQueueFullWarning()` permits reporting an outbound capacity/policy rejection. | Use explicit close reasons; custom sessions implement diagnostics and warning suppression if offered. `ConnectionImpl` supports monitor-gated diagnostics and per-session warning suppression. |
+| `ConnectionManager` | `getOperationalHistory()` returns `null`. | Custom managers return their configured recorder; callers handle absence. |
 | `Response` | Delivery methods have no fallback implementation. `ResponseImpl` starts with no delivery options and basic FIFO behavior. | Custom responses implement `delivery(...)` and `getDeliveryOptions()`; queue policy controls admission independently of mode. |
 | `Packet` | Delivery methods have no fallback implementation. `PacketImpl` starts with no options and deadline `0` (none). | Custom packets implement the delivery metadata contract. |
 | `OutboundQueue` | The short monitoring overload enables diagnostics plus optional history. `statistics()` reports current depth, `-1` for unavailable capacity/high-water/drop counters, and `0` pressure age. Delivery counters default to `-1`. `put` reports admission as an enum; `putWithDelivery` delegates to it and preserves its result. | `OutboundQueueImpl` supplies diagnostics and delivery semantics. Custom queues must implement admission results and override delivery methods to provide replacement/expiry; the fallback preserves their admission result. |
@@ -215,7 +255,7 @@ when connections close.
 ## Sessions and recovery
 
 TenIO supports token-based session recovery with authoritative snapshots, bounded event replay,
-or a snapshot followed by replay. A successful recovery attaches the new TCP/WebSocket session,
+or a snapshot followed by replay. A successful recovery attaches the new TCP/WebSocket connection,
 rotates the token and fences the replaced connection before gameplay resumes.
 
 Register a `RecoveryPolicy` bean to define the application's recovery handshake and snapshot.
@@ -319,7 +359,7 @@ The first packet with delivery options activates a default 1 MiB queued-payload 
 Configure `session.fetchOutboundQueue().configureDeliveryByteLimit(bytes)` before publishing the
 session to change it; zero disables the byte bound. TTL begins when packet delivery options are
 assigned during writing, including serialization/encoding time. Configuring `Response.delivery(...)`
-earlier does not start that deadline. `writeThenClose()` closes TCP/WebSocket recipients even if
+earlier does not start that deadline. `ConnectionResponse.writeThenClose()` closes TCP/WebSocket recipients even if
 its final packet is rejected or writing fails.
 
 | Transport | Default admission rule |
@@ -493,9 +533,9 @@ Enter a command in the field at the bottom and press Enter. Up recalls older com
 moves forward or restores the text you were typing. `clear` clears the output and closing the window
 leaves the server running.
 
-![TenIO admin console showing server statistics and command output 1](assets/tenio-core-admin-console-1.png)
-![TenIO admin console showing server statistics and command output 2](assets/tenio-core-admin-console-2.png)
-![TenIO admin console showing server statistics and command output 3](assets/tenio-core-admin-console-3.png)
+![TenIO admin console showing server statistics and command output 1](assets/tenio-core-admin-console-1.jpg)
+![TenIO admin console showing server statistics and command output 2](assets/tenio-core-admin-console-2.jpg)
+![TenIO admin console showing server statistics and command output 3](assets/tenio-core-admin-console-3.jpg)
 
 | Command | Usage |
 | --- | --- |
@@ -615,7 +655,7 @@ See the [SDK README](https://github.com/congcoi123/tenio-java-client-sdk#readme)
 
 ## Framework integrations
 
-Run TenIO inside the application framework you already use. The adapters connect the host's startup and shutdown lifecycle to TenIO. The versions below are the combinations verified on the JVM with the dedicated examples. Each adapter uses the matching TenIO Core version.
+Run TenIO inside the application framework you already use. The adapters connect the host's startup and shutdown lifecycle to TenIO. The version tables describe the previously published 1.3.0 integrations. The source adapters use the runtime module; validation of applications built on the new module structure remains pending.
 
 ### Spring Boot
 
@@ -667,9 +707,8 @@ Run TenIO inside the application framework you already use. The adapters connect
 - [Runnable server/client example](https://github.com/congcoi123/tenio-examples#example-13-framework-services):
   a TCP walkthrough of the framework services and client protocol.
 - [Validation](./docs/validation.md): regression coverage, integration checks and benchmark scope.
-- [Benchmark source](./src/test/java/com/tenio/core/benchmark/DisabledFeatureBenchmark.java): run
-  `DisabledFeatureBenchmark.main()` in IntelliJ. The [benchmark instructions](./docs/benchmarks/disabled-results.md)
-  include command-line steps for Windows, Linux and macOS.
+- [Benchmarks and headless workloads](benchmarks/README.md): reproducible pressure tests,
+  workload commands, and measured results.
 
 ## Requirements
 Java 21+
@@ -688,15 +727,62 @@ Please check out the [changelog](./CHANGELOG.md) for more details.
 Please check out the [checklist](./CHECKLIST.md) and [contributing guideline](./CONTRIBUTING.md) for more details.
 
 ## Installation
-Maven dependency
+### Build from source
+
+`tenio-core` is now the reactor parent (POM), **not the application JAR**.
+Standalone applications and integrations depend on `tenio-runtime`, which
+brings the eight required JAR modules transitively. The source currently uses
+unreleased module coordinates with version 1.3.0.
+Use an isolated Maven repository for source builds: installing the parent into
+the normal Maven cache would overwrite the published monolithic 1.3.0 POM.
+Do not publish these unreleased coordinates.
+
+For an isolated build from the repository root:
+
+```cmd
+set "TENIO_M2=%TEMP%\tenio-migration-%RANDOM%-%RANDOM%"
+mvn.cmd "-Dmaven.repo.local=%TENIO_M2%" install
+```
+
+If TenIO Common 1.1.0 is not already resolvable, install its pinned checkout
+into that same isolated Maven repository first.
+
+The source-built dependency, using that cache for the consumer, is:
 
 ```xml
 <dependency>
     <groupId>io.github.congcoi123</groupId>
-    <artifactId>tenio-core</artifactId>
+    <artifactId>tenio-runtime</artifactId>
     <version>1.3.0</version>
 </dependency>
 ```
+
+### Standalone Java application
+
+The standalone entry point remains `ApplicationLauncher.run(MyServer.class, args)`.
+The runtime module supplies framework networking and bootstrap; no Spring Boot,
+Micronaut, Quarkus or Vert.x framework is required. The executable application
+owns its main class, as before. Preserve the application classpath (including
+runtime module dependencies); do not try to execute the parent POM or a thin
+runtime JAR as a self-contained executable.
+
+```java
+package com.example.game;
+
+import com.tenio.core.ApplicationLauncher;
+import com.tenio.core.bootstrap.annotation.Bootstrap;
+
+@Bootstrap
+public final class MyServer {
+    public static void main(String[] args) {
+        ApplicationLauncher.run(MyServer.class, args);
+    }
+}
+```
+
+The process-level launcher tests exercise this contract in separate JVMs.
+For the complete public build, run `mvn clean verify checkstyle:check` from the
+repository root.
 GitHub
 ```sh
 $ git clone https://github.com/congcoi123/tenio-core.git

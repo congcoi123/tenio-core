@@ -1,7 +1,7 @@
 /*
 The MIT License
 
-Copyright (c) 2016-2026 kong <congcoi123@gmail.com>
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -30,7 +30,7 @@ import com.tenio.common.data.zero.ZeroMap;
 import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.entity.Player;
 import com.tenio.core.handler.AbstractHandler;
-import com.tenio.core.network.entity.session.Session;
+import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.recovery.RecoveryPolicy;
 
@@ -45,7 +45,7 @@ import java.util.function.Supplier;
 public final class SnapshotRecovery extends AbstractHandler implements RecoveryPolicy {
 
     @Override
-    public Credentials credentials(Session session, DataCollection message) {
+    public Credentials credentials(Connection connection, DataCollection message) {
         if (!(message instanceof ZeroMap request) || !request.containsKey("resume-token")) {
             return null;
         }
@@ -64,20 +64,20 @@ public final class SnapshotRecovery extends AbstractHandler implements RecoveryP
     }
 
     @Override
-    public void recover(Player player, Session session, Supplier<RecoveryManager.Result> capture) {
+    public void recover(Player player, Connection connection, Supplier<RecoveryManager.Result> capture) {
         Object context = player.getCurrentRoom().<Object>map(room -> room).orElse(player);
         synchronized (context) {
-            resumed(player, session, capture.get());
+            resumed(player, connection, capture.get());
         }
     }
 
     @Override
-    public void resumed(Player player, Session session, RecoveryManager.Result result) {
+    public void resumed(Player player, Connection connection, RecoveryManager.Result result) {
         var snapshot = (ZeroMap) DataUtility.binariesToCollection(result.snapshot().type(), result.snapshot().bytes());
         var content = map()
                         .putString("resume-token", result.token())
                         .putLong("sequence", result.sequence())
                         .putZeroMap("snapshot", snapshot);
-        response().setContent(content).setRecipientSession(session).write();
+        connectionResponse().setContent(content).setRecipientConnection(connection).write();
     }
 }

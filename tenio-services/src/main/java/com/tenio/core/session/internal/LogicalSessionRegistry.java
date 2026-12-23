@@ -1,0 +1,402 @@
+/*
+The MIT License
+
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+
+package com.tenio.core.session.internal;
+
+import com.tenio.core.api.session.Session;
+
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * Owns logical sessions by player identity, independently of physical connections.
+ *
+ * @since 2.0.0
+ */
+public final class LogicalSessionRegistry {
+
+    private final ConcurrentHashMap<String, Entry> entries = new ConcurrentHashMap<>();
+    private final AtomicLong generations = new AtomicLong();
+
+    /**
+     * Creates an empty registry for logical sessions and physical owner generations.
+     */
+    public LogicalSessionRegistry() {
+        // The registry starts without sessions.
+    }
+
+    /**
+     * Creates a new detached authenticated session. A previously retained incarnation must be
+     * explicitly closed before this identity can be opened again.
+     *
+     * @param playerId the nonblank approved player identity
+     * @return the new active, detached logical session
+     * @throws IllegalStateException if the identity already has a retained session
+     * @throws IllegalArgumentException if the identity is blank
+     * @throws NullPointerException if the identity is null
+     * @since 2.0.0
+     */
+    public Session open(String playerId) {
+        String key = requireText(playerId, "playerId");
+        long generation = generations.incrementAndGet();
+        DefaultSession session = new DefaultSession("player:" + key + ":" + generation);
+        session.associate(key);
+        session.transition(Session.State.CREATED, Session.State.ACTIVE);
+        Entry entry = new Entry(session, -1, generation, 0);
+        if (entries.putIfAbsent(key, entry) != null) {
+            throw new IllegalStateException("Player already has a retained logical session: " + key);
+        }
+        return session;
+    }
+
+    /**
+     * Binds only a previously opened logical session, never implicitly creating or reusing an
+     * identity from a different incarnation.
+     *
+     * @param playerId the approved player identity
+     * @param expected the exact logical session being attached
+     * @param physicalConnectionId the physical connection identifier
+     * @return the new fencing token, or empty if the logical session is no longer current
+     * @throws NullPointerException if the identity or expected session is null
+     * @throws IllegalArgumentException if the identity is blank or the connection identifier is negative
+     * @since 2.0.0
+     */
+    public Optional<Binding> bindExisting(String playerId, Session expected, long physicalConnectionId) {
+        String key = requireText(playerId, "playerId");
+        Objects.requireNonNull(expected, "expected");
+        if (physicalConnectionId < 0) {
+            throw new IllegalArgumentException("Physical connection identifier cannot be negative");
+        }
+        Binding[] result = {null};
+        entries.computeIfPresent(key, (ignored, current) -> {
+            Session.State state = current.session().state();
+            if (current.session() != expected
+                    || (state != Session.State.ACTIVE && state != Session.State.RECOVERING)) {
+                return current;
+            }
+            long generation = generations.incrementAndGet();
+            current.session().touch();
+            result[0] = new Binding(expected, physicalConnectionId, generation);
+            return new Entry(current.session(), physicalConnectionId, generation, current.recoveryGeneration());
+        });
+        return Optional.ofNullable(result[0]);
+    }
+
+    /**
+     * Installs the current physical connection owner for an approved player identity.
+     * A retained logical session is reused unless it is closing or closed.
+     *
+     * @param playerId the nonblank application-approved identity
+     * @param physicalConnectionId the physical connection identifier
+     * @return the exact logical session and physical ownership generation
+     * @throws IllegalArgumentException if the identity is blank
+     * @throws NullPointerException if the identity is null
+     * @throws IllegalStateException if the logical association cannot be established
+     */
+    public Binding bind(String playerId, long physicalConnectionId) {
+        String key = requireText(playerId, "playerId");
+        Entry entry = entries.compute(key, (ignored, current) -> {
+            long generation = generations.incrementAndGet();
+            DefaultSession logical = current == null
+                    ? new DefaultSession("player:" + key) : current.session();
+            if (logical.state() == Session.State.CLOSED
+                    || logical.state() == Session.State.CLOSING) {
+                logical = new DefaultSession("player:" + key + ":" + generation);
+            }
+            if (logical.playerId().isEmpty() && !logical.associate(key)) {
+                throw new IllegalStateException("Unable to associate logical player session");
+            }
+            if (logical.state() == Session.State.CREATED) {
+                logical.transition(Session.State.CREATED, Session.State.ACTIVE);
+            }
+            logical.touch();
+            return new Entry(logical, physicalConnectionId, generation,
+                    current == null ? 0 : current.recoveryGeneration());
+        });
+        return new Binding(entry.session(), physicalConnectionId, entry.generation());
+    }
+
+    /**
+     * Detaches only the current physical connection generation.
+     *
+     * @param playerId the nonblank player identity
+     * @param physicalConnectionId the physical connection identifier
+     * @param generation the generation returned when binding
+     * @return whether the exact owner was detached
+     * @throws IllegalArgumentException if the identity is blank
+     * @throws NullPointerException if the identity is null
+     */
+    public boolean unbind(String playerId, long physicalConnectionId, long generation) {
+        String key = requireText(playerId, "playerId");
+        boolean[] detached = {false};
+        entries.computeIfPresent(key, (ignored, current) -> {
+            if (current.physicalConnectionId() != physicalConnectionId || current.generation() != generation) {
+                return current;
+            }
+            detached[0] = true;
+            return new Entry(current.session(), -1, current.generation(), current.recoveryGeneration());
+        });
+        return detached[0];
+    }
+
+    /**
+     * Closes and removes a detached logical session.
+     *
+     * @param playerId the nonblank player identity
+     * @return whether a detached session was removed
+     * @throws IllegalArgumentException if the identity is blank
+     * @throws NullPointerException if the identity is null
+     */
+    public boolean close(String playerId) {
+        String key = requireText(playerId, "playerId");
+        Entry entry = entries.get(key);
+        return entry != null && close(key, entry.session());
+    }
+
+    /**
+     * Closes the exact detached incarnation, without affecting a new login with the same identity.
+     *
+     * @param playerId the approved player identity
+     * @param expected the exact detached session to close
+     * @return whether the expected detached session was closed
+     * @throws NullPointerException if either argument is null
+     * @throws IllegalArgumentException if the identity is blank
+     * @since 2.0.0
+     */
+    public boolean close(String playerId, Session expected) {
+        String key = requireText(playerId, "playerId");
+        Objects.requireNonNull(expected, "expected");
+        Entry entry = entries.get(key);
+        if (entry == null || entry.session() != expected || entry.physicalConnectionId() >= 0
+                || !entries.remove(key, entry)) {
+            return false;
+        }
+        closeState(entry.session());
+        return true;
+    }
+
+    /**
+     * Retires every remaining logical session after runtime connection and processor shutdown.
+     * The caller must have stopped all admission and recovery work before invoking this method.
+     * @since 2.0.0
+     */
+    public void shutdown() {
+        entries.forEach((key, entry) -> {
+            if (entries.remove(key, entry)) {
+                closeState(entry.session());
+            }
+        });
+    }
+
+    private static void closeState(DefaultSession session) {
+        while (true) {
+            Session.State state = session.state();
+            if (state == Session.State.CLOSED) {
+                return;
+            }
+            Session.State next = state == Session.State.CLOSING ? Session.State.CLOSED : Session.State.CLOSING;
+            session.transition(state, next);
+        }
+    }
+
+    /**
+     * Claims recovery for the current logical session incarnation. The token can be used
+     * across physical replacements but not across permanent close and recreation.
+     *
+     * @param playerId the nonblank player identity
+     * @return the exact claim, or empty when no active session is available
+     * @throws IllegalArgumentException if the identity is blank
+     * @throws NullPointerException if the identity is null
+     */
+    public Optional<RecoveryBinding> claimRecovery(String playerId) {
+        String key = requireText(playerId, "playerId");
+        Entry entry = entries.get(key);
+        return entry == null ? Optional.empty() : claimRecovery(key, entry.session());
+    }
+
+    /**
+     * Claims recovery only for the expected logical incarnation.
+     *
+     * @param playerId the approved identity
+     * @param expected the exact expected logical session
+     * @return a fenced recovery token when the expected session is active
+     * @throws NullPointerException if either argument is null
+     * @throws IllegalArgumentException if the identity is blank
+     * @since 2.0.0
+     */
+    public Optional<RecoveryBinding> claimRecovery(String playerId, Session expected) {
+        String key = requireText(playerId, "playerId");
+        Objects.requireNonNull(expected, "expected");
+        RecoveryBinding[] result = {null};
+        entries.computeIfPresent(key, (ignored, current) -> {
+            if (current.session() == expected
+                    && current.session().transition(Session.State.ACTIVE, Session.State.RECOVERING)) {
+                long nextRecoveryGeneration = current.recoveryGeneration() + 1;
+                result[0] = new RecoveryBinding(key, current.session(), nextRecoveryGeneration);
+                return new Entry(current.session(), current.physicalConnectionId(), current.generation(),
+                        nextRecoveryGeneration);
+            }
+            return current;
+        });
+        return Optional.ofNullable(result[0]);
+    }
+
+    /**
+     * Completes only the exact logical recovery claim.
+     *
+     * @param claim the original recovery claim
+     * @return whether the claim was still current and recovery completed
+     * @throws NullPointerException if the claim is null
+     */
+    public boolean finishRecovery(RecoveryBinding claim) {
+        return transitionRecovery(claim, Session.State.ACTIVE);
+    }
+
+    /**
+     * Aborts only the exact logical recovery claim.
+     *
+     * @param claim the original recovery claim
+     * @return whether the claim was still current and recovery ended
+     * @throws NullPointerException if the claim is null
+     */
+    public boolean abortRecovery(RecoveryBinding claim) {
+        return transitionRecovery(claim, Session.State.ACTIVE);
+    }
+
+    private boolean transitionRecovery(RecoveryBinding claim, Session.State next) {
+        Objects.requireNonNull(claim, "claim");
+        boolean[] changed = {false};
+        entries.computeIfPresent(claim.playerId(), (ignored, current) -> {
+            if (current.session() == claim.session()
+                    && current.recoveryGeneration() == claim.recoveryGeneration()) {
+                changed[0] = current.session().transition(Session.State.RECOVERING, next);
+            }
+            return current;
+        });
+        return changed[0];
+    }
+
+    /**
+     * Finds the retained logical session independently of connection presence.
+     *
+     * @param playerId the nonblank player identity
+     * @return the retained session, if available
+     * @throws IllegalArgumentException if the identity is blank
+     * @throws NullPointerException if the identity is null
+     */
+    public Optional<Session> find(String playerId) {
+        Entry entry = entries.get(requireText(playerId, "playerId"));
+        return Optional.ofNullable(entry).map(value -> (Session) value.session());
+    }
+
+    /**
+     * Retrieves the currently published physical ownership token.
+     *
+     * @param playerId the nonblank player identity
+     * @return the current owner, or empty when absent or detached
+     * @throws IllegalArgumentException if the identity is blank
+     * @throws NullPointerException if the identity is null
+     */
+    public Optional<Binding> currentBinding(String playerId) {
+        Entry entry = entries.get(requireText(playerId, "playerId"));
+        return entry == null || entry.physicalConnectionId() < 0 ? Optional.empty()
+                : Optional.of(new Binding(entry.session(), entry.physicalConnectionId(), entry.generation()));
+    }
+
+    /**
+     * Tests a previously captured owner without allocating a new binding snapshot.
+     *
+     * @param expected the immutable physical owner token
+     * @return whether that exact logical and physical generation is still current
+     * @since 2.0.0
+     */
+    public boolean matches(Binding expected) {
+        Objects.requireNonNull(expected, "expected");
+        String identity = expected.session().playerId().orElse(null);
+        Entry current = identity == null ? null : entries.get(identity);
+        return current != null && current.session() == expected.session()
+                && current.physicalConnectionId() == expected.physicalConnectionId()
+                && current.generation() == expected.generation();
+    }
+
+    private static String requireText(String value, String name) {
+        Objects.requireNonNull(value, name);
+        String normalized = value.trim();
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException(name + " cannot be blank");
+        }
+        return normalized;
+    }
+
+    /**
+     * Mutable registry entry for a logical session and its physical and recovery generations.
+     */
+    private record Entry(DefaultSession session, long physicalConnectionId, long generation, long recoveryGeneration) {
+    }
+
+    /**
+     * Immutable token fencing recovery against later logical session incarnations.
+     *
+     * @param playerId the identity at claim time
+     * @param session the logical session at claim time
+     * @param recoveryGeneration the positive recovery claim generation
+     * @since 2.0.0
+     */
+    public record RecoveryBinding(String playerId, Session session, long recoveryGeneration) {
+        /**
+         * Validates the recovery claim token.
+         *
+         * @throws NullPointerException if the player identity or logical session is null
+         * @throws IllegalArgumentException if the recovery generation is not positive
+         */
+        public RecoveryBinding {
+            Objects.requireNonNull(playerId, "playerId");
+            Objects.requireNonNull(session, "session");
+            if (recoveryGeneration < 1) {
+                throw new IllegalArgumentException("recoveryGeneration must be positive");
+            }
+        }
+    }
+
+    /**
+     * Immutable token fencing physical connection detachment.
+     *
+     * @param session the logical session
+     * @param physicalConnectionId the physical owner identifier
+     * @param generation the ownership generation
+     * @since 2.0.0
+     */
+    public record Binding(Session session, long physicalConnectionId, long generation) {
+        /**
+         * Validates the ownership token.
+         *
+         * @throws NullPointerException if the logical session is null
+         */
+        public Binding {
+            Objects.requireNonNull(session, "session");
+        }
+    }
+}

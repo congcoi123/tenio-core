@@ -1,0 +1,1455 @@
+/*
+The MIT License
+
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+
+package com.tenio.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tenio.common.data.DataCollection;
+import com.tenio.common.data.DataUtility;
+import com.tenio.common.data.msgpack.element.MsgPackMap;
+import com.tenio.common.data.zero.ZeroMap;
+import com.tenio.core.fixture.transportlauncher.ConfiguredTransportApplication;
+import com.tenio.core.fixture.transportlauncher.ConfiguredTransportDatagram;
+import com.tenio.core.fixture.transportlauncher.ConfiguredTransportEcho;
+import com.tenio.core.fixture.transportlauncher.ConfiguredTransportRecovery;
+import com.tenio.core.network.codec.CodecUtility;
+import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
+import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
+import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
+import java.io.BufferedWriter;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.EOFException;
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.net.ConnectException;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.WebSocket;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Exercises production bootstrap in separate, disposable, loopback-only JVMs. */
+class ConfiguredTransportLauncherTest {
+  private static final String HOST = "127.0.0.1";
+  private static final int TIMEOUT = 25;
+  private static final int IO_TIMEOUT = 8000;
+  private static final String READY = "CONFIGURED_TRANSPORT_READY selection=";
+  private static final String STOPPED = "CONFIGURED_TRANSPORT_STOPPED";
+  private static final ObjectMapper JSON = new ObjectMapper();
+  @TempDir
+  Path directory;
+
+  @Test
+  void omittedSelectionStartsLegacyTcpWebSocketAndUdp() throws Exception {
+    var ports = Ports.allocate();
+    try (var child = launch(ports, null)) {
+      child.awaitLine(READY + "legacy");
+      try (var legacy = connect(ports.tcp())) {
+        exchangeTcp(legacy, "legacy-default", "legacy-tcp");
+      }
+      exchangeWebSocket(ports.websocket(), "browser-default");
+      verifyUnknownUdpRejected(child, ports.udp());
+      child.stop();
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+  }
+
+  @Test
+  void configuredCompanionPreservesLegacyWireRoutesAndEnforcesItsOwnCap() throws Exception {
+    var ports = Ports.allocate();
+    String selection = "legacy-with-local-staged:" + ports.staged() + ":1";
+    Path xml = writeConfiguration("legacy");
+    try (var child = launch(ports, xml, "--tcp-transport-selection=" + selection)) {
+      child.awaitLine(READY + selection);
+      try (var staged = connect(ports.staged());
+           var legacy = connect(ports.tcp())) {
+        exchangeTcp(staged, "candidate", "staged-tcp");
+        exchangeTcp(legacy, "baseline", "legacy-tcp");
+        exchangeWebSocket(ports.websocket(), "browser-companion");
+        verifyUnknownUdpRejected(child, ports.udp());
+        try (var excess = connect(ports.staged())) {
+          // A refused connection may deliver EOF or reset depending on the OS.
+          assertPeerClosed(excess);
+        }
+        try (var anotherLegacy = connect(ports.tcp())) {
+          exchangeTcp(anotherLegacy, "baseline-after-cap", "legacy-tcp");
+        }
+        // Keep the accepted candidate open through actual Core shutdown.
+        child.stop();
+        assertPeerClosed(staged);
+      }
+    }
+    assertClosed(ports.staged());
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+  }
+
+  @Test
+  void xmlCompanionSelectionStartsTheExactRequestedRoute() throws Exception {
+    var ports = Ports.allocate();
+    String selection = "legacy-with-local-staged:" + ports.staged() + ":2";
+    try (var child = launch(ports, writeConfiguration(selection))) {
+      child.awaitLine(READY + selection);
+      try (var staged = connect(ports.staged())) {
+        exchangeTcp(staged, "xml-candidate", "staged-tcp");
+      }
+      child.stop();
+    }
+    assertClosed(ports.staged());
+  }
+
+  @Test
+  void explicitLegacyOverrideSuppressesXmlCompanionEvenIfItsPortIsOccupied() throws Exception {
+    var ports = Ports.allocate();
+    Path xml = writeConfiguration("legacy-with-local-staged:" + ports.staged() + ":2");
+    try (var occupied = reserveTcp(ports.staged());
+         var child = launch(ports, xml, "--tcp-transport-selection=legacy")) {
+      child.awaitLine(READY + "legacy");
+      try (var legacy = connect(ports.tcp())) {
+        exchangeTcp(legacy, "override", "legacy-tcp");
+      }
+      child.stop();
+      verifyOccupiedListener(occupied);
+    }
+    assertClosed(ports.tcp());
+  }
+
+  @Test
+  void conflictingConfiguredPortAbortsRealLauncherBeforeReady() throws Exception {
+    var ports = Ports.allocate();
+    try (var child = launch(ports, null,
+        "--tcp-transport-selection=legacy-with-local-staged:" + ports.tcp() + ":2")) {
+      child.expectFailure("Local staged TCP port conflicts with a configured listener");
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+  }
+
+  @Test
+  void actualBindFailureAbortsStartupAndPreservesTheExistingOwner() throws Exception {
+    var ports = Ports.allocate();
+    try (var occupied = reserveTcp(ports.staged());
+         var child = launch(ports,
+             writeConfiguration("legacy-with-local-staged:" + ports.staged() + ":2"))) {
+      child.expectFailure("Could not start staged loopback TCP");
+      verifyOccupiedListener(occupied);
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+  }
+
+  @Test
+  void replacementUsesConfiguredPortAndSwitchesBackThroughFreshCoreProcesses() throws Exception {
+    var ports = Ports.allocate();
+    String selection = "local-staged-replacement:" + ports.tcp() + ":2";
+    // Close clients before changing JVMs so the server isn't holding a live connection
+    // or an active-close TIME_WAIT on its well-known port.
+    try (var baseline = launch(ports, null, "--socket.udp.enabled=false")) {
+      baseline.awaitLine(READY + "legacy");
+      try (var client = connect(ports.tcp())) {
+        exchangeTcp(client, "before-replacement", "legacy-tcp");
+        client.shutdownOutput();
+        assertPeerClosed(client);
+      }
+      baseline.drain();
+      baseline.stop();
+    }
+    try (var candidate = launch(ports, null, "--socket.udp.enabled=false",
+        "--tcp-transport-selection=" + selection)) {
+      candidate.awaitLine(READY + selection);
+      try (var client = connect(ports.tcp())) {
+        exchangeTcp(client, "replacement", "staged-tcp");
+        client.shutdownOutput();
+        assertPeerClosed(client);
+      }
+      exchangeWebSocket(ports.websocket(), "browser-during-replacement");
+      candidate.drain();
+      candidate.stop();
+    }
+    assertClosed(ports.staged());
+    try (var restored = launch(ports, null, "--socket.udp.enabled=false",
+        "--tcp-transport-selection=legacy")) {
+      restored.awaitLine(READY + "legacy");
+      try (var client = connect(ports.tcp())) {
+        exchangeTcp(client, "after-replacement", "legacy-tcp");
+        client.shutdownOutput();
+        assertPeerClosed(client);
+      }
+      restored.drain();
+      restored.stop();
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+  }
+
+  @Test
+  void replacementTcpOnlyEnforcesCapAndClosesAnActivePeer() throws Exception {
+    var ports = Ports.allocate();
+    String selection = "local-staged-replacement:" + ports.tcp() + ":1";
+    try (var child = launch(ports, writeConfiguration(selection),
+        "--socket.udp.enabled=false", "--socket.websocket.enabled=false")) {
+      child.awaitLine(READY + selection);
+      try (var first = connect(ports.tcp())) {
+        exchangeTcp(first, "tcp-only-replacement", "staged-tcp");
+        try (var excess = connect(ports.tcp())) {
+          assertPeerClosed(excess);
+        }
+        child.stop();
+        assertPeerClosed(first);
+      }
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+    assertClosed(ports.staged());
+  }
+
+  @Test
+  void replacementRejectsUnsupportedUdpWorkerConfigurationBeforeReady() throws Exception {
+    var ports = Ports.allocate();
+    try (var child = launch(ports, null,
+        "--tcp-transport-selection=local-staged-replacement:" + ports.tcp() + ":2")) {
+      child.expectFailure("Local staged replacement UDP requires cache-size=1 and socket-reader=1");
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+  }
+
+  @Test
+  void occupiedReplacementPortAbortsRatherThanFallingBackToLegacy() throws Exception {
+    var ports = Ports.allocate();
+    try (var occupied = reserveTcp(ports.tcp());
+         var child = launch(ports, null, "--socket.udp.enabled=false",
+             "--tcp-transport-selection=local-staged-replacement:" + ports.tcp() + ":2")) {
+      child.expectFailure("Could not start staged loopback TCP");
+      verifyOccupiedListener(occupied);
+    }
+    assertClosed(ports.websocket());
+    assertClosed(ports.staged());
+  }
+
+  @Test
+  void companionSupportsAuthenticatedUdpAndDoesNotRedirectItsPhysicalEndpoint() throws Exception {
+    var ports = Ports.allocate();
+    String selection = "legacy-with-local-staged:" + ports.staged() + ":2";
+    try (var child = launch(ports, null, "--tcp-transport-selection=" + selection)) {
+      child.awaitLine(READY + selection);
+      String stagedIdentity = "udp-auth-" + UUID.randomUUID();
+      String legacyIdentity = "udp-auth-" + UUID.randomUUID();
+      try (var staged = connect(ports.staged());
+           var legacy = connect(ports.tcp());
+           var stagedUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
+           var legacyUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
+           var rival = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+        exchangeTcp(staged, stagedIdentity, "staged-tcp");
+        exchangeTcp(legacy, legacyIdentity, "legacy-tcp");
+        int stagedConvey = authenticateUdp(staged, stagedUdp, ports.udp(), stagedIdentity);
+        int legacyConvey = authenticateUdp(legacy, legacyUdp, ports.udp(), legacyIdentity);
+        assertNotEquals(stagedConvey, legacyConvey);
+        exchangeUdp(stagedUdp, ports.udp(), stagedConvey, "udp-data-staged-one");
+        exchangeUdp(legacyUdp, ports.udp(), legacyConvey, "udp-data-legacy-one");
+
+        // A rival holding the integer convey ID cannot move an authenticated staged endpoint.
+        rival.setSoTimeout(750);
+        sendUdp(rival, ports.udp(), stagedConvey, "udp-data-rival");
+        assertThrows(SocketTimeoutException.class, () -> readUdp(rival));
+
+        // Even a repeated explicit authentication cannot replace the staged physical UDP binding.
+        sendUdp(rival, ports.udp(), -1, stagedIdentity);
+        var duplicate = readTcpMap(staged);
+        assertEquals("INVALID_SESSION_PROTOCOL", duplicate.getString("result"));
+        assertEquals(-1, duplicate.getInteger("convey"));
+
+        // TCP remains usable after both accepted and rejected UDP traffic.
+        staged.getOutputStream().write(encode(
+            DataUtility.newZeroMap().putString("proof", "tcp-data-after-udp"), true));
+        assertEquals("tcp-data-after-udp", readTcpMap(staged).getString("proof"));
+        exchangeUdp(stagedUdp, ports.udp(), stagedConvey, "udp-data-staged-two");
+        exchangeUdp(legacyUdp, ports.udp(), legacyConvey, "udp-data-legacy-two");
+
+        staged.shutdownOutput();
+        assertPeerClosed(staged);
+        legacy.shutdownOutput();
+        assertPeerClosed(legacy);
+        child.drain();
+        sendUdp(stagedUdp, ports.udp(), stagedConvey, "udp-data-retired");
+        child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
+        child.stop();
+      }
+    }
+  }
+
+  @Test
+  void authenticatedUdpWorksAcrossSamePortTcpReplacementAndExplicitSwitchback() throws Exception {
+    var ports = Ports.allocate();
+    String selection = "local-staged-replacement:" + ports.tcp() + ":2";
+    try (var baseline = launch(ports, null)) {
+      baseline.awaitLine(READY + "legacy");
+      verifyAuthenticatedUdpThroughSelectedTcp(baseline, ports, "legacy-tcp", "baseline");
+    }
+    try (var replacement = launch(ports, null, "--socket-reader=1",
+        "--tcp-transport-selection=" + selection)) {
+      replacement.awaitLine(READY + selection);
+      exchangeWebSocket(ports.websocket(), "browser-replacement-udp");
+      verifyAuthenticatedUdpThroughSelectedTcp(replacement, ports, "staged-tcp", "replacement");
+    }
+    assertClosed(ports.tcp());
+    assertUdpReleased(ports.udp());
+    try (var restored = launch(ports, null, "--tcp-transport-selection=legacy")) {
+      restored.awaitLine(READY + "legacy");
+      verifyAuthenticatedUdpThroughSelectedTcp(restored, ports, "legacy-tcp", "restored");
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+    assertUdpReleased(ports.udp());
+  }
+
+  @Test
+  void occupiedIndependentUdpPortAbortsReplacementAndPreservesExistingOwner() throws Exception {
+    var ports = Ports.allocate();
+    try (var occupied = new DatagramSocket(ports.udp(), InetAddress.getByName(HOST));
+         var child = launch(ports, null, "--socket-reader=1",
+             "--tcp-transport-selection=local-staged-replacement:" + ports.tcp() + ":2")) {
+      child.expectFailure("Could not bind exclusive local UDP");
+      occupied.setSoTimeout(IO_TIMEOUT);
+      byte[] proof = {42};
+      try (var sender = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+        sender.send(new DatagramPacket(proof, proof.length, new InetSocketAddress(HOST, ports.udp())));
+      }
+      var received = new DatagramPacket(new byte[8], 8);
+      occupied.receive(received);
+      assertEquals(1, received.getLength());
+      assertEquals(42, received.getData()[0]);
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+  }
+
+  @Test
+  void legacyMixedTransportWorkloadPreservesPeerIsolationDuringConnectionChurn() throws Exception {
+    verifyMixedTransportWorkload(false, false, 100);
+  }
+
+  @Test
+  void replacementMixedTransportWorkloadPreservesPeerIsolationDuringConnectionChurn()
+      throws Exception {
+    verifyMixedTransportWorkload(true, false, 100);
+  }
+
+  @Test
+  void replacementSupportsStandaloneHttpDuringExtendedMixedTraffic() throws Exception {
+    verifyMixedTransportWorkload(true, true, 300);
+  }
+
+  @Test
+  void replacementRejectsAnHttpPortConflictingWithWebSocketBeforeReady() throws Exception {
+    var ports = Ports.allocate();
+    try (var child = launch(ports, null, "--socket-reader=1",
+        "--socket.http.port=" + ports.websocket(),
+        "--tcp-transport-selection=local-staged-replacement:" + ports.tcp() + ":2")) {
+      child.expectFailure("Local staged replacement requires a distinct fixed HTTP port");
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+    assertUdpReleased(ports.udp());
+  }
+
+  @Test
+  void occupiedHttpPortAbortsReplacementAndPreservesCurrentOwner() throws Exception {
+    var ports = Ports.allocate();
+    try (var occupied = reserveTcp(ports.http());
+         var child = launch(ports, null, "--socket-reader=1",
+             "--socket.http.port=" + ports.http(),
+             "--tcp-transport-selection=local-staged-replacement:" + ports.tcp() + ":2")) {
+      child.expectFailure("Could not start private replacement HTTP");
+      verifyOccupiedListener(occupied);
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+    assertUdpReleased(ports.udp());
+  }
+
+  @Test
+  void replacementTcpBindFailureRollsBackAlreadyStartedPrivateHttp() throws Exception {
+    var ports = Ports.allocate();
+    try (var occupied = reserveTcp(ports.tcp());
+         var child = launch(ports, null, "--socket-reader=1",
+             "--socket.http.port=" + ports.http(),
+             "--tcp-transport-selection=local-staged-replacement:" + ports.tcp() + ":2")) {
+      child.expectFailure("Could not start staged loopback TCP");
+      verifyOccupiedListener(occupied);
+    }
+    assertClosed(ports.http());
+    assertClosed(ports.websocket());
+    assertUdpReleased(ports.udp());
+  }
+
+  @Test
+  void retainedRecoveryPreservesStateDuringContinuousFourTransportTraffic() throws Exception {
+    var ports = Ports.allocate();
+    String selection = "local-staged-replacement:" + ports.tcp() + ":8";
+    try (var child = launch(ports, null, "--socket-reader=1",
+        "--profile=default,recovery-fixture", "--socket.http.port=" + ports.http(),
+        "--tcp-transport-selection=" + selection)) {
+      child.awaitLine(READY + selection);
+      try (var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+           var survivor = connect(ports.tcp());
+           var survivorUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
+           var browser = new MixedWebPeer(http, ports.websocket());
+           var first = connect(ports.tcp());
+           var firstUdp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+        int survivorConvey = admitMixedPeer(survivor, survivorUdp, ports.udp(), "staged-tcp");
+        String identity = "udp-auth-recovery-" + UUID.randomUUID();
+        first.getOutputStream().write(encode(
+            DataUtility.newZeroMap().putString("proof", identity), true));
+        var admission = readTcpMap(first);
+        assertEquals(identity, admission.getString("proof"));
+        assertEquals("staged-tcp", admission.getString("route"));
+        String token = admission.getString("token");
+        assertTrue(token != null && !token.isBlank(), "Missing fixture recovery token");
+        int firstConvey = authenticateUdp(first, firstUdp, ports.udp(), identity);
+        for (int score = 1; score <= 10; score++) {
+          mutateRecoveredPlayer(first, score);
+        }
+
+        // All four survivor streams start together and stay in the same child across recovery.
+        int rounds = 500;
+        try (var executor = Executors.newFixedThreadPool(4)) {
+          var start = new CyclicBarrier(5);
+          var streams = List.<Callable<Integer>>of(
+              () -> repeatMixed(rounds, "tcp-data-survivor-",
+                  proof -> exchangeTcpData(survivor, proof)),
+              () -> repeatMixed(rounds, "udp-data-survivor-",
+                  proof -> exchangeUdp(survivorUdp, ports.udp(), survivorConvey, proof)),
+              () -> repeatMixed(rounds, "ws-data-survivor-",
+                  proof -> browser.exchange(proof, false)),
+              () -> repeatMixed(rounds, "http-", ignored -> exchangeHttp(http, ports.http())));
+          // Use an ordinary proof for the non-enrolled TCP survivor.
+          var results = new ArrayList<java.util.concurrent.Future<Integer>>();
+          for (var stream : streams) {
+            results.add(executor.submit(() -> {
+              start.await(8, TimeUnit.SECONDS);
+              return stream.call();
+            }));
+          }
+          start.await(8, TimeUnit.SECONDS);
+          first.shutdownOutput();
+          assertPeerClosed(first);
+          child.awaitTwoSessions();
+          firstUdp.setSoTimeout(750);
+          sendUdp(firstUdp, ports.udp(), firstConvey, "udp-data-retired-recovery");
+          child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
+          assertThrows(SocketTimeoutException.class, () -> readUdp(firstUdp));
+
+          try (var resumed = connect(ports.tcp());
+               var resumedUdp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+            String rotated = resumePlayer(resumed, identity, token, 10);
+            rejectRecoveryToken(ports.tcp(), identity, token, 10);
+            int resumedConvey = authenticateUdp(resumed, resumedUdp, ports.udp(), identity);
+            mutateRecoveredPlayer(resumed, 11);
+            exchangeUdp(resumedUdp, ports.udp(), resumedConvey, "udp-data-after-recovery");
+
+            // Valid token also supports replacing the still-active physical route.
+            try (var replacement = connect(ports.tcp());
+                 var replacementUdp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+              String next = resumePlayer(replacement, identity, rotated, 11);
+              assertFalse(next.equals(token), "Token must not revert to its earlier value");
+              assertPeerClosed(resumed);
+              rejectRecoveryToken(ports.tcp(), identity, rotated, 11);
+              int replacementConvey = authenticateUdp(replacement, replacementUdp,
+                  ports.udp(), identity);
+              resumedUdp.setSoTimeout(750);
+              sendUdp(resumedUdp, ports.udp(), replacementConvey, "udp-data-stale-active-peer");
+              assertThrows(SocketTimeoutException.class, () -> readUdp(resumedUdp));
+              exchangeUdp(replacementUdp, ports.udp(), replacementConvey, "udp-data-new-recovery");
+              mutateRecoveredPlayer(replacement, 12);
+              replacement.shutdownOutput();
+              assertPeerClosed(replacement);
+            }
+          }
+          for (var result : results) {
+            assertEquals(rounds, result.get(45, TimeUnit.SECONDS));
+          }
+        }
+        exchangeTcpData(survivor, "tcp-data-after-retained-recovery");
+        exchangeUdp(survivorUdp, ports.udp(), survivorConvey, "udp-data-after-retained-recovery");
+        browser.exchange("ws-data-after-retained-recovery", false);
+        exchangeHttp(http, ports.http());
+        survivor.shutdownOutput();
+        assertPeerClosed(survivor);
+      }
+      child.drain();
+      child.stop();
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+    assertClosed(ports.http());
+    assertUdpReleased(ports.udp());
+  }
+
+  @Test
+  void recoverySwitchesBetweenWebSocketAndStagedTcpWithoutLosingLogicalState()
+      throws Exception {
+    var ports = Ports.allocate();
+    String selection = "local-staged-replacement:" + ports.tcp() + ":8";
+    try (var child = launch(ports, null, "--socket-reader=1",
+        "--profile=default,recovery-fixture", "--socket.http.port=" + ports.http(),
+        "--tcp-transport-selection=" + selection)) {
+      child.awaitLine(READY + selection);
+      try (var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+           var survivor = connect(ports.tcp());
+           var survivorUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
+           var observer = new MixedWebPeer(http, ports.websocket());
+           var first = new MixedWebPeer(http, ports.websocket(), false)) {
+        int survivorConvey = admitMixedPeer(survivor, survivorUdp, ports.udp(), "staged-tcp");
+        String identity = "ws-auth-recovery-" + UUID.randomUUID();
+        var admission = first.exchangeMap(DataUtility.newMsgMap().putString("proof", identity));
+        assertEquals(identity, admission.getString("proof"));
+        assertEquals("websocket", admission.getString("route"));
+        String logical = admission.getString("logical");
+        String firstPhysical = admission.getString("physical");
+        String token = admission.getString("token");
+        assertTrue(logical != null && !logical.isBlank(), "Missing logical marker");
+        assertTrue(firstPhysical != null && !firstPhysical.isBlank(), "Missing physical owner");
+        assertTrue(token != null && !token.isBlank(), "Missing recovery token");
+        mutateRecoveredWebPlayer(first, 1);
+
+        // A valid browser token can replace its still-connected WebSocket with staged TCP.
+        try (var tcp = connect(ports.tcp());
+             var oldUdp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+          sendRecovery(tcp, identity, token, 1);
+          var snapshot = readTcpMap(tcp);
+          String rotated = assertCrossTcpSnapshot(snapshot, identity, logical, firstPhysical,
+              token, 1);
+          String tcpPhysical = snapshot.getString("physical");
+          first.awaitPeerClosed();
+          rejectWebRecoveryToken(http, ports.websocket(), identity, token, 1);
+          int oldConvey = authenticateUdp(tcp, oldUdp, ports.udp(), identity);
+          exchangeUdp(oldUdp, ports.udp(), oldConvey, "udp-data-from-web-recovery");
+          mutateRecoveredPlayer(tcp, 2);
+          exchangeHttp(http, ports.http());
+
+          // The same logical marker and application state survive the reverse codec change.
+          try (var nextWeb = new MixedWebPeer(http, ports.websocket(), false)) {
+            var webSnapshot = nextWeb.exchangeMap(webCredentials(identity, rotated, 2));
+            String webToken = assertCrossWebSnapshot(webSnapshot, identity, logical, tcpPhysical,
+                rotated, 2);
+            String nextWebPhysical = webSnapshot.getString("physical");
+            assertPeerClosed(tcp);
+            rejectRecoveryToken(ports.tcp(), identity, rotated, 2);
+            oldUdp.setSoTimeout(750);
+            sendUdp(oldUdp, ports.udp(), oldConvey, "udp-data-retired-cross-format");
+            child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
+            assertThrows(SocketTimeoutException.class, () -> readUdp(oldUdp));
+
+            // A WebSocket owner cannot inherit or authenticate a TCP-only UDP association.
+            sendUdp(oldUdp, ports.udp(), -1, identity);
+            var rejectedUdp = nextWeb.readMap();
+            assertEquals("INVALID_SESSION_PROTOCOL", rejectedUdp.getString("result"));
+            assertEquals(-1, rejectedUdp.getInteger("convey"));
+            assertThrows(SocketTimeoutException.class, () -> readUdp(oldUdp));
+            mutateRecoveredWebPlayer(nextWeb, 3);
+
+            // Now detach the physical browser connection, then recover to a fresh TCP route.
+            nextWeb.disconnect();
+            child.awaitTwoSessions();
+            try (var finalTcp = connect(ports.tcp());
+                 var finalUdp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+              sendRecovery(finalTcp, identity, webToken, 3);
+              var finalSnapshot = readTcpMap(finalTcp);
+              String finalToken = assertCrossTcpSnapshot(finalSnapshot, identity, logical,
+                  nextWebPhysical, webToken, 3);
+              assertFalse(finalToken.equals(token) || finalToken.equals(rotated),
+                  "Recovery must not reuse a consumed token");
+              rejectWebRecoveryToken(http, ports.websocket(), identity, webToken, 3);
+              int finalConvey = authenticateUdp(finalTcp, finalUdp, ports.udp(), identity);
+              sendUdp(oldUdp, ports.udp(), finalConvey, "udp-data-stale-cross-format-peer");
+              assertThrows(SocketTimeoutException.class, () -> readUdp(oldUdp));
+              exchangeUdp(finalUdp, ports.udp(), finalConvey, "udp-data-final-cross-format");
+              mutateRecoveredPlayer(finalTcp, 4);
+              runMixedWave(survivor, survivorUdp, survivorConvey, finalTcp, finalUdp,
+                  finalConvey, observer, ports.udp(), "cross-format", 500, http, ports.http());
+              mutateRecoveredPlayer(finalTcp, 5);
+              finalTcp.shutdownOutput();
+              assertPeerClosed(finalTcp);
+            }
+          }
+        }
+        survivor.shutdownOutput();
+        assertPeerClosed(survivor);
+      }
+      child.drain();
+      child.stop();
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+    assertClosed(ports.http());
+    assertUdpReleased(ports.udp());
+  }
+
+  @Test
+  void sameRecoveryTokenCannotWinBothTcpAndWebSocketAdmission() throws Exception {
+    var ports = Ports.allocate();
+    String selection = "local-staged-replacement:" + ports.tcp() + ":8";
+    try (var child = launch(ports, null, "--socket-reader=1",
+        "--profile=default,recovery-fixture", "--tcp-transport-selection=" + selection)) {
+      child.awaitLine(READY + selection);
+      try (var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+           var first = new MixedWebPeer(http, ports.websocket(), false);
+           var candidateTcp = connect(ports.tcp());
+           var candidateWeb = new MixedWebPeer(http, ports.websocket(), false);
+           var udp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+        String identity = "ws-auth-recovery-" + UUID.randomUUID();
+        var admission = first.exchangeMap(DataUtility.newMsgMap().putString("proof", identity));
+        assertEquals(identity, admission.getString("proof"));
+        String logical = admission.getString("logical");
+        String physical = admission.getString("physical");
+        String token = admission.getString("token");
+        assertTrue(logical != null && !logical.isBlank());
+        assertTrue(physical != null && !physical.isBlank());
+        assertTrue(token != null && !token.isBlank());
+        mutateRecoveredWebPlayer(first, 1);
+
+        // Submit both handshakes from separate client threads using the same single-use token.
+        var start = new CyclicBarrier(3);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+          var tcp = executor.submit(() -> {
+            start.await(8, TimeUnit.SECONDS);
+            sendRecovery(candidateTcp, identity, token, 1);
+            try {
+              return readTcpMap(candidateTcp);
+            } catch (EOFException | SocketException rejected) {
+              return null;
+            }
+          });
+          var web = executor.submit(() -> {
+            start.await(8, TimeUnit.SECONDS);
+            candidateWeb.sendMap(webCredentials(identity, token, 1));
+            return candidateWeb.readMapOrPeerClose();
+          });
+          start.await(8, TimeUnit.SECONDS);
+          var tcpResult = tcp.get(15, TimeUnit.SECONDS);
+          var webResult = web.get(15, TimeUnit.SECONDS);
+          assertTrue((tcpResult == null) != (webResult == null),
+              "Exactly one transport must claim the token");
+          first.awaitPeerClosed();
+          if (tcpResult != null) {
+            assertCrossTcpSnapshot(tcpResult, identity, logical, physical, token, 1);
+            int convey = authenticateUdp(candidateTcp, udp, ports.udp(), identity);
+            exchangeUdp(udp, ports.udp(), convey, "udp-data-race-winner");
+            mutateRecoveredPlayer(candidateTcp, 2);
+            candidateTcp.shutdownOutput();
+            assertPeerClosed(candidateTcp);
+          } else {
+            assertCrossWebSnapshot(webResult, identity, logical, physical, token, 1);
+            mutateRecoveredWebPlayer(candidateWeb, 2);
+          }
+        }
+      }
+      child.drain();
+      child.stop();
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+    assertUdpReleased(ports.udp());
+  }
+
+  private static MsgPackMap webCredentials(String identity, String token, int cursor) {
+    var request = DataUtility.newMsgMap().putString("proof", "recover-resume")
+        .putString("identity", identity).putString("token", token);
+    request.putInteger("cursor", cursor);
+    return request;
+  }
+
+  private static String assertCrossTcpSnapshot(ZeroMap snapshot, String identity,
+      String logical, String oldPhysical, String token, int score) {
+    assertEquals("recover-resumed", snapshot.getString("proof"));
+    assertEquals(identity, snapshot.getString("identity"));
+    assertEquals(logical, snapshot.getString("logical"));
+    assertNotEquals(oldPhysical, snapshot.getString("physical"));
+    assertTrue(snapshot.getString("physical") != null && !snapshot.getString("physical").isBlank());
+    assertEquals(score, snapshot.getInteger("score"));
+    assertEquals(score, snapshot.getInteger("cursor"));
+    String rotated = snapshot.getString("token");
+    assertTrue(rotated != null && !rotated.isBlank() && !rotated.equals(token),
+        "Recovery token must be rotated");
+    return rotated;
+  }
+
+  private static String assertCrossWebSnapshot(MsgPackMap snapshot, String identity,
+      String logical, String oldPhysical, String token, int score) {
+    assertEquals("recover-resumed", snapshot.getString("proof"));
+    assertEquals(identity, snapshot.getString("identity"));
+    assertEquals(logical, snapshot.getString("logical"));
+    assertNotEquals(oldPhysical, snapshot.getString("physical"));
+    assertTrue(snapshot.getString("physical") != null && !snapshot.getString("physical").isBlank());
+    assertEquals(score, snapshot.getInteger("score"));
+    assertEquals(score, snapshot.getInteger("cursor"));
+    String rotated = snapshot.getString("token");
+    assertTrue(rotated != null && !rotated.isBlank() && !rotated.equals(token),
+        "Recovery token must be rotated");
+    return rotated;
+  }
+
+  private static void mutateRecoveredWebPlayer(MixedWebPeer web, int score) throws Exception {
+    String proof = "ws-data-recovery-" + score;
+    var reply = web.exchangeMap(DataUtility.newMsgMap().putString("proof", proof));
+    assertEquals(proof, reply.getString("proof"));
+    assertEquals(score, reply.getInteger("score"));
+    assertEquals(score, reply.getInteger("cursor"));
+  }
+
+  private static void rejectWebRecoveryToken(HttpClient client, int port, String identity,
+      String token, int cursor) throws Exception {
+    try (var stale = new MixedWebPeer(client, port, false)) {
+      stale.sendMap(webCredentials(identity, token, cursor));
+      stale.awaitPeerClosed();
+      assertTrue(stale.replies.isEmpty(), "Rejected token must not receive a login or snapshot");
+    }
+  }
+
+  private static void mutateRecoveredPlayer(Socket tcp, int score) throws IOException {
+    String proof = "tcp-data-recovery-" + score;
+    tcp.getOutputStream().write(encode(DataUtility.newZeroMap().putString("proof", proof), true));
+    var reply = readTcpMap(tcp);
+    assertEquals(proof, reply.getString("proof"));
+    assertEquals(score, reply.getInteger("score"));
+    assertEquals(score, reply.getInteger("cursor"));
+  }
+
+  private static void sendRecovery(Socket tcp, String identity, String token, int cursor)
+      throws IOException {
+    var credentials = DataUtility.newZeroMap().putString("proof", "recover-resume")
+        .putString("identity", identity).putString("token", token).putInteger("cursor", cursor);
+    tcp.getOutputStream().write(encode(credentials, true));
+  }
+
+  private static String resumePlayer(Socket tcp, String identity, String token, int score)
+      throws IOException {
+    sendRecovery(tcp, identity, token, score);
+    var snapshot = readTcpMap(tcp);
+    assertEquals("recover-resumed", snapshot.getString("proof"));
+    assertEquals(identity, snapshot.getString("identity"));
+    assertEquals(score, snapshot.getInteger("score"));
+    assertEquals(score, snapshot.getInteger("cursor"));
+    String rotated = snapshot.getString("token");
+    assertTrue(rotated != null && !rotated.isBlank() && !rotated.equals(token),
+        "Recovery token must be rotated");
+    return rotated;
+  }
+
+  private static void rejectRecoveryToken(int port, String identity, String token, int cursor)
+      throws IOException {
+    try (var stale = connect(port)) {
+      sendRecovery(stale, identity, token, cursor);
+      assertPeerClosed(stale);
+    }
+  }
+
+  private void verifyMixedTransportWorkload(boolean replacement, boolean privateHttp, int rounds)
+      throws Exception {
+    var ports = Ports.allocate();
+    String selection = replacement ? "local-staged-replacement:" + ports.tcp() + ":3" : "legacy";
+    String reader = replacement ? "--socket-reader=1" : "--socket-reader=2";
+    String route = replacement ? "staged-tcp" : "legacy-tcp";
+
+    var options = new ArrayList<>(List.of(reader, "--tcp-transport-selection=" + selection));
+    if (privateHttp) {
+      options.add("--socket.http.port=" + ports.http());
+    }
+    try (var child = launch(ports, null, options.toArray(String[]::new))) {
+      child.awaitLine(READY + selection);
+      try (var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+           var survivor = connect(ports.tcp());
+           var survivorUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
+           var departing = connect(ports.tcp());
+           var departingUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
+           var browser = new MixedWebPeer(http, ports.websocket())) {
+        if (privateHttp) {
+          exchangeHttp(http, ports.http());
+        }
+        int survivorConvey = admitMixedPeer(survivor, survivorUdp, ports.udp(), route);
+        int departingConvey = admitMixedPeer(departing, departingUdp, ports.udp(), route);
+        assertNotEquals(survivorConvey, departingConvey);
+
+        runMixedWave(survivor, survivorUdp, survivorConvey, departing, departingUdp,
+            departingConvey, browser, ports.udp(), "before", rounds,
+            privateHttp ? http : null, ports.http());
+
+        // Explicit TCP EOF retires the authenticated UDP mapping while the other routes stay up.
+        departing.shutdownOutput();
+        assertPeerClosed(departing);
+        child.awaitTwoSessions();
+        departingUdp.setSoTimeout(750);
+        sendUdp(departingUdp, ports.udp(), departingConvey, "udp-data-retired-mixed");
+        child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
+        assertThrows(SocketTimeoutException.class, () -> readUdp(departingUdp));
+
+        // Surviving peers can still exchange both formats before a new admission.
+        exchangeTcpData(survivor, "tcp-data-survivor");
+        exchangeUdp(survivorUdp, ports.udp(), survivorConvey, "udp-data-survivor");
+        browser.exchange("ws-data-survivor", false);
+        if (privateHttp) {
+          exchangeHttp(http, ports.http());
+        }
+
+        try (var joined = connect(ports.tcp());
+             var joinedUdp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+          int joinedConvey = admitMixedPeer(joined, joinedUdp, ports.udp(), route);
+          assertNotEquals(survivorConvey, joinedConvey);
+          if (replacement) {
+            // The retired physical UDP peer cannot take over a new authenticated route.
+            sendUdp(departingUdp, ports.udp(), joinedConvey, "udp-data-old-peer");
+            assertThrows(SocketTimeoutException.class, () -> readUdp(departingUdp));
+            exchangeUdp(joinedUdp, ports.udp(), joinedConvey, "udp-data-new-peer");
+          }
+          runMixedWave(survivor, survivorUdp, survivorConvey, joined, joinedUdp,
+              joinedConvey, browser, ports.udp(), "after", rounds,
+              privateHttp ? http : null, ports.http());
+          joined.shutdownOutput();
+          assertPeerClosed(joined);
+        }
+        survivor.shutdownOutput();
+        assertPeerClosed(survivor);
+      }
+      child.drain();
+      child.stop();
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+    assertUdpReleased(ports.udp());
+    assertClosed(ports.http());
+  }
+
+  private static void exchangeHttp(HttpClient client, int port) throws Exception {
+    var request = HttpRequest.newBuilder(URI.create("http://" + HOST + ":" + port + "/ping"))
+        .version(HttpClient.Version.HTTP_1_1).timeout(Duration.ofSeconds(8)).GET().build();
+    var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+    assertEquals(200, response.statusCode());
+    assertTrue(response.headers().firstValue("Content-Type").orElse("")
+        .startsWith("application/json"));
+    var json = JSON.readTree(response.body());
+    assertEquals("success", json.path("status").asText());
+    assertEquals("PING PONG", json.path("data").path("message").asText());
+  }
+
+  private static int admitMixedPeer(Socket tcp, DatagramSocket udp, int port, String route)
+      throws IOException {
+    String identity = "udp-auth-" + UUID.randomUUID();
+    exchangeTcp(tcp, identity, route);
+    return authenticateUdp(tcp, udp, port, identity);
+  }
+
+  private static void exchangeTcpData(Socket tcp, String proof) throws IOException {
+    tcp.getOutputStream().write(encode(DataUtility.newZeroMap().putString("proof", proof), true));
+    assertEquals(proof, readTcpMap(tcp).getString("proof"));
+  }
+
+  private static void runMixedWave(Socket first, DatagramSocket firstUdp, int firstConvey,
+      Socket second, DatagramSocket secondUdp, int secondConvey, MixedWebPeer browser,
+      int udpPort, String label, int rounds, HttpClient http, int httpPort) throws Exception {
+    // Five game streams and optional HTTP, one outstanding request each. A distinct proof on every
+    // request detects a missing, duplicate, reordered or misdirected response.
+    List<Callable<Integer>> streams = new ArrayList<>(List.of(
+        () -> repeatMixed(rounds, "tcp-data-" + label + "-first-", proof -> exchangeTcpData(first, proof)),
+        () -> repeatMixed(rounds, "udp-data-" + label + "-first-",
+            proof -> exchangeUdp(firstUdp, udpPort, firstConvey, proof)),
+        () -> repeatMixed(rounds, "tcp-data-" + label + "-second-", proof -> exchangeTcpData(second, proof)),
+        () -> repeatMixed(rounds, "udp-data-" + label + "-second-",
+            proof -> exchangeUdp(secondUdp, udpPort, secondConvey, proof)),
+        () -> repeatMixed(rounds, "ws-data-" + label + "-", proof -> browser.exchange(proof, false))));
+    if (http != null) {
+      streams.add(() -> repeatMixed(rounds, "http-", ignored -> exchangeHttp(http, httpPort)));
+    }
+    var start = new CyclicBarrier(streams.size());
+    var synchronizedStreams = new ArrayList<Callable<Integer>>();
+    for (var stream : streams) {
+      synchronizedStreams.add(() -> {
+        start.await(8, TimeUnit.SECONDS);
+        return stream.call();
+      });
+    }
+    try (var executor = Executors.newFixedThreadPool(streams.size())) {
+      var results = executor.invokeAll(synchronizedStreams, 45, TimeUnit.SECONDS);
+      for (var result : results) {
+        assertFalse(result.isCancelled(), "Mixed stream missed its deadline: " + label);
+        assertEquals(rounds, result.get());
+      }
+    }
+  }
+
+  /**
+   * Test proof exchange used by {@code ConfiguredTransportLauncherTest}, with {@code exchange} operations.
+   */
+  @FunctionalInterface
+  private interface ProofExchange {
+    void exchange(String proof) throws Exception;
+  }
+
+  private static int repeatMixed(int rounds, String prefix, ProofExchange exchange) throws Exception {
+    for (int index = 0; index < rounds; index++) {
+      exchange.exchange(prefix + index);
+      Thread.sleep(20);
+    }
+    return rounds;
+  }
+
+  /**
+   * Test mixed web peer used by {@code ConfiguredTransportLauncherTest}, with {@code exchange}, {@code exchangeMap},
+   * {@code sendMap} operations.
+   */
+  private static final class MixedWebPeer implements AutoCloseable, WebSocket.Listener {
+    private final ArrayBlockingQueue<byte[]> replies = new ArrayBlockingQueue<>(1);
+    private final ByteArrayOutputStream fragments = new ByteArrayOutputStream();
+    private final AtomicReference<Throwable> failure = new AtomicReference<>();
+    private final CompletableFuture<Void> peerClosed = new CompletableFuture<>();
+    private final WebSocket web;
+
+    private MixedWebPeer(HttpClient client, int port) throws Exception {
+      this(client, port, true);
+    }
+
+    private MixedWebPeer(HttpClient client, int port, boolean admit) throws Exception {
+      web = client.newWebSocketBuilder()
+          .buildAsync(URI.create("ws://" + HOST + ":" + port + "/ws"), this)
+          .get(8, TimeUnit.SECONDS);
+      try {
+        if (admit) {
+          exchange("ws-auth-" + UUID.randomUUID(), true);
+        }
+      } catch (Exception | AssertionError admissionFailure) {
+        web.abort();
+        throw admissionFailure;
+      }
+    }
+
+    private void exchange(String proof, boolean admission) throws Exception {
+      var map = exchangeMap(DataUtility.newMsgMap().putString("proof", proof));
+      assertEquals(proof, map.getString("proof"));
+      if (admission) {
+        assertEquals("websocket", map.getString("route"));
+      }
+    }
+
+    private MsgPackMap exchangeMap(MsgPackMap request) throws Exception {
+      sendMap(request);
+      return readMap();
+    }
+
+    private void sendMap(MsgPackMap request) throws Exception {
+      web.sendBinary(ByteBuffer.wrap(encode(request, false)), true).get(8, TimeUnit.SECONDS);
+    }
+
+    private MsgPackMap readMap() throws Exception {
+      byte[] bytes = replies.poll(8, TimeUnit.SECONDS);
+      if (failure.get() != null) {
+        throw new IOException("Mixed WebSocket failed", failure.get());
+      }
+      assertNotNull(bytes, "Missing mixed WebSocket response");
+      return decodeWebMap(bytes);
+    }
+
+    private MsgPackMap readMapOrPeerClose() throws Exception {
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+      while (System.nanoTime() - deadline < 0) {
+        byte[] bytes = replies.poll(50, TimeUnit.MILLISECONDS);
+        if (bytes != null) {
+          return decodeWebMap(bytes);
+        }
+        if (peerClosed.isDone()) {
+          bytes = replies.poll();
+          return bytes == null ? null : decodeWebMap(bytes);
+        }
+      }
+      throw new java.util.concurrent.TimeoutException("No recovery response or remote close");
+    }
+
+    private static MsgPackMap decodeWebMap(byte[] bytes) {
+      assertFalse(CodecUtility.decodeFirstHeaderByte(bytes[0]).hasLengthPrefixed());
+      return (MsgPackMap) new BinaryPacketDecoderImpl().decode(bytes);
+    }
+
+    private void awaitPeerClosed() throws Exception {
+      peerClosed.get(8, TimeUnit.SECONDS);
+    }
+
+    @Override
+    public void onOpen(WebSocket socket) {
+      socket.request(1);
+    }
+
+    @Override
+    public CompletionStage<?> onBinary(WebSocket socket, ByteBuffer bytes, boolean last) {
+      byte[] part = new byte[bytes.remaining()];
+      bytes.get(part);
+      fragments.writeBytes(part);
+      if (last) {
+        if (!replies.offer(fragments.toByteArray())) {
+          failure.compareAndSet(null, new IOException("Unsolicited mixed WebSocket reply"));
+        }
+        fragments.reset();
+      }
+      socket.request(1);
+      return null;
+    }
+
+    @Override
+    public void onError(WebSocket socket, Throwable cause) {
+      failure.compareAndSet(null, cause);
+      peerClosed.complete(null);
+    }
+
+    @Override
+    public CompletionStage<?> onClose(WebSocket socket, int code, String reason) {
+      failure.compareAndSet(null, new IOException("Mixed WebSocket closed: " + code));
+      peerClosed.complete(null);
+      return null;
+    }
+
+    private void disconnect() {
+      web.abort();
+    }
+
+    @Override
+    public void close() {
+      disconnect();
+    }
+  }
+
+  private static void verifyAuthenticatedUdpThroughSelectedTcp(Child child, Ports ports,
+      String route, String label) throws Exception {
+    String identity = "udp-auth-" + UUID.randomUUID();
+    try (var tcp = connect(ports.tcp());
+         var udp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+      exchangeTcp(tcp, identity, route);
+      int convey = authenticateUdp(tcp, udp, ports.udp(), identity);
+      exchangeUdp(udp, ports.udp(), convey, "udp-data-" + label);
+      tcp.getOutputStream().write(encode(
+          DataUtility.newZeroMap().putString("proof", "tcp-data-" + label), true));
+      assertEquals("tcp-data-" + label, readTcpMap(tcp).getString("proof"));
+      tcp.shutdownOutput();
+      assertPeerClosed(tcp);
+      child.drain();
+      sendUdp(udp, ports.udp(), convey, "udp-data-retired-" + label);
+      child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
+      child.stop();
+    }
+  }
+
+  private static void assertUdpReleased(int port) throws IOException {
+    try (var channel = com.tenio.core.transport.nio.LocalDatagramDelivery.bindExclusive(port)) {
+      assertEquals(new InetSocketAddress(HOST, port), channel.getLocalAddress());
+    }
+  }
+
+  private static int authenticateUdp(Socket tcp, DatagramSocket udp, int port, String identity)
+      throws IOException {
+    sendUdp(udp, port, -1, identity);
+    var result = readTcpMap(tcp);
+    assertEquals("SUCCESS", result.getString("result"));
+    int convey = result.getInteger("convey");
+    assertTrue(convey >= 0);
+    return convey;
+  }
+
+  private static void exchangeUdp(DatagramSocket udp, int port, int convey, String proof)
+      throws IOException {
+    udp.setSoTimeout(IO_TIMEOUT);
+    sendUdp(udp, port, convey, proof);
+    assertEquals(proof, readUdp(udp).getString("proof"));
+  }
+
+  private static void sendUdp(DatagramSocket udp, int port, int convey, String proof)
+      throws IOException {
+    var request = DataUtility.newZeroMap().putInteger("u", convey);
+    request.putZeroMap("d", DataUtility.newZeroMap().putString("proof", proof));
+    byte[] bytes = encode(request, false);
+    udp.send(new DatagramPacket(bytes, bytes.length, new InetSocketAddress(HOST, port)));
+  }
+
+  private static ZeroMap readUdp(DatagramSocket udp) throws IOException {
+    var packet = new DatagramPacket(new byte[4096], 4096);
+    udp.receive(packet);
+    byte[] bytes = java.util.Arrays.copyOf(packet.getData(), packet.getLength());
+    assertFalse(CodecUtility.decodeFirstHeaderByte(bytes[0]).hasLengthPrefixed());
+    return (ZeroMap) new BinaryPacketDecoderImpl().decode(bytes);
+  }
+
+  private static void exchangeTcp(Socket socket, String proof, String route) throws IOException {
+    socket.getOutputStream().write(encode(DataUtility.newZeroMap().putString("proof", proof), true));
+    var reply = readTcpMap(socket);
+    assertEquals(proof, reply.getString("proof"));
+    assertEquals(route, reply.getString("route"));
+  }
+
+  private static ZeroMap readTcpMap(Socket socket) throws IOException {
+    var input = new DataInputStream(socket.getInputStream());
+    var header = CodecUtility.decodeFirstHeaderByte(input.readByte());
+    assertTrue(header.hasLengthPrefixed());
+    assertFalse(header.isBigSized());
+    int size = input.readUnsignedShort();
+    assertTrue(size > 0 && size < 4096);
+    byte[] bytes = input.readNBytes(size);
+    assertEquals(size, bytes.length);
+    return (ZeroMap) new BinaryPacketDecoderImpl().decode(header, bytes);
+  }
+
+  private static void exchangeWebSocket(int port, String proof) throws Exception {
+    var reply = new CompletableFuture<byte[]>();
+    var fragments = new ByteArrayOutputStream();
+    var listener = new WebSocket.Listener() {
+      @Override
+      public void onOpen(WebSocket socket) {
+        socket.request(1);
+      }
+
+      @Override
+      public CompletionStage<?> onBinary(WebSocket socket, ByteBuffer bytes, boolean last) {
+        byte[] part = new byte[bytes.remaining()];
+        bytes.get(part);
+        fragments.writeBytes(part);
+        if (last) {
+          reply.complete(fragments.toByteArray());
+        }
+        socket.request(1);
+        return null;
+      }
+
+      @Override
+      public void onError(WebSocket socket, Throwable cause) {
+        reply.completeExceptionally(cause);
+      }
+
+      @Override
+      public CompletionStage<?> onClose(WebSocket socket, int code, String reason) {
+        reply.completeExceptionally(new IOException("WebSocket closed before reply: " + code));
+        return null;
+      }
+    };
+    try (var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build()) {
+      var web = client.newWebSocketBuilder()
+          .buildAsync(URI.create("ws://" + HOST + ":" + port + "/ws"), listener)
+          .get(8, TimeUnit.SECONDS);
+      try {
+        byte[] request = encode(DataUtility.newMsgMap().putString("proof", proof), false);
+        web.sendBinary(ByteBuffer.wrap(request), true).get(8, TimeUnit.SECONDS);
+        byte[] bytes = reply.get(8, TimeUnit.SECONDS);
+        assertFalse(CodecUtility.decodeFirstHeaderByte(bytes[0]).hasLengthPrefixed());
+        var data = (MsgPackMap) new BinaryPacketDecoderImpl().decode(bytes);
+        assertEquals(proof, data.getString("proof"));
+        assertEquals("websocket", data.getString("route"));
+      } finally {
+        web.abort();
+      }
+    }
+  }
+
+  private static void verifyUnknownUdpRejected(Child child, int port) throws Exception {
+    var request = DataUtility.newZeroMap().putInteger("u", -1);
+    request.putZeroMap("d", DataUtility.newZeroMap().putString("proof", "udp-probe"));
+    byte[] bytes = encode(request, false);
+    try (var udp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+      udp.send(new DatagramPacket(bytes, bytes.length, new InetSocketAddress(HOST, port)));
+      child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
+    }
+  }
+
+  private static byte[] encode(DataCollection value, boolean lengthPrefixed) {
+    var packet = PacketImpl.newInstance();
+    packet.hasLengthPrefixed(lengthPrefixed);
+    packet.setDataType(value.getType());
+    packet.setData(value.toBinaries());
+    return new BinaryPacketEncoderImpl().encode(packet).getData();
+  }
+
+  private static Socket connect(int port) throws IOException {
+    var socket = new Socket();
+    try {
+      socket.setSoTimeout(IO_TIMEOUT);
+      socket.connect(new InetSocketAddress(HOST, port), IO_TIMEOUT);
+      return socket;
+    } catch (IOException failure) {
+      socket.close();
+      throw failure;
+    }
+  }
+
+  private static void assertPeerClosed(Socket socket) throws IOException {
+    try {
+      assertEquals(-1, socket.getInputStream().read());
+    } catch (SocketException reset) {
+      // Reset is also a terminal TCP close; a timeout is not.
+      assertNotNull(reset.getMessage());
+    }
+  }
+
+  private static void assertClosed(int port) {
+    assertThrows(ConnectException.class, () -> {
+      try (var unexpected = connect(port)) {
+        throw new AssertionError(
+            "Listener is still accepting: " + unexpected.getRemoteSocketAddress());
+      }
+    });
+  }
+
+  private static void verifyOccupiedListener(ServerSocket occupied) throws IOException {
+    occupied.setSoTimeout(IO_TIMEOUT);
+    try (var client = connect(occupied.getLocalPort()); var accepted = occupied.accept()) {
+      accepted.setSoTimeout(IO_TIMEOUT);
+      client.getOutputStream().write(42);
+      assertEquals(42, accepted.getInputStream().read());
+    }
+  }
+
+  private Path writeConfiguration(String selection) throws IOException {
+    try (var stream = ApplicationLauncher.class.getResourceAsStream("/configuration.tenio.xml")) {
+      assertNotNull(stream);
+      String text = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+      String anchor = "<Property name=\"websocket-using-ssl\">";
+      assertTrue(text.contains(anchor));
+      return Files.writeString(directory.resolve("fixture.xml"), text.replace(anchor,
+          "<Property name=\"tcp-transport-selection\">" + selection + "</Property>\n" + anchor));
+    }
+  }
+
+  private Child launch(Ports ports, Path xml, String... extras) throws Exception {
+    Path runDirectory = Files.createTempDirectory(directory, "launcher-run-");
+    Path classes = runDirectory.resolve("fixture-classes");
+    // Prevent intentionally invalid bootstrap test components from entering real scanning.
+    for (Class<?> fixture : List.of(ConfiguredTransportApplication.class,
+        ConfiguredTransportEcho.class, ConfiguredTransportDatagram.class,
+        ConfiguredTransportRecovery.class)) {
+      String resource = fixture.getName().replace('.', '/') + ".class";
+      Path target = classes.resolve(resource);
+      Files.createDirectories(target.getParent());
+      try (var bytes = fixture.getClassLoader().getResourceAsStream(resource)) {
+        assertNotNull(bytes);
+        Files.copy(bytes, target);
+      }
+    }
+    Files.writeString(classes.resolve("log4j2.xml"), """
+        <Configuration status="off">
+          <Appenders><Console name="Probe" target="SYSTEM_OUT">
+            <PatternLayout pattern="%m%n%throwable"/>
+          </Console></Appenders>
+          <Loggers><Root level="error"><AppenderRef ref="Probe"/></Root></Loggers>
+        </Configuration>
+        """);
+    Path testClasses = Path.of(getClass().getProtectionDomain().getCodeSource()
+        .getLocation().toURI()).toAbsolutePath().normalize();
+    String original = System.getProperty("surefire.test.class.path",
+        System.getProperty("java.class.path"));
+    List<String> classpath = new ArrayList<>();
+    classpath.add(classes.toAbsolutePath().toString());
+    for (String entry : original.split(Pattern.quote(File.pathSeparator))) {
+      Path path = Path.of(entry).toAbsolutePath().normalize();
+      if (!path.equals(testClasses)) {
+        classpath.add(path.toString());
+      }
+    }
+    var arguments = new ArrayList<>(List.of("-Djava.awt.headless=true", "-cp",
+        String.join(File.pathSeparator, classpath), ConfiguredTransportApplication.class.getName(),
+        "--profile=default", "--server-address=" + HOST,
+        "--socket.tcp.port=" + ports.tcp(), "--socket.websocket.port=" + ports.websocket(),
+        "--socket.udp.port=" + ports.udp(), "--socket.udp.cache-size=1",
+        "--socket-reader=2", "--websocket-producer=1", "--websocket-consumer=1",
+        "--packet-compression-threshold-bytes=0", "--max-connections-per-ip=16"));
+    if (xml != null) {
+      arguments.add("--config=" + xml.toAbsolutePath());
+    }
+    arguments.addAll(List.of(extras));
+    Path args = runDirectory.resolve("launcher.args");
+    Files.writeString(args, String.join("\n", arguments.stream()
+        .map(ConfiguredTransportLauncherTest::quote).toList()) + "\n");
+    Path java = Path.of(System.getProperty("java.home"), "bin", "java");
+    if (!Files.isRegularFile(java)) {
+      java = java.resolveSibling("java.exe");
+    }
+    Path output = runDirectory.resolve("launcher.log");
+    var process = new ProcessBuilder(java.toString(), "@" + args.toAbsolutePath())
+        .directory(runDirectory.toFile()).redirectErrorStream(true)
+        .redirectOutput(output.toFile()).start();
+    return new Child(process, output);
+  }
+
+  private static String quote(String value) {
+    return "\"" + value.replace("\\", "/").replace("\"", "\\\"") + "\"";
+  }
+
+  private static ServerSocket reserveTcp(int port) throws IOException {
+    var socket = new ServerSocket();
+    try {
+      socket.bind(new InetSocketAddress(HOST, port));
+      return socket;
+    } catch (IOException failure) {
+      socket.close();
+      throw failure;
+    }
+  }
+
+  /**
+   * Carries {@code tcp}, {@code websocket}, {@code staged}, {@code udp}, {@code http} for {@code
+   * ConfiguredTransportLauncherTest}.
+   */
+  private record Ports(int tcp, int websocket, int staged, int udp, int http) {
+    private static Ports allocate() throws IOException {
+      try (var tcp = reserveTcp(0); var web = reserveTcp(0); var staged = reserveTcp(0);
+           var http = reserveTcp(0); var udp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+        int udpPort = udp.getLocalPort();
+        // Keep TCP and UDP numeric ports distinct, even though the OS supports sharing them.
+        if (udpPort != tcp.getLocalPort() && udpPort != web.getLocalPort()
+            && udpPort != staged.getLocalPort() && udpPort != http.getLocalPort()) {
+          return new Ports(tcp.getLocalPort(), web.getLocalPort(), staged.getLocalPort(),
+              udpPort, http.getLocalPort());
+        }
+        for (int attempt = 0; attempt < 8; attempt++) {
+          try (var replacement = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+            if (replacement.getLocalPort() != tcp.getLocalPort()
+                && replacement.getLocalPort() != web.getLocalPort()
+                && replacement.getLocalPort() != staged.getLocalPort()
+                && replacement.getLocalPort() != http.getLocalPort()) {
+              return new Ports(tcp.getLocalPort(), web.getLocalPort(), staged.getLocalPort(),
+                  replacement.getLocalPort(), http.getLocalPort());
+            }
+          }
+        }
+        throw new IOException("Could not allocate distinct loopback fixture ports");
+      }
+    }
+  }
+
+  /**
+   * Test child used by {@code ConfiguredTransportLauncherTest}, with {@code log}, {@code awaitLine}, {@code drain}
+   * operations.
+   */
+  private static final class Child implements AutoCloseable {
+    private final Process process;
+    private final Path output;
+    private final BufferedWriter control;
+
+    private Child(Process process, Path output) {
+      this.process = process;
+      this.output = output;
+      control = new BufferedWriter(
+          new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8));
+    }
+
+    private String log() throws IOException {
+      return new String(Files.readAllBytes(output), StandardCharsets.UTF_8);
+    }
+
+    private void awaitLine(String line) throws Exception {
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT);
+      do {
+        if (log().lines().anyMatch(line::equals)) {
+          return;
+        }
+        if (!process.isAlive()) {
+          break;
+        }
+        Thread.sleep(25);
+      } while (System.nanoTime() - deadline < 0);
+      throw new AssertionError("Missing launcher marker " + line + "\n" + log());
+    }
+
+    private void drain() throws Exception {
+      control.write("DRAIN\n");
+      control.flush();
+      awaitLine("CONFIGURED_TRANSPORT_SESSIONS_DRAINED");
+    }
+
+    private void awaitTwoSessions() throws Exception {
+      control.write("AWAIT_TWO_SESSIONS\n");
+      control.flush();
+      awaitLine("CONFIGURED_TRANSPORT_TWO_SESSIONS");
+    }
+
+    private void stop() throws Exception {
+      control.write("STOP\n");
+      control.flush();
+      assertTrue(process.waitFor(TIMEOUT, TimeUnit.SECONDS), log());
+      assertEquals(0, process.exitValue(), log());
+      awaitLine(STOPPED);
+    }
+
+    private void expectFailure(String diagnostic) throws Exception {
+      assertTrue(process.waitFor(TIMEOUT, TimeUnit.SECONDS), log());
+      assertNotEquals(0, process.exitValue(), log());
+      assertTrue(log().contains(diagnostic), log());
+      assertFalse(log().contains(READY), log());
+    }
+
+    @Override
+    public void close() throws IOException {
+      if (process.isAlive()) {
+        process.destroyForcibly();
+        try {
+          if (!process.waitFor(5, TimeUnit.SECONDS)) {
+            throw new IOException("Owned launcher child did not exit");
+          }
+        } catch (InterruptedException interrupted) {
+          Thread.currentThread().interrupt();
+          throw new IOException("Interrupted closing owned launcher child", interrupted);
+        }
+      }
+      control.close();
+    }
+  }
+}

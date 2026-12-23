@@ -27,7 +27,7 @@ Use the XML `name` value as the argument key, for example `--processor=2` or `--
 | XML location | Keys |
 | --- | --- |
 | `Server/Properties` | `profile`, `server-name`, `server-id`, `server-address`, `version-code`, `version-name` |
-| `Server/Network/Properties` | `websocket-using-ssl`, `websocket-sender-buffer-size`, `websocket-receiver-buffer-size`, `socket-acceptor-buffer-size`, `socket-reader-buffer-size`, `socket-writer-buffer-size`, `packet-compression-threshold-bytes`, `max-connections-per-ip` |
+| `Server/Network/Properties` | `websocket-using-ssl`, `websocket-sender-buffer-size`, `websocket-receiver-buffer-size`, `socket-acceptor-buffer-size`, `socket-reader-buffer-size`, `socket-writer-buffer-size`, `packet-compression-threshold-bytes`, `max-connections-per-ip`, `tcp-transport-selection` |
 | `Server/Configuration/Workers` | `processor`, `socket-reader`, `socket-writer`, `websocket-producer`, `websocket-consumer` |
 | `Server/Configuration/Properties` | `max-session-request-queue-size`, `max-session-response-queue-size`, `slow-consuming-warning-session-request-threshold`, `slow-consuming-warning-session-response-threshold`, `keep-player-on-disconnection`, `max-number-players`, `max-number-rooms`, `main-connection-keepalive-scan-interval`, `main-connection-keepalive-timeout-seconds`, `max-player-idle-time` |
 | `Server/Extension/Properties` | Any application key via `--extension.<name>=value` |
@@ -55,6 +55,77 @@ For example, the bundled XML declares TCP but omits WebSocket. The following opt
 ```
 
 If adding a transport, provide its required worker and network settings for the application. Unknown argument keys, invalid socket option values, and conflicting transport types fail startup.
+
+## TCP transport selection (local staging only)
+
+When omitted, or set to `legacy`, startup keeps the existing configured
+TCP, UDP, WebSocket and HTTP services. To additionally start the bounded
+local staged TCP route:
+
+```xml
+<Property name="tcp-transport-selection">legacy-with-local-staged:19005:32</Property>
+```
+
+Place the property once inside `Server/Network/Properties`. Alternatively,
+pass the following single program argument:
+
+```text
+--tcp-transport-selection=legacy-with-local-staged:19005:32
+```
+
+The two required numeric fields select the fixed port (1–65535) and
+simultaneous staged connection limit (1–64). The listener is always bound
+to loopback, independently of `server-address`. The normal TCP endpoint
+must remain configured; no existing listener changes transport, port or
+protocol. The staged port must differ from all configured listener ports.
+An invalid selection, missing required Core login/close handlers, or
+failed bind aborts startup; there is no automatic fallback or alternate
+port. Existing connection filtering and session/queue limits still apply.
+
+For a later JVM launch, restore `--tcp-transport-selection=legacy` or
+remove the property. If a custom configuration object is reused after
+changing selection, clear it before loading. The existing programmatic
+`openLocalStagedTcp` API remains an explicit separate option. Do not use
+both launch paths for the same pilot. The companion is not a production TCP replacement or remote-access option.
+
+### Isolated startup replacement (local test only)
+
+A dedicated local test can select the staged TCP implementation **at
+the existing configured TCP port**, instead of starting the legacy TCP
+acceptor at that port:
+
+```text
+--server-address=127.0.0.1 --socket.tcp.port=19005 --socket.udp.enabled=false --socket.http.enabled=false --tcp-transport-selection=local-staged-replacement:19005:32
+```
+
+The replacement mode requires all of the following:
+
+- The configured TCP port exists, is fixed, and matches the selected port.
+- The configured address is exactly `127.0.0.1`; HTTP is disabled.
+- UDP is optional. If enabled, use a distinct fixed port, one UDP channel
+  (`socket.udp.cache-size=1`), one reader (`socket-reader=1`), and a
+  `socket-reader-buffer-size` in 1–65507 bytes.
+- A configured WebSocket listener has a different fixed port, and still
+  uses the normal WebSocket implementation.
+- The staged connection limit is 1–64; prior application-level limits
+  remain independent.
+
+To include authenticated local UDP, use e.g.:
+
+```text
+--server-address=127.0.0.1 --socket.tcp.port=19005 --socket.udp.port=19006 --socket.udp.cache-size=1 --socket-reader=1 --socket.http.enabled=false --tcp-transport-selection=local-staged-replacement:19005:32
+```
+
+This starts a private, exclusive UDP reader and the staged TCP adapter;
+neither the old TCP acceptor nor its socket writer is started. Incoming
+UDP is bounded and attached to the authenticated staged session. The
+existing configured WebSocket listener remains independent. This mode
+does not start a second TCP listener or support a public bind, live
+migration, or automatic fallback. It also
+fences manual pilot opening for the lifetime of that server. Close
+clients, shut down the JVM cleanly, and launch a fresh JVM with
+`--tcp-transport-selection=legacy` to restore the normal provider on
+the configured port. There is no same-JVM production cutover.
 
 ## Embedded integrations
 

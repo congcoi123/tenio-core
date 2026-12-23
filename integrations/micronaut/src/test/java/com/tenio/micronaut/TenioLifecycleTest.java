@@ -1,7 +1,7 @@
 /*
 The MIT License
 
-Copyright (c) 2016-2026 kong <congcoi123@gmail.com>
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -52,6 +52,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+/**
+ * Exercises tenio lifecycle behavior through {@code leavesTenioDisabledByDefault}, {@code
+ * dispatchesToMicronautBeanAndShutsDownBeforeDestroyingBeans}.
+ */
 class TenioLifecycleTest {
 
     @Test
@@ -88,6 +92,9 @@ class TenioLifecycleTest {
         assertEquals(List.of("started", "command", "stopped", "destroyed"), service.events);
     }
 
+    /**
+     * Test test service used by {@code TenioLifecycleTest}, with {@code destroy} operations.
+     */
     @Singleton
     @Requires(property = "tenio.test-fixtures", value = "true")
     static final class TestService {
@@ -100,6 +107,9 @@ class TenioLifecycleTest {
         }
     }
 
+    /**
+     * Test test command used by {@code TenioLifecycleTest}, with {@code execute} operations.
+     */
     @Singleton
     @Requires(property = "tenio.test-fixtures", value = "true")
     @ClientCommand(42)
@@ -117,6 +127,10 @@ class TenioLifecycleTest {
         }
     }
 
+    /**
+     * Test test observer used by {@code TenioLifecycleTest}, with {@code onServerInitialization}, {@code
+     * onServerTeardown} operations.
+     */
     @Singleton
     @Requires(property = "tenio.test-fixtures", value = "true")
     @EventHandler
