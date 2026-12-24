@@ -3,6 +3,7 @@
 ## Unreleased (2.0.0)
 
 ### Architecture and API
+- Moved primary TCP and replacement UDP listener ownership, selector lifecycle and bounded receive dispatch into the NIO transport module. Removed the duplicate Zero UDP-only branch; runtime retains authentication, packet policy and command queues.
 - Bounded independent UDP reader and channel configuration for the NIO TCP provider.
 - Added named `nio-tcp` as the candidate default TCP provider, including bounded connections and authenticated UDP.
 - Grouped SPI, NIO and WebSocket under the `tenio-transport` Maven parent.

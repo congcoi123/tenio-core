@@ -34,24 +34,6 @@ import com.tenio.core.network.zero.engine.ZeroWriter;
  */
 public interface ZeroReader extends ZeroEngine {
 
-  /**
-   * Selects whether legacy TCP readers are needed. False selects the independent
-   * local UDP-only reader mode before startup.
-   *
-   * @param enabled whether to create legacy TCP readers
-   */
-  default void setTcpEnabled(boolean enabled) {
-    if (!enabled) {
-      throw new UnsupportedOperationException("UDP-only reader is not supported");
-    }
-  }
-
-  /**
-   * Uses a configured exclusive datagram endpoint with the new primary TCP provider.
-   * @param configured true for configured primary NIO TCP
-   */
-  default void configurePrimaryNio(boolean configured) { }
-
   /** Supplies the writer used to schedule generation-fenced TCP retries. */
   void setZeroWriter(ZeroWriter writer);
 

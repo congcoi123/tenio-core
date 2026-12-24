@@ -132,12 +132,12 @@ class NetworkImplTest {
   }
 
   @Test
-  @DisplayName("Test activate() delegates to all sub-services")
+  @DisplayName("Test activate() delegates to active sub-services")
   void testActivate() {
     assertDoesNotThrow(() -> service.activate());
     verify(jettyService).activate();
     verify(nettyService).activate();
-    verify(zeroService).activate();
+    verify(zeroService, Mockito.never()).activate();
   }
 
   @Test
@@ -319,13 +319,40 @@ class NetworkImplTest {
   }
 
   @Test
-  void udpOnlyConfigurationInitializesTheSocketServiceWithoutATcpConfiguration() {
-    var udp = new SocketConfiguration("udp", TransportType.UDP, 19006, 1);
+  void udpOnlyConfigurationStartsNioWithoutZeroEngine() throws Exception {
+    service.configurePrimaryNio(true);
+    int port;
+    try (var reserve = new java.net.DatagramSocket(0, java.net.InetAddress.getByName("127.0.0.1"))) {
+      port = reserve.getLocalPort();
+    }
+    var udp = new SocketConfiguration("udp", TransportType.UDP, port, 1);
+    service.setSocketAcceptorServerAddress("127.0.0.1");
+    service.setSocketReaderWorkers(1);
+    service.setSocketReaderBufferSize(1024);
+    service.setPacketDecoder(mock(com.tenio.core.network.codec.decoder.BinaryPacketDecoder.class));
+    service.setDatagramPacketPolicy(mock(
+        com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy.class));
     service.setSocketConfigurations(null, udp, null);
     service.initialize();
-    verify(zeroService).setSocketConfigurations(null, udp);
-    verify(zeroService).initialize();
-    service.shutdown();
+    try {
+      service.start();
+      service.activate();
+      verify(zeroService, Mockito.never()).setSocketConfigurations(Mockito.any(), Mockito.any());
+      verify(zeroService, Mockito.never()).initialize();
+      verify(zeroService, Mockito.never()).start();
+      verify(zeroService, Mockito.never()).activate();
+      assertThrows(java.io.IOException.class, () -> {
+        try (var occupied = com.tenio.core.transport.nio.LocalDatagramDelivery.bindExclusive(port)) {
+          assertTrue(occupied.isOpen());
+        }
+      });
+    } finally {
+      service.shutdown();
+    }
+    verify(zeroService, Mockito.never()).shutdown();
+    try (var rebound = com.tenio.core.transport.nio.LocalDatagramDelivery.bindExclusive(port)) {
+      assertTrue(rebound.isOpen());
+    }
   }
 
   @Test

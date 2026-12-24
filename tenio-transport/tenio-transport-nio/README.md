@@ -7,7 +7,7 @@
 <h1 align="center">TenIO Transport NIO</h1>
 
 <p align="center">
-  Java NIO stream provider and local datagram delivery.
+  Java NIO TCP and independent UDP transport lifecycle.
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@
 
 ## Module boundary
 
-Java NIO stream provider and local datagram delivery.
+Java NIO TCP and independent UDP transport lifecycle.
 
 Direct reactor dependencies: [tenio-transport-spi](../tenio-transport-spi/README.md)
 
@@ -47,6 +47,18 @@ Build from the repository root using Java 21 and Maven. See the [installation gu
 ```cmd
 mvn.cmd -pl tenio-transport-nio -am package
 ```
+
+## UDP lifecycle
+
+The primary NIO and loopback replacement routes bind their UDP companion
+through `NioDatagramServer`, independently of the Zero stream engine.
+A bounded selector and dispatch queue are assigned to each configured reader.
+Binding completes before activation; oversized packets and queue overflow
+are dropped rather than decoded as truncated frames. Every bound socket
+is closed on shutdown or failed registration. Runtime owns authentication,
+packet policy, associations and command dispatch; UDP is not an independent
+login transport. The explicit legacy comparison route still uses its
+original engine until removed.
 
 ## Verification
 

@@ -30,7 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import com.tenio.core.network.zero.engine.ZeroAcceptor;
 import com.tenio.core.network.zero.engine.ZeroReader;
@@ -158,35 +157,9 @@ class ZeroSocketImplTest {
   }
 
   @Test
-  void udpOnlyLifecycleDoesNotInitializeStartOrActivateLegacyAcceptorOrWriter() throws Exception {
-    var mockReader = mock(ZeroReader.class);
-    var mockWriter = mock(ZeroWriter.class);
-    var mockAcceptor = mock(ZeroAcceptor.class);
-    Field readerField = ZeroSocketImpl.class.getDeclaredField("reader");
-    readerField.setAccessible(true);
-    readerField.set(socket, mockReader);
-    Field writerField = ZeroSocketImpl.class.getDeclaredField("writer");
-    writerField.setAccessible(true);
-    writerField.set(socket, mockWriter);
-    Field acceptorField = ZeroSocketImpl.class.getDeclaredField("acceptor");
-    acceptorField.setAccessible(true);
-    acceptorField.set(socket, mockAcceptor);
-
+  void legacySocketRejectsIndependentUdpConfiguration() {
     var udp = new SocketConfiguration("udp", TransportType.UDP, 19006, 1);
-    socket.setSocketConfigurations(null, udp);
-    verify(mockReader).setTcpEnabled(false);
-    verify(mockReader).setUdpChannelConfiguration(udp);
-    socket.initialize();
-    socket.start();
-    socket.activate();
-    assertThrows(IllegalStateException.class, () -> socket.write(mock(Packet.class)));
-    socket.shutdown();
-
-    verify(mockReader).initialize();
-    verify(mockReader).start();
-    verify(mockReader).activate();
-    verify(mockReader).shutdown();
-    verifyNoInteractions(mockAcceptor, mockWriter);
+    assertThrows(IllegalArgumentException.class, () -> socket.setSocketConfigurations(null, udp));
   }
 
   @Test

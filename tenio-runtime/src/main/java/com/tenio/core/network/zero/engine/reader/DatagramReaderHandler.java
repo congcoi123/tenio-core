@@ -35,7 +35,6 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.utility.SocketUtility;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.network.zero.handler.DatagramIoHandler;
-import com.tenio.core.transport.nio.LocalDatagramDelivery;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
@@ -44,7 +43,6 @@ import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
-import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -91,8 +89,6 @@ public final class DatagramReaderHandler extends SystemLogger {
   private final DatagramPacketPolicy datagramPacketPolicy;
   private final Thread internalProcess;
   private final BlockingQueue<Info> internalQueue;
-  private final int maxPayloadBytes;
-  private final boolean boundedLocal;
 
   /**
    * Constructor.
@@ -111,40 +107,6 @@ public final class DatagramReaderHandler extends SystemLogger {
                                NetworkReaderStatistic networkReaderStatistic,
                                DatagramIoHandler datagramIoHandler,
                                DatagramPacketPolicy datagramPacketPolicy) throws IOException {
-    this(readerBuffer, sessionManager, binaryPacketDecoder, networkReaderStatistic,
-        datagramIoHandler, datagramPacketPolicy, Integer.MAX_VALUE, readerBuffer.capacity(), false);
-  }
-
-  /**
-   * Constructs the bounded independent local reader. A buffer with one extra byte
-   * detects datagrams larger than the configured maximum instead of decoding a prefix.
-   *
-   * @param readerBuffer receive buffer with room for an oversize indicator
-   * @param sessionManager current physical session manager
-   * @param binaryPacketDecoder Core wire decoder
-   * @param networkReaderStatistic Core reader statistics
-   * @param datagramIoHandler Core datagram handler
-   * @param datagramPacketPolicy Core datagram packet policy
-   * @param maxPayloadBytes maximum accepted encoded datagram bytes
-   * @return bounded local reader
-   * @throws IOException if selector initialization fails
-   */
-  public static DatagramReaderHandler boundedLocal(ByteBuffer readerBuffer,
-      ConnectionManager sessionManager, BinaryPacketDecoder binaryPacketDecoder,
-      NetworkReaderStatistic networkReaderStatistic, DatagramIoHandler datagramIoHandler,
-      DatagramPacketPolicy datagramPacketPolicy, int maxPayloadBytes) throws IOException {
-    if (maxPayloadBytes < 1 || maxPayloadBytes > LocalDatagramDelivery.MAX_PAYLOAD_BYTES
-        || readerBuffer.capacity() <= maxPayloadBytes) {
-      throw new IllegalArgumentException("Invalid bounded local UDP reader buffer");
-    }
-    return new DatagramReaderHandler(readerBuffer, sessionManager, binaryPacketDecoder,
-        networkReaderStatistic, datagramIoHandler, datagramPacketPolicy, 256, maxPayloadBytes, true);
-  }
-
-  private DatagramReaderHandler(ByteBuffer readerBuffer, ConnectionManager sessionManager,
-      BinaryPacketDecoder binaryPacketDecoder, NetworkReaderStatistic networkReaderStatistic,
-      DatagramIoHandler datagramIoHandler, DatagramPacketPolicy datagramPacketPolicy,
-      int queueCapacity, int maxPayloadBytes, boolean boundedLocal) throws IOException {
     this.readerBuffer = readerBuffer;
     this.sessionManager = sessionManager;
     this.binaryPacketDecoder = binaryPacketDecoder;
@@ -152,10 +114,8 @@ public final class DatagramReaderHandler extends SystemLogger {
     this.datagramIoHandler = datagramIoHandler;
     this.datagramPacketPolicy = datagramPacketPolicy;
 
-    this.maxPayloadBytes = maxPayloadBytes;
-    this.boundedLocal = boundedLocal;
     readableSelector = Selector.open();
-    internalQueue = new LinkedBlockingQueue<>(queueCapacity);
+    internalQueue = new LinkedBlockingQueue<>();
     internalProcess = Thread.ofVirtual().name("datagram-reader-" + ID_GENERATOR.incrementAndGet()).start(this::processInternalQueue);
   }
 
@@ -168,21 +128,7 @@ public final class DatagramReaderHandler extends SystemLogger {
     internalProcess.interrupt();
     internalQueue.clear();
     readableSelector.wakeup();
-    try {
-      SocketUtility.shutdownSelector(readableSelector);
-    } finally {
-      if (boundedLocal && Thread.currentThread() != internalProcess) {
-        try {
-          internalProcess.join(5000);
-        } catch (InterruptedException interrupted) {
-          Thread.currentThread().interrupt();
-          throw interrupted;
-        }
-        if (internalProcess.isAlive()) {
-          throw new IOException("Local UDP dispatch thread failed to stop");
-        }
-      }
-    }
+    SocketUtility.shutdownSelector(readableSelector);
   }
 
   /**
@@ -228,9 +174,6 @@ public final class DatagramReaderHandler extends SystemLogger {
    */
   public void openDatagramChannels(String serverAddress, int port, int cacheSize)
       throws ServiceRuntimeException {
-    if (boundedLocal) {
-      throw new IllegalStateException("Use the exclusive local UDP bind for this reader");
-    }
     if (cacheSize <= 0) {
       throw new IllegalArgumentException("The cache size of datagram channels must be greater than 0");
     }
@@ -270,70 +213,6 @@ public final class DatagramReaderHandler extends SystemLogger {
     }
   }
 
-  /**
-   * Opens the exact private UDP endpoint without address/port reuse.
-   *
-   * @param serverAddress must be the configured IPv4 loopback address
-   * @param port fixed UDP port
-   */
-  public synchronized void openExclusiveLocalDatagramChannel(String serverAddress, int port) {
-    if (!"127.0.0.1".equals(serverAddress)) {
-      throw new IllegalArgumentException("Exclusive local UDP requires loopback");
-    }
-    openExclusiveConfiguredDatagramChannel(serverAddress, port);
-  }
-
-  /**
-   * Opens one bounded exclusive datagram channel for the configured primary TCP provider.
-   * @param serverAddress configured interface or host
-   * @param port fixed UDP port
-   */
-  public synchronized void openExclusiveConfiguredDatagramChannel(String serverAddress, int port) {
-    if (!boundedLocal) {
-      throw new IllegalArgumentException("Exclusive UDP requires the bounded reader");
-    }
-    if (!readableSelector.keys().isEmpty()) {
-      throw new IllegalStateException("The exclusive local UDP reader already owns a channel");
-    }
-    DatagramChannel channel = null;
-    try {
-      channel = LocalDatagramDelivery.bindExclusive(serverAddress, port);
-      channel.setOption(StandardSocketOptions.SO_RCVBUF, DEFAULT_RCV_BUF);
-      channel.setOption(StandardSocketOptions.SO_SNDBUF, DEFAULT_SND_BUF);
-      channel.register(readableSelector, SelectionKey.OP_READ);
-    } catch (IOException | RuntimeException failure) {
-      if (channel != null) {
-        try {
-          channel.close();
-        } catch (IOException cleanup) {
-          failure.addSuppressed(cleanup);
-        }
-      }
-      throw new ServiceRuntimeException("Could not bind exclusive local UDP", failure);
-    }
-  }
-
-  /**
-   * Registers the already-bound channels assigned to this configured UDP reader.
-   * The engine owns the whole bind group until all assignments succeed.
-   *
-   * @param channels nonblocking channels assigned exclusively to this selector
-   * @throws IOException if a channel cannot be registered
-   */
-  public synchronized void registerConfiguredDatagramChannels(List<DatagramChannel> channels) throws IOException {
-    if (!boundedLocal || channels.isEmpty() || !readableSelector.keys().isEmpty()) {
-      throw new IllegalArgumentException("Expected an empty bounded configured UDP reader");
-    }
-    for (var channel : channels) {
-      if (!channel.isOpen() || channel.isBlocking() || channel.getLocalAddress() == null) {
-        throw new IllegalArgumentException("Configured UDP channel must already be bound and nonblocking");
-      }
-      channel.setOption(StandardSocketOptions.SO_RCVBUF, DEFAULT_RCV_BUF);
-      channel.setOption(StandardSocketOptions.SO_SNDBUF, DEFAULT_SND_BUF);
-      channel.register(readableSelector, SelectionKey.OP_READ);
-    }
-  }
-
   private void readUpdData(DatagramChannel datagramChannel, SelectionKey selectionKey, ByteBuffer readerBuffer) {
     if (selectionKey.isValid() && selectionKey.isReadable()) {
       // prepares the buffer first
@@ -351,12 +230,6 @@ public final class DatagramReaderHandler extends SystemLogger {
           // update statistic data
           networkReaderStatistic.updateReadBytes(byteCount);
           networkReaderStatistic.updateReadPackets(1);
-          if (byteCount > maxPayloadBytes) {
-            networkReaderStatistic.updateReadDroppedPackets(1);
-            readerBuffer.clear();
-            packetCount++;
-            continue;
-          }
           // ready to read data from buffer
           readerBuffer.flip();
           // reads data from buffer and transfers them to the next process

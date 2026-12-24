@@ -231,6 +231,9 @@ class ModuleBoundaryTest {
             Path target = modulePath(entry.getKey()).resolve("target");
             assertTrue(origin.startsWith(target), () -> entry.getKey() + " loaded outside its module output");
         }
+        Path datagramOrigin = Path.of(com.tenio.core.transport.nio.NioDatagramServer.class
+                .getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath().normalize();
+        assertTrue(datagramOrigin.startsWith(modulePath("tenio-transport-nio").resolve("target")));
         for (Class<?> internal : List.of(com.tenio.core.transport.protocol.ReliablePacketStream.class,
                 com.tenio.core.transport.staging.LocalStagingPilot.class,
                 com.tenio.core.network.entity.connection.internal.ConnectionContext.class)) {

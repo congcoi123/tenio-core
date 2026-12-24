@@ -35,10 +35,8 @@ import com.tenio.core.network.zero.engine.listener.ZeroReaderListener;
 import com.tenio.core.network.zero.engine.reader.DatagramReaderHandler;
 import com.tenio.core.network.zero.engine.reader.SocketReaderHandler;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
-import com.tenio.core.transport.nio.LocalDatagramDelivery;
 import java.io.IOException;
 import java.nio.channels.ClosedSelectorException;
-import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 import java.util.ArrayList;
@@ -62,8 +60,6 @@ public final class ZeroReaderImpl extends AbstractZeroEngine implements ZeroRead
   private DatagramPacketPolicy datagramPacketPolicy;
   private String serverAddress;
   private SocketConfiguration udpChannelConfiguration;
-  private boolean tcpEnabled = true;
-  private boolean configuredPrimary;
   private NetworkReaderStatistic networkReaderStatistic;
   private volatile ZeroWriterImpl zeroWriter;
 
@@ -98,16 +94,6 @@ public final class ZeroReaderImpl extends AbstractZeroEngine implements ZeroRead
     getSocketReaderHandler().registerClientSocketChannel(socketChannel, onSuccess, onFailed);
   }
 
-
-  @Override
-  public void setTcpEnabled(boolean enabled) {
-    tcpEnabled = enabled;
-  }
-
-  @Override
-  public void configurePrimaryNio(boolean configured) {
-    configuredPrimary = configured;
-  }
 
   @Override
   public void setZeroWriter(ZeroWriter writer) {
@@ -153,30 +139,12 @@ public final class ZeroReaderImpl extends AbstractZeroEngine implements ZeroRead
     socketReaderSelectionIndexer.set(0);
     socketReaderWorkerIndexer.set(0);
 
-    if (!tcpEnabled) {
-      if (udpChannelConfiguration == null || getMaxBufferSize() < 1
-          || getMaxBufferSize() > LocalDatagramDelivery.MAX_PAYLOAD_BYTES) {
-        throw new IllegalArgumentException("UDP-only reader requires a valid bounded receive buffer");
-      }
-      if (configuredPrimary) {
-        LocalDatagramDelivery.configuredChannelCount(getThreadPoolSize(), udpChannelConfiguration.cacheSize());
-      } else if (!"127.0.0.1".equals(serverAddress) || udpChannelConfiguration.cacheSize() != 1
-          || getThreadPoolSize() != 1) {
-        throw new IllegalArgumentException("UDP-only reader requires one local UDP channel and worker");
-      }
-    }
-    int socketWorkers = tcpEnabled ? getThreadPoolSize() - getNumberOfExtraWorkers() : 0;
-    int datagramWorkers = tcpEnabled ? getNumberOfExtraWorkers() : getThreadPoolSize();
+    int socketWorkers = getThreadPoolSize() - getNumberOfExtraWorkers();
+    int datagramWorkers = getNumberOfExtraWorkers();
     var initializedSocketReaderHandlers = new ArrayList<SocketReaderHandler>(socketWorkers);
     var initializedDatagramReaderHandlers = new ArrayList<DatagramReaderHandler>(datagramWorkers);
 
-    List<DatagramChannel> configuredChannels = List.of();
     try {
-      if (configuredPrimary && !tcpEnabled && udpChannelConfiguration != null) {
-        int count = LocalDatagramDelivery.configuredChannelCount(datagramWorkers, udpChannelConfiguration.cacheSize());
-        configuredChannels = LocalDatagramDelivery.bindConfiguredGroup(
-            serverAddress, udpChannelConfiguration.port(), count);
-      }
       for (int i = 0; i < socketWorkers; i++) {
         initializedSocketReaderHandlers.add(new SocketReaderHandler(
                 SocketUtility.createReaderBuffer(getMaxBufferSize()), getConnectionManager(),
@@ -185,38 +153,18 @@ public final class ZeroReaderImpl extends AbstractZeroEngine implements ZeroRead
 
       if (udpChannelConfiguration != null) {
         for (int i = 0; i < datagramWorkers; i++) {
-          var datagramReaderHandler = tcpEnabled
-              ? new DatagramReaderHandler(SocketUtility.createReaderBuffer(getMaxBufferSize()),
-                  getConnectionManager(), getSocketIoHandler().getPacketDecoder(),
-                  getNetworkReaderStatistic(), getDatagramIoHandler(), datagramPacketPolicy)
-              : DatagramReaderHandler.boundedLocal(
-                  SocketUtility.createReaderBuffer(getMaxBufferSize() + 1), getConnectionManager(),
-                  getSocketIoHandler().getPacketDecoder(), getNetworkReaderStatistic(),
-                  getDatagramIoHandler(), datagramPacketPolicy, getMaxBufferSize());
+          var datagramReaderHandler = new DatagramReaderHandler(
+              SocketUtility.createReaderBuffer(getMaxBufferSize()),
+              getConnectionManager(), getSocketIoHandler().getPacketDecoder(),
+              getNetworkReaderStatistic(), getDatagramIoHandler(), datagramPacketPolicy);
           initializedDatagramReaderHandlers.add(datagramReaderHandler);
-          if (tcpEnabled) {
-            datagramReaderHandler.openDatagramChannels(serverAddress, udpChannelConfiguration.port(),
-                    udpChannelConfiguration.cacheSize());
-          } else if (configuredPrimary) {
-            int from = i * udpChannelConfiguration.cacheSize();
-            datagramReaderHandler.registerConfiguredDatagramChannels(
-                configuredChannels.subList(from, from + udpChannelConfiguration.cacheSize()));
-          } else {
-            datagramReaderHandler.openExclusiveLocalDatagramChannel(
-                serverAddress, udpChannelConfiguration.port());
-          }
+          datagramReaderHandler.openDatagramChannels(serverAddress, udpChannelConfiguration.port(),
+              udpChannelConfiguration.cacheSize());
         }
       }
     } catch (IOException | RuntimeException exception) {
       shutdownSocketReaderHandlers(initializedSocketReaderHandlers);
       shutdownDatagramReaderHandlers(initializedDatagramReaderHandlers);
-      for (var channel : configuredChannels) {
-        try {
-          channel.close();
-        } catch (IOException cleanup) {
-          exception.addSuppressed(cleanup);
-        }
-      }
       throw new ServiceRuntimeException("Unable to initialize reader handlers", exception);
     }
 
@@ -226,9 +174,6 @@ public final class ZeroReaderImpl extends AbstractZeroEngine implements ZeroRead
 
   @Override
   public void onStarted() {
-    if (!tcpEnabled) {
-      return;
-    }
     for (DatagramReaderHandler datagramReaderHandler : datagramReaderHandlers) {
       run(() -> runDatagramReaderHandler(datagramReaderHandler), "datagram");
     }
@@ -237,14 +182,6 @@ public final class ZeroReaderImpl extends AbstractZeroEngine implements ZeroRead
   @Override
   public void onRunning() {
     int index = socketReaderWorkerIndexer.getAndIncrement();
-    if (!tcpEnabled) {
-      var datagrams = datagramReaderHandlers;
-      if (index >= datagrams.size()) {
-        throw new IllegalStateException("UDP-only worker started without an assigned handler");
-      }
-      runDatagramReaderHandler(datagrams.get(index));
-      return;
-    }
     var handlers = socketReaderHandlers;
     if (index >= handlers.size()) {
       throw new IllegalStateException("Socket reader worker started without an assigned handler");
@@ -266,7 +203,7 @@ public final class ZeroReaderImpl extends AbstractZeroEngine implements ZeroRead
 
   @Override
   public int getNumberOfExtraWorkers() {
-    return tcpEnabled && udpChannelConfiguration != null
+    return udpChannelConfiguration != null
         ? getThreadPoolSize() <= 1 ? 0 : getThreadPoolSize() / 2 : 0;
   }
 

@@ -27,16 +27,19 @@ package com.tenio.core.network;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
 import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.exception.ServiceRuntimeException;
 import com.tenio.core.manager.AbstractManager;
+import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
+import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
-import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
-import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.connection.manager.ConnectionManagerImpl;
+import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
+import com.tenio.core.network.entity.outbound.packet.Packet;
+import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
+import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.jetty.JettyHttp;
 import com.tenio.core.network.netty.NettyWebSocket;
 import com.tenio.core.network.netty.NettyWebSocketImpl;
@@ -45,22 +48,23 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.ZeroSocket;
 import com.tenio.core.network.zero.ZeroSocketImpl;
-import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
+import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
+import com.tenio.core.network.zero.handler.implement.DatagramIoHandlerImpl;
 import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
+import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
 import com.tenio.core.transport.legacy.LegacyTransportAdapter;
 import com.tenio.core.transport.legacy.ServiceLegacyTransportAdapter;
-import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
-import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
+import com.tenio.core.transport.nio.NioDatagramServer;
 import jakarta.servlet.http.HttpServlet;
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
-import java.util.Set;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -85,6 +89,13 @@ public final class NetworkImpl extends AbstractManager implements Network {
   private boolean httpServiceInitialized;
   private boolean webSocketServiceInitialized;
   private boolean socketServiceInitialized;
+  private boolean primaryNio;
+  private String datagramAddress;
+  private int datagramReaders = 1;
+  private int datagramBufferSize = 1024;
+  private SocketConfiguration independentUdp;
+  private DatagramPacketPolicy datagramPolicy;
+  private NioDatagramServer datagramServer;
   private BinaryPacketEncoder stagedEncoder;
   private BinaryPacketDecoder stagedDecoder;
   private boolean stagingReady;
@@ -150,9 +161,17 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   @Override
   public void start() {
-    httpService.start();
-    webSocketTransport.start();
-    socketTransport.start();
+    startIndependentUdp();
+    try {
+      httpService.start();
+      webSocketTransport.start();
+      if (socketServiceInitialized) {
+        socketTransport.start();
+      }
+    } catch (RuntimeException | Error failure) {
+      stopIndependentUdp();
+      throw failure;
+    }
   }
 
   @Override
@@ -167,7 +186,12 @@ public final class NetworkImpl extends AbstractManager implements Network {
   public synchronized void activate() {
     httpService.activate();
     webSocketTransport.activate();
-    socketTransport.activate();
+    if (socketServiceInitialized) {
+      socketTransport.activate();
+    }
+    if (datagramServer != null) {
+      datagramServer.activate();
+    }
     stagingReady = initialized && !stagingShutdown;
   }
 
@@ -200,7 +224,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
     if (initialized) {
       throw new IllegalStateException("Select primary NIO before initialization");
     }
-    socketService.configurePrimaryNio(configured);
+    primaryNio = configured;
   }
 
   @Override
@@ -278,7 +302,53 @@ public final class NetworkImpl extends AbstractManager implements Network {
     stopStagedTcp();
     httpService.shutdown();
     webSocketTransport.stop();
-    socketTransport.stop();
+    stopIndependentUdp();
+    if (socketServiceInitialized) {
+      socketTransport.stop();
+    }
+  }
+
+  private void startIndependentUdp() {
+    if (independentUdp == null) {
+      return;
+    }
+    if (datagramServer != null) {
+      throw new IllegalStateException("Independent UDP listener already bound");
+    }
+    if (!primaryNio && (!"127.0.0.1".equals(datagramAddress)
+        || datagramReaders != 1 || independentUdp.cacheSize() != 1)) {
+      throw new IllegalArgumentException("UDP-only reader requires one local UDP channel and worker");
+    }
+    try {
+      var handler = DatagramIoHandlerImpl.newInstance(eventManager);
+      handler.setConnectionManager(sessionManager);
+      handler.setNetworkReaderStatistic(networkReaderStatistic);
+      var ingress = new NioDatagramIngress(sessionManager, stagedDecoder, datagramPolicy,
+          networkReaderStatistic, handler);
+      datagramServer = NioDatagramServer.bind(datagramAddress, independentUdp.port(),
+          datagramReaders, independentUdp.cacheSize(), datagramBufferSize, ingress);
+      if (isInfoEnabled()) {
+        info("NIO UDP", buildgen("Opened at address: ", datagramAddress, ", port: ",
+            independentUdp.port(), ", readers: ", datagramReaders,
+            ", channels: ", datagramServer.channelCount()));
+      }
+    } catch (IOException | RuntimeException failure) {
+      String message = primaryNio ? "Could not bind configured NIO UDP"
+          : "Could not bind exclusive local UDP";
+      throw new ServiceRuntimeException(message, failure);
+    }
+  }
+
+  private void stopIndependentUdp() {
+    if (datagramServer != null) {
+      try {
+        datagramServer.close();
+      } catch (IOException failure) {
+        if (isErrorEnabled()) {
+          error(failure, "NIO UDP shutdown did not complete successfully");
+        }
+      }
+    }
   }
 
   @Override
@@ -360,6 +430,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   @Override
   public void setSocketAcceptorServerAddress(String serverAddress) {
+    datagramAddress = serverAddress;
     socketService.setAcceptorServerAddress(serverAddress);
     webSocketService.setServerAddress(serverAddress);
   }
@@ -371,6 +442,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   @Override
   public void setSocketReaderWorkers(int workerSize) {
+    datagramReaders = workerSize;
     socketService.setReaderWorkerSize(workerSize);
   }
 
@@ -386,6 +458,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   @Override
   public void setSocketReaderBufferSize(int bufferSize) {
+    datagramBufferSize = bufferSize;
     socketService.setReaderBufferSize(bufferSize);
   }
 
@@ -398,9 +471,11 @@ public final class NetworkImpl extends AbstractManager implements Network {
   public void setSocketConfigurations(SocketConfiguration tcpSocketConfiguration,
                                       SocketConfiguration udpChannelConfiguration,
                                       SocketConfiguration webSocketConfiguration) {
-    if (tcpSocketConfiguration != null || udpChannelConfiguration != null) {
+    if (tcpSocketConfiguration != null) {
       socketServiceInitialized = true;
       socketService.setSocketConfigurations(tcpSocketConfiguration, udpChannelConfiguration);
+    } else if (udpChannelConfiguration != null) {
+      independentUdp = udpChannelConfiguration;
     }
 
     if (webSocketConfiguration != null) {
@@ -455,6 +530,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   @Override
   public void setDatagramPacketPolicy(DatagramPacketPolicy datagramPacketPolicy) {
+    datagramPolicy = datagramPacketPolicy;
     socketService.setDatagramPacketPolicy(datagramPacketPolicy);
   }
 

@@ -194,7 +194,7 @@ class ConfiguredTransportLauncherTest {
         "--transport.browser.port=" + ports.websocket()};
     try (var occupied = com.tenio.core.transport.nio.LocalDatagramDelivery.bindExclusive(ports.udp());
          var blocked = launch(ports, xml, true, overrides)) {
-      blocked.expectFailure("Unable to initialize reader handlers");
+      blocked.expectFailure("Could not bind configured NIO UDP");
       assertTrue(occupied.isOpen());
     }
     try (var child = launch(ports, xml, true, overrides)) {

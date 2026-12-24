@@ -49,7 +49,7 @@ Keep the original engine for comparison until these gates pass. The initial NIO
 UDP path supports one exclusive datagram channel only; multi-channel parity
 and legacy engine removal remain separate acceptance work.
 
-Verify the primary NIO UDP group with two independent readers, two channels
+Verify the primary NIO UDP group through the independent NIO module with two independent readers, two channels
 per reader, two authenticated peers, forged convey rejection, occupied port
 rejection and cleanup. The single-channel default must remain exclusive.
 Multiple channels do not guarantee balanced receive load on every OS.

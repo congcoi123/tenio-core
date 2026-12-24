@@ -44,6 +44,8 @@ orchestrator is [run-benchmarks.py](run-benchmarks.py).
 
 ### Local rollout (loopback networking)
 
+The existing UDP bind/rebind case also runs the independent NIO receive/dispatch lifecycle: inactive bind, four-channel group, oversize rejection, exact reply, slow-consumer queue saturation, recovery and release.
+
 [StagedRolloutScenarios](src/test/java/com/tenio/core/transport/staging/StagedRolloutScenarios.java)
 runs 43 scenarios per repetition, including bounded ordered writers, admission
 and retirement, identity replacement, connection cleanup, slow/failing

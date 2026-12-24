@@ -27,6 +27,7 @@ package com.tenio.core.transport.staging;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 
 import com.tenio.core.transport.nio.LocalDatagramDelivery;
+import com.tenio.core.transport.nio.NioDatagramServer;
 
 import com.tenio.core.transport.api.ConnectionId;
 import com.tenio.core.transport.channel.ReliableStream;
@@ -424,6 +425,148 @@ public final class StagedRolloutScenarios {
     }
     try (var rebound = LocalDatagramDelivery.bindExclusive(port)) {
       require(endpoint.equals(rebound.getLocalAddress()), "group released every channel");
+    }
+    independentNioDatagramLifecycle(port, endpoint);
+  }
+
+  private static void independentNioDatagramLifecycle(int port, InetSocketAddress endpoint)
+      throws Exception {
+    var received = new AtomicInteger();
+    var dropped = new CountDownLatch(1);
+    var failures = new java.util.concurrent.ConcurrentLinkedQueue<Exception>();
+    var listener = new NioDatagramServer.Listener() {
+      @Override
+      public void received(int bytes) {
+        received.incrementAndGet();
+      }
+
+      @Override
+      public void dropped() {
+        dropped.countDown();
+      }
+
+      @Override
+      public void packet(DatagramChannel channel, java.net.SocketAddress remote, byte[] bytes) {
+        try {
+          if (!LocalDatagramDelivery.sendAuthenticated(channel, remote, remote, ByteBuffer.wrap(bytes))) {
+            failures.add(new IOException("UDP echo not accepted"));
+          }
+        } catch (IOException failure) {
+          failures.add(failure);
+        }
+      }
+
+      @Override
+      public void failed(Exception failure) {
+        failures.add(failure);
+      }
+    };
+    try (var server = NioDatagramServer.bind(endpoint.getHostString(), port, 2, 2, 16, listener);
+         var sender = new DatagramSocket(0, endpoint.getAddress())) {
+      require(server.channelCount() == 4, "provider owns all four channels");
+      require(received.get() == 0, "bound provider does not dispatch before activation");
+      byte[] proof = {11, 22, 33};
+      sender.send(new DatagramPacket(proof, proof.length, endpoint));
+      sender.setSoTimeout(200);
+      try {
+        sender.receive(new DatagramPacket(new byte[16], 16));
+        throw new AssertionError("UDP provider dispatched before activation");
+      } catch (java.net.SocketTimeoutException expected) {
+        // Bound but inactive is not a ready listener.
+      }
+      require(received.get() == 0, "inactive receiver did not consume the packet");
+      server.activate();
+      sender.setSoTimeout(2000);
+      var reply = new DatagramPacket(new byte[16], 16);
+      sender.receive(reply);
+      require(endpoint.equals(reply.getSocketAddress()), "provider uses original UDP port");
+      require(Arrays.equals(proof, Arrays.copyOf(reply.getData(), reply.getLength())),
+          "provider returned complete packet bytes");
+      byte[] oversized = new byte[17];
+      sender.send(new DatagramPacket(oversized, oversized.length, endpoint));
+      require(dropped.await(TIMEOUT_SECONDS, TimeUnit.SECONDS), "oversize packet rejected");
+      sender.send(new DatagramPacket(proof, proof.length, endpoint));
+      reply.setLength(reply.getData().length);
+      sender.receive(reply);
+      require(Arrays.equals(proof, Arrays.copyOf(reply.getData(), reply.getLength())),
+          "oversized packet did not produce a truncated reply");
+      require(received.get() == 3 && failures.isEmpty(), "physical UDP observations reconcile");
+    }
+    try (var rebound = LocalDatagramDelivery.bindExclusive(port)) {
+      require(endpoint.equals(rebound.getLocalAddress()), "provider retired every UDP socket");
+    }
+    try (var neverActivated = NioDatagramServer.bind(endpoint.getHostString(), port, 1, 1, 16, listener)) {
+      require(neverActivated.channelCount() == 1, "provider can bind again without activation");
+    }
+    try (var rebound = LocalDatagramDelivery.bindExclusive(port)) {
+      require(rebound.isOpen(), "bound-only provider releases its port");
+    }
+    independentNioDatagramBackpressure(port, endpoint);
+  }
+
+  private static void independentNioDatagramBackpressure(int port, InetSocketAddress endpoint)
+      throws Exception {
+    var entered = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    var dropped = new CountDownLatch(1);
+    var observed = new AtomicInteger();
+    var delivered = new AtomicInteger();
+    var failures = new java.util.concurrent.ConcurrentLinkedQueue<Exception>();
+    var listener = new NioDatagramServer.Listener() {
+      @Override
+      public void received(int bytes) {
+        observed.incrementAndGet();
+      }
+
+      @Override
+      public void dropped() {
+        dropped.countDown();
+      }
+
+      @Override
+      public void packet(DatagramChannel channel, java.net.SocketAddress remote, byte[] bytes) {
+        entered.countDown();
+        try {
+          release.await();
+          delivered.incrementAndGet();
+        } catch (InterruptedException interrupted) {
+          Thread.currentThread().interrupt();
+        }
+      }
+
+      @Override
+      public void failed(Exception failure) {
+        failures.add(failure);
+      }
+    };
+    try (var server = NioDatagramServer.bind(endpoint.getHostString(), port, 1, 1, 16, listener);
+         var sender = new DatagramSocket(0, endpoint.getAddress())) {
+      server.activate();
+      var packet = new DatagramPacket(new byte[] {1}, 1, endpoint);
+      sender.send(packet);
+      try {
+        require(entered.await(TIMEOUT_SECONDS, TimeUnit.SECONDS), "UDP dispatch started");
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS);
+        while (dropped.getCount() != 0 && System.nanoTime() - deadline < 0) {
+          for (int index = 0; index < 32; index++) {
+            sender.send(packet);
+          }
+          Thread.sleep(5);
+        }
+        require(dropped.getCount() == 0, "UDP receive continued through bounded queue saturation");
+        require(observed.get() >= 258 && delivered.get() == 0,
+            "slow consumer did not block the NIO receive worker");
+      } finally {
+        release.countDown();
+      }
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS);
+      while (delivered.get() < 257 && System.nanoTime() - deadline < 0) {
+        Thread.sleep(5);
+      }
+      require(delivered.get() >= 257 && failures.isEmpty(), "queued work resumes after pressure");
+    }
+    try (var rebound = LocalDatagramDelivery.bindExclusive(port)) {
+      require(rebound.isOpen(), "saturated provider releases socket on shutdown");
     }
   }
 

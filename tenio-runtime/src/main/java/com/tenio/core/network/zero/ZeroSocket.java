@@ -42,12 +42,6 @@ import java.nio.ByteBuffer;
 public interface ZeroSocket extends Service {
 
   /**
-   * Selects configured independent UDP for provider-managed primary TCP.
-   * @param configured true for configured NIO primary
-   */
-  default void configurePrimaryNio(boolean configured) { }
-
-  /**
    * Declares the server IP address.
    *
    * @param serverAddress the {@link String} value of server IP address

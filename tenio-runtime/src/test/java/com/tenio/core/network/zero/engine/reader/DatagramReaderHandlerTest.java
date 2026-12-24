@@ -26,7 +26,6 @@ package com.tenio.core.network.zero.engine.reader;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -49,14 +48,10 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
-import java.net.InetAddress;
-import java.net.DatagramSocket;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
-import java.time.Duration;
-import java.util.concurrent.BlockingQueue;
 import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -64,7 +59,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Exercises datagram reader handler behavior through {@code
- * boundedLocalReaderDropsOversizedDatagramBeforeDecodeAndContinues}, {@code testConstructorCreatesHandler}, {@code
+ * testConstructorCreatesHandler}, {@code
  * testShutdownDoesNotThrow} and related scenarios.
  */
 @DisplayName("Unit Test Cases For DatagramReaderHandler")
@@ -82,51 +77,6 @@ class DatagramReaderHandlerTest {
         mock(DatagramIoHandler.class),
         mock(DatagramPacketPolicy.class)
     );
-  }
-
-  @Test
-  void boundedLocalReaderDropsOversizedDatagramBeforeDecodeAndContinues() throws Exception {
-    handler.shutdown();
-    var io = mock(DatagramIoHandler.class);
-    var policy = mock(DatagramPacketPolicy.class);
-    var sessions = mock(ConnectionManager.class);
-    var decoder = mock(BinaryPacketDecoder.class);
-    var statistic = NetworkReaderStatistic.newInstance();
-    var data = mock(DataCollection.class);
-    when(decoder.decode(any(byte[].class))).thenReturn(data);
-    when(policy.applyPolicy(data)).thenReturn(Pair.of(-1, data));
-    var bounded = DatagramReaderHandler.boundedLocal(ByteBuffer.allocate(9),
-        sessions, decoder, statistic, io, policy, 8);
-    int port;
-    try (var reserve = new DatagramSocket(0, InetAddress.getByName("127.0.0.1"))) {
-      port = reserve.getLocalPort();
-    }
-    try (var sender = DatagramChannel.open()) {
-      bounded.openExclusiveLocalDatagramChannel("127.0.0.1", port);
-      assertThrows(IllegalStateException.class,
-          () -> bounded.openExclusiveLocalDatagramChannel("127.0.0.1", port));
-      assertThrows(IllegalStateException.class,
-          () -> bounded.openDatagramChannels("127.0.0.1", 0, 1));
-      Field queueField = DatagramReaderHandler.class.getDeclaredField("internalQueue");
-      queueField.setAccessible(true);
-      var queue = (BlockingQueue<?>) queueField.get(bounded);
-      assertEquals(256, queue.remainingCapacity());
-
-      sender.send(ByteBuffer.wrap(new byte[16]), new InetSocketAddress("127.0.0.1", port));
-      assertTimeoutPreemptively(Duration.ofSeconds(5), bounded::running);
-      assertEquals(1L, statistic.getReadDroppedPackets());
-      verify(decoder, never()).decode(any(byte[].class));
-
-      sender.send(ByteBuffer.wrap(new byte[] {1, 2, 3}), new InetSocketAddress("127.0.0.1", port));
-      assertTimeoutPreemptively(Duration.ofSeconds(5), bounded::running);
-      verify(io, timeout(3000)).channelRead(any(), any(), eq(data));
-      assertEquals(1L, statistic.getReadDroppedPackets());
-    } finally {
-      bounded.shutdown();
-    }
-    try (var rebound = com.tenio.core.transport.nio.LocalDatagramDelivery.bindExclusive(port)) {
-      assertEquals(new InetSocketAddress("127.0.0.1", port), rebound.getLocalAddress());
-    }
   }
 
   @Test

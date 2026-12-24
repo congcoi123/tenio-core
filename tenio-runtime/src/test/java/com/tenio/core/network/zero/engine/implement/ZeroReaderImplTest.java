@@ -98,18 +98,9 @@ class ZeroReaderImplTest {
   }
 
   @Test
-  void udpOnlyReaderUsesNormalWorkerWithoutLegacySocketReaderSplit() {
-    reader.setTcpEnabled(false);
-    reader.setServerAddress("127.0.0.1");
-    reader.setThreadPoolSize(2);
-    reader.setUdpChannelConfiguration(new SocketConfiguration("udp", TransportType.UDP, 19006, 1));
-    assertEquals(0, ((AbstractZeroEngine) reader).getNumberOfExtraWorkers());
-    reader.initialize();
-    try {
-      assertThrows(IllegalArgumentException.class, reader::start);
-    } finally {
-      reader.shutdown();
-    }
+  void independentUdpTopologyRejectsOutOfRangeReadersBeforeBinding() {
+    assertThrows(IllegalArgumentException.class,
+        () -> com.tenio.core.transport.nio.LocalDatagramDelivery.configuredChannelCount(17, 1));
   }
 
   @Test

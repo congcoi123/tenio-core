@@ -71,7 +71,7 @@ and KCP are planned for 2.1.0.
 | [tenio-services](tenio-services/README.md) | Default player/room entities, session registry, recovery, commands, replication, discovery and history |
 | [tenio-transport](tenio-transport/README.md) | Parent POM organizing transport modules (not a JAR) |
 | [tenio-transport-spi](tenio-transport/tenio-transport-spi/README.md) | Provider, channel and capability contracts |
-| [tenio-transport-nio](tenio-transport/tenio-transport-nio/README.md) | Standalone NIO TCP provider |
+| [tenio-transport-nio](tenio-transport/tenio-transport-nio/README.md) | NIO TCP provider and independent bounded UDP listener |
 | [tenio-transport-websocket](tenio-transport/tenio-transport-websocket/README.md) | Netty listener and SPI-backed physical WebSocket connections |
 | [tenio-http](tenio-http/README.md) | Jetty servlet container and HTTP listener |
 | [tenio-runtime](tenio-runtime/README.md) | Runtime composition, stream protocol, staged orchestration and central integration tests |

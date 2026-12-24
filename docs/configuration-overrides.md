@@ -222,6 +222,12 @@ reader. Explicit multi-channel settings use operating-system shared binding.
 
 ### UDP (zero-udp)
 
+For the primary NIO TCP and local replacement routes, UDP binding, receive
+selectors and bounded dispatch are owned by the independent NIO module, not
+the Zero TCP reader engine. The configured provider identifier remains
+`zero-udp` during this migration. Runtime still validates the authenticated
+current TCP connection and UDP source before enqueueing application messages.
+
 Unreliable datagrams associated with an existing authenticated TCP connection.
 Use for application messages that tolerate loss and reordering; do not assume
 UDP has the same reliable delivery semantics as TCP.

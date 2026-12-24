@@ -62,7 +62,6 @@ public final class ZeroSocketImpl extends AbstractManager implements ZeroSocket 
   private final SocketIoHandler socketIoHandler;
 
   private boolean initialized;
-  private boolean tcpEnabled = true;
 
   private ZeroSocketImpl(EventManager eventManager) {
     super(eventManager);
@@ -94,9 +93,7 @@ public final class ZeroSocketImpl extends AbstractManager implements ZeroSocket 
   }
 
   private void setupReader() {
-    if (tcpEnabled) {
-      reader.setZeroWriter(writer);
-    }
+    reader.setZeroWriter(writer);
     reader.setDatagramIoHandler(datagramIoHandler);
     reader.setSocketIoHandler(socketIoHandler);
   }
@@ -110,12 +107,10 @@ public final class ZeroSocketImpl extends AbstractManager implements ZeroSocket 
   public void initialize() {
     setupReader();
     reader.initialize();
-    if (tcpEnabled) {
-      setupAcceptor();
-      setupWriter();
-      writer.initialize();
-      acceptor.initialize();
-    }
+    setupAcceptor();
+    setupWriter();
+    writer.initialize();
+    acceptor.initialize();
 
     initialized = true;
   }
@@ -127,10 +122,8 @@ public final class ZeroSocketImpl extends AbstractManager implements ZeroSocket 
     }
 
     reader.start();
-    if (tcpEnabled) {
-      writer.start();
-      acceptor.start();
-    }
+    writer.start();
+    acceptor.start();
   }
 
   @Override
@@ -139,25 +132,19 @@ public final class ZeroSocketImpl extends AbstractManager implements ZeroSocket 
       return;
     }
 
-    if (tcpEnabled) {
-      acceptor.shutdown();
-    }
+    acceptor.shutdown();
     try {
       reader.shutdown();
     } finally {
-      if (tcpEnabled) {
-        writer.shutdown();
-      }
+      writer.shutdown();
     }
   }
 
   @Override
   public void activate() {
     reader.activate();
-    if (tcpEnabled) {
-      writer.activate();
-      acceptor.activate();
-    }
+    writer.activate();
+    acceptor.activate();
   }
 
   @Override
@@ -240,22 +227,12 @@ public final class ZeroSocketImpl extends AbstractManager implements ZeroSocket 
   }
 
   @Override
-  public void configurePrimaryNio(boolean configured) {
-    reader.configurePrimaryNio(configured);
-  }
-
-  @Override
   public void setSocketConfigurations(SocketConfiguration tcpSocketConfiguration,
                                       SocketConfiguration udpChannelConfiguration) {
-    boolean nextTcp = tcpSocketConfiguration != null || udpChannelConfiguration == null;
-    if (initialized && nextTcp != tcpEnabled) {
-      throw new IllegalStateException("Select the legacy TCP or UDP-only lifecycle before initialize");
+    if (tcpSocketConfiguration == null && udpChannelConfiguration != null) {
+      throw new IllegalArgumentException("Independent UDP belongs to the NIO transport");
     }
-    tcpEnabled = nextTcp;
-    reader.setTcpEnabled(tcpEnabled);
-    if (tcpEnabled) {
-      acceptor.setSocketConfiguration(tcpSocketConfiguration);
-    }
+    acceptor.setSocketConfiguration(tcpSocketConfiguration);
     reader.setUdpChannelConfiguration(udpChannelConfiguration);
   }
 
@@ -277,9 +254,6 @@ public final class ZeroSocketImpl extends AbstractManager implements ZeroSocket 
   @Override
   public int getMaximumStartingTimeInMilliseconds() {
     int readerStartingTime = reader.getMaximumStartingTimeInMilliseconds();
-    if (!tcpEnabled) {
-      return readerStartingTime;
-    }
     int acceptorStartingTime = acceptor.getMaximumStartingTimeInMilliseconds();
     int writerStartingTime = writer.getMaximumStartingTimeInMilliseconds();
     return Math.max(acceptorStartingTime, Math.max(readerStartingTime, writerStartingTime));
@@ -287,9 +261,6 @@ public final class ZeroSocketImpl extends AbstractManager implements ZeroSocket 
 
   @Override
   public void write(Packet packet) {
-    if (!tcpEnabled) {
-      throw new IllegalStateException("The UDP-only service does not own a legacy session writer");
-    }
     writer.enqueuePacket(packet);
   }
 }
