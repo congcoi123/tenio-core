@@ -50,11 +50,11 @@ public final class ConfigurationSource {
     private final boolean namedProviders;
 
     private ConfigurationSource(Document document, String description, String path,
-                                Map<String, String> overrides) throws XPathExpressionException {
+                                Map<String, String> overrides, ClassLoader loader) throws XPathExpressionException {
         this.document = document;
         this.path = path;
         var remaining = new LinkedHashMap<>(overrides);
-        var providers = NamedTransportConfiguration.prepare(document.getDocumentElement(), remaining);
+        var providers = NamedTransportConfiguration.prepare(document.getDocumentElement(), remaining, loader);
         namedProviders = !providers.summary().isEmpty();
         this.description = !namedProviders ? description
                 : description + "\n" + providers.summary();
@@ -90,12 +90,12 @@ public final class ConfigurationSource {
                                            Map<String, String> overrides) throws Exception {
         if (path != null && new File(path).exists()) {
             return new ConfigurationSource(XmlUtility.parseFile(new File(path)),
-                    "The external configuration file: " + path, path, overrides);
+                    "The external configuration file: " + path, path, overrides, loader);
         }
         try (var stream = loader.getResourceAsStream(CoreConstant.DEFAULT_CONFIGURATION_FILE)) {
             return new ConfigurationSource(XmlUtility.parseStream(stream),
                     "The external configuration file is not found, use the default: "
-                            + CoreConstant.DEFAULT_CONFIGURATION_FILE, path, overrides);
+                            + CoreConstant.DEFAULT_CONFIGURATION_FILE, path, overrides, loader);
         }
     }
 

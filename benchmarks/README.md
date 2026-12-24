@@ -93,7 +93,7 @@ fault injection but does not measure real network throughput.
 
 ### Full-runtime headless tests (`--runtime`)
 
-The actual Maven test classpath runs these six selected suites:
+The Maven test classpath runs three current-runtime suites and three historical Zero comparison suites:
 
 | Suite | Coverage |
 | --- | --- |
@@ -110,10 +110,51 @@ fixed total test count in this public benchmark: suite membership and
 actual executed counts are recorded in the receipt. Standard `mvn test`
 continues compiling the benchmark Java sources and executing the JUnit
 regression tests. The packaged standalone gate is separate: it uses the
-exact seven built JARs and checks their class origins and four standalone
+exact seven built JARs and checks their class origins and six standalone
 cases using [PackagedStandaloneGate](src/test/java/com/tenio/core/PackagedStandaloneGate.java).
 A successful runtime benchmark from source is not proof of packaged artifact
 origin or external application acceptance.
+
+### Historical Zero engine baseline (`--runtime`)
+
+Zero was the original selector-driven TenIO socket engine, with separate
+acceptor, shared reader and writer workers, queued connection tickets,
+partial-write remainder tracking and writable readiness retries. In the
+current framework, NIO owns TCP and independent UDP I/O. The 19 retired
+Zero source types are retained only under
+[`benchmarks/src/test/java/com/tenio/core/network/zero/`](src/test/java/com/tenio/core/network/zero/)
+as historical correctness/comparison fixtures. They are **not shipped in
+any production JAR**, cannot be selected in XML, and cannot be started
+by the runtime. Shared packet policies and application handlers are not
+the retired engine.
+
+Run alongside current-runtime checks (Java 21 and Maven required):
+
+- Windows: `benchmarks\run.cmd --runtime`
+- Linux/macOS: `./benchmarks/run.sh --runtime`
+
+The ordinary quick suite does not execute Zero. Runtime mode runs these
+three disposable loopback suites (nine test methods in this baseline):
+
+| Historical fixture | Workload | Required evidence |
+| --- | --- | --- |
+| [SocketReaderWriterRetryLoopbackIntegrationTest](src/test/java/com/tenio/core/network/zero/engine/reader/SocketReaderWriterRetryLoopbackIntegrationTest.java) | One reader/writer retry path; 2 MiB payload, requested 1 KiB send buffer, 20-second test deadline | Real writable readiness retries the pending packet and delivers exact bytes. |
+| [SocketWriterHandlerLoopbackIntegrationTest](src/test/java/com/tenio/core/network/zero/engine/writer/implement/SocketWriterHandlerLoopbackIntegrationTest.java) | Four cases; 2–4 MiB payloads with small send buffers | Preserve remainder and ordering, count actual writes, no false delivery on remote close, close only after the final fragment. |
+| [ZeroWriterWorkerLoopbackIntegrationTest](src/test/java/com/tenio/core/network/zero/engine/implement/ZeroWriterWorkerLoopbackIntegrationTest.java) | Four cases; 4 MiB partial write, one/three-worker and concurrent shutdown cases | Ticket consumption, pending writable retries fenced during shutdown, in-flight callbacks complete before retirement. |
+
+The extended report distinguishes `historicalZeroTests` and
+`currentRuntimeTests` in the Runtime/headless catalogue and JSON receipt.
+Omitting runtime mode means these counts are unexecuted, not a pass.
+`mvn test` also runs the other historical unit/regression fixtures and
+the `TcpWriterParityHarnessTest` wire-order comparison. The exact
+packaged-standalone gate verifies absence of the retired classes.
+
+These workloads establish historical correctness and reproducibility.
+They are **not** an apples-to-apples throughput or latency benchmark.
+A future paired Zero/NIO performance run must use identical payloads,
+connection counts, admission pacing, warm-up, duration and JVM/OS
+settings; report throughput, tail latency, errors, bytes and resource
+usage separately rather than comparing unrelated checks.
 
 ### Disabled-feature microbenchmark (`--runtime`)
 
@@ -164,7 +205,7 @@ run and rejects unknown, missing, duplicated or misclassified cases.
 | Rollout | 33 | 11 × 3: starting/stopping, listener configuration, replacement, local JVM switchback |
 | Fault injection | 654 | 18 × 3 rollout failure cases plus 6 × 100 injected provider contracts |
 | Scheduler | 80 | 4 × 20: bounded retry signals, callback concurrency and retirement |
-| Runtime/headless | skipped | Six actual framework test suites, disabled-path benchmark and dashboard with --runtime |
+| Runtime/headless | skipped | Three current-runtime and three historical Zero suites, disabled-path benchmark and dashboard with --runtime |
 
 Total: **809 distinct scenario executions**, not a sum of overlapping
 labels. Extended scenario total is 1,430; actual Maven JUnit counts and

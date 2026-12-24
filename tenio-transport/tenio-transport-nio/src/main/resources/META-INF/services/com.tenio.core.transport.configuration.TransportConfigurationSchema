@@ -1,0 +1,2 @@
+com.tenio.core.transport.nio.NioTcpConfigurationSchema
+com.tenio.core.transport.nio.NioUdpConfigurationSchema

@@ -33,6 +33,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.define.TransportType;
+import com.tenio.core.transport.configuration.TransportConfigurationSchema;
+import com.tenio.core.transport.configuration.TransportConfigurationSchemas;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.util.List;
+import java.util.Set;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -190,6 +196,69 @@ class NamedTransportConfigurationTest {
     assertNull(config.get(CoreConfigurationType.NETWORK_WEBSOCKET));
     assertNull(config.get(CoreConfigurationType.NETWORK_HTTP));
     assertFalse(source.description().contains("nio-udp"));
+  }
+
+  /**
+   * Checks that built-in option validation comes from the independently registered schemas.
+   */
+  @Test
+  void builtInSchemasAreDiscoveredAndNormalizeTheirOwnOptions() {
+    var schemas = TransportConfigurationSchemas.discover(getClass().getClassLoader());
+    assertEquals(Set.of("nio-tcp", "nio-udp", "netty-websocket"), schemas.keySet());
+    var tcp = schemas.get("nio-tcp").options();
+    assertEquals("2048", tcp.get("max-connections").defaultValue());
+    assertEquals("128", tcp.get("max-connections").normalize(" 0128 "));
+    assertThrows(IllegalArgumentException.class, () -> tcp.get("max-connections").normalize("65536"));
+    var udp = schemas.get("nio-udp");
+    assertTrue(udp.datagramPort());
+    assertEquals("nio-tcp", udp.requiredPeerProvider().orElseThrow());
+    assertThrows(IllegalArgumentException.class, () -> udp.validatePeer(
+        Map.of("reader-workers", "16", "cache-size", "5"), Map.of("reader-buffer-size", "32768")));
+    assertThrows(IllegalArgumentException.class,
+        () -> schemas.get("netty-websocket").options().get("ssl").normalize("yes"));
+  }
+
+  /**
+   * Ensures duplicate provider identities fail rather than replacing an already discovered schema.
+   */
+  @Test
+  void duplicateSchemaRegistrationIsRejected() {
+    var schema = new ExternalConfigurationSchemaProbe();
+    var failure = assertThrows(IllegalArgumentException.class,
+        () -> TransportConfigurationSchemas.index(List.of(schema, schema)));
+    assertTrue(failure.getMessage().contains("Duplicate transport configuration schema"));
+  }
+
+  /**
+   * Exercises service discovery through the supplied application class loader.
+   * Validation may accept a disabled external schema, but enabled startup cannot
+   * silently fall back to an unrelated built-in listener.
+   *
+   * @throws Exception if the temporary service registration or XML cannot be read
+   */
+  @Test
+  void externalSchemaValidatesDisabledDeclarationAndRequiresALifecycleBinding() throws Exception {
+    var services = directory.resolve("META-INF/services");
+    Files.createDirectories(services);
+    Files.writeString(services.resolve(TransportConfigurationSchema.class.getName()),
+        ExternalConfigurationSchemaProbe.class.getName() + "\n");
+    try (var loader = new URLClassLoader(new URL[]{directory.toUri().toURL()}, getClass().getClassLoader())) {
+      var xml = Files.createTempFile(directory, "external-schema-", ".xml");
+      String endpoint = "<Server schemaVersion=\"2\"><Network><Transports>"
+          + "<Transport name=\"probe\" provider=\"external-probe\" port=\"19008\" enabled=\"false\">"
+          + "</Transport></Transports></Network></Server>";
+      Files.writeString(xml, endpoint);
+      var accepted = ConfigurationSource.read(xml.toString(), loader, Map.of());
+      assertTrue(accepted.description().contains("probe.sample-window=7"));
+      assertTrue(accepted.description().contains("probe (external-probe): disabled"));
+      var invalid = assertThrows(IllegalArgumentException.class,
+          () -> ConfigurationSource.read(xml.toString(), loader,
+              Map.of("transport.probe.property.sample-window", "17")));
+      assertTrue(invalid.getMessage().contains("configuration.example.xml"));
+      var unbound = assertThrows(IllegalArgumentException.class,
+          () -> ConfigurationSource.read(xml.toString(), loader, Map.of("transport.probe.enabled", "true")));
+      assertTrue(unbound.getMessage().contains("no runtime lifecycle binding"));
+    }
   }
 
   private ConfigurationSource source(String transports, String services,

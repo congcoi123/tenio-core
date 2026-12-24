@@ -40,6 +40,20 @@ Direct reactor dependencies: none (JDK 21 only).
 
 No third-party runtime dependency is declared by this module. The shared integration tests are in the runtime module.
 
+## Provider-owned configuration
+
+Implement `TransportConfigurationSchema` and register its public implementation in
+`META-INF/services/com.tenio.core.transport.configuration.TransportConfigurationSchema`.
+Declare a stable provider ID, public option defaults and canonical validation
+rules through `TransportOption`. Declare the port namespace and any companion
+provider requirement. Discovery through `TransportConfigurationSchemas`
+rejects duplicate IDs. Schema implementations must be side-effect free: no
+network binding at configuration time and no secrets in public option values.
+
+Schema discovery is not transport activation. The existing runtime startup
+bridge still lowers the built-in NIO and WebSocket declarations; an enabled
+external schema without a runtime lifecycle binding fails startup explicitly.
+
 ## Installation
 
 Build from the repository root using Java 21 and Maven. See the [installation guide](../../README.md#installation) for unreleased source coordinates.

@@ -61,7 +61,7 @@ JAR modules. The application dependency for standalone and embedded use is `teni
 Java package names stay under `com.tenio.core`.
 
 Supported transports are TCP, UDP, WebSocket and HTTP. Named XML uses `nio-tcp`,
-`nio-udp` and `netty-websocket`; HTTP is a separate service. NIO is the sole packaged TCP/UDP engine. Optional server-to-server
+`nio-udp` and `netty-websocket`; HTTP is a separate service. NIO is the sole packaged TCP/UDP engine. The transport modules register their own configuration schemas. Optional server-to-server
 TenIO Cluster is planned for 2.0.0, with explicit configuration and event-handler
 registration; it is not implemented in the current reactor. QUIC, WebTransport
 and KCP are planned for 2.1.0.

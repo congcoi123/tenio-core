@@ -198,6 +198,17 @@ JVM are not supported yet. TCP, WebSocket and HTTP cannot share a numerical
 port when enabled. UDP can share the number of a stream port because it uses
 a datagram socket.
 
+### Provider schema discovery
+
+The NIO and WebSocket modules register `TransportConfigurationSchema` service
+implementations. Their options, defaults and companion constraints are
+validated before opening listeners. A missing or duplicate schema fails with
+the configuration manual. An enabled schema without a runtime lifecycle
+binding is also rejected, rather than silently selecting another transport.
+Disabled external schemas may be validated without starting a listener.
+HTTP remains a separate service. Provider options are public non-secret
+settings; credentials belong in the application's secure configuration.
+
 ### TCP (nio-tcp)
 
 Reliable ordered byte stream for native clients. TenIO framing turns the stream

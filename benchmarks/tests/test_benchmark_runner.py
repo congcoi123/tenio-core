@@ -47,6 +47,16 @@ class BenchmarkRunnerTest(unittest.TestCase):
         self.assertEqual("not-verified", partial[4]["status"])
         self.assertEqual("not-verified", partial[-1]["status"])
 
+    def test_historical_zero_tests_are_not_current_runtime_evidence(self):
+        suites = {name: {"tests": 2, "failures": 0, "errors": 0, "skipped": 0}
+                  for name in RUN.RUNTIME_TESTS}
+        checks = [{"name": "Full-runtime headless tests", "evidence": {"suites": suites}}]
+        detail = RUN.catalogue_report(checks, 3, 20, True)[-1]["evidence"]
+        self.assertEqual(12, detail["junitTests"])
+        self.assertEqual(6, detail["historicalZeroTests"])
+        self.assertEqual(6, detail["currentRuntimeTests"])
+        self.assertEqual(set(RUN.HISTORICAL_ZERO_TESTS), set(detail["historicalZeroSuites"]))
+
     def test_microbenchmark_requires_measurements_and_disabled_workers(self):
         sample = ("packet-creation ns/op=35.1 bytes/op=64.0\n"
                   "fifo ns/op=34.0 bytes/op=24.0\n"

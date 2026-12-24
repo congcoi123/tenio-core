@@ -85,6 +85,23 @@ public final class PackagedStandaloneGate {
             }
         }
 
+        var schemas = com.tenio.core.transport.configuration.TransportConfigurationSchemas.discover(
+                PackagedStandaloneGate.class.getClassLoader());
+        var schemaModules = Map.of("nio-tcp", "tenio-transport-nio", "nio-udp", "tenio-transport-nio",
+                "netty-websocket", "tenio-transport-websocket");
+        if (!schemas.keySet().equals(schemaModules.keySet())) {
+            throw new IllegalStateException("Missing, additional or ambiguous packaged transport schemas");
+        }
+        for (var entry : schemaModules.entrySet()) {
+            Path expected = reactor.resolve("tenio-transport").resolve(entry.getValue()).resolve("target")
+                    .resolve(entry.getValue() + "-" + version + ".jar").toRealPath();
+            Path actual = Path.of(schemas.get(entry.getKey()).getClass().getProtectionDomain().getCodeSource()
+                    .getLocation().toURI()).toRealPath();
+            if (!expected.equals(actual)) {
+                throw new IllegalStateException("Packaged schema loaded from wrong artifact: " + entry.getKey());
+            }
+        }
+
         Path runtimeJar = reactor.resolve("tenio-runtime/target/tenio-runtime-" + version + ".jar").toRealPath();
         try (var jar = new java.util.jar.JarFile(runtimeJar.toFile())) {
             for (String engine : java.util.List.of("ZeroSocket", "ZeroSocketImpl",

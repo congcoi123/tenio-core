@@ -48,6 +48,12 @@ Build from the repository root using Java 21 and Maven. See the [installation gu
 mvn.cmd -pl tenio-transport-nio -am package
 ```
 
+## Named configuration
+
+`NioTcpConfigurationSchema` and `NioUdpConfigurationSchema` own NIO option
+defaults, bounds and authenticated companion validation. They are discovered
+from this module's service registration before listener initialization.
+
 ## UDP lifecycle
 
 The primary NIO and loopback replacement routes bind their UDP companion

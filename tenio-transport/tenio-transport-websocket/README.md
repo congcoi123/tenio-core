@@ -40,6 +40,12 @@ Direct reactor dependencies: [tenio-transport-spi](../tenio-transport-spi/README
 
 Declares the specific Netty Common, Buffer, Transport, Handler and HTTP codec dependencies rather than netty-all. QUIC, HTTP/3 and WebTransport are intentionally outside 2.0.0. Runtime supplies the existing TLS, handshake, packet codec and game-session integration pipeline. The shared integration tests are in the runtime module.
 
+## Named configuration
+
+`WebSocketConfigurationSchema` declares the WebSocket reader/producer settings,
+socket buffer defaults and boolean TLS setting. The module registers the schema
+for discovery before runtime listener startup.
+
 ## Installation
 
 Build from the repository root using Java 21 and Maven. See the [installation guide](../../README.md#installation) for unreleased source coordinates.

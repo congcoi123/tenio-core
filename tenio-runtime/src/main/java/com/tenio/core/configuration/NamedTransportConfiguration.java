@@ -24,9 +24,9 @@ THE SOFTWARE.
 
 package com.tenio.core.configuration;
 
-import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
 import com.tenio.core.transport.configuration.TcpTransportSelection;
-import com.tenio.core.transport.nio.LocalDatagramDelivery;
+import com.tenio.core.transport.configuration.TransportConfigurationSchema;
+import com.tenio.core.transport.configuration.TransportConfigurationSchemas;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -34,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.ServiceConfigurationError;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
@@ -49,6 +50,10 @@ final class NamedTransportConfiguration {
       + "docs/configuration-overrides.md. Example: "
       + "<Transport name=\"tcp\" provider=\"nio-tcp\" port=\"8032\"/>.";
   private static final Set<String> RETIRED_WORKER_OPTIONS = Set.of("socket-reader", "socket-writer");
+  // Temporary lowering into the existing startup bindings. These are not provider schemas;
+  // the discoverable provider owns its accepted options, defaults and validation.
+  private static final Map<String, String> STARTUP_TYPES = Map.of(
+      "nio-tcp", "tcp", "nio-udp", "udp", "netty-websocket", "websocket", "jetty-http", "http");
   private static final Map<String, String> NIO_OPTIONS = Map.of(
       "acceptor-buffer-size", "socket-acceptor-buffer-size",
       "reader-buffer-size", "socket-reader-buffer-size",
@@ -99,9 +104,10 @@ final class NamedTransportConfiguration {
    *
    * @param server XML root
    * @param overrides mutable remaining program arguments
+   * @param loader application class loader for transport schema discovery
    * @return applied override paths and safe startup diagnostics
    */
-  static Result prepare(Element server, Map<String, String> overrides) {
+  static Result prepare(Element server, Map<String, String> overrides, ClassLoader loader) {
     var network = section(server, "Network", false);
     var transports = network == null ? null : section(network, "Transports", false);
     var services = section(server, "Services", false);
@@ -202,52 +208,67 @@ final class NamedTransportConfiguration {
       }
     }
 
+    Map<String, TransportConfigurationSchema> schemas;
+    try {
+      schemas = TransportConfigurationSchemas.discover(loader);
+    } catch (IllegalArgumentException | ServiceConfigurationError failure) {
+      throw invalid("Network.Transports", "could not discover provider schemas: " + failure.getMessage());
+    }
     var named = new LinkedHashMap<String, Endpoint>();
-    readEndpoints(transports, false, named);
+    readEndpoints(transports, false, named, schemas);
     if (services != null) {
-      readEndpoints(services, true, named);
+      readEndpoints(services, true, named, schemas);
     }
     applyOverrides(named, overrides, paths);
 
     var byProvider = new HashMap<String, Endpoint>();
     var streamPorts = new HashSet<Integer>();
+    var datagramPorts = new HashSet<Integer>();
     for (Endpoint endpoint : named.values()) {
       endpoint.validate(address, defaults);
       if (!endpoint.enabled) {
         lines.add(endpoint.name + " (" + endpoint.provider + "): disabled");
         continue;
       }
+      if (!STARTUP_TYPES.containsKey(endpoint.provider)) {
+        throw invalid(endpoint.name + ".provider",
+            "schema found but no runtime lifecycle binding is installed for " + endpoint.provider);
+      }
       if (byProvider.putIfAbsent(endpoint.provider, endpoint) != null) {
         throw invalid(endpoint.name, "only one active " + endpoint.provider
             + " is supported in this runtime");
       }
-      if (!"nio-udp".equals(endpoint.provider) && !streamPorts.add(endpoint.port)) {
+      if (endpoint.datagramPort() && !datagramPorts.add(endpoint.port)) {
+        throw invalid(endpoint.name + ".port", "datagram listener ports must not conflict");
+      }
+      if (!endpoint.datagramPort() && !streamPorts.add(endpoint.port)) {
         throw invalid(endpoint.name + ".port", "TCP/WebSocket/HTTP ports must not conflict");
       }
       lines.add(endpoint.name + " (" + endpoint.provider + "): "
           + ("jetty-http".equals(endpoint.provider) ? "HTTP service" : address)
           + ":" + endpoint.port + " " + endpoint.options);
     }
+    for (Endpoint endpoint : byProvider.values()) {
+      if (endpoint.schema == null || endpoint.schema.requiredPeerProvider().isEmpty()) {
+        continue;
+      }
+      var peer = named.get(endpoint.dependency);
+      String requiredProvider = endpoint.schema.requiredPeerProvider().orElseThrow();
+      if (peer == null || !peer.enabled || !requiredProvider.equals(peer.provider)) {
+        throw invalid(endpoint.name + ".depends-on", "must name the enabled " + requiredProvider + " endpoint");
+      }
+      try {
+        endpoint.schema.validatePeer(Map.copyOf(endpoint.options), Map.copyOf(peer.options));
+      } catch (IllegalArgumentException failure) {
+        throw invalid(endpoint.name, failure.getMessage());
+      }
+    }
     var nioTcp = byProvider.get("nio-tcp");
     var udp = byProvider.get("nio-udp");
     var ws = byProvider.get("netty-websocket");
-    if (udp != null && (nioTcp == null || !nioTcp.name.equals(udp.dependency))) {
-      throw invalid(udp.name + ".depends-on", "must name the enabled TCP endpoint");
-    }
     if (nioTcp != null) {
       int readers = udp == null ? 0 : Integer.parseInt(udp.options.get("reader-workers"));
-      int channels = 0;
-      if (udp != null) {
-        try {
-          channels = LocalDatagramDelivery.configuredChannelCount(
-              readers, Integer.parseInt(udp.options.get("cache-size")));
-        } catch (IllegalArgumentException failure) {
-          throw invalid(udp.name, failure.getMessage());
-        }
-        if (Integer.parseInt(nioTcp.options.get("reader-buffer-size")) > LocalDatagramDelivery.MAX_PAYLOAD_BYTES) {
-          throw invalid(udp.name, "configured NIO UDP requires reader-buffer-size <= 65507");
-        }
-      }
+      int channels = udp == null ? 0 : readers * Integer.parseInt(udp.options.get("cache-size"));
       lines.add("NIO TCP: per-connection virtual I/O; independent UDP readers=" + readers
           + ", channels=" + channels + (channels > 1 ? " (OS-dependent shared binding)" : ""));
     }
@@ -321,13 +342,13 @@ final class NamedTransportConfiguration {
   }
 
   private static void readEndpoints(Element parent, boolean service,
-      Map<String, Endpoint> named) {
+      Map<String, Endpoint> named, Map<String, TransportConfigurationSchema> schemas) {
     String tag = service ? "Service" : "Transport";
     for (Element node : children(parent)) {
       if (!tag.equals(node.getTagName())) {
         throw invalid(parent.getTagName(), "expected <" + tag + ">");
       }
-      var endpoint = new Endpoint(node, service);
+      var endpoint = new Endpoint(node, service, schemas);
       if (named.putIfAbsent(endpoint.name, endpoint) != null) {
         throw invalid(endpoint.name, "duplicate endpoint name");
       }
@@ -351,7 +372,7 @@ final class NamedTransportConfiguration {
         paths.put(key, "");
       } else if (parts.length == 3 && "port".equals(parts[2])) {
         endpoint.port = port(key, value);
-        paths.put(key, endpoint.logPath() + "/port");
+        paths.put(key, endpoint.logPath().isEmpty() ? "" : endpoint.logPath() + "/port");
       } else if (parts.length == 4 && "property".equals(parts[2])
           && endpoint.allowedOptions().contains(parts[3])) {
         endpoint.options.put(parts[3], value);
@@ -360,8 +381,10 @@ final class NamedTransportConfiguration {
           case "nio-udp" -> "reader-workers".equals(parts[3]) ? "socket-reader" : null;
           default -> WS_OPTIONS.get(parts[3]);
         };
-        String log = "max-connections".equals(parts[3]) ? "/NETWORK_TCP_TRANSPORT_SELECTION"
-            : mapped == null ? endpoint.logPath() + "/cacheSize" : runtimeKey(mapped);
+        String log = endpoint.logPath().isEmpty() ? ""
+            : "nio-tcp".equals(endpoint.provider) && "max-connections".equals(parts[3])
+                ? "/NETWORK_TCP_TRANSPORT_SELECTION"
+                : mapped == null ? endpoint.logPath() + "/cacheSize" : runtimeKey(mapped);
         paths.put(key, log);
       } else {
         throw invalid(key, "expected port, enabled, or property.<provider-option>");
@@ -385,23 +408,24 @@ final class NamedTransportConfiguration {
     private final String name;
     private final String provider;
     private final String dependency;
+    private final TransportConfigurationSchema schema;
     private final boolean service;
     private final String bind;
     private final Map<String, String> options;
     private boolean enabled;
     private int port;
 
-    private Endpoint(Element node, boolean service) {
+    private Endpoint(Element node, boolean service, Map<String, TransportConfigurationSchema> schemas) {
       this.service = service;
       name = node.getAttribute("name");
       if (!name.matches("[A-Za-z0-9][A-Za-z0-9_-]*")) {
         throw invalid("endpoint name", "use letters, digits, hyphens or underscores");
       }
       provider = node.getAttribute("provider");
-      if (service != "jetty-http".equals(provider)
-          || !Set.of("nio-tcp", "nio-udp", "netty-websocket", "jetty-http").contains(provider)) {
-        throw invalid(name + ".provider",
-            "expected nio-tcp, nio-udp, netty-websocket, or jetty-http under Services");
+      schema = service ? null : schemas.get(provider);
+      if (service ? !"jetty-http".equals(provider) : schema == null || "jetty-http".equals(provider)) {
+        throw invalid(name + ".provider", service ? "expected jetty-http under Services"
+            : "transport schema not installed; available: " + schemas.keySet().stream().sorted().toList());
       }
       for (int i = 0; i < node.getAttributes().getLength(); i++) {
         String attribute = node.getAttributes().item(i).getNodeName();
@@ -416,7 +440,7 @@ final class NamedTransportConfiguration {
         throw invalid(name + ".bind-address", "expected a non-blank address");
       }
       if (service && node.hasAttribute("bind-address")
-          || !"nio-udp".equals(provider) && node.hasAttribute("depends-on")) {
+          || (schema == null || schema.requiredPeerProvider().isEmpty()) && node.hasAttribute("depends-on")) {
         throw invalid(name, "unsupported bind or dependency attribute for provider");
       }
       enabled = !node.hasAttribute("enabled") || bool(name + ".enabled", node.getAttribute("enabled"));
@@ -425,12 +449,11 @@ final class NamedTransportConfiguration {
     }
 
     private Set<String> allowedOptions() {
-      return switch (provider) {
-        case "nio-tcp" -> Set.of("max-connections", "acceptor-buffer-size", "reader-buffer-size", "writer-buffer-size");
-        case "nio-udp" -> Set.of("cache-size", "reader-workers");
-        case "netty-websocket" -> WS_OPTIONS.keySet();
-        default -> Set.of();
-      };
+      return schema == null ? Set.of() : schema.options().keySet();
+    }
+
+    private boolean datagramPort() {
+      return schema != null && schema.datagramPort();
     }
 
     private void validate(String commonBind, List<String> defaults) {
@@ -439,43 +462,27 @@ final class NamedTransportConfiguration {
             "current providers share Server.server-address; expected the same address");
       }
       for (String option : allowedOptions().stream().sorted().toList()) {
-        String fallback = switch (option) {
-          case "ssl" -> "false";
-          case "max-connections" -> Integer.toString(ConfiguredNioTcpSettings.DEFAULT_CONNECTIONS);
-          case "reader-workers" -> "1";
-          case "producer-workers", "consumer-workers", "cache-size" -> "1";
-          default -> "nio-tcp".equals(provider) ? "32768" : "1024";
-        };
+        var rule = schema.options().get(option);
         if (!options.containsKey(option)) {
-          options.put(option, fallback);
-          defaults.add(name + "." + option + "=" + fallback);
+          options.put(option, rule.defaultValue());
+          defaults.add(name + "." + option + "=" + rule.defaultValue());
         }
-        if ("ssl".equals(option)) {
-          options.put(option, Boolean.toString(bool(name + "." + option, options.get(option))));
-        } else {
-          int value = integer(name + "." + option, options.get(option), 1);
-          if ("nio-tcp".equals(provider)) {
-            int maximum = "max-connections".equals(option) ? ConfiguredNioTcpSettings.MAX_CONNECTIONS
-                : ConfiguredNioTcpSettings.MAX_BUFFER_BYTES;
-            if (value > maximum) {
-              throw invalid(name + "." + option, "expected an integer <= " + maximum);
-            }
-          }
-          options.put(option, Integer.toString(value));
+        try {
+          options.put(option, rule.normalize(options.get(option)));
+        } catch (IllegalArgumentException failure) {
+          throw invalid(name + "." + option, failure.getMessage());
         }
       }
     }
 
     private String type() {
-      return switch (provider) {
-        case "nio-tcp" -> "tcp";
-        case "nio-udp" -> "udp";
-        case "netty-websocket" -> "websocket";
-        default -> "http";
-      };
+      return STARTUP_TYPES.get(provider);
     }
 
     private String logPath() {
+      if (type() == null) {
+        return "";
+      }
       return switch (type()) {
         case "tcp" -> "/NETWORK_TCP";
         case "udp" -> "/NETWORK_UDP";

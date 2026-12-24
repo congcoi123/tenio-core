@@ -23,9 +23,10 @@ ROLLOUT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ROLLOUT)
 SOURCE = HERE / "src/test/java/com/tenio/core"
 CATALOGUES = ("Transport", "Reconnection", "Rollout", "Fault injection", "Scheduler", "Runtime/headless")
-RUNTIME_TESTS = ("ConfiguredTransportLauncherTest", "ApplicationLauncherProfilesTest", "ModuleBoundaryTest",
-                 "SocketReaderWriterRetryLoopbackIntegrationTest", "SocketWriterHandlerLoopbackIntegrationTest",
-                 "ZeroWriterWorkerLoopbackIntegrationTest")
+CURRENT_RUNTIME_TESTS = ("ConfiguredTransportLauncherTest", "ApplicationLauncherProfilesTest", "ModuleBoundaryTest")
+HISTORICAL_ZERO_TESTS = ("SocketReaderWriterRetryLoopbackIntegrationTest", "SocketWriterHandlerLoopbackIntegrationTest",
+                         "ZeroWriterWorkerLoopbackIntegrationTest")
+RUNTIME_TESTS = CURRENT_RUNTIME_TESTS + HISTORICAL_ZERO_TESTS
 
 
 def java_tool():
@@ -200,8 +201,13 @@ def catalogue_report(checks, runs, scheduler_runs, runtime_requested):
     completed = scheduler["checks"] if scheduler else 0
     categories.append({"name": "Scheduler", "status": "passed" if completed == planned else "not-verified",
                        "planned": planned, "completed": completed, "evidence": {}})
-    detail = {"junitSuites": runtime["suites"] if runtime else {},
-              "junitTests": sum(row["tests"] for row in runtime["suites"].values()) if runtime else 0,
+    suites = runtime["suites"] if runtime else {}
+    historical = {name: counts for name, counts in suites.items() if name in HISTORICAL_ZERO_TESTS}
+    detail = {"junitSuites": suites,
+              "junitTests": sum(row["tests"] for row in suites.values()),
+              "historicalZeroSuites": historical,
+              "historicalZeroTests": sum(row["tests"] for row in historical.values()),
+              "currentRuntimeTests": sum(row["tests"] for name, row in suites.items() if name not in historical),
               "microbenchmark": micro, "dashboard": panel}
     status = ("skipped" if not runtime_requested else
               "passed" if runtime and micro and panel else "not-verified")
@@ -237,8 +243,11 @@ def print_catalogues(categories):
         elif name == "Fault injection":
             print(f"  Injected provider contracts: {detail['injectedProviderChecks']}/600")
         elif name == "Runtime/headless" and detail["junitSuites"]:
+            print(f"  Current runtime: {detail['currentRuntimeTests']} tests; "
+                  f"historical Zero baseline: {detail['historicalZeroTests']} tests (correctness only)")
             for suite, counts in sorted(detail["junitSuites"].items()):
-                print(f"  {suite}: {counts['tests']} tests, 0 failures/errors/skips")
+                label = "historical Zero" if suite in detail["historicalZeroSuites"] else "current runtime"
+                print(f"  [{label}] {suite}: {counts['tests']} tests, 0 failures/errors/skips")
             if detail["microbenchmark"]:
                 for line in detail["microbenchmark"]["output"].splitlines():
                     print(f"  {line}")
