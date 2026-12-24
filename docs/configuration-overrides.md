@@ -1,141 +1,626 @@
-# Configuration overrides
+# TenIO Core XML configuration reference
 
-TenIO 1.3.0 accepts settings as program arguments. Keep your XML as a baseline for local or deployed environments, then supply only the values that differ for a particular run.
+This manual describes the named-provider configuration for TenIO Core 2.0.0.
+It applies to standalone applications and embedded runtimes. Start with
+[configuration.example.xml](../configuration.example.xml), or copy the
+[bundled TCP-only configuration](../tenio-runtime/src/main/resources/configuration.tenio.xml).
+The example deliberately enables more features than the bundled default. Do not
+copy it into production without reviewing listener exposure and resource limits.
 
-```java
-public static void main(String[] args) {
-    ApplicationLauncher.run(MyServer.class, args);
-}
-```
+## Contents
 
-Pass options after the main class or JAR. Quote an argument containing spaces. In IntelliJ, use **Run → Edit Configurations → Program arguments**.
+- [Loading and validation](#loading-and-validation)
+- [Complete XML example](#complete-xml-example)
+- [Server identity and profiles](#server-identity-and-profiles)
+- [Transport declarations](#transport-declarations)
+- [TCP](#tcp-zero-tcp)
+- [UDP](#udp-zero-udp)
+- [WebSocket](#websocket-netty-websocket)
+- [HTTP services](#http-services-jetty-http)
+- [Shared network properties](#shared-network-properties)
+- [Processor workers](#processor-workers)
+- [Connection queues](#connection-queues)
+- [Players, rooms and disconnection](#players-rooms-and-disconnection)
+- [TCP keepalive](#tcp-keepalive)
+- [Application extensions](#application-extensions)
+- [Program arguments and embedded configuration](#program-arguments-and-embedded-configuration)
+- [Configuration recipes](#configuration-recipes)
+- [Diagnostics and troubleshooting](#diagnostics-and-troubleshooting)
+- [Deployment checklist](#deployment-checklist)
 
-```sh
-java -jar my-server.jar --config=configuration.xml "--server-name=Local Test" --socket.tcp.port=8039
-```
+## Loading and validation
 
-The leading positional path is also supported, for example `configuration.xml --socket.tcp.port=8039`. With no path, the base is the bundled `configuration.tenio.xml`. A missing `--config` path fails startup. A missing positional file retains the legacy fallback to the bundled file.
+The root is `<Server schemaVersion="2">`. Its sections are:
 
-Arguments override the base in memory. The XML file stays intact. If a key appears twice on the command line, its last value wins. Use the first `=` to separate the key from the value. Known keys can be supplied even if their element or section is missing. When using a custom XML file, supply any other settings the server requires in that file or through arguments.
+| XML section | Purpose | Required? |
+| --- | --- | --- |
+| `Properties` | Server identity, version, common bind and startup profiles | No; defaults supplied |
+| `Network/Transports` | Named TCP, UDP and WebSocket listeners | Yes; may be empty for HTTP-only/no game listeners |
+| `Network/Properties` | Shared connection admission and packet settings | No |
+| `Services` | Named HTTP services | No |
+| `Configuration/Workers` | Shared processor thread count | No |
+| `Configuration/Properties` | Connection queues, player/room limits, idle and keepalive | No |
+| `Extension/Properties` | Application-specific settings | No |
 
-The startup configuration log marks supplied values with `[overridden]`, including values that match the XML. For sockets, the label appears beside the exact field. Options without a matching field in the log, such as a disabled socket or an application-only extension, appear below the configuration by option name.
+Names and XML element names are case-sensitive. Use the exact property keys in
+this manual. Integers must fit in a signed 32-bit Java integer; booleans in
+framework settings must be lowercase `true` or `false`. A missing optional
+property is not the same as an invalid one. Missing options receive their
+documented defaults; an explicitly invalid option is rejected.
 
-## Properties and workers
+Configuration precedence is:
 
-Use the XML `name` value as the argument key, for example `--processor=2` or `--max-number-rooms=100`.
+1. Select the external XML or the bundled `configuration.tenio.xml`.
+2. Apply supplied shared and scoped overrides in memory.
+3. Fill missing values using named-schema defaults and validate the resulting
+   configuration, including endpoint dependencies and port conflicts.
+4. Select profiles and create the runtime configuration before startup.
+5. The runtime verifies application dependencies and opens the configured
+   listeners. An XML file can be valid while a port is already in use or a
+   TLS keystore is missing.
 
-| XML location | Keys |
-| --- | --- |
-| `Server/Properties` | `profile`, `server-name`, `server-id`, `server-address`, `version-code`, `version-name` |
-| `Server/Network/Properties` | `websocket-using-ssl`, `websocket-sender-buffer-size`, `websocket-receiver-buffer-size`, `socket-acceptor-buffer-size`, `socket-reader-buffer-size`, `socket-writer-buffer-size`, `packet-compression-threshold-bytes`, `max-connections-per-ip`, `tcp-transport-selection` |
-| `Server/Configuration/Workers` | `processor`, `socket-reader`, `socket-writer`, `websocket-producer`, `websocket-consumer` |
-| `Server/Configuration/Properties` | `max-session-request-queue-size`, `max-session-response-queue-size`, `slow-consuming-warning-session-request-threshold`, `slow-consuming-warning-session-response-threshold`, `keep-player-on-disconnection`, `max-number-players`, `max-number-rooms`, `main-connection-keepalive-scan-interval`, `main-connection-keepalive-timeout-seconds`, `max-player-idle-time` |
-| `Server/Extension/Properties` | Any application key via `--extension.<name>=value` |
+An explicit `--config=path` that does not exist is rejected. The older
+positional/embedded path API can fall back to the bundled file if the external
+file does not exist; its startup diagnostic says so. Prefer an explicit checked
+path for deployment. Start with a fresh configuration instance when loading a
+different file. These are startup settings, not a live configuration reload API.
 
-`--profile=default,metrics` selects profiles before TenIO discovers components. Supply `--profile=` to select unrestricted components. The option can supply a missing `profile` element in a custom file.
+## Complete XML example
 
-Worker and property values use their usual XML types and units. Legacy names that TenIO already ignores in XML have no runtime effect. Extension options are passed to `CoreConfiguration.extend(Map<String, String>)`, including new keys, empty strings, and values containing additional `=` characters. An application must read an extension key to give it meaning.
-
-## Sockets
-
-Use `--socket.<transport>.<field>=value`. Select the existing listener by its XML `type`, which is one of `tcp`, `udp`, `websocket`, or `http`.
-
-| Field | XML equivalent or effect |
-| --- | --- |
-| `port` | The text inside `<Port>`. Providing this field can also add a listener. |
-| `name` | The `name` attribute. New listeners default to the selected transport's name. |
-| `type` | The `type` attribute. This can change the transport if the target type is available. |
-| `cache-size` | The `cacheSize` attribute. Defaults to `1` for newly added listeners. |
-| `enabled` | Setting `false` removes the listener for this run. A new enabled listener requires a port. |
-
-For example, the bundled XML declares TCP but omits WebSocket. The following options add a WebSocket listener and provision its workers:
-
-```text
---socket.websocket.port=8033 --websocket-producer=1 --websocket-consumer=2
-```
-
-If adding a transport, provide its required worker and network settings for the application. Unknown argument keys, invalid socket option values, and conflicting transport types fail startup.
-
-## TCP transport selection (local staging only)
-
-When omitted, or set to `legacy`, startup keeps the existing configured
-TCP, UDP, WebSocket and HTTP services. To additionally start the bounded
-local staged TCP route:
+This example contains every supported built-in property. It is intentionally
+loopback for TCP/UDP/WebSocket. The HTTP service is disabled because its normal
+Jetty binding is not restricted by `server-address`.
 
 ```xml
-<Property name="tcp-transport-selection">legacy-with-local-staged:19005:32</Property>
+<?xml version="1.0" encoding="UTF-8"?>
+<Server schemaVersion="2">
+    <Properties>
+        <Property name="profile">default,metrics</Property>
+        <Property name="server-name">My Game</Property>
+        <Property name="server-id">my-game</Property>
+        <Property name="server-address">127.0.0.1</Property>
+        <Property name="version-code">1</Property>
+        <Property name="version-name">1.0</Property>
+    </Properties>
+    <Network>
+        <Transports>
+            <Transport name="game-tcp" provider="zero-tcp" port="8032">
+                <Property name="reader-workers">4</Property>
+                <Property name="writer-workers">2</Property>
+                <Property name="acceptor-buffer-size">1024</Property>
+                <Property name="reader-buffer-size">1024</Property>
+                <Property name="writer-buffer-size">1024</Property>
+            </Transport>
+            <Transport name="game-udp" provider="zero-udp" port="20004"
+                       depends-on="game-tcp" enabled="false">
+                <Property name="cache-size">1</Property>
+            </Transport>
+            <Transport name="browser" provider="netty-websocket" port="8033">
+                <Property name="producer-workers">1</Property>
+                <Property name="consumer-workers">1</Property>
+                <Property name="ssl">false</Property>
+                <Property name="sender-buffer-size">1024</Property>
+                <Property name="receiver-buffer-size">1024</Property>
+            </Transport>
+        </Transports>
+        <Properties>
+            <Property name="max-connections-per-ip">10</Property>
+            <Property name="packet-compression-threshold-bytes">10240</Property>
+        </Properties>
+    </Network>
+    <Services>
+        <Service name="rest" provider="jetty-http" port="9999" enabled="false"/>
+    </Services>
+    <Configuration>
+        <Workers>
+            <Worker name="processor">1</Worker>
+        </Workers>
+        <Properties>
+            <Property name="max-connection-request-queue-size">100</Property>
+            <Property name="max-connection-response-queue-size">100</Property>
+            <Property name="slow-consuming-warning-connection-request-threshold">10</Property>
+            <Property name="slow-consuming-warning-connection-response-threshold">10</Property>
+            <Property name="keep-player-on-disconnection">false</Property>
+            <Property name="max-number-players">1000</Property>
+            <Property name="max-number-rooms">1000</Property>
+            <Property name="max-player-idle-time">180</Property>
+            <Property name="main-connection-keepalive-scan-interval">0</Property>
+            <Property name="main-connection-keepalive-timeout-seconds">0</Property>
+        </Properties>
+    </Configuration>
+    <Extension>
+        <Properties>
+            <Property name="custom-value-1">String</Property>
+            <Property name="custom-value-2">1</Property>
+            <Property name="custom-value-3">1.5</Property>
+            <Property name="custom-value-4">True</Property>
+        </Properties>
+    </Extension>
+</Server>
 ```
 
-Place the property once inside `Server/Network/Properties`. Alternatively,
-pass the following single program argument:
+This is a configuration example, not a complete game application. Enabling
+features that require application handlers, certificates or servlet mappings
+requires providing those dependencies.
 
-```text
---tcp-transport-selection=legacy-with-local-staged:19005:32
-```
+## Server identity and profiles
 
-The two required numeric fields select the fixed port (1–65535) and
-simultaneous staged connection limit (1–64). The listener is always bound
-to loopback, independently of `server-address`. The normal TCP endpoint
-must remain configured; no existing listener changes transport, port or
-protocol. The staged port must differ from all configured listener ports.
-An invalid selection, missing required Core login/close handlers, or
-failed bind aborts startup; there is no automatic fallback or alternate
-port. Existing connection filtering and session/queue limits still apply.
+Path: `Server/Properties/Property`.
 
-For a later JVM launch, restore `--tcp-transport-selection=legacy` or
-remove the property. If a custom configuration object is reused after
-changing selection, clear it before loading. The existing programmatic
-`openLocalStagedTcp` API remains an explicit separate option. Do not use
-both launch paths for the same pilot. The companion is not a production TCP replacement or remote-access option.
+| Name | Default if omitted | Type / accepted range | Meaning |
+| --- | --- | --- | --- |
+| `profile` | `default,metrics` | Comma-separated case-sensitive labels, or empty | Select annotated components, handlers and jobs at startup. |
+| `server-name` | `Game Server` | Nonblank text | Human-readable server name used for identification and logs. |
+| `server-id` | `game-server` | Nonblank text | Application instance/module identity. Use distinct IDs for distinct instances. |
+| `server-address` | `127.0.0.1` | Nonblank address without whitespace | Shared local bind for current game listeners; must be bindable by the OS. |
+| `version-code` | `1` | Integer >= 0 | Comparable application version code; not the framework Maven version. |
+| `version-name` | `1.0` | Nonblank text | Human-readable application version. |
 
-### Isolated startup replacement (local test only)
+The **bundled XML explicitly sets** `server-address=0.0.0.0`, preserving
+the historical default. A custom schema-2 XML omitting the address resolves
+to loopback. `127.0.0.1` allows local IPv4 clients; `0.0.0.0` listens on
+all IPv4 interfaces. Neither value is an advertised public endpoint. A reverse
+proxy, firewall, NAT or application routing layer may publish a different address.
 
-A dedicated local test can select the staged TCP implementation **at
-the existing configured TCP port**, instead of starting the legacy TCP
-acceptor at that port:
-
-```text
---server-address=127.0.0.1 --socket.tcp.port=19005 --socket.udp.enabled=false --socket.http.enabled=false --tcp-transport-selection=local-staged-replacement:19005:32
-```
-
-The replacement mode requires all of the following:
-
-- The configured TCP port exists, is fixed, and matches the selected port.
-- The configured address is exactly `127.0.0.1`; HTTP is disabled.
-- UDP is optional. If enabled, use a distinct fixed port, one UDP channel
-  (`socket.udp.cache-size=1`), one reader (`socket-reader=1`), and a
-  `socket-reader-buffer-size` in 1–65507 bytes.
-- A configured WebSocket listener has a different fixed port, and still
-  uses the normal WebSocket implementation.
-- The staged connection limit is 1–64; prior application-level limits
-  remain independent.
-
-To include authenticated local UDP, use e.g.:
-
-```text
---server-address=127.0.0.1 --socket.tcp.port=19005 --socket.udp.port=19006 --socket.udp.cache-size=1 --socket-reader=1 --socket.http.enabled=false --tcp-transport-selection=local-staged-replacement:19005:32
-```
-
-This starts a private, exclusive UDP reader and the staged TCP adapter;
-neither the old TCP acceptor nor its socket writer is started. Incoming
-UDP is bounded and attached to the authenticated staged session. The
-existing configured WebSocket listener remains independent. This mode
-does not start a second TCP listener or support a public bind, live
-migration, or automatic fallback. It also
-fences manual pilot opening for the lifetime of that server. Close
-clients, shut down the JVM cleanly, and launch a fresh JVM with
-`--tcp-transport-selection=legacy` to restore the normal provider on
-the configured port. There is no same-JVM production cutover.
-
-## Embedded integrations
-
-| Host | How to supply overrides |
+| Built-in profile | Effect |
 | --- | --- |
-| Spring Boot | Use its program arguments with a `tenio.overrides.` prefix, such as `--tenio.overrides.socket.tcp.port=8039`, or set matching Spring properties. |
-| Micronaut | Set `tenio.overrides.<key>` in the application configuration or as a JVM property such as `-Dtenio.overrides.socket.tcp.port=8039`. |
-| Quarkus | Set `tenio.overrides.<key>` in the application configuration or as a JVM property such as `-Dtenio.overrides.socket.tcp.port=8039`. |
-| Vert.x | Pass a `Map<String, String>` of overrides to the `TenioVerticle` constructor, for example `Map.of("socket.tcp.port", "8039")`. |
+| `default` | Conventional application baseline; selects matching annotated components. |
+| `metrics` | Periodic connected-player, traffic, JVM metrics and deadlock scans. |
+| `monitor` | Built-in system commands and local graphical monitor when not headless. |
+| `history` | History of disconnects, reconnect outcomes and outbound queue pressure. |
+| `performance` | Persistent five-second performance samples; combine with monitor for charts. |
 
-For Spring Boot, Micronaut, and Quarkus, `tenio.config` still selects the base XML path. The path resolves from the application's working directory. A custom embedded launcher can pass its argument array to `ApplicationLauncher.startEmbedded(Class, String[], Bootstrapper)`.
+Unrestricted components and baseline maintenance run regardless of profile.
+An empty value selects unrestricted components only. Custom labels are valid
+for matching application components; use exact names and do not assume there is
+a built-in service for every label. See [Built-in profiles](../README.md#built-in-profiles)
+for profile behavior and storage details.
+
+## Transport declarations
+
+Path: `Server/Network/Transports/Transport`.
+
+| Attribute | Required | Valid value / default |
+| --- | --- | --- |
+| `name` | Yes | Globally unique endpoint identifier, starts with a letter or digit; subsequent letters, digits, hyphens and underscores allowed. |
+| `provider` | Yes | `zero-tcp`, `zero-udp`, `netty-websocket`. |
+| `port` | Yes | Fixed integer 1–65535, including on disabled declarations; select an available unprivileged port when possible. |
+| `enabled` | No | `true` (default) or `false`. A disabled declaration does not bind or accept clients. Its explicit settings are still validated. |
+| `depends-on` | For enabled UDP | Name of the enabled `zero-tcp` transport; prohibited on other providers. |
+| `bind-address` | No | If supplied, must equal the effective `server-address`; independent per-listener binds are not supported. |
+
+No game transport is implicitly created in a custom file. The bundled
+configuration declares TCP only. Names are user-defined, not protocol names:
+`game-tcp` and `tcp` are both valid, but the override must use the exact
+declared name. Names must be unique across transports and services, even when
+disabled. The current runtime supports one active endpoint per existing
+provider. Multiple independently configured TCP/UDP/WebSocket instances in one
+JVM are not supported yet. TCP, WebSocket and HTTP cannot share a numerical
+port when enabled. UDP can share the number of a stream port because it uses
+a datagram socket.
+
+### TCP (zero-tcp)
+
+Reliable ordered byte stream for native clients. TenIO framing turns the stream
+into packets; a socket read does not necessarily correspond to one packet.
+
+| Provider property | Default if omitted | Range / unit | Purpose and tuning |
+| --- | --- | --- | --- |
+| `reader-workers` | 1 without UDP; 2 with UDP | Positive thread count, at least 2 with UDP | Shared Zero reader pool. Increase only if receive processing is saturated. |
+| `writer-workers` | 2 | Positive thread count | Socket writer workers that flush queued output. More threads are not necessarily faster. |
+| `acceptor-buffer-size` | 1024 | Positive bytes | Socket acceptor buffer setting. Do not confuse it with maximum players or listen backlog. |
+| `reader-buffer-size` | 1024 | Positive bytes | Buffer for incoming socket data; larger buffers cost more memory. |
+| `writer-buffer-size` | 1024 | Positive bytes | Socket write handling buffer; not an outbound queue limit. |
+
+The reader pool is shared with UDP. When UDP is enabled, floor(N/2) is
+allocated to UDP, and the remainder to TCP. Examples:
+
+| Configured reader-workers | TCP only | With UDP (TCP / UDP) |
+| --- | --- | --- |
+| 1 | 1 | Invalid |
+| 2 | 2 | 1 / 1 |
+| 3 | 3 | 2 / 1 |
+| 4 | 4 | 2 / 2 |
+| 8 | 8 | 4 / 4 |
+
+There is no independent UDP reader-worker property. Monitor actual queue
+pressure, throughput, CPU and allocation before increasing workers or buffers.
+The acceptor worker count is currently controlled by the runtime, not XML.
+
+### UDP (zero-udp)
+
+Unreliable datagrams associated with an existing authenticated TCP connection.
+Use for application messages that tolerate loss and reordering; do not assume
+UDP has the same reliable delivery semantics as TCP.
+
+```xml
+<Transport name="movement" provider="zero-udp" port="20004"
+           depends-on="game-tcp">
+    <Property name="cache-size">1</Property>
+</Transport>
+```
+
+| Provider property | Default | Range / unit | Meaning |
+| --- | --- | --- | --- |
+| `cache-size` | 1 | Positive channel count | Number of datagram channels registered on a selector. Values above 1 depend on compatible OS socket reuse support. |
+
+An enabled UDP endpoint must reference an enabled TCP endpoint by name.
+The application must provide the datagram access validation and result
+handlers (`EventAccessDatagramChannelRequestValidation` and
+`EventAccessDatagramChannelRequestValidationResult`). UDP is not an
+independent login mechanism. Leave cache size at 1 for portable setups.
+The operating system and actual provider startup determine whether a
+larger value can bind correctly.
+
+### WebSocket (netty-websocket)
+
+Persistent framed browser-compatible game connection using Netty. It is a
+game transport, not the standalone HTTP application service below.
+
+| Provider property | Default | Range / unit | Meaning |
+| --- | --- | --- | --- |
+| `producer-workers` | 1 | Positive thread count | Netty producer/event-loop worker setting. |
+| `consumer-workers` | 1 | Positive thread count | Netty consumer worker setting. The full repository example explicitly uses 2. |
+| `sender-buffer-size` | 1024 | Positive bytes | WebSocket send buffer setting. |
+| `receiver-buffer-size` | 1024 | Positive bytes | WebSocket receive buffer setting. |
+| `ssl` | false | `true` / `false` | Enables TLS for WebSocket (`wss://` instead of `ws://`). |
+
+The TLS implementation loads a JKS keystore and derives a server TLS context.
+When `ssl=true`, supply:
+
+- JVM system property `-Dkeystore.file.path=/path/to/server.jks` (default path
+  `websocket-ssl-key.bin`, relative to the working directory).
+- Secret environment variable `TENIO_KEYSTORE_PASSWORD` (preferred). The
+  fallback is JVM property `keystore.file.password` when the environment
+  variable is missing or blank.
+
+For example, after setting the password privately in the deployment environment:
+
+```sh
+java -Dkeystore.file.path=/secure/server.jks -jar my-server.jar --config=server.xml --transport.browser.property.ssl=true
+```
+
+Use a certificate trusted by the clients, configure secret storage outside
+the XML, and verify WSS with a real client. XML validation alone does not
+verify the keystore. A missing password or failed keystore load aborts TLS
+initialization rather than falling back to insecure WebSocket. A reverse
+proxy terminating TLS is a separate deployment choice.
+
+## HTTP services (jetty-http)
+
+Path: `Server/Services/Service`.
+
+```xml
+<Services>
+    <Service name="rest" provider="jetty-http" port="9999" enabled="true"/>
+</Services>
+```
+
+| Attribute | Required | Valid value / default |
+| --- | --- | --- |
+| `name` | Yes | Unique identifier across all transports and services; same naming rule. |
+| `provider` | Yes | `jetty-http` only. |
+| `port` | Yes | Fixed integer 1–65535, not conflicting with enabled stream listeners. |
+| `enabled` | No | `true` by default; `false` disables the service. |
+
+HTTP exposes the application's registered servlet endpoints; it does not
+authenticate players or substitute for WebSocket. No HTTP provider properties,
+`bind-address` or `depends-on` are supported in this schema. The normal
+Jetty connector uses its existing wildcard binding behavior; `server-address`
+does **not** restrict it. Restrict HTTP access with host/network controls and
+application authentication before enabling it. TLS, HTTP authentication,
+servlet limits and public proxy configuration are not set by the WebSocket
+`ssl` property.
+
+## Shared network properties
+
+Path: `Server/Network/Properties/Property`.
+
+| Name | Default | Range / unit | Meaning |
+| --- | --- | --- | --- |
+| `max-connections-per-ip` | 10 | Integer >= 1, connection count | Shared default connection filter limits simultaneous admitted TCP/WebSocket connections per remote IP. Not a total-player limit or a request-rate limit. |
+| `packet-compression-threshold-bytes` | 10240 | Any signed integer, bytes | Positive thresholds enable compression for packets reaching the size threshold when a compressor is provided; 0 or a negative number disables it. |
+
+Many legitimate clients may share an IP through NAT or a proxy. Use a
+representative load test to choose the per-IP limit; do not disable admission
+protection simply to pass a benchmark. A custom `ConnectionFilter` may
+implement application-specific policy. Compression trades CPU for reduced
+bandwidth and must be supported by the client codec; adding a compressor does
+not automatically configure all clients.
+
+## Processor workers
+
+Path: `Server/Configuration/Workers/Worker`.
+
+| Name | Default | Range / unit | Meaning |
+| --- | --- | --- | --- |
+| `processor` | 1 | Positive thread count | Shared workers handling socket/datagram requests. Distinct from provider I/O workers, world simulation ticks and scheduled application jobs. |
+
+Start with the default and profile actual request processing. More I/O workers
+or processors cannot repair slow blocking handlers or contention on shared
+game state. Provider-specific worker settings belong under their transport,
+not under this section.
+
+## Connection queues
+
+Path: `Server/Configuration/Properties/Property`. These settings operate
+on connection-owned runtime queues where that transport uses the queue;
+the current direct Netty WebSocket output bypasses the enhanced queued
+delivery semantics. See [Queued delivery](../docs/framework-services.md)
+for delivery modes, expiry and admission policies.
+
+| Name | Default | Range / unit | Meaning |
+| --- | --- | --- | --- |
+| `max-connection-request-queue-size` | 100 | Integer >= 0, queued requests per connection | Bound waiting inbound requests. 0 removes the configured queue size restriction. |
+| `max-connection-response-queue-size` | 100 | Integer >= 0, queued responses per connection | Bound queued outbound responses. 0 removes the configured queue size restriction. |
+| `slow-consuming-warning-connection-request-threshold` | 10 | Integer >= 0, pending request count | Warning threshold for an inbound backlog. 0 disables this warning. |
+| `slow-consuming-warning-connection-response-threshold` | 10 | Integer >= 0, pending response count | Warning threshold for an outbound backlog. 0 disables this warning. |
+
+Queue capacity is a message count, not a byte budget and not a throughput
+guarantee. An unrestricted queue can grow with a stalled consumer; prefer
+bounded queues. A warning does not raise capacity or guarantee that a message
+was sent. Reaching capacity triggers the applicable queue admission policy.
+Choose warning thresholds below or equal to configured capacity if you want
+early visibility of pressure. A custom outbound policy can define how
+different message kinds are admitted or rejected. Monitor actual queue depth,
+rejections, latency and memory.
+
+## Players, rooms and disconnection
+
+Path: `Server/Configuration/Properties/Property`.
+
+| Name | Default | Range / unit | Meaning |
+| --- | --- | --- | --- |
+| `max-number-players` | 1000 | Integer >= 1, players | Maximum player admissions handled by the runtime. Not a benchmark or guaranteed capacity. |
+| `max-number-rooms` | 1000 | Integer >= 1, rooms | Maximum rooms managed by the server, not players per room. |
+| `keep-player-on-disconnection` | false | `true` / `false` | Whether normal connection loss may retain the player for recovery rather than remove it immediately. |
+| `max-player-idle-time` | 180 | Integer >= 0, seconds | Detached-player reconnect grace period; also supplied to the connection manager's idle settings. 0 disables the corresponding idle timeout. |
+
+With retention enabled, configure the application retry and resumed event
+handlers (`EventPlayerConnectionRetry`, `EventPlayerConnectionResumed`).
+Retaining a player is not unconditional permission to resume: the
+application's authentication/recovery policy still controls reattachment.
+A Session represents the authenticated identity, a Connection the replaceable
+transport endpoint, and a Player the application participant. The grace period
+is not a live TCP receive timer. Normal scheduled cleanup is periodic, so
+cleanup need not take place at the exact second indicated by the timeout.
+The repository's full example explicitly sets retention to true; the bundled
+default and an omitted named setting use false.
+
+## TCP keepalive
+
+Path: `Server/Configuration/Properties/Property`.
+
+| Name | Default | Range / unit | Meaning |
+| --- | --- | --- | --- |
+| `main-connection-keepalive-scan-interval` | 0 | Integer >= 0, seconds | Delay between checks of authenticated active primary TCP connections. |
+| `main-connection-keepalive-timeout-seconds` | 0 | Integer >= 0, seconds | Maximum reliable inbound TCP silence before expiry is eligible. |
+
+Both values must be positive to schedule `SCAN_MAIN_CONNECTION_KEEPALIVE`.
+
+| Scan interval | Receive timeout | Result |
+| --- | --- | --- |
+| omitted / 0 | omitted / 0 | Disabled; no scheduled keepalive scan. |
+| > 0 | 0 | Disabled. |
+| 0 | > 0 | Disabled. |
+| > 0 | > 0 | Enabled; checks run at the configured interval. |
+
+For a client sending regular TCP heartbeats every 10 seconds, a possible
+starting configuration is:
+
+```xml
+<Property name="main-connection-keepalive-scan-interval">5</Property>
+<Property name="main-connection-keepalive-timeout-seconds">45</Property>
+<Property name="keep-player-on-disconnection">true</Property>
+<Property name="max-player-idle-time">180</Property>
+```
+
+Allow enough margin for actual network delays, pauses and reconnect behavior.
+Any reliable inbound TCP traffic renews the deadline, not just heartbeat
+packets. Outbound traffic, UDP and auxiliary WebSocket traffic do not renew
+it. This scan does not expire primary WebSocket connections. The normal close
+pipeline handles disconnection; player retention/removal is a separate policy.
+With a zero timeout or zero scan interval the runtime does not schedule this
+job. A missing named value is explicitly resolved to 0 and shown in
+`Defaults applied`; it is not an undefined property after loading.
+
+## Application extensions
+
+Path: `Server/Extension/Properties/Property`.
+
+Extensions are application-owned name/value strings. The framework does not
+assign general defaults or validate the meanings of arbitrary custom values.
+Use a project-specific configuration type and the corresponding typed getter
+to interpret them:
+
+| Example key | XML text | Possible application interpretation |
+| --- | --- | --- |
+| `custom-value-1` | String | String |
+| `custom-value-2` | 1 | Integer |
+| `custom-value-3` | 1.5 | Floating point |
+| `custom-value-4` | True | Boolean through the configuration getter |
+
+Use unique keys; the application must check required values and ranges.
+XML-escape characters such as `&` and `<`. Do not put database passwords,
+tokens or production credentials in XML or command-line extension overrides;
+the effective configuration can be logged. Supply secrets via the hosting
+application's secret configuration mechanism.
+
+The customization comment in the complete example refers to dependency
+injection, not additional XML keys. Implement the desired contract and
+register an eligible `@Component` (or the host's supported bean registration).
+Relevant contracts include `BinaryPacketEncryptor`, `BinaryPacketCompressor`,
+`ConnectionFilter`, `OutboundQueuePolicy`, `RequestPolicy` and
+`DatagramPacketPolicy`. See [Framework services](framework-services.md).
+Packet encryption/compression changes must agree with the client SDK.
+Provider configuration is not a class-name loader.
+
+## Program arguments and embedded configuration
+
+Standalone applications forward `main(String[] args)` to
+`ApplicationLauncher.run(MyServer.class, args)`.
+
+```cmd
+java -jar my-server.jar --config=server.xml --server-address=127.0.0.1 --transport.game-tcp.port=8039 --transport.game-tcp.property.reader-workers=4 --transport.game-udp.enabled=false
+```
+
+Use `--key=value`; in IntelliJ, put arguments under **Program arguments**.
+The first equals sign separates name and value; the last occurrence of a
+setting wins. The optional positional XML path must come first. Do not
+specify both a positional file and `--config=`. Overrides modify only the
+in-memory configuration, not the source file.
+
+| Option pattern | Example | Effect |
+| --- | --- | --- |
+| `--config=<path>` | `--config=server.xml` | Select existing XML file. |
+| `--<shared-property>=<value>` | `--profile=default,metrics` | Change a documented shared property. |
+| `--processor=<count>` | `--processor=2` | Change shared request worker count. |
+| `--transport.<name>.port=<port>` | `--transport.game-tcp.port=8039` | Change the declared listener port. |
+| `--transport.<name>.enabled=<bool>` | `--transport.game-udp.enabled=false` | Enable or disable a declaration. |
+| `--transport.<name>.property.<key>=<value>` | `--transport.browser.property.ssl=true` | Change a supported option for that provider. |
+| `--service.<name>.port=<port>` | `--service.rest.port=9998` | Change declared HTTP service port. |
+| `--service.<name>.enabled=<bool>` | `--service.rest.enabled=false` | Toggle a declared HTTP service. |
+| `--extension.<key>=<value>` | `--extension.custom-value-2=5` | Supply application configuration. |
+
+Endpoint declarations must exist in XML before overriding them. Names are
+not provider types. There is no override for changing a provider, its
+dependency or its per-listener bind address. If disabling TCP, also disable
+its dependent UDP. For bundled TCP, use `--transport.tcp.port=8039`.
+
+| Host | Configuration selection | Override example |
+| --- | --- | --- |
+| Spring Boot, Micronaut, Quarkus | `tenio.config=server.xml` | `tenio.overrides.transport.tcp.port=8039` |
+| Vert.x | Supply the configuration path to the integration | `Map.of("transport.tcp.port", "8039")` |
+
+For paths containing spaces, quote the entire argument as appropriate for
+your terminal. JVM properties such as the TLS path must precede `-jar`;
+application overrides follow the JAR filename. Integration host configuration
+sources follow their host's precedence before passing the final override map
+to TenIO.
+
+## Configuration recipes
+
+### Minimal TCP-only local application
+
+```xml
+<Server schemaVersion="2">
+    <Network>
+        <Transports>
+            <Transport name="tcp" provider="zero-tcp" port="8032"/>
+        </Transports>
+    </Network>
+</Server>
+```
+
+Uses loopback, one reader, two writers, one processor, and all other
+documented defaults. It does not open UDP, WebSocket or HTTP.
+
+### Add browser clients without UDP
+
+```xml
+<Transports>
+    <Transport name="tcp" provider="zero-tcp" port="8032">
+        <Property name="reader-workers">2</Property>
+    </Transport>
+    <Transport name="browser" provider="netty-websocket" port="8033"/>
+</Transports>
+```
+
+Replace the existing `Network/Transports` section with this fragment. Both
+listeners share the configured server address. Native and browser clients
+use their corresponding server ports and the supported application protocol.
+
+### TCP with dependent UDP
+
+```xml
+<Transports>
+    <Transport name="tcp" provider="zero-tcp" port="8032">
+        <Property name="reader-workers">4</Property>
+    </Transport>
+    <Transport name="udp" provider="zero-udp" port="20004" depends-on="tcp"/>
+</Transports>
+```
+
+Two TCP and two UDP reader workers. Add the required validated datagram
+access handlers before starting; no independent UDP authentication.
+
+### Multiple workers on one PC
+
+Use a distinct server ID and nonconflicting ports for each JVM. For two
+copies of the same XML declaring `tcp` and `browser`:
+
+```cmd
+java -jar my-server.jar --config=server.xml --server-id=worker-1 --transport.tcp.port=19001 --transport.browser.port=19002
+java -jar my-server.jar --config=server.xml --server-id=worker-2 --transport.tcp.port=19003 --transport.browser.port=19004
+```
+
+Run each in its own terminal. If UDP or HTTP is enabled, override those
+ports too. This creates two framework instances, not automatic distributed
+world ownership, shared persistence or cross-worker routing. Those belong
+to the application.
+
+## Diagnostics and troubleshooting
+
+Read startup messages before attempting client connections. Named-provider
+configuration prints the effective provider names, addresses/ports, enabled
+state, worker allocation and option values. `Defaults applied` lists omitted
+settings resolved by the parser. The effective runtime log labels overridden
+fields with `[overridden]` where those fields have runtime log paths; the
+provider summary also shows disabled endpoints. Some internal labels still
+use earlier enum names while the XML interface uses connection-owned names.
+
+For an invalid named provider configuration, startup fails with the offending
+field, the allowed value or range and a reference to this manual and the full
+XML example. It does not silently change a bad port or select another provider.
+
+| Symptom | Corrective action |
+| --- | --- |
+| Unknown provider | Use one of the supported providers; QUIC and WebTransport are not in 2.0.0. |
+| Unknown property or override | Match the exact XML key and provider scope. Check the tables above. |
+| Duplicate endpoint name | Give each transport and HTTP service a unique name. |
+| Multiple active endpoints for one provider | Keep only one active declaration of that provider per instance. |
+| UDP dependency error | Point `depends-on` to an enabled Zero TCP declaration; disable UDP if TCP is disabled. |
+| Reader count error with UDP | Set TCP's shared `reader-workers` to at least 2. |
+| Port conflict in XML | Assign distinct stream ports; UDP may share a numerical stream port. |
+| Bind failure after validation | Check whether the address exists on the host or a process already occupies the endpoint. |
+| Boolean/integer error | Use `true`/`false` and integers in the documented range. |
+| Missing reconnect/datagram subscriber | Register the required active-profile application handlers. |
+| TLS initializer error | Check the JKS file, secret password, keys and certificate trust. |
+| Keepalive not scheduled | Check that both scan interval and timeout are positive; the default is 0 for each. |
+| Local client rejected under load | Check the shared per-IP limit, player limit, application validation and actual pending connections before adjusting limits. |
+| Missing external config | Verify path and working directory; use explicit `--config=` for standalone startup. |
+
+Example correction:
+
+```xml
+<!-- INVALID: port outside range and unknown provider -->
+<Transport name="tcp" provider="wrong-provider" port="70000"/>
+<!-- CORRECT -->
+<Transport name="tcp" provider="zero-tcp" port="8032"/>
+```
+
+During the 2.0.0 migration, old XML documents without a schema marker or named
+sections may still work through the previous configuration path. This is
+temporary migration/verification support, not a promised legacy API.
+Schema 2 rejects old `socket.*` override aliases and provider-global
+worker/buffer keys. The local staged TCP/UDP selection belongs to a separate
+experimental fixture and is not an option of the named production schema.
+Use the named provider syntax for new applications.
+
+## Deployment checklist
+
+- Pin the actual XML file, application version and distinct server identity.
+- Choose only required transports/services, verify bind addresses and ports.
+- Configure firewall/proxy access; do not depend on a TCP loopback bind to
+  protect the separate HTTP service.
+- Keep secrets out of configuration logs and source control.
+- Set worker pools and queue bounds from measured behavior, not maximum guesses.
+- Verify authentication, reconnection, UDP validation and TLS where enabled.
+- Check startup configuration and readiness logs; connect real clients.
+- Run the [benchmarks](../benchmarks/README.md) and application integration tests
+  on the intended topology. Results on one machine are not production
+  capacity or cross-host acceptance.
+- Restart through the application's normal shutdown/startup process after
+  changing startup configuration; there is no automatic live rebind.
 
 [Back to TenIO Core](../README.md#configuration-overrides)

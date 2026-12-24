@@ -26,6 +26,7 @@ package com.tenio.core.configuration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import java.nio.file.Files;
@@ -50,9 +51,14 @@ class CoreKeepaliveConfigurationTest {
 
     configuration.load(null);
 
+    assertTrue(configuration.isDefined(
+        CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS));
+    assertTrue(configuration.isDefined(
+        CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN));
     assertEquals(0, configuration.getInt(
         CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS));
-    assertFalse(configuration.isDefined(CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN));
+    assertEquals(0, configuration.getInt(
+        CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN));
   }
 
   @Test

@@ -52,6 +52,14 @@ Build from the repository root using Java 21 and Maven. See the [installation gu
 mvn.cmd -pl tenio-runtime -am package
 ```
 
+## Configuration
+
+See the [complete XML configuration manual](../docs/configuration-overrides.md)
+for named transports, services, all XML properties, defaults, startup validation,
+CLI overrides, and deployment examples. The [bundled configuration](src/main/resources/configuration.tenio.xml)
+starts TCP only; the [complete example](../configuration.example.xml) demonstrates
+all supported providers.
+
 ## Verification
 
 Run the complete Maven reactor build from the root, including the shared runtime tests and Checkstyle.

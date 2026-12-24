@@ -19,6 +19,8 @@
 - Retained the connection-replacing event for physical final-response delivery, separate from successful connection resumption.
 
 ### Networking and lifecycle
+- Added named XML transport providers and a separate HTTP service section. Validates endpoint names, provider options, shared Zero reader allocation and port conflicts; reports explicit defaults and scoped overrides.
+- Renamed connection-owned queue settings in the named XML schema and removed the obsolete allow-change-session option.
 - Preserved standalone application startup with TCP, UDP, WebSocket and HTTP; retained host lifecycle adapters for Spring Boot, Micronaut, Quarkus and Vert.x.
 - Added bounded stream ingress, ordered writes, explicit cancellation and drain deadlines, admission limits and transport diagnostics.
 - Improved connection replacement, recovery fencing, shutdown ordering and cleanup after disconnect.
@@ -26,6 +28,7 @@
 - Kept QUIC and WebTransport outside this release.
 
 ### Build and documentation
+- Restricted CI to pull requests targeting and pushes to develop/master. Maven verification runs on PRs and Maven verification plus coverage on pushes. Extended benchmarks run on pushes; no scheduled or manual workflow triggers.
 - Updated module guides, JavaDocs, license notices, examples and architecture illustration.
 - Added regression coverage for modular classpaths, transport recovery, connection lifecycle and standalone startup.
 - Consolidated reproducible headless benchmarks in a dedicated directory with CMD and shell launchers, readable summaries and structured receipts.

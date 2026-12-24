@@ -150,7 +150,7 @@ class TenioLifecycleTest {
         try (var context = new AnnotationConfigApplicationContext()) {
             context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("test",
                     Map.of("tenio.enabled", "true", "tenio.config", xml.toString(),
-                            "tenio.overrides.socket.tcp.port", Integer.toString(port))));
+                            "tenio.overrides.transport.tcp.port", Integer.toString(port))));
             registerApplication(context, events);
             context.register(ApplicationPackage.class);
             context.registerBean(CoreObserver.class, () -> new CoreObserver(events));

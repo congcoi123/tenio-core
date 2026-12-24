@@ -5,14 +5,16 @@ name: Java CI with Maven
 
 on:
   push:
-    branches: [ master ]
-  pull_request:
-    branches: [ master ]
+    branches: [develop, master]
+
+permissions:
+  contents: read
 
 jobs:
   build:
 
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
     - uses: actions/checkout@v4
@@ -23,8 +25,11 @@ jobs:
         distribution: 'temurin'
         cache: maven
     - name: Run all unit test cases and verify the GPG key
-      run: mvn clean verify -Dgpg.skip=true -Dmaven.javadoc.skip=true
+      run: mvn --batch-mode --no-transfer-progress clean verify checkstyle:check -Dgpg.skip=true -Dmaven.javadoc.skip=true
     - name: Generate the test report
       run: mvn jacoco:report
-    - name: Get the token decrypted by travis, and call coveralls-plugin to upload the report
-      run: mvn coveralls:report -DrepoToken="${{ secrets.COVERALLS_TOKEN }}"
+    - name: Upload the coverage report when configured
+      env:
+        COVERALLS_TOKEN: ${{ secrets.COVERALLS_TOKEN }}
+      if: env.COVERALLS_TOKEN != ''
+      run: mvn coveralls:report -DrepoToken="$COVERALLS_TOKEN"

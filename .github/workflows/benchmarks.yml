@@ -2,17 +2,15 @@ name: Benchmarks
 
 on:
   push:
+    branches: [develop, master]
   pull_request:
-  schedule:
-    - cron: '30 3 * * *'
-  workflow_dispatch:
+    branches: [develop, master]
 
 permissions:
   contents: read
 
 jobs:
   quick:
-    if: github.event_name != 'schedule'
     strategy:
       fail-fast: false
       matrix:
@@ -48,7 +46,7 @@ jobs:
           retention-days: 14
 
   extended:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

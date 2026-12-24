@@ -79,7 +79,7 @@ class TenioLifecycleTest {
 
         TestService service;
         try (var context = ApplicationContext.run(Map.of("tenio.enabled", true, "tenio.config", config.toString(),
-                "tenio.test-fixtures", true, "tenio.overrides.socket.tcp.port", Integer.toString(port)))) {
+                "tenio.test-fixtures", true, "tenio.overrides.transport.tcp.port", Integer.toString(port)))) {
             service = context.getBean(TestService.class);
             var commands = ServerImpl.getInstance().getClientCommandManager();
             assertSame(context.getBean(TestCommand.class), commands.getHandlers().get((short) 42));

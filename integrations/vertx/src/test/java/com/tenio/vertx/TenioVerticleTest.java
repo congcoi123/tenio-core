@@ -66,7 +66,7 @@ class TenioVerticleTest {
         var vertx = Vertx.vertx();
         try {
             var deployment = vertx.deployVerticle(new TenioVerticle(config.toString(), List.of(observer),
-                            Map.of("socket.tcp.port", Integer.toString(port))))
+                            Map.of("transport.tcp.port", Integer.toString(port))))
                     .toCompletionStage().toCompletableFuture().get(15, TimeUnit.SECONDS);
             try (var socket = new Socket("127.0.0.1", port)) {
                 assertEquals(port, socket.getPort());

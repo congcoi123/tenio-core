@@ -116,8 +116,8 @@ public enum CoreConfigurationType implements ConfigurationType {
    */
   WORKER_WEBSOCKET_CONSUMER("websocket-consumer"),
   /**
-   * Delay between main-connection keepalive scans, in seconds. A positive value enables
-   * scheduling independently of the receive timeout.
+   * Delay between main-connection keepalive scans, in seconds. Scheduling requires
+   * both a positive interval and a positive receive timeout; zero disables it.
    *
    * @since 0.7.4
    */

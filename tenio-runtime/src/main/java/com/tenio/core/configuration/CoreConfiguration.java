@@ -83,6 +83,10 @@ public abstract class CoreConfiguration extends CommonConfiguration {
     if (isInfoEnabled()) {
       info("CONFIGURATION", source.description());
     }
+    if (source.hasNamedProviders() && get(CoreConfigurationType.PROFILE) != null) {
+      throw new IllegalArgumentException("Clear the existing configuration before loading a new named provider plan. "
+          + "See docs/configuration-overrides.md.");
+    }
     Node root = source.document().getDocumentElement();
 
     loadTcpTransportSelection(root);

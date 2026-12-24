@@ -224,10 +224,13 @@ watchdogs, not performance service-level objectives.
 ## GitHub Actions
 
 The [Benchmarks workflow](../.github/workflows/benchmarks.yml) is public and
-does not depend on private tooling. Pushes and pull requests run the quick
-profile on Windows and Ubuntu (15-minute job time limit). Nightly at 03:30
-UTC and manual workflow dispatch run the extended profile on Ubuntu
-(45-minute limit). Manual dispatch also runs the quick matrix.
+does not depend on private tooling. Pull requests targeting develop or master
+and pushes to either branch run the quick profile on Windows and Ubuntu
+(15-minute job time limit). Pushes to those branches, including merges, also
+run the extended profile on Ubuntu (45-minute limit). No nightly or manual
+workflow triggers are configured. Maven verification runs on PRs; the push
+Maven workflow verifies and generates coverage, uploading it when the Coveralls
+secret is configured. This avoids duplicate full Maven builds.
 
 In GitHub Actions, open a Benchmarks run and download the results artifacts:
 `quick-benchmark-ubuntu-latest` / `quick-benchmark-windows-latest`

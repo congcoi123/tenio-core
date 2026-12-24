@@ -432,13 +432,13 @@ See **Queued delivery** in the [framework services guide](./docs/framework-servi
 
 ## Configuration overrides
 
-Pass program arguments as `--key=value` when launching TenIO. An override replaces the XML value for that run. It can also add a known property, worker, socket, or application extension property that the XML omits. Keep the optional XML path as the first argument or pass `--config=path/to/server.xml`. With no path, TenIO uses its bundled configuration.
+Pass program arguments as `--key=value` when launching TenIO. An override replaces the XML value for that run. It can also set a known shared property or application extension. Declare named transport and service endpoints in XML before overriding their settings. Keep the optional XML path as the first argument or pass `--config=path/to/server.xml`. With no path, TenIO uses its bundled configuration.
 
 ```text
---server-name="My Game" --server-address=127.0.0.1 --socket.tcp.port=8039 --profile=default,metrics
+--server-name="My Game" --server-address=127.0.0.1 --transport.tcp.port=8039 --profile=default,metrics
 ```
 
-Forward `main(String[] args)` to `ApplicationLauncher.run(MyServer.class, args)`. In IntelliJ, put the options under **Program arguments**. See the [complete override reference](docs/configuration-overrides.md) for all keys, socket settings, custom properties, and embedded integrations.
+Forward `main(String[] args)` to `ApplicationLauncher.run(MyServer.class, args)`. In IntelliJ, put the options under **Program arguments**. See the [complete XML configuration manual](docs/configuration-overrides.md) for every property, valid ranges, defaults, provider options, TLS, tuning, deployment recipes, validation diagnostics, and embedded integrations.
 
 ## Built-in profiles
 
@@ -612,12 +612,11 @@ Declare a WebSocket port and choose the bind address in XML:
   <Property name="server-address">127.0.0.1</Property>
 </Properties>
 <Network>
-  <Sockets>
-    <Port name="websocket" type="websocket">8033</Port>
-  </Sockets>
-  <Properties>
-    <Property name="websocket-using-ssl">false</Property>
-  </Properties>
+  <Transports>
+    <Transport name="websocket" provider="netty-websocket" port="8033">
+      <Property name="ssl">false</Property>
+    </Transport>
+  </Transports>
 </Network>
 ```
 
@@ -636,7 +635,7 @@ The WebSocket listener is started only when its port is configured.
 | Application lifecycle | The first binary packet requests a connection; subsequent packets use the normal logged-in session processing. Ping frames do not replace an application heartbeat for idle-player checks. |
 | Delivery options | Direct WebSocket writes do not use the TCP outbound queue's replacement, expiry or priority semantics. |
 
-For WSS, set `websocket-using-ssl` to `true`, point `-Dkeystore.file.path` to a JKS
+For WSS, set the WebSocket provider's `ssl` property to `true`, point `-Dkeystore.file.path` to a JKS
 keystore containing the server certificate and private key, and supply its password through
 `TENIO_KEYSTORE_PASSWORD` (or `-Dkeystore.file.password`). The certificate must match the
 hostname used by clients and be trusted by them. Missing or invalid TLS configuration fails

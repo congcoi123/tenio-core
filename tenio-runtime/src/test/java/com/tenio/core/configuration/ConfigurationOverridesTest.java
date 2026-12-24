@@ -226,6 +226,22 @@ class ConfigurationOverridesTest {
     }
 
     private ConfigurationSource read(String... args) throws Exception {
+        boolean legacy = java.util.Arrays.stream(args).anyMatch(argument ->
+                argument.startsWith("--socket.") || argument.startsWith("--tcp-transport-selection="));
+        boolean explicit = java.util.Arrays.stream(args).anyMatch(argument ->
+                argument.startsWith("--config=") || !argument.startsWith("--"));
+        if (legacy && !explicit) {
+            try (var stream = getClass().getResourceAsStream("/configuration.runtime-baseline.xml")) {
+                var baseline = Files.createTempFile(directory, "runtime-baseline-", ".xml");
+                Files.copy(java.util.Objects.requireNonNull(stream), baseline,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                var arguments = new ArrayList<String>();
+                arguments.add("--config=" + baseline);
+                arguments.addAll(java.util.List.of(args));
+                return ConfigurationSource.readArguments(arguments.toArray(String[]::new),
+                        getClass().getClassLoader());
+            }
+        }
         return ConfigurationSource.readArguments(args, getClass().getClassLoader());
     }
 

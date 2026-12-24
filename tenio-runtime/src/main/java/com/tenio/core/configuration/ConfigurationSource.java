@@ -47,14 +47,22 @@ public final class ConfigurationSource {
     private final String description;
     private final String path;
     private final Map<String, String> overrideFieldPaths;
+    private final boolean namedProviders;
 
     private ConfigurationSource(Document document, String description, String path,
                                 Map<String, String> overrides) throws XPathExpressionException {
         this.document = document;
-        this.description = description;
         this.path = path;
-        overrideFieldPaths = overrides.isEmpty() ? Map.of()
-                : Map.copyOf(ConfigurationOverrides.apply(document.getDocumentElement(), overrides));
+        var remaining = new LinkedHashMap<>(overrides);
+        var providers = NamedTransportConfiguration.prepare(document.getDocumentElement(), remaining);
+        namedProviders = !providers.summary().isEmpty();
+        this.description = !namedProviders ? description
+                : description + "\n" + providers.summary();
+        var fieldPaths = new LinkedHashMap<>(providers.paths());
+        if (!remaining.isEmpty()) {
+            fieldPaths.putAll(ConfigurationOverrides.apply(document.getDocumentElement(), remaining));
+        }
+        overrideFieldPaths = Map.copyOf(fieldPaths);
     }
 
     /**
@@ -174,6 +182,10 @@ public final class ConfigurationSource {
      */
     public String formatStartupLog(String configuration) {
         return hasOverrides() ? ConfigurationLog.format(configuration, overrideFieldPaths) : configuration;
+    }
+
+    boolean hasNamedProviders() {
+        return namedProviders;
     }
 
     Document document() {

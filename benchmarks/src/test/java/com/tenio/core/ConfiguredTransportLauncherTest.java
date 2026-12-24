@@ -99,17 +99,36 @@ class ConfiguredTransportLauncherTest {
   @Test
   void omittedSelectionStartsLegacyTcpWebSocketAndUdp() throws Exception {
     var ports = Ports.allocate();
-    try (var child = launch(ports, null)) {
+    Path xml = Files.writeString(directory.resolve("named.xml"), """
+        <Server>
+          <Properties>
+            <Property name="profile">default</Property>
+            <Property name="server-address">127.0.0.1</Property>
+          </Properties>
+          <Network>
+            <Transports>
+              <Transport name="game-tcp" provider="zero-tcp" port="8032">
+                <Property name="reader-workers">2</Property>
+              </Transport>
+              <Transport name="game-udp" provider="zero-udp" port="20004" depends-on="game-tcp"/>
+              <Transport name="browser" provider="netty-websocket" port="8033"/>
+            </Transports>
+            <Properties><Property name="packet-compression-threshold-bytes">0</Property></Properties>
+          </Network>
+        </Server>
+        """);
+    try (var child = launch(ports, xml, true,
+        "--transport.game-tcp.port=" + ports.tcp(),
+        "--transport.game-udp.port=" + ports.udp(),
+        "--transport.browser.port=" + ports.websocket())) {
       child.awaitLine(READY + "legacy");
-      try (var legacy = connect(ports.tcp())) {
-        exchangeTcp(legacy, "legacy-default", "legacy-tcp");
-      }
       exchangeWebSocket(ports.websocket(), "browser-default");
       verifyUnknownUdpRejected(child, ports.udp());
-      child.stop();
+      verifyAuthenticatedUdpThroughSelectedTcp(child, ports, "legacy-tcp", "named");
     }
     assertClosed(ports.tcp());
     assertClosed(ports.websocket());
+    assertUdpReleased(ports.udp());
   }
 
   @Test
@@ -1259,17 +1278,21 @@ class ConfiguredTransportLauncherTest {
   }
 
   private Path writeConfiguration(String selection) throws IOException {
-    try (var stream = ApplicationLauncher.class.getResourceAsStream("/configuration.tenio.xml")) {
+    try (var stream = ApplicationLauncher.class.getResourceAsStream("/configuration.runtime-baseline.xml")) {
       assertNotNull(stream);
       String text = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
       String anchor = "<Property name=\"websocket-using-ssl\">";
       assertTrue(text.contains(anchor));
-      return Files.writeString(directory.resolve("fixture.xml"), text.replace(anchor,
+      return Files.writeString(Files.createTempFile(directory, "fixture-", ".xml"), text.replace(anchor,
           "<Property name=\"tcp-transport-selection\">" + selection + "</Property>\n" + anchor));
     }
   }
 
   private Child launch(Ports ports, Path xml, String... extras) throws Exception {
+    return launch(ports, xml, false, extras);
+  }
+
+  private Child launch(Ports ports, Path xml, boolean named, String... extras) throws Exception {
     Path runDirectory = Files.createTempDirectory(directory, "launcher-run-");
     Path classes = runDirectory.resolve("fixture-classes");
     // Prevent intentionally invalid bootstrap test components from entering real scanning.
@@ -1307,13 +1330,15 @@ class ConfiguredTransportLauncherTest {
     var arguments = new ArrayList<>(List.of("-Djava.awt.headless=true", "-cp",
         String.join(File.pathSeparator, classpath), ConfiguredTransportApplication.class.getName(),
         "--profile=default", "--server-address=" + HOST,
-        "--socket.tcp.port=" + ports.tcp(), "--socket.websocket.port=" + ports.websocket(),
-        "--socket.udp.port=" + ports.udp(), "--socket.udp.cache-size=1",
-        "--socket-reader=2", "--websocket-producer=1", "--websocket-consumer=1",
         "--packet-compression-threshold-bytes=0", "--max-connections-per-ip=16"));
-    if (xml != null) {
-      arguments.add("--config=" + xml.toAbsolutePath());
+    if (!named) {
+      arguments.addAll(List.of("--socket.tcp.port=" + ports.tcp(),
+          "--socket.websocket.port=" + ports.websocket(),
+          "--socket.udp.port=" + ports.udp(), "--socket.udp.cache-size=1",
+          "--socket-reader=2", "--websocket-producer=1", "--websocket-consumer=1"));
     }
+    Path selected = xml == null ? writeConfiguration("legacy") : xml;
+    arguments.add("--config=" + selected.toAbsolutePath());
     arguments.addAll(List.of(extras));
     Path args = runDirectory.resolve("launcher.args");
     Files.writeString(args, String.join("\n", arguments.stream()
