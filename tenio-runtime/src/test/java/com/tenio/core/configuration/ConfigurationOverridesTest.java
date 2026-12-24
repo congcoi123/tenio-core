@@ -179,15 +179,15 @@ class ConfigurationOverridesTest {
     void explicitTransportSelectionCanBeOverriddenWithoutChangingXml() throws Exception {
         var file = writeXml("<Server><Properties><Property name=\"profile\">default</Property>"
                 + "</Properties><Network><Properties>"
-                + "<Property name=\"tcp-transport-selection\">legacy</Property>"
+                + "<Property name=\"tcp-transport-selection\">nio-default</Property>"
                 + "</Properties></Network></Server>");
         var source = read(file.toString(),
-                "--tcp-transport-selection=legacy-with-local-staged:19005:32");
+                "--tcp-transport-selection=nio-with-local-staged:19005:32");
         var config = load(source);
-        assertEquals("legacy-with-local-staged:19005:32",
+        assertEquals("nio-with-local-staged:19005:32",
                 config.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
         assertTrue(source.formatStartupLog(config.toString()).contains("[overridden]"));
-        assertTrue(Files.readString(file).contains(">legacy</Property>"));
+        assertTrue(Files.readString(file).contains(">nio-default</Property>"));
     }
 
     @Test
@@ -199,7 +199,7 @@ class ConfigurationOverridesTest {
 
     @Test
     void rejectsDuplicateAndMisplacedTransportSelection() throws Exception {
-        var property = "<Property name=\"tcp-transport-selection\">legacy</Property>";
+        var property = "<Property name=\"tcp-transport-selection\">nio-default</Property>";
         var duplicate = "<Server><Properties><Property name=\"profile\">default</Property>"
                 + "</Properties><Network><Properties>" + property + property
                 + "</Properties></Network></Server>";
@@ -214,7 +214,7 @@ class ConfigurationOverridesTest {
     @Test
     void reusedConfigurationCannotRetainOldOptInSelection() throws Exception {
         var config = new DefaultCoreConfiguration();
-        var staged = read("--tcp-transport-selection=legacy-with-local-staged:19005:32");
+        var staged = read("--tcp-transport-selection=nio-with-local-staged:19005:32");
         config.loadPrepared(staged.path(), staged);
         var defaults = read();
         assertThrows(IllegalArgumentException.class,

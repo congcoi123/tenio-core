@@ -40,7 +40,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Verifies named provider startup values, the shared Zero engine and diagnostics before binding.
+ * Verifies named provider startup values, independent NIO datagrams and diagnostics before binding.
  *
  * @since 2.0.0
  */
@@ -50,12 +50,12 @@ class NamedTransportConfigurationTest {
   Path directory;
 
   private static final String TCP = """
-      <Transport name="game-tcp" provider="zero-tcp" port="8032">
-        <Property name="reader-workers">4</Property>
+      <Transport name="game-tcp" provider="nio-tcp" port="8032">
+        <Property name="max-connections">128</Property>
       </Transport>
       """;
   private static final String UDP = """
-      <Transport name="game-udp" provider="zero-udp" port="20004" depends-on="game-tcp"/>
+      <Transport name="game-udp" provider="nio-udp" port="20004" depends-on="game-tcp"/>
       """;
   private static final String WS = """
       <Transport name="browser" provider="netty-websocket" port="8033">
@@ -64,7 +64,7 @@ class NamedTransportConfigurationTest {
       """;
 
   @Test
-  void preservesSharedPoolAndSeparateHttpService() throws Exception {
+  void usesIndependentDatagramsAndSeparateHttpService() throws Exception {
     var source = source(TCP + UDP + WS, "<Service name=\"rest\" provider=\"jetty-http\" port=\"9999\"/>",
         Map.of());
     var config = load(source);
@@ -76,18 +76,18 @@ class NamedTransportConfigurationTest {
         config.get(CoreConfigurationType.NETWORK_WEBSOCKET));
     assertEquals(new SocketConfiguration("rest", TransportType.HTTP, 9999, 1),
         config.get(CoreConfigurationType.NETWORK_HTTP));
-    assertEquals(4, config.getInt(CoreConfigurationType.WORKER_SOCKET_READER));
+    assertEquals(1, config.getInt(CoreConfigurationType.WORKER_SOCKET_READER));
     assertTrue(config.getBoolean(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_USING_SSL));
-    assertTrue(source.description().contains("Zero readers: TCP=2, UDP=2"));
+    assertTrue(source.description().contains("independent UDP readers=1, channels=1"));
     assertTrue(source.description().contains("game-udp.cache-size=1"));
     assertTrue(source.description().contains("Defaults applied"));
   }
 
   @Test
-  void namedOverridesAreValidatedAndDisabledUdpReleasesTheWholePoolToTcp() throws Exception {
+  void namedOverridesAreValidatedAndDisabledUdpHasNoReaders() throws Exception {
     var source = source(TCP + UDP + WS, "", Map.of(
         "transport.game-tcp.port", "19003",
-        "transport.game-tcp.property.reader-workers", "6",
+        "transport.game-tcp.property.max-connections", "256",
         "transport.game-udp.enabled", "false",
         "transport.browser.port", "19004",
         "max-connection-request-queue-size", "256"));
@@ -95,22 +95,22 @@ class NamedTransportConfigurationTest {
     assertEquals(19003, ((SocketConfiguration) config.get(CoreConfigurationType.NETWORK_TCP)).port());
     assertEquals(19004, ((SocketConfiguration) config.get(CoreConfigurationType.NETWORK_WEBSOCKET)).port());
     assertNull(config.get(CoreConfigurationType.NETWORK_UDP));
-    assertEquals(6, config.getInt(CoreConfigurationType.WORKER_SOCKET_READER));
+    assertEquals("nio-primary:256", config.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
     assertEquals(256, config.getInt(CoreConfigurationType.PROP_MAX_SESSION_REQUEST_QUEUE_SIZE));
-    assertTrue(source.description().contains("TCP=6, UDP=0"));
+    assertTrue(source.description().contains("independent UDP readers=0, channels=0"));
     assertTrue(source.formatStartupLog(config.toString()).contains("[overridden]"));
     assertTrue(Files.readString(Path.of(source.path())).contains("port=\"8032\""));
   }
 
   @Test
-  void missingReaderCountDefaultsToTwoWithDatagramsAndOneWithout() throws Exception {
-    String bare = "<Transport name=\"game-tcp\" provider=\"zero-tcp\" port=\"8032\"/>";
+  void missingUdpReaderCountDefaultsToOneAndDisabledUdpDoesNotBind() throws Exception {
+    String bare = "<Transport name=\"game-tcp\" provider=\"nio-tcp\" port=\"8032\"/>";
     var withUdp = source(bare + UDP, "", Map.of());
-    assertEquals(2, load(withUdp).getInt(CoreConfigurationType.WORKER_SOCKET_READER));
-    assertTrue(withUdp.description().contains("game-tcp.reader-workers=2"));
+    assertEquals(1, load(withUdp).getInt(CoreConfigurationType.WORKER_SOCKET_READER));
+    assertTrue(withUdp.description().contains("game-udp.reader-workers=1"));
     var withoutUdp = source(bare, "", Map.of());
     assertEquals(1, load(withoutUdp).getInt(CoreConfigurationType.WORKER_SOCKET_READER));
-    assertTrue(withoutUdp.description().contains("TCP=1, UDP=0"));
+    assertTrue(withoutUdp.description().contains("independent UDP readers=0, channels=0"));
   }
 
   @Test
@@ -144,13 +144,13 @@ class NamedTransportConfigurationTest {
   @Test
   void rejectsInvalidProvidersAndConflictsWithActionableManual() {
     for (String invalid : java.util.List.of(
-        TCP + TCP, TCP.replace("zero-tcp", "nio-tcp"),
-        TCP + TCP.replace("game-tcp", "other").replace("zero-tcp", "nio-tcp"),
+        TCP + TCP, TCP.replace("nio-tcp", "zero-tcp"),
+        TCP + TCP.replace("game-tcp", "other"),
         TCP + UDP.replace("game-tcp", "wrong"),
         TCP.replace("port=\"8032\"", "port=\"70000\""),
-        TCP.replace("zero-tcp", "quic"), TCP + WS.replace("8033", "8032"),
-        TCP.replace(">4<", ">1<") + UDP, TCP + UDP.replace("zero-udp", "zero-tcp"),
-        TCP.replace("reader-workers", "unexpected"),
+        TCP.replace("nio-tcp", "quic"), TCP + WS.replace("8033", "8032"),
+        TCP + UDP.replace("nio-udp", "zero-udp"), TCP + UDP.replace("nio-udp", "nio-tcp"),
+        TCP.replace("max-connections", "unexpected"), TCP.replace("max-connections", "reader-workers"),
         TCP.replace("port=\"8032\"", "port=\"8032\" bind-address=\"192.0.2.1\""),
         TCP + WS.replace(">true<", ">invalid<"))) {
       var failure = assertThrows(IllegalArgumentException.class,
@@ -189,7 +189,7 @@ class NamedTransportConfigurationTest {
     assertNull(config.get(CoreConfigurationType.NETWORK_UDP));
     assertNull(config.get(CoreConfigurationType.NETWORK_WEBSOCKET));
     assertNull(config.get(CoreConfigurationType.NETWORK_HTTP));
-    assertFalse(source.description().contains("zero-udp"));
+    assertFalse(source.description().contains("nio-udp"));
   }
 
   private ConfigurationSource source(String transports, String services,

@@ -217,7 +217,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         }
 
         var transportSelection = resolveTcpTransportSelection(configuration);
-        replacementTcpSelected = transportSelection.replacesLegacyTcp();
+        replacementTcpSelected = transportSelection.replacesPrimaryTcp();
 
         // Put the current configurations to the logger
         if (isInfoEnabled()) {
@@ -245,7 +245,8 @@ public final class ServerImpl extends SystemLogger implements Server {
 
         var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
         assessment.assess();
-        if ((transportSelection.localStaged().isPresent() || transportSelection.usesConfiguredNio())
+        if ((transportSelection.localStaged().isPresent()
+                || configuration.get(CoreConfigurationType.NETWORK_TCP) != null)
                 && (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
                 || !eventManager.hasSubscriber(ServerEvent.SESSION_WILL_BE_CLOSED))) {
             throw new IllegalStateException("Local staged TCP requires Core login and close handlers");
@@ -337,15 +338,12 @@ public final class ServerImpl extends SystemLogger implements Server {
     static TcpTransportSelection resolveTcpTransportSelection(Configuration configuration) {
         var selection = TcpTransportSelection.parse(
                 configuration.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
-        if (selection.usesConfiguredNio()) {
-            configuredNioSettings(configuration, selection);
-        }
         if (selection.localStaged().isPresent()) {
             var tcp = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_TCP);
             var ws = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET);
             var udp = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_UDP);
             var http = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_HTTP);
-            if (selection.replacesLegacyTcp()) {
+            if (selection.replacesPrimaryTcp()) {
                 selection.validateReplacementListeners(
                         configuration.getString(CoreConfigurationType.SERVER_ADDRESS), portOf(tcp),
                         udp == null ? -1 : udp.port(), udp == null ? 0 : udp.cacheSize(),
@@ -355,6 +353,10 @@ public final class ServerImpl extends SystemLogger implements Server {
             } else {
                 selection.validateListeners(tcp != null, portOf(tcp), portOf(ws), portOf(udp), portOf(http));
             }
+        }
+        if (selection.usesConfiguredNio() || (configuration.get(CoreConfigurationType.NETWORK_TCP) != null
+                && !selection.replacesPrimaryTcp())) {
+            configuredNioSettings(configuration, selection);
         }
         return selection;
     }
@@ -379,7 +381,8 @@ public final class ServerImpl extends SystemLogger implements Server {
                     configuration.getInt(CoreConfigurationType.WORKER_SOCKET_READER), udp.cacheSize());
         }
         return new ConfiguredNioTcpSettings(configuration.getString(CoreConfigurationType.SERVER_ADDRESS),
-                tcp.port(), selection.primaryCapacity(),
+                tcp.port(), selection.usesConfiguredNio() ? selection.primaryCapacity()
+                        : ConfiguredNioTcpSettings.DEFAULT_CONNECTIONS,
                 configuration.getInt(CoreConfigurationType.NETWORK_PROP_SOCKET_ACCEPTOR_BUFFER_SIZE), readBuffer,
                 configuration.getInt(CoreConfigurationType.NETWORK_PROP_SOCKET_WRITER_BUFFER_SIZE));
     }
@@ -390,14 +393,16 @@ public final class ServerImpl extends SystemLogger implements Server {
 
     void startConfiguredTcpTransport(TcpTransportSelection selection) {
         var settings = selection.localStaged().orElse(null);
-        if (settings == null && !selection.usesConfiguredNio()) {
+        boolean primaryConfigured = configuration != null
+                && configuration.get(CoreConfigurationType.NETWORK_TCP) != null && !selection.replacesPrimaryTcp();
+        if (settings == null && !primaryConfigured) {
             return;
         }
         try {
             if (stopping.get()) {
                 throw new IllegalStateException("Core is stopping");
             }
-            if (selection.usesConfiguredNio()) {
+            if (primaryConfigured) {
                 var primary = configuredNioSettings(configuration, selection);
                 var route = network.openConfiguredNioTcp(primary);
                 var bound = route.localAddress().orElseThrow();
@@ -408,9 +413,11 @@ public final class ServerImpl extends SystemLogger implements Server {
                     info("TCP TRANSPORT", selection.modeName() + " " + bound
                             + " maxConnections=" + primary.maxConnections());
                 }
-                return;
+                if (settings == null) {
+                    return;
+                }
             }
-            if (selection.replacesLegacyTcp()) {
+            if (selection.replacesPrimaryTcp()) {
                 replacementTcpSelected = true;
             }
             // Configured startup owns this endpoint; the manual API is fenced in replacement mode.
@@ -490,7 +497,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         var httpConfiguration = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_HTTP);
         int socketReaderWorkers = configuration.getInt(CoreConfigurationType.WORKER_SOCKET_READER);
         int socketReaderBufferSize = configuration.getInt(CoreConfigurationType.NETWORK_PROP_SOCKET_READER_BUFFER_SIZE);
-        if (transportSelection.replacesLegacyTcp()) {
+        if (transportSelection.replacesPrimaryTcp()) {
             // Validate the actual values consumed here, including host-provided configuration objects.
             transportSelection.validateReplacementListeners(serverAddress,
                     portOf(tcpSocketConfiguration),
@@ -512,7 +519,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         this.connectionFilter = connectionFilter;
 
         var servletMap = bootstrapHandler.getServletMap();
-        if (transportSelection.replacesLegacyTcp() && httpConfiguration != null) {
+        if (transportSelection.replacesPrimaryTcp() && httpConfiguration != null) {
             network.setLocalReplacementHttpConfiguration(
                     CoreConstant.DEFAULT_NUMBER_HTTP_WORKERS, httpConfiguration.port(), servletMap);
         } else {
@@ -523,21 +530,14 @@ public final class ServerImpl extends SystemLogger implements Server {
             );
         }
 
-        if (transportSelection.usesConfiguredNio()) {
+        if (tcpSocketConfiguration != null && !transportSelection.replacesPrimaryTcp()) {
             configuredNioSettings(configuration, transportSelection);
             network.configurePrimaryNio(true);
         }
         network.setSocketAcceptorServerAddress(serverAddress);
 
-        network.setSocketAcceptorBufferSize(configuration.getInt(CoreConfigurationType.NETWORK_PROP_SOCKET_ACCEPTOR_BUFFER_SIZE));
-        network.setSocketAcceptorWorkers(CoreConstant.DEFAULT_ENGINE_THREAD_POOL_SIZE);
-
-        // The configured TCP port is retained in configuration for diagnostics and validation,
-        // but only the selected replacement may bind it in this process.
-        network.setSocketConfigurations(
-                transportSelection.replacesLegacyTcp() || transportSelection.usesConfiguredNio()
-                        ? null : tcpSocketConfiguration,
-                udpChannelConfiguration, webSocketConfiguration);
+        // TCP is opened separately through NIO; UDP and WebSocket are configured here.
+        network.setSocketConfigurations(null, udpChannelConfiguration, webSocketConfiguration);
 
         if (udpChannelConfiguration != null) {
             datagramChannelManager.configureUdpPort(udpChannelConfiguration.port());
@@ -545,9 +545,6 @@ public final class ServerImpl extends SystemLogger implements Server {
 
         network.setSocketReaderBufferSize(socketReaderBufferSize);
         network.setSocketReaderWorkers(socketReaderWorkers);
-
-        network.setSocketWriterBufferSize(configuration.getInt(CoreConfigurationType.NETWORK_PROP_SOCKET_WRITER_BUFFER_SIZE));
-        network.setSocketWriterWorkers(configuration.getInt(CoreConfigurationType.WORKER_SOCKET_WRITER));
 
         network.setWebSocketConsumerWorkers(configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_CONSUMER));
         network.setWebSocketProducerWorkers(configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_PRODUCER));

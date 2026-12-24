@@ -25,7 +25,7 @@
                 <Property name="reader-buffer-size">32768</Property>
                 <Property name="writer-buffer-size">32768</Property>
             </Transport>
-            <Transport name="udp" provider="zero-udp" port="20004" depends-on="tcp">
+            <Transport name="udp" provider="nio-udp" port="20004" depends-on="tcp">
                 <!-- NIO TCP defaults to one exclusive UDP reader/channel; opt-in shared binding is OS-dependent. -->
                 <Property name="reader-workers">1</Property>
                 <Property name="cache-size">1</Property>

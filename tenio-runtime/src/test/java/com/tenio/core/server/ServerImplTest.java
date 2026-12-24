@@ -348,7 +348,7 @@ class ServerImplTest {
     var server = newIsolatedServer();
     var configuration = mock(Configuration.class);
     when(configuration.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION))
-        .thenReturn("legacy-with-local-staged:19005:32");
+        .thenReturn("nio-with-local-staged:19005:32");
     when(configuration.get(CoreConfigurationType.NETWORK_TCP))
         .thenReturn(new SocketConfiguration("tcp", TransportType.TCP, 19003, 1));
     when(configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET))
@@ -422,7 +422,7 @@ class ServerImplTest {
     replaceField(server, "network", network);
 
     server.startConfiguredTcpTransport(
-        TcpTransportSelection.parse("legacy-with-local-staged:19005:32"));
+        TcpTransportSelection.parse("nio-with-local-staged:19005:32"));
     verify(network).openLocalStagedTcp(settings);
     verify(network, never()).shutdown();
   }
@@ -440,7 +440,7 @@ class ServerImplTest {
 
     assertSame(bindFailure, assertThrows(IllegalStateException.class,
         () -> server.startConfiguredTcpTransport(
-            TcpTransportSelection.parse("legacy-with-local-staged:19005:32"))));
+            TcpTransportSelection.parse("nio-with-local-staged:19005:32"))));
     verify(network).openLocalStagedTcp(settings);
     verify(network).shutdown();
     verify(processor).shutdown();
@@ -459,7 +459,7 @@ class ServerImplTest {
     replaceField(server, "zeroProcessor", mock(ZeroProcessor.class));
 
     assertThrows(IllegalStateException.class, () -> server.startConfiguredTcpTransport(
-        TcpTransportSelection.parse("legacy-with-local-staged:19005:32")));
+        TcpTransportSelection.parse("nio-with-local-staged:19005:32")));
     verify(network).shutdown();
   }
 
@@ -482,7 +482,7 @@ class ServerImplTest {
       occupied.bind(new InetSocketAddress("127.0.0.1", 0));
       occupied.setSoTimeout(2000);
       var selection = TcpTransportSelection.parse(
-          "legacy-with-local-staged:" + occupied.getLocalPort() + ":8");
+          "nio-with-local-staged:" + occupied.getLocalPort() + ":8");
       assertThrows(IllegalStateException.class, () -> server.startConfiguredTcpTransport(selection));
       try (var client = new Socket("127.0.0.1", occupied.getLocalPort());
            var accepted = occupied.accept()) {

@@ -14,7 +14,7 @@ copy it into production without reviewing listener exposure and resource limits.
 - [Server identity and profiles](#server-identity-and-profiles)
 - [Transport declarations](#transport-declarations)
 - [TCP](#tcp-nio-tcp)
-- [UDP](#udp-zero-udp)
+- [UDP](#udp-nio-udp)
 - [WebSocket](#websocket-netty-websocket)
 - [HTTP services](#http-services-jetty-http)
 - [Shared network properties](#shared-network-properties)
@@ -90,7 +90,7 @@ Jetty binding is not restricted by `server-address`.
                 <Property name="reader-buffer-size">1024</Property>
                 <Property name="writer-buffer-size">1024</Property>
             </Transport>
-            <Transport name="game-udp" provider="zero-udp" port="20004"
+            <Transport name="game-udp" provider="nio-udp" port="20004"
                        depends-on="game-tcp" enabled="false">
                 <Property name="cache-size">1</Property>
             </Transport>
@@ -182,7 +182,7 @@ Path: `Server/Network/Transports/Transport`.
 | Attribute | Required | Valid value / default |
 | --- | --- | --- |
 | `name` | Yes | Globally unique endpoint identifier, starts with a letter or digit; subsequent letters, digits, hyphens and underscores allowed. |
-| `provider` | Yes | `nio-tcp`, `zero-udp`, `netty-websocket`; `zero-tcp` is a temporary comparison provider. |
+| `provider` | Yes | `nio-tcp`, `nio-udp`, `netty-websocket`. |
 | `port` | Yes | Fixed integer 1–65535, including on disabled declarations; select an available unprivileged port when possible. |
 | `enabled` | No | `true` (default) or `false`. A disabled declaration does not bind or accept clients. Its explicit settings are still validated. |
 | `depends-on` | For enabled UDP | Name of the enabled TCP transport; prohibited on other providers. |
@@ -215,17 +215,16 @@ The old reader/writer worker properties do not apply. Actual socket buffer
 sizes may differ from OS requests. A failed bind stops startup; the runtime
 does not silently fall back to another TCP engine.
 
-During migration, explicit `zero-tcp` remains available for comparison with
-the old shared reader/writer pool. Its existing configuration still works;
-do not declare both TCP providers simultaneously. With the new provider, UDP defaults to one exclusive channel and one independent
-reader. Explicit multi-channel settings use operating-system shared binding.
+Named configurations no longer accept the original Zero TCP/UDP provider names.
+Use `nio-tcp` and `nio-udp`. Named NIO startup does not construct
+the original socket engine. UDP defaults to one exclusive channel and one
+independent reader. Explicit multi-channel settings use operating-system shared binding.
 
-### UDP (zero-udp)
+### UDP (nio-udp)
 
 For the primary NIO TCP and local replacement routes, UDP binding, receive
 selectors and bounded dispatch are owned by the independent NIO module, not
-the Zero TCP reader engine. The configured provider identifier remains
-`zero-udp` during this migration. Runtime still validates the authenticated
+the Zero TCP reader engine. Runtime validates the authenticated
 current TCP connection and UDP source before enqueueing application messages.
 
 Unreliable datagrams associated with an existing authenticated TCP connection.
@@ -233,7 +232,7 @@ Use for application messages that tolerate loss and reordering; do not assume
 UDP has the same reliable delivery semantics as TCP.
 
 ```xml
-<Transport name="movement" provider="zero-udp" port="20004"
+<Transport name="movement" provider="nio-udp" port="20004"
            depends-on="game-tcp">
     <Property name="reader-workers">1</Property>
     <Property name="cache-size">1</Property>
@@ -541,7 +540,7 @@ use their corresponding server ports and the supported application protocol.
     <Transport name="tcp" provider="nio-tcp" port="8032">
         <Property name="max-connections">2048</Property>
     </Transport>
-    <Transport name="udp" provider="zero-udp" port="20004" depends-on="tcp"/>
+    <Transport name="udp" provider="nio-udp" port="20004" depends-on="tcp"/>
 </Transports>
 ```
 
@@ -584,7 +583,7 @@ XML example. It does not silently change a bad port or select another provider.
 | Duplicate endpoint name | Give each transport and HTTP service a unique name. |
 | Multiple active endpoints for one provider | Keep only one active declaration of that provider per instance. |
 | UDP dependency error | Point `depends-on` to an enabled TCP declaration; disable UDP if TCP is disabled. |
-| Reader count error with UDP | For NIO keep the total channels within 64, readers within 16 and the reader buffer within 65507; for the comparison provider use at least two shared readers. |
+| Reader count error with UDP | For NIO keep the total channels within 64, readers within 16 and the reader buffer within 65507. |
 | Port conflict in XML | Assign distinct stream ports; UDP may share a numerical stream port. |
 | Bind failure after validation | Check whether the address exists on the host or a process already occupies the endpoint. |
 | Boolean/integer error | Use `true`/`false` and integers in the documented range. |
@@ -605,7 +604,8 @@ Example correction:
 
 During the 2.0.0 migration, old XML documents without a schema marker or named
 sections may still work through the previous configuration path. This is
-temporary migration/verification support, not a promised legacy API.
+temporary test-fixture format support; all TCP/UDP uses NIO. Neither old Zero
+provider IDs nor legacy startup selections are accepted.
 Schema 2 rejects old `socket.*` override aliases and provider-global
 worker/buffer keys. The local staged TCP/UDP selection belongs to a separate
 experimental fixture and is not an option of the named production schema.

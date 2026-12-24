@@ -97,12 +97,12 @@ The actual Maven test classpath runs these six selected suites:
 
 | Suite | Coverage |
 | --- | --- |
-| ConfiguredTransportLauncherTest | Child-JVM TCP, UDP, WebSocket and HTTP, provider selection, real connections, replacement, recovery and configured listener isolation |
+| ConfiguredTransportLauncherTest | Child-JVM TCP, UDP, WebSocket and HTTP, primary/companion NIO, retired selector rejection, real connections, replacement, recovery and configured listener isolation |
 | ApplicationLauncherProfilesTest | Standalone launcher profile/component selection |
 | ModuleBoundaryTest | Contract/module isolation and classpath boundaries |
 | SocketReaderWriterRetryLoopbackIntegrationTest | Reader/writer and retry loopback behavior |
 | SocketWriterHandlerLoopbackIntegrationTest | Writer handler loopback behavior |
-| ZeroWriterWorkerLoopbackIntegrationTest | Worker writer and loopback behavior |
+| ZeroWriterWorkerLoopbackIntegrationTest | Historical, test-only Zero writer loopback comparison (not the packaged engine) |
 
 The runner requires a unique Surefire XML report for every requested suite;
 each must execute tests with zero failures, errors or skips. There is no

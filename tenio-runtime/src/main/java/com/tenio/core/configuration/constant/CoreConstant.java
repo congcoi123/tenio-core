@@ -24,7 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.configuration.constant;
 
-import com.tenio.core.network.zero.engine.ZeroAcceptor;
 
 /**
  * Defines core constants used throughout the server application.
@@ -174,7 +173,6 @@ public final class CoreConstant {
     /**
      * The default thread pool size of engine.
      *
-     * @see ZeroAcceptor
      * @since 0.7.0
      */
     public static final int DEFAULT_ENGINE_THREAD_POOL_SIZE = 1;

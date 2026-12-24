@@ -203,7 +203,7 @@ public enum CoreConfigurationType implements ConfigurationType {
    * Sets maximum number of connections each IP address can have.
    */
   NETWORK_PROP_MAX_CONNECTIONS_PER_IP("max-connections-per-ip"),
-  /** Explicit legacy or isolated local staging TCP startup selection. */
+  /** NIO TCP startup selection for normal or isolated local staging endpoints. */
   NETWORK_TCP_TRANSPORT_SELECTION("tcp-transport-selection"),
   /**
    * Socket in the server configuration.

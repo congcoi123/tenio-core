@@ -132,8 +132,8 @@ public final class StagedRolloutScenarios {
     passed("fault-injection", "failedCleanupFencesReplacementButDrainsExecutor");
     StagedRetirementScenarios.synchronousStopFailureDoesNotCancelUnconfirmedLiveApplication();
     passed("fault-injection", "synchronousStopFailureDoesNotCancelUnconfirmedLiveApplication");
-    legacySelectionIsOptIn();
-    passed("rollout", "legacySelectionIsOptIn");
+    defaultNioOmitsLocalCompanion();
+    passed("rollout", "defaultNioOmitsLocalCompanion");
     invalidTransportSelectionsCannotEnableAListener();
     passed("fault-injection", "invalidTransportSelectionsCannotEnableAListener");
     companionSelectionRejectsListenerConflicts();
@@ -165,26 +165,26 @@ public final class StagedRolloutScenarios {
     System.out.println("benchmark-case category=" + category + " name=" + test);
   }
 
-  static void legacySelectionIsOptIn() {
-    for (String value : new String[] {null, "legacy", " legacy "}) {
+  static void defaultNioOmitsLocalCompanion() {
+    for (String value : new String[] {null, "nio-default", " nio-default "}) {
       var selection = TcpTransportSelection.parse(value);
-      require(selection.localStaged().isEmpty(), "legacy must not open a staged listener");
+      require(selection.localStaged().isEmpty(), "default NIO must not open a staged listener");
       selection.validateListeners(false, 19005);
     }
-    var selection = TcpTransportSelection.parse("legacy-with-local-staged:19005:32");
+    var selection = TcpTransportSelection.parse("nio-with-local-staged:19005:32");
     require(selection.localStaged().orElseThrow().equals(new LocalStagedTcpSettings(19005, 32)),
         "explicit port and capacity");
     selection.validateListeners(true, 19001, 19002, 19003, 19004);
-    require(TcpTransportSelection.parse("legacy-with-local-staged:65535:64")
+    require(TcpTransportSelection.parse("nio-with-local-staged:65535:64")
         .localStaged().orElseThrow().maxConnections() == 64, "upper configured bound");
   }
 
   static void invalidTransportSelectionsCannotEnableAListener() {
-    for (String value : List.of("", " ", "auto", "local-staged", "nio",
-        "legacy:19005:8", "legacy-with-local-staged:0:8", "legacy-with-local-staged:65536:8",
-        "legacy-with-local-staged:19005:0", "legacy-with-local-staged:19005:65",
-        "legacy-with-local-staged:19005", "legacy-with-local-staged:0.0.0.0:19005:8",
-        "legacy-with-local-staged:19005:8:extra", "legacy-with-local-staged:+19005:8")) {
+    for (String value : List.of("", " ", "auto", "local-staged", "nio", "legacy", "legacy-with-local-staged:19005:32",
+        "legacy:19005:8", "nio-with-local-staged:0:8", "nio-with-local-staged:65536:8",
+        "nio-with-local-staged:19005:0", "nio-with-local-staged:19005:65",
+        "nio-with-local-staged:19005", "nio-with-local-staged:0.0.0.0:19005:8",
+        "nio-with-local-staged:19005:8:extra", "nio-with-local-staged:+19005:8")) {
       try {
         TcpTransportSelection.parse(value);
         throw new AssertionError("invalid selection accepted: " + value);
@@ -195,7 +195,7 @@ public final class StagedRolloutScenarios {
   }
 
   static void companionSelectionRejectsListenerConflicts() {
-    var selection = TcpTransportSelection.parse("legacy-with-local-staged:19005:8");
+    var selection = TcpTransportSelection.parse("nio-with-local-staged:19005:8");
     for (int position = 0; position < 4; position++) {
       int[] ports = {19001, 19002, 19003, 19004};
       ports[position] = 19005;
@@ -208,7 +208,7 @@ public final class StagedRolloutScenarios {
     }
     try {
       selection.validateListeners(false, 19002);
-      throw new AssertionError("companion accepted without legacy TCP");
+      throw new AssertionError("companion accepted without primary TCP");
     } catch (IllegalArgumentException expected) {
       // No replacement or staged-only startup path is exposed.
     }
@@ -216,15 +216,15 @@ public final class StagedRolloutScenarios {
 
   static void replacementSelectionOwnsOnlyTheConfiguredPort() {
     var selection = TcpTransportSelection.parse("local-staged-replacement:19005:32");
-    require(selection.replacesLegacyTcp(), "replacement suppresses the legacy TCP listener");
+    require(selection.replacesPrimaryTcp(), "replacement suppresses the primary TCP listener");
     require("local-staged-replacement".equals(selection.modeName()), "replacement diagnostic");
     require(selection.localStaged().orElseThrow().equals(new LocalStagedTcpSettings(19005, 32)),
         "replacement uses the explicit configured TCP port and capacity");
     selection.validateReplacement("127.0.0.1", 19005, false, false, -1);
     selection.validateReplacement("127.0.0.1", 19005, false, false, 19004);
-    require(!TcpTransportSelection.parse("legacy-with-local-staged:19005:32").replacesLegacyTcp(),
-        "companion preserves the legacy TCP listener");
-    require(!TcpTransportSelection.parse("legacy").replacesLegacyTcp(), "legacy remains default");
+    require(!TcpTransportSelection.parse("nio-with-local-staged:19005:32").replacesPrimaryTcp(),
+        "companion preserves the primary TCP listener");
+    require(!TcpTransportSelection.parse("nio-default").replacesPrimaryTcp(), "NIO remains default");
   }
 
   static void replacementRejectsNonLocalOrUnsupportedConfiguration() {
@@ -239,7 +239,7 @@ public final class StagedRolloutScenarios {
     expectInvalid(() -> selection.validateReplacement("127.0.0.1", 19005, false, false, 0));
     expectInvalid(() -> selection.validateReplacement("127.0.0.1", 19005, false, false, 19005));
     expectInvalid(() -> selection.validateListeners(true, 19004));
-    expectInvalid(() -> TcpTransportSelection.parse("legacy").validateReplacement(
+    expectInvalid(() -> TcpTransportSelection.parse("nio-default").validateReplacement(
         "127.0.0.1", 19005, false, false, -1));
   }
 
@@ -345,7 +345,7 @@ public final class StagedRolloutScenarios {
         "0.0.0.0", 19005, -1, 0, 0, 0, 19007, -1));
     expectInvalid(() -> selection.validateReplacementListeners(
         "127.0.0.1", 19005, 19006, 2, 1, 1024, 19007, 19004));
-    expectInvalid(() -> TcpTransportSelection.parse("legacy").validateReplacementListeners(
+    expectInvalid(() -> TcpTransportSelection.parse("nio-default").validateReplacementListeners(
         "127.0.0.1", 19005, -1, 0, 0, 0, 19007, -1));
     // Older boolean validation overloads deliberately retain their former contract.
     expectInvalid(() -> selection.validateReplacementWithUdp(

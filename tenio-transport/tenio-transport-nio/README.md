@@ -57,8 +57,9 @@ Binding completes before activation; oversized packets and queue overflow
 are dropped rather than decoded as truncated frames. Every bound socket
 is closed on shutdown or failed registration. Runtime owns authentication,
 packet policy, associations and command dispatch; UDP is not an independent
-login transport. The explicit legacy comparison route still uses its
-original engine until removed.
+login transport. Select `nio-tcp` and `nio-udp` in named XML. NIO is the
+only packaged TCP/UDP engine. Historical Zero comparison classes exist solely
+in the benchmark test source tree, never the runtime JAR.
 
 ## Verification
 

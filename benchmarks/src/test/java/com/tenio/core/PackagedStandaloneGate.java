@@ -86,6 +86,21 @@ public final class PackagedStandaloneGate {
         }
 
         Path runtimeJar = reactor.resolve("tenio-runtime/target/tenio-runtime-" + version + ".jar").toRealPath();
+        try (var jar = new java.util.jar.JarFile(runtimeJar.toFile())) {
+            for (String engine : java.util.List.of("ZeroSocket", "ZeroSocketImpl",
+                    "engine/ZeroAcceptor", "engine/ZeroReader", "engine/ZeroWriter", "engine/ZeroEngine",
+                    "engine/acceptor/AcceptorHandler", "engine/implement/AbstractZeroEngine",
+                    "engine/implement/ZeroAcceptorImpl", "engine/implement/ZeroReaderImpl",
+                    "engine/implement/ZeroWriterImpl", "engine/listener/ZeroReaderListener",
+                    "engine/manager/ConnectionTicketsQueueManager", "engine/reader/SocketReaderHandler",
+                    "engine/reader/DatagramReaderHandler", "engine/writer/WriterHandler",
+                    "engine/writer/implement/AbstractWriterHandler", "engine/writer/implement/SocketWriterHandler",
+                    "engine/writer/implement/DatagramWriterHandler")) {
+                if (jar.getJarEntry("com/tenio/core/network/zero/" + engine + ".class") != null) {
+                    throw new IllegalStateException("Retired socket engine still packaged: " + engine);
+                }
+            }
+        }
         for (Class<?> internal : java.util.List.of(ReliablePacketStream.class, LocalStagingPilot.class,
                 com.tenio.core.network.entity.connection.internal.ConnectionContext.class)) {
             Path actual = Path.of(internal.getProtectionDomain().getCodeSource().getLocation().toURI()).toRealPath();
@@ -118,7 +133,7 @@ public final class PackagedStandaloneGate {
         var request = LauncherDiscoveryRequestBuilder.request()
                 .selectors(
                         selectMethod(ConfiguredTransportLauncherTest.class,
-                                "omittedSelectionStartsLegacyTcpWebSocketAndUdp"),
+                                "namedDefaultStartsNioTcpWebSocketAndUdp"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "configuredPrimaryUsesNormalPortAndAuthenticatedUdp"),
                         selectMethod(ConfiguredTransportLauncherTest.class,

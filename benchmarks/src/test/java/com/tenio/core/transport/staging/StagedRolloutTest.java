@@ -83,8 +83,8 @@ class StagedRolloutTest {
   }
 
   @Test
-  void legacySelectionIsOptIn() {
-    StagedRolloutScenarios.legacySelectionIsOptIn();
+  void defaultNioOmitsLocalCompanion() {
+    StagedRolloutScenarios.defaultNioOmitsLocalCompanion();
   }
 
   @Test

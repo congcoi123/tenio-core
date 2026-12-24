@@ -26,17 +26,17 @@ package com.tenio.core.network.zero.engine.reader.policy;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidationResult;
-import com.tenio.core.network.zero.engine.reader.DatagramReaderHandler;
+import com.tenio.core.transport.nio.NioDatagramServer;
 import org.apache.commons.lang3.tuple.Pair;
 
 /**
- * The datagram packet policy. When the system retrieves session by its datagram
- * channel, hence we are using only one datagram channel for all sessions, it uses incoming
- * request {@code convey ID} to distinguish them. This policy help extract info from packets sent
- * from clients.
+ * Extracts the datagram convey ID and application payload from an incoming packet.
+ * Multiple authenticated connections may share the same configured UDP listener;
+ * the convey ID identifies the candidate connection, while runtime ingress validates
+ * its current physical association before dispatch.
  *
  * @see EventAccessDatagramChannelRequestValidationResult
- * @see DatagramReaderHandler
+ * @see NioDatagramServer
  * @since 0.6.7
  */
 public interface DatagramPacketPolicy {

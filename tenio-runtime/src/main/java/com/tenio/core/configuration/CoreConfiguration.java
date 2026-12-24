@@ -187,7 +187,7 @@ public abstract class CoreConfiguration extends CommonConfiguration {
     }
     // CommonConfiguration keeps the first pushed value. Reject a changed selection
     // on a reused object instead of silently retaining a previous opt-in.
-    var selected = network.getLength() == 0 ? TcpTransportSelection.LEGACY
+    var selected = network.getLength() == 0 ? TcpTransportSelection.NIO_DEFAULT
         : network.item(0).getTextContent();
     push(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION, selected);
     if (!selected.equals(getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION))) {

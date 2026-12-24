@@ -97,7 +97,7 @@ class ConfiguredTransportLauncherTest {
   Path directory;
 
   @Test
-  void omittedSelectionStartsLegacyTcpWebSocketAndUdp() throws Exception {
+  void namedDefaultStartsNioTcpWebSocketAndUdp() throws Exception {
     var ports = Ports.allocate();
     Path xml = Files.writeString(directory.resolve("named.xml"), """
         <Server>
@@ -107,10 +107,8 @@ class ConfiguredTransportLauncherTest {
           </Properties>
           <Network>
             <Transports>
-              <Transport name="game-tcp" provider="zero-tcp" port="8032">
-                <Property name="reader-workers">2</Property>
-              </Transport>
-              <Transport name="game-udp" provider="zero-udp" port="20004" depends-on="game-tcp"/>
+              <Transport name="game-tcp" provider="nio-tcp" port="8032"/>
+              <Transport name="game-udp" provider="nio-udp" port="20004" depends-on="game-tcp"/>
               <Transport name="browser" provider="netty-websocket" port="8033"/>
             </Transports>
             <Properties><Property name="packet-compression-threshold-bytes">0</Property></Properties>
@@ -121,10 +119,10 @@ class ConfiguredTransportLauncherTest {
         "--transport.game-tcp.port=" + ports.tcp(),
         "--transport.game-udp.port=" + ports.udp(),
         "--transport.browser.port=" + ports.websocket())) {
-      child.awaitLine(READY + "legacy");
+      child.awaitLine(READY + "nio-primary:2048");
       exchangeWebSocket(ports.websocket(), "browser-default");
       verifyUnknownUdpRejected(child, ports.udp());
-      verifyAuthenticatedUdpThroughSelectedTcp(child, ports, "legacy-tcp", "named");
+      verifyAuthenticatedUdpThroughSelectedTcp(child, ports, "nio-tcp", "named");
     }
     assertClosed(ports.tcp());
     assertClosed(ports.websocket());
@@ -145,7 +143,7 @@ class ConfiguredTransportLauncherTest {
               <Transport name="game-tcp" provider="nio-tcp" port="8032">
                 <Property name="max-connections">128</Property>
               </Transport>
-              <Transport name="game-udp" provider="zero-udp" port="20004" depends-on="game-tcp"/>
+              <Transport name="game-udp" provider="nio-udp" port="20004" depends-on="game-tcp"/>
               <Transport name="browser" provider="netty-websocket" port="8033"/>
             </Transports>
             <Properties><Property name="packet-compression-threshold-bytes">0</Property></Properties>
@@ -178,7 +176,7 @@ class ConfiguredTransportLauncherTest {
           <Network>
             <Transports>
               <Transport name="game-tcp" provider="nio-tcp" port="8032"/>
-              <Transport name="game-udp" provider="zero-udp" port="20004" depends-on="game-tcp">
+              <Transport name="game-udp" provider="nio-udp" port="20004" depends-on="game-tcp">
                 <Property name="reader-workers">2</Property>
                 <Property name="cache-size">2</Property>
               </Transport>
@@ -227,25 +225,30 @@ class ConfiguredTransportLauncherTest {
     assertUdpReleased(ports.udp());
   }
 
+  /**
+   * Checks that a capped private NIO listener does not constrain the ordinary NIO port.
+   *
+   * @throws Exception if the disposable real server workload fails
+   */
   @Test
-  void configuredCompanionPreservesLegacyWireRoutesAndEnforcesItsOwnCap() throws Exception {
+  void configuredCompanionPreservesPrimaryWireRoutesAndEnforcesItsOwnCap() throws Exception {
     var ports = Ports.allocate();
-    String selection = "legacy-with-local-staged:" + ports.staged() + ":1";
-    Path xml = writeConfiguration("legacy");
+    String selection = "nio-with-local-staged:" + ports.staged() + ":1";
+    Path xml = writeConfiguration("nio-default");
     try (var child = launch(ports, xml, "--tcp-transport-selection=" + selection)) {
       child.awaitLine(READY + selection);
       try (var staged = connect(ports.staged());
-           var legacy = connect(ports.tcp())) {
+           var primary = connect(ports.tcp())) {
         exchangeTcp(staged, "candidate", "staged-tcp");
-        exchangeTcp(legacy, "baseline", "legacy-tcp");
+        exchangeTcp(primary, "baseline", "nio-tcp");
         exchangeWebSocket(ports.websocket(), "browser-companion");
         verifyUnknownUdpRejected(child, ports.udp());
         try (var excess = connect(ports.staged())) {
           // A refused connection may deliver EOF or reset depending on the OS.
           assertPeerClosed(excess);
         }
-        try (var anotherLegacy = connect(ports.tcp())) {
-          exchangeTcp(anotherLegacy, "baseline-after-cap", "legacy-tcp");
+        try (var anotherPrimary = connect(ports.tcp())) {
+          exchangeTcp(anotherPrimary, "baseline-after-cap", "nio-tcp");
         }
         // Keep the accepted candidate open through actual Core shutdown.
         child.stop();
@@ -260,7 +263,7 @@ class ConfiguredTransportLauncherTest {
   @Test
   void xmlCompanionSelectionStartsTheExactRequestedRoute() throws Exception {
     var ports = Ports.allocate();
-    String selection = "legacy-with-local-staged:" + ports.staged() + ":2";
+    String selection = "nio-with-local-staged:" + ports.staged() + ":2";
     try (var child = launch(ports, writeConfiguration(selection))) {
       child.awaitLine(READY + selection);
       try (var staged = connect(ports.staged())) {
@@ -271,15 +274,20 @@ class ConfiguredTransportLauncherTest {
     assertClosed(ports.staged());
   }
 
+  /**
+   * Overrides private staging at startup without disturbing the current port owner.
+   *
+   * @throws Exception if the disposable real server workload fails
+   */
   @Test
-  void explicitLegacyOverrideSuppressesXmlCompanionEvenIfItsPortIsOccupied() throws Exception {
+  void explicitNioOverrideSuppressesXmlCompanionEvenIfItsPortIsOccupied() throws Exception {
     var ports = Ports.allocate();
-    Path xml = writeConfiguration("legacy-with-local-staged:" + ports.staged() + ":2");
+    Path xml = writeConfiguration("nio-with-local-staged:" + ports.staged() + ":2");
     try (var occupied = reserveTcp(ports.staged());
-         var child = launch(ports, xml, "--tcp-transport-selection=legacy")) {
-      child.awaitLine(READY + "legacy");
-      try (var legacy = connect(ports.tcp())) {
-        exchangeTcp(legacy, "override", "legacy-tcp");
+         var child = launch(ports, xml, "--tcp-transport-selection=nio-default")) {
+      child.awaitLine(READY + "nio-default");
+      try (var primary = connect(ports.tcp())) {
+        exchangeTcp(primary, "override", "nio-tcp");
       }
       child.stop();
       verifyOccupiedListener(occupied);
@@ -287,11 +295,29 @@ class ConfiguredTransportLauncherTest {
     assertClosed(ports.tcp());
   }
 
+  /**
+   * Rejects both obsolete selection strings before any listening socket opens.
+   *
+   * @throws Exception if the disposable child fails to prove clean startup rejection
+   */
+  @Test
+  void retiredSocketSelectionsCannotStartTheFramework() throws Exception {
+    var ports = Ports.allocate();
+    for (String selection : List.of("legacy", "legacy-with-local-staged:" + ports.staged() + ":2")) {
+      try (var child = launch(ports, null, "--tcp-transport-selection=" + selection)) {
+        child.expectFailure("tcp-transport-selection must be nio-default");
+      }
+      assertClosed(ports.tcp());
+      assertClosed(ports.websocket());
+      assertUdpReleased(ports.udp());
+    }
+  }
+
   @Test
   void conflictingConfiguredPortAbortsRealLauncherBeforeReady() throws Exception {
     var ports = Ports.allocate();
     try (var child = launch(ports, null,
-        "--tcp-transport-selection=legacy-with-local-staged:" + ports.tcp() + ":2")) {
+        "--tcp-transport-selection=nio-with-local-staged:" + ports.tcp() + ":2")) {
       child.expectFailure("Local staged TCP port conflicts with a configured listener");
     }
     assertClosed(ports.tcp());
@@ -303,7 +329,7 @@ class ConfiguredTransportLauncherTest {
     var ports = Ports.allocate();
     try (var occupied = reserveTcp(ports.staged());
          var child = launch(ports,
-             writeConfiguration("legacy-with-local-staged:" + ports.staged() + ":2"))) {
+             writeConfiguration("nio-with-local-staged:" + ports.staged() + ":2"))) {
       child.expectFailure("Could not start staged loopback TCP");
       verifyOccupiedListener(occupied);
     }
@@ -318,9 +344,9 @@ class ConfiguredTransportLauncherTest {
     // Close clients before changing JVMs so the server isn't holding a live connection
     // or an active-close TIME_WAIT on its well-known port.
     try (var baseline = launch(ports, null, "--socket.udp.enabled=false")) {
-      baseline.awaitLine(READY + "legacy");
+      baseline.awaitLine(READY + "nio-default");
       try (var client = connect(ports.tcp())) {
-        exchangeTcp(client, "before-replacement", "legacy-tcp");
+        exchangeTcp(client, "before-replacement", "nio-tcp");
         client.shutdownOutput();
         assertPeerClosed(client);
       }
@@ -341,10 +367,10 @@ class ConfiguredTransportLauncherTest {
     }
     assertClosed(ports.staged());
     try (var restored = launch(ports, null, "--socket.udp.enabled=false",
-        "--tcp-transport-selection=legacy")) {
-      restored.awaitLine(READY + "legacy");
+        "--tcp-transport-selection=nio-default")) {
+      restored.awaitLine(READY + "nio-default");
       try (var client = connect(ports.tcp())) {
-        exchangeTcp(client, "after-replacement", "legacy-tcp");
+        exchangeTcp(client, "after-replacement", "nio-tcp");
         client.shutdownOutput();
         assertPeerClosed(client);
       }
@@ -387,8 +413,13 @@ class ConfiguredTransportLauncherTest {
     assertClosed(ports.websocket());
   }
 
+  /**
+   * Confirms a private replacement bind conflict aborts rather than selecting another listener.
+   *
+   * @throws Exception if the disposable real server workload fails
+   */
   @Test
-  void occupiedReplacementPortAbortsRatherThanFallingBackToLegacy() throws Exception {
+  void occupiedReplacementPortAbortsRatherThanFallingBackToPrimary() throws Exception {
     var ports = Ports.allocate();
     try (var occupied = reserveTcp(ports.tcp());
          var child = launch(ports, null, "--socket.udp.enabled=false",
@@ -403,23 +434,23 @@ class ConfiguredTransportLauncherTest {
   @Test
   void companionSupportsAuthenticatedUdpAndDoesNotRedirectItsPhysicalEndpoint() throws Exception {
     var ports = Ports.allocate();
-    String selection = "legacy-with-local-staged:" + ports.staged() + ":2";
+    String selection = "nio-with-local-staged:" + ports.staged() + ":2";
     try (var child = launch(ports, null, "--tcp-transport-selection=" + selection)) {
       child.awaitLine(READY + selection);
       String stagedIdentity = "udp-auth-" + UUID.randomUUID();
-      String legacyIdentity = "udp-auth-" + UUID.randomUUID();
+      String primaryIdentity = "udp-auth-" + UUID.randomUUID();
       try (var staged = connect(ports.staged());
-           var legacy = connect(ports.tcp());
+           var primary = connect(ports.tcp());
            var stagedUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
-           var legacyUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
+           var primaryUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
            var rival = new DatagramSocket(0, InetAddress.getByName(HOST))) {
         exchangeTcp(staged, stagedIdentity, "staged-tcp");
-        exchangeTcp(legacy, legacyIdentity, "legacy-tcp");
+        exchangeTcp(primary, primaryIdentity, "nio-tcp");
         int stagedConvey = authenticateUdp(staged, stagedUdp, ports.udp(), stagedIdentity);
-        int legacyConvey = authenticateUdp(legacy, legacyUdp, ports.udp(), legacyIdentity);
-        assertNotEquals(stagedConvey, legacyConvey);
+        int primaryConvey = authenticateUdp(primary, primaryUdp, ports.udp(), primaryIdentity);
+        assertNotEquals(stagedConvey, primaryConvey);
         exchangeUdp(stagedUdp, ports.udp(), stagedConvey, "udp-data-staged-one");
-        exchangeUdp(legacyUdp, ports.udp(), legacyConvey, "udp-data-legacy-one");
+        exchangeUdp(primaryUdp, ports.udp(), primaryConvey, "udp-data-primary-one");
 
         // A rival holding the integer convey ID cannot move an authenticated staged endpoint.
         rival.setSoTimeout(750);
@@ -437,12 +468,12 @@ class ConfiguredTransportLauncherTest {
             DataUtility.newZeroMap().putString("proof", "tcp-data-after-udp"), true));
         assertEquals("tcp-data-after-udp", readTcpMap(staged).getString("proof"));
         exchangeUdp(stagedUdp, ports.udp(), stagedConvey, "udp-data-staged-two");
-        exchangeUdp(legacyUdp, ports.udp(), legacyConvey, "udp-data-legacy-two");
+        exchangeUdp(primaryUdp, ports.udp(), primaryConvey, "udp-data-primary-two");
 
         staged.shutdownOutput();
         assertPeerClosed(staged);
-        legacy.shutdownOutput();
-        assertPeerClosed(legacy);
+        primary.shutdownOutput();
+        assertPeerClosed(primary);
         child.drain();
         sendUdp(stagedUdp, ports.udp(), stagedConvey, "udp-data-retired");
         child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
@@ -456,8 +487,8 @@ class ConfiguredTransportLauncherTest {
     var ports = Ports.allocate();
     String selection = "local-staged-replacement:" + ports.tcp() + ":2";
     try (var baseline = launch(ports, null)) {
-      baseline.awaitLine(READY + "legacy");
-      verifyAuthenticatedUdpThroughSelectedTcp(baseline, ports, "legacy-tcp", "baseline");
+      baseline.awaitLine(READY + "nio-default");
+      verifyAuthenticatedUdpThroughSelectedTcp(baseline, ports, "nio-tcp", "baseline");
     }
     try (var replacement = launch(ports, null, "--socket-reader=1",
         "--tcp-transport-selection=" + selection)) {
@@ -467,9 +498,9 @@ class ConfiguredTransportLauncherTest {
     }
     assertClosed(ports.tcp());
     assertUdpReleased(ports.udp());
-    try (var restored = launch(ports, null, "--tcp-transport-selection=legacy")) {
-      restored.awaitLine(READY + "legacy");
-      verifyAuthenticatedUdpThroughSelectedTcp(restored, ports, "legacy-tcp", "restored");
+    try (var restored = launch(ports, null, "--tcp-transport-selection=nio-default")) {
+      restored.awaitLine(READY + "nio-default");
+      verifyAuthenticatedUdpThroughSelectedTcp(restored, ports, "nio-tcp", "restored");
     }
     assertClosed(ports.tcp());
     assertClosed(ports.websocket());
@@ -497,8 +528,13 @@ class ConfiguredTransportLauncherTest {
     assertClosed(ports.websocket());
   }
 
+  /**
+   * Exercises the real NIO TCP, UDP and WebSocket routes during connection churn.
+   *
+   * @throws Exception if the disposable real server workload fails
+   */
   @Test
-  void legacyMixedTransportWorkloadPreservesPeerIsolationDuringConnectionChurn() throws Exception {
+  void primaryMixedTransportWorkloadPreservesPeerIsolationDuringConnectionChurn() throws Exception {
     verifyMixedTransportWorkload(false, false, 100);
   }
 
@@ -921,9 +957,9 @@ class ConfiguredTransportLauncherTest {
   private void verifyMixedTransportWorkload(boolean replacement, boolean privateHttp, int rounds)
       throws Exception {
     var ports = Ports.allocate();
-    String selection = replacement ? "local-staged-replacement:" + ports.tcp() + ":3" : "legacy";
+    String selection = replacement ? "local-staged-replacement:" + ports.tcp() + ":3" : "nio-default";
     String reader = replacement ? "--socket-reader=1" : "--socket-reader=2";
-    String route = replacement ? "staged-tcp" : "legacy-tcp";
+    String route = replacement ? "staged-tcp" : "nio-tcp";
 
     var options = new ArrayList<>(List.of(reader, "--tcp-transport-selection=" + selection));
     if (privateHttp) {
@@ -1433,7 +1469,7 @@ class ConfiguredTransportLauncherTest {
           "--socket.udp.port=" + ports.udp(), "--socket.udp.cache-size=1",
           "--socket-reader=2", "--websocket-producer=1", "--websocket-consumer=1"));
     }
-    Path selected = xml == null ? writeConfiguration("legacy") : xml;
+    Path selected = xml == null ? writeConfiguration("nio-default") : xml;
     arguments.add("--config=" + selected.toAbsolutePath());
     arguments.addAll(List.of(extras));
     Path args = runDirectory.resolve("launcher.args");

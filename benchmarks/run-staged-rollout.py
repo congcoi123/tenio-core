@@ -67,7 +67,7 @@ CASE_CATALOG = {
     "awaitExecutorEvenWhenCleanupCompletesOnItsOwnThread": "rollout",
     "failedCleanupFencesReplacementButDrainsExecutor": "fault-injection",
     "synchronousStopFailureDoesNotCancelUnconfirmedLiveApplication": "fault-injection",
-    "legacySelectionIsOptIn": "rollout",
+    "defaultNioOmitsLocalCompanion": "rollout",
     "invalidTransportSelectionsCannotEnableAListener": "fault-injection",
     "companionSelectionRejectsListenerConflicts": "fault-injection",
     "replacementSelectionOwnsOnlyTheConfiguredPort": "rollout",

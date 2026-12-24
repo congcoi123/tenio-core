@@ -28,19 +28,19 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * Immutable startup selection for the TCP transport. Both experimental modes are
+ * Immutable startup selection for the NIO TCP transport. Both private test modes are
  * loopback-only; replacement is restricted to a dedicated local test configuration.
  *
  * @since 2.0.0
  */
 public final class TcpTransportSelection {
-    /** Default, unchanged TCP transport selection. */
-    public static final String LEGACY = "legacy";
+    /** Default NIO TCP transport selection when a TCP endpoint is configured. */
+    public static final String NIO_DEFAULT = "nio-default";
     /** Internal selection lowered from the named nio-tcp endpoint. */
     public static final String NIO_PRIMARY = "nio-primary";
     private static final Pattern PRIMARY = Pattern.compile("nio-primary:([1-9][0-9]{0,4})");
     private static final Pattern STAGED = Pattern.compile(
-            "(legacy-with-local-staged|local-staged-replacement):([1-9][0-9]{0,4}):([1-9][0-9]?)");
+            "(nio-with-local-staged|local-staged-replacement):([1-9][0-9]{0,4}):([1-9][0-9]?)");
     private final LocalStagedTcpSettings localStaged;
     private final boolean replacement;
     private final int primaryCapacity;
@@ -52,14 +52,14 @@ public final class TcpTransportSelection {
     }
 
     /**
-     * Parses a single complete startup setting. An omitted setting selects legacy.
+     * Parses a single complete startup setting. An omitted setting selects NIO by default.
      * A staged selection requires an explicit fixed port and connection limit.
      *
      * @param value configuration value, or null when omitted
      * @return validated immutable selection
      */
     public static TcpTransportSelection parse(String value) {
-        if (value == null || LEGACY.equals(value.strip())) {
+        if (value == null || NIO_DEFAULT.equals(value.strip())) {
             return new TcpTransportSelection(null, false, 0);
         }
         var primary = PRIMARY.matcher(value.strip());
@@ -73,8 +73,8 @@ public final class TcpTransportSelection {
         var match = STAGED.matcher(value.strip());
         if (!match.matches()) {
             throw new IllegalArgumentException(
-                    "tcp-transport-selection must be legacy, legacy-with-local-staged:<port>:<limit>"
-                            + " or local-staged-replacement:<port>:<limit>");
+                    "tcp-transport-selection must be nio-default, nio-primary:<limit>, "
+                            + "nio-with-local-staged:<port>:<limit> or local-staged-replacement:<port>:<limit>");
         }
         int port = Integer.parseInt(match.group(2));
         int limit = Integer.parseInt(match.group(3));
@@ -84,20 +84,20 @@ public final class TcpTransportSelection {
 
     /**
      * Rejects ambiguous listener assignment without binding a socket.
-     * Legacy TCP must remain configured for this companion-only selection.
+     * Primary TCP must remain configured for this companion-only selection.
      *
-     * @param legacyTcpConfigured whether the normal TCP endpoint is configured
+     * @param primaryTcpConfigured whether the normal TCP endpoint is configured
      * @param listenerPorts all configured listener ports
      */
-    public void validateListeners(boolean legacyTcpConfigured, int... listenerPorts) {
+    public void validateListeners(boolean primaryTcpConfigured, int... listenerPorts) {
         if (localStaged == null) {
             return;
         }
         if (replacement) {
             throw new IllegalArgumentException("Use replacement-specific listener validation");
         }
-        if (!legacyTcpConfigured) {
-            throw new IllegalArgumentException("Local staged TCP requires a configured legacy TCP");
+        if (!primaryTcpConfigured) {
+            throw new IllegalArgumentException("Local staged TCP requires a configured primary TCP");
         }
         for (int port : listenerPorts) {
             if (port == localStaged.port()) {
@@ -109,16 +109,16 @@ public final class TcpTransportSelection {
 
     /**
      * Validates the isolated replacement mode. The configured TCP endpoint provides
-     * the precise port but is not instantiated as a legacy listener. This overload
+     * the precise port but is not instantiated as its ordinary listener. This overload
      * validates the TCP-only case; UDP requires the complete configuration below.
      *
      * @param serverAddress configured server address
-     * @param legacyTcpPort configured TCP port or zero if absent
+     * @param primaryTcpPort configured TCP port or zero if absent
      * @param udpConfigured whether UDP is configured
      * @param httpConfigured whether HTTP is configured
      * @param webSocketPort configured WebSocket port or minus one if absent
      */
-    public void validateReplacement(String serverAddress, int legacyTcpPort,
+    public void validateReplacement(String serverAddress, int primaryTcpPort,
             boolean udpConfigured, boolean httpConfigured, int webSocketPort) {
         if (!replacement) {
             throw new IllegalArgumentException("Expected local staged replacement mode");
@@ -127,7 +127,7 @@ public final class TcpTransportSelection {
             throw new IllegalArgumentException(
                     "Local staged replacement requires server-address=127.0.0.1");
         }
-        if (legacyTcpPort != localStaged.port()) {
+        if (primaryTcpPort != localStaged.port()) {
             throw new IllegalArgumentException(
                     "Local staged replacement must match the configured TCP port");
         }
@@ -148,7 +148,7 @@ public final class TcpTransportSelection {
      * The local UDP service is deliberately a single exclusive channel and reader.
      *
      * @param serverAddress configured server address
-     * @param legacyTcpPort configured TCP port or zero if absent
+     * @param primaryTcpPort configured TCP port or zero if absent
      * @param udpPort configured UDP port or minus one if absent
      * @param udpCacheSize configured UDP channel count
      * @param readerWorkers configured socket reader worker count
@@ -156,13 +156,13 @@ public final class TcpTransportSelection {
      * @param httpConfigured whether HTTP is configured
      * @param webSocketPort configured WebSocket port or minus one if absent
      */
-    public void validateReplacementWithUdp(String serverAddress, int legacyTcpPort,
+    public void validateReplacementWithUdp(String serverAddress, int primaryTcpPort,
             int udpPort, int udpCacheSize, int readerWorkers, int readerBufferBytes,
             boolean httpConfigured, int webSocketPort) {
         if (httpConfigured) {
             throw new IllegalArgumentException("Local staged replacement requires HTTP disabled");
         }
-        validateReplacementListeners(serverAddress, legacyTcpPort, udpPort, udpCacheSize,
+        validateReplacementListeners(serverAddress, primaryTcpPort, udpPort, udpCacheSize,
                 readerWorkers, readerBufferBytes, -1, webSocketPort);
     }
 
@@ -171,7 +171,7 @@ public final class TcpTransportSelection {
      * listeners use -1; present listeners must use distinct fixed ports on IPv4 loopback.
      *
      * @param serverAddress configured server address
-     * @param legacyTcpPort configured TCP port or zero if absent
+     * @param primaryTcpPort configured TCP port or zero if absent
      * @param udpPort configured UDP port or minus one if absent
      * @param udpCacheSize configured UDP channel count
      * @param readerWorkers configured socket reader worker count
@@ -179,11 +179,11 @@ public final class TcpTransportSelection {
      * @param httpPort configured standalone HTTP port or minus one if absent
      * @param webSocketPort configured WebSocket port or minus one if absent
      */
-    public void validateReplacementListeners(String serverAddress, int legacyTcpPort,
+    public void validateReplacementListeners(String serverAddress, int primaryTcpPort,
             int udpPort, int udpCacheSize, int readerWorkers, int readerBufferBytes,
             int httpPort, int webSocketPort) {
-        validateReplacement(serverAddress, legacyTcpPort, false, false, webSocketPort);
-        if (httpPort != -1 && (httpPort < 1 || httpPort > 65_535 || httpPort == legacyTcpPort
+        validateReplacement(serverAddress, primaryTcpPort, false, false, webSocketPort);
+        if (httpPort != -1 && (httpPort < 1 || httpPort > 65_535 || httpPort == primaryTcpPort
                 || httpPort == udpPort || httpPort == webSocketPort)) {
             throw new IllegalArgumentException(
                     "Local staged replacement requires a distinct fixed HTTP port");
@@ -191,7 +191,7 @@ public final class TcpTransportSelection {
         if (udpPort == -1) {
             return;
         }
-        if (udpPort < 1 || udpPort > 65_535 || udpPort == legacyTcpPort || udpPort == webSocketPort) {
+        if (udpPort < 1 || udpPort > 65_535 || udpPort == primaryTcpPort || udpPort == webSocketPort) {
             throw new IllegalArgumentException(
                     "Local staged replacement requires a distinct fixed UDP port");
         }
@@ -206,9 +206,9 @@ public final class TcpTransportSelection {
     }
 
     /**
-     * Indicates whether the configured TCP endpoint uses NIO.
+     * Indicates whether an explicit primary connection limit was supplied.
      *
-     * @return true for the named primary NIO provider
+     * @return true for an explicitly configured primary limit
      */
     public boolean usesConfiguredNio() {
         return primaryCapacity > 0;
@@ -217,18 +217,18 @@ public final class TcpTransportSelection {
     /**
      * Reports the physical connection limit of the configured NIO listener.
      *
-     * @return configured physical route limit, or zero when NIO primary is not selected
+     * @return configured physical route limit, or zero when using the default or private replacement
      */
     public int primaryCapacity() {
         return primaryCapacity;
     }
 
     /**
-     * Whether the configured legacy TCP listener must be suppressed for a local test.
+     * Whether the configured primary TCP listener must be suppressed for a local test.
      *
      * @return true only for isolated replacement
      */
-    public boolean replacesLegacyTcp() {
+    public boolean replacesPrimaryTcp() {
         return replacement;
     }
 
@@ -244,13 +244,13 @@ public final class TcpTransportSelection {
         if (replacement) {
             return "local-staged-replacement";
         }
-        return localStaged == null ? LEGACY : "legacy-with-local-staged";
+        return localStaged == null ? NIO_DEFAULT : "nio-with-local-staged";
     }
 
     /**
      * Returns local staging settings only when explicitly selected.
      *
-     * @return empty for legacy-only startup
+     * @return empty when no local listener is selected
      */
     public Optional<LocalStagedTcpSettings> localStaged() {
         return Optional.ofNullable(localStaged);

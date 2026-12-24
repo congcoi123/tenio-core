@@ -52,7 +52,7 @@ public final class ConfiguredTransportEcho
     }
     String route = session.isStagedTcp()
         ? (ConnectionContext.require(session).isLocalStagingTcp() ? "staged-tcp" : "nio-tcp")
-        : session.isWebSocket() ? "websocket" : "legacy-tcp";
+        : session.isWebSocket() ? "websocket" : "unexpected";
     DataCollection reply;
     if (message instanceof ZeroMap zero) {
       String proof = zero.getString("proof");

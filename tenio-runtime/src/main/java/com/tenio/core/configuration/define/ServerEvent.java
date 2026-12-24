@@ -56,7 +56,6 @@ import com.tenio.core.handler.event.EventSwitchSpectatorToParticipantResult;
 import com.tenio.core.handler.event.EventSystemMonitoring;
 import com.tenio.core.handler.event.EventWebSocketConnectionRefused;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
-import com.tenio.core.network.zero.engine.implement.ZeroReaderImpl;
 
 /**
  * All supported events could be emitted on the server.
@@ -102,10 +101,7 @@ public enum ServerEvent {
    * When a message sent to the sever from client side via datagram channel at the first time,
    * this event is triggered. The system will check if the client's datagram channel was already
    * registered or not to decide which event should be emitted.
-   * The implementation can be found in {@link ZeroReaderImpl#getDatagramIoHandler()}, and it has
-   * {@code channelRead} or {@code sessionRead} for separated purposes.
-   *
-   * @see ZeroReaderImpl
+   * Datagram ingress validates the current physical association before dispatching requests.
    */
   @Asynchronous
   DATAGRAM_CHANNEL_REQUEST_ACCESS,

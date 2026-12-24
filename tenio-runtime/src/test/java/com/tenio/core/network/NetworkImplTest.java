@@ -52,7 +52,6 @@ import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.jetty.JettyHttp;
 import com.tenio.core.network.netty.NettyWebSocket;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import com.tenio.core.network.zero.ZeroSocket;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.transport.legacy.ServiceLegacyTransportAdapter;
 import jakarta.servlet.http.HttpServlet;
@@ -80,7 +79,6 @@ class NetworkImplTest {
   private EventManager eventManager;
   private JettyHttp jettyService;
   private NettyWebSocket nettyService;
-  private ZeroSocket zeroService;
 
   @BeforeEach
   void setUp() throws Exception {
@@ -88,7 +86,6 @@ class NetworkImplTest {
     service = (NetworkImpl) NetworkImpl.newInstance(eventManager);
     jettyService = mock(JettyHttp.class);
     nettyService = mock(NettyWebSocket.class);
-    zeroService = mock(ZeroSocket.class);
     // Inject mocks into private final fields
     Field f1 = NetworkImpl.class.getDeclaredField("httpService");
     f1.setAccessible(true);
@@ -96,16 +93,10 @@ class NetworkImplTest {
     Field f2 = NetworkImpl.class.getDeclaredField("webSocketService");
     f2.setAccessible(true);
     f2.set(service, nettyService);
-    Field f4 = NetworkImpl.class.getDeclaredField("socketService");
-    f4.setAccessible(true);
-    f4.set(service, zeroService);
-    // The production lifecycle adapters cache their delegates at construction.
+    // Inject the WebSocket lifecycle adapter.
     Field wsTransport = NetworkImpl.class.getDeclaredField("webSocketTransport");
     wsTransport.setAccessible(true);
     wsTransport.set(service, new ServiceLegacyTransportAdapter("legacy-websocket", nettyService));
-    Field tcpTransport = NetworkImpl.class.getDeclaredField("socketTransport");
-    tcpTransport.setAccessible(true);
-    tcpTransport.set(service, new ServiceLegacyTransportAdapter("legacy-nio", zeroService));
   }
 
   @Test
@@ -120,7 +111,6 @@ class NetworkImplTest {
   void testInitialize() {
     assertDoesNotThrow(() -> service.initialize());
     verify(nettyService).setConnectionManager(service.getConnectionManager());
-    verify(zeroService).setConnectionManager(service.getConnectionManager());
   }
 
   @Test
@@ -137,7 +127,6 @@ class NetworkImplTest {
     assertDoesNotThrow(() -> service.activate());
     verify(jettyService).activate();
     verify(nettyService).activate();
-    verify(zeroService, Mockito.never()).activate();
   }
 
   @Test
@@ -223,7 +212,6 @@ class NetworkImplTest {
     assertDoesNotThrow(() -> service.setConnectionFilterClass(filter, 10));
     verify(filter).configureMaxConnectionsPerIp(10);
     verify(nettyService).setConnectionFilter(filter);
-    verify(zeroService).setConnectionFilter(filter);
   }
 
   @Test
@@ -262,60 +250,35 @@ class NetworkImplTest {
   }
 
   @Test
-  @DisplayName("Test setSocketAcceptorServerAddress() delegates to zeroService")
+  @DisplayName("Test setSocketAcceptorServerAddress() configures the active provider")
   void testSetSocketAcceptorServerAddress() {
     assertDoesNotThrow(() -> service.setSocketAcceptorServerAddress("127.0.0.1"));
-    verify(zeroService).setAcceptorServerAddress("127.0.0.1");
+    verify(nettyService).setServerAddress("127.0.0.1");
   }
 
   @Test
-  @DisplayName("Test setSocketAcceptorWorkers() delegates to zeroService")
-  void testSetSocketAcceptorWorkers() {
-    assertDoesNotThrow(() -> service.setSocketAcceptorWorkers(2));
-    verify(zeroService).setAcceptorWorkerSize(2);
-  }
-
-  @Test
-  @DisplayName("Test setSocketReaderWorkers() delegates to zeroService")
-  void testSetSocketReaderWorkers() {
+  @DisplayName("Test setSocketReaderWorkers() configures the active provider")
+  void testSetSocketReaderWorkers() throws Exception {
     assertDoesNotThrow(() -> service.setSocketReaderWorkers(4));
-    verify(zeroService).setReaderWorkerSize(4);
+    var field = NetworkImpl.class.getDeclaredField("datagramReaders");
+    field.setAccessible(true);
+    assertEquals(4, field.getInt(service));
   }
 
   @Test
-  @DisplayName("Test setSocketWriterWorkers() delegates to zeroService")
-  void testSetSocketWriterWorkers() {
-    assertDoesNotThrow(() -> service.setSocketWriterWorkers(4));
-    verify(zeroService).setWriterWorkerSize(4);
-  }
-
-  @Test
-  @DisplayName("Test setSocketAcceptorBufferSize() delegates to zeroService")
-  void testSetSocketAcceptorBufferSize() {
-    assertDoesNotThrow(() -> service.setSocketAcceptorBufferSize(512));
-    verify(zeroService).setAcceptorBufferSize(512);
-  }
-
-  @Test
-  @DisplayName("Test setSocketReaderBufferSize() delegates to zeroService")
-  void testSetSocketReaderBufferSize() {
+  @DisplayName("Test setSocketReaderBufferSize() configures the active provider")
+  void testSetSocketReaderBufferSize() throws Exception {
     assertDoesNotThrow(() -> service.setSocketReaderBufferSize(1024));
-    verify(zeroService).setReaderBufferSize(1024);
+    var field = NetworkImpl.class.getDeclaredField("datagramBufferSize");
+    field.setAccessible(true);
+    assertEquals(1024, field.getInt(service));
   }
 
   @Test
-  @DisplayName("Test setSocketWriterBufferSize() delegates to zeroService")
-  void testSetSocketWriterBufferSize() {
-    assertDoesNotThrow(() -> service.setSocketWriterBufferSize(1024));
-    verify(zeroService).setWriterBufferSize(1024);
-  }
-
-  @Test
-  @DisplayName("Test setSocketConfigurations() with TCP config marks socket service initialized")
+  @DisplayName("Old socket configuration entry cannot open TCP")
   void testSetSocketConfigurationsWithTcp() {
     SocketConfiguration tcpConfig = mock(SocketConfiguration.class);
-    assertDoesNotThrow(() -> service.setSocketConfigurations(tcpConfig, null, null));
-    verify(zeroService).setSocketConfigurations(tcpConfig, null);
+    assertThrows(IllegalArgumentException.class, () -> service.setSocketConfigurations(tcpConfig, null, null));
   }
 
   @Test
@@ -337,10 +300,7 @@ class NetworkImplTest {
     try {
       service.start();
       service.activate();
-      verify(zeroService, Mockito.never()).setSocketConfigurations(Mockito.any(), Mockito.any());
-      verify(zeroService, Mockito.never()).initialize();
-      verify(zeroService, Mockito.never()).start();
-      verify(zeroService, Mockito.never()).activate();
+
       assertThrows(java.io.IOException.class, () -> {
         try (var occupied = com.tenio.core.transport.nio.LocalDatagramDelivery.bindExclusive(port)) {
           assertTrue(occupied.isOpen());
@@ -349,7 +309,7 @@ class NetworkImplTest {
     } finally {
       service.shutdown();
     }
-    verify(zeroService, Mockito.never()).shutdown();
+
     try (var rebound = com.tenio.core.transport.nio.LocalDatagramDelivery.bindExclusive(port)) {
       assertTrue(rebound.isOpen());
     }
@@ -411,7 +371,7 @@ class NetworkImplTest {
   void testSetPacketEncoder() {
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
     assertDoesNotThrow(() -> service.setPacketEncoder(encoder));
-    verify(zeroService).setPacketEncoder(encoder);
+
     verify(nettyService).setPacketEncoder(encoder);
   }
 
@@ -420,20 +380,22 @@ class NetworkImplTest {
   void testSetPacketDecoder() {
     BinaryPacketDecoder decoder = mock(BinaryPacketDecoder.class);
     assertDoesNotThrow(() -> service.setPacketDecoder(decoder));
-    verify(zeroService).setPacketDecoder(decoder);
+
     verify(nettyService).setPacketDecoder(decoder);
   }
 
   @Test
-  @DisplayName("Test setDatagramPacketPolicy() delegates to zeroService")
-  void testSetDatagramPacketPolicy() {
+  @DisplayName("Test setDatagramPacketPolicy() configures the active provider")
+  void testSetDatagramPacketPolicy() throws Exception {
     DatagramPacketPolicy policy = mock(DatagramPacketPolicy.class);
     assertDoesNotThrow(() -> service.setDatagramPacketPolicy(policy));
-    verify(zeroService).setDatagramPacketPolicy(policy);
+    var field = NetworkImpl.class.getDeclaredField("datagramPolicy");
+    field.setAccessible(true);
+    assertEquals(policy, field.get(service));
   }
 
   @Test
-  @DisplayName("Test write() with TCP session adds to socket sessions")
+  @DisplayName("Test write() with unowned TCP cannot fall back")
   void testWriteWithTcpSession() {
     Connection session = mock(ConnectionContext.class);
     org.mockito.Mockito.when(session.isTcp()).thenReturn(true);
@@ -448,7 +410,7 @@ class NetworkImplTest {
     response.setRecipientConnection(session);
 
     assertDoesNotThrow(() -> service.write(response, false));
-    verify(zeroService).write(org.mockito.Mockito.any());
+    verify(nettyService, Mockito.never()).write(Mockito.any());
   }
 
   @Test
@@ -497,7 +459,7 @@ class NetworkImplTest {
   }
 
   @Test
-  @DisplayName("write() with datagram session routes to socketService")
+  @DisplayName("write() with unowned UDP cannot fall back")
   void testWriteWithDatagramSession() {
     com.tenio.common.data.DataCollection content = mock(com.tenio.common.data.DataCollection.class);
     Mockito.when(content.getType()).thenReturn(com.tenio.common.data.DataType.ZERO);
@@ -512,12 +474,49 @@ class NetworkImplTest {
     response.setRecipientConnection(session);
 
     assertDoesNotThrow(() -> service.write(response, false));
-    verify(zeroService).write(Mockito.any());
+    verify(nettyService, Mockito.never()).write(Mockito.any());
   }
 
   @Test
-  @DisplayName("Legacy TCP, UDP and WebSocket routing survives local pilot replacement")
-  void legacyRoutesRemainIndependentOfReplacementPilot() throws Exception {
+  @DisplayName("Normal NIO runtime has no comparison socket fields")
+  void primaryNioDoesNotConstructTheLegacySocketEngine() {
+    var normal = (NetworkImpl) NetworkImpl.newInstance(EventManager.newInstance());
+    assertThrows(NoSuchFieldException.class, () -> NetworkImpl.class.getDeclaredField("socketService"));
+    assertThrows(NoSuchFieldException.class, () -> NetworkImpl.class.getDeclaredField("socketTransport"));
+    normal.setConnectionFilterClass(mock(ConnectionFilter.class), 10);
+    normal.configurePrimaryNio(true);
+    normal.setSocketAcceptorServerAddress("127.0.0.1");
+    normal.setPacketEncoder(mock(BinaryPacketEncoder.class));
+    normal.setPacketDecoder(mock(BinaryPacketDecoder.class));
+    normal.setSocketConfigurations(null, null, null);
+    normal.initialize();
+    assertNotNull(normal.getConnectionManager());
+  }
+
+  @Test
+  @DisplayName("Primary NIO refuses legacy configuration and stale legacy packet routes")
+  void primaryNioCannotActivateOrWriteThroughTheLegacyEngine() {
+    service.configurePrimaryNio(true);
+    assertThrows(IllegalArgumentException.class,
+        () -> service.setSocketConfigurations(mock(SocketConfiguration.class), null, null));
+
+    Connection tcp = mock(ConnectionContext.class);
+    when(tcp.isTcp()).thenReturn(true);
+    Connection udp = mock(ConnectionContext.class);
+    when(udp.isTcp()).thenReturn(true);
+    when(udp.containsUdp()).thenReturn(true);
+    DataCollection content = mock(DataCollection.class);
+    when(content.getType()).thenReturn(DataType.ZERO);
+    when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
+    service.write(ResponseImpl.newInstance().setContent(content).prioritizedUdp()
+        .setRecipientConnections(List.of(tcp, udp)), false);
+    verify(nettyService, Mockito.never()).write(Mockito.any());
+
+  }
+
+  @Test
+  @DisplayName("Unowned TCP and UDP cannot redirect to WebSocket during pilot replacement")
+  void unownedRoutesRemainIsolatedDuringPilotReplacement() throws Exception {
     service.setPacketEncoder(mock(BinaryPacketEncoder.class));
     service.setPacketDecoder(mock(BinaryPacketDecoder.class));
     eventManager.on(ServerEvent.SESSION_REQUEST_CONNECTION, args -> null);
@@ -546,44 +545,35 @@ class NetworkImplTest {
     byte[] bytes = {1, 2, 3};
     when(content.toBinaries()).thenReturn(bytes);
     try {
-      verifyLegacyRecipients(content, bytes, tcp, udp, web, List.of(tcp, udp, web));
+      verifyWebSocketOnly(content, bytes, web, List.of(tcp, udp, web));
       var first = service.openLocalStagedTcp(0);
       var mixed = List.of(tcp, udp, web, stale, staleUdp);
-      verifyLegacyRecipients(content, bytes, tcp, udp, web, mixed);
+      verifyWebSocketOnly(content, bytes, web, mixed);
       first.stop().toCompletableFuture().get(6, TimeUnit.SECONDS);
-      verifyLegacyRecipients(content, bytes, tcp, udp, web, mixed);
+      verifyWebSocketOnly(content, bytes, web, mixed);
       var next = service.openLocalStagedTcp(0);
       first.stop().toCompletableFuture().get(6, TimeUnit.SECONDS);
-      verifyLegacyRecipients(content, bytes, tcp, udp, web, mixed);
+      verifyWebSocketOnly(content, bytes, web, mixed);
       assertEquals(0L, next.queueSnapshot().admitted());
       next.stop().toCompletableFuture().get(6, TimeUnit.SECONDS);
-      verifyLegacyRecipients(content, bytes, tcp, udp, web, mixed);
+      verifyWebSocketOnly(content, bytes, web, mixed);
     } finally {
       service.shutdown();
     }
   }
 
-  private void verifyLegacyRecipients(DataCollection content, byte[] bytes,
-                                      Connection tcp, Connection udp, Connection web,
-                                      List<Connection> recipients) {
-    Mockito.clearInvocations(zeroService, nettyService);
+  private void verifyWebSocketOnly(DataCollection content, byte[] bytes, Connection web,
+                                   List<Connection> recipients) {
+    Mockito.clearInvocations(nettyService);
     service.write(ResponseImpl.newInstance().setContent(content).prioritizedUdp()
         .setRecipientConnections(recipients), false);
-    var socket = ArgumentCaptor.forClass(Packet.class);
     var websocket = ArgumentCaptor.forClass(Packet.class);
-    verify(zeroService, Mockito.times(2)).write(socket.capture());
     verify(nettyService).write(websocket.capture());
-    var packets = socket.getAllValues();
-    assertEquals(TransportType.TCP, packets.getFirst().getTransportType());
-    assertEquals(List.of(tcp), packets.getFirst().getRecipients());
-    assertEquals(TransportType.UDP, packets.getLast().getTransportType());
-    assertEquals(List.of(udp), packets.getLast().getRecipients());
-    assertEquals(TransportType.WEB_SOCKET, websocket.getValue().getTransportType());
-    assertEquals(List.of(web), websocket.getValue().getRecipients());
-    for (var packet : List.of(packets.getFirst(), packets.getLast(), websocket.getValue())) {
-      assertArrayEquals(bytes, packet.getData());
-      assertFalse(packet.isMarkedAsLast());
-    }
+    var packet = websocket.getValue();
+    assertEquals(TransportType.WEB_SOCKET, packet.getTransportType());
+    assertEquals(List.of(web), packet.getRecipients());
+    assertArrayEquals(bytes, packet.getData());
+    assertFalse(packet.isMarkedAsLast());
   }
 
   @Test
@@ -607,15 +597,12 @@ class NetworkImplTest {
   @Test
   @DisplayName("initialize() calls httpService.initialize() when httpServiceInitialized=true")
   void testInitializeCallsServicesWhenInitialized() {
-    SocketConfiguration tcpConfig = mock(SocketConfiguration.class);
     SocketConfiguration wsConfig = mock(SocketConfiguration.class);
     service.setHttpConfiguration(1, 8080, java.util.Map.of("ping", mock(HttpServlet.class)));
-    service.setSocketConfigurations(tcpConfig, null, null);
     service.setSocketConfigurations(null, null, wsConfig);
     assertDoesNotThrow(() -> service.initialize());
     verify(jettyService).initialize();
     verify(nettyService).initialize();
-    verify(zeroService).initialize();
   }
 
   @Test

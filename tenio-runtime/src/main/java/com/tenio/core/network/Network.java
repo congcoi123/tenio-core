@@ -193,41 +193,14 @@ public interface Network extends Service {
   void setSocketAcceptorServerAddress(String serverAddress);
 
   /**
-   * Sets the number of acceptor workers for the socket (TCP) which are using to accept new coming
-   * clients.
-   *
-   * @param workerSize the number of acceptor workers for the socket ({@code integer} value)
-   */
-  void setSocketAcceptorWorkers(int workerSize);
-
-  /**
-   * Sets the number of reader workers for the socket (TCP) which are using to read coming packets
-   * from clients side.
+   * Sets the number of independent UDP reader and dispatch lanes.
    *
    * @param workerSize the number of reader workers for the socket ({@code integer} value)
    */
   void setSocketReaderWorkers(int workerSize);
 
   /**
-   * Sets the number of writer workers for the socket (TCP) which are using to send packets to
-   * clients side.
-   *
-   * @param workerSize the number of writer workers for the socket ({@code integer} value)
-   */
-  void setSocketWriterWorkers(int workerSize);
-
-  /**
-   * Sets size of {@link ByteBuffer} using for an acceptor worker to read/write binaries data
-   * from/down.
-   *
-   * @param bufferSize the size of {@link ByteBuffer} ({@code integer} value) for
-   *                   reading/writing binaries data
-   */
-  void setSocketAcceptorBufferSize(int bufferSize);
-
-  /**
-   * Sets size of {@link ByteBuffer} using for a reader worker to read/write binaries data
-   * from/down.
+   * Sets the maximum accepted UDP payload in bytes.
    *
    * @param bufferSize the size of {@link ByteBuffer} ({@code integer} value) for
    *                   reading/writing binaries data
@@ -235,18 +208,9 @@ public interface Network extends Service {
   void setSocketReaderBufferSize(int bufferSize);
 
   /**
-   * Sets size of {@link ByteBuffer} using for a writer worker to read/write binaries data
-   * from/down.
-   *
-   * @param bufferSize the size of {@link ByteBuffer} ({@code integer} value) for
-   *                   reading/writing binaries data
-   */
-  void setSocketWriterBufferSize(int bufferSize);
-
-  /**
    * Declares socket configurations for the network.
    *
-   * @param tcpSocketConfiguration  a {@link SocketConfiguration} instance for TCP
+   * @param tcpSocketConfiguration  must be null; TCP is opened via the NIO provider
    * @param udpChannelConfiguration a {@link SocketConfiguration} instance for UDP
    * @param webSocketConfiguration  a {@link SocketConfiguration} instance for WebSocket
    */

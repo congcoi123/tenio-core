@@ -46,8 +46,6 @@ import com.tenio.core.network.netty.NettyWebSocketImpl;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
-import com.tenio.core.network.zero.ZeroSocket;
-import com.tenio.core.network.zero.ZeroSocketImpl;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.network.zero.handler.implement.DatagramIoHandlerImpl;
 import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
@@ -57,7 +55,6 @@ import com.tenio.core.transport.legacy.ServiceLegacyTransportAdapter;
 import com.tenio.core.transport.nio.NioDatagramServer;
 import jakarta.servlet.http.HttpServlet;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -79,16 +76,13 @@ public final class NetworkImpl extends AbstractManager implements Network {
   private final ConnectionManager sessionManager;
   private final JettyHttp httpService;
   private final NettyWebSocket webSocketService;
-  private final ZeroSocket socketService;
   private final LegacyTransportAdapter webSocketTransport;
-  private final LegacyTransportAdapter socketTransport;
   private final NetworkReaderStatistic networkReaderStatistic;
   private final NetworkWriterStatistic networkWriterStatistic;
   private boolean initialized;
 
   private boolean httpServiceInitialized;
   private boolean webSocketServiceInitialized;
-  private boolean socketServiceInitialized;
   private boolean primaryNio;
   private String datagramAddress;
   private int datagramReaders = 1;
@@ -110,7 +104,6 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
     httpServiceInitialized = false;
     webSocketServiceInitialized = false;
-    socketServiceInitialized = false;
 
     sessionManager = ConnectionManagerImpl.newInstance(eventManager);
     networkReaderStatistic = NetworkReaderStatistic.newInstance();
@@ -118,9 +111,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
     httpService = JettyHttp.newInstance(eventManager);
     webSocketService = NettyWebSocketImpl.newInstance(eventManager);
-    socketService = ZeroSocketImpl.newInstance(eventManager);
     webSocketTransport = new ServiceLegacyTransportAdapter("legacy-websocket", webSocketService);
-    socketTransport = new ServiceLegacyTransportAdapter("legacy-nio", socketService);
   }
 
   /**
@@ -144,18 +135,11 @@ public final class NetworkImpl extends AbstractManager implements Network {
     webSocketService.setNetworkReaderStatistic(networkReaderStatistic);
     webSocketService.setNetworkWriterStatistic(networkWriterStatistic);
 
-    socketService.setConnectionManager(sessionManager);
-    socketService.setNetworkReaderStatistic(networkReaderStatistic);
-    socketService.setNetworkWriterStatistic(networkWriterStatistic);
-
     if (httpServiceInitialized) {
       httpService.initialize();
     }
     if (webSocketServiceInitialized) {
       webSocketTransport.initialize();
-    }
-    if (socketServiceInitialized) {
-      socketTransport.initialize();
     }
   }
 
@@ -165,9 +149,6 @@ public final class NetworkImpl extends AbstractManager implements Network {
     try {
       httpService.start();
       webSocketTransport.start();
-      if (socketServiceInitialized) {
-        socketTransport.start();
-      }
     } catch (RuntimeException | Error failure) {
       stopIndependentUdp();
       throw failure;
@@ -186,9 +167,6 @@ public final class NetworkImpl extends AbstractManager implements Network {
   public synchronized void activate() {
     httpService.activate();
     webSocketTransport.activate();
-    if (socketServiceInitialized) {
-      socketTransport.activate();
-    }
     if (datagramServer != null) {
       datagramServer.activate();
     }
@@ -223,6 +201,9 @@ public final class NetworkImpl extends AbstractManager implements Network {
   public void configurePrimaryNio(boolean configured) {
     if (initialized) {
       throw new IllegalStateException("Select primary NIO before initialization");
+    }
+    if (!configured && primaryNio) {
+      throw new IllegalStateException("Primary NIO selection cannot be switched back");
     }
     primaryNio = configured;
   }
@@ -303,9 +284,6 @@ public final class NetworkImpl extends AbstractManager implements Network {
     httpService.shutdown();
     webSocketTransport.stop();
     stopIndependentUdp();
-    if (socketServiceInitialized) {
-      socketTransport.stop();
-    }
   }
 
   private void startIndependentUdp() {
@@ -370,9 +348,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
   public int getMaximumStartingTimeInMilliseconds() {
     int httpServiceStartingTime = httpService.getMaximumStartingTimeInMilliseconds();
     int webSocketServiceStartingTime = webSocketTransport.maximumStartingTimeInMilliseconds();
-    int socketServiceStartingTime = socketTransport.maximumStartingTimeInMilliseconds();
-
-    return Math.max(Math.max(httpServiceStartingTime, webSocketServiceStartingTime), socketServiceStartingTime);
+    return Math.max(httpServiceStartingTime, webSocketServiceStartingTime);
   }
 
   @Override
@@ -399,7 +375,6 @@ public final class NetworkImpl extends AbstractManager implements Network {
     connectionFilter.configureMaxConnectionsPerIp(maxConnectionsPerIp);
 
     webSocketService.setConnectionFilter(connectionFilter);
-    socketService.setConnectionFilter(connectionFilter);
     sessionManager.configureConnectionFilter(connectionFilter);
   }
 
@@ -431,40 +406,17 @@ public final class NetworkImpl extends AbstractManager implements Network {
   @Override
   public void setSocketAcceptorServerAddress(String serverAddress) {
     datagramAddress = serverAddress;
-    socketService.setAcceptorServerAddress(serverAddress);
     webSocketService.setServerAddress(serverAddress);
-  }
-
-  @Override
-  public void setSocketAcceptorWorkers(int workerSize) {
-    socketService.setAcceptorWorkerSize(workerSize);
   }
 
   @Override
   public void setSocketReaderWorkers(int workerSize) {
     datagramReaders = workerSize;
-    socketService.setReaderWorkerSize(workerSize);
-  }
-
-  @Override
-  public void setSocketWriterWorkers(int workerSize) {
-    socketService.setWriterWorkerSize(workerSize);
-  }
-
-  @Override
-  public void setSocketAcceptorBufferSize(int bufferSize) {
-    socketService.setAcceptorBufferSize(bufferSize);
   }
 
   @Override
   public void setSocketReaderBufferSize(int bufferSize) {
     datagramBufferSize = bufferSize;
-    socketService.setReaderBufferSize(bufferSize);
-  }
-
-  @Override
-  public void setSocketWriterBufferSize(int bufferSize) {
-    socketService.setWriterBufferSize(bufferSize);
   }
 
   @Override
@@ -472,9 +424,9 @@ public final class NetworkImpl extends AbstractManager implements Network {
                                       SocketConfiguration udpChannelConfiguration,
                                       SocketConfiguration webSocketConfiguration) {
     if (tcpSocketConfiguration != null) {
-      socketServiceInitialized = true;
-      socketService.setSocketConfigurations(tcpSocketConfiguration, udpChannelConfiguration);
-    } else if (udpChannelConfiguration != null) {
+      throw new IllegalArgumentException("TCP listeners must be opened through the NIO provider");
+    }
+    if (udpChannelConfiguration != null) {
       independentUdp = udpChannelConfiguration;
     }
 
@@ -517,21 +469,18 @@ public final class NetworkImpl extends AbstractManager implements Network {
   @Override
   public void setPacketEncoder(BinaryPacketEncoder packetEncoder) {
     stagedEncoder = packetEncoder;
-    socketService.setPacketEncoder(packetEncoder);
     webSocketService.setPacketEncoder(packetEncoder);
   }
 
   @Override
   public void setPacketDecoder(BinaryPacketDecoder packetDecoder) {
     stagedDecoder = packetDecoder;
-    socketService.setPacketDecoder(packetDecoder);
     webSocketService.setPacketDecoder(packetDecoder);
   }
 
   @Override
   public void setDatagramPacketPolicy(DatagramPacketPolicy datagramPacketPolicy) {
     datagramPolicy = datagramPacketPolicy;
-    socketService.setDatagramPacketPolicy(datagramPacketPolicy);
   }
 
   @Override
@@ -576,31 +525,15 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
     var socketSessions = response.getRecipientSocketConnections();
     if (socketSessions != null) {
-      var remaining = new ArrayList<Connection>();
       for (Connection session : socketSessions) {
-        if (session.isStagedTcp()) {
-          sendProviderPacket(response, markedAsLast, session, TransportType.TCP);
-        } else {
-          remaining.add(session);
-        }
-      }
-      if (!remaining.isEmpty()) {
-        writeLegacyTcp(response, markedAsLast, remaining);
+        sendProviderPacket(response, markedAsLast, session, TransportType.TCP);
       }
     }
 
     var datagramSessions = response.getRecipientDatagramConnections();
     if (datagramSessions != null) {
-      var remaining = new ArrayList<Connection>();
       for (Connection session : datagramSessions) {
-        if (session.isStagedTcp()) {
-          sendProviderPacket(response, false, session, TransportType.UDP);
-        } else {
-          remaining.add(session);
-        }
-      }
-      if (!remaining.isEmpty()) {
-        writeLegacyUdp(response, remaining);
+        sendProviderPacket(response, false, session, TransportType.UDP);
       }
     }
 
@@ -616,12 +549,15 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   private void sendProviderPacket(OutboundDispatch response, boolean markedAsLast,
       Connection session, TransportType type) {
+    if (!session.isStagedTcp()) {
+      return;
+    }
     var primary = configuredTcp;
     var pilot = stagedTcp;
     var target = primary != null && primary.owns(session) ? primary
         : pilot != null && pilot.owns(session) ? pilot : null;
     if (target == null) {
-      // A stale physical route must never fall back to the original socket writer.
+      // A stale physical route must never be redirected to a different connection.
       return;
     }
     var packet = createPacket(response, List.of(session), type);
@@ -629,20 +565,6 @@ public final class NetworkImpl extends AbstractManager implements Network {
     packet.setMarkedAsLast(markedAsLast);
     target.send(session, packet);
     eventManager.emit(ServerEvent.SESSION_WRITE_MESSAGE, session, packet);
-  }
-
-  private void writeLegacyTcp(OutboundDispatch response, boolean markedAsLast,
-      Collection<Connection> sessions) {
-    var packet = createPacket(response, sessions, TransportType.TCP);
-    packet.setMarkedAsLast(markedAsLast);
-    socketService.write(packet);
-    sessions.forEach(session -> eventManager.emit(ServerEvent.SESSION_WRITE_MESSAGE, session, packet));
-  }
-
-  private void writeLegacyUdp(OutboundDispatch response, Collection<Connection> sessions) {
-    var packet = createPacket(response, sessions, TransportType.UDP);
-    socketService.write(packet);
-    sessions.forEach(session -> eventManager.emit(ServerEvent.SESSION_WRITE_MESSAGE, session, packet));
   }
 
   private Packet createPacket(OutboundDispatch response, Collection<Connection> recipients,
