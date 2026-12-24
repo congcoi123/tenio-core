@@ -18,13 +18,12 @@
 
 	<Network>
 		<Transports>
-			<!-- With UDP enabled, Zero splits the shared reader pool between TCP and UDP. -->
-			<Transport name="tcp" provider="zero-tcp" port="8032">
-				<Property name="reader-workers">1</Property>
-				<Property name="writer-workers">2</Property>
-				<Property name="acceptor-buffer-size">1024</Property>
-				<Property name="reader-buffer-size">1024</Property>
-				<Property name="writer-buffer-size">1024</Property>
+			<!-- NIO TCP uses a virtual I/O task per connection and bounded route capacity. -->
+			<Transport name="tcp" provider="nio-tcp" port="8032">
+				<Property name="max-connections">2048</Property>
+				<Property name="acceptor-buffer-size">32768</Property>
+				<Property name="reader-buffer-size">32768</Property>
+				<Property name="writer-buffer-size">32768</Property>
 			</Transport>
 		</Transports>
 		<Properties>

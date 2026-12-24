@@ -62,6 +62,7 @@ public final class ZeroReaderImpl extends AbstractZeroEngine implements ZeroRead
   private String serverAddress;
   private SocketConfiguration udpChannelConfiguration;
   private boolean tcpEnabled = true;
+  private boolean configuredPrimary;
   private NetworkReaderStatistic networkReaderStatistic;
   private volatile ZeroWriterImpl zeroWriter;
 
@@ -100,6 +101,11 @@ public final class ZeroReaderImpl extends AbstractZeroEngine implements ZeroRead
   @Override
   public void setTcpEnabled(boolean enabled) {
     tcpEnabled = enabled;
+  }
+
+  @Override
+  public void configurePrimaryNio(boolean configured) {
+    configuredPrimary = configured;
   }
 
   @Override
@@ -146,7 +152,7 @@ public final class ZeroReaderImpl extends AbstractZeroEngine implements ZeroRead
     socketReaderSelectionIndexer.set(0);
     socketReaderWorkerIndexer.set(0);
 
-    if (!tcpEnabled && (!"127.0.0.1".equals(serverAddress)
+    if (!tcpEnabled && ((!configuredPrimary && !"127.0.0.1".equals(serverAddress))
         || udpChannelConfiguration == null || udpChannelConfiguration.cacheSize() != 1
         || getThreadPoolSize() != 1 || getMaxBufferSize() < 1
         || getMaxBufferSize() > LocalDatagramDelivery.MAX_PAYLOAD_BYTES)) {
@@ -178,6 +184,9 @@ public final class ZeroReaderImpl extends AbstractZeroEngine implements ZeroRead
           if (tcpEnabled) {
             datagramReaderHandler.openDatagramChannels(serverAddress, udpChannelConfiguration.port(),
                     udpChannelConfiguration.cacheSize());
+          } else if (configuredPrimary) {
+            datagramReaderHandler.openExclusiveConfiguredDatagramChannel(
+                serverAddress, udpChannelConfiguration.port());
           } else {
             datagramReaderHandler.openExclusiveLocalDatagramChannel(
                 serverAddress, udpChannelConfiguration.port());

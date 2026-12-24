@@ -71,6 +71,15 @@ public interface ConnectionContext extends ConnectionOwnership {
     }
 
     /**
+     * Identifies a provider-managed TCP connection belonging to the local pilot.
+     *
+     * @return true if this connection belongs to the local pilot
+     */
+    default boolean isLocalStagingTcp() {
+        return isStagedTcp();
+    }
+
+    /**
      * Updates associated state in thread-safe.
      *
      * @param expectedState the current expected state

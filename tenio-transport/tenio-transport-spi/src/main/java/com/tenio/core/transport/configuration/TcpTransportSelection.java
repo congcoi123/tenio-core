@@ -36,14 +36,19 @@ import java.util.regex.Pattern;
 public final class TcpTransportSelection {
     /** Default, unchanged TCP transport selection. */
     public static final String LEGACY = "legacy";
+    /** Internal selection lowered from the named nio-tcp endpoint. */
+    public static final String NIO_PRIMARY = "nio-primary";
+    private static final Pattern PRIMARY = Pattern.compile("nio-primary:([1-9][0-9]{0,4})");
     private static final Pattern STAGED = Pattern.compile(
             "(legacy-with-local-staged|local-staged-replacement):([1-9][0-9]{0,4}):([1-9][0-9]?)");
     private final LocalStagedTcpSettings localStaged;
     private final boolean replacement;
+    private final int primaryCapacity;
 
-    private TcpTransportSelection(LocalStagedTcpSettings localStaged, boolean replacement) {
+    private TcpTransportSelection(LocalStagedTcpSettings localStaged, boolean replacement, int primaryCapacity) {
         this.localStaged = localStaged;
         this.replacement = replacement;
+        this.primaryCapacity = primaryCapacity;
     }
 
     /**
@@ -55,7 +60,15 @@ public final class TcpTransportSelection {
      */
     public static TcpTransportSelection parse(String value) {
         if (value == null || LEGACY.equals(value.strip())) {
-            return new TcpTransportSelection(null, false);
+            return new TcpTransportSelection(null, false, 0);
+        }
+        var primary = PRIMARY.matcher(value.strip());
+        if (primary.matches()) {
+            int limit = Integer.parseInt(primary.group(1));
+            if (limit > ConfiguredNioTcpSettings.MAX_CONNECTIONS) {
+                throw new IllegalArgumentException("Invalid configured NIO TCP connection limit");
+            }
+            return new TcpTransportSelection(null, false, limit);
         }
         var match = STAGED.matcher(value.strip());
         if (!match.matches()) {
@@ -66,7 +79,7 @@ public final class TcpTransportSelection {
         int port = Integer.parseInt(match.group(2));
         int limit = Integer.parseInt(match.group(3));
         return new TcpTransportSelection(new LocalStagedTcpSettings(port, limit),
-                "local-staged-replacement".equals(match.group(1)));
+                "local-staged-replacement".equals(match.group(1)), 0);
     }
 
     /**
@@ -193,6 +206,24 @@ public final class TcpTransportSelection {
     }
 
     /**
+     * Indicates whether the configured TCP endpoint uses NIO.
+     *
+     * @return true for the named primary NIO provider
+     */
+    public boolean usesConfiguredNio() {
+        return primaryCapacity > 0;
+    }
+
+    /**
+     * Reports the physical connection limit of the configured NIO listener.
+     *
+     * @return configured physical route limit, or zero when NIO primary is not selected
+     */
+    public int primaryCapacity() {
+        return primaryCapacity;
+    }
+
+    /**
      * Whether the configured legacy TCP listener must be suppressed for a local test.
      *
      * @return true only for isolated replacement
@@ -207,6 +238,9 @@ public final class TcpTransportSelection {
      * @return the selected TCP startup mode
      */
     public String modeName() {
+        if (usesConfiguredNio()) {
+            return NIO_PRIMARY;
+        }
         if (replacement) {
             return "local-staged-replacement";
         }

@@ -40,3 +40,11 @@ historical synthetic comparison and provides instructions for running the
 benchmark again. It does not establish production throughput or latency.
 Measure the actual workload, memory, CPU, garbage collection, queue pressure
 and recovery behavior before deploying a game server.
+
+### Primary TCP transition
+Verify the named `nio-tcp` normal-port launcher, authenticated UDP, WebSocket,
+session recovery and standalone packaging. Repeat with Ashihara's normal TCP
+listener, desktop movement, reconnect, border crossing and pressure tests.
+Keep the original engine for comparison until these gates pass. The initial NIO
+UDP path supports one exclusive datagram channel only; multi-channel parity
+and legacy engine removal remain separate acceptance work.

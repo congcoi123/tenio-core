@@ -56,7 +56,24 @@ public final class LocalDatagramDelivery {
         if (port < 1 || port > 65_535) {
             throw new IllegalArgumentException("Expected a fixed local UDP port");
         }
-        var channel = DatagramChannel.open(StandardProtocolFamily.INET);
+        return bindExclusive("127.0.0.1", port);
+    }
+
+    /**
+     * Binds a single exclusive configured datagram endpoint without reuse or fallback.
+     * @param address configured resolved interface or host
+     * @param port fixed configured UDP port
+     * @return caller-owned nonblocking datagram channel
+     * @throws IOException if the exact endpoint cannot be bound
+     */
+    public static DatagramChannel bindExclusive(String address, int port) throws IOException {
+        var endpoint = new InetSocketAddress(address, port);
+        if (endpoint.isUnresolved() || port < 1 || port > 65_535) {
+            throw new IllegalArgumentException("Invalid configured UDP endpoint");
+        }
+        var family = endpoint.getAddress() instanceof java.net.Inet6Address
+                ? StandardProtocolFamily.INET6 : StandardProtocolFamily.INET;
+        var channel = DatagramChannel.open(family);
         try {
             channel.configureBlocking(false);
             channel.setOption(StandardSocketOptions.SO_REUSEADDR, false);
@@ -64,7 +81,7 @@ public final class LocalDatagramDelivery {
                 channel.setOption(StandardSocketOptions.SO_REUSEPORT, false);
             }
             channel.setOption(StandardSocketOptions.SO_BROADCAST, false);
-            channel.bind(new InetSocketAddress("127.0.0.1", port));
+            channel.bind(endpoint);
             return channel;
         } catch (IOException | RuntimeException | Error failure) {
             try {
@@ -84,10 +101,20 @@ public final class LocalDatagramDelivery {
      * @return true only for the same resolved loopback IP and a nonzero UDP port
      */
     public static boolean matchesLoopbackPeer(SocketAddress tcpPeer, SocketAddress udpPeer) {
+        return tcpPeer instanceof InetSocketAddress tcp && tcp.getAddress() != null
+                && tcp.getAddress().isLoopbackAddress() && matchesPeer(tcpPeer, udpPeer);
+    }
+
+    /**
+     * Checks the observed UDP address against the authenticated current TCP peer address.
+     * @param tcpPeer current physical TCP peer
+     * @param udpPeer proposed authenticated UDP endpoint
+     * @return true for the same resolved address and a nonzero UDP port
+     */
+    public static boolean matchesPeer(SocketAddress tcpPeer, SocketAddress udpPeer) {
         return tcpPeer instanceof InetSocketAddress tcp && udpPeer instanceof InetSocketAddress udp
                 && tcp.getAddress() != null && udp.getAddress() != null
-                && tcp.getAddress().isLoopbackAddress() && tcp.getAddress().equals(udp.getAddress())
-                && udp.getPort() > 0;
+                && tcp.getAddress().equals(udp.getAddress()) && udp.getPort() > 0;
     }
 
     /**
@@ -102,11 +129,25 @@ public final class LocalDatagramDelivery {
      */
     public static boolean send(DatagramChannel channel, SocketAddress tcpPeer,
             SocketAddress udpPeer, ByteBuffer bytes) throws IOException {
+        return matchesLoopbackPeer(tcpPeer, udpPeer) && sendAuthenticated(channel, tcpPeer, udpPeer, bytes);
+    }
+
+    /**
+     * Sends one complete datagram on the configured provider's authenticated companion.
+     * @param channel the already bound nonblocking shared channel
+     * @param tcpPeer current physical TCP peer
+     * @param udpPeer authenticated UDP endpoint
+     * @param bytes complete encoded payload
+     * @return true only if the full payload was locally accepted
+     * @throws IOException if sending fails
+     */
+    public static boolean sendAuthenticated(DatagramChannel channel, SocketAddress tcpPeer,
+            SocketAddress udpPeer, ByteBuffer bytes) throws IOException {
         Objects.requireNonNull(bytes, "bytes");
         int size = bytes.remaining();
         if (channel == null || !channel.isOpen() || channel.isBlocking()
                 || channel.getLocalAddress() == null
-                || !matchesLoopbackPeer(tcpPeer, udpPeer) || size < 1 || size > MAX_PAYLOAD_BYTES) {
+                || !matchesPeer(tcpPeer, udpPeer) || size < 1 || size > MAX_PAYLOAD_BYTES) {
             return false;
         }
         return channel.send(bytes.asReadOnlyBuffer(), udpPeer) == size;

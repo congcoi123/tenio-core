@@ -3,6 +3,7 @@
 ## Unreleased (2.0.0)
 
 ### Architecture and API
+- Added named `nio-tcp` as the candidate default TCP provider, including bounded connections and authenticated UDP.
 - Grouped SPI, NIO and WebSocket under the `tenio-transport` Maven parent.
 - Expanded the API and services modules with transport-independent annotations, entity values, room discovery and replicated-state contracts; moved command dispatch, replication, discovery and operational history implementations into services.
 - Standardized Session and Connection naming.

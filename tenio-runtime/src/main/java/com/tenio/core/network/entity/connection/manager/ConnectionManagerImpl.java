@@ -157,18 +157,27 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
 
   @Override
   public Connection createStagedTcpConnection(ApplicationConnection route, InetSocketAddress remote) {
+    return createProviderTcp(route, remote, true);
+  }
+
+  @Override
+  public Connection createConfiguredTcpConnection(ApplicationConnection route, InetSocketAddress remote) {
+    return createProviderTcp(route, remote, false);
+  }
+
+  private Connection createProviderTcp(ApplicationConnection route, InetSocketAddress remote, boolean localOnly) {
     if (connectionFilter == null || remote == null || remote.getAddress() == null
-        || !remote.getAddress().isLoopbackAddress()) {
-      throw new IllegalArgumentException("Staged TCP requires an active filter and loopback peer");
+        || (localOnly && !remote.getAddress().isLoopbackAddress())) {
+      throw new IllegalArgumentException("Provider TCP requires an active filter and permitted peer");
     }
     String address = remote.getAddress().getHostAddress();
-    var session = ConnectionImpl.newStagedTcp(route, remote);
+    var session = ConnectionImpl.newProviderTcp(route, remote, localOnly);
     connectionFilter.validateAndAddAddress(address);
     boolean registered = false;
     try {
       configureSession(session);
       registerConnectionBinding(session, new DefaultClientConnection(
-          "staged-tcp", new StagedConnectionAdapter(route, remote)));
+          localOnly ? "staged-tcp" : "nio-tcp-stream", new StagedConnectionAdapter(route, remote)));
       lock.writeLock().lock();
       try {
         sessionByIds.put(session.getId(), session);
@@ -233,8 +242,9 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
       Connection session, SocketAddress remote) {
     if (session == null || !session.isStagedTcp() || datagramChannel == null
         || !datagramChannel.isOpen() || datagramChannel.isBlocking()
-        || udpConvey < 0 || !LocalDatagramDelivery.matchesLoopbackPeer(
-            session.getSocketRemoteAddress(), remote)) {
+        || udpConvey < 0 || !LocalDatagramDelivery.matchesPeer(session.getSocketRemoteAddress(), remote)
+        || (ConnectionContext.require(session).isLocalStagingTcp()
+            && !LocalDatagramDelivery.matchesLoopbackPeer(session.getSocketRemoteAddress(), remote))) {
       return false;
     }
     try {
@@ -249,8 +259,13 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
       // Serialize attachment with removal, and reject reattachment and convey collisions.
       if (sessionByIds.get(session.getId()) != session || !session.isActivated()
           || !session.isAssociatedToPlayer(Connection.AssociatedState.DONE)
-          || session.containsUdp() || sessionByDatagrams.containsKey(udpConvey)) {
+          || sessionByDatagrams.containsKey(udpConvey)
+          || (session.containsUdp() && ConnectionContext.require(session).isLocalStagingTcp())) {
         return false;
+      }
+      if (session.containsUdp()) {
+        // A primary NIO peer may authenticate a new UDP port. The old convey is retired.
+        sessionByDatagrams.remove(session.getUdpConveyId(), session);
       }
       ConnectionContext.require(session).setDatagramRemoteAddress(remote);
       ConnectionContext.require(session).configureDatagramChannel(datagramChannel, udpConvey);

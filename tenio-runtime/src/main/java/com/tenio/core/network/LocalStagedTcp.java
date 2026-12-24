@@ -41,6 +41,9 @@ import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.handler.implement.SocketIoHandlerImpl;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
+import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
+import com.tenio.core.transport.configuration.TransportServerConfig;
+import java.util.Map;
 import com.tenio.core.transport.lifecycle.StagedTransportRetirement;
 import com.tenio.core.transport.nio.LocalDatagramDelivery;
 import com.tenio.core.transport.staging.StagedTcpPacketEndpoint;
@@ -60,7 +63,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.LongAdder;
 
-/** A localhost-only staging route using the existing Core session and packet lifecycle. */
+/**
+ * Provider-managed TCP application route using the existing session and packet lifecycle.
+ * The public pilot construction remains loopback-only; the named primary listener is configured separately.
+ */
 public final class LocalStagedTcp {
   private static final System.Logger LOG = System.getLogger(LocalStagedTcp.class.getName());
   private final ConcurrentHashMap<Long, Route> routes = new ConcurrentHashMap<>();
@@ -68,7 +74,10 @@ public final class LocalStagedTcp {
       Thread.ofVirtual().name("tenio-local-staging-", 0).factory());
   private final StagedTransportRetirement retirement = new StagedTransportRetirement(application);
   private final StagedTcpPacketEndpoint endpoint;
+  private static final int WRITE_CHUNK_BYTES = 64 * 1024;
   private final NetworkWriterStatistic writeStats;
+  private static final int PRIMARY_INPUT_CHUNKS = 256;
+  private static final int PRIMARY_INPUT_BYTES = 1024 * 1024;
   private final LongAdder admittedPackets = new LongAdder();
   private final LongAdder rejectedCapacity = new LongAdder();
   private final LongAdder rejectedPolicy = new LongAdder();
@@ -80,20 +89,32 @@ public final class LocalStagedTcp {
   LocalStagedTcp(LocalStagedTcpSettings settings, EventManager events, ConnectionManager sessions,
       BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats) {
+    this(new TransportServerConfig("127.0.0.1", settings.port(), Map.of()), settings.maxConnections(), true,
+        events, sessions, decoder, encoder, readStats, writeStats);
+  }
+
+  LocalStagedTcp(ConfiguredNioTcpSettings settings, EventManager events, ConnectionManager sessions,
+      BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
+      NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats) {
+    this(settings.transportConfig(), settings.maxConnections(), false,
+        events, sessions, decoder, encoder, readStats, writeStats);
+  }
+
+  private LocalStagedTcp(TransportServerConfig config, int maxConnections, boolean localOnly,
+      EventManager events, ConnectionManager sessions, BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
+      NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats) {
     this.writeStats = Objects.requireNonNull(writeStats);
     var handler = SocketIoHandlerImpl.newInstance(events);
     handler.setPacketDecoder(Objects.requireNonNull(decoder));
     handler.setNetworkReaderStatistic(readStats);
     var framing = new LegacyTcpPacketEncoder(Objects.requireNonNull(encoder));
-    endpoint = StagedTcpPacketEndpoint.withApplicationLifecycle(new NioTcpStreamTransportProvider(), settings.port(),
-        settings.maxConnections(), LocalStagedTcpSettings.MAX_INPUT_CHUNKS,
-        LocalStagedTcpSettings.MAX_INPUT_BYTES,
-        application, connection -> {
+    StagedTcpPacketEndpoint.ApplicationLifecycleFactory bindingFactory = connection -> {
           var remote = connection.remoteAddress().orElseThrow();
           if (!(remote instanceof InetSocketAddress peer)) {
             throw new IllegalStateException("Staged TCP peer has no internet socket address");
           }
-          Connection session = sessions.createStagedTcpConnection(connection, peer);
+          Connection session = localOnly ? sessions.createStagedTcpConnection(connection, peer)
+              : sessions.createConfiguredTcpConnection(connection, peer);
           final Route route;
           try {
             route = new Route(session, connection, framing, encoder);
@@ -124,14 +145,25 @@ public final class LocalStagedTcp {
               ConnectionContext.require(session).stagedTcpCleanup().toCompletableFuture().join();
             }
           };
-        }, LocalStagedTcp::report);
+        };
+    var provider = new NioTcpStreamTransportProvider();
+    endpoint = localOnly ? StagedTcpPacketEndpoint.withApplicationLifecycle(provider, config.port(),
+        maxConnections, LocalStagedTcpSettings.MAX_INPUT_CHUNKS, LocalStagedTcpSettings.MAX_INPUT_BYTES,
+        application, bindingFactory, LocalStagedTcp::report)
+        : StagedTcpPacketEndpoint.configured(provider, config, maxConnections,
+            PRIMARY_INPUT_CHUNKS, PRIMARY_INPUT_BYTES,
+            application, bindingFactory, LocalStagedTcp::report);
   }
 
   CompletionStage<Void> start() {
     return endpoint.start();
   }
 
-  /** @return only the bound loopback address, after successful startup */
+  /**
+   * Reports the listener address after successful startup.
+   *
+   * @return the exact configured bound address
+   */
   public Optional<InetSocketAddress> localAddress() {
     return endpoint.localAddress();
   }
@@ -183,11 +215,31 @@ public final class LocalStagedTcp {
     return retirement.isSuccessfullyRetired();
   }
 
+  boolean owns(Connection session) {
+    var route = routes.get(session.getId());
+    return route != null && route.session == session;
+  }
+
   void send(Connection session, Packet packet) {
     var route = routes.get(session.getId());
     if (route != null && route.session == session) {
       route.offer(packet);
     }
+  }
+
+  // The legacy encoder may produce frames bigger than a provider's bounded write window.
+  // The route dispatcher waits for all chunks before progressing to the next packet.
+  static CompletionStage<Void> writePacket(StagedTcpPacketEndpoint.ApplicationConnection connection,
+      ByteBuffer bytes) {
+    ByteBuffer remaining = bytes.asReadOnlyBuffer();
+    CompletionStage<Void> completion = CompletableFuture.completedFuture(null);
+    while (remaining.hasRemaining()) {
+      int count = Math.min(WRITE_CHUNK_BYTES, remaining.remaining());
+      ByteBuffer chunk = remaining.slice(remaining.position(), count).asReadOnlyBuffer();
+      remaining.position(remaining.position() + count);
+      completion = completion.thenCompose(ignored -> connection.write(chunk));
+    }
+    return completion;
   }
 
   private static void closeSession(Connection session, boolean requested) {
@@ -245,7 +297,7 @@ public final class LocalStagedTcp {
         }
         var bytes = framing.apply(packet);
         int length = bytes.remaining();
-        return connection.write(bytes).thenRun(() -> {
+        return writePacket(connection, bytes).thenRun(() -> {
           writeStats.updateWrittenBytes(length);
           writeStats.updateWrittenPackets(1);
           ConnectionContext.require(session).addWrittenBytes(length);
@@ -263,7 +315,7 @@ public final class LocalStagedTcp {
         var encoded = encoder.encode(copy).getData();
         synchronized (this) {
           if (!closed && session.isActivated() && session.containsUdp()
-              && encoded != null && LocalDatagramDelivery.send(ConnectionContext.require(session).fetchDatagramChannel(),
+              && encoded != null && LocalDatagramDelivery.sendAuthenticated(ConnectionContext.require(session).fetchDatagramChannel(),
                   session.getSocketRemoteAddress(), session.getDatagramRemoteAddress(),
                   ByteBuffer.wrap(encoded))) {
             datagramsSent.increment();

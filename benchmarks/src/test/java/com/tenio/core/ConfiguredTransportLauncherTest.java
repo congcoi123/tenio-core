@@ -132,6 +132,41 @@ class ConfiguredTransportLauncherTest {
   }
 
   @Test
+  void configuredPrimaryUsesNormalPortAndAuthenticatedUdp() throws Exception {
+    var ports = Ports.allocate();
+    Path xml = Files.writeString(directory.resolve("primary.xml"), """
+        <Server schemaVersion="2">
+          <Properties>
+            <Property name="profile">default</Property>
+            <Property name="server-address">127.0.0.1</Property>
+          </Properties>
+          <Network>
+            <Transports>
+              <Transport name="game-tcp" provider="nio-tcp" port="8032">
+                <Property name="max-connections">128</Property>
+              </Transport>
+              <Transport name="game-udp" provider="zero-udp" port="20004" depends-on="game-tcp"/>
+              <Transport name="browser" provider="netty-websocket" port="8033"/>
+            </Transports>
+            <Properties><Property name="packet-compression-threshold-bytes">0</Property></Properties>
+          </Network>
+        </Server>
+        """);
+    try (var child = launch(ports, xml, true,
+        "--transport.game-tcp.port=" + ports.tcp(),
+        "--transport.game-udp.port=" + ports.udp(),
+        "--transport.browser.port=" + ports.websocket())) {
+      child.awaitLine(READY + "nio-primary:128");
+      exchangeWebSocket(ports.websocket(), "browser-primary");
+      verifyUnknownUdpRejected(child, ports.udp());
+      verifyAuthenticatedUdpThroughSelectedTcp(child, ports, "nio-tcp", "primary");
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+    assertUdpReleased(ports.udp());
+  }
+
+  @Test
   void configuredCompanionPreservesLegacyWireRoutesAndEnforcesItsOwnCap() throws Exception {
     var ports = Ports.allocate();
     String selection = "legacy-with-local-staged:" + ports.staged() + ":1";

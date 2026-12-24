@@ -276,15 +276,27 @@ public final class DatagramReaderHandler extends SystemLogger {
    * @param port fixed UDP port
    */
   public synchronized void openExclusiveLocalDatagramChannel(String serverAddress, int port) {
-    if (!boundedLocal || !"127.0.0.1".equals(serverAddress)) {
-      throw new IllegalArgumentException("Exclusive UDP requires the bounded local reader");
+    if (!"127.0.0.1".equals(serverAddress)) {
+      throw new IllegalArgumentException("Exclusive local UDP requires loopback");
+    }
+    openExclusiveConfiguredDatagramChannel(serverAddress, port);
+  }
+
+  /**
+   * Opens one bounded exclusive datagram channel for the configured primary TCP provider.
+   * @param serverAddress configured interface or host
+   * @param port fixed UDP port
+   */
+  public synchronized void openExclusiveConfiguredDatagramChannel(String serverAddress, int port) {
+    if (!boundedLocal) {
+      throw new IllegalArgumentException("Exclusive UDP requires the bounded reader");
     }
     if (!readableSelector.keys().isEmpty()) {
       throw new IllegalStateException("The exclusive local UDP reader already owns a channel");
     }
     DatagramChannel channel = null;
     try {
-      channel = LocalDatagramDelivery.bindExclusive(port);
+      channel = LocalDatagramDelivery.bindExclusive(serverAddress, port);
       channel.setOption(StandardSocketOptions.SO_RCVBUF, DEFAULT_RCV_BUF);
       channel.setOption(StandardSocketOptions.SO_SNDBUF, DEFAULT_SND_BUF);
       channel.register(readableSelector, SelectionKey.OP_READ);

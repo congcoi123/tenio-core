@@ -66,3 +66,9 @@ Please check out the [changelog](../../CHANGELOG.md) for more details.
 Please check out the [checklist](../../CHECKLIST.md) and [contributing guideline](../../CONTRIBUTING.md) for more details.
 
 > Happy coding !
+
+### Configured TCP
+The named `nio-tcp` provider is the primary TCP candidate. It uses the configured
+address and port, bounded connections, existing TenIO framing and session
+routing. The local pilot remains separate for verification. See the
+[configuration manual](../../docs/configuration-overrides.md).

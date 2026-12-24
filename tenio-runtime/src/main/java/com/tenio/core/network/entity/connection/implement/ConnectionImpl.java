@@ -97,6 +97,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private ConnectionManager sessionManager;
     private SocketChannel socketChannel;
     private ApplicationConnection stagedTcpConnection;
+    private boolean localStagingTcp;
     private CompletableFuture<Void> stagedTcpCleanup;
     private SelectionKey socketSelectionKey;
     private volatile ReliableStreamRegistration reliableStreamRegistration;
@@ -447,11 +448,24 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
      * @return the configured, not yet activated session
      */
     public static Connection newStagedTcp(ApplicationConnection connection, InetSocketAddress remote) {
+        return newProviderTcp(connection, remote, true);
+    }
+
+    /**
+     * Creates the runtime session for a provider-managed TCP connection.
+     * @param connection fresh physical provider route
+     * @param remote transport-observed peer address
+     * @param localOnly whether this is an isolated staging listener
+     * @return configured, not yet activated runtime session
+     */
+    public static Connection newProviderTcp(ApplicationConnection connection, InetSocketAddress remote,
+            boolean localOnly) {
         if (connection == null || remote == null || remote.getAddress() == null
-                || !remote.getAddress().isLoopbackAddress()) {
-            throw new IllegalArgumentException("Fresh staged TCP session and loopback peer required");
+                || (localOnly && !remote.getAddress().isLoopbackAddress())) {
+            throw new IllegalArgumentException("Fresh provider TCP session and permitted peer required");
         }
         var session = new ConnectionImpl();
+        session.localStagingTcp = localOnly;
         session.stagedTcpConnection = connection;
         session.stagedTcpCleanup = new CompletableFuture<>();
         session.socketRemoteAddress = remote;
@@ -463,6 +477,11 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     @Override
     public boolean isStagedTcp() {
         return stagedTcpConnection != null;
+    }
+
+    @Override
+    public boolean isLocalStagingTcp() {
+        return localStagingTcp;
     }
 
     @Override

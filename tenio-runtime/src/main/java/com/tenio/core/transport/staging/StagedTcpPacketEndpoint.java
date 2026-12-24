@@ -62,7 +62,8 @@ public final class StagedTcpPacketEndpoint {
     private final StagedTrafficStatistics traffic = new StagedTrafficStatistics();
     private final Set<Slot> slots = new HashSet<>();
     private final TransportServer server;
-    private final int requestedPort;
+    private final InetSocketAddress requestedEndpoint;
+    private final boolean loopbackOnly;
     private final Executor applicationExecutor;
     private final ApplicationLifecycleFactory applicationFactory;
     private final Consumer<Throwable> errorObserver;
@@ -214,6 +215,27 @@ public final class StagedTcpPacketEndpoint {
     }
 
     /**
+     * Composes the same bounded stream lifecycle on an explicitly configured primary listener.
+     * The separate local factory remains loopback-only, including remote admission.
+     * @param provider selected bounded-drain provider
+     * @param config exact configured bind endpoint and socket options
+     * @param maxConnections maximum concurrent routes
+     * @param maxChunks input chunk budget per route
+     * @param maxBytes input byte budget per route
+     * @param applicationExecutor asynchronous callback executor
+     * @param applicationFactory physical application binding factory
+     * @param errorObserver bounded failure observer
+     * @return configured primary endpoint, not started yet
+     */
+    public static StagedTcpPacketEndpoint configured(DrainableStreamTransportProvider provider,
+            TransportServerConfig config, int maxConnections, int maxChunks, int maxBytes,
+            Executor applicationExecutor, ApplicationLifecycleFactory applicationFactory,
+            Consumer<Throwable> errorObserver) {
+        return new StagedTcpPacketEndpoint(provider, config, false, maxConnections, maxChunks, maxBytes,
+                applicationExecutor, applicationFactory, errorObserver, DrainPolicy.defaults());
+    }
+
+    /**
      * Positive transport drain limit up to five seconds.
      *
      * @param socketDrainLimit maximum time allowed for physical socket output drain
@@ -252,7 +274,20 @@ public final class StagedTcpPacketEndpoint {
             Executor applicationExecutor, ApplicationLifecycleFactory applicationFactory,
             Consumer<Throwable> errorObserver,
             DrainPolicy drainPolicy) {
+        this(provider, new TransportServerConfig("127.0.0.1", port, Map.of()), true, maxConnections,
+                maxChunks, maxBytes, applicationExecutor, applicationFactory, errorObserver, drainPolicy);
+    }
+
+    private StagedTcpPacketEndpoint(DrainableStreamTransportProvider provider, TransportServerConfig config,
+            boolean loopbackOnly, int maxConnections, int maxChunks, int maxBytes,
+            Executor applicationExecutor, ApplicationLifecycleFactory applicationFactory,
+            Consumer<Throwable> errorObserver, DrainPolicy drainPolicy) {
         this.drainPolicy = Objects.requireNonNull(drainPolicy, "drainPolicy");
+        this.loopbackOnly = loopbackOnly;
+        requestedEndpoint = new InetSocketAddress(config.bindAddress(), config.port());
+        if (requestedEndpoint.isUnresolved() || (!loopbackOnly && config.port() == 0)) {
+            throw new IllegalArgumentException("Invalid configured TCP bind address or port");
+        }
         if (maxConnections < 1 || maxChunks < 1 || maxBytes < 1) {
             throw new IllegalArgumentException("Positive connection and input limits are required");
         }
@@ -262,14 +297,14 @@ public final class StagedTcpPacketEndpoint {
         this.applicationExecutor = Objects.requireNonNull(applicationExecutor, "applicationExecutor");
         this.applicationFactory = Objects.requireNonNull(applicationFactory, "applicationFactory");
         this.errorObserver = Objects.requireNonNull(errorObserver, "errorObserver");
-        requestedPort = port;
         Objects.requireNonNull(provider, "provider");
         var capabilities = provider.capabilities();
         if (!capabilities.reliableOrderedStream() || !capabilities.bidirectionalStreams()) {
             throw new IllegalArgumentException("Staging requires reliable bidirectional byte streams");
         }
         server = Objects.requireNonNull(
-                provider.createServer(new TransportServerConfig("127.0.0.1", port, Map.of())),
+                provider.createServer(new TransportServerConfig(requestedEndpoint.getAddress().getHostAddress(),
+                        config.port(), config.options())),
                 "staging transport server");
         server.setListener(new TransportListener() {
             @Override
@@ -293,7 +328,7 @@ public final class StagedTcpPacketEndpoint {
             if (localAddress().isPresent()) {
                 return CompletableFuture.completedStage(null);
             }
-            var failure = new IllegalStateException("Staging provider did not bind the exact loopback endpoint");
+            var failure = new IllegalStateException("TCP provider did not bind the exact requested endpoint");
             return server.stop().handle((done, stopFailure) -> {
                 if (stopFailure != null && primary(stopFailure) != failure) {
                     failure.addSuppressed(primary(stopFailure));
@@ -313,8 +348,9 @@ public final class StagedTcpPacketEndpoint {
                 .filter(InetSocketAddress.class::isInstance)
                 .map(InetSocketAddress.class::cast)
                 .filter(address -> address.getAddress() != null
-                        && "127.0.0.1".equals(address.getAddress().getHostAddress())
-                        && address.getPort() > 0 && (requestedPort == 0 || address.getPort() == requestedPort));
+                        && requestedEndpoint.getAddress().equals(address.getAddress())
+                        && address.getPort() > 0 && (requestedEndpoint.getPort() == 0
+                        || address.getPort() == requestedEndpoint.getPort()));
     }
 
     /**
@@ -432,7 +468,8 @@ public final class StagedTcpPacketEndpoint {
         boolean eligible = connection instanceof DrainableTransportConnection && localAddress().isPresent()
                 && connection.remoteAddress().filter(InetSocketAddress.class::isInstance)
                         .map(InetSocketAddress.class::cast)
-                        .filter(address -> address.getAddress() != null && address.getAddress().isLoopbackAddress())
+                        .filter(address -> address.getAddress() != null
+                                && (!loopbackOnly || address.getAddress().isLoopbackAddress()))
                         .isPresent();
         var slot = eligible ? new Slot((DrainableTransportConnection) connection,
                 drainPolicy.socketDrainLimit(), traffic) : null;

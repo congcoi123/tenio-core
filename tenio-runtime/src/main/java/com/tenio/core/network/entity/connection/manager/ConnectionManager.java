@@ -104,6 +104,16 @@ public interface ConnectionManager extends Manager {
     throw new UnsupportedOperationException("Staged TCP sessions are not configured");
   }
 
+  /**
+   * Registers the ordinary configured NIO TCP connection through the active admission filter.
+   * @param route accepted provider connection
+   * @param remote transport-observed peer address
+   * @return activated physical connection
+   */
+  default Connection createConfiguredTcpConnection(ApplicationConnection route, InetSocketAddress remote) {
+    throw new UnsupportedOperationException("Configured NIO TCP sessions are not available");
+  }
+
   /** Creates a TCP session and transfers ownership of its selector registration token. */
   default Connection createSocketConnection(SocketChannel socketChannel, SelectionKey selectionKey,
                                       ReliableStreamRegistration registration) {

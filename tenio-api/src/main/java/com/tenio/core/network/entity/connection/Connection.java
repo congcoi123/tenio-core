@@ -136,9 +136,10 @@ public interface Connection {
     SocketAddress getSocketRemoteAddress();
 
     /**
-     * Reports whether this endpoint uses the opt-in locally staged TCP route.
+     * Reports whether this connection uses the provider-managed TCP path during migration.
+     * It does not expose a raw transport or imply that the peer is on loopback.
      *
-     * @return whether the connection owns a staged TCP route
+     * @return whether the connection uses provider-managed TCP
      */
     default boolean isStagedTcp() {
         return false;

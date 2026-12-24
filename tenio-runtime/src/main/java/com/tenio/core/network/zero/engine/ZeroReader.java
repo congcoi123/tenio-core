@@ -46,6 +46,12 @@ public interface ZeroReader extends ZeroEngine {
     }
   }
 
+  /**
+   * Uses a configured exclusive datagram endpoint with the new primary TCP provider.
+   * @param configured true for configured primary NIO TCP
+   */
+  default void configurePrimaryNio(boolean configured) { }
+
   /** Supplies the writer used to schedule generation-fenced TCP retries. */
   void setZeroWriter(ZeroWriter writer);
 

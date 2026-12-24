@@ -29,7 +29,10 @@ import com.tenio.core.transport.api.TransportListener;
 import com.tenio.core.transport.api.TransportServer;
 import com.tenio.core.transport.configuration.TransportServerConfig;
 import java.io.IOException;
+import java.net.Inet6Address;
 import java.net.InetSocketAddress;
+import java.net.StandardProtocolFamily;
+import java.net.StandardSocketOptions;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
@@ -52,6 +55,9 @@ public final class NioTcpTransportServer implements TransportServer {
 
     private final TransportServerConfig config;
     private final int backlog;
+    private final int acceptorBuffer;
+    private final int readerBuffer;
+    private final int writerBuffer;
     private final AcceptedConnectionFactory connectionFactory;
     private final CompletableFuture<Void> started = new CompletableFuture<>();
     private final CompletableFuture<Void> stopped = new CompletableFuture<>();
@@ -71,6 +77,9 @@ public final class NioTcpTransportServer implements TransportServer {
     NioTcpTransportServer(TransportServerConfig config, AcceptedConnectionFactory connectionFactory) {
         this.config = config;
         this.backlog = parseBacklog(config);
+        acceptorBuffer = positiveOption(config, "acceptor-buffer-size");
+        readerBuffer = positiveOption(config, "reader-buffer-size");
+        writerBuffer = positiveOption(config, "writer-buffer-size");
         this.connectionFactory = Objects.requireNonNull(connectionFactory, "connectionFactory");
     }
 
@@ -143,8 +152,15 @@ public final class NioTcpTransportServer implements TransportServer {
     private void serve(TransportListener selected) {
         boolean ready = false;
         Throwable failure = null;
+        var bind = new InetSocketAddress(config.bindAddress(), config.port());
+        if (bind.isUnresolved()) {
+            terminate(selected, false, new IllegalArgumentException("Unresolved NIO TCP bind address"));
+            return;
+        }
+        var family = bind.getAddress() instanceof Inet6Address ? StandardProtocolFamily.INET6
+                : StandardProtocolFamily.INET;
         try (Selector selector = Selector.open();
-                ServerSocketChannel server = ServerSocketChannel.open()) {
+                ServerSocketChannel server = ServerSocketChannel.open(family)) {
             synchronized (this) {
                 if (stopRequested) {
                     return;
@@ -152,7 +168,10 @@ public final class NioTcpTransportServer implements TransportServer {
                 acceptSelector = selector;
             }
             server.configureBlocking(false);
-            server.bind(new InetSocketAddress(config.bindAddress(), config.port()), backlog);
+            if (acceptorBuffer > 0) {
+                server.setOption(StandardSocketOptions.SO_RCVBUF, acceptorBuffer);
+            }
+            server.bind(bind, backlog);
             server.register(selector, SelectionKey.OP_ACCEPT);
             InetSocketAddress bound = (InetSocketAddress) server.getLocalAddress();
             synchronized (this) {
@@ -189,6 +208,12 @@ public final class NioTcpTransportServer implements TransportServer {
                 return;
             }
             candidate.configureBlocking(false);
+            if (readerBuffer > 0) {
+                candidate.setOption(StandardSocketOptions.SO_RCVBUF, readerBuffer);
+            }
+            if (writerBuffer > 0) {
+                candidate.setOption(StandardSocketOptions.SO_SNDBUF, writerBuffer);
+            }
             connection = Objects.requireNonNull(connectionFactory.create(candidate), "accepted connection");
             selected.onConnection(connection);
         } catch (IOException | RuntimeException | Error failure) {
@@ -241,11 +266,16 @@ public final class NioTcpTransportServer implements TransportServer {
 
     private static int parseBacklog(TransportServerConfig config) {
         for (String name : config.options().keySet()) {
-            if (!"backlog".equals(name)) {
+            if (!java.util.Set.of("backlog", "acceptor-buffer-size", "reader-buffer-size",
+                    "writer-buffer-size").contains(name)) {
                 throw new IllegalArgumentException("Unsupported NIO TCP option: " + name);
             }
         }
-        String raw = config.options().get("backlog");
+        return positiveOption(config, "backlog");
+    }
+
+    private static int positiveOption(TransportServerConfig config, String name) {
+        String raw = config.options().get(name);
         if (raw == null) {
             return 0;
         }
@@ -257,7 +287,7 @@ public final class NioTcpTransportServer implements TransportServer {
         } catch (NumberFormatException ignored) {
             // Report the same validation message for all invalid values.
         }
-        throw new IllegalArgumentException("NIO TCP backlog must be a positive integer");
+        throw new IllegalArgumentException("NIO TCP " + name + " must be a positive integer");
     }
     /**
      * Builds the provider-specific connection adapter for an accepted socket.

@@ -191,9 +191,9 @@ class ConfigurationOverridesTest {
     }
 
     @Test
-    void transportSelectionDefaultsToLegacyWhenOmitted() throws Exception {
+    void transportSelectionDefaultsToPrimaryNioWhenOmitted() throws Exception {
         var config = load(read());
-        assertEquals("legacy", config.getString(
+        assertEquals("nio-primary:2048", config.getString(
                 CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
     }
 
@@ -216,12 +216,12 @@ class ConfigurationOverridesTest {
         var config = new DefaultCoreConfiguration();
         var staged = read("--tcp-transport-selection=legacy-with-local-staged:19005:32");
         config.loadPrepared(staged.path(), staged);
-        var legacy = read();
+        var defaults = read();
         assertThrows(IllegalArgumentException.class,
-                () -> config.loadPrepared(legacy.path(), legacy));
+                () -> config.loadPrepared(defaults.path(), defaults));
         config.clear();
-        config.loadPrepared(legacy.path(), legacy);
-        assertEquals("legacy", config.getString(
+        config.loadPrepared(defaults.path(), defaults);
+        assertEquals("nio-primary:2048", config.getString(
                 CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
     }
 

@@ -35,6 +35,7 @@ import com.tenio.core.handler.event.EventConnectionEstablishedResult;
 import com.tenio.core.handler.event.EventReceivedMessageFromPlayer;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.server.ServerImpl;
 import java.util.UUID;
 
@@ -49,7 +50,8 @@ public final class ConfiguredTransportEcho
     if (result != ConnectionEstablishedResult.SUCCESS) {
       throw new IllegalStateException("Unexpected fixture admission result " + result);
     }
-    String route = session.isStagedTcp() ? "staged-tcp"
+    String route = session.isStagedTcp()
+        ? (ConnectionContext.require(session).isLocalStagingTcp() ? "staged-tcp" : "nio-tcp")
         : session.isWebSocket() ? "websocket" : "legacy-tcp";
     DataCollection reply;
     if (message instanceof ZeroMap zero) {

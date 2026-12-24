@@ -88,6 +88,8 @@ import com.tenio.core.server.core.ZeroProcessor;
 import com.tenio.core.server.core.ZeroProcessorImpl;
 import com.tenio.core.server.setting.ConfigurationAssessment;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
+import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
+import com.tenio.core.transport.nio.LocalDatagramDelivery;
 import com.tenio.core.transport.configuration.TcpTransportSelection;
 
 import java.awt.GraphicsEnvironment;
@@ -243,7 +245,7 @@ public final class ServerImpl extends SystemLogger implements Server {
 
         var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
         assessment.assess();
-        if (transportSelection.localStaged().isPresent()
+        if ((transportSelection.localStaged().isPresent() || transportSelection.usesConfiguredNio())
                 && (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
                 || !eventManager.hasSubscriber(ServerEvent.SESSION_WILL_BE_CLOSED))) {
             throw new IllegalStateException("Local staged TCP requires Core login and close handlers");
@@ -335,6 +337,9 @@ public final class ServerImpl extends SystemLogger implements Server {
     static TcpTransportSelection resolveTcpTransportSelection(Configuration configuration) {
         var selection = TcpTransportSelection.parse(
                 configuration.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
+        if (selection.usesConfiguredNio()) {
+            configuredNioSettings(configuration, selection);
+        }
         if (selection.localStaged().isPresent()) {
             var tcp = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_TCP);
             var ws = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET);
@@ -354,18 +359,53 @@ public final class ServerImpl extends SystemLogger implements Server {
         return selection;
     }
 
+    private static ConfiguredNioTcpSettings configuredNioSettings(Configuration configuration,
+            TcpTransportSelection selection) {
+        var tcp = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_TCP);
+        var udp = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_UDP);
+        var ws = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET);
+        var http = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_HTTP);
+        int readBuffer = configuration.getInt(CoreConfigurationType.NETWORK_PROP_SOCKET_READER_BUFFER_SIZE);
+        if (tcp == null || (ws != null && ws.port() == tcp.port()) || (http != null && http.port() == tcp.port())) {
+            throw new IllegalArgumentException("Configured NIO requires a distinct fixed TCP stream endpoint");
+        }
+        if (udp != null && (udp.port() < 1 || udp.port() > 65_535 || udp.cacheSize() != 1
+                || configuration.getInt(CoreConfigurationType.WORKER_SOCKET_READER) != 1
+                || readBuffer < 1 || readBuffer > LocalDatagramDelivery.MAX_PAYLOAD_BYTES)) {
+            throw new IllegalArgumentException("Configured NIO UDP requires one exclusive reader/channel "
+                    + "and a reader buffer within 1..65507 bytes");
+        }
+        return new ConfiguredNioTcpSettings(configuration.getString(CoreConfigurationType.SERVER_ADDRESS),
+                tcp.port(), selection.primaryCapacity(),
+                configuration.getInt(CoreConfigurationType.NETWORK_PROP_SOCKET_ACCEPTOR_BUFFER_SIZE), readBuffer,
+                configuration.getInt(CoreConfigurationType.NETWORK_PROP_SOCKET_WRITER_BUFFER_SIZE));
+    }
+
     private static int portOf(SocketConfiguration socket) {
         return socket == null ? 0 : socket.port();
     }
 
     void startConfiguredTcpTransport(TcpTransportSelection selection) {
         var settings = selection.localStaged().orElse(null);
-        if (settings == null) {
+        if (settings == null && !selection.usesConfiguredNio()) {
             return;
         }
         try {
             if (stopping.get()) {
                 throw new IllegalStateException("Core is stopping");
+            }
+            if (selection.usesConfiguredNio()) {
+                var primary = configuredNioSettings(configuration, selection);
+                var route = network.openConfiguredNioTcp(primary);
+                var bound = route.localAddress().orElseThrow();
+                if (bound.getPort() != primary.port() || stopping.get()) {
+                    throw new IllegalStateException("Configured NIO TCP listener did not become ready");
+                }
+                if (isInfoEnabled()) {
+                    info("TCP TRANSPORT", selection.modeName() + " " + bound
+                            + " maxConnections=" + primary.maxConnections());
+                }
+                return;
             }
             if (selection.replacesLegacyTcp()) {
                 replacementTcpSelected = true;
@@ -480,6 +520,10 @@ public final class ServerImpl extends SystemLogger implements Server {
             );
         }
 
+        if (transportSelection.usesConfiguredNio()) {
+            configuredNioSettings(configuration, transportSelection);
+            network.configurePrimaryNio(true);
+        }
         network.setSocketAcceptorServerAddress(serverAddress);
 
         network.setSocketAcceptorBufferSize(configuration.getInt(CoreConfigurationType.NETWORK_PROP_SOCKET_ACCEPTOR_BUFFER_SIZE));
@@ -488,7 +532,8 @@ public final class ServerImpl extends SystemLogger implements Server {
         // The configured TCP port is retained in configuration for diagnostics and validation,
         // but only the selected replacement may bind it in this process.
         network.setSocketConfigurations(
-                transportSelection.replacesLegacyTcp() ? null : tcpSocketConfiguration,
+                transportSelection.replacesLegacyTcp() || transportSelection.usesConfiguredNio()
+                        ? null : tcpSocketConfiguration,
                 udpChannelConfiguration, webSocketConfiguration);
 
         if (udpChannelConfiguration != null) {

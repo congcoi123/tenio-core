@@ -240,6 +240,11 @@ public final class ZeroSocketImpl extends AbstractManager implements ZeroSocket 
   }
 
   @Override
+  public void configurePrimaryNio(boolean configured) {
+    reader.configurePrimaryNio(configured);
+  }
+
+  @Override
   public void setSocketConfigurations(SocketConfiguration tcpSocketConfiguration,
                                       SocketConfiguration udpChannelConfiguration) {
     boolean nextTcp = tcpSocketConfiguration != null || udpChannelConfiguration == null;

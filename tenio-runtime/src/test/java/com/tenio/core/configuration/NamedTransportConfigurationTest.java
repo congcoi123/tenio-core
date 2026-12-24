@@ -114,9 +114,21 @@ class NamedTransportConfigurationTest {
   }
 
   @Test
+  void primaryNioUsesIndependentDatagramReaderAndConfiguredConnectionLimit() throws Exception {
+    String tcp = "<Transport name=\"game-tcp\" provider=\"nio-tcp\" port=\"8032\"/>";
+    var source = source(tcp + UDP, "", Map.of("transport.game-tcp.property.max-connections", "128"));
+    var configuration = load(source);
+    assertEquals("nio-primary:128", configuration.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
+    assertEquals(1, configuration.getInt(CoreConfigurationType.WORKER_SOCKET_READER));
+    assertTrue(source.description().contains("independent UDP readers=1"));
+  }
+
+  @Test
   void rejectsInvalidProvidersAndConflictsWithActionableManual() {
     for (String invalid : java.util.List.of(
-        TCP + TCP, TCP + UDP.replace("game-tcp", "wrong"),
+        TCP + TCP, TCP.replace("zero-tcp", "nio-tcp"),
+        TCP + TCP.replace("game-tcp", "other").replace("zero-tcp", "nio-tcp"),
+        TCP + UDP.replace("game-tcp", "wrong"),
         TCP.replace("port=\"8032\"", "port=\"70000\""),
         TCP.replace("zero-tcp", "quic"), TCP + WS.replace("8033", "8032"),
         TCP.replace(">4<", ">1<") + UDP, TCP + UDP.replace("zero-udp", "zero-tcp"),
@@ -154,6 +166,7 @@ class NamedTransportConfigurationTest {
     var source = ConfigurationSource.read(null, getClass().getClassLoader(),
         Map.of("transport.tcp.port", "18532"));
     var config = load(source);
+    assertEquals("nio-primary:2048", config.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
     assertEquals(18532, ((SocketConfiguration) config.get(CoreConfigurationType.NETWORK_TCP)).port());
     assertNull(config.get(CoreConfigurationType.NETWORK_UDP));
     assertNull(config.get(CoreConfigurationType.NETWORK_WEBSOCKET));

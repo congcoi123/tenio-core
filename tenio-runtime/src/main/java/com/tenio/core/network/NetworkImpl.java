@@ -46,6 +46,7 @@ import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.ZeroSocket;
 import com.tenio.core.network.zero.ZeroSocketImpl;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
+import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
 import com.tenio.core.transport.legacy.LegacyTransportAdapter;
 import com.tenio.core.transport.legacy.ServiceLegacyTransportAdapter;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
@@ -89,6 +90,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
   private boolean stagingReady;
   private boolean stagingShutdown;
   private volatile LocalStagedTcp stagedTcp;
+  private volatile LocalStagedTcp configuredTcp;
 
   private NetworkImpl(EventManager eventManager) {
     super(eventManager);
@@ -190,6 +192,35 @@ public final class NetworkImpl extends AbstractManager implements Network {
     var candidate = new LocalStagedTcp(settings, eventManager, sessionManager, stagedDecoder,
         stagedEncoder, networkReaderStatistic, networkWriterStatistic);
     stagedTcp = candidate;
+    return awaitTcpStart(candidate, "staged loopback TCP");
+  }
+
+  @Override
+  public void configurePrimaryNio(boolean configured) {
+    if (initialized) {
+      throw new IllegalStateException("Select primary NIO before initialization");
+    }
+    socketService.configurePrimaryNio(configured);
+  }
+
+  @Override
+  public synchronized LocalStagedTcp openConfiguredNioTcp(ConfiguredNioTcpSettings settings) {
+    if (!stagingReady || stagingShutdown || stagedEncoder == null || stagedDecoder == null
+        || configuredTcp != null) {
+      throw new IllegalStateException("Configured NIO TCP cannot start in the current network lifecycle");
+    }
+    if (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
+        || !eventManager.hasSubscriber(ServerEvent.SESSION_WILL_BE_CLOSED)) {
+      throw new IllegalStateException("Configured TCP requires Core login and close handlers");
+    }
+    Objects.requireNonNull(settings, "settings");
+    var candidate = new LocalStagedTcp(settings, eventManager, sessionManager, stagedDecoder,
+        stagedEncoder, networkReaderStatistic, networkWriterStatistic);
+    configuredTcp = candidate;
+    return awaitTcpStart(candidate, "configured NIO TCP");
+  }
+
+  private LocalStagedTcp awaitTcpStart(LocalStagedTcp candidate, String description) {
     try {
       candidate.start().toCompletableFuture().get(6, TimeUnit.SECONDS);
       return candidate;
@@ -208,20 +239,27 @@ public final class NetworkImpl extends AbstractManager implements Network {
       } catch (ExecutionException | TimeoutException cleanupFailure) {
         failure.addSuppressed(cleanupFailure);
       }
-      throw new IllegalStateException("Could not start staged loopback TCP", failure);
+      throw new IllegalStateException("Could not start " + description, failure);
     } catch (TimeoutException failure) {
       candidate.stop();
-      throw new IllegalStateException("Could not start staged loopback TCP", failure);
+      throw new IllegalStateException("Could not start " + description, failure);
     }
   }
 
   private void stopStagedTcp() {
-    LocalStagedTcp candidate;
+    LocalStagedTcp primary;
+    LocalStagedTcp pilot;
     synchronized (this) {
       stagingReady = false;
       stagingShutdown = true;
-      candidate = stagedTcp;
+      primary = configuredTcp;
+      pilot = stagedTcp;
     }
+    stopTcp(primary);
+    stopTcp(pilot);
+  }
+
+  private void stopTcp(LocalStagedTcp candidate) {
     if (candidate == null) {
       return;
     }
@@ -462,50 +500,31 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
     var socketSessions = response.getRecipientSocketConnections();
     if (socketSessions != null) {
-      var candidate = stagedTcp;
-      if (candidate == null) {
-        writeLegacyTcp(response, markedAsLast, socketSessions);
-      } else {
-        var legacy = new ArrayList<Connection>();
-        for (Connection session : socketSessions) {
-          if (session.isStagedTcp()) {
-            var packet = createPacket(response, List.of(session), TransportType.TCP);
-            packet.setRecipients(null);
-            packet.setMarkedAsLast(markedAsLast);
-            candidate.send(session, packet);
-            eventManager.emit(ServerEvent.SESSION_WRITE_MESSAGE, session, packet);
-          } else {
-            legacy.add(session);
-          }
+      var remaining = new ArrayList<Connection>();
+      for (Connection session : socketSessions) {
+        if (session.isStagedTcp()) {
+          sendProviderPacket(response, markedAsLast, session, TransportType.TCP);
+        } else {
+          remaining.add(session);
         }
-        if (!legacy.isEmpty()) {
-          writeLegacyTcp(response, markedAsLast, legacy);
-        }
+      }
+      if (!remaining.isEmpty()) {
+        writeLegacyTcp(response, markedAsLast, remaining);
       }
     }
 
     var datagramSessions = response.getRecipientDatagramConnections();
     if (datagramSessions != null) {
-      var candidate = stagedTcp;
-      if (candidate == null) {
-        writeLegacyUdp(response, datagramSessions);
-      } else {
-        var legacy = new ArrayList<Connection>();
-        for (Connection session : datagramSessions) {
-          if (session.isStagedTcp()) {
-            // The staged route owns the physical session's single outbound queue,
-            // including UDP. Never enqueue its packets on the legacy socket writer.
-            var packet = createPacket(response, List.of(session), TransportType.UDP);
-            packet.setRecipients(null);
-            candidate.send(session, packet);
-            eventManager.emit(ServerEvent.SESSION_WRITE_MESSAGE, session, packet);
-          } else {
-            legacy.add(session);
-          }
+      var remaining = new ArrayList<Connection>();
+      for (Connection session : datagramSessions) {
+        if (session.isStagedTcp()) {
+          sendProviderPacket(response, false, session, TransportType.UDP);
+        } else {
+          remaining.add(session);
         }
-        if (!legacy.isEmpty()) {
-          writeLegacyUdp(response, legacy);
-        }
+      }
+      if (!remaining.isEmpty()) {
+        writeLegacyUdp(response, remaining);
       }
     }
 
@@ -517,6 +536,23 @@ public final class NetworkImpl extends AbstractManager implements Network {
       webSocketSessions.forEach(
           session -> eventManager.emit(ServerEvent.SESSION_WRITE_MESSAGE, session, packet));
     }
+  }
+
+  private void sendProviderPacket(OutboundDispatch response, boolean markedAsLast,
+      Connection session, TransportType type) {
+    var primary = configuredTcp;
+    var pilot = stagedTcp;
+    var target = primary != null && primary.owns(session) ? primary
+        : pilot != null && pilot.owns(session) ? pilot : null;
+    if (target == null) {
+      // A stale physical route must never fall back to the original socket writer.
+      return;
+    }
+    var packet = createPacket(response, List.of(session), type);
+    packet.setRecipients(null);
+    packet.setMarkedAsLast(markedAsLast);
+    target.send(session, packet);
+    eventManager.emit(ServerEvent.SESSION_WRITE_MESSAGE, session, packet);
   }
 
   private void writeLegacyTcp(OutboundDispatch response, boolean markedAsLast,

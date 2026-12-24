@@ -24,6 +24,9 @@ THE SOFTWARE.
 
 package com.tenio.core.configuration;
 
+import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
+import com.tenio.core.transport.configuration.TcpTransportSelection;
+import com.tenio.core.transport.nio.LocalDatagramDelivery;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -44,9 +47,13 @@ final class NamedTransportConfiguration {
 
   private static final String MANUAL = " See configuration.example.xml and "
       + "docs/configuration-overrides.md. Example: "
-      + "<Transport name=\"tcp\" provider=\"zero-tcp\" port=\"8032\"/>.";
+      + "<Transport name=\"tcp\" provider=\"nio-tcp\" port=\"8032\"/>.";
   private static final Map<String, String> TCP_OPTIONS = Map.of(
       "reader-workers", "socket-reader", "writer-workers", "socket-writer",
+      "acceptor-buffer-size", "socket-acceptor-buffer-size",
+      "reader-buffer-size", "socket-reader-buffer-size",
+      "writer-buffer-size", "socket-writer-buffer-size");
+  private static final Map<String, String> NIO_OPTIONS = Map.of(
       "acceptor-buffer-size", "socket-acceptor-buffer-size",
       "reader-buffer-size", "socket-reader-buffer-size",
       "writer-buffer-size", "socket-writer-buffer-size");
@@ -227,13 +234,24 @@ final class NamedTransportConfiguration {
           + ("jetty-http".equals(endpoint.provider) ? "HTTP service" : address)
           + ":" + endpoint.port + " " + endpoint.options);
     }
-    var tcp = byProvider.get("zero-tcp");
+    var legacyTcp = byProvider.get("zero-tcp");
+    var nioTcp = byProvider.get("nio-tcp");
+    if (legacyTcp != null && nioTcp != null) {
+      throw invalid("TCP", "select one primary TCP provider, not both");
+    }
+    var tcp = nioTcp == null ? legacyTcp : nioTcp;
     var udp = byProvider.get("zero-udp");
     var ws = byProvider.get("netty-websocket");
     if (udp != null && (tcp == null || !tcp.name.equals(udp.dependency))) {
-      throw invalid(udp.name + ".depends-on", "must name the enabled zero-tcp endpoint");
+      throw invalid(udp.name + ".depends-on", "must name the enabled TCP endpoint");
     }
-    if (tcp != null) {
+    if (nioTcp != null) {
+      if (udp != null && (Integer.parseInt(udp.options.get("cache-size")) != 1
+          || Integer.parseInt(nioTcp.options.get("reader-buffer-size")) > LocalDatagramDelivery.MAX_PAYLOAD_BYTES)) {
+        throw invalid(udp.name, "configured NIO UDP requires cache-size=1 and reader-buffer-size <= 65507");
+      }
+      lines.add("NIO TCP: per-connection virtual I/O; independent UDP readers=" + (udp == null ? 0 : 1));
+    } else if (tcp != null) {
       int readers = Integer.parseInt(tcp.options.get("reader-workers"));
       if (udp != null && readers < 2) {
         throw invalid(tcp.name + ".reader-workers",
@@ -243,8 +261,8 @@ final class NamedTransportConfiguration {
       lines.add("Zero readers: TCP=" + (readers - datagrams) + ", UDP=" + datagrams);
     }
 
-    // Lower only after all named declarations have been checked. The startup engines
-    // retain their accepted settings and lifecycle; no new provider is selected implicitly.
+    // Lower only after all named declarations have been checked. The original TCP
+    // provider remains an explicit comparison baseline during migration.
     put(workers, "Worker", "socket-reader", "1");
     put(workers, "Worker", "socket-writer", "2");
     put(workers, "Worker", "websocket-producer", "0");
@@ -254,7 +272,12 @@ final class NamedTransportConfiguration {
       put(networkProperties, "Property", buffer, "1024");
     }
     put(networkProperties, "Property", "websocket-using-ssl", "false");
-    lowerOptions(tcp, TCP_OPTIONS, networkProperties, workers);
+    lowerOptions(legacyTcp, TCP_OPTIONS, networkProperties, workers);
+    if (nioTcp != null) {
+      lowerOptions(nioTcp, NIO_OPTIONS, networkProperties, workers);
+      put(networkProperties, "Property", "tcp-transport-selection", TcpTransportSelection.NIO_PRIMARY
+          + ":" + nioTcp.options.get("max-connections"));
+    }
     lowerOptions(ws, WS_OPTIONS, networkProperties, workers);
     var sockets = section(network, "Sockets", true);
     for (Endpoint endpoint : named.values()) {
@@ -339,10 +362,13 @@ final class NamedTransportConfiguration {
       } else if (parts.length == 4 && "property".equals(parts[2])
           && endpoint.allowedOptions().contains(parts[3])) {
         endpoint.options.put(parts[3], value);
-        String mapped = ("zero-tcp".equals(endpoint.provider) ? TCP_OPTIONS : WS_OPTIONS)
-            .get(parts[3]);
-        String log = mapped == null ? endpoint.logPath() + "/cacheSize"
-            : runtimeKey(mapped);
+        String mapped = switch (endpoint.provider) {
+          case "zero-tcp" -> TCP_OPTIONS.get(parts[3]);
+          case "nio-tcp" -> NIO_OPTIONS.get(parts[3]);
+          default -> WS_OPTIONS.get(parts[3]);
+        };
+        String log = "max-connections".equals(parts[3]) ? "/NETWORK_TCP_TRANSPORT_SELECTION"
+            : mapped == null ? endpoint.logPath() + "/cacheSize" : runtimeKey(mapped);
         paths.put(key, log);
       } else {
         throw invalid(key, "expected port, enabled, or property.<provider-option>");
@@ -380,9 +406,9 @@ final class NamedTransportConfiguration {
       }
       provider = node.getAttribute("provider");
       if (service != "jetty-http".equals(provider)
-          || !Set.of("zero-tcp", "zero-udp", "netty-websocket", "jetty-http").contains(provider)) {
+          || !Set.of("nio-tcp", "zero-tcp", "zero-udp", "netty-websocket", "jetty-http").contains(provider)) {
         throw invalid(name + ".provider",
-            "expected zero-tcp, zero-udp, netty-websocket, or jetty-http under Services");
+            "expected nio-tcp, zero-tcp, zero-udp, netty-websocket, or jetty-http under Services");
       }
       for (int i = 0; i < node.getAttributes().getLength(); i++) {
         String attribute = node.getAttributes().item(i).getNodeName();
@@ -408,6 +434,7 @@ final class NamedTransportConfiguration {
     private Set<String> allowedOptions() {
       return switch (provider) {
         case "zero-tcp" -> TCP_OPTIONS.keySet();
+        case "nio-tcp" -> Set.of("max-connections", "acceptor-buffer-size", "reader-buffer-size", "writer-buffer-size");
         case "zero-udp" -> Set.of("cache-size");
         case "netty-websocket" -> WS_OPTIONS.keySet();
         default -> Set.of();
@@ -422,10 +449,11 @@ final class NamedTransportConfiguration {
       for (String option : allowedOptions().stream().sorted().toList()) {
         String fallback = switch (option) {
           case "ssl" -> "false";
+          case "max-connections" -> Integer.toString(ConfiguredNioTcpSettings.DEFAULT_CONNECTIONS);
           case "reader-workers" -> datagramsEnabled ? "2" : "1";
           case "producer-workers", "consumer-workers", "cache-size" -> "1";
           case "writer-workers" -> "2";
-          default -> "1024";
+          default -> "nio-tcp".equals(provider) ? "32768" : "1024";
         };
         if (!options.containsKey(option)) {
           options.put(option, fallback);
@@ -434,14 +462,22 @@ final class NamedTransportConfiguration {
         if ("ssl".equals(option)) {
           options.put(option, Boolean.toString(bool(name + "." + option, options.get(option))));
         } else {
-          options.put(option, Integer.toString(integer(name + "." + option, options.get(option), 1)));
+          int value = integer(name + "." + option, options.get(option), 1);
+          if ("nio-tcp".equals(provider)) {
+            int maximum = "max-connections".equals(option) ? ConfiguredNioTcpSettings.MAX_CONNECTIONS
+                : ConfiguredNioTcpSettings.MAX_BUFFER_BYTES;
+            if (value > maximum) {
+              throw invalid(name + "." + option, "expected an integer <= " + maximum);
+            }
+          }
+          options.put(option, Integer.toString(value));
         }
       }
     }
 
     private String type() {
       return switch (provider) {
-        case "zero-tcp" -> "tcp";
+        case "zero-tcp", "nio-tcp" -> "tcp";
         case "zero-udp" -> "udp";
         case "netty-websocket" -> "websocket";
         default -> "http";

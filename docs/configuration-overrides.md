@@ -13,7 +13,7 @@ copy it into production without reviewing listener exposure and resource limits.
 - [Complete XML example](#complete-xml-example)
 - [Server identity and profiles](#server-identity-and-profiles)
 - [Transport declarations](#transport-declarations)
-- [TCP](#tcp-zero-tcp)
+- [TCP](#tcp-nio-tcp)
 - [UDP](#udp-zero-udp)
 - [WebSocket](#websocket-netty-websocket)
 - [HTTP services](#http-services-jetty-http)
@@ -84,9 +84,8 @@ Jetty binding is not restricted by `server-address`.
     </Properties>
     <Network>
         <Transports>
-            <Transport name="game-tcp" provider="zero-tcp" port="8032">
-                <Property name="reader-workers">4</Property>
-                <Property name="writer-workers">2</Property>
+            <Transport name="game-tcp" provider="nio-tcp" port="8032">
+                <Property name="max-connections">2048</Property>
                 <Property name="acceptor-buffer-size">1024</Property>
                 <Property name="reader-buffer-size">1024</Property>
                 <Property name="writer-buffer-size">1024</Property>
@@ -183,10 +182,10 @@ Path: `Server/Network/Transports/Transport`.
 | Attribute | Required | Valid value / default |
 | --- | --- | --- |
 | `name` | Yes | Globally unique endpoint identifier, starts with a letter or digit; subsequent letters, digits, hyphens and underscores allowed. |
-| `provider` | Yes | `zero-tcp`, `zero-udp`, `netty-websocket`. |
+| `provider` | Yes | `nio-tcp`, `zero-udp`, `netty-websocket`; `zero-tcp` is a temporary comparison provider. |
 | `port` | Yes | Fixed integer 1–65535, including on disabled declarations; select an available unprivileged port when possible. |
 | `enabled` | No | `true` (default) or `false`. A disabled declaration does not bind or accept clients. Its explicit settings are still validated. |
-| `depends-on` | For enabled UDP | Name of the enabled `zero-tcp` transport; prohibited on other providers. |
+| `depends-on` | For enabled UDP | Name of the enabled TCP transport; prohibited on other providers. |
 | `bind-address` | No | If supplied, must equal the effective `server-address`; independent per-listener binds are not supported. |
 
 No game transport is implicitly created in a custom file. The bundled
@@ -199,33 +198,28 @@ JVM are not supported yet. TCP, WebSocket and HTTP cannot share a numerical
 port when enabled. UDP can share the number of a stream port because it uses
 a datagram socket.
 
-### TCP (zero-tcp)
+### TCP (nio-tcp)
 
 Reliable ordered byte stream for native clients. TenIO framing turns the stream
 into packets; a socket read does not necessarily correspond to one packet.
 
-| Provider property | Default if omitted | Range / unit | Purpose and tuning |
+| Provider property | Default | Range / unit | Purpose |
 | --- | --- | --- | --- |
-| `reader-workers` | 1 without UDP; 2 with UDP | Positive thread count, at least 2 with UDP | Shared Zero reader pool. Increase only if receive processing is saturated. |
-| `writer-workers` | 2 | Positive thread count | Socket writer workers that flush queued output. More threads are not necessarily faster. |
-| `acceptor-buffer-size` | 1024 | Positive bytes | Socket acceptor buffer setting. Do not confuse it with maximum players or listen backlog. |
-| `reader-buffer-size` | 1024 | Positive bytes | Buffer for incoming socket data; larger buffers cost more memory. |
-| `writer-buffer-size` | 1024 | Positive bytes | Socket write handling buffer; not an outbound queue limit. |
+| `max-connections` | 2048 | 1–65535 physical connections | Bounds concurrent provider routes; independent of player and per-IP limits. |
+| `acceptor-buffer-size` | 32768 | 1–1048576 bytes | OS listener receive-buffer request. |
+| `reader-buffer-size` | 32768 | 1–1048576 bytes | OS connected-socket receive-buffer request; with UDP, at most 65507. |
+| `writer-buffer-size` | 32768 | 1–1048576 bytes | OS connected-socket send-buffer request. |
 
-The reader pool is shared with UDP. When UDP is enabled, floor(N/2) is
-allocated to UDP, and the remainder to TCP. Examples:
+NIO TCP uses virtual I/O tasks per connection and bounded application queues.
+The old reader/writer worker properties do not apply. Actual socket buffer
+sizes may differ from OS requests. A failed bind stops startup; the runtime
+does not silently fall back to another TCP engine.
 
-| Configured reader-workers | TCP only | With UDP (TCP / UDP) |
-| --- | --- | --- |
-| 1 | 1 | Invalid |
-| 2 | 2 | 1 / 1 |
-| 3 | 3 | 2 / 1 |
-| 4 | 4 | 2 / 2 |
-| 8 | 8 | 4 / 4 |
-
-There is no independent UDP reader-worker property. Monitor actual queue
-pressure, throughput, CPU and allocation before increasing workers or buffers.
-The acceptor worker count is currently controlled by the runtime, not XML.
+During migration, explicit `zero-tcp` remains available for comparison with
+the old shared reader/writer pool. Its existing configuration still works;
+do not declare both TCP providers simultaneously. With the new provider,
+UDP uses a single exclusive channel and one independent reader. Additional
+UDP channel configurations are not yet supported by this path.
 
 ### UDP (zero-udp)
 
@@ -242,15 +236,14 @@ UDP has the same reliable delivery semantics as TCP.
 
 | Provider property | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
-| `cache-size` | 1 | Positive channel count | Number of datagram channels registered on a selector. Values above 1 depend on compatible OS socket reuse support. |
+| `cache-size` | 1 | Positive channel count | Number of datagram channels registered on a selector. For NIO TCP use 1; multiple channels are limited to the old comparison provider. |
 
 An enabled UDP endpoint must reference an enabled TCP endpoint by name.
 The application must provide the datagram access validation and result
 handlers (`EventAccessDatagramChannelRequestValidation` and
 `EventAccessDatagramChannelRequestValidationResult`). UDP is not an
 independent login mechanism. Leave cache size at 1 for portable setups.
-The operating system and actual provider startup determine whether a
-larger value can bind correctly.
+For NIO TCP, other cache sizes are rejected before binding.
 
 ### WebSocket (netty-websocket)
 
@@ -461,7 +454,7 @@ Standalone applications forward `main(String[] args)` to
 `ApplicationLauncher.run(MyServer.class, args)`.
 
 ```cmd
-java -jar my-server.jar --config=server.xml --server-address=127.0.0.1 --transport.game-tcp.port=8039 --transport.game-tcp.property.reader-workers=4 --transport.game-udp.enabled=false
+java -jar my-server.jar --config=server.xml --server-address=127.0.0.1 --transport.game-tcp.port=8039 --transport.game-tcp.property.max-connections=2048 --transport.game-udp.enabled=false
 ```
 
 Use `--key=value`; in IntelliJ, put arguments under **Program arguments**.
@@ -506,21 +499,21 @@ to TenIO.
 <Server schemaVersion="2">
     <Network>
         <Transports>
-            <Transport name="tcp" provider="zero-tcp" port="8032"/>
+            <Transport name="tcp" provider="nio-tcp" port="8032"/>
         </Transports>
     </Network>
 </Server>
 ```
 
-Uses loopback, one reader, two writers, one processor, and all other
+Uses loopback, bounded NIO connections, one processor, and all other
 documented defaults. It does not open UDP, WebSocket or HTTP.
 
 ### Add browser clients without UDP
 
 ```xml
 <Transports>
-    <Transport name="tcp" provider="zero-tcp" port="8032">
-        <Property name="reader-workers">2</Property>
+    <Transport name="tcp" provider="nio-tcp" port="8032">
+        <Property name="max-connections">2048</Property>
     </Transport>
     <Transport name="browser" provider="netty-websocket" port="8033"/>
 </Transports>
@@ -534,14 +527,14 @@ use their corresponding server ports and the supported application protocol.
 
 ```xml
 <Transports>
-    <Transport name="tcp" provider="zero-tcp" port="8032">
-        <Property name="reader-workers">4</Property>
+    <Transport name="tcp" provider="nio-tcp" port="8032">
+        <Property name="max-connections">2048</Property>
     </Transport>
     <Transport name="udp" provider="zero-udp" port="20004" depends-on="tcp"/>
 </Transports>
 ```
 
-Two TCP and two UDP reader workers. Add the required validated datagram
+One UDP reader independent from NIO TCP. Add the required validated datagram
 access handlers before starting; no independent UDP authentication.
 
 ### Multiple workers on one PC
@@ -579,8 +572,8 @@ XML example. It does not silently change a bad port or select another provider.
 | Unknown property or override | Match the exact XML key and provider scope. Check the tables above. |
 | Duplicate endpoint name | Give each transport and HTTP service a unique name. |
 | Multiple active endpoints for one provider | Keep only one active declaration of that provider per instance. |
-| UDP dependency error | Point `depends-on` to an enabled Zero TCP declaration; disable UDP if TCP is disabled. |
-| Reader count error with UDP | Set TCP's shared `reader-workers` to at least 2. |
+| UDP dependency error | Point `depends-on` to an enabled TCP declaration; disable UDP if TCP is disabled. |
+| Reader count error with UDP | For NIO use cache-size=1 and a reader buffer no greater than 65507; for the comparison provider use at least two shared readers. |
 | Port conflict in XML | Assign distinct stream ports; UDP may share a numerical stream port. |
 | Bind failure after validation | Check whether the address exists on the host or a process already occupies the endpoint. |
 | Boolean/integer error | Use `true`/`false` and integers in the documented range. |
@@ -596,7 +589,7 @@ Example correction:
 <!-- INVALID: port outside range and unknown provider -->
 <Transport name="tcp" provider="wrong-provider" port="70000"/>
 <!-- CORRECT -->
-<Transport name="tcp" provider="zero-tcp" port="8032"/>
+<Transport name="tcp" provider="nio-tcp" port="8032"/>
 ```
 
 During the 2.0.0 migration, old XML documents without a schema marker or named
