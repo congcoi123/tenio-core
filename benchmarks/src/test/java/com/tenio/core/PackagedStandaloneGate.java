@@ -47,7 +47,7 @@ import org.junit.platform.launcher.listeners.SummaryGeneratingListener;
  */
 public final class PackagedStandaloneGate {
 
-    private static final long EXPECTED_TESTS = 5L;
+    private static final long EXPECTED_TESTS = 6L;
 
     private PackagedStandaloneGate() {
     }
@@ -122,6 +122,8 @@ public final class PackagedStandaloneGate {
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "configuredPrimaryUsesNormalPortAndAuthenticatedUdp"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
+                                "configuredPrimarySupportsIndependentUdpReadersAndChannels"),
+                        selectMethod(ConfiguredTransportLauncherTest.class,
                                 "replacementSupportsStandaloneHttpDuringExtendedMixedTraffic"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "recoverySwitchesBetweenWebSocketAndStagedTcpWithoutLosingLogicalState"),
@@ -140,6 +142,6 @@ public final class PackagedStandaloneGate {
             summary.printFailuresTo(new PrintWriter(System.err, true));
             throw new IllegalStateException("Packaged standalone verification did not pass all selected tests");
         }
-        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=5");
+        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=6");
     }
 }

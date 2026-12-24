@@ -3,6 +3,7 @@
 ## Unreleased (2.0.0)
 
 ### Architecture and API
+- Bounded independent UDP reader and channel configuration for the NIO TCP provider.
 - Added named `nio-tcp` as the candidate default TCP provider, including bounded connections and authenticated UDP.
 - Grouped SPI, NIO and WebSocket under the `tenio-transport` Maven parent.
 - Expanded the API and services modules with transport-independent annotations, entity values, room discovery and replicated-state contracts; moved command dispatch, replication, discovery and operational history implementations into services.
@@ -26,7 +27,7 @@
 - Added bounded stream ingress, ordered writes, explicit cancellation and drain deadlines, admission limits and transport diagnostics.
 - Improved connection replacement, recovery fencing, shutdown ordering and cleanup after disconnect.
 - Fenced recovery completion/abort with session incarnation and recovery-generation tokens; added stale-claim regression coverage.
-- Kept QUIC and WebTransport outside this release.
+- Kept QUIC, WebTransport and KCP outside this release.
 
 ### Build and documentation
 - Restricted CI to pull requests targeting and pushes to develop/master. Maven verification runs on PRs and Maven verification plus coverage on pushes. Extended benchmarks run on pushes; no scheduled or manual workflow triggers.

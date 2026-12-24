@@ -60,8 +60,10 @@ The repository has a Maven parent (`tenio-core`), a nested transport parent (`te
 JAR modules. The application dependency for standalone and embedded use is `tenio-runtime`.
 Java package names stay under `com.tenio.core`.
 
-Supported transports are TCP, UDP, WebSocket and HTTP. QUIC and WebTransport
-are not supported in this release.
+Supported transports are TCP, UDP, WebSocket and HTTP. Optional server-to-server
+TenIO Cluster is planned for 2.0.0, with explicit configuration and event-handler
+registration; it is not implemented in the current reactor. QUIC, WebTransport
+and KCP are planned for 2.1.0.
 
 | Module | Responsibility |
 | --- | --- |

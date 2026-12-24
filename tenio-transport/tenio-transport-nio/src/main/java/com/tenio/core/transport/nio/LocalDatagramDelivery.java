@@ -31,10 +31,12 @@ import java.net.StandardProtocolFamily;
 import java.net.StandardSocketOptions;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /**
- * Bounded, nonblocking local UDP delivery for the staged TCP adapter.
+ * Bounded, nonblocking UDP delivery for provider-managed TCP connections.
  * A datagram is never retried, fragmented by this adapter, or sent through TCP.
  *
  * @since 2.0.0
@@ -43,7 +45,87 @@ public final class LocalDatagramDelivery {
     /** Conservative IPv4 maximum UDP payload including the Core packet header. */
     public static final int MAX_PAYLOAD_BYTES = 65_507;
 
+    /** Maximum independently configured UDP readers. */
+    public static final int MAX_READERS = 16;
+    /** Maximum number of configured channels across readers. */
+    public static final int MAX_CHANNELS = 64;
+
     private LocalDatagramDelivery() { }
+
+    /**
+     * Validates the configured UDP topology and bounds total socket allocation.
+     *
+     * @param readers independent reader count
+     * @param channelsPerReader channel count assigned to each reader
+     * @return total channel count
+     */
+    public static int configuredChannelCount(int readers, int channelsPerReader) {
+        if (readers < 1 || readers > MAX_READERS || channelsPerReader < 1
+                || channelsPerReader > MAX_CHANNELS || (long) readers * channelsPerReader > MAX_CHANNELS) {
+            throw new IllegalArgumentException("UDP requires 1..16 readers and 1..64 total channels");
+        }
+        return readers * channelsPerReader;
+    }
+
+    /**
+     * Binds a configured group of datagram sockets to one exact endpoint.
+     * The default single socket is exclusive. Multiple sockets deliberately
+     * request address reuse and port reuse where supported by the OS.
+     * A preflight rejects an existing bound endpoint; shared binding does
+     * not promise exclusivity against concurrent external binders.
+     *
+     * @param address configured interface or host
+     * @param port fixed configured UDP port
+     * @param count validated total channel count
+     * @return caller-owned channels; any incomplete group is closed on failure
+     * @throws IOException if the group cannot bind
+     */
+    public static List<DatagramChannel> bindConfiguredGroup(String address, int port, int count) throws IOException {
+        configuredChannelCount(1, count);
+        if (count == 1) {
+            return List.of(bindExclusive(address, port));
+        }
+        var endpoint = new InetSocketAddress(address, port);
+        if (endpoint.isUnresolved() || port < 1 || port > 65_535) {
+            throw new IllegalArgumentException("Invalid configured UDP endpoint");
+        }
+        // Check before requesting reuse. A competing binder may still race this
+        // preflight; use a single exclusive channel when exclusivity is required.
+        try (var preflight = bindExclusive(address, port)) {
+            if (!endpoint.equals(preflight.getLocalAddress())) {
+                throw new IOException("Unexpected UDP preflight address");
+            }
+        }
+        var family = endpoint.getAddress() instanceof java.net.Inet6Address
+                ? StandardProtocolFamily.INET6 : StandardProtocolFamily.INET;
+        var channels = new ArrayList<DatagramChannel>(count);
+        try {
+            for (int index = 0; index < count; index++) {
+                var channel = DatagramChannel.open(family);
+                channels.add(channel);
+                channel.configureBlocking(false);
+                channel.setOption(StandardSocketOptions.SO_REUSEADDR, true);
+                if (channel.supportedOptions().contains(StandardSocketOptions.SO_REUSEPORT)) {
+                    channel.setOption(StandardSocketOptions.SO_REUSEPORT, true);
+                }
+                channel.setOption(StandardSocketOptions.SO_BROADCAST, false);
+                channel.bind(endpoint);
+                if (!endpoint.equals(channel.getLocalAddress())) {
+                    throw new IOException("Unexpected configured UDP group address");
+                }
+            }
+            return List.copyOf(channels);
+        } catch (IOException | RuntimeException | Error failure) {
+            for (var channel : channels) {
+                try {
+                    channel.close();
+                } catch (IOException cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
+            }
+            throw failure;
+        }
+    }
 
     /**
      * Binds one exclusive local IPv4 UDP channel with no reuse or fallback.
@@ -129,6 +211,7 @@ public final class LocalDatagramDelivery {
      */
     public static boolean send(DatagramChannel channel, SocketAddress tcpPeer,
             SocketAddress udpPeer, ByteBuffer bytes) throws IOException {
+        Objects.requireNonNull(bytes, "bytes");
         return matchesLoopbackPeer(tcpPeer, udpPeer) && sendAuthenticated(channel, tcpPeer, udpPeer, bytes);
     }
 

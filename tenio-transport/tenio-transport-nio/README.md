@@ -72,3 +72,8 @@ The named `nio-tcp` provider is the primary TCP candidate. It uses the configure
 address and port, bounded connections, existing TenIO framing and session
 routing. The local pilot remains separate for verification. See the
 [configuration manual](../../docs/configuration-overrides.md).
+
+The UDP companion defaults to one exclusive datagram socket. A bounded,
+explicit multi-channel configuration requests address reuse and port reuse
+where supported. If any socket fails to bind, close the entire group instead
+of silently reverting to one socket.

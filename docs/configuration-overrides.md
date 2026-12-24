@@ -217,9 +217,8 @@ does not silently fall back to another TCP engine.
 
 During migration, explicit `zero-tcp` remains available for comparison with
 the old shared reader/writer pool. Its existing configuration still works;
-do not declare both TCP providers simultaneously. With the new provider,
-UDP uses a single exclusive channel and one independent reader. Additional
-UDP channel configurations are not yet supported by this path.
+do not declare both TCP providers simultaneously. With the new provider, UDP defaults to one exclusive channel and one independent
+reader. Explicit multi-channel settings use operating-system shared binding.
 
 ### UDP (zero-udp)
 
@@ -230,20 +229,26 @@ UDP has the same reliable delivery semantics as TCP.
 ```xml
 <Transport name="movement" provider="zero-udp" port="20004"
            depends-on="game-tcp">
+    <Property name="reader-workers">1</Property>
     <Property name="cache-size">1</Property>
 </Transport>
 ```
 
 | Provider property | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
-| `cache-size` | 1 | Positive channel count | Number of datagram channels registered on a selector. For NIO TCP use 1; multiple channels are limited to the old comparison provider. |
+| `cache-size` | 1 | 1–64 for NIO TCP | Number of datagram channels assigned to each reader. |
+| `reader-workers` | 1 | 1–16 for NIO TCP | Independent UDP reader/dispatch lanes. Total channels (readers × cache-size) cannot exceed 64. |
 
 An enabled UDP endpoint must reference an enabled TCP endpoint by name.
 The application must provide the datagram access validation and result
 handlers (`EventAccessDatagramChannelRequestValidation` and
 `EventAccessDatagramChannelRequestValidationResult`). UDP is not an
-independent login mechanism. Leave cache size at 1 for portable setups.
-For NIO TCP, other cache sizes are rejected before binding.
+independent login mechanism. Leave both settings at 1 for portable exclusive binding. For explicit multiple
+channels, the runtime preflights the endpoint, then requests address reuse
+and port reuse where supported. The OS may concentrate datagrams on a single
+socket; this is not a fairness or capacity guarantee. Shared binding is not
+exclusive against a racing external process; use one channel for exclusivity.
+An incomplete bind group is closed rather than silently downgraded.
 
 ### WebSocket (netty-websocket)
 
@@ -534,7 +539,7 @@ use their corresponding server ports and the supported application protocol.
 </Transports>
 ```
 
-One UDP reader independent from NIO TCP. Add the required validated datagram
+One UDP reader independent from NIO TCP by default. Add the required validated datagram
 access handlers before starting; no independent UDP authentication.
 
 ### Multiple workers on one PC
@@ -568,12 +573,12 @@ XML example. It does not silently change a bad port or select another provider.
 
 | Symptom | Corrective action |
 | --- | --- |
-| Unknown provider | Use one of the supported providers; QUIC and WebTransport are not in 2.0.0. |
+| Unknown provider | Use one of the supported providers; QUIC, WebTransport and KCP are not in 2.0.0. |
 | Unknown property or override | Match the exact XML key and provider scope. Check the tables above. |
 | Duplicate endpoint name | Give each transport and HTTP service a unique name. |
 | Multiple active endpoints for one provider | Keep only one active declaration of that provider per instance. |
 | UDP dependency error | Point `depends-on` to an enabled TCP declaration; disable UDP if TCP is disabled. |
-| Reader count error with UDP | For NIO use cache-size=1 and a reader buffer no greater than 65507; for the comparison provider use at least two shared readers. |
+| Reader count error with UDP | For NIO keep the total channels within 64, readers within 16 and the reader buffer within 65507; for the comparison provider use at least two shared readers. |
 | Port conflict in XML | Assign distinct stream ports; UDP may share a numerical stream port. |
 | Bind failure after validation | Check whether the address exists on the host or a process already occupies the endpoint. |
 | Boolean/integer error | Use `true`/`false` and integers in the documented range. |

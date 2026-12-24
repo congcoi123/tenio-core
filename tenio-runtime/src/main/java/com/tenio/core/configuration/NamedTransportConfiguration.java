@@ -246,13 +246,26 @@ final class NamedTransportConfiguration {
       throw invalid(udp.name + ".depends-on", "must name the enabled TCP endpoint");
     }
     if (nioTcp != null) {
-      if (udp != null && (Integer.parseInt(udp.options.get("cache-size")) != 1
-          || Integer.parseInt(nioTcp.options.get("reader-buffer-size")) > LocalDatagramDelivery.MAX_PAYLOAD_BYTES)) {
-        throw invalid(udp.name, "configured NIO UDP requires cache-size=1 and reader-buffer-size <= 65507");
+      int readers = udp == null ? 0 : Integer.parseInt(udp.options.get("reader-workers"));
+      int channels = 0;
+      if (udp != null) {
+        try {
+          channels = LocalDatagramDelivery.configuredChannelCount(
+              readers, Integer.parseInt(udp.options.get("cache-size")));
+        } catch (IllegalArgumentException failure) {
+          throw invalid(udp.name, failure.getMessage());
+        }
+        if (Integer.parseInt(nioTcp.options.get("reader-buffer-size")) > LocalDatagramDelivery.MAX_PAYLOAD_BYTES) {
+          throw invalid(udp.name, "configured NIO UDP requires reader-buffer-size <= 65507");
+        }
       }
-      lines.add("NIO TCP: per-connection virtual I/O; independent UDP readers=" + (udp == null ? 0 : 1));
+      lines.add("NIO TCP: per-connection virtual I/O; independent UDP readers=" + readers
+          + ", channels=" + channels + (channels > 1 ? " (OS-dependent shared binding)" : ""));
     } else if (tcp != null) {
       int readers = Integer.parseInt(tcp.options.get("reader-workers"));
+      if (udp != null && Integer.parseInt(udp.options.get("reader-workers")) != 1) {
+        throw invalid(udp.name + ".reader-workers", "independent UDP workers require nio-tcp");
+      }
       if (udp != null && readers < 2) {
         throw invalid(tcp.name + ".reader-workers",
             "at least 2 shared readers required with UDP");
@@ -275,6 +288,9 @@ final class NamedTransportConfiguration {
     lowerOptions(legacyTcp, TCP_OPTIONS, networkProperties, workers);
     if (nioTcp != null) {
       lowerOptions(nioTcp, NIO_OPTIONS, networkProperties, workers);
+      if (udp != null) {
+        put(workers, "Worker", "socket-reader", udp.options.get("reader-workers"));
+      }
       put(networkProperties, "Property", "tcp-transport-selection", TcpTransportSelection.NIO_PRIMARY
           + ":" + nioTcp.options.get("max-connections"));
     }
@@ -365,6 +381,7 @@ final class NamedTransportConfiguration {
         String mapped = switch (endpoint.provider) {
           case "zero-tcp" -> TCP_OPTIONS.get(parts[3]);
           case "nio-tcp" -> NIO_OPTIONS.get(parts[3]);
+          case "zero-udp" -> "reader-workers".equals(parts[3]) ? "socket-reader" : null;
           default -> WS_OPTIONS.get(parts[3]);
         };
         String log = "max-connections".equals(parts[3]) ? "/NETWORK_TCP_TRANSPORT_SELECTION"
@@ -435,7 +452,7 @@ final class NamedTransportConfiguration {
       return switch (provider) {
         case "zero-tcp" -> TCP_OPTIONS.keySet();
         case "nio-tcp" -> Set.of("max-connections", "acceptor-buffer-size", "reader-buffer-size", "writer-buffer-size");
-        case "zero-udp" -> Set.of("cache-size");
+        case "zero-udp" -> Set.of("cache-size", "reader-workers");
         case "netty-websocket" -> WS_OPTIONS.keySet();
         default -> Set.of();
       };
@@ -450,7 +467,7 @@ final class NamedTransportConfiguration {
         String fallback = switch (option) {
           case "ssl" -> "false";
           case "max-connections" -> Integer.toString(ConfiguredNioTcpSettings.DEFAULT_CONNECTIONS);
-          case "reader-workers" -> datagramsEnabled ? "2" : "1";
+          case "reader-workers" -> "zero-udp".equals(provider) ? "1" : datagramsEnabled ? "2" : "1";
           case "producer-workers", "consumer-workers", "cache-size" -> "1";
           case "writer-workers" -> "2";
           default -> "nio-tcp".equals(provider) ? "32768" : "1024";

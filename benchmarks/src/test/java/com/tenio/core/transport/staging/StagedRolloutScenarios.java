@@ -384,6 +384,47 @@ public final class StagedRolloutScenarios {
       require(replacement.getLocalAddress().equals(new InetSocketAddress(loopback, port)),
           "closed owner permits an explicit same-port UDP rebind");
     }
+    var endpoint = new InetSocketAddress(loopback, port);
+    var group = LocalDatagramDelivery.bindConfiguredGroup("127.0.0.1", port, 4);
+    try (var sender = new DatagramSocket(0, loopback)) {
+      require(group.size() == 4, "all requested UDP channels are bound");
+      for (var channel : group) {
+        require(endpoint.equals(channel.getLocalAddress()) && !channel.isBlocking(), "group owns exact port");
+      }
+      byte[] proof = {21, 43, 65};
+      sender.send(new DatagramPacket(proof, proof.length, endpoint));
+      boolean echoed = false;
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+      while (!echoed && System.nanoTime() - deadline < 0) {
+        for (var channel : group) {
+          var bytes = ByteBuffer.allocate(16);
+          var peer = channel.receive(bytes);
+          if (peer != null) {
+            require(Arrays.equals(proof, Arrays.copyOf(bytes.array(), bytes.position())), "group exact datagram");
+            bytes.flip();
+            require(LocalDatagramDelivery.sendAuthenticated(channel, peer, peer, bytes), "group reply accepted");
+            echoed = true;
+            break;
+          }
+        }
+        if (!echoed) {
+          Thread.sleep(5);
+        }
+      }
+      require(echoed, "at least one configured socket received the datagram");
+      sender.setSoTimeout(2000);
+      var reply = new DatagramPacket(new byte[16], 16);
+      sender.receive(reply);
+      require(endpoint.equals(reply.getSocketAddress()), "reply uses configured UDP port");
+      require(Arrays.equals(proof, Arrays.copyOf(reply.getData(), reply.getLength())), "group reply bytes");
+    } finally {
+      for (var channel : group) {
+        channel.close();
+      }
+    }
+    try (var rebound = LocalDatagramDelivery.bindExclusive(port)) {
+      require(endpoint.equals(rebound.getLocalAddress()), "group released every channel");
+    }
   }
 
   static void exclusiveLocalDatagramRefusesExistingOwner() throws Exception {
@@ -395,6 +436,15 @@ public final class StagedRolloutScenarios {
         throw new AssertionError("UDP bind stole or shared the existing owner: " + unexpected);
       } catch (IOException expected) {
         // No fallback or implicit retry is permitted.
+      }
+      try {
+        var unexpected = LocalDatagramDelivery.bindConfiguredGroup("127.0.0.1", port, 4);
+        for (var channel : unexpected) {
+          channel.close();
+        }
+        throw new AssertionError("Group bind shared an already owned port");
+      } catch (IOException expected) {
+        // Explicit sharing must preflight the existing owner and fail rather than steal it.
       }
       occupied.setSoTimeout(2000);
       byte[] proof = {42};

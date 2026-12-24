@@ -38,6 +38,7 @@ import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.transport.nio.LocalDatagramDelivery;
 import java.io.IOException;
 import java.nio.channels.ClosedSelectorException;
+import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 import java.util.ArrayList;
@@ -152,18 +153,30 @@ public final class ZeroReaderImpl extends AbstractZeroEngine implements ZeroRead
     socketReaderSelectionIndexer.set(0);
     socketReaderWorkerIndexer.set(0);
 
-    if (!tcpEnabled && ((!configuredPrimary && !"127.0.0.1".equals(serverAddress))
-        || udpChannelConfiguration == null || udpChannelConfiguration.cacheSize() != 1
-        || getThreadPoolSize() != 1 || getMaxBufferSize() < 1
-        || getMaxBufferSize() > LocalDatagramDelivery.MAX_PAYLOAD_BYTES)) {
-      throw new IllegalArgumentException("UDP-only reader requires one local UDP channel and worker");
+    if (!tcpEnabled) {
+      if (udpChannelConfiguration == null || getMaxBufferSize() < 1
+          || getMaxBufferSize() > LocalDatagramDelivery.MAX_PAYLOAD_BYTES) {
+        throw new IllegalArgumentException("UDP-only reader requires a valid bounded receive buffer");
+      }
+      if (configuredPrimary) {
+        LocalDatagramDelivery.configuredChannelCount(getThreadPoolSize(), udpChannelConfiguration.cacheSize());
+      } else if (!"127.0.0.1".equals(serverAddress) || udpChannelConfiguration.cacheSize() != 1
+          || getThreadPoolSize() != 1) {
+        throw new IllegalArgumentException("UDP-only reader requires one local UDP channel and worker");
+      }
     }
     int socketWorkers = tcpEnabled ? getThreadPoolSize() - getNumberOfExtraWorkers() : 0;
     int datagramWorkers = tcpEnabled ? getNumberOfExtraWorkers() : getThreadPoolSize();
     var initializedSocketReaderHandlers = new ArrayList<SocketReaderHandler>(socketWorkers);
     var initializedDatagramReaderHandlers = new ArrayList<DatagramReaderHandler>(datagramWorkers);
 
+    List<DatagramChannel> configuredChannels = List.of();
     try {
+      if (configuredPrimary && !tcpEnabled && udpChannelConfiguration != null) {
+        int count = LocalDatagramDelivery.configuredChannelCount(datagramWorkers, udpChannelConfiguration.cacheSize());
+        configuredChannels = LocalDatagramDelivery.bindConfiguredGroup(
+            serverAddress, udpChannelConfiguration.port(), count);
+      }
       for (int i = 0; i < socketWorkers; i++) {
         initializedSocketReaderHandlers.add(new SocketReaderHandler(
                 SocketUtility.createReaderBuffer(getMaxBufferSize()), getConnectionManager(),
@@ -185,17 +198,25 @@ public final class ZeroReaderImpl extends AbstractZeroEngine implements ZeroRead
             datagramReaderHandler.openDatagramChannels(serverAddress, udpChannelConfiguration.port(),
                     udpChannelConfiguration.cacheSize());
           } else if (configuredPrimary) {
-            datagramReaderHandler.openExclusiveConfiguredDatagramChannel(
-                serverAddress, udpChannelConfiguration.port());
+            int from = i * udpChannelConfiguration.cacheSize();
+            datagramReaderHandler.registerConfiguredDatagramChannels(
+                configuredChannels.subList(from, from + udpChannelConfiguration.cacheSize()));
           } else {
             datagramReaderHandler.openExclusiveLocalDatagramChannel(
                 serverAddress, udpChannelConfiguration.port());
           }
         }
       }
-    } catch (IOException | ServiceRuntimeException exception) {
+    } catch (IOException | RuntimeException exception) {
       shutdownSocketReaderHandlers(initializedSocketReaderHandlers);
       shutdownDatagramReaderHandlers(initializedDatagramReaderHandlers);
+      for (var channel : configuredChannels) {
+        try {
+          channel.close();
+        } catch (IOException cleanup) {
+          exception.addSuppressed(cleanup);
+        }
+      }
       throw new ServiceRuntimeException("Unable to initialize reader handlers", exception);
     }
 

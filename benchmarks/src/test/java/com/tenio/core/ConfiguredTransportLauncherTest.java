@@ -167,6 +167,67 @@ class ConfiguredTransportLauncherTest {
   }
 
   @Test
+  void configuredPrimarySupportsIndependentUdpReadersAndChannels() throws Exception {
+    var ports = Ports.allocate();
+    Path xml = Files.writeString(directory.resolve("primary-udp-group.xml"), """
+        <Server schemaVersion="2">
+          <Properties>
+            <Property name="profile">default</Property>
+            <Property name="server-address">127.0.0.1</Property>
+          </Properties>
+          <Network>
+            <Transports>
+              <Transport name="game-tcp" provider="nio-tcp" port="8032"/>
+              <Transport name="game-udp" provider="zero-udp" port="20004" depends-on="game-tcp">
+                <Property name="reader-workers">2</Property>
+                <Property name="cache-size">2</Property>
+              </Transport>
+              <Transport name="browser" provider="netty-websocket" port="8033"/>
+            </Transports>
+            <Properties><Property name="packet-compression-threshold-bytes">0</Property></Properties>
+          </Network>
+        </Server>
+        """);
+    String[] overrides = {
+        "--transport.game-tcp.port=" + ports.tcp(),
+        "--transport.game-udp.port=" + ports.udp(),
+        "--transport.browser.port=" + ports.websocket()};
+    try (var occupied = com.tenio.core.transport.nio.LocalDatagramDelivery.bindExclusive(ports.udp());
+         var blocked = launch(ports, xml, true, overrides)) {
+      blocked.expectFailure("Unable to initialize reader handlers");
+      assertTrue(occupied.isOpen());
+    }
+    try (var child = launch(ports, xml, true, overrides)) {
+      child.awaitLine(READY + "nio-primary:2048");
+      String firstIdentity = "udp-auth-" + UUID.randomUUID();
+      String secondIdentity = "udp-auth-" + UUID.randomUUID();
+      try (var first = connect(ports.tcp());
+           var second = connect(ports.tcp());
+           var firstUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
+           var secondUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
+           var rival = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+        exchangeTcp(first, firstIdentity, "nio-tcp");
+        exchangeTcp(second, secondIdentity, "nio-tcp");
+        int firstConvey = authenticateUdp(first, firstUdp, ports.udp(), firstIdentity);
+        int secondConvey = authenticateUdp(second, secondUdp, ports.udp(), secondIdentity);
+        assertNotEquals(firstConvey, secondConvey);
+        exchangeUdp(firstUdp, ports.udp(), firstConvey, "udp-data-first");
+        exchangeUdp(secondUdp, ports.udp(), secondConvey, "udp-data-second");
+        rival.setSoTimeout(750);
+        sendUdp(rival, ports.udp(), firstConvey, "udp-data-forged");
+        assertThrows(SocketTimeoutException.class, () -> readUdp(rival));
+        exchangeUdp(firstUdp, ports.udp(), firstConvey, "udp-data-owner");
+        exchangeUdp(secondUdp, ports.udp(), secondConvey, "udp-data-other");
+      }
+      exchangeWebSocket(ports.websocket(), "browser-group");
+      child.stop();
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+    assertUdpReleased(ports.udp());
+  }
+
+  @Test
   void configuredCompanionPreservesLegacyWireRoutesAndEnforcesItsOwnCap() throws Exception {
     var ports = Ports.allocate();
     String selection = "legacy-with-local-staged:" + ports.staged() + ":1";

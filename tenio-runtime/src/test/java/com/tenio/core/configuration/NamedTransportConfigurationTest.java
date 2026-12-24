@@ -124,6 +124,24 @@ class NamedTransportConfigurationTest {
   }
 
   @Test
+  void primaryNioSupportsBoundedIndependentUdpTopology() throws Exception {
+    String tcp = "<Transport name=\"game-tcp\" provider=\"nio-tcp\" port=\"8032\"/>";
+    var source = source(tcp + UDP, "", Map.of("transport.game-udp.property.reader-workers", "2",
+        "transport.game-udp.property.cache-size", "2"));
+    var configuration = load(source);
+    assertEquals(2, configuration.getInt(CoreConfigurationType.WORKER_SOCKET_READER));
+    assertEquals(2, ((SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_UDP)).cacheSize());
+    assertTrue(source.description().contains("independent UDP readers=2, channels=4"));
+    for (Map<String, String> invalid : java.util.List.of(
+        Map.of("transport.game-udp.property.reader-workers", "17"),
+        Map.of("transport.game-udp.property.cache-size", "65"),
+        Map.of("transport.game-udp.property.reader-workers", "16",
+            "transport.game-udp.property.cache-size", "5"))) {
+      assertThrows(IllegalArgumentException.class, () -> source(tcp + UDP, "", invalid));
+    }
+  }
+
+  @Test
   void rejectsInvalidProvidersAndConflictsWithActionableManual() {
     for (String invalid : java.util.List.of(
         TCP + TCP, TCP.replace("zero-tcp", "nio-tcp"),

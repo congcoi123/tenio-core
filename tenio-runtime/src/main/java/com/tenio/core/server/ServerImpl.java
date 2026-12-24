@@ -369,11 +369,14 @@ public final class ServerImpl extends SystemLogger implements Server {
         if (tcp == null || (ws != null && ws.port() == tcp.port()) || (http != null && http.port() == tcp.port())) {
             throw new IllegalArgumentException("Configured NIO requires a distinct fixed TCP stream endpoint");
         }
-        if (udp != null && (udp.port() < 1 || udp.port() > 65_535 || udp.cacheSize() != 1
-                || configuration.getInt(CoreConfigurationType.WORKER_SOCKET_READER) != 1
-                || readBuffer < 1 || readBuffer > LocalDatagramDelivery.MAX_PAYLOAD_BYTES)) {
-            throw new IllegalArgumentException("Configured NIO UDP requires one exclusive reader/channel "
-                    + "and a reader buffer within 1..65507 bytes");
+        if (udp != null) {
+            if (udp.port() < 1 || udp.port() > 65_535
+                    || readBuffer < 1 || readBuffer > LocalDatagramDelivery.MAX_PAYLOAD_BYTES) {
+                throw new IllegalArgumentException("Configured NIO UDP requires a fixed port "
+                        + "and a reader buffer within 1..65507 bytes");
+            }
+            LocalDatagramDelivery.configuredChannelCount(
+                    configuration.getInt(CoreConfigurationType.WORKER_SOCKET_READER), udp.cacheSize());
         }
         return new ConfiguredNioTcpSettings(configuration.getString(CoreConfigurationType.SERVER_ADDRESS),
                 tcp.port(), selection.primaryCapacity(),

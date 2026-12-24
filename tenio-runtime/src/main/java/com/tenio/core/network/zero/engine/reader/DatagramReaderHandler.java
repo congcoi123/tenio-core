@@ -44,6 +44,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -309,6 +310,27 @@ public final class DatagramReaderHandler extends SystemLogger {
         }
       }
       throw new ServiceRuntimeException("Could not bind exclusive local UDP", failure);
+    }
+  }
+
+  /**
+   * Registers the already-bound channels assigned to this configured UDP reader.
+   * The engine owns the whole bind group until all assignments succeed.
+   *
+   * @param channels nonblocking channels assigned exclusively to this selector
+   * @throws IOException if a channel cannot be registered
+   */
+  public synchronized void registerConfiguredDatagramChannels(List<DatagramChannel> channels) throws IOException {
+    if (!boundedLocal || channels.isEmpty() || !readableSelector.keys().isEmpty()) {
+      throw new IllegalArgumentException("Expected an empty bounded configured UDP reader");
+    }
+    for (var channel : channels) {
+      if (!channel.isOpen() || channel.isBlocking() || channel.getLocalAddress() == null) {
+        throw new IllegalArgumentException("Configured UDP channel must already be bound and nonblocking");
+      }
+      channel.setOption(StandardSocketOptions.SO_RCVBUF, DEFAULT_RCV_BUF);
+      channel.setOption(StandardSocketOptions.SO_SNDBUF, DEFAULT_SND_BUF);
+      channel.register(readableSelector, SelectionKey.OP_READ);
     }
   }
 
