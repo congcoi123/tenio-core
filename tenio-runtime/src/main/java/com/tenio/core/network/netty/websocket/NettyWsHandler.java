@@ -32,6 +32,7 @@ import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -193,9 +194,9 @@ public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
         return;
       }
 
-      session.addReadBytes(binaries.length);
+      ConnectionContext.require(session).addReadBytes(binaries.length);
       if (binaries.length > 0) {
-        session.setLastReliableReadTime(TimeUtility.currentTimeMillis());
+        ConnectionContext.require(session).setLastReliableReadTime(TimeUtility.currentTimeMillis());
       }
       networkReaderStatistic.updateReadBytes(binaries.length);
       networkReaderStatistic.updateReadPackets(1);
@@ -208,12 +209,12 @@ public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
       if (session.isAssociatedToPlayer(Connection.AssociatedState.NONE)) {
         // Reserve before the asynchronous event; a second pre-admission frame
         // must not compete with the first connection request.
-        if (session.tryQueueInitialConnectionRequest()) {
+        if (ConnectionContext.require(session).tryQueueInitialConnectionRequest()) {
           eventManager.emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, message);
         }
       } else if (session.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
         try {
-          session.enqueueInbound(message);
+          ConnectionContext.require(session).enqueueInbound(message);
         } catch (InboundQueueFullException exception) {
           networkReaderStatistic.updateReadDroppedPackets(1);
         }

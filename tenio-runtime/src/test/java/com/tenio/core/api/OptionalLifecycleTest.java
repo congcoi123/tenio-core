@@ -30,10 +30,12 @@ import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.discovery.RoomDirectory;
+import com.tenio.core.entity.discovery.implement.DefaultRoomDirectory;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.entity.manager.RoomManager;
 import com.tenio.core.entity.replication.ReplicatedState;
 import com.tenio.core.entity.replication.StateReplication;
+import com.tenio.core.entity.replication.implement.DefaultStateReplication;
 import com.tenio.core.server.Server;
 import org.junit.jupiter.api.Test;
 
@@ -64,8 +66,8 @@ class OptionalLifecycleTest {
         when(old.getIdentity()).thenReturn("alice");
         when(old.getConnection()).thenReturn(Optional.empty());
         when(players.getPlayerByIdentity("alice")).thenReturn(current);
-        try (var replication = new StateReplication(10, 1024, 10);
-             var directory = new RoomDirectory(Set.of(), 10, 10)) {
+        try (var replication = new DefaultStateReplication(10, 1024, 10);
+             var directory = new DefaultRoomDirectory(Set.of(), 10, 10)) {
             when(server.getStateReplication()).thenReturn(replication);
             when(rooms.getDirectory()).thenReturn(directory);
             var state = replication.createPlayer(

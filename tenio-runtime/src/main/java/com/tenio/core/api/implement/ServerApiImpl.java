@@ -39,6 +39,7 @@ import com.tenio.core.entity.define.result.PlayerJoinedRoomResult;
 import com.tenio.core.entity.define.result.PlayerLeftRoomResult;
 import com.tenio.core.entity.define.result.RoomCreatedResult;
 import com.tenio.core.entity.discovery.RoomDirectory;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.ChannelManager;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.entity.manager.RoomManager;
@@ -99,6 +100,7 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
 
     @Override
     public void login(Player player) {
+        PlayerOwnership.require(player);
         getPlayerManager().addPlayer(player);
         publishLogin(player, player.getConnection().orElse(null));
         getEventManager().emit(ServerEvent.PLAYER_LOGIN, player);

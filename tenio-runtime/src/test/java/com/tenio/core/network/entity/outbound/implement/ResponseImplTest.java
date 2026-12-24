@@ -29,6 +29,7 @@ import com.tenio.common.data.DataType;
 import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.server.Server;
 import com.tenio.core.server.ServerImpl;
 import org.junit.jupiter.api.AfterEach;
@@ -150,7 +151,7 @@ class ResponseImplTest {
 
     @Test
     void testSetRecipientSessionTcpGoesToSocketSessions() {
-        Connection session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(session.isTcp()).thenReturn(true);
         when(session.containsUdp()).thenReturn(false);
 
@@ -163,7 +164,7 @@ class ResponseImplTest {
 
     @Test
     void testSetRecipientSessionTcpWithUdpAndPrioritizedUdpGoesToDatagramSessions() {
-        Connection session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(session.isTcp()).thenReturn(true);
         when(session.containsUdp()).thenReturn(true);
 
@@ -176,7 +177,7 @@ class ResponseImplTest {
 
     @Test
     void testSetRecipientSessionTcpWithUdpAndOnlyUdpGoesToDatagramSessions() {
-        Connection session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(session.isTcp()).thenReturn(true);
         when(session.containsUdp()).thenReturn(true);
 
@@ -189,7 +190,7 @@ class ResponseImplTest {
 
     @Test
     void testSetRecipientSessionWithoutUdpIsIgnoredWhenOnlyUdp() {
-        Connection session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(session.isTcp()).thenReturn(true);
         when(session.containsUdp()).thenReturn(false);
 
@@ -202,7 +203,7 @@ class ResponseImplTest {
 
     @Test
     void testSetRecipientWebSocketIsIgnoredWhenOnlyUdp() {
-        Connection session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(session.isTcp()).thenReturn(false);
         when(session.isWebSocket()).thenReturn(true);
 
@@ -215,7 +216,7 @@ class ResponseImplTest {
 
     @Test
     void testSetRecipientSessionWebSocketGoesToWebSocketSessions() {
-        Connection session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(session.isTcp()).thenReturn(false);
         when(session.isWebSocket()).thenReturn(true);
 
@@ -228,8 +229,8 @@ class ResponseImplTest {
 
     @Test
     void testSetRecipientSessionsAddsMultiple() {
-        Connection s1 = mock(Connection.class);
-        Connection s2 = mock(Connection.class);
+        Connection s1 = mock(ConnectionContext.class);
+        Connection s2 = mock(ConnectionContext.class);
         when(s1.isTcp()).thenReturn(true);
         when(s1.containsUdp()).thenReturn(false);
         when(s2.isTcp()).thenReturn(true);
@@ -260,7 +261,7 @@ class ResponseImplTest {
     @Test
     void playerWithPhysicalConnectionButNoLogicalAuthenticationCannotRoute() {
         Player player = mock(Player.class);
-        Connection connection = mock(Connection.class);
+        Connection connection = mock(ConnectionContext.class);
         when(player.getConnection()).thenReturn(Optional.of(connection));
         response.setRecipientPlayer(player);
         response.prepareRecipients(mockServer, false);
@@ -294,7 +295,7 @@ class ResponseImplTest {
     void unassociatedAddressCannotAcquireLaterPhysicalConnection() {
         Player player = mock(Player.class);
         response.setRecipientPlayer(player);
-        Connection lateConnection = mock(Connection.class);
+        Connection lateConnection = mock(ConnectionContext.class);
         when(player.getConnection()).thenReturn(Optional.of(lateConnection));
         response.prepareRecipients(mockServer, false);
         assertNull(response.getRecipientSocketConnections());

@@ -45,6 +45,7 @@ import com.tenio.core.handler.event.EventWebSocketConnectionRefused;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import io.netty.channel.Channel;
 import java.lang.reflect.Field;
 import java.nio.channels.SocketChannel;
@@ -112,7 +113,7 @@ class ConnectionEventHandlerTest {
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
     em.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, session, message,
         ConnectionEstablishedResult.SUCCESS);
@@ -131,7 +132,7 @@ class ConnectionEventHandlerTest {
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     em.emit(ServerEvent.CONNECTION_WILL_BE_CLOSED, session, PlayerDisconnectMode.CLIENT_REQUEST);
     verify(mockEvent).onConnectionWillBeClosed(session, PlayerDisconnectMode.CLIENT_REQUEST);
   }
@@ -147,7 +148,7 @@ class ConnectionEventHandlerTest {
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     Packet packet = mock(Packet.class);
     em.emit(ServerEvent.SESSION_WRITE_MESSAGE, session, packet);
     verify(mockEvent).onWriteMessageToConnection(session, packet);

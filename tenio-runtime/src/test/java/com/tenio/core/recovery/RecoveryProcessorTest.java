@@ -31,10 +31,12 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.entity.inbound.implement.ConnectionRequest;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.server.session.SessionManager;
 import com.tenio.core.transport.session.ConnectionBinding;
@@ -79,19 +81,19 @@ class RecoveryProcessorTest {
         var events = mock(EventManager.class);
         var api = mock(ServerApi.class);
         var player = RecoveryManagerTest.player("alice");
-        var session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         var playerConnection = new java.util.concurrent.atomic.AtomicReference<Connection>();
         var playerSession = new java.util.concurrent.atomic.AtomicReference<Session>();
         when(player.getConnection()).thenAnswer(call -> Optional.ofNullable(playerConnection.get()));
         when(player.getSession()).thenAnswer(call -> Optional.ofNullable(playerSession.get()));
-        when(player.compareAndSetSession(org.mockito.ArgumentMatchers.nullable(Session.class),
+        when(PlayerOwnership.require(player).compareAndSetSession(org.mockito.ArgumentMatchers.nullable(Session.class),
                 org.mockito.ArgumentMatchers.nullable(Session.class))).thenAnswer(call ->
                 playerSession.compareAndSet(call.getArgument(0), call.getArgument(1)));
         when(session.isActivated()).thenReturn(true);
         when(session.getTransportType()).thenReturn(transport);
-        when(session.transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING))
+        when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING))
                 .thenReturn(true);
-        when(session.associatePlayer(player)).thenAnswer(call -> {
+        when(ConnectionContext.require(session).associatePlayer(player)).thenAnswer(call -> {
             playerConnection.set(session);
             return true;
         });
@@ -119,7 +121,7 @@ class RecoveryProcessorTest {
                         order.add("snapshot");
                     }
                 };
-        try (var manager = new RecoveryManager(policy, ignored -> {})) {
+        try (var manager = new DefaultRecoveryManager(policy, ignored -> {})) {
             token[0] = manager.issue(player);
             var processor = ZeroProcessorImpl.newInstance(events, api, mock(DatagramChannelManager.class));
             var connections = mock(ConnectionManager.class);
@@ -155,9 +157,9 @@ class RecoveryProcessorTest {
     void invalidRecoveryCannotFallBackToNormalLoginOrLegacyRetry() throws Exception {
         var events = mock(EventManager.class);
         var api = mock(ServerApi.class);
-        var session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(session.isActivated()).thenReturn(true);
-        when(session.transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING))
+        when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING))
                 .thenReturn(true);
         var policy = new RecoveryManagerTest.Policy() {
                     @Override
@@ -165,7 +167,7 @@ class RecoveryProcessorTest {
                         return new Credentials("alice", "bad", 0);
                     }
                 };
-        try (var manager = new RecoveryManager(policy, ignored -> {})) {
+        try (var manager = new DefaultRecoveryManager(policy, ignored -> {})) {
             var processor = ZeroProcessorImpl.newInstance(events, api, mock(DatagramChannelManager.class));
             processor.configureRecovery(manager, policy);
             var request = ConnectionRequest.newInstance();

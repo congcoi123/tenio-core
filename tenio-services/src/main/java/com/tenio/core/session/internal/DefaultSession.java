@@ -34,7 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Thread-safe default logical session implementation.
+ * Thread-safe default session implementation.
  *
  * <p>Individual lifecycle, association and activity operations are atomic. Metadata is concurrent
  * and returned by value. Composite ownership operations belong to the coordinating registry.
@@ -50,7 +50,7 @@ final class DefaultSession implements Session {
     private final AtomicReference<Instant> lastActivity = new AtomicReference<>(Instant.now());
 
     /**
-     * Creates an unassociated logical session in the CREATED state.
+     * Creates an unassociated session in the CREATED state.
      *
      * @param id the nonblank logical identifier
      * @throws IllegalArgumentException if the identifier is blank
@@ -74,7 +74,7 @@ final class DefaultSession implements Session {
         Objects.requireNonNull(expected, "expected");
         Objects.requireNonNull(next, "next");
         if (!allowed(expected, next)) {
-            throw new IllegalArgumentException("Illegal logical session transition: " + expected + " -> " + next);
+            throw new IllegalArgumentException("Illegal session transition: " + expected + " -> " + next);
         }
         return state.compareAndSet(expected, next);
     }

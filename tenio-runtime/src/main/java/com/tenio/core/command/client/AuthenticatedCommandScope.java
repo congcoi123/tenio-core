@@ -27,7 +27,7 @@ package com.tenio.core.command.client;
 import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.server.session.SessionManager;
-import com.tenio.core.session.internal.LogicalSessionRegistry.Binding;
+import com.tenio.core.session.internal.SessionRegistry.Binding;
 import com.tenio.core.api.session.Session;
 
 import java.util.Objects;
@@ -69,7 +69,7 @@ public final class AuthenticatedCommandScope {
     }
 
     /**
-     * Retrieves the original authenticated generation when addressing the same logical session.
+     * Retrieves the original authenticated generation when addressing the same session.
      *
      * @param session the response target
      * @return the command's original ownership token, if it belongs to that incarnation

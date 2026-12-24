@@ -42,6 +42,7 @@ import com.tenio.core.handler.event.EventConnectionWillBeClosed;
 import com.tenio.core.handler.event.EventSocketConnectionRefused;
 import com.tenio.core.handler.event.EventWebSocketConnectionRefused;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
 import io.netty.channel.Channel;
@@ -142,7 +143,7 @@ public final class ConnectionEventHandler {
         event -> eventManager.on(ServerEvent.SESSION_WRITE_MESSAGE, params -> {
           var session = (Connection) params[0];
           var packet = (Packet) params[1];
-          session.setLastWriteTime(TimeUtility.currentTimeMillis());
+          ConnectionContext.require(session).setLastWriteTime(TimeUtility.currentTimeMillis());
 
           event.onWriteMessageToConnection(session, packet);
 

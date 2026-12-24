@@ -35,6 +35,7 @@ import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.utility.SocketUtility;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
 import com.tenio.core.network.zero.handler.frame.BinaryPacketFramer;
@@ -89,12 +90,12 @@ public final class SocketIoHandlerImpl extends AbstractIoHandler
     if (session.isAssociatedToPlayer(Connection.AssociatedState.NONE)) {
       // Reserve before the asynchronous event; a second pre-admission frame
       // must not compete with the first connection request.
-      if (session.tryQueueInitialConnectionRequest()) {
+      if (ConnectionContext.require(session).tryQueueInitialConnectionRequest()) {
         eventManager.emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, message);
       }
     } else if (session.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
       try {
-        session.enqueueInbound(message);
+        ConnectionContext.require(session).enqueueInbound(message);
       } catch (InboundQueueFullException exception) {
         networkReaderStatistic.updateReadDroppedPackets(1);
       }
@@ -116,7 +117,7 @@ public final class SocketIoHandlerImpl extends AbstractIoHandler
   public void sessionRead(Connection session, byte[] binaries) {
     if (binaries.length > 0) {
       // Track TCP receipt before decoding; queued UDP messages share the session processor.
-      session.setLastReliableReadTime(TimeUtility.currentTimeMillis());
+      ConnectionContext.require(session).setLastReliableReadTime(TimeUtility.currentTimeMillis());
     }
     binaryPacketFramer.framing(session, binaries);
   }

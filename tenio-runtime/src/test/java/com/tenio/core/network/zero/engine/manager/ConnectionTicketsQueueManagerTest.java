@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import java.util.concurrent.BlockingQueue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -94,7 +95,7 @@ class ConnectionTicketsQueueManagerTest {
   @Test
   @DisplayName("clear should remove all elements from all queues")
   void testClearRemovesAllElements() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     manager.getQueueByElementId(0L).add(session);
     assertEquals(1, manager.getQueueByElementId(0L).size());
 

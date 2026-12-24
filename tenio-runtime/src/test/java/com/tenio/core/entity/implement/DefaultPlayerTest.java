@@ -38,7 +38,9 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.PlayerState;
 import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.room.PlayerRoleInRoom;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -66,7 +68,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test creating a new instance with session")
   void testNewInstance2() {
-    Player actualNewInstanceResult = DefaultPlayer.newInstance("Name", mock(Connection.class));
+    Player actualNewInstanceResult = DefaultPlayer.newInstance("Name", mock(ConnectionContext.class));
     assertTrue(actualNewInstanceResult.getCurrentRoom().isEmpty());
     assertEquals(PlayerRoleInRoom.SPECTATOR, actualNewInstanceResult.getRoleInRoom());
     assertFalse(actualNewInstanceResult.isLoggedIn());
@@ -108,27 +110,27 @@ class DefaultPlayerTest {
   @DisplayName("Test session setter/getter")
   void testSessionAssignment() {
     Player player = DefaultPlayer.newInstance("Test");
-    Connection session = mock(Connection.class);
-    player.setConnection(session);
+    Connection session = mock(ConnectionContext.class);
+    PlayerOwnership.require(player).setConnection(session);
     assertTrue(player.getConnection().isPresent());
-    player.setConnection(null);
+    PlayerOwnership.require(player).setConnection(null);
     assertFalse(player.getConnection().isPresent());
   }
 
   @Test
   @DisplayName("Reconnect grace period starts only after a session is detached")
   void testReconnectGracePeriod() throws Exception {
-    Player player = DefaultPlayer.newInstance("Test", mock(Connection.class));
+    Player player = DefaultPlayer.newInstance("Test", mock(ConnectionContext.class));
     player.configureMaxIdleTimeInSeconds(1);
     assertFalse(player.isReconnectGracePeriodExpired());
 
-    player.setConnection(null);
+    PlayerOwnership.require(player).setConnection(null);
     java.lang.reflect.Field field = DefaultPlayer.class.getDeclaredField("disconnectedTime");
     field.setAccessible(true);
     field.set(player, System.currentTimeMillis() - 2000L);
 
     assertTrue(player.isReconnectGracePeriodExpired());
-    player.setConnection(mock(Connection.class));
+    PlayerOwnership.require(player).setConnection(mock(ConnectionContext.class));
     assertFalse(player.isReconnectGracePeriodExpired());
   }
 
@@ -276,7 +278,7 @@ class DefaultPlayerTest {
     player.setActivated(true);
     player.setProperty("a", 1);
     player.setCurrentRoom(mock(Room.class));
-    player.setConnection(mock(Connection.class));
+    PlayerOwnership.require(player).setConnection(mock(ConnectionContext.class));
     player.clean();
     assertFalse(player.isActivated());
     assertFalse(player.isInRoom());
@@ -295,7 +297,7 @@ class DefaultPlayerTest {
   @DisplayName("containsSession returns true after session is set")
   void testContainsSessionReturnsTrueAfterSessionSet() {
     Player player = DefaultPlayer.newInstance("Test");
-    player.setConnection(mock(com.tenio.core.network.entity.connection.Connection.class));
+    PlayerOwnership.require(player).setConnection(mock(ConnectionContext.class));
     assertTrue(player.containsConnection());
   }
 

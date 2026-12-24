@@ -27,9 +27,11 @@ package com.tenio.core.recovery;
 import com.tenio.core.api.ServerApi;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
@@ -70,15 +72,15 @@ class RecoveryRetentionTest {
     void enrollmentSelectsRecoveryOrLegacyRetention(boolean enrolled, boolean legacyKeep,
                                                     ConnectionDisconnectMode reason, boolean retained) throws Exception {
         var player = RecoveryManagerTest.player("alice");
-        var session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         var players = mock(PlayerManager.class);
         var api = mock(ServerApi.class);
         when(session.getName()).thenReturn("alice");
-        when(session.beginPlayerAssociationClose()).thenReturn(true);
+        when(ConnectionContext.require(session).beginPlayerAssociationClose()).thenReturn(true);
         when(player.getConnection()).thenReturn(Optional.of(session));
         when(players.getPlayerByIdentity("alice")).thenReturn(player);
         var policy = new RecoveryManagerTest.Policy();
-        try (var manager = new RecoveryManager(policy, ignored -> {})) {
+        try (var manager = new DefaultRecoveryManager(policy, ignored -> {})) {
             String token = enrolled ? manager.issue(player) : null;
             var processor = ZeroProcessorImpl.newInstance(mock(EventManager.class), api, mock(DatagramChannelManager.class));
             processor.setPlayerManager(players);
@@ -91,8 +93,8 @@ class RecoveryRetentionTest {
                     ? PlayerDisconnectMode.CLIENT_REQUEST
                     : reason == ConnectionDisconnectMode.IDLE ? PlayerDisconnectMode.IDLE : PlayerDisconnectMode.CONNECTION_LOST;
             method.invoke(processor, session, reason, playerReason);
-            verify(player).setConnection(null);
-            verify(session).remove();
+            verify(PlayerOwnership.require(player)).setConnection(null);
+            verify(ConnectionContext.require(session)).remove();
             if (retained) {
                 verify(player, never()).clean();
                 verify(players, never()).removePlayerByIdentity(any());
@@ -112,14 +114,14 @@ class RecoveryRetentionTest {
     void replacementFenceStillPreventsCleanupOfThePlayerBeingHandedOver() throws Exception {
         var player = RecoveryManagerTest.player("alice");
         var session = ConnectionImpl.newInstance();
-        session.configureConnectionManager(mock(ConnectionManager.class));
-        session.setAssociatedToPlayer(Connection.AssociatedState.DONE);
-        session.prepareForReplacement();
-        assertFalse(session.beginPlayerAssociationClose());
+        ConnectionContext.require(session).configureConnectionManager(mock(ConnectionManager.class));
+        ConnectionContext.require(session).setAssociatedToPlayer(Connection.AssociatedState.DONE);
+        ConnectionContext.require(session).prepareForReplacement();
+        assertFalse(ConnectionContext.require(session).beginPlayerAssociationClose());
         var players = mock(PlayerManager.class);
         var api = mock(ServerApi.class);
         var policy = new RecoveryManagerTest.Policy();
-        try (var manager = new RecoveryManager(policy, ignored -> {})) {
+        try (var manager = new DefaultRecoveryManager(policy, ignored -> {})) {
             manager.issue(player);
             var processor = ZeroProcessorImpl.newInstance(mock(EventManager.class), api, mock(DatagramChannelManager.class));
             processor.setPlayerManager(players);
@@ -137,7 +139,7 @@ class RecoveryRetentionTest {
     @Test
     void aClosedManagerDoesNotFallBackToRetainingAnEnrolledPlayer() {
         var player = RecoveryManagerTest.player("alice");
-        var manager = new RecoveryManager(new RecoveryManagerTest.Policy(), ignored -> {});
+        var manager = new DefaultRecoveryManager(new RecoveryManagerTest.Policy(), ignored -> {});
         manager.issue(player);
         manager.close();
         assertFalse(manager.disconnected(player, ConnectionDisconnectMode.EXCEPTION, true));

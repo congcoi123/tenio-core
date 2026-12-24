@@ -37,6 +37,7 @@ import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.netty.NettyWebSocketImpl;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
@@ -128,23 +129,23 @@ class SlowQueueWarningLoggingTest {
     @Test
     void inboundWarnsAtThresholdThenSuppressesUntilReminder() throws Exception {
         var session = spy(ConnectionImpl.newInstance());
-        session.configureSlowConsumingInboundQueueWarningThreshold(1);
+        ConnectionContext.require(session).configureSlowConsumingInboundQueueWarningThreshold(1);
         var time = installGate(session, "inboundQueueWarning", 1);
         var message = mock(DataCollection.class);
-        session.enqueueInbound(message);
+        ConnectionContext.require(session).enqueueInbound(message);
         assertEquals(0, warnings("Inbound"));
-        session.enqueueInbound(message);
+        ConnectionContext.require(session).enqueueInbound(message);
         assertEquals(1, warnings("Inbound"));
         doThrow(new AssertionError("Suppressed warnings must not format the session"))
                 .when(session)
                 .toString();
         for (int i = 0; i < 50; i++) {
-            session.enqueueInbound(message);
+            ConnectionContext.require(session).enqueueInbound(message);
         }
         assertEquals(1, warnings("Inbound"));
         doCallRealMethod().when(session).toString();
         time.addAndGet(SlowQueueWarning.REMINDER_INTERVAL_NANOS);
-        session.enqueueInbound(message);
+        ConnectionContext.require(session).enqueueInbound(message);
         assertEquals(2, warnings("Inbound"));
     }
 
@@ -152,8 +153,8 @@ class SlowQueueWarningLoggingTest {
     void inboundRecoveryRearmsAfterTheRealConsumerDrainsTheQueue() throws Exception {
         var session = ConnectionImpl.newInstance();
         var manager = mock(ConnectionManager.class);
-        session.configureConnectionManager(manager);
-        session.configureSlowConsumingInboundQueueWarningThreshold(1);
+        ConnectionContext.require(session).configureConnectionManager(manager);
+        ConnectionContext.require(session).configureSlowConsumingInboundQueueWarningThreshold(1);
         installGate(session, "inboundQueueWarning", 1);
         var drained = new java.util.concurrent.CountDownLatch(2);
         var release = new java.util.concurrent.CompletableFuture<Void>();
@@ -170,14 +171,14 @@ class SlowQueueWarningLoggingTest {
                         eq(ServerEvent.SESSION_READ_MESSAGE),
                         eq(session),
                         any(DataCollection.class));
-        session.enqueueInbound(mock(DataCollection.class));
-        session.enqueueInbound(mock(DataCollection.class));
+        ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class));
+        ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class));
         assertEquals(1, warnings("Inbound"));
         try {
-            session.activate();
+            ConnectionContext.require(session).activate();
             assertTrue(drained.await(5, java.util.concurrent.TimeUnit.SECONDS));
-            session.enqueueInbound(mock(DataCollection.class));
-            session.enqueueInbound(mock(DataCollection.class));
+            ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class));
+            ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class));
             assertEquals(2, warnings("Inbound"));
         } finally {
             release.complete(null);
@@ -188,12 +189,12 @@ class SlowQueueWarningLoggingTest {
     @Test
     void inboundWarningSuppressionPreservesCapacityRejections() {
         var session = ConnectionImpl.newInstance();
-        session.configureSlowConsumingInboundQueueWarningThreshold(1);
-        session.configureMaxInboundQueueSize(1);
+        ConnectionContext.require(session).configureSlowConsumingInboundQueueWarningThreshold(1);
+        ConnectionContext.require(session).configureMaxInboundQueueSize(1);
         var message = mock(DataCollection.class);
-        session.enqueueInbound(message);
-        assertThrows(InboundQueueFullException.class, () -> session.enqueueInbound(message));
-        assertThrows(InboundQueueFullException.class, () -> session.enqueueInbound(message));
+        ConnectionContext.require(session).enqueueInbound(message);
+        assertThrows(InboundQueueFullException.class, () -> ConnectionContext.require(session).enqueueInbound(message));
+        assertThrows(InboundQueueFullException.class, () -> ConnectionContext.require(session).enqueueInbound(message));
         assertEquals(1, warnings("Inbound"));
     }
 
@@ -202,20 +203,20 @@ class SlowQueueWarningLoggingTest {
         var session = ConnectionImpl.newInstance();
         var queue = mock(OutboundQueue.class);
         when(queue.put(any(Packet.class))).thenReturn(OutboundQueue.Admission.ENQUEUED);
-        session.configureOutboundQueue(queue);
-        session.configureSlowConsumingOutboundQueueWarningThreshold(2);
+        ConnectionContext.require(session).configureOutboundQueue(queue);
+        ConnectionContext.require(session).configureSlowConsumingOutboundQueueWarningThreshold(2);
         var time = installGate(session, "outboundQueueWarning", 2);
         when(queue.getSnapshotSize()).thenReturn(2);
-        assertEquals(2, session.getRemainingSlowConsumingOutboundQueue());
-        assertEquals(2, session.getRemainingSlowConsumingOutboundQueue());
-        assertEquals(2, session.pollSlowConsumingOutboundQueueWarning());
-        assertEquals(0, session.pollSlowConsumingOutboundQueueWarning());
+        assertEquals(2, ConnectionContext.require(session).getRemainingSlowConsumingOutboundQueue());
+        assertEquals(2, ConnectionContext.require(session).getRemainingSlowConsumingOutboundQueue());
+        assertEquals(2, ConnectionContext.require(session).pollSlowConsumingOutboundQueueWarning());
+        assertEquals(0, ConnectionContext.require(session).pollSlowConsumingOutboundQueueWarning());
         time.addAndGet(SlowQueueWarning.REMINDER_INTERVAL_NANOS);
-        assertEquals(2, session.pollSlowConsumingOutboundQueueWarning());
+        assertEquals(2, ConnectionContext.require(session).pollSlowConsumingOutboundQueueWarning());
         when(queue.getSnapshotSize()).thenReturn(1);
-        assertEquals(0, session.pollSlowConsumingOutboundQueueWarning());
+        assertEquals(0, ConnectionContext.require(session).pollSlowConsumingOutboundQueueWarning());
         when(queue.getSnapshotSize()).thenReturn(2);
-        assertEquals(2, session.pollSlowConsumingOutboundQueueWarning());
+        assertEquals(2, ConnectionContext.require(session).pollSlowConsumingOutboundQueueWarning());
     }
 
     @Test
@@ -223,15 +224,15 @@ class SlowQueueWarningLoggingTest {
         var session = ConnectionImpl.newInstance();
         var queue = mock(OutboundQueue.class);
         when(queue.put(any(Packet.class))).thenReturn(OutboundQueue.Admission.ENQUEUED);
-        session.configureOutboundQueue(queue);
+        ConnectionContext.require(session).configureOutboundQueue(queue);
         for (int threshold : new int[]{0, -1}) {
-            session.configureSlowConsumingInboundQueueWarningThreshold(threshold);
-            session.configureSlowConsumingOutboundQueueWarningThreshold(threshold);
+            ConnectionContext.require(session).configureSlowConsumingInboundQueueWarningThreshold(threshold);
+            ConnectionContext.require(session).configureSlowConsumingOutboundQueueWarningThreshold(threshold);
             assertNull(field(session, "inboundQueueWarning"));
             assertNull(field(session, "outboundQueueWarning"));
-            session.enqueueInbound(mock(DataCollection.class));
-            assertEquals(0, session.getRemainingSlowConsumingOutboundQueue());
-            assertEquals(0, session.pollSlowConsumingOutboundQueueWarning());
+            ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class));
+            assertEquals(0, ConnectionContext.require(session).getRemainingSlowConsumingOutboundQueue());
+            assertEquals(0, ConnectionContext.require(session).pollSlowConsumingOutboundQueueWarning());
         }
         verifyNoInteractions(queue);
         assertEquals(0, warnings("Inbound"));
@@ -240,17 +241,17 @@ class SlowQueueWarningLoggingTest {
     @Test
     void disablingInboundWarnLoggingSkipsClockAndDoesNotConsumeWarning() throws Exception {
         var session = ConnectionImpl.newInstance();
-        session.configureSlowConsumingInboundQueueWarningThreshold(1);
+        ConnectionContext.require(session).configureSlowConsumingInboundQueueWarningThreshold(1);
         var reads = new AtomicLong();
         setField(session, "inboundQueueWarning", new SlowQueueWarning(1, reads::incrementAndGet));
         captures.getFirst().setLevel(Level.ERROR);
         context.updateLoggers();
-        session.enqueueInbound(mock(DataCollection.class));
-        session.enqueueInbound(mock(DataCollection.class));
+        ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class));
+        ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class));
         assertEquals(0, reads.get());
         captures.getFirst().setLevel(Level.WARN);
         context.updateLoggers();
-        session.enqueueInbound(mock(DataCollection.class));
+        ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class));
         assertEquals(1, reads.get());
         assertEquals(1, warnings("Inbound"));
     }
@@ -262,8 +263,8 @@ class SlowQueueWarningLoggingTest {
         var queue = mock(OutboundQueue.class);
         when(queue.put(any(Packet.class))).thenReturn(OutboundQueue.Admission.ENQUEUED);
         when(queue.getSnapshotSize()).thenReturn(1);
-        session.configureOutboundQueue(queue);
-        session.configureSlowConsumingOutboundQueueWarningThreshold(1);
+        ConnectionContext.require(session).configureOutboundQueue(queue);
+        ConnectionContext.require(session).configureSlowConsumingOutboundQueueWarningThreshold(1);
         var time = installGate(session, "outboundQueueWarning", 1);
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         writer.setNetworkWriterStatistic(mock(NetworkWriterStatistic.class));
@@ -277,11 +278,11 @@ class SlowQueueWarningLoggingTest {
         time.addAndGet(SlowQueueWarning.REMINDER_INTERVAL_NANOS);
         enqueue(writer, session, packet);
         assertEquals(2, warnings("Outbound"));
-        verify(session, times(3)).pollSlowConsumingOutboundQueueWarning();
+        verify(ConnectionContext.require(session), times(3)).pollSlowConsumingOutboundQueueWarning();
         captures.get(1).setLevel(Level.ERROR);
         context.updateLoggers();
         enqueue(writer, session, packet);
-        verify(session, times(3)).pollSlowConsumingOutboundQueueWarning();
+        verify(ConnectionContext.require(session), times(3)).pollSlowConsumingOutboundQueueWarning();
         verify(queue, times(4)).put(packet);
     }
 
@@ -289,9 +290,9 @@ class SlowQueueWarningLoggingTest {
     void sessionsDoNotSuppressEachOthersInboundWarnings() {
         for (int i = 0; i < 2; i++) {
             var session = ConnectionImpl.newInstance();
-            session.configureSlowConsumingInboundQueueWarningThreshold(1);
-            session.enqueueInbound(mock(DataCollection.class));
-            session.enqueueInbound(mock(DataCollection.class));
+            ConnectionContext.require(session).configureSlowConsumingInboundQueueWarningThreshold(1);
+            ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class));
+            ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class));
         }
         assertEquals(2, warnings("Inbound"));
     }
@@ -301,10 +302,10 @@ class SlowQueueWarningLoggingTest {
     void fullQueuesLogBoundedWarningsWithoutStackTracesAndKeepAllDropCounts(boolean bestEffort) throws Exception {
         var session = spy(ConnectionImpl.newInstance());
         when(session.isActivated()).thenReturn(true);
-        session.enableInboundQueueMonitoring();
-        session.configureMaxInboundQueueSize(1);
-        session.configureSlowConsumingInboundQueueWarningThreshold(0);
-        session.configureSlowConsumingOutboundQueueWarningThreshold(0);
+        ConnectionContext.require(session).enableInboundQueueMonitoring();
+        ConnectionContext.require(session).configureMaxInboundQueueSize(1);
+        ConnectionContext.require(session).configureSlowConsumingInboundQueueWarningThreshold(0);
+        ConnectionContext.require(session).configureSlowConsumingOutboundQueueWarningThreshold(0);
         var time = new AtomicLong();
         setField(session, "fullQueueWarnings", new ConnectionImpl.FullQueueWarnings(time::get));
         var queue = OutboundQueueImpl.newInstance();
@@ -312,7 +313,7 @@ class SlowQueueWarningLoggingTest {
         queue.configureOutboundQueuePolicy(new DefaultOutboundQueuePolicy());
         queue.enableMonitoring(null, session.getId(), "TCP");
         queue.put(PacketImpl.newInstance());
-        session.configureOutboundQueue(queue);
+        ConnectionContext.require(session).configureOutboundQueue(queue);
         var stats = mock(NetworkWriterStatistic.class);
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         writer.setNetworkWriterStatistic(stats);
@@ -320,9 +321,9 @@ class SlowQueueWarningLoggingTest {
         if (bestEffort) {
             packet.setDeliveryOptions(DeliveryOptions.bestEffort(Duration.ZERO));
         }
-        session.enqueueInbound(mock(DataCollection.class));
+        ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class));
         for (int i = 0; i < 5; i++) {
-            assertThrows(InboundQueueFullException.class, () -> session.enqueueInbound(mock(DataCollection.class)));
+            assertThrows(InboundQueueFullException.class, () -> ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class)));
             enqueue(writer, session, packet);
         }
         assertEquals(1, fullWarnings("Inbound"));
@@ -332,7 +333,7 @@ class SlowQueueWarningLoggingTest {
         assertEquals(5, queue.statistics().fullDrops());
         verify(stats, times(5)).updateWrittenDroppedPacketsByFull(1);
         time.addAndGet(SlowQueueWarning.REMINDER_INTERVAL_NANOS);
-        assertThrows(InboundQueueFullException.class, () -> session.enqueueInbound(mock(DataCollection.class)));
+        assertThrows(InboundQueueFullException.class, () -> ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class)));
         enqueue(writer, session, packet);
         assertEquals(2, fullWarnings("Inbound"));
         assertEquals(2, fullWarnings("Outbound"));
@@ -354,13 +355,13 @@ class SlowQueueWarningLoggingTest {
         context.updateLoggers();
         var session = spy(ConnectionImpl.newInstance());
         when(session.isActivated()).thenReturn(true);
-        session.configureMaxInboundQueueSize(1);
-        session.enqueueInbound(mock(DataCollection.class));
-        assertThrows(InboundQueueFullException.class, () -> session.enqueueInbound(mock(DataCollection.class)));
+        ConnectionContext.require(session).configureMaxInboundQueueSize(1);
+        ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class));
+        assertThrows(InboundQueueFullException.class, () -> ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class)));
         var queue = mock(OutboundQueue.class);
         when(queue.put(any(Packet.class))).thenReturn(OutboundQueue.Admission.ENQUEUED);
         when(queue.put(any(Packet.class))).thenReturn(OutboundQueue.Admission.DROPPED);
-        session.configureOutboundQueue(queue);
+        ConnectionContext.require(session).configureOutboundQueue(queue);
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         writer.setNetworkWriterStatistic(mock(NetworkWriterStatistic.class));
         enqueue(writer, session, PacketImpl.newInstance());
@@ -368,7 +369,7 @@ class SlowQueueWarningLoggingTest {
         assertEquals(0, appender.events.size());
         captures.getFirst().setLevel(Level.WARN);
         context.updateLoggers();
-        assertThrows(InboundQueueFullException.class, () -> session.enqueueInbound(mock(DataCollection.class)));
+        assertThrows(InboundQueueFullException.class, () -> ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class)));
         Assertions.assertNotNull(field(session, "fullQueueWarnings"));
         assertEquals(1, fullWarnings("Inbound"));
     }
@@ -384,8 +385,8 @@ class SlowQueueWarningLoggingTest {
         for (int i = 0; i < 9; i++) {
             queue.put(PacketImpl.newInstance());
         }
-        session.configureOutboundQueue(queue);
-        session.configureSlowConsumingOutboundQueueWarningThreshold(1);
+        ConnectionContext.require(session).configureOutboundQueue(queue);
+        ConnectionContext.require(session).configureSlowConsumingOutboundQueueWarningThreshold(1);
         var stats = mock(NetworkWriterStatistic.class);
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         writer.setNetworkWriterStatistic(stats);
@@ -415,8 +416,8 @@ class SlowQueueWarningLoggingTest {
             } else {
                 queue.put(PacketImpl.newInstance());
             }
-            session.configureOutboundQueue(queue);
-            session.configureSlowConsumingOutboundQueueWarningThreshold(1);
+            ConnectionContext.require(session).configureOutboundQueue(queue);
+            ConnectionContext.require(session).configureSlowConsumingOutboundQueueWarningThreshold(1);
             var stats = mock(NetworkWriterStatistic.class);
             var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
             writer.setNetworkWriterStatistic(stats);
@@ -447,7 +448,7 @@ class SlowQueueWarningLoggingTest {
         queue.configureMaxSize(10);
         queue.configureOutboundQueuePolicy((outbound, packet, capacityExceeded) -> OutboundQueuePolicy.Decision.REJECT);
         queue.enableMonitoring(null, session.getId(), "TCP");
-        session.configureOutboundQueue(queue);
+        ConnectionContext.require(session).configureOutboundQueue(queue);
         var stats = mock(NetworkWriterStatistic.class);
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         writer.setNetworkWriterStatistic(stats);
@@ -476,8 +477,8 @@ class SlowQueueWarningLoggingTest {
             queue.configureOutboundQueuePolicy((outbound, packet, capacityExceeded) ->
                     silent ? OutboundQueuePolicy.Decision.REJECT_SILENTLY : OutboundQueuePolicy.Decision.REJECT);
             queue.enableMonitoring(null, session.getId(), "TCP");
-            session.configureOutboundQueue(queue);
-            session.configureSlowConsumingOutboundQueueWarningThreshold(1);
+            ConnectionContext.require(session).configureOutboundQueue(queue);
+            ConnectionContext.require(session).configureSlowConsumingOutboundQueueWarningThreshold(1);
             var stats = mock(NetworkWriterStatistic.class);
             var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
             writer.setNetworkWriterStatistic(stats);
@@ -490,7 +491,7 @@ class SlowQueueWarningLoggingTest {
             assertEquals(10, queue.statistics().policyDrops());
             assertEquals(0, queue.getSize());
             verify(stats, times(10)).updateWrittenDroppedPacketsByPolicy(1);
-            verify(session, org.mockito.Mockito.never()).pollSlowConsumingOutboundQueueWarning();
+            verify(ConnectionContext.require(session), org.mockito.Mockito.never()).pollSlowConsumingOutboundQueueWarning();
             assertEquals(silent ? 0 : 1, appender.events.size());
             if (silent) {
                 assertNull(field(session, "fullQueueWarnings"));
@@ -507,7 +508,7 @@ class SlowQueueWarningLoggingTest {
         when(session.isActivated()).thenReturn(true);
         var channel = mock(io.netty.channel.Channel.class);
         when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 1234));
-        session.configureWebSocketChannel(channel);
+        ConnectionContext.require(session).configureWebSocketChannel(channel);
         var stats = mock(NetworkWriterStatistic.class);
         var webSocket = NettyWebSocketImpl.newInstance(mock(EventManager.class));
         webSocket.setNetworkWriterStatistic(stats);

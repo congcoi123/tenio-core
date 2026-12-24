@@ -28,6 +28,7 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.zero.utility.ZeroUtility;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.Connection;
 import org.junit.jupiter.api.Test;
 
@@ -59,7 +60,7 @@ import static org.mockito.Mockito.when;
 class RecoveryManagerTest {
 
     static Player player(String identity) {
-        Player player = mock(Player.class);
+        Player player = mock(PlayerOwnership.class);
         when(player.getIdentity()).thenReturn(identity);
         when(player.isLoggedIn()).thenReturn(true);
         return player;
@@ -69,7 +70,7 @@ class RecoveryManagerTest {
     void tokenIsIdentityBoundSingleUseAndRotatedAfterResume() {
         var policy = new Policy();
         var player = player("alice");
-        try (var recovery = new RecoveryManager(policy, ignored -> {})) {
+        try (var recovery = new DefaultRecoveryManager(policy, ignored -> {})) {
             String token = recovery.issue(player);
             assertNull(recovery.claim(new RecoveryPolicy.Credentials("bob", token, 0)));
             assertNull(recovery.claim(new RecoveryPolicy.Credentials("alice", "invalid", 0)));
@@ -91,7 +92,7 @@ class RecoveryManagerTest {
     void replayEvictionRejectsGapsAndSnapshotsCanRecoverThem() {
         var policy = new Policy();
         var player = player("alice");
-        try (var recovery = new RecoveryManager(policy, ignored -> {})) {
+        try (var recovery = new DefaultRecoveryManager(policy, ignored -> {})) {
             String token = recovery.issue(player);
             for (int i = 0; i < 3; i++) {
                 recovery.record(player, ZeroUtility.newZeroMap().putInteger("n", i));
@@ -112,7 +113,7 @@ class RecoveryManagerTest {
         var expired = new ArrayList<Player>();
         var first = player("first");
         var active = player("active");
-        try (var recovery = new RecoveryManager(policy, expired::add, time)) {
+        try (var recovery = new DefaultRecoveryManager(policy, expired::add, time)) {
             String token = recovery.issue(first);
             recovery.issue(active);
             assertTrue(recovery.disconnected(first, ConnectionDisconnectMode.LOST_IN_READ));
@@ -137,7 +138,7 @@ class RecoveryManagerTest {
                         ConnectionDisconnectMode.CLIENT_REQUEST,
                         ConnectionDisconnectMode.SERVER_DOWN)) {
             var p = player("alice");
-            try (var manager = new RecoveryManager(new Policy(), ignored -> {})) {
+            try (var manager = new DefaultRecoveryManager(new Policy(), ignored -> {})) {
                 String token = manager.issue(p);
                 assertFalse(manager.disconnected(p, mode));
                 assertNull(manager.claim(new RecoveryPolicy.Credentials("alice", token, 0)));
@@ -148,7 +149,7 @@ class RecoveryManagerTest {
     @Test
     void onlyOneConcurrentClaimWins() throws Exception {
         var p = player("alice");
-        try (var manager = new RecoveryManager(new Policy(), ignored -> {});
+        try (var manager = new DefaultRecoveryManager(new Policy(), ignored -> {});
              var workers = Executors.newVirtualThreadPerTaskExecutor()) {
             var credentials = new RecoveryPolicy.Credentials("alice", manager.issue(p), 0);
             var tasks = new ArrayList<Callable<RecoveryManager.Claim>>();
@@ -174,7 +175,7 @@ class RecoveryManagerTest {
                         return 64;
                     }
                 };
-        try (var manager = new RecoveryManager(policy, ignored -> {})) {
+        try (var manager = new DefaultRecoveryManager(policy, ignored -> {})) {
             String token = manager.issue(p);
             assertThrows(
                     IllegalArgumentException.class,
@@ -196,7 +197,7 @@ class RecoveryManagerTest {
     void replayAgeAndReadyBarrierAreBoundedAndReleasedByCompletion() throws Exception {
         var time = new Time();
         var p = player("alice");
-        try (var manager = new RecoveryManager(new Policy(), ignored -> {}, time);
+        try (var manager = new DefaultRecoveryManager(new Policy(), ignored -> {}, time);
              var worker = Executors.newVirtualThreadPerTaskExecutor()) {
             String token = manager.issue(p);
             manager.record(p, ZeroUtility.newZeroMap().putInteger("n", 1));
@@ -217,7 +218,7 @@ class RecoveryManagerTest {
         var policy = new Policy();
         policy.selected = RecoveryPolicy.Strategy.SNAPSHOT_AND_REPLAY;
         var player = player("alice");
-        try (var recovery = new RecoveryManager(policy, ignored -> {})) {
+        try (var recovery = new DefaultRecoveryManager(policy, ignored -> {})) {
             String token = recovery.issue(player);
             for (int i = 0; i < 3; i++) {
                 recovery.record(player, ZeroUtility.newZeroMap().putInteger("n", i));
@@ -245,7 +246,7 @@ class RecoveryManagerTest {
                             assertFalse(Thread.holdsLock(reference.get()));
                             return true;
                         });
-        try (var recovery = new RecoveryManager(new Policy(), ignored -> {})) {
+        try (var recovery = new DefaultRecoveryManager(new Policy(), ignored -> {})) {
             reference.set(recovery);
             String token = recovery.issue(p);
             recovery.record(p, ZeroUtility.newZeroMap());

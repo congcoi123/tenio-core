@@ -8,7 +8,7 @@ Use Java 21 and Maven. From the root of the repository, run:
 mvn clean verify checkstyle:check
 ```
 
-This builds the parent and all nine JAR modules, runs the test suite, checks
+This builds the parent and all seven JAR modules, runs the test suite, checks
 production and test source style, and produces main, source and JavaDoc JARs.
 The runtime module contains the shared integration tests, including compilation
 of the published Java examples. No additional local scripts are required for

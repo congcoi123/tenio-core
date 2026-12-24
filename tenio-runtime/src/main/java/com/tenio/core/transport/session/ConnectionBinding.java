@@ -26,7 +26,7 @@ package com.tenio.core.transport.session;
 
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.api.session.Session;
-import com.tenio.core.session.internal.LogicalSessionRegistry;
+import com.tenio.core.session.internal.SessionRegistry;
 import com.tenio.core.transport.api.TransportConnection;
 
 import java.util.Objects;
@@ -34,7 +34,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Fenced association between a logical session and its current physical connection.
+ * Fenced association between a session and its current physical connection.
  *
  * @since 2.0.0
  */
@@ -42,11 +42,11 @@ public final class ConnectionBinding {
 
     private boolean retired;
     private long lastAssociatedGeneration;
-    private final AtomicReference<LogicalSessionRegistry.Binding> playerAssociation = new AtomicReference<>();
+    private final AtomicReference<SessionRegistry.Binding> playerAssociation = new AtomicReference<>();
     private final AtomicReference<Snapshot> current = new AtomicReference<>(new Snapshot(null, 0));
 
     /**
-     * Creates a physical binding without a logical session. Authentication may associate one later.
+     * Creates a physical binding without a session. Authentication may associate one later.
      * @since 2.0.0
      */
     public ConnectionBinding() {
@@ -54,28 +54,28 @@ public final class ConnectionBinding {
     }
 
     /**
-     * Returns the authenticated logical session associated with this connection, if any.
+     * Returns the authenticated session associated with this connection, if any.
      *
      * @return the associated session or empty before authentication or after retirement
      * @since 2.0.0
      */
     public Optional<Session> session() {
-        return playerAssociation().map(LogicalSessionRegistry.Binding::session);
+        return playerAssociation().map(SessionRegistry.Binding::session);
     }
 
     /**
-     * Publishes the player-scoped logical session and exact registry generation after authentication.
+     * Publishes the player-scoped session and exact registry generation after authentication.
      *
      * @param association the exact logical ownership token
      * @return whether the token was installed or was already current
      * @throws NullPointerException if the association is null
      */
-    public synchronized boolean associate(LogicalSessionRegistry.Binding association) {
+    public synchronized boolean associate(SessionRegistry.Binding association) {
         Objects.requireNonNull(association, "association");
         if (retired) {
             return false;
         }
-        LogicalSessionRegistry.Binding previous = playerAssociation.get();
+        SessionRegistry.Binding previous = playerAssociation.get();
         if (previous == association) {
             return true;
         }
@@ -93,7 +93,7 @@ public final class ConnectionBinding {
      *
      * @return the association token when present
      */
-    public Optional<LogicalSessionRegistry.Binding> playerAssociation() {
+    public Optional<SessionRegistry.Binding> playerAssociation() {
         return Optional.ofNullable(playerAssociation.get());
     }
 
@@ -104,13 +104,13 @@ public final class ConnectionBinding {
      * @return whether this token was still current and cleared
      * @throws NullPointerException if the token is null
      */
-    public synchronized boolean clearAssociation(LogicalSessionRegistry.Binding expected) {
+    public synchronized boolean clearAssociation(SessionRegistry.Binding expected) {
         return playerAssociation.compareAndSet(Objects.requireNonNull(expected, "expected"), null);
     }
 
     /**
      * Permanently fences this physical binding against later association and clears its token.
-     * This does not close the logical session, which is independently owned by the registry.
+     * This does not close the session, which is independently owned by the registry.
      * @since 2.0.0
      */
     public synchronized void retire() {

@@ -36,11 +36,13 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.implement.DefaultPlayer;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.RemovedNonExistentPlayerException;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -115,13 +117,13 @@ class PlayerManagerImplTest {
   @Test
   @DisplayName("Test createPlayerWithSession binds an active fresh session after registering player")
   void testCreatePlayerWithSession() {
-    Connection session = mock(Connection.class);
-    when(session.associatePlayer(org.mockito.ArgumentMatchers.any(Player.class))).thenReturn(true);
+    Connection session = mock(ConnectionContext.class);
+    when(ConnectionContext.require(session).associatePlayer(org.mockito.ArgumentMatchers.any(Player.class))).thenReturn(true);
 
     Player player = playerManager.createPlayerWithConnection("dave", session);
 
     assertEquals(player, playerManager.getPlayerByIdentity("dave"));
-    verify(session).associatePlayer(player);
+    verify(ConnectionContext.require(session)).associatePlayer(player);
   }
 
   @Test
@@ -232,12 +234,12 @@ class PlayerManagerImplTest {
   @DisplayName("A room membership manager does not clear the configured reconnect grace period")
   void testRoomMembershipManagerKeepsReconnectGracePeriod() throws Exception {
     playerManager.configureMaxIdleTimeInSeconds(1);
-    Player player = DefaultPlayer.newInstance("reconnecting", mock(Connection.class));
+    Player player = DefaultPlayer.newInstance("reconnecting", mock(ConnectionContext.class));
     playerManager.addPlayer(player);
 
     PlayerManager roomPlayerManager = PlayerManagerImpl.newInstance(EventManager.newInstance());
     roomPlayerManager.addPlayer(player);
-    player.setConnection(null);
+    PlayerOwnership.require(player).setConnection(null);
     java.lang.reflect.Field field = DefaultPlayer.class.getDeclaredField("disconnectedTime");
     field.setAccessible(true);
     field.set(player, System.currentTimeMillis() - 2000L);

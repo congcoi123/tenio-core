@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.entity.discovery;
 
 import com.tenio.core.entity.Room;
+import com.tenio.core.entity.discovery.implement.DefaultRoomDirectory;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -61,7 +62,7 @@ class RoomDirectoryTest {
 
     @Test
     void firstPublicationEmitsAddAndIdenticalPublicationKeepsRevision() {
-        try (var directory = new RoomDirectory(Set.of(), 1, 1)) {
+        try (var directory = new DefaultRoomDirectory(Set.of(), 1, 1)) {
             var subscription = directory.subscribe("alice", "pong");
             var room = room(1);
 
@@ -84,7 +85,7 @@ class RoomDirectoryTest {
 
     @Test
     void changedSummaryInTheSameGroupEmitsUpdateAtCapacity() {
-        try (var directory = new RoomDirectory(Set.of(), 1, 1)) {
+        try (var directory = new DefaultRoomDirectory(Set.of(), 1, 1)) {
             var subscription = directory.subscribe("alice", "pong");
             var room = room(1);
             directory.publish(room, "pong", "duel", "waiting", Map.of());
@@ -105,7 +106,7 @@ class RoomDirectoryTest {
 
     @Test
     void movingBetweenGroupsEmitsRemoveThenAddAndUpdatesBothIndexes() {
-        try (var directory = new RoomDirectory(Set.of(), 1, 2)) {
+        try (var directory = new DefaultRoomDirectory(Set.of(), 1, 2)) {
             var oldGroup = directory.subscribe("alice", "pong");
             var newGroup = directory.subscribe("bob", "chess");
             var room = room(1);
@@ -136,7 +137,7 @@ class RoomDirectoryTest {
 
     @Test
     void groupIndexPaginationAndAllowlistedFiltersWork() {
-        try (var directory = new RoomDirectory(Set.of("rank"), 20, 5)) {
+        try (var directory = new DefaultRoomDirectory(Set.of("rank"), 20, 5)) {
             for (long i = 0; i < 6; i++) {
                 directory.publish(room(i), i < 5 ? "pong" : "chess", "duel", "waiting", Map.of("rank", 3));
             }
@@ -154,7 +155,7 @@ class RoomDirectoryTest {
 
     @Test
     void roomPropertiesAreNeverCopiedAndSubscribersReceiveOnlyTheirGroup() {
-        try (var directory = new RoomDirectory(Set.of("public"), 20, 5)) {
+        try (var directory = new DefaultRoomDirectory(Set.of("public"), 20, 5)) {
             var subscription = directory.subscribe("alice", "pong");
             var room = room(1);
             directory.publish(room, "chess", "duel", "waiting", Map.of());
@@ -172,7 +173,7 @@ class RoomDirectoryTest {
 
     @Test
     void refreshIsExplicitAndSkipsUnpublishedRooms() {
-        try (var directory = new RoomDirectory(Set.of(), 5, 5)) {
+        try (var directory = new DefaultRoomDirectory(Set.of(), 5, 5)) {
             Room room = room(1);
             directory.refresh(room);
             assertEquals(0, directory.query(RoomDirectory.Query.group("pong")).total());
@@ -188,7 +189,7 @@ class RoomDirectoryTest {
 
     @Test
     void overflowRequiresResnapshotAndAcknowledgementPreservesNewerChanges() {
-        try (var directory = new RoomDirectory(Set.of(), 5, 5)) {
+        try (var directory = new DefaultRoomDirectory(Set.of(), 5, 5)) {
             var subscription = directory.subscribe("alice", "pong");
             var room = room(1);
             for (int i = 0; i < 150; i++) {
@@ -209,7 +210,7 @@ class RoomDirectoryTest {
 
     @Test
     void resourceBoundsRejectUnboundedSubscriptionsAndFields() {
-        try (var directory = new RoomDirectory(Set.of("safe"), 1, 1)) {
+        try (var directory = new DefaultRoomDirectory(Set.of("safe"), 1, 1)) {
             directory.publish(room(1), "group", "game", "waiting", Map.of());
             assertThrows(
                     IllegalStateException.class,
@@ -226,7 +227,7 @@ class RoomDirectoryTest {
 
     @Test
     void roomGettersRunOutsideTheDirectoryMonitor() {
-        try (var directory = new RoomDirectory(Set.of(), 5, 5)) {
+        try (var directory = new DefaultRoomDirectory(Set.of(), 5, 5)) {
             Room room = room(1);
             when(room.getName())
                     .thenAnswer(
@@ -242,7 +243,7 @@ class RoomDirectoryTest {
 
     @Test
     void refreshCannotResurrectARemovedRoom() throws Exception {
-        try (var directory = new RoomDirectory(Set.of(), 5, 5);
+        try (var directory = new DefaultRoomDirectory(Set.of(), 5, 5);
              var workers = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
             Room room = room(1);
             directory.publish(room, "group", "game", "waiting", Map.of());

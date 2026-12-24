@@ -36,6 +36,7 @@ import static org.mockito.Mockito.mock;
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.network.entity.inbound.Request;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import java.net.InetSocketAddress;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -89,7 +90,7 @@ class ConnectionRequestTest {
   @Test
   @DisplayName("setSender stores the Session and getSender returns it")
   void testSetAndGetSender() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     request.setSender(session);
     assertEquals(session, request.getSender());
   }

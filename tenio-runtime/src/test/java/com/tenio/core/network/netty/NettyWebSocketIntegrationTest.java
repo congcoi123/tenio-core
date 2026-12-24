@@ -49,6 +49,7 @@ import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -125,7 +126,7 @@ class NettyWebSocketIntegrationTest {
         System.setProperty("keystore.file.path", keyPath.toString());
         System.setProperty("keystore.file.password", "changeit");
         var service = service(0);
-        var session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         var sessions = mock(ConnectionManager.class);
         var decoder = mock(BinaryPacketDecoder.class);
         var message = mock(DataCollection.class);
@@ -137,7 +138,7 @@ class NettyWebSocketIntegrationTest {
         doAnswer(invocation -> {
             delivered.complete(null);
             return null;
-        }).when(session).enqueueInbound(message);
+        }).when(ConnectionContext.require(session)).enqueueInbound(message);
         service.setConnectionManager(sessions);
         service.setPacketDecoder(decoder);
         service.setUsingSsl(tls);
@@ -248,7 +249,7 @@ class NettyWebSocketIntegrationTest {
     @Test
     void legacyWebSocketCarriesMessagePackAcrossLocalTcpPilotStop() throws Exception {
         var service = service(0);
-        var session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         var sessions = mock(ConnectionManager.class);
         var received = new LinkedBlockingQueue<DataCollection>();
         when(sessions.getConnectionByWebSocket(any())).thenReturn(session);
@@ -257,7 +258,7 @@ class NettyWebSocketIntegrationTest {
         doAnswer(call -> {
             received.add(call.getArgument(0));
             return null;
-        }).when(session).enqueueInbound(any(DataCollection.class));
+        }).when(ConnectionContext.require(session)).enqueueInbound(any(DataCollection.class));
         service.setConnectionManager(sessions);
         service.setPacketDecoder(new BinaryPacketDecoderImpl());
         service.setUsingSsl(false);

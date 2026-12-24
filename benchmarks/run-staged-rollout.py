@@ -11,7 +11,8 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-MAIN_ROOTS = tuple(sorted(ROOT.glob("tenio-*/src/main/java/com/tenio/core")))
+MAIN_ROOTS = tuple(sorted((*ROOT.glob("tenio-*/src/main/java/com/tenio/core"),
+                            *ROOT.glob("tenio-transport/tenio-*/src/main/java/com/tenio/core"))))
 
 def main_sources(relative):
     """Select classes from their actual module source directories."""
@@ -35,6 +36,52 @@ PROTOCOL = ("GenerationFencedReliablePacketWriter", "OrderedReliablePacketWriter
             "ReliableStreamPacketWriter", "ReliablePacketWriter", "ReliablePacketStream",
             "SerialPacketIngress", "StagedPacketRoute")
 SCENARIO_COUNT = 43
+CASE_CATALOG = {
+    "boundedWriterKeepsOrderAndRejectsWithoutPoisoningTail": "transport",
+    "failedWriterDrainsItsRepresentedWork": "fault-injection",
+    "boundedDirectoryRetainsOwnersAndEvictsLeastRecentlyDetached": "reconnection",
+    "replacementAndExplicitForgetMaintainAccounting": "reconnection",
+    "slowFactoryDoesNotBlockAnotherConnection": "fault-injection",
+    "stoppingWithAnOpeningBindingWaitsForItsCleanup": "rollout",
+    "rejectedSetupReleasesConnectionCapacity": "fault-injection",
+    "freshEndpointRebindsWithNoPriorOwnership": "rollout",
+    "peerCloseRejectsLateWriteWithoutFailingTheRoute": "reconnection",
+    "rejectedWriteDuringCloseAwaitsPhysicalOutcome": "reconnection",
+    "validatesDurationBeforeBinding": "fault-injection",
+    "rawSocketDeadlineIsNotExtended": "fault-injection",
+    "armedSocketCanDrainAnAdmittedWrite": "transport",
+    "blockedFactoryDoesNotKeepSocketOpen": "fault-injection",
+    "stoppedQueuedFactoryIsNotInvoked": "fault-injection",
+    "disabledDoesNotOpenOrCallApplication": "rollout",
+    "planRejectsOversizedEnvelope": "fault-injection",
+    "healthyConcurrentClientsAndRebind": "transport",
+    "bindConflictDoesNotBecomeReady": "fault-injection",
+    "stopBeforeStartDoesNotBind": "rollout",
+    "observedTimeoutDoesNotPermitRestart": "fault-injection",
+    "concurrentStartAndStopAlwaysTerminates": "rollout",
+    "reversibleRouteRehearsal": "rollout",
+    "sequentialWavesRetireAndReuseCapacity": "reconnection",
+    "stagedTrafficStatisticsHaveBoundedPercentiles": "transport",
+    "stagedCapacityWorkloadMeasuresTraffic": "transport",
+    "stagedSettingsBoundAndExerciseLargerCapacity": "transport",
+    "awaitExecutorEvenWhenCleanupCompletesOnItsOwnThread": "rollout",
+    "failedCleanupFencesReplacementButDrainsExecutor": "fault-injection",
+    "synchronousStopFailureDoesNotCancelUnconfirmedLiveApplication": "fault-injection",
+    "legacySelectionIsOptIn": "rollout",
+    "invalidTransportSelectionsCannotEnableAListener": "fault-injection",
+    "companionSelectionRejectsListenerConflicts": "fault-injection",
+    "replacementSelectionOwnsOnlyTheConfiguredPort": "rollout",
+    "replacementRejectsNonLocalOrUnsupportedConfiguration": "fault-injection",
+    "replacementRejectsInvalidModesAndBounds": "fault-injection",
+    "localDatagramDeliveryPreservesPacketAndBufferBoundaries": "transport",
+    "localDatagramDeliveryRejectsUnsupportedPeersAndBuffers": "fault-injection",
+    "replacementUdpRequiresAnIndependentBoundedLocalConfiguration": "rollout",
+    "exclusiveLocalDatagramBindsAndReusesTheExactPort": "transport",
+    "exclusiveLocalDatagramRefusesExistingOwner": "fault-injection",
+    "independentUdpAndTcpCarryConcurrentTraffic": "transport",
+    "replacementHttpRequiresDistinctFixedEndpoint": "rollout",
+}
+CASE_MARKER = re.compile(r"^benchmark-case category=([a-z-]+) name=([A-Za-z0-9]+)$", re.MULTILINE)
 MIXED = "independent-mixed-workload tcpEchoes=200 udpEchoes=201"
 RECOVERY = "recovery-workload scope=loopback-only outcome=passed"
 WORKLOAD = re.compile(
@@ -85,7 +132,14 @@ def parse_evidence(output):
 
     if output.splitlines().count(MIXED) != 1:
         raise ValueError("Expected exactly one reconciled independent mixed workload marker")
-    return {"mixedWorkload": {"tcpEchoes": 200, "udpEchoes": 201},
+    cases = CASE_MARKER.findall(output)
+    if (len(cases) != SCENARIO_COUNT
+            or sum(line.startswith("benchmark-case ") for line in output.splitlines()) != SCENARIO_COUNT
+            or {name: category for category, name in cases} != CASE_CATALOG):
+        raise ValueError("Missing, duplicate or misclassified benchmark cases")
+    case_counts = {category: sum(value == category for value in CASE_CATALOG.values())
+                   for category in sorted(set(CASE_CATALOG.values()))}
+    return {"caseCounts": case_counts, "mixedWorkload": {"tcpEchoes": 200, "udpEchoes": 201},
             "capacityWorkload": read_capacity(CAPACITY, 8),
             "configuredCapacityWorkload": read_capacity(CONFIGURED_CAPACITY, 16),
             "scenarios": SCENARIO_COUNT, "peers": peers, "exchanges": exchanges,

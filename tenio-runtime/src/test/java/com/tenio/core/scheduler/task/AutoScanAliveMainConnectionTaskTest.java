@@ -38,8 +38,10 @@ import static org.mockito.Mockito.when;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
@@ -62,8 +64,8 @@ class AutoScanAliveMainConnectionTaskTest {
   void setUp() {
     task = new AutoScanAliveMainConnectionTask();
     players = mock(PlayerManager.class);
-    player = mock(Player.class);
-    session = mock(Connection.class);
+    player = mock(PlayerOwnership.class);
+    session = mock(ConnectionContext.class);
     task.setPlayerManager(players);
     task.setTimeoutSeconds(30);
     when(players.getSnapshotPlayersList()).thenReturn(List.of(player));
@@ -132,7 +134,7 @@ class AutoScanAliveMainConnectionTaskTest {
 
   @Test
   void skipsReplacedSession() throws IOException {
-    Connection replacement = mock(Connection.class);
+    Connection replacement = mock(ConnectionContext.class);
     when(player.getConnection()).thenReturn(Optional.of(session), Optional.of(replacement));
     task.scan(31000L);
     verify(session, never()).close(any(), any());
@@ -148,8 +150,8 @@ class AutoScanAliveMainConnectionTaskTest {
 
   @Test
   void continuesAfterOneCloseFails() throws IOException {
-    Player other = mock(Player.class);
-    Connection otherSession = mock(Connection.class);
+    Player other = mock(PlayerOwnership.class);
+    Connection otherSession = mock(ConnectionContext.class);
     when(other.getConnection()).thenReturn(Optional.of(otherSession));
     when(otherSession.isTcp()).thenReturn(true);
     when(otherSession.isActivated()).thenReturn(true);
@@ -180,7 +182,7 @@ class AutoScanAliveMainConnectionTaskTest {
 
   @Test
   void continuesAfterOnePlayerLookupThrowsRuntimeException() throws IOException {
-    Player brokenPlayer = mock(Player.class);
+    Player brokenPlayer = mock(PlayerOwnership.class);
     when(brokenPlayer.getConnection()).thenThrow(new IllegalStateException("player unavailable"));
     when(players.getSnapshotPlayersList()).thenReturn(List.of(brokenPlayer, player));
 

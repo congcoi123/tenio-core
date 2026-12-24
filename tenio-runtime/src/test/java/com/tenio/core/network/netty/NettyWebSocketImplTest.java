@@ -42,6 +42,7 @@ import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -195,7 +196,7 @@ class NettyWebSocketImplTest {
   @Test
   @DisplayName("write skips inactive sessions")
   void testWriteSkipsInactiveSession() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     Packet packet = mock(Packet.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
     when(packet.getRecipients()).thenReturn(List.of(session));
@@ -212,7 +213,7 @@ class NettyWebSocketImplTest {
   @Test
   @DisplayName("write with packet marked as last closes only after write completion")
   void testWriteWithLastPacketClosesAfterWriteCompletion() throws IOException {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     Packet packet = mock(Packet.class);
     Packet packetCopy = mock(Packet.class);
     Packet encodedPacket = mock(Packet.class);
@@ -225,7 +226,7 @@ class NettyWebSocketImplTest {
     when(encoder.encode(packetCopy)).thenReturn(encodedPacket);
     when(encodedPacket.getData()).thenReturn(new byte[]{1});
     when(session.isActivated()).thenReturn(true);
-    when(session.fetchWebSocketChannel()).thenReturn(channel);
+    when(ConnectionContext.require(session).fetchWebSocketChannel()).thenReturn(channel);
     when(channel.isWritable()).thenReturn(true);
     when(channel.writeAndFlush(any())).thenReturn(future);
 
@@ -255,7 +256,7 @@ class NettyWebSocketImplTest {
   @Test
   @DisplayName("write with active non-last packet encodes and writes to websocket channel")
   void testWriteWithActiveNonLastPacketEncodesAndWrites() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     Packet packet = mock(Packet.class);
     Packet packetCopy = mock(Packet.class);
     Packet encodedPacket = mock(Packet.class);
@@ -271,7 +272,7 @@ class NettyWebSocketImplTest {
     when(encoder.encode(packetCopy)).thenReturn(encodedPacket);
     when(encodedPacket.getData()).thenReturn(new byte[]{1, 2, 3});
     when(encodedPacket.getOriginalSize()).thenReturn(3);
-    when(session.fetchWebSocketChannel()).thenReturn(nettyChannel);
+    when(ConnectionContext.require(session).fetchWebSocketChannel()).thenReturn(nettyChannel);
     when(nettyChannel.isWritable()).thenReturn(true);
     when(nettyChannel.writeAndFlush(any())).thenReturn(
         mock(io.netty.channel.ChannelFuture.class));
@@ -283,7 +284,7 @@ class NettyWebSocketImplTest {
 
     verify(encoder).encode(packetCopy);
     verify(nettyChannel).writeAndFlush(any());
-    verify(session).addWrittenBytes(3L);
+    verify(ConnectionContext.require(session)).addWrittenBytes(3L);
     verify(writerStatistic).updateWrittenBytes(3L);
     verify(writerStatistic).updateWrittenPackets(1);
   }
@@ -306,7 +307,7 @@ class NettyWebSocketImplTest {
   @Test
   @DisplayName("write with last packet does not close before future completion")
   void testWriteWithLastPacketDoesNotCloseEarly() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     Packet packet = mock(Packet.class);
     Packet packetCopy = mock(Packet.class);
     Packet encodedPacket = mock(Packet.class);
@@ -319,7 +320,7 @@ class NettyWebSocketImplTest {
     when(encoder.encode(packetCopy)).thenReturn(encodedPacket);
     when(encodedPacket.getData()).thenReturn(new byte[]{1});
     when(session.isActivated()).thenReturn(true);
-    when(session.fetchWebSocketChannel()).thenReturn(channel);
+    when(ConnectionContext.require(session).fetchWebSocketChannel()).thenReturn(channel);
     when(channel.isWritable()).thenReturn(true);
     when(channel.writeAndFlush(any())).thenReturn(future);
 

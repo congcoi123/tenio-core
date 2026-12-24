@@ -48,7 +48,7 @@ player independently of a physical
 `com.tenio.core.network.entity.connection.Connection`. The runtime manages
 session ownership, recovery and current connection binding; applications can
 read the state and update session metadata. Use `response()` for authenticated
-gameplay addressed to a player or logical session, and `connectionResponse()`
+gameplay addressed to a player or session, and `connectionResponse()`
 for a particular physical connection. Delayed responses are generation-fenced
 to prevent delivery to a replacement connection.
 
@@ -56,7 +56,7 @@ to prevent delivery to a replacement connection.
 
 ![TenIO Maven reactor structure: parent and runtime modules](assets/tenio-core-module-architecture.jpg)
 
-The repository now has a Maven parent (`tenio-core`, packaging POM) and nine
+The repository has a Maven parent (`tenio-core`), a nested transport parent (`tenio-transport`) and seven
 JAR modules. The application dependency for standalone and embedded use is `tenio-runtime`.
 Java package names stay under `com.tenio.core`.
 
@@ -65,17 +65,27 @@ are not supported in this release.
 
 | Module | Responsibility |
 | --- | --- |
-| [tenio-api](tenio-api/README.md) | Logical session contract |
-| [tenio-services](tenio-services/README.md) | Logical session registry and generation fencing |
-| [tenio-transport-spi](tenio-transport-spi/README.md) | Provider, channel and capability contracts |
-| [tenio-protocol](tenio-protocol/README.md) | Reliable stream packet ordering and ingress |
-| [tenio-transport-nio](tenio-transport-nio/README.md) | Standalone NIO TCP provider |
-| [tenio-transport-staging](tenio-transport-staging/README.md) | Explicit local staging orchestration |
-| [tenio-transport-websocket](tenio-transport-websocket/README.md) | Netty listener and SPI-backed physical WebSocket connections |
+| [tenio-api](tenio-api/README.md) | Server operations, Player, Room, Channel, Session, Connection, responses, events and service contracts |
+| [tenio-services](tenio-services/README.md) | Default player/room entities, session registry, recovery, commands, replication, discovery and history |
+| [tenio-transport](tenio-transport/README.md) | Parent POM organizing transport modules (not a JAR) |
+| [tenio-transport-spi](tenio-transport/tenio-transport-spi/README.md) | Provider, channel and capability contracts |
+| [tenio-transport-nio](tenio-transport/tenio-transport-nio/README.md) | Standalone NIO TCP provider |
+| [tenio-transport-websocket](tenio-transport/tenio-transport-websocket/README.md) | Netty listener and SPI-backed physical WebSocket connections |
 | [tenio-http](tenio-http/README.md) | Jetty servlet container and HTTP listener |
-| [tenio-runtime](tenio-runtime/README.md) | Runtime composition and central integration tests |
+| [tenio-runtime](tenio-runtime/README.md) | Runtime composition, stream protocol, staged orchestration and central integration tests |
 
-Runtime retains the existing application handshake, codec, session, controller and service-lifecycle adapters.
+Runtime retains the existing application handshake, codec, controller and service-lifecycle adapters.
+Reliable stream protocol and local staging are runtime packages rather than separate artifacts.
+Player, Room, Channel and Connection contracts are in API; native channels, decoder
+state, queues, admission transitions and traffic accounting are runtime internals.
+Player/session and connection association publication is framework-owned rather than
+part of the application-facing contracts. Use `api().login(...)` and `api().logout(...)`;
+custom players should extend `DefaultPlayer` or implement the service ownership
+capability with equivalent atomic behavior. Default player and room implementations
+and recovery authority are in services. ServerApi, room settings and their default
+policies, responses, provider-neutral events and recovery contracts are in API.
+Native socket, WebSocket refusal and packet dispatch callbacks remain runtime-owned.
+Room discovery uses the public summary contract.
 
 Build and test all modules from the repository root with Java 21 and Maven.
 See the [benchmarks](benchmarks/README.md), [installation](#installation) and [validation](docs/validation.md)

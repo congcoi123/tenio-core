@@ -40,6 +40,7 @@ import static org.mockito.Mockito.when;
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
@@ -248,7 +249,7 @@ class DatagramReaderHandlerTest {
     BinaryPacketDecoder decoder = mock(BinaryPacketDecoder.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     DataCollection dataCollection = mock(DataCollection.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
 
     DatagramReaderHandler udpHandler = createUdpHandler(
         ioHandler, policy, sessionManager, decoder, statistic, dataCollection, 42);
@@ -275,7 +276,7 @@ class DatagramReaderHandlerTest {
     BinaryPacketDecoder decoder = mock(BinaryPacketDecoder.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     DataCollection dataCollection = mock(DataCollection.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
 
     DatagramReaderHandler udpHandler = createUdpHandler(
         ioHandler, policy, sessionManager, decoder, statistic, dataCollection, 99);

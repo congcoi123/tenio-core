@@ -7,7 +7,7 @@
 <h1 align="center">TenIO Services</h1>
 
 <p align="center">
-  Logical session ownership, generation fencing and metadata storage.
+  Session recovery, entity implementations and framework services.
 </p>
 
 <p align="center">
@@ -34,11 +34,16 @@
 
 ## Module boundary
 
-Logical session ownership, generation fencing and metadata storage.
+Default player and room entities, bounded recovery and replay, session registry,
+generation fencing, command admission and dispatch, replicated state and room
+discovery implementations, operational and performance history.
 
-Direct reactor dependencies: [tenio-api](../tenio-api/README.md)
-
-No third-party runtime dependency is declared by this module. The shared integration tests are in the runtime module.
+Depends on [tenio-api](../tenio-api/README.md) and TenIO Common for shared messages, logging and the player clock. Runtime wires the services. Room
+implementations use the public membership contract rather than a runtime manager.
+The recovery implementation owns tokens, expiry and replay retention; runtime
+coordinates attachment and event delivery. The internal PlayerOwnership and
+ConnectionOwnership capabilities publish binding state on the same instances;
+custom players should extend DefaultPlayer or provide equivalent atomic ownership.
 
 ## Installation
 

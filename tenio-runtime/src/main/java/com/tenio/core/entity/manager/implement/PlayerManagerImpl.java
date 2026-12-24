@@ -32,6 +32,7 @@ import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.RemovedNonExistentPlayerException;
 import com.tenio.core.manager.AbstractManager;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -206,6 +207,6 @@ public final class PlayerManagerImpl extends AbstractManager implements PlayerMa
    * association to CLOSING between the state transition and the player-side reference update.
    */
   private boolean associateSession(Player player, Connection session) {
-    return session.associatePlayer(player);
+    return ConnectionContext.require(session).associatePlayer(player);
   }
 }

@@ -28,7 +28,7 @@ import static org.junit.platform.engine.discovery.DiscoverySelectors.selectMetho
 
 import com.tenio.core.api.session.Session;
 import com.tenio.core.network.Network;
-import com.tenio.core.session.internal.LogicalSessionRegistry;
+import com.tenio.core.session.internal.SessionRegistry;
 import com.tenio.core.transport.api.TransportProvider;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import com.tenio.core.transport.protocol.ReliablePacketStream;
@@ -67,16 +67,16 @@ public final class PackagedStandaloneGate {
         String version = args[1];
         var origins = Map.of(
                 "tenio-api", Session.class,
-                "tenio-services", LogicalSessionRegistry.class,
+                "tenio-services", SessionRegistry.class,
                 "tenio-transport-spi", TransportProvider.class,
                 "tenio-transport-nio", NioTcpStreamTransportProvider.class,
-                "tenio-protocol", ReliablePacketStream.class,
-                "tenio-transport-staging", LocalStagingPilot.class,
                 "tenio-transport-websocket", com.tenio.core.transport.netty.NettyWebSocketServer.class,
                 "tenio-http", com.tenio.core.network.jetty.engine.JettyHttpServer.class,
                 "tenio-runtime", Network.class);
         for (var entry : origins.entrySet()) {
-            Path expected = reactor.resolve(entry.getKey()).resolve("target")
+            Path module = entry.getKey().startsWith("tenio-transport-")
+                    ? reactor.resolve("tenio-transport").resolve(entry.getKey()) : reactor.resolve(entry.getKey());
+            Path expected = module.resolve("target")
                     .resolve(entry.getKey() + "-" + version + ".jar").toRealPath();
             Path actual = Path.of(entry.getValue().getProtectionDomain().getCodeSource()
                     .getLocation().toURI()).toRealPath();
@@ -85,6 +85,36 @@ public final class PackagedStandaloneGate {
             }
         }
 
+        Path runtimeJar = reactor.resolve("tenio-runtime/target/tenio-runtime-" + version + ".jar").toRealPath();
+        for (Class<?> internal : java.util.List.of(ReliablePacketStream.class, LocalStagingPilot.class,
+                com.tenio.core.network.entity.connection.internal.ConnectionContext.class)) {
+            Path actual = Path.of(internal.getProtectionDomain().getCodeSource().getLocation().toURI()).toRealPath();
+            if (!runtimeJar.equals(actual)) {
+                throw new IllegalStateException("Runtime package loaded outside its JAR: " + internal.getName());
+            }
+        }
+        var entityOrigins = Map.ofEntries(
+                Map.entry(com.tenio.core.entity.Player.class, "tenio-api"),
+                Map.entry(com.tenio.core.entity.Room.class, "tenio-api"),
+                Map.entry(com.tenio.core.network.entity.connection.Connection.class, "tenio-api"),
+                Map.entry(com.tenio.core.api.ServerApi.class, "tenio-api"),
+                Map.entry(com.tenio.core.network.entity.outbound.Response.class, "tenio-api"),
+                Map.entry(com.tenio.core.handler.event.EventPlayerConnectionReplacing.class, "tenio-api"),
+                Map.entry(com.tenio.core.recovery.RecoveryManager.class, "tenio-api"),
+                Map.entry(com.tenio.core.recovery.DefaultRecoveryManager.class, "tenio-services"),
+                Map.entry(com.tenio.core.entity.implement.DefaultPlayer.class, "tenio-services"),
+                Map.entry(com.tenio.core.entity.implement.DefaultRoom.class, "tenio-services"),
+                Map.entry(com.tenio.core.entity.internal.PlayerOwnership.class, "tenio-services"),
+                Map.entry(com.tenio.core.entity.internal.ConnectionOwnership.class, "tenio-services"));
+        for (var entry : entityOrigins.entrySet()) {
+            Path expected = reactor.resolve(entry.getValue() + "/target/" + entry.getValue()
+                    + "-" + version + ".jar").toRealPath();
+            Path actual = Path.of(entry.getKey().getProtectionDomain().getCodeSource()
+                    .getLocation().toURI()).toRealPath();
+            if (!expected.equals(actual)) {
+                throw new IllegalStateException("Wrong packaged entity origin: " + entry.getKey().getName());
+            }
+        }
         var request = LauncherDiscoveryRequestBuilder.request()
                 .selectors(
                         selectMethod(ConfiguredTransportLauncherTest.class,
@@ -108,6 +138,6 @@ public final class PackagedStandaloneGate {
             summary.printFailuresTo(new PrintWriter(System.err, true));
             throw new IllegalStateException("Packaged standalone verification did not pass all selected tests");
         }
-        System.out.println("PACKAGED_STANDALONE_PASSED modules=9 tests=4");
+        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=4");
     }
 }

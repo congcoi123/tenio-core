@@ -30,9 +30,11 @@ import com.tenio.common.data.zero.utility.ZeroUtility;
 import com.tenio.core.bootstrap.annotation.ClientCommand;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.implement.DefaultPlayer;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.server.session.SessionManager;
 import com.tenio.core.transport.session.ConnectionBinding;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -61,8 +63,8 @@ class CommandExecutionTest {
     void detachesQueuedInputAndPreservesSessionOrder() {
         var manager = new ClientCommandManager();
         var handler = new Ordered();
-        Player player = mock(Player.class);
-        Connection session = mock(Connection.class);
+        Player player = mock(PlayerOwnership.class);
+        Connection session = mock(ConnectionContext.class);
         when(player.getConnection()).thenReturn(Optional.of(session));
         when(session.isActivated()).thenReturn(true);
         when(session.getId()).thenReturn(1L);
@@ -86,8 +88,8 @@ class CommandExecutionTest {
     void queuedCommandsFromReplacedSessionAreSuppressed() {
         var manager = new ClientCommandManager();
         var handler = new Ordered();
-        Player player = mock(Player.class);
-        Connection session = mock(Connection.class);
+        Player player = mock(PlayerOwnership.class);
+        Connection session = mock(ConnectionContext.class);
         var bound = new AtomicReference<>(session);
         when(player.getConnection()).thenAnswer(call -> Optional.ofNullable(bound.get()));
         when(session.isActivated()).thenReturn(true);
@@ -97,7 +99,7 @@ class CommandExecutionTest {
             manager.invoke((short) 10, player, ZeroUtility.newZeroMap());
             CommandDispatcherTest.await(handler.entered);
             manager.invoke((short) 10, player, ZeroUtility.newZeroMap().putString("value", "stale"));
-            bound.set(mock(Connection.class));
+            bound.set(mock(ConnectionContext.class));
             handler.release.countDown();
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             while (manager.outstandingCommands() > 0 && System.nanoTime() < deadline) {
@@ -176,12 +178,12 @@ class CommandExecutionTest {
     }
 
     private static Connection connect(Player player, long id) {
-        Connection connection = mock(Connection.class);
+        Connection connection = mock(ConnectionContext.class);
         when(connection.getId()).thenReturn(id);
         when(connection.getName()).thenReturn("alice");
         when(connection.isActivated()).thenReturn(true);
         when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
-        player.setConnection(connection);
+        PlayerOwnership.require(player).setConnection(connection);
         return connection;
     }
 
@@ -232,10 +234,10 @@ class CommandExecutionTest {
         var second = new RoomOrdered();
         var room = mock(com.tenio.core.entity.Room.class);
         when(room.getId()).thenReturn(88L);
-        Player a = mock(Player.class);
-        Player b = mock(Player.class);
-        Connection sa = mock(Connection.class);
-        Connection sb = mock(Connection.class);
+        Player a = mock(PlayerOwnership.class);
+        Player b = mock(PlayerOwnership.class);
+        Connection sa = mock(ConnectionContext.class);
+        Connection sb = mock(ConnectionContext.class);
         when(a.getConnection()).thenReturn(Optional.of(sa));
         when(b.getConnection()).thenReturn(Optional.of(sb));
         when(sa.getId()).thenReturn(1L);

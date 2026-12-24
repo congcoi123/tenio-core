@@ -32,6 +32,7 @@ import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -63,9 +64,9 @@ class DeliveryAdmissionTest {
         var first = PacketImpl.newInstance();
         first.setData(new byte[]{1});
         queue.put(first);
-        var session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(session.isActivated()).thenReturn(true);
-        when(session.fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
         var dropped = PacketImpl.newInstance();
         dropped.setData(new byte[]{2});
         dropped.setDeliveryOptions(DeliveryOptions.bestEffort(Duration.ZERO));
@@ -73,7 +74,7 @@ class DeliveryAdmissionTest {
         method.setAccessible(true);
         method.invoke(writer, session, dropped);
         assertEquals(1, queue.getSize());
-        verify(session).addDroppedPackets(1);
+        verify(ConnectionContext.require(session)).addDroppedPackets(1);
         verify(stats).updateWrittenDroppedPacketsByFull(1);
     }
 
@@ -88,9 +89,9 @@ class DeliveryAdmissionTest {
         for (int i = 0; i < 9; i++) {
             queue.put(PacketImpl.newInstance());
         }
-        var session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(session.isActivated()).thenReturn(true);
-        when(session.fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
         var dropped = PacketImpl.newInstance();
         dropped.setTransportType(TransportType.UDP);
         dropped.setDeliveryOptions(DeliveryOptions.bestEffort(Duration.ZERO));
@@ -98,7 +99,7 @@ class DeliveryAdmissionTest {
         method.setAccessible(true);
         method.invoke(writer, session, dropped);
         assertEquals(9, queue.getSize());
-        verify(session).addDroppedPackets(1);
+        verify(ConnectionContext.require(session)).addDroppedPackets(1);
         verify(stats).updateWrittenDroppedPacketsByPolicy(1);
         verify(stats, never()).updateWrittenDroppedPacketsByFull(anyInt());
     }
@@ -116,9 +117,9 @@ class DeliveryAdmissionTest {
         for (int i = 0; i < 9; i++) {
             queue.put(PacketImpl.newInstance());
         }
-        var session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(session.isActivated()).thenReturn(true);
-        when(session.fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
         var udp = PacketImpl.newInstance();
         udp.setTransportType(TransportType.UDP);
         if (explicitOptions) {
@@ -130,7 +131,7 @@ class DeliveryAdmissionTest {
         assertEquals(9, queue.getSize());
         assertEquals(1, queue.statistics().policyDrops());
         assertEquals(0, queue.statistics().fullDrops());
-        verify(session).addDroppedPackets(1);
+        verify(ConnectionContext.require(session)).addDroppedPackets(1);
         verify(stats).updateWrittenDroppedPacketsByPolicy(1);
         verify(stats, never()).updateWrittenDroppedPacketsByFull(anyInt());
     }

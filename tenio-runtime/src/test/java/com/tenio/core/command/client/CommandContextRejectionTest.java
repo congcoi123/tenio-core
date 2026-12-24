@@ -28,9 +28,11 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.core.api.ServerApi;
 import com.tenio.core.bootstrap.annotation.ClientCommand;
 import com.tenio.core.entity.Player;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
 import com.tenio.core.server.core.ZeroProcessorImpl;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -58,7 +60,7 @@ class CommandContextRejectionTest {
     void missingContextIsRejectedBeforeCopyingOrDispatch(short code) {
         var manager = new ClientCommandManager();
         var handler = code == 41 ? new SessionCommand() : new RoomCommand();
-        var player = mock(Player.class);
+        Player player = mock(PlayerOwnership.class);
         var message = mock(DataCollection.class);
         try {
             manager.registerCommand(code, handler);
@@ -79,8 +81,8 @@ class CommandContextRejectionTest {
     void automaticRoutingRejectsRoomCommandsBeforeJoiningWithoutFallingBackToEvents(boolean monitoring) throws Exception {
         var manager = new ClientCommandManager();
         var handler = new RoomCommand();
-        var player = mock(Player.class);
-        var session = mock(Connection.class);
+        Player player = mock(PlayerOwnership.class);
+        Connection session = mock(ConnectionContext.class);
         var players = mock(PlayerManager.class);
         var events = mock(EventManager.class);
         var message = mock(DataCollection.class);

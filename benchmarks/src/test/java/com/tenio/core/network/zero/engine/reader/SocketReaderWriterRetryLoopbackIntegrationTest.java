@@ -40,6 +40,7 @@ import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
@@ -81,7 +82,7 @@ class SocketReaderWriterRetryLoopbackIntegrationTest {
         server.configureBlocking(false);
         server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
 
-        Connection session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         ConnectionManager sessionManager = mock(ConnectionManager.class);
         SocketIoHandler socketIoHandler = mock(SocketIoHandler.class);
         NetworkReaderStatistic readerStatistic = mock(NetworkReaderStatistic.class);
@@ -100,9 +101,9 @@ class SocketReaderWriterRetryLoopbackIntegrationTest {
 
         when(session.getId()).thenReturn(0L);
         when(session.isActivated()).thenReturn(true);
-        when(session.fetchOutboundQueue()).thenReturn(outboundQueue);
-        when(session.fetchSocketChannel()).thenReturn(server);
-        when(session.fectchSocketSelectionKey()).thenAnswer(invocation -> keyRef.get());
+        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(outboundQueue);
+        when(ConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
+        when(ConnectionContext.require(session).fectchSocketSelectionKey()).thenAnswer(invocation -> keyRef.get());
         when(sessionManager.getConnectionBySocket(server)).thenReturn(session);
         when(outboundQueue.peek()).thenAnswer(invocation -> completed.get() ? null : packet);
         when(outboundQueue.isSnapshotEmpty()).thenAnswer(invocation -> completed.get());

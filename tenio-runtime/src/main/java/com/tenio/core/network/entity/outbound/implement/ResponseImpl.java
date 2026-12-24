@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.outbound.implement;
 
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataType;
@@ -38,7 +39,7 @@ import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 import com.tenio.core.server.Server;
 import com.tenio.core.server.ServerImpl;
 import com.tenio.core.server.session.SessionManager;
-import com.tenio.core.session.internal.LogicalSessionRegistry.Binding;
+import com.tenio.core.session.internal.SessionRegistry.Binding;
 import com.tenio.core.api.session.Session;
 
 import java.io.IOException;
@@ -453,7 +454,7 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
 
     private void markRecipientsForCloseAfterPendingWrite(Collection<Connection> connections) {
         if (connections != null) {
-            connections.forEach(Connection::markCloseAfterPendingWrite);
+            connections.forEach(connection -> ConnectionContext.require(connection).markCloseAfterPendingWrite());
         }
     }
 

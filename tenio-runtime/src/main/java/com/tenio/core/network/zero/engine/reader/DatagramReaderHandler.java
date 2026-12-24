@@ -29,6 +29,7 @@ import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.exception.ServiceRuntimeException;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.utility.SocketUtility;
@@ -388,9 +389,9 @@ public final class DatagramReaderHandler extends SystemLogger {
                 continue;
               }
             } else {
-              session.setDatagramRemoteAddress(info.remoteAddress);
+              ConnectionContext.require(session).setDatagramRemoteAddress(info.remoteAddress);
             }
-            session.addReadBytes(info.byteCount);
+            ConnectionContext.require(session).addReadBytes(info.byteCount);
             datagramIoHandler.sessionRead(session, message);
           } else {
             if (isDebugEnabled()) {

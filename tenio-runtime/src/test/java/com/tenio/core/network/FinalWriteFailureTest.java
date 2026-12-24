@@ -35,6 +35,7 @@ import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.netty.NettyWebSocketImpl;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.engine.implement.ZeroWriterImpl;
@@ -74,7 +75,7 @@ import static org.mockito.Mockito.when;
 class FinalWriteFailureTest {
 
     private Connection session() {
-        var session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(session.isActivated()).thenReturn(true);
         return session;
     }
@@ -99,13 +100,13 @@ class FinalWriteFailureTest {
         } else {
             queue.put(PacketImpl.newInstance());
         }
-        when(session.fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         var statistics = mock(NetworkWriterStatistic.class);
         writer.setNetworkWriterStatistic(statistics);
         writer.enqueuePacket(packet(session, true));
         verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
-        verify(session).addDroppedPackets(1);
+        verify(ConnectionContext.require(session)).addDroppedPackets(1);
         verify(statistics).updateWrittenDroppedPacketsByFull(1);
     }
 
@@ -116,7 +117,7 @@ class FinalWriteFailureTest {
         var queue = mock(OutboundQueue.class);
         var failure = new IllegalStateException("queue failure");
         when(queue.put(any())).thenThrow(failure);
-        when(session.fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         assertSame(failure, assertThrows(IllegalStateException.class,
                 () -> writer.enqueuePacket(packet(session, finalPacket))));
@@ -129,7 +130,7 @@ class FinalWriteFailureTest {
         var session = session();
         var queue = mock(OutboundQueue.class);
         when(queue.put(any())).thenReturn(OutboundQueue.Admission.ENQUEUED);
-        when(session.fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         writer.setThreadPoolSize(1);
         writer.onInitialized();
@@ -144,7 +145,7 @@ class FinalWriteFailureTest {
         var queue = mock(OutboundQueue.class);
         var packet = packet(session, true);
         packet.setTransportType(com.tenio.core.network.define.TransportType.TCP);
-        when(session.fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
         when(queue.peek()).thenReturn(packet);
         var socketWriter = mock(WriterHandler.class);
         var failure = new IllegalArgumentException("encoding failure");
@@ -164,7 +165,7 @@ class FinalWriteFailureTest {
         var channel = mock(SocketChannel.class);
         when(channel.isOpen()).thenReturn(true);
         when(channel.isConnected()).thenReturn(true);
-        when(session.fetchSocketChannel()).thenReturn(channel);
+        when(ConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
         var packet = packet(session, true);
         packet.setData(new byte[0]);
         var encoder = mock(BinaryPacketEncoder.class);
@@ -194,8 +195,8 @@ class FinalWriteFailureTest {
             access.when(ServerImpl::getInstance).thenReturn(server);
             assertSame(failure, assertThrows(IllegalArgumentException.class, response::writeThenClose));
         }
-        verify(tcp).markCloseAfterPendingWrite();
-        verify(ws).markCloseAfterPendingWrite();
+        verify(ConnectionContext.require(tcp)).markCloseAfterPendingWrite();
+        verify(ConnectionContext.require(ws)).markCloseAfterPendingWrite();
         verify(tcp).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
         verify(ws).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
         assertEquals(List.of(closeFailure), List.of(failure.getSuppressed()));
@@ -205,7 +206,7 @@ class FinalWriteFailureTest {
     @ValueSource(booleans = {false, true})
     void webSocketBackpressureClosesOnlyFinalWrites(boolean finalPacket) throws Exception {
         var session = session();
-        when(session.fetchWebSocketChannel()).thenReturn(mock(Channel.class));
+        when(ConnectionContext.require(session).fetchWebSocketChannel()).thenReturn(mock(Channel.class));
         var webSocket = NettyWebSocketImpl.newInstance(mock(EventManager.class));
         var statistics = mock(NetworkWriterStatistic.class);
         webSocket.setNetworkWriterStatistic(statistics);
@@ -222,7 +223,7 @@ class FinalWriteFailureTest {
             var session = session();
             var channel = mock(Channel.class);
             when(channel.isWritable()).thenReturn(true);
-            when(session.fetchWebSocketChannel()).thenReturn(channel);
+            when(ConnectionContext.require(session).fetchWebSocketChannel()).thenReturn(channel);
             var encoder = mock(BinaryPacketEncoder.class);
             var failure = new IllegalArgumentException("WebSocket write failure");
             if (encodingFailure) {
@@ -250,7 +251,7 @@ class FinalWriteFailureTest {
         var session = session();
         var channel = mock(Channel.class);
         when(channel.isWritable()).thenReturn(true);
-        when(session.fetchWebSocketChannel()).thenReturn(channel);
+        when(ConnectionContext.require(session).fetchWebSocketChannel()).thenReturn(channel);
         var promise = new DefaultChannelPromise(channel, ImmediateEventExecutor.INSTANCE);
         doAnswer(call -> {
             ReferenceCountUtil.release(call.getArgument(0));

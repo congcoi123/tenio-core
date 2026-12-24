@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.server.core;
 
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.admin.OperationalHistory;
@@ -40,6 +41,7 @@ import com.tenio.core.entity.define.result.AccessDatagramChannelResult;
 import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.inbound.Request;
 import com.tenio.core.network.entity.inbound.implement.DatagramRequest;
 import com.tenio.core.network.entity.inbound.implement.ConnectionRequest;
@@ -53,7 +55,7 @@ import com.tenio.core.processor.AbstractProcessor;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.recovery.RecoveryPolicy;
 import com.tenio.core.server.session.SessionManager;
-import com.tenio.core.session.internal.LogicalSessionRegistry.RecoveryBinding;
+import com.tenio.core.session.internal.SessionRegistry.RecoveryBinding;
 
 import java.io.IOException;
 import java.net.SocketAddress;
@@ -71,7 +73,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
     private final ServerApi serverApi;
     private final DatagramChannelManager datagramChannelManager;
     private ConnectionManager connectionManager;
-    private SessionManager logicalSessions;
+    private SessionManager sessionManager;
     private PlayerManager playerManager;
     private RequestPolicy requestPolicy;
     private int maxNumberPlayers;
@@ -204,7 +206,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
         var session = (Connection) request.getSender();
 
         // We only consider the fresh session
-        if (!session.isActivated() || !session.transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING)) {
+        if (!session.isActivated() || !ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING)) {
             return;
         }
 
@@ -224,8 +226,8 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                     return;
                 }
                 Player claimedPlayer = recoveryClaim.player();
-                if (logicalSessions != null) {
-                    logicalRecoveryClaim = logicalSessions.claimRecovery(claimedPlayer)
+                if (sessionManager != null) {
+                    logicalRecoveryClaim = sessionManager.claimRecovery(claimedPlayer)
                             .orElse(null);
                     if (logicalRecoveryClaim == null) {
                         recoveryManager.revoke(claimedPlayer);
@@ -271,7 +273,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                         try {
                             // Make the previous connection unable to submit or receive normal player traffic
                             // before the application sends its final handover notification.
-                            currentSession.prepareForReplacement();
+                            ConnectionContext.require(currentSession).prepareForReplacement();
                             try {
                                 eventManager.emit(ServerEvent.PLAYER_CONNECTION_REPLACING, player, currentSession, session);
                             } catch (Exception exception) {
@@ -315,8 +317,8 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                 if (!attached) {
                     if (recoveryClaim != null) {
                         recoveryManager.revoke(player);
-                        if (logicalSessions != null) {
-                            logicalSessions.abortRecovery(logicalRecoveryClaim);
+                        if (sessionManager != null) {
+                            sessionManager.abortRecovery(logicalRecoveryClaim);
                         }
                     }
                     try {
@@ -336,13 +338,13 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                         var claim = recoveryClaim;
                         recoveryPolicy.recover(player, session, () -> recoveryManager.complete(claim));
                         recoveryManager.finish(claim);
-                        if (logicalSessions != null && !logicalSessions.finishRecovery(logicalRecoveryClaim)) {
+                        if (sessionManager != null && !sessionManager.finishRecovery(logicalRecoveryClaim)) {
                             throw new IllegalStateException("Logical player session left recovery state during delivery");
                         }
                     } catch (RuntimeException failure) {
                         recoveryManager.revoke(player);
-                        if (logicalSessions != null) {
-                            logicalSessions.abortRecovery(logicalRecoveryClaim);
+                        if (sessionManager != null) {
+                            sessionManager.abortRecovery(logicalRecoveryClaim);
                         }
                         serverApi.logout(player, ConnectionDisconnectMode.EXCEPTION, PlayerDisconnectMode.CONNECTION_LOST);
                         if (isErrorEnabled()) {
@@ -400,7 +402,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                                 ? recoveryManager.disconnected(player, connectionDisconnectMode, retainUnenrolled)
                                 : retainUnenrolled) {
                             // Retain room and channel state for reconnection, but detach the closed session.
-                            player.setConnection(null);
+                            PlayerOwnership.require(player).setConnection(null);
                         } else {
                             // Keep the current session bound until all destructive cleanup has completed.
                             serverApi.unsubscribeFromAllChannels(player);
@@ -409,7 +411,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                             }
                             eventManager.emit(ServerEvent.DISCONNECT_PLAYER, player, playerDisconnectMode);
 
-                            player.setConnection(null);
+                            PlayerOwnership.require(player).setConnection(null);
                             var replication = serverApi.getStateReplication();
                             if (replication != null) {
                                 replication.removePlayer(player.getIdentity());
@@ -418,9 +420,9 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                             if (directory != null) {
                                 directory.release(player.getIdentity());
                             }
-                            if (logicalSessions != null) {
-                                logicalSessions.detach(player, session);
-                                logicalSessions.close(player);
+                            if (sessionManager != null) {
+                                sessionManager.detach(player, session);
+                                sessionManager.close(player);
                             }
                             playerManager.removePlayerByIdentity(player.getIdentity());
                             player.clean();
@@ -435,14 +437,14 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
         } else {
             detachLogicalOwner(session);
         }
-        session.setName(null);
-        session.remove();
+        ConnectionContext.require(session).setName(null);
+        ConnectionContext.require(session).remove();
     }
 
     private void detachLogicalOwner(Connection connection) {
-        if (logicalSessions != null && connectionManager != null) {
+        if (sessionManager != null && connectionManager != null) {
             connectionManager.getConnectionBinding(connection.getId())
-                    .ifPresent(binding -> logicalSessions.detach(connection.getId(), binding));
+                    .ifPresent(binding -> sessionManager.detach(connection.getId(), binding));
         }
     }
 
@@ -461,13 +463,13 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
      * DONE is never handled before the player-side session reference is available.
      */
     private boolean attachPlayerToSession(Player player, Connection connection) {
-        if (!connection.associatePlayer(player)) {
+        if (!ConnectionContext.require(connection).associatePlayer(player)) {
             return false;
         }
-        if (logicalSessions != null) {
+        if (sessionManager != null) {
             var physical = connectionManager == null ? null
                     : connectionManager.getConnectionBinding(connection.getId()).orElse(null);
-            return logicalSessions.attach(player, connection, physical);
+            return sessionManager.attach(player, connection, physical);
         }
         return true;
     }
@@ -477,7 +479,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
      * terminal association state, so an attachment cannot resurrect a session once close has started.
      */
     private boolean releaseSessionAssociation(Connection session) {
-        return session.beginPlayerAssociationClose();
+        return ConnectionContext.require(session).beginPlayerAssociationClose();
     }
 
     // In this phase, the session must be bound with a player, a free session can only be accepted
@@ -485,8 +487,8 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
     // NOTE: Since version 0.7.0, this kind of request doesn't need to get in the processor queue as it's using
     // its independent session queue (thanks to virtual thread)
     private void processSessionReadMessage(Connection session, DataCollection message) {
-        session.setLastReadTime(TimeUtility.currentTimeMillis());
-        session.increaseReadMessages();
+        ConnectionContext.require(session).setLastReadTime(TimeUtility.currentTimeMillis());
+        ConnectionContext.require(session).increaseReadMessages();
 
         if (session.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
             var player = playerManager.getPlayerByIdentity(session.getName());
@@ -499,7 +501,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
             // A player can have moved to a replacement connection after this session queued the
             // message. Never let an older connection mutate the shared game state after that cutover.
             if (player.getConnection().orElse(null) != session
-                    || (logicalSessions != null && !logicalSessions.isCurrent(player, session))) {
+                    || (sessionManager != null && !sessionManager.isCurrent(player, session))) {
                 return;
             }
             if (recoveryManager != null && recoveryManager.isRecovering(player)) {
@@ -515,7 +517,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                     return;
                 }
                 if (!session.isActivated() || player.getConnection().orElse(null) != session
-                        || (logicalSessions != null && !logicalSessions.isCurrent(player, session))) {
+                        || (sessionManager != null && !sessionManager.isCurrent(player, session))) {
                     return;
                 }
             }
@@ -523,11 +525,11 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                 routeClientCommand(player, session, message);
                 return;
             }
-            if (logicalSessions == null) {
+            if (sessionManager == null) {
                 eventManager.emit(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER, player, message);
             } else {
-                var expected = player.getSession().flatMap(logicalSessions::capture).orElse(null);
-                AuthenticatedCommandScope.runIfCurrent(logicalSessions, player, session, expected,
+                var expected = player.getSession().flatMap(sessionManager::capture).orElse(null);
+                AuthenticatedCommandScope.runIfCurrent(sessionManager, player, session, expected,
                         () -> eventManager.emit(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER, player, message));
             }
         }
@@ -536,9 +538,9 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
     private void routeClientCommand(Player player, Connection connection, DataCollection message) {
         // Capture the ownership of the actual sender, never a later player-side connection.
         var logical = player.getSession().orElse(null);
-        var owner = logicalSessions == null || logical == null ? null
-                : logicalSessions.capture(logical).orElse(null);
-        if (logicalSessions != null && !logicalSessions.isCurrent(player, connection, owner)) {
+        var owner = sessionManager == null || logical == null ? null
+                : sessionManager.capture(logical).orElse(null);
+        if (sessionManager != null && !sessionManager.isCurrent(player, connection, owner)) {
             return;
         }
         final ClientCommandPolicy.CommandRequest command;
@@ -561,11 +563,11 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
             return;
         }
         try {
-            if (logicalSessions == null) {
+            if (sessionManager == null) {
                 clientCommandManager.invoke(command.code(), player, command.content());
             } else {
                 clientCommandManager.invokeAuthenticated(command.code(), player, command.content(),
-                        logicalSessions, connection, owner);
+                        sessionManager, connection, owner);
             }
         } catch (RejectedExecutionException full) {
             if (isDebugEnabled()) {
@@ -601,7 +603,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                         player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.SESSION_NOT_FOUND);
             } else {
                 Connection session = player.getConnection().get();
-                if (logicalSessions != null && !logicalSessions.isCurrent(player, session)) {
+                if (sessionManager != null && !sessionManager.isCurrent(player, session)) {
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
                             player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.SESSION_NOT_FOUND);
                 } else if (!session.isTcp()) {
@@ -612,7 +614,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                     boolean attached;
                     synchronized (player) {
                         attached = player.getConnection().orElse(null) == session
-                                && (logicalSessions == null || logicalSessions.isCurrent(player, session))
+                                && (sessionManager == null || sessionManager.isCurrent(player, session))
                                 && connectionManager.addStagedDatagramForConnection(
                                         (DatagramChannel) request.getSender(), udpConvey,
                                         session, request.getRemoteAddress());
@@ -628,9 +630,9 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
 
                     boolean attached;
                     synchronized (player) {
-                        attached = logicalSessions == null || logicalSessions.isCurrent(player, session);
+                        attached = sessionManager == null || sessionManager.isCurrent(player, session);
                         if (attached) {
-                            session.setDatagramRemoteAddress(remoteAddress);
+                            ConnectionContext.require(session).setDatagramRemoteAddress(remoteAddress);
                             connectionManager.addDatagramForConnection(datagramChannel, udpConvey, session);
                         }
                     }
@@ -673,7 +675,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
 
     @Override
     public void setSessionManager(SessionManager sessionManager) {
-        this.logicalSessions = sessionManager;
+        this.sessionManager = sessionManager;
     }
 
     @Override

@@ -17,7 +17,9 @@ SUCCESS = ("pilot-workload peers=4 exchanges=96 p50Nanos=10 p95Nanos=30 maxNanos
            "configured-capacity-workload peers=16 echoes=513 bytes=8208 rejectedCapacity=1 "
            "retired=17 callbackP99UpperNanos=127 callbackMaxNanos=150\n"
            "independent-mixed-workload tcpEchoes=200 udpEchoes=201\n"
-           "43 staging rollout scenarios passed\n")
+           "43 staging rollout scenarios passed\n" + "".join(
+               f"benchmark-case category={category} name={name}\n"
+               for name, category in ROLLOUT.CASE_CATALOG.items()))
 
 
 def fake_java(responses, calls):
@@ -33,7 +35,8 @@ def fake_java(responses, calls):
 class StagedRolloutReceiptTest(unittest.TestCase):
     def test_exact_expected_workload_and_case_count(self):
         actual = ROLLOUT.parse_evidence(SUCCESS)
-        self.assertEqual({"mixedWorkload": {"tcpEchoes": 200, "udpEchoes": 201},
+        self.assertEqual({"caseCounts": {'transport': 9, 'fault-injection': 18, 'reconnection': 5, 'rollout': 11},
+                          "mixedWorkload": {"tcpEchoes": 200, "udpEchoes": 201},
                           "capacityWorkload": {"peers": 8, "echoes": 513, "bytes": 8208,
                                                "rejectedCapacity": 1, "retired": 9,
                                                "callbackP99UpperNanos": 127,
@@ -54,7 +57,7 @@ class StagedRolloutReceiptTest(unittest.TestCase):
 
     def test_missing_workload_line_is_not_a_pass(self):
         with self.assertRaisesRegex(ValueError, "workload summary"):
-            ROLLOUT.parse_evidence(SUCCESS.splitlines()[-1])
+            ROLLOUT.parse_evidence("43 staging rollout scenarios passed")
 
     def test_one_missing_exchange_is_not_a_pass(self):
         with self.assertRaisesRegex(ValueError, "peer exchanges"):
@@ -85,6 +88,13 @@ class StagedRolloutReceiptTest(unittest.TestCase):
                        SUCCESS + ROLLOUT.MIXED + "\n"):
             with self.subTest(result=result), self.assertRaisesRegex(ValueError, "mixed workload"):
                 ROLLOUT.parse_evidence(result)
+
+    def test_missing_duplicate_or_misclassified_case_fails(self):
+        marker = "benchmark-case category=transport name=boundedWriterKeepsOrderAndRejectsWithoutPoisoningTail"
+        for text in (SUCCESS.replace(marker, ""), SUCCESS + marker + "\n",
+                     SUCCESS.replace(marker, marker.replace("transport", "rollout"))):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "benchmark cases"):
+                ROLLOUT.parse_evidence(text)
 
     def test_java_version_mismatch_does_not_compile(self):
         calls = []

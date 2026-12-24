@@ -36,9 +36,9 @@
 
 Game runtime, legacy transports, composition and aggregate verification.
 
-Direct reactor dependencies: [tenio-api](../tenio-api/README.md) · [tenio-services](../tenio-services/README.md) · [tenio-transport-spi](../tenio-transport-spi/README.md) · [tenio-transport-nio](../tenio-transport-nio/README.md) · [tenio-protocol](../tenio-protocol/README.md) · [tenio-transport-staging](../tenio-transport-staging/README.md) · [tenio-transport-websocket](../tenio-transport-websocket/README.md) · [tenio-http](../tenio-http/README.md)
+Direct reactor dependencies: [tenio-api](../tenio-api/README.md) · [tenio-services](../tenio-services/README.md) · [tenio-transport-spi](../tenio-transport/tenio-transport-spi/README.md) · [tenio-transport-nio](../tenio-transport/tenio-transport-nio/README.md) · [tenio-transport-websocket](../tenio-transport/tenio-transport-websocket/README.md) · [tenio-http](../tenio-http/README.md)
 
-Netty WebSocket listener and Jetty HTTP listener live in [tenio-transport-websocket](../tenio-transport-websocket/README.md) and [tenio-http](../tenio-http/README.md). Runtime owns the existing application pipeline, service lifecycle, controller discovery, Common dependency and full test suite.
+Netty WebSocket listener and Jetty HTTP listener live in [tenio-transport-websocket](../tenio-transport/tenio-transport-websocket/README.md) and [tenio-http](../tenio-http/README.md). Runtime owns provider-neutral stream protocol and local staged admission and drain, recovery attachment and event delivery, plus internal connection context (native handles, queues, decoder state, lifecycle transitions and transport counters), the existing application pipeline, service lifecycle, controller discovery, Common dependency and full test suite.
 The parent POM is `tenio-core`.
 For a standalone application, depend on this runtime JAR and call
 `ApplicationLauncher.run(MyServer.class, args)` from your main class. See the

@@ -12,7 +12,7 @@
     <artifactId>tenio-services</artifactId>
     <packaging>jar</packaging>
     <name>TenIO Services</name>
-    <description>Logical session ownership, generation fencing and metadata storage.</description>
+    <description>Session ownership, command dispatch, replication and operational histories.</description>
 
     <properties>
         <tenio.checkstyle.path>${project.basedir}/../checkstyle.xml</tenio.checkstyle.path>
@@ -23,6 +23,11 @@
             <groupId>${project.groupId}</groupId>
             <artifactId>tenio-api</artifactId>
             <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>tenio-common</artifactId>
+            <version>${io.github.congcoi123.tenio.common}</version>
         </dependency>
     </dependencies>
 

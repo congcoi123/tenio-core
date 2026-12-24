@@ -45,6 +45,7 @@ import com.tenio.core.entity.define.mode.RoomRemoveMode;
 import com.tenio.core.entity.define.result.PlayerJoinedRoomResult;
 import com.tenio.core.entity.define.result.PlayerLeftRoomResult;
 import com.tenio.core.entity.define.result.RoomCreatedResult;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.ChannelManager;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.entity.manager.RoomManager;
@@ -55,6 +56,7 @@ import com.tenio.core.exception.CreatedRoomException;
 import com.tenio.core.exception.PlayerJoinedRoomException;
 import com.tenio.core.exception.RemovedNonExistentPlayerException;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
 import com.tenio.core.server.Server;
 import com.tenio.core.server.session.SessionManager;
@@ -108,7 +110,7 @@ class ServerApiImplTest {
   void testAddRoomSuccess() {
     var setting = mock(InitialRoomSetting.class);
     var room = mock(Room.class);
-    var owner = mock(Player.class);
+    Player owner = mock(PlayerOwnership.class);
     api.addRoom(room, setting, owner);
     verify(eventManager).emit(ServerEvent.ROOM_CREATED_RESULT, room, setting,
         RoomCreatedResult.SUCCESS);
@@ -119,7 +121,7 @@ class ServerApiImplTest {
   void testAddRoomInvalidName() {
     var setting = mock(InitialRoomSetting.class);
     var room = mock(Room.class);
-    var owner = mock(Player.class);
+    Player owner = mock(PlayerOwnership.class);
     doThrow(IllegalArgumentException.class).when(roomManager).addRoomWithOwner(room, setting,
         owner);
     api.addRoom(room, setting, owner);
@@ -132,7 +134,7 @@ class ServerApiImplTest {
   void testAddRoomCreatedRoomException() {
     var setting = mock(InitialRoomSetting.class);
     var room = mock(Room.class);
-    var owner = mock(Player.class);
+    Player owner = mock(PlayerOwnership.class);
     doThrow(new CreatedRoomException("fail", RoomCreatedResult.REACHED_MAX_ROOMS))
         .when(roomManager).addRoomWithOwner(room, setting, owner);
     api.addRoom(room, setting, owner);
@@ -200,7 +202,7 @@ class ServerApiImplTest {
   @DisplayName("subscribeToChannel delegates to channelManager")
   void testSubscribeToChannel() {
     var channel = mock(Channel.class);
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     api.subscribeToChannel(channel, player);
     verify(channelManager).subscribe(channel, player);
   }
@@ -209,7 +211,7 @@ class ServerApiImplTest {
   @DisplayName("unsubscribeFromChannel delegates to channelManager")
   void testUnsubscribeFromChannel() {
     var channel = mock(Channel.class);
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     api.unsubscribeFromChannel(channel, player);
     verify(channelManager).unsubscribe(channel, player);
   }
@@ -217,7 +219,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("unsubscribeFromAllChannels delegates to channelManager")
   void testUnsubscribeFromAllChannels() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     api.unsubscribeFromAllChannels(player);
     verify(channelManager).unsubscribe(player);
   }
@@ -234,7 +236,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("getSubscribedChannelsForPlayer delegates to channelManager")
   void testGetSubscribedChannelsForPlayer() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     @SuppressWarnings("unchecked")
     Map<String, Channel> expected = mock(Map.class);
     when(channelManager.getSubscribedChannelsForPlayer(player)).thenReturn(expected);
@@ -246,7 +248,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("changeRoom when player is in a room first leaves then joins new room")
   void testChangeRoomPlayerInRoomLeavesFirst() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     var newRoom = mock(Room.class);
     var currentRoom = mock(Room.class);
 
@@ -265,7 +267,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("changeRoom when player is not in a room just joins new room")
   void testChangeRoomPlayerNotInRoomJoinsDirectly() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     var newRoom = mock(Room.class);
     when(player.isInRoom()).thenReturn(false);
 
@@ -289,7 +291,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("leaveRoom when player is in a room emits PLAYER_AFTER_LEFT_ROOM with SUCCESS")
   void testLeaveRoomSuccess() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     var room = mock(Room.class);
     when(player.isInRoom()).thenReturn(true);
     when(player.getCurrentRoom()).thenReturn(Optional.of(room));
@@ -315,8 +317,8 @@ class ServerApiImplTest {
   @Test
   @DisplayName("logout calls session.close() when session is activated")
   void testLogoutCallsCloseOnActivatedSession() throws IOException {
-    var player = mock(Player.class);
-    var session = mock(Connection.class);
+    Player player = mock(PlayerOwnership.class);
+    Connection session = mock(ConnectionContext.class);
     when(player.getConnection()).thenReturn(Optional.of(session));
     when(session.isActivated()).thenReturn(true);
 
@@ -335,7 +337,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("logout with no-session player emits DISCONNECT_PLAYER and removes player")
   void testLogoutWithNoSessionDisconnectsPlayer() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     when(player.isInRoom()).thenReturn(false);
     when(player.getIdentity()).thenReturn("alice");
     when(playerManager.getPlayerByIdentity("alice")).thenReturn(player);
@@ -354,7 +356,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("login(String) creates player and emits PLAYER_LOGIN")
   void testLoginWithPlayerName() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     when(playerManager.createPlayer("alice")).thenReturn(player);
     api.login("alice");
     verify(playerManager).createPlayer("alice");
@@ -364,8 +366,8 @@ class ServerApiImplTest {
   @Test
   @DisplayName("login(String, Session) creates player with session and emits PLAYER_LOGIN")
   void testLoginWithPlayerNameAndSession() {
-    var player = mock(Player.class);
-    var session = mock(Connection.class);
+    Player player = mock(PlayerOwnership.class);
+    Connection session = mock(ConnectionContext.class);
     when(playerManager.createPlayerWithConnection("alice", session)).thenReturn(player);
     api.login("alice", session);
     verify(playerManager).createPlayerWithConnection("alice", session);
@@ -375,7 +377,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("login(Player) adds player and emits PLAYER_LOGIN")
   void testLoginWithPlayer() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     api.login(player);
     verify(playerManager).addPlayer(player);
     verify(eventManager).emit(ServerEvent.PLAYER_LOGIN, player);
@@ -399,7 +401,7 @@ class ServerApiImplTest {
   @DisplayName("createRoom with owner creates room and emits SUCCESS")
   void testCreateRoomWithOwner() {
     var setting = mock(InitialRoomSetting.class);
-    var owner = mock(Player.class);
+    Player owner = mock(PlayerOwnership.class);
     var room = mock(Room.class);
     when(roomManager.createRoomWithOwner(setting, owner)).thenReturn(room);
     Room result = api.createRoom(setting, owner);
@@ -445,7 +447,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("joinRoom with null room emits PLAYER_OR_ROOM_UNAVAILABLE")
   void testJoinRoomNullRoom() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     api.joinRoom(player, null, "", 0, false);
     verify(eventManager).emit(ServerEvent.PLAYER_JOINED_ROOM_RESULT, player, null,
         PlayerJoinedRoomResult.PLAYER_OR_ROOM_UNAVAILABLE);
@@ -454,7 +456,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("joinRoom when player is already in another room emits PLAYER_IS_IN_ANOTHER_ROOM")
   void testJoinRoomPlayerAlreadyInRoom() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     var room = mock(Room.class);
     when(player.isInRoom()).thenReturn(true);
     api.joinRoom(player, room, "", 0, false);
@@ -465,7 +467,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("joinRoom success adds player to room and emits SUCCESS")
   void testJoinRoomSuccess() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     var room = mock(Room.class);
     when(player.isInRoom()).thenReturn(false);
     api.joinRoom(player, room, "", 0, false);
@@ -477,7 +479,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("joinRoom with PlayerJoinedRoomException emits the exception result")
   void testJoinRoomPlayerJoinedRoomException() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     var room = mock(Room.class);
     when(player.isInRoom()).thenReturn(false);
     doThrow(new PlayerJoinedRoomException("fail", PlayerJoinedRoomResult.ROOM_IS_FULL))
@@ -490,7 +492,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("joinRoom with AddedDuplicatedPlayerException emits DUPLICATED_PLAYER")
   void testJoinRoomAddedDuplicatedPlayerException() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     var room = mock(Room.class);
     when(player.isInRoom()).thenReturn(false);
     when(player.getIdentity()).thenReturn("alice");
@@ -506,7 +508,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("leaveRoom when player is not in a room emits PLAYER_ALREADY_LEFT_ROOM")
   void testLeaveRoomPlayerNotInRoom() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     when(player.isInRoom()).thenReturn(false);
     api.leaveRoom(player, PlayerLeaveRoomMode.LOG_OUT);
     verify(eventManager).emit(ServerEvent.PLAYER_AFTER_LEFT_ROOM, player, null,
@@ -516,7 +518,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("leaveRoom with RemovedNonExistentPlayerException emits PLAYER_ALREADY_LEFT_ROOM")
   void testLeaveRoomRemovedNonExistentPlayerException() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     var room = mock(Room.class);
     when(player.isInRoom()).thenReturn(true);
     when(player.getCurrentRoom()).thenReturn(Optional.of(room));
@@ -581,7 +583,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("getPlayerByIdentity returns non-empty Optional when player is found")
   void testGetPlayerByIdentityFound() {
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     when(playerManager.getPlayerByIdentity("alice")).thenReturn(player);
     assertTrue(api.getPlayerByIdentity("alice").isPresent());
     assertEquals(player, api.getPlayerByIdentity("alice").get());
@@ -611,8 +613,8 @@ class ServerApiImplTest {
   @Test
   @DisplayName("logout catches IOException from session.close without propagating")
   void testLogoutHandlesIOExceptionFromSessionClose() throws IOException {
-    Player player = mock(Player.class);
-    Connection session = mock(Connection.class);
+    Player player = mock(PlayerOwnership.class);
+    Connection session = mock(ConnectionContext.class);
     when(player.getConnection()).thenReturn(Optional.of(session));
     when(session.isActivated()).thenReturn(true);
     doThrow(new IOException("close failed")).when(session).close(
@@ -625,7 +627,7 @@ class ServerApiImplTest {
   @Test
   @DisplayName("logout without session emits DISCONNECT_PLAYER and removes player")
   void testLogoutWithoutSessionEmitsDisconnectAndRemovesPlayer() {
-    Player player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     when(player.getConnection()).thenReturn(Optional.empty());
     when(player.isInRoom()).thenReturn(false);
     when(player.getIdentity()).thenReturn("test-player");
@@ -638,8 +640,8 @@ class ServerApiImplTest {
   @Test
   @DisplayName("logout removes an active player even when session close retains it")
   void testLogoutRemovesActivePlayerAfterSessionClose() throws IOException {
-    Player player = mock(Player.class);
-    Connection session = mock(Connection.class);
+    Player player = mock(PlayerOwnership.class);
+    Connection session = mock(ConnectionContext.class);
     when(player.getConnection()).thenReturn(Optional.of(session));
     when(session.isActivated()).thenReturn(true);
     when(player.isInRoom()).thenReturn(false);

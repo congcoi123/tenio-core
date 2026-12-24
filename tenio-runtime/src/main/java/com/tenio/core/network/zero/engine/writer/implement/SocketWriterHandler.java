@@ -29,6 +29,7 @@ import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.utility.ExceptionUtility;
 import java.io.IOException;
 import java.nio.channels.SelectionKey;
@@ -52,7 +53,7 @@ public final class SocketWriterHandler extends AbstractWriterHandler {
 
   @Override
   public void send(OutboundQueue outboundQueue, Connection session, Packet packet) {
-    var channel = session.fetchSocketChannel();
+    var channel = ConnectionContext.require(session).fetchSocketChannel();
 
     // this channel can be deactivated by some reasons, no need to throw an exception here
     if (channel == null || !channel.isOpen() || !channel.isConnected()) {
@@ -119,7 +120,7 @@ public final class SocketWriterHandler extends AbstractWriterHandler {
     // but it's up to the channel, so it's possible to get left unsent bytes
     try {
       realWrittenBytes = channel.write(getBuffer());
-      var selectionKey = session.fectchSocketSelectionKey();
+      var selectionKey = ConnectionContext.require(session).fectchSocketSelectionKey();
       int currentOps = selectionKey.interestOps();
       // in this case, the channel is not interested in writing, so we are asking for it
       if (getBuffer().hasRemaining()) {
@@ -159,7 +160,7 @@ public final class SocketWriterHandler extends AbstractWriterHandler {
     getNetworkWriterStatistic().updateWrittenBytes(realWrittenBytes);
 
     // update statistic data for the session too
-    session.addWrittenBytes(realWrittenBytes);
+    ConnectionContext.require(session).addWrittenBytes(realWrittenBytes);
 
     // the left unwritten bytes should be remained to the queue for next process
     if (realWrittenBytes < expectedWritingBytes) {

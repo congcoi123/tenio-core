@@ -187,7 +187,7 @@ public final class LocalPilotProcessScenarios {
         for (Class<?> type : java.util.List.of(LocalPilotProcessScenarios.class,
             LocalStagingPilot.class, NioTcpStreamTransportProvider.class,
             com.tenio.core.api.session.Session.class,
-            com.tenio.core.session.internal.LogicalSessionRegistry.class,
+            com.tenio.core.session.internal.SessionRegistry.class,
             com.tenio.core.transport.api.TransportProvider.class,
             com.tenio.core.transport.protocol.ReliablePacketStream.class)) {
           classpathEntries.add(Path.of(type.getProtectionDomain().getCodeSource()

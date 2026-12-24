@@ -75,11 +75,7 @@
     <modules>
         <module>tenio-api</module>
         <module>tenio-services</module>
-        <module>tenio-transport-spi</module>
-        <module>tenio-transport-nio</module>
-        <module>tenio-protocol</module>
-        <module>tenio-transport-staging</module>
-        <module>tenio-transport-websocket</module>
+        <module>tenio-transport</module>
         <module>tenio-http</module>
         <module>tenio-runtime</module>
     </modules>

@@ -4,6 +4,7 @@ import argparse
 from datetime import datetime, timezone
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -21,6 +22,7 @@ SPEC = importlib.util.spec_from_file_location("rollout", HERE / "run-staged-roll
 ROLLOUT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ROLLOUT)
 SOURCE = HERE / "src/test/java/com/tenio/core"
+CATALOGUES = ("Transport", "Reconnection", "Rollout", "Fault injection", "Scheduler", "Runtime/headless")
 RUNTIME_TESTS = ("ConfiguredTransportLauncherTest", "ApplicationLauncherProfilesTest", "ModuleBoundaryTest",
                  "SocketReaderWriterRetryLoopbackIntegrationTest", "SocketWriterHandlerLoopbackIntegrationTest",
                  "ZeroWriterWorkerLoopbackIntegrationTest")
@@ -103,6 +105,21 @@ def headless(java, out, runs, scheduler_runs, record):
                {"checks": 600, "scope": "synthetic provider contract, not network throughput"})
 
 
+def microbenchmark_metrics(output):
+    """Require all three measured paths and the disabled-worker assertion."""
+    metrics = {}
+    pattern = re.compile(r"^(packet-creation|fifo|inline) ns/op=([0-9.]+) bytes/op=([0-9.]+)$", re.MULTILINE)
+    for name, nanos, allocated in pattern.findall(output):
+        values = (float(nanos), float(allocated))
+        if name in metrics or not all(math.isfinite(value) and value >= 0 for value in values):
+            raise ValueError("Invalid or duplicate microbenchmark measurement")
+        metrics[name] = {"nanosPerOperation": values[0], "allocatedBytesPerOperation": values[1]}
+    if set(metrics) != {"packet-creation", "fifo", "inline"} or len(
+            re.findall(r"^disabledFeatureWorkers=0 sink=-?[0-9]+$", output, re.MULTILINE)) != 1:
+        raise ValueError("Incomplete microbenchmark output")
+    return metrics
+
+
 def runtime(java, maven, out, record):
     print("  Maven headless runtime tests ...", flush=True)
     execute([maven, "--batch-mode", "--no-transfer-progress", "clean", "test",
@@ -128,12 +145,9 @@ def runtime(java, maven, out, record):
     args = argfile(out / "microbenchmark.args",
                    ["-Xms256m", "-Xmx256m", "-cp", cp, "com.tenio.core.benchmark.DisabledFeatureBenchmark"])
     text = execute([java, args], out / "disabled-feature.log", 180)
-    # The harness emits its own per-path median ns/op and allocation values.
-    if not all(name in text for name in ("packet-creation", "fifo", "inline")):
-        raise ValueError("Incomplete microbenchmark output")
-    print(text.strip())
+    metrics = microbenchmark_metrics(text)
     record("Disabled-feature microbenchmark", "packet creation / FIFO / inline",
-           {"scope": "single synthetic JVM fork", "output": text.strip()})
+           {"scope": "single synthetic JVM fork", "metrics": metrics, "output": text.strip()})
     panel = out / "performance-panel.png"
     args = argfile(out / "panel.args",
                    ["-Djava.awt.headless=true", "-cp", cp, "com.tenio.core.admin.PanelSmoke", panel])
@@ -148,6 +162,93 @@ def positive(value):
     if not 1 <= count <= 100:
         raise argparse.ArgumentTypeError("choose a value from 1 to 100")
     return count
+
+
+def catalogue_report(checks, runs, scheduler_runs, runtime_requested):
+    """Project completed workload evidence into disjoint scenario catalogues."""
+    by_name = {row["name"]: row["evidence"] for row in checks}
+    local = by_name.get("Local transport scenarios")
+    provider = by_name.get("Injected provider boundaries")
+    scheduler = by_name.get("Retry scheduler concurrency")
+    runtime = by_name.get("Full-runtime headless tests")
+    micro = by_name.get("Disabled-feature microbenchmark")
+    panel = by_name.get("Headless performance dashboard")
+    categories = []
+    for label, key in zip(CATALOGUES[:4], ("transport", "reconnection", "rollout", "fault-injection")):
+        planned = sum(value == key for value in ROLLOUT.CASE_CATALOG.values()) * runs
+        completed = sum(run["caseCounts"][key] for run in local["runs"]) if local else 0
+        detail = {}
+        if key == "fault-injection":
+            planned += 600
+            completed += provider["checks"] if provider else 0
+            detail["injectedProviderChecks"] = provider["checks"] if provider else 0
+        if local:
+            if key == "transport":
+                detail.update({name: local[name] for name in ("pilotRoundTripP50MedianMs",
+                              "pilotRoundTripP95MedianMs", "pilotRoundTripMaxMs")})
+                detail["totalMixedTcpEchoes"] = sum(run["mixedWorkload"]["tcpEchoes"] for run in local["runs"])
+                detail["totalMixedUdpEchoes"] = sum(run["mixedWorkload"]["udpEchoes"] for run in local["runs"])
+                detail["capacityPerRun"] = [local["runs"][-1][name]
+                                            for name in ("capacityWorkload", "configuredCapacityWorkload")]
+            elif key == "reconnection":
+                detail["recoveryWorkload"] = "passed-loopback-only"
+            elif key == "rollout":
+                detail["switchbackRehearsal"] = "passed-loopback-jvms"
+        categories.append({"name": label, "status": "passed" if completed == planned else "not-verified",
+                           "planned": planned, "completed": completed, "evidence": detail})
+    planned = 4 * scheduler_runs
+    completed = scheduler["checks"] if scheduler else 0
+    categories.append({"name": "Scheduler", "status": "passed" if completed == planned else "not-verified",
+                       "planned": planned, "completed": completed, "evidence": {}})
+    detail = {"junitSuites": runtime["suites"] if runtime else {},
+              "junitTests": sum(row["tests"] for row in runtime["suites"].values()) if runtime else 0,
+              "microbenchmark": micro, "dashboard": panel}
+    status = ("skipped" if not runtime_requested else
+              "passed" if runtime and micro and panel else "not-verified")
+    categories.append({"name": "Runtime/headless", "status": status, "evidence": detail})
+    return categories
+
+
+def print_catalogues(categories):
+    print("\n" + "-" * 76)
+    print(f"{'BENCHMARK CATALOGUE':<23} {'RESULT':<15} EVIDENCE")
+    print("-" * 76)
+    for row in categories:
+        name, status, detail = row["name"], row["status"].upper(), row["evidence"]
+        summary = (f"{row['completed']}/{row['planned']} cases" if "planned" in row else
+                   "Enable --runtime" if status == "SKIPPED" else
+                   f"{detail['junitTests']} executed JUnit tests; "
+                   f"microbenchmark={'PASS' if detail['microbenchmark'] else 'NOT VERIFIED'}; "
+                   f"dashboard={'PASS' if detail['dashboard'] else 'NOT VERIFIED'}")
+        print(f"{name:<23} {status:<15} {summary}")
+        if name == "Transport" and detail:
+            print(f"  Pilot RTT: median run p50 {detail['pilotRoundTripP50MedianMs']:.3f} ms; "
+                  f"p95 {detail['pilotRoundTripP95MedianMs']:.3f} ms; "
+                  f"max {detail['pilotRoundTripMaxMs']:.3f} ms")
+            print(f"  Mixed transport: {detail['totalMixedTcpEchoes']} TCP / "
+                  f"{detail['totalMixedUdpEchoes']} UDP verified echoes across complete runs")
+            for cap in detail["capacityPerRun"]:
+                print(f"  Capacity: {cap['peers']} peers, {cap['echoes']} echoes, {cap['bytes']} bytes; "
+                      f"{cap['rejectedCapacity']} intended rejection, {cap['retired']} retirements (last run)")
+        elif name == "Reconnection" and detail:
+            print("  Session replacement, stale close/write handling and capacity reuse: PASS (loopback)")
+        elif name == "Rollout" and detail:
+            print("  Safe startup, shutdown and local JVM switchback: PASS")
+        elif name == "Fault injection":
+            print(f"  Injected provider contracts: {detail['injectedProviderChecks']}/600")
+        elif name == "Runtime/headless" and detail["junitSuites"]:
+            for suite, counts in sorted(detail["junitSuites"].items()):
+                print(f"  {suite}: {counts['tests']} tests, 0 failures/errors/skips")
+            if detail["microbenchmark"]:
+                for line in detail["microbenchmark"]["output"].splitlines():
+                    print(f"  {line}")
+            if detail["dashboard"]:
+                print(f"  Dashboard: {detail['dashboard']['image']}")
+    planned = sum(row.get("planned", 0) for row in categories)
+    completed = sum(row.get("completed", 0) for row in categories)
+    print(f"Unique quick-scenario executions: {completed}/{planned} "
+          "(runtime tests and microbenchmarks reported separately)")
+
 
 
 def main():
@@ -190,29 +291,15 @@ def main():
         failure = str(error)
         evidence["error"] = failure
     finally:
+        evidence["catalogues"] = catalogue_report(evidence["checks"], args.runs, args.scheduler_runs, args.runtime)
+        evidence["quickScenarioExecutions"] = {
+            "planned": sum(row.get("planned", 0) for row in evidence["catalogues"]),
+            "completed": sum(row.get("completed", 0) for row in evidence["catalogues"])}
         evidence["finishedAt"] = datetime.now(timezone.utc).isoformat()
         evidence["elapsedSeconds"] = round(time.monotonic() - started, 2)
         (out / "receipt.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
 
-    print("\n" + "-" * 76)
-    print(f"{'WORKLOAD':<38} {'RESULT':<8} EVIDENCE")
-    print("-" * 76)
-    for check in evidence["checks"]:
-        print(f"{check['name']:<38} {'PASS':<8} {check['summary']}")
-        if "pilotRoundTripP95MedianMs" in check["evidence"]:
-            metric = check["evidence"]
-            print(f"  Pilot RTT: median run p50 {metric['pilotRoundTripP50MedianMs']:.3f} ms;"
-                  f" p95 {metric['pilotRoundTripP95MedianMs']:.3f} ms;"
-                  f" max {metric['pilotRoundTripMaxMs']:.3f} ms")
-            run = metric["runs"][-1]
-            print(f"  Capacity: {run['capacityWorkload']['peers']} and "
-                  f"{run['configuredCapacityWorkload']['peers']} peers; "
-                  f"{run['capacityWorkload']['echoes']} verified echoes per workload")
-            print(f"  Mixed transport: {run['mixedWorkload']['tcpEchoes']} TCP echoes, "
-                  f"{run['mixedWorkload']['udpEchoes']} UDP echoes per run")
-            print("  Recovery and local JVM switchback: PASS")
-    if not args.runtime:
-        print(f"{'Full-runtime Maven workloads':<38} {'SKIPPED':<8} Enable --runtime")
+    print_catalogues(evidence["catalogues"])
     if failure:
         print(f"\nFAILED: {failure}")
     print("-" * 76)

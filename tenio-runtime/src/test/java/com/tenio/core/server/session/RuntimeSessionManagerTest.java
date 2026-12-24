@@ -36,14 +36,16 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.implement.DefaultPlayer;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.transport.session.ConnectionBinding;
 import com.tenio.core.api.session.Session;
 
 import org.junit.jupiter.api.Test;
 
 /**
- * Exercises runtime session manager behavior through {@code preAuthenticationDoesNotCreateALogicalSession}, {@code
+ * Exercises runtime session manager behavior through {@code preAuthenticationDoesNotCreateASession}, {@code
  * ordinaryAuthenticationPublishesOneLogicalOwner}, {@code detachedSessionSurvivesReplacementAndKeepsMetadata} and
  * related scenarios.
  */
@@ -56,7 +58,7 @@ class RuntimeSessionManagerTest {
     private final Player player = DefaultPlayer.newInstance(PLAYER);
 
     @Test
-    void preAuthenticationDoesNotCreateALogicalSession() {
+    void preAuthenticationDoesNotCreateASession() {
         var physical = new ConnectionBinding();
         assertTrue(physical.session().isEmpty());
         assertTrue(player.getSession().isEmpty());
@@ -84,7 +86,7 @@ class RuntimeSessionManagerTest {
         logical.putAttribute("marker", "retained");
         assertTrue(sessions.detach(first.getId(), firstBinding));
         firstBinding.retire();
-        player.setConnection(null);
+        PlayerOwnership.require(player).setConnection(null);
         assertSame(logical, player.getSession().orElseThrow());
         assertTrue(sessions.currentBinding(PLAYER).isEmpty());
         var second = attachPhysical(player, SECOND_CONNECTION);
@@ -169,7 +171,7 @@ class RuntimeSessionManagerTest {
         var logical = sessions.login(player, first, firstBinding);
         var claim = sessions.claimRecovery(player).orElseThrow();
         assertTrue(sessions.detach(first.getId(), firstBinding));
-        player.setConnection(null);
+        PlayerOwnership.require(player).setConnection(null);
         var second = attachPhysical(player, SECOND_CONNECTION);
         assertTrue(sessions.attach(player, second, new ConnectionBinding()));
         assertTrue(sessions.finishRecovery(claim));
@@ -187,12 +189,12 @@ class RuntimeSessionManagerTest {
     }
 
     private static Connection attachPhysical(Player player, long connectionId) {
-        Connection connection = mock(Connection.class);
+        Connection connection = mock(ConnectionContext.class);
         when(connection.getId()).thenReturn(connectionId);
         when(connection.getName()).thenReturn(player.getIdentity());
         when(connection.isActivated()).thenReturn(true);
         when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
-        player.setConnection(connection);
+        PlayerOwnership.require(player).setConnection(connection);
         return connection;
     }
 }

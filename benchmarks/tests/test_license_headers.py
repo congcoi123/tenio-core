@@ -20,7 +20,7 @@ def full_header(source, license_text):
 class LicenseHeadersTest(unittest.TestCase):
     def test_public_sources_have_the_full_mit_license(self):
         license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
-        roots = [module / "src" for module in ROOT.glob("tenio-*")
+        roots = [module / "src" for module in (*ROOT.glob("tenio-*"), *ROOT.glob("tenio-transport/tenio-*"))
                  if (module / "pom.xml").is_file()]
         roots += [ROOT / "benchmarks/src", ROOT / "integrations", ROOT / "docs/examples"]
         java = [p for directory in roots for p in directory.rglob("*.java")
@@ -36,6 +36,10 @@ class LicenseHeadersTest(unittest.TestCase):
         ns = {"m": "http://maven.apache.org/POM/4.0.0"}
         pom = ET.parse(ROOT / "pom.xml").getroot()
         modules = [node.text for node in pom.findall("m:modules/m:module", ns)]
+        modules.remove("tenio-transport")
+        aggregator = ET.parse(ROOT / "tenio-transport/pom.xml").getroot()
+        modules += ["tenio-transport/" + node.text
+                    for node in aggregator.findall("m:modules/m:module", ns)]
         self.assertTrue(modules)
         license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
         for module in modules:

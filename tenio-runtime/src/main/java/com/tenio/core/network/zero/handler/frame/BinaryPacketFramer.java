@@ -33,6 +33,7 @@ import com.tenio.core.network.codec.packet.PacketReadState;
 import com.tenio.core.network.codec.packet.PendingPacket;
 import com.tenio.core.network.codec.packet.ProcessedPacket;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.transport.legacy.protocol.StreamPacketFramer;
 import java.nio.ByteBuffer;
 
@@ -54,31 +55,32 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
    *                 will ensure it chunks or waits for the data to finally provide a full packet
    */
   public void framing(Connection session, byte[] binaries) {
-    PacketReadState readState = session.getPacketReadState();
+    ConnectionContext context = ConnectionContext.require(session);
+    PacketReadState readState = context.getPacketReadState();
 
     try {
       while (binaries.length > 0) {
         ProcessedPacket processedPacket;
         if (readState == PacketReadState.WAIT_NEW_PACKET) {
-          processedPacket = handleNewPacket(session, binaries);
+          processedPacket = handleNewPacket(context, binaries);
           readState = processedPacket.getPacketReadState();
           binaries = processedPacket.getData();
         }
 
         if (readState == PacketReadState.WAIT_DATA_SIZE) {
-          processedPacket = handleDataSize(session, binaries);
+          processedPacket = handleDataSize(context, binaries);
           readState = processedPacket.getPacketReadState();
           binaries = processedPacket.getData();
         }
 
         if (readState == PacketReadState.WAIT_DATA_SIZE_FRAGMENT) {
-          processedPacket = handleDataSizeFragment(session, binaries);
+          processedPacket = handleDataSizeFragment(context, binaries);
           readState = processedPacket.getPacketReadState();
           binaries = processedPacket.getData();
         }
 
         if (readState == PacketReadState.WAIT_DATA) {
-          processedPacket = handlePacketData(session, binaries);
+          processedPacket = handlePacketData(context, binaries);
           readState = processedPacket.getPacketReadState();
           binaries = processedPacket.getData();
         }
@@ -88,7 +90,7 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
       readState = PacketReadState.WAIT_NEW_PACKET;
     }
 
-    session.setPacketReadState(readState);
+    context.setPacketReadState(readState);
   }
 
   /** {@inheritDoc} */
@@ -124,7 +126,7 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
     this.packetFramingListener = packetFramingListener;
   }
 
-  private ProcessedPacket handleNewPacket(Connection session, byte[] binaries) {
+  private ProcessedPacket handleNewPacket(ConnectionContext session, byte[] binaries) {
     PacketHeader packetHeader = CodecUtility.decodeFirstHeaderByte(binaries[0]);
     if (!packetHeader.hasLengthPrefixed()) {
       throw new IllegalArgumentException("The packet must have data length prefixed value " +
@@ -140,7 +142,7 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
     return processedPacket;
   }
 
-  private ProcessedPacket handleDataSize(Connection session, byte[] binaries) {
+  private ProcessedPacket handleDataSize(ConnectionContext session, byte[] binaries) {
     PacketReadState packetReadState = PacketReadState.WAIT_DATA;
 
     PendingPacket pendingPacket = session.getPendingPacket();
@@ -187,7 +189,7 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
     return processedPacket;
   }
 
-  private ProcessedPacket handleDataSizeFragment(Connection session, byte[] binaries) {
+  private ProcessedPacket handleDataSizeFragment(ConnectionContext session, byte[] binaries) {
     PacketReadState packetReadState = PacketReadState.WAIT_DATA_SIZE_FRAGMENT;
     PendingPacket pendingPacket = session.getPendingPacket();
     ByteBuffer headerBytesBuffer = pendingPacket.getBuffer();
@@ -238,7 +240,7 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
     return processedPacket;
   }
 
-  private ProcessedPacket handlePacketData(Connection session, byte[] binaries) {
+  private ProcessedPacket handlePacketData(ConnectionContext session, byte[] binaries) {
     PacketReadState packetReadState = PacketReadState.WAIT_DATA;
     PendingPacket pendingPacket = session.getPendingPacket();
     PacketHeader packetHeader = pendingPacket.getPacketHeader();

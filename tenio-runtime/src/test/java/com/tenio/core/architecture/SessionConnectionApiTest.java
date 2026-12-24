@@ -42,7 +42,7 @@ import org.junit.jupiter.api.Test;
 /** Checks the new names and role boundary at the start of the 2.0 migration. */
 class SessionConnectionApiTest {
   @Test
-  void logicalSessionAndPhysicalConnectionHaveDistinctPublicTypes() throws Exception {
+  void sessionAndConnectionHaveDistinctPublicTypes() throws Exception {
     assertNotEquals(Session.class, Connection.class);
     var logical = (ParameterizedType) Player.class
         .getMethod("getSession").getGenericReturnType();
@@ -57,7 +57,7 @@ class SessionConnectionApiTest {
   }
 
   @Test
-  void logicalSessionDoesNotExposeRawNetworkChannelTypes() {
+  void sessionDoesNotExposeRawNetworkChannelTypes() {
     assertFalse(Arrays.stream(Session.class.getMethods()).anyMatch(method ->
         networkType(method.getReturnType())
             || Arrays.stream(method.getParameterTypes()).anyMatch(SessionConnectionApiTest::networkType)));

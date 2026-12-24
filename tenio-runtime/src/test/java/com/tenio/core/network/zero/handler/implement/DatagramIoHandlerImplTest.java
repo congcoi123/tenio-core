@@ -35,6 +35,7 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.zero.handler.DatagramIoHandler;
@@ -87,12 +88,12 @@ class DatagramIoHandlerImplTest {
   @Test
   @DisplayName("sessionRead emits SESSION_READ_MESSAGE")
   void testSessionReadEmitsSessionReadMessage() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
 
     handler.sessionRead(session, message);
 
-    verify(session).enqueueInbound(message);
+    verify(ConnectionContext.require(session)).enqueueInbound(message);
   }
 
   @Test
@@ -107,7 +108,7 @@ class DatagramIoHandlerImplTest {
   @Test
   @DisplayName("sessionException closes session")
   void testSessionExceptionEmitsSessionOccurredException() throws IOException {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     Exception exception = new RuntimeException("session error");
 
     handler.sessionException(session, exception);
@@ -118,11 +119,11 @@ class DatagramIoHandlerImplTest {
   @Test
   @DisplayName("sessionRead with InboundQueueFullException updates dropped packets statistic")
   void testSessionReadWithFullQueueUpdatesDroppedPackets() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     ((AbstractIoHandler) handler).setNetworkReaderStatistic(statistic);
-    doThrow(new InboundQueueFullException(10)).when(session).enqueueInbound(message);
+    doThrow(new InboundQueueFullException(10)).when(ConnectionContext.require(session)).enqueueInbound(message);
 
     assertDoesNotThrow(() -> handler.sessionRead(session, message));
 
@@ -132,7 +133,7 @@ class DatagramIoHandlerImplTest {
   @Test
   @DisplayName("sessionException when session.close() throws IOException does not propagate")
   void testSessionExceptionWithIOExceptionDoesNotPropagate() throws IOException {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     doThrow(new IOException("close error")).when(session).close();
 
     assertDoesNotThrow(() -> handler.sessionException(session, new RuntimeException("err")));

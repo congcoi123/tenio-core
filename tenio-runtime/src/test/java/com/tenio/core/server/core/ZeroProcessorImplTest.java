@@ -36,6 +36,7 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.api.ServerApi;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.processor.AbstractProcessor;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
@@ -50,6 +51,7 @@ import com.tenio.core.network.entity.inbound.Request;
 import com.tenio.core.network.entity.inbound.implement.DatagramRequest;
 import com.tenio.core.network.entity.inbound.implement.ConnectionRequest;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.inbound.policy.RequestPolicy;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -93,9 +95,9 @@ public class ZeroProcessorImplTest {
   @Mock
   private PlayerManager playerManager;
   @Mock
-  private Connection session;
+  private ConnectionContext session;
   @Mock
-  private Player player;
+  private PlayerOwnership player;
   @Mock
   private DataCollection message;
   @Mock
@@ -119,13 +121,13 @@ public class ZeroProcessorImplTest {
     processor.subscribe(true, true);
 
     // Set up common session behavior
-    when(session.transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING))
         .thenReturn(true);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE))
         .thenReturn(true);
-    when(session.beginPlayerAssociationClose()).thenReturn(true);
-    when(session.associatePlayer(player))
+    when(ConnectionContext.require(session).beginPlayerAssociationClose()).thenReturn(true);
+    when(ConnectionContext.require(session).associatePlayer(player))
         .thenReturn(true);
     when(session.getName())
         .thenReturn(PLAYER_IDENTITY);
@@ -163,7 +165,7 @@ public class ZeroProcessorImplTest {
   public void shouldEstablishNewConnectionWhenBelowMax() {
     when(playerManager.getSnapshotPlayerCount()).thenReturn(MAX_PLAYERS - 1);
     when(session.isActivated()).thenReturn(true);
-    when(session.transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING))
         .thenReturn(true);
 
@@ -182,7 +184,7 @@ public class ZeroProcessorImplTest {
   public void shouldRejectConnectionWhenReachedMax() throws Exception {
     when(playerManager.getSnapshotPlayerCount()).thenReturn(MAX_PLAYERS);
     when(session.isActivated()).thenReturn(true);
-    when(session.transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING))
         .thenReturn(true);
 
@@ -201,7 +203,7 @@ public class ZeroProcessorImplTest {
 
   @Test
   public void shouldHandlePlayerReconnectionSuccessfully() {
-    when(session.transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING))
         .thenReturn(true);
     when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(session),
@@ -218,7 +220,7 @@ public class ZeroProcessorImplTest {
 
     processor.processRequest(request);
 
-    verify(session).associatePlayer(player);
+    verify(ConnectionContext.require(session)).associatePlayer(player);
     verify(eventManager).emit(eq(ServerEvent.PLAYER_CONNECTION_RESUMED), eq(player), eq(session));
   }
 
@@ -235,8 +237,8 @@ public class ZeroProcessorImplTest {
     verify(serverApi).unsubscribeFromAllChannels(player);
     verify(playerManager).removePlayerByIdentity(PLAYER_IDENTITY);
     verify(player).clean();
-    verify(session).setName(null);
-    verify(session).remove();
+    verify(ConnectionContext.require(session)).setName(null);
+    verify(ConnectionContext.require(session)).remove();
     verify(eventManager).emit(eq(ServerEvent.DISCONNECT_PLAYER), eq(player),
         eq(PlayerDisconnectMode.CLIENT_REQUEST));
     verify(eventManager).emit(eq(ServerEvent.CONNECTION_WILL_BE_CLOSED), eq(session),
@@ -245,7 +247,7 @@ public class ZeroProcessorImplTest {
 
   @Test
   public void shouldNotDisconnectPlayerWhenClosingStaleSession() throws Exception {
-    Connection newerSession = mock(Connection.class);
+    Connection newerSession = mock(ConnectionContext.class);
     when(session.getName()).thenReturn(PLAYER_IDENTITY);
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(player);
     when(player.getConnection()).thenReturn(Optional.of(newerSession));
@@ -255,9 +257,9 @@ public class ZeroProcessorImplTest {
     verify(serverApi, never()).unsubscribeFromAllChannels(player);
     verify(serverApi, never()).leaveRoom(eq(player), any());
     verify(eventManager, never()).emit(eq(ServerEvent.DISCONNECT_PLAYER), any(), any());
-    verify(player, never()).setConnection(null);
+    verify(PlayerOwnership.require(player), never()).setConnection(null);
     verify(playerManager, never()).removePlayerByIdentity(any());
-    verify(session).remove();
+    verify(ConnectionContext.require(session)).remove();
   }
 
   @Test
@@ -267,8 +269,8 @@ public class ZeroProcessorImplTest {
 
     processSessionReadMessage(session, message);
 
-    verify(session).setLastReadTime(any(Long.class));
-    verify(session).increaseReadMessages();
+    verify(ConnectionContext.require(session)).setLastReadTime(any(Long.class));
+    verify(ConnectionContext.require(session)).increaseReadMessages();
     verify(eventManager, atLeastOnce()).emit(eq(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER),
         eq(player), eq(message));
   }
@@ -291,7 +293,7 @@ public class ZeroProcessorImplTest {
 
     processor.processRequest(request);
 
-    verify(session).setDatagramRemoteAddress(REMOTE_ADDRESS);
+    verify(ConnectionContext.require(session)).setDatagramRemoteAddress(REMOTE_ADDRESS);
     verify(sessionManager).addDatagramForConnection(datagramChannel, 1, session);
     verify(eventManager).emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT),
         eq(player), eq(1), eq(AccessDatagramChannelResult.SUCCESS));
@@ -362,7 +364,7 @@ public class ZeroProcessorImplTest {
     processor.setMaxNumberPlayers(newMaxPlayers);
     when(playerManager.getSnapshotPlayerCount()).thenReturn(newMaxPlayers);
     when(session.isActivated()).thenReturn(true);
-    when(session.transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING))
         .thenReturn(true);
 
@@ -387,7 +389,7 @@ public class ZeroProcessorImplTest {
     processSessionWillBeClosed(session, ConnectionDisconnectMode.LOST_IN_READ,
         PlayerDisconnectMode.CONNECTION_LOST);
 
-    verify(player).setConnection(null);
+    verify(PlayerOwnership.require(player)).setConnection(null);
     verify(serverApi, never()).unsubscribeFromAllChannels(player);
     verify(serverApi, never()).leaveRoom(eq(player), any());
     verify(eventManager, never()).emit(eq(ServerEvent.DISCONNECT_PLAYER), eq(player), any());
@@ -411,7 +413,7 @@ public class ZeroProcessorImplTest {
   @Test
   public void shouldReturnEarlyWhenTransitionStateFails() {
     when(session.isActivated()).thenReturn(true);
-    when(session.transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING)).thenReturn(false);
     Request request = ConnectionRequest.newInstance()
         .setEvent(ServerEvent.SESSION_REQUEST_CONNECTION)
@@ -424,12 +426,12 @@ public class ZeroProcessorImplTest {
 
   @Test
   public void shouldHandleSessionWillBeClosedWhenNotAssociatedToDone() throws Exception {
-    when(session.beginPlayerAssociationClose()).thenReturn(false);
+    when(ConnectionContext.require(session).beginPlayerAssociationClose()).thenReturn(false);
     processSessionWillBeClosed(session);
     verify(playerManager, never()).getPlayerByIdentity(any());
-    verify(session).setName(null);
-    verify(session, never()).setAssociatedToPlayer(any());
-    verify(session).remove();
+    verify(ConnectionContext.require(session)).setName(null);
+    verify(ConnectionContext.require(session), never()).setAssociatedToPlayer(any());
+    verify(ConnectionContext.require(session)).remove();
   }
 
   @Test
@@ -448,16 +450,16 @@ public class ZeroProcessorImplTest {
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(null);
     processSessionWillBeClosed(session);
     verify(eventManager, never()).emit(eq(ServerEvent.DISCONNECT_PLAYER), any(), any());
-    verify(session).setName(null);
-    verify(session).remove();
+    verify(ConnectionContext.require(session)).setName(null);
+    verify(ConnectionContext.require(session)).remove();
   }
 
   @Test
   public void shouldHandleSessionReadMessageWhenNotAssociated() throws Exception {
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(false);
     processSessionReadMessage(session, message);
-    verify(session).setLastReadTime(any(Long.class));
-    verify(session).increaseReadMessages();
+    verify(ConnectionContext.require(session)).setLastReadTime(any(Long.class));
+    verify(ConnectionContext.require(session)).increaseReadMessages();
     verify(eventManager, never()).emit(eq(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER), any(), any());
   }
 
@@ -467,14 +469,14 @@ public class ZeroProcessorImplTest {
     when(session.getName()).thenReturn(PLAYER_IDENTITY);
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(null);
     processSessionReadMessage(session, message);
-    verify(session).setLastReadTime(any(Long.class));
-    verify(session).increaseReadMessages();
+    verify(ConnectionContext.require(session)).setLastReadTime(any(Long.class));
+    verify(ConnectionContext.require(session)).increaseReadMessages();
     verify(eventManager, never()).emit(eq(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER), any(), any());
   }
 
   @Test
   public void shouldIgnoreMessageFromSupersededSession() throws Exception {
-    Connection replacementSession = mock(Connection.class);
+    Connection replacementSession = mock(ConnectionContext.class);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
     when(session.getName()).thenReturn(PLAYER_IDENTITY);
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(player);
@@ -535,10 +537,10 @@ public class ZeroProcessorImplTest {
 
   @Test
   public void shouldCloseOldSessionOnReconnectionWhenCurrentSessionIsActivated() throws Exception {
-    Connection currentSession = mock(Connection.class);
+    Connection currentSession = mock(ConnectionContext.class);
     when(currentSession.isActivated()).thenReturn(true);
     when(session.isActivated()).thenReturn(true);
-    when(session.transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING)).thenReturn(true);
     when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(session), eq(message)))
         .thenReturn(Optional.of(player));
@@ -555,13 +557,13 @@ public class ZeroProcessorImplTest {
 
   @Test
   public void shouldLetWriterCloseOldSessionAfterFinalResponseOnReconnection() throws Exception {
-    Connection currentSession = mock(Connection.class);
+    Connection currentSession = mock(ConnectionContext.class);
     when(currentSession.isActivated()).thenReturn(true);
     when(currentSession.isCloseAfterPendingWriteMarked()).thenReturn(true);
     when(session.isActivated()).thenReturn(true);
-    when(session.transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING)).thenReturn(true);
-    when(session.associatePlayer(player)).thenReturn(true);
+    when(ConnectionContext.require(session).associatePlayer(player)).thenReturn(true);
     when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(session), eq(message)))
         .thenReturn(Optional.of(player));
     when(player.getConnection()).thenReturn(Optional.of(currentSession));
@@ -574,10 +576,10 @@ public class ZeroProcessorImplTest {
     processor.processRequest(request);
 
     var replacementOrder = inOrder(currentSession, eventManager, session);
-    replacementOrder.verify(currentSession).prepareForReplacement();
+    replacementOrder.verify(ConnectionContext.require(currentSession)).prepareForReplacement();
     replacementOrder.verify(eventManager).emit(eq(ServerEvent.PLAYER_CONNECTION_REPLACING), eq(player),
         eq(currentSession), eq(session));
-    replacementOrder.verify(session).associatePlayer(player);
+    replacementOrder.verify(ConnectionContext.require(session)).associatePlayer(player);
     verify(currentSession, never()).close(
         eq(ConnectionDisconnectMode.RECONNECTION), eq(PlayerDisconnectMode.RECONNECTION));
   }
@@ -585,7 +587,7 @@ public class ZeroProcessorImplTest {
   @Test
   public void shouldLeaveRoomOnReconnectionWhenPlayerIsInRoom() {
     when(session.isActivated()).thenReturn(true);
-    when(session.transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING)).thenReturn(true);
     when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(session), eq(message)))
         .thenReturn(Optional.of(player));
@@ -725,7 +727,7 @@ public class ZeroProcessorImplTest {
   @Test
   public void shouldHandleExceptionThrownByPlayerConnectionRetryEmit() {
     when(session.isActivated()).thenReturn(true);
-    when(session.transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING)).thenReturn(true);
     when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), any(), any()))
         .thenThrow(new RuntimeException("retry failed"));
@@ -744,10 +746,10 @@ public class ZeroProcessorImplTest {
 
   @Test
   public void shouldHandleIOExceptionFromCurrentSessionCloseOnReconnection() throws Exception {
-    Connection currentSession = mock(Connection.class);
+    Connection currentSession = mock(ConnectionContext.class);
     when(currentSession.isActivated()).thenReturn(true);
     when(session.isActivated()).thenReturn(true);
-    when(session.transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING)).thenReturn(true);
     when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(session), eq(message)))
         .thenReturn(Optional.of(player));
@@ -762,14 +764,14 @@ public class ZeroProcessorImplTest {
         .setMessage(message);
 
     processor.processRequest(request);
-    verify(session).associatePlayer(player);
+    verify(ConnectionContext.require(session)).associatePlayer(player);
   }
 
   @Test
   public void shouldHandleIOExceptionFromSessionCloseAtMaxCapacity() throws Exception {
     when(playerManager.getSnapshotPlayerCount()).thenReturn(MAX_PLAYERS);
     when(session.isActivated()).thenReturn(true);
-    when(session.transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING)).thenReturn(true);
     org.mockito.Mockito.doThrow(new IOException("close error")).when(session).close(any(), any());
 

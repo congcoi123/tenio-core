@@ -28,6 +28,7 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.result.RoomCreatedResult;
 import com.tenio.core.entity.discovery.RoomDirectory;
+import com.tenio.core.entity.discovery.implement.DefaultRoomDirectory;
 import com.tenio.core.entity.implement.DefaultRoom;
 import com.tenio.core.entity.manager.RoomManager;
 import com.tenio.core.entity.setting.InitialRoomSetting;
@@ -95,7 +96,7 @@ public final class RoomManagerImpl extends AbstractManager implements RoomManage
     @Override
     public void addRoomWithOwner(Room room, InitialRoomSetting roomSetting, Player player)
             throws AddedDuplicatedRoomException {
-        room.configurePlayerManager(PlayerManagerImpl.newInstance(eventManager));
+        room.configureMembership(PlayerManagerImpl.newInstance(eventManager));
         room.configurePlayerSlotGeneratedStrategy(roomSetting.getRoomPlayerSlotGeneratedStrategy());
         room.configureRoomCredentialValidatedStrategy(roomSetting.getRoomCredentialValidatedStrategy());
         room.setRoomRemoveMode(roomSetting.getRoomRemoveMode());
@@ -114,7 +115,7 @@ public final class RoomManagerImpl extends AbstractManager implements RoomManage
     @Override
     public Room createRoomWithOwner(InitialRoomSetting roomSetting, Player player) {
         Room room = DefaultRoom.newInstance();
-        room.configurePlayerManager(PlayerManagerImpl.newInstance(eventManager));
+        room.configureMembership(PlayerManagerImpl.newInstance(eventManager));
         room.configurePlayerSlotGeneratedStrategy(roomSetting.getRoomPlayerSlotGeneratedStrategy());
         room.configureRoomCredentialValidatedStrategy(roomSetting.getRoomCredentialValidatedStrategy());
         room.setRoomRemoveMode(roomSetting.getRoomRemoveMode());
@@ -232,7 +233,7 @@ public final class RoomManagerImpl extends AbstractManager implements RoomManage
             if (directory != null) {
                 throw new IllegalStateException("Room discovery already enabled");
             }
-            directory = new RoomDirectory(fields, maximumRooms, maximumSubscriptions);
+            directory = new DefaultRoomDirectory(fields, maximumRooms, maximumSubscriptions);
             return directory;
         }
     }

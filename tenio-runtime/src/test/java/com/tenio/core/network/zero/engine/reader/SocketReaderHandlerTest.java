@@ -37,6 +37,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
@@ -144,7 +145,7 @@ class SocketReaderHandlerTest {
     serverSocketChannel.close();
     serverChannel.configureBlocking(false);
 
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(sessionManager.getConnectionBySocket(serverChannel)).thenReturn(session);
     when(session.isActivated()).thenReturn(true);
 
@@ -227,7 +228,7 @@ class SocketReaderHandlerTest {
     serverSocketChannel.close();
     serverChannel.configureBlocking(false);
 
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(sessionManager.getConnectionBySocket(serverChannel)).thenReturn(session);
     when(session.isActivated()).thenReturn(false);
 
@@ -261,7 +262,7 @@ class SocketReaderHandlerTest {
     serverSocketChannel.close();
     serverChannel.configureBlocking(false);
 
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(sessionManager.getConnectionBySocket(serverChannel)).thenReturn(session);
     when(session.isActivated()).thenReturn(true);
 
@@ -327,7 +328,7 @@ class SocketReaderHandlerTest {
               new InetSocketAddress("127.0.0.1", port));
                SocketChannel accepted = listener.accept()) {
             accepted.configureBlocking(false);
-            Connection session = mock(Connection.class);
+            Connection session = mock(ConnectionContext.class);
             when(session.isActivated()).thenReturn(true);
             when(sessionManager.getConnectionBySocket(accepted)).thenReturn(session);
             AtomicReference<ReliableStreamRegistration>

@@ -24,6 +24,8 @@ THE SOFTWARE.
 
 package com.tenio.core.entity.replication;
 
+import com.tenio.core.entity.replication.implement.DefaultReplicatedState;
+import com.tenio.core.entity.replication.implement.DefaultStateReplication;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -62,7 +64,7 @@ class ReplicatedStateTest {
     }
 
     static ReplicatedState state() {
-        return new ReplicatedState("alice", false, schema(), 1024, 5);
+        return new DefaultReplicatedState("alice", false, schema(), 1024, 5);
     }
 
     @Test
@@ -146,7 +148,7 @@ class ReplicatedStateTest {
 
     @Test
     void registryCleansRemovedEntitiesAndSubscriptions() {
-        try (var registry = new StateReplication(2, 1024, 5)) {
+        try (var registry = new DefaultStateReplication(2, 1024, 5)) {
             var player = registry.createPlayer("alice", schema());
             var room = registry.createRoom(1, "alice", schema());
             var subscription = room.subscribe("alice");

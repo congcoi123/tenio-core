@@ -213,9 +213,9 @@ public interface Server {
     ConnectionManager getConnectionManager();
 
     /**
-     * Returns the runtime authority for authenticated logical sessions.
+     * Returns the runtime authority for authenticated sessions.
      *
-     * @return the logical session manager
+     * @return the session manager
      * @since 2.0.0
      */
     SessionManager getSessionManager();

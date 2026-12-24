@@ -49,6 +49,7 @@ import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.engine.manager.ConnectionTicketsQueueManager;
 import com.tenio.core.transport.staging.LocalStagingPilot;
@@ -96,8 +97,8 @@ class DatagramWriterHandlerTest {
          var application = Executors.newSingleThreadExecutor()) {
       source.bind(loopback);
       receiver.setSoTimeout(5000);
-      var session = mock(Connection.class);
-      when(session.fetchDatagramChannel()).thenReturn(source);
+      Connection session = mock(ConnectionContext.class);
+      when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(source);
       when(session.getDatagramRemoteAddress()).thenReturn(receiver.getLocalSocketAddress());
       handler.setPacketEncoder(new BinaryPacketEncoderImpl());
       var stats = NetworkWriterStatistic.newInstance();
@@ -158,11 +159,11 @@ class DatagramWriterHandlerTest {
   @Test
   @DisplayName("send with null datagram channel returns early without throwing")
   void testSendWithNullDatagramChannelReturnsEarly() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
-    when(session.fetchDatagramChannel()).thenReturn(null);
+    when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(null);
 
     assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
     // Queue must not be modified when channel is absent
@@ -173,11 +174,11 @@ class DatagramWriterHandlerTest {
   @DisplayName("send with null remote address returns early without throwing")
   void testSendWithNullRemoteAddressReturnsEarly() {
     var datagramChannel = mock(java.nio.channels.DatagramChannel.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
-    when(session.fetchDatagramChannel()).thenReturn(datagramChannel);
+    when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(datagramChannel);
     when(session.getDatagramRemoteAddress()).thenReturn(null);
 
     assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
@@ -190,12 +191,12 @@ class DatagramWriterHandlerTest {
     DatagramChannel datagramChannel = mock(DatagramChannel.class);
     InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 8080);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(session.fetchDatagramChannel()).thenReturn(datagramChannel);
+    when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(datagramChannel);
     when(session.getDatagramRemoteAddress()).thenReturn(remoteAddress);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.getData()).thenReturn(new byte[0]);
@@ -210,12 +211,12 @@ class DatagramWriterHandlerTest {
     DatagramChannel datagramChannel = mock(DatagramChannel.class);
     InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 8080);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(session.fetchDatagramChannel()).thenReturn(datagramChannel);
+    when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(datagramChannel);
     when(session.getDatagramRemoteAddress()).thenReturn(remoteAddress);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
@@ -235,13 +236,13 @@ class DatagramWriterHandlerTest {
     DatagramChannel datagramChannel = mock(DatagramChannel.class);
     InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 8080);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
     handler.allocateBuffer(2);
-    when(session.fetchDatagramChannel()).thenReturn(datagramChannel);
+    when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(datagramChannel);
     when(session.getDatagramRemoteAddress()).thenReturn(remoteAddress);
     when(encoder.encode(packet)).thenReturn(packet);
     byte[] largeData = new byte[]{1, 2, 3, 4, 5};
@@ -259,7 +260,7 @@ class DatagramWriterHandlerTest {
     DatagramChannel datagramChannel = mock(DatagramChannel.class);
     InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 8080);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
     ConnectionTicketsQueueManager queueManager = mock(ConnectionTicketsQueueManager.class);
@@ -267,7 +268,7 @@ class DatagramWriterHandlerTest {
 
     handler.setPacketEncoder(encoder);
     handler.setSessionTicketsQueueManager(queueManager);
-    when(session.fetchDatagramChannel()).thenReturn(datagramChannel);
+    when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(datagramChannel);
     when(session.getDatagramRemoteAddress()).thenReturn(remoteAddress);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
@@ -288,12 +289,12 @@ class DatagramWriterHandlerTest {
     DatagramChannel datagramChannel = mock(DatagramChannel.class);
     InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 8080);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(session.fetchDatagramChannel()).thenReturn(datagramChannel);
+    when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(datagramChannel);
     when(session.getDatagramRemoteAddress()).thenReturn(remoteAddress);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});

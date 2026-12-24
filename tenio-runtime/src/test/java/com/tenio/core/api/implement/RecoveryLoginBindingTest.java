@@ -40,9 +40,11 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.server.Server;
@@ -64,7 +66,7 @@ class RecoveryLoginBindingTest {
   private final EventManager events = mock(EventManager.class);
   private final ConnectionManager sessions = mock(ConnectionManager.class);
   private final Player player = DefaultPlayer.newInstance("alice");
-  private final Connection session = mock(Connection.class);
+  private final Connection session = mock(ConnectionContext.class);
   private final SessionManager registry = new SessionManager();
   private final ConnectionBinding physical = new ConnectionBinding();
 
@@ -77,7 +79,7 @@ class RecoveryLoginBindingTest {
     var recovery = mock(RecoveryManager.class);
     when(server.getRecoveryManager()).thenReturn(recovery);
     when(players.createPlayerWithConnection("alice", session)).thenReturn(player);
-    player.setConnection(session);
+    PlayerOwnership.require(player).setConnection(session);
     when(session.getId()).thenReturn(7L);
     when(session.getName()).thenReturn("alice");
     when(session.isActivated()).thenReturn(true);
@@ -134,7 +136,7 @@ class RecoveryLoginBindingTest {
   }
 
   @Test
-  void serverSideLoginHasALogicalSessionWithoutAPhysicalOwner() {
+  void serverSideLoginHasASessionWithoutAPhysicalOwner() {
     Player bot = DefaultPlayer.newInstance("bot");
     when(players.createPlayer("bot")).thenReturn(bot);
     ServerApiImpl.newInstance(server).login("bot");

@@ -8,7 +8,8 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-MAIN_ROOTS = tuple(sorted(ROOT.glob("tenio-*/src/main/java/com/tenio/core")))
+MAIN_ROOTS = tuple(sorted((*ROOT.glob("tenio-*/src/main/java/com/tenio/core"),
+                            *ROOT.glob("tenio-transport/tenio-*/src/main/java/com/tenio/core"))))
 
 def main_sources(relative):
     """Select classes from their actual module source directories."""

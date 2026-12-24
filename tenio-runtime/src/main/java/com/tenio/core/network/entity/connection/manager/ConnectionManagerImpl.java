@@ -33,6 +33,7 @@ import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import io.netty.channel.Channel;
@@ -135,9 +136,9 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   public Connection createSocketConnection(SocketChannel socketChannel, SelectionKey selectionKey,
                                      ReliableStreamRegistration registration) {
     Connection session = ConnectionImpl.newInstance();
-    session.configureSocketChannel(socketChannel, selectionKey);
+    ConnectionContext.require(session).configureSocketChannel(socketChannel, selectionKey);
     if (registration != null) {
-      session.attachReliableStreamRegistration(registration);
+      ConnectionContext.require(session).attachReliableStreamRegistration(registration);
     }
     configureSession(session);
     registerConnectionBinding(session, new DefaultClientConnection(
@@ -145,9 +146,9 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     lock.writeLock().lock();
     try {
       sessionByIds.put(session.getId(), session);
-      sessionBySockets.put(session.fetchSocketChannel(), session);
+      sessionBySockets.put(ConnectionContext.require(session).fetchSocketChannel(), session);
       updateSnapshot();
-      session.activate();
+      ConnectionContext.require(session).activate();
     } finally {
       lock.writeLock().unlock();
     }
@@ -173,7 +174,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
         sessionByIds.put(session.getId(), session);
         registered = true;
         updateSnapshot();
-        session.activate();
+        ConnectionContext.require(session).activate();
       } finally {
         lock.writeLock().unlock();
       }
@@ -220,7 +221,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     }
     lock.writeLock().lock();
     try {
-      session.configureDatagramChannel(datagramChannel, udpConvey);
+      ConnectionContext.require(session).configureDatagramChannel(datagramChannel, udpConvey);
       sessionByDatagrams.put(udpConvey, session);
     } finally {
       lock.writeLock().unlock();
@@ -251,8 +252,8 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
           || session.containsUdp() || sessionByDatagrams.containsKey(udpConvey)) {
         return false;
       }
-      session.setDatagramRemoteAddress(remote);
-      session.configureDatagramChannel(datagramChannel, udpConvey);
+      ConnectionContext.require(session).setDatagramRemoteAddress(remote);
+      ConnectionContext.require(session).configureDatagramChannel(datagramChannel, udpConvey);
       sessionByDatagrams.put(udpConvey, session);
       return true;
     } finally {
@@ -288,7 +289,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   @Override
   public Connection createWebSocketConnection(Channel webSocketChannel) {
     Connection session = ConnectionImpl.newInstance();
-    session.configureWebSocketChannel(webSocketChannel);
+    ConnectionContext.require(session).configureWebSocketChannel(webSocketChannel);
     configureSession(session);
     registerConnectionBinding(session, nettyConnectionBridge.attach(webSocketChannel));
     lock.writeLock().lock();
@@ -296,7 +297,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
       sessionByIds.put(session.getId(), session);
       sessionByWebSockets.put(webSocketChannel, session);
       updateSnapshot();
-      session.activate();
+      ConnectionContext.require(session).activate();
     } finally {
       lock.writeLock().unlock();
     }
@@ -355,13 +356,13 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
         case TCP -> {
           if (session.containsUdp()) {
             sessionByDatagrams.remove(session.getUdpConveyId());
-            session.configureDatagramChannel(null, Connection.EMPTY_DATAGRAM_CONVEY_ID);
+            ConnectionContext.require(session).configureDatagramChannel(null, Connection.EMPTY_DATAGRAM_CONVEY_ID);
           }
           if (!session.isStagedTcp()) {
-            sessionBySockets.remove(session.fetchSocketChannel());
+            sessionBySockets.remove(ConnectionContext.require(session).fetchSocketChannel());
           }
         }
-        case WEB_SOCKET -> sessionByWebSockets.remove(session.fetchWebSocketChannel());
+        case WEB_SOCKET -> sessionByWebSockets.remove(ConnectionContext.require(session).fetchWebSocketChannel());
         default -> {
         }
       }
@@ -497,15 +498,16 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   private void configureSession(Connection session) {
-    session.configureConnectionManager(this);
-    session.configureMaxInboundQueueSize(inboundQueueSize);
+    var context = ConnectionContext.require(session);
+    context.configureConnectionManager(this);
+    context.configureMaxInboundQueueSize(inboundQueueSize);
     if (monitoring) {
-      session.enableInboundQueueMonitoring();
+      context.enableInboundQueueMonitoring();
     }
-    session.configureOutboundQueue(configureNewOutboundQueue(session));
-    session.configureSlowConsumingInboundQueueWarningThreshold(slowConsumingInboundQueueWarningThreshold);
-    session.configureSlowConsumingOutboundQueueWarningThreshold(slowConsumingOutboundQueueWarningThreshold);
-    session.configureConnectionFilter(connectionFilter);
-    session.configureMaxIdleTimeInSeconds(maxIdleTimeInSeconds);
+    context.configureOutboundQueue(configureNewOutboundQueue(session));
+    context.configureSlowConsumingInboundQueueWarningThreshold(slowConsumingInboundQueueWarningThreshold);
+    context.configureSlowConsumingOutboundQueueWarningThreshold(slowConsumingOutboundQueueWarningThreshold);
+    context.configureConnectionFilter(connectionFilter);
+    ConnectionContext.require(session).configureMaxIdleTimeInSeconds(maxIdleTimeInSeconds);
   }
 }

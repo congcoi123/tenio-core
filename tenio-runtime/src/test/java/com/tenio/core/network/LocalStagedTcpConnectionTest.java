@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
+import com.tenio.core.entity.internal.PlayerOwnership;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -48,6 +49,7 @@ import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
@@ -110,19 +112,19 @@ class LocalStagedTcpConnectionTest {
     network.setPacketEncoder(new BinaryPacketEncoderImpl());
     var manager = network.getConnectionManager();
     var players = mock(PlayerManager.class);
-    var player = mock(Player.class);
+    Player player = mock(PlayerOwnership.class);
     var current = new AtomicReference<Connection>();
     var logical = new SessionManager();
     var logicalReference = new AtomicReference<Session>();
     when(player.getSession()).thenAnswer(ignored -> Optional.ofNullable(logicalReference.get()));
-    when(player.compareAndSetSession(nullable(Session.class), nullable(Session.class)))
+    when(PlayerOwnership.require(player).compareAndSetSession(nullable(Session.class), nullable(Session.class)))
         .thenAnswer(call -> logicalReference.compareAndSet(call.getArgument(0), call.getArgument(1)));
     when(player.getIdentity()).thenReturn(PLAYER);
     when(player.getConnection()).thenAnswer(ignored -> Optional.ofNullable(current.get()));
     doAnswer(call -> {
       current.set(call.getArgument(0));
       return null;
-    }).when(player).setConnection(nullable(Connection.class));
+    }).when(PlayerOwnership.require(player)).setConnection(nullable(Connection.class));
     when(players.getPlayerByIdentity(PLAYER)).thenReturn(player);
     var processor = ZeroProcessorImpl.newInstance(events, mock(ServerApi.class),
         DatagramChannelManager.newInstance());
@@ -165,7 +167,7 @@ class LocalStagedTcpConnectionTest {
       if (!Arrays.equals(reconnect.toBinaries(), request.toBinaries())) {
         return Optional.empty();
       }
-      proposed.setName(PLAYER);
+      ConnectionContext.require(proposed).setName(PLAYER);
       return Optional.of(player);
     });
     events.on(ServerEvent.CONNECTION_ESTABLISHED_RESULT, parameters -> {
@@ -173,8 +175,8 @@ class LocalStagedTcpConnectionTest {
       var session = (Connection) parameters[0];
       var message = (DataCollection) parameters[1];
       assertArrayEquals(login.toBinaries(), message.toBinaries());
-      session.setName(PLAYER);
-      assertTrue(session.associatePlayer(player));
+      ConnectionContext.require(session).setName(PLAYER);
+      assertTrue(ConnectionContext.require(session).associatePlayer(player));
       logical.login(player, session, manager.getConnectionBinding(session.getId()).orElseThrow());
       loggedIn.add(session);
       return null;
@@ -312,7 +314,7 @@ class LocalStagedTcpConnectionTest {
         session = observed.poll(TIMEOUT, TimeUnit.SECONDS);
         assertNotNull(session);
         assertFalse(manager.addStagedDatagramForConnection(udp, 31, session, peer));
-        assertTrue(session.associatePlayer(mock(Player.class)));
+        assertTrue(ConnectionContext.require(session).associatePlayer(mock(PlayerOwnership.class)));
         assertFalse(manager.addStagedDatagramForConnection(
             udp, 31, session, new InetSocketAddress("127.0.0.2", 20001)));
         assertThrows(IllegalArgumentException.class,

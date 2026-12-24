@@ -27,6 +27,7 @@ package com.tenio.core.network.zero.engine.writer.implement;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import java.io.IOException;
 
 /**
@@ -49,7 +50,7 @@ public final class DatagramWriterHandler extends AbstractWriterHandler {
   @Override
   public void send(OutboundQueue outboundQueue, Connection session, Packet packet) {
     // retrieve the datagram channel instance from session
-    var datagramChannel = session.fetchDatagramChannel();
+    var datagramChannel = ConnectionContext.require(session).fetchDatagramChannel();
 
     // the InetSocketAddress should be saved and updated when the datagram channel receive
     // messages from the client
@@ -118,7 +119,7 @@ public final class DatagramWriterHandler extends AbstractWriterHandler {
     getNetworkWriterStatistic().updateWrittenPackets(1);
 
     // update statistic data for session
-    session.addWrittenBytes(writtenBytes);
+    ConnectionContext.require(session).addWrittenBytes(writtenBytes);
 
     // it is always safe to remove the packet from queue hence it should be sent
     outboundQueue.take();

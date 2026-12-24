@@ -116,7 +116,7 @@ public abstract class AbstractHandler extends SystemLogger {
 
   /**
    * Creates a connection-specific response for authentication, recovery or a final reply.
-   * For authenticated gameplay, use {@link #response()} and address the logical session.
+   * For authenticated gameplay, use {@link #response()} and address the session.
    *
    * @return a fresh explicit connection response builder
    * @since 2.0.0

@@ -41,8 +41,10 @@ import com.tenio.core.command.client.ClientCommandManager;
 import com.tenio.core.command.client.AbstractClientCommandHandler;
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.entity.implement.DefaultPlayer;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.server.Server;
 import com.tenio.core.server.ServerImpl;
@@ -63,7 +65,7 @@ import org.mockito.MockedStatic;
 
 /**
  * Exercises logical response routing behavior through {@code
- * logicalSessionResolvesExactAuthenticatedPhysicalConnection}, {@code
+ * sessionResolvesExactAuthenticatedConnection}, {@code
  * playerAndLogicalAddressAreDeduplicatedAcrossRepeatedPreparation}, {@code
  * capturedResponseCannotFollowPhysicalReplacement} and related scenarios.
  */
@@ -101,7 +103,7 @@ class LogicalResponseRoutingTest {
     }
 
     @Test
-    void logicalSessionResolvesExactAuthenticatedPhysicalConnection() {
+    void sessionResolvesExactAuthenticatedConnection() {
         Physical first = register(player, FIRST_CONNECTION, true, false);
         Session logical = sessions.login(player, first.connection(), first.binding());
         ResponseImpl response = response();
@@ -242,7 +244,7 @@ class LogicalResponseRoutingTest {
         response.writeThenClose();
         assertSame(physical.connection(), response.getRecipientSocketConnections().iterator().next());
         assertNull(response.getRecipientDatagramConnections());
-        verify(physical.connection()).markCloseAfterPendingWrite();
+        verify(ConnectionContext.require(physical.connection())).markCloseAfterPendingWrite();
         verify(server).write(response, true);
         ResponseImpl udpOnly = response();
         udpOnly.onlyUdp().setRecipientConnection(physical.connection());
@@ -332,7 +334,7 @@ class LogicalResponseRoutingTest {
     }
 
     private Physical register(Player owner, long id, boolean tcp, boolean udp) {
-        Connection connection = mock(Connection.class);
+        Connection connection = mock(ConnectionContext.class);
         ConnectionBinding binding = new ConnectionBinding();
         when(connection.getId()).thenReturn(id);
         when(connection.getName()).thenReturn(IDENTITY);
@@ -343,7 +345,7 @@ class LogicalResponseRoutingTest {
         when(connection.containsUdp()).thenReturn(udp);
         when(connections.getConnectionById(id)).thenReturn(connection);
         when(connections.getConnectionBinding(id)).thenReturn(Optional.of(binding));
-        owner.setConnection(connection);
+        PlayerOwnership.require(owner).setConnection(connection);
         return new Physical(connection, binding);
     }
 

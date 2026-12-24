@@ -34,6 +34,7 @@ import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.netty.websocket.NettyWsInitializer;
 import com.tenio.core.network.security.filter.ConnectionFilter;
@@ -288,11 +289,11 @@ public final class NettyWebSocketImpl extends AbstractManager implements NettyWe
             if (session.isActivated()) {
                 boolean scheduled = false;
                 try {
-                    Channel channel = session.fetchWebSocketChannel();
+                    Channel channel = ConnectionContext.require(session).fetchWebSocketChannel();
                     if (!channel.isWritable()) {
-                        session.addDroppedPackets(1);
+                        ConnectionContext.require(session).addDroppedPackets(1);
                         networkWriterStatistic.updateWrittenDroppedPacketsByFull(1);
-                        if (isWarnEnabled() && session.pollOutboundQueueFullWarning()) {
+                        if (isWarnEnabled() && ConnectionContext.require(session).pollOutboundQueueFullWarning()) {
                             warn("[Outbound Queue Full] Rejected WebSocket packet; channel is not writable; "
                                     + "sessionId: ", session.getId());
                         }
@@ -304,7 +305,7 @@ public final class NettyWebSocketImpl extends AbstractManager implements NettyWe
                     }
                     ChannelFuture writeFuture = channel
                             .writeAndFlush(new BinaryWebSocketFrame(Unpooled.wrappedBuffer(encodedData)));
-                    session.addWrittenBytes(originalSize);
+                    ConnectionContext.require(session).addWrittenBytes(originalSize);
                     networkWriterStatistic.updateWrittenBytes(originalSize);
                     networkWriterStatistic.updateWrittenPackets(1);
                     if (packet.isMarkedAsLast()) {

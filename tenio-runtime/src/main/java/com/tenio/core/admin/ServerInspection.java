@@ -28,6 +28,7 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.server.Server;
 
 import java.io.IOException;
@@ -281,7 +282,7 @@ public final class ServerInspection {
                 : inbound.capacity() <= 0 ? "unlimited" : inbound.capacity());
         rows.add("Inbound messages rejected (queue full)", inbound == null ? "unavailable" : inbound.fullRejections());
 
-        var queue = session.fetchOutboundQueue();
+        var queue = ConnectionContext.require(session).fetchOutboundQueue();
         if (queue != null) {
             var delivery = queue.deliveryStatistics();
             if (delivery != null && delivery.queuedBytes() >= 0) {
@@ -314,7 +315,7 @@ public final class ServerInspection {
                     rows.add("Session " + session.getId() + " inbound", inbound.depth() + "/" + inbound.capacity());
                 }
             }
-            var queue = session.fetchOutboundQueue();
+            var queue = ConnectionContext.require(session).fetchOutboundQueue();
             if (queue != null) {
                 var outbound = queue.statistics();
                 if (outbound.capacity() != Integer.MAX_VALUE && underPressure(outbound.depth(), outbound.capacity())) {

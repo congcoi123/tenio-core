@@ -77,11 +77,16 @@ class ModuleBoundaryTest {
     }
 
     private static Path main(String module) {
-        return REACTOR.resolve(module).resolve("src/main/java/com/tenio/core");
+        return modulePath(module).resolve("src/main/java/com/tenio/core");
+    }
+
+    private static Path modulePath(String module) {
+        return module.startsWith("tenio-transport-")
+                ? REACTOR.resolve("tenio-transport").resolve(module) : REACTOR.resolve(module);
     }
 
     @Test
-    void logicalSessionExposesMetadataButNotOwnershipMutation() throws Exception {
+    void sessionExposesMetadataButNotOwnershipMutation() throws Exception {
         for (String name : List.of("associate", "transition", "touch")) {
             assertFalse(Arrays.stream(Session.class.getMethods()).anyMatch(method -> method.getName().equals(name)));
         }
@@ -92,7 +97,7 @@ class ModuleBoundaryTest {
         assertThrows(ClassNotFoundException.class,
                 () -> Class.forName("com.tenio.core.transport.session.DefaultSession"));
         assertThrows(ClassNotFoundException.class,
-                () -> Class.forName("com.tenio.core.transport.session.LogicalSessionRegistry"));
+                () -> Class.forName("com.tenio.core.transport.session.SessionRegistry"));
     }
 
     @Test
@@ -141,8 +146,18 @@ class ModuleBoundaryTest {
         Path protocol = Files.createDirectory(temp.resolve("protocol"));
         Path staging = Files.createDirectory(temp.resolve("staging"));
 
-        compile("logical API", files(main("tenio-api").resolve("api/session"), ""), empty, empty, api);
-        compile("session service", files(main("tenio-services").resolve("session/internal"), ""), api, empty, session);
+        Path common;
+        // Resolve paths with URL-to-URI semantics (including Windows drives and spaces).
+        try {
+            common = Path.of(com.tenio.common.data.DataCollection.class.getProtectionDomain()
+                    .getCodeSource().getLocation().toURI()).toAbsolutePath().normalize();
+        } catch (java.net.URISyntaxException failure) {
+            throw new IOException("Cannot resolve TenIO Common artifact", failure);
+        }
+        compile("public API", files(main("tenio-api"), ""), common, empty, api);
+        String serviceClasspath = String.join(java.io.File.pathSeparator, api.toString(), common.toString());
+        compile("services without runtime or transport providers", files(main("tenio-services"), ""),
+                serviceClasspath, empty, session);
 
         List<Path> spiSources = new ArrayList<>();
         for (String part : List.of("api", "capability", "channel", "configuration")) {
@@ -150,10 +165,10 @@ class ModuleBoundaryTest {
         }
         compile("transport SPI", spiSources, empty, empty, spi);
         compile("NIO provider", files(main("tenio-transport-nio").resolve("transport/nio"), ""), spi, empty, nio);
-        compile("stream protocol", files(main("tenio-protocol").resolve("transport/protocol"), ""), spi, empty, protocol);
+        compile("stream protocol", files(main("tenio-runtime").resolve("transport/protocol"), ""), spi, empty, protocol);
         String stagingClasspath = String.join(java.io.File.pathSeparator,
-                api.toString(), session.toString(), spi.toString(), protocol.toString());
-        compile("staging orchestration", files(main("tenio-transport-staging").resolve("transport/staging"), ""),
+                api.toString(), common.toString(), session.toString(), spi.toString(), protocol.toString());
+        compile("staging orchestration", files(main("tenio-runtime").resolve("transport/staging"), ""),
                 stagingClasspath, empty, staging);
 
         Path websocket = Files.createDirectory(temp.resolve("websocket"));
@@ -204,19 +219,54 @@ class ModuleBoundaryTest {
     void classesLoadFromSeparateReactorOutputs() throws Exception {
         var moduleTypes = java.util.Map.of(
                 "tenio-api", Session.class,
-                "tenio-services", com.tenio.core.session.internal.LogicalSessionRegistry.class,
+                "tenio-services", com.tenio.core.session.internal.SessionRegistry.class,
                 "tenio-transport-spi", DrainableTransportConnection.class,
                 "tenio-transport-nio", NioTcpStreamTransportProvider.class,
-                "tenio-protocol", com.tenio.core.transport.protocol.ReliablePacketStream.class,
-                "tenio-transport-staging", com.tenio.core.transport.staging.LocalStagingPilot.class,
                 "tenio-transport-websocket", com.tenio.core.transport.netty.NettyWebSocketServer.class,
                 "tenio-http", com.tenio.core.network.jetty.engine.JettyHttpServer.class,
                 "tenio-runtime", Network.class);
         for (var entry : moduleTypes.entrySet()) {
             Path origin = Path.of(entry.getValue().getProtectionDomain().getCodeSource()
                     .getLocation().toURI()).toAbsolutePath().normalize();
-            Path target = REACTOR.resolve(entry.getKey()).resolve("target");
+            Path target = modulePath(entry.getKey()).resolve("target");
             assertTrue(origin.startsWith(target), () -> entry.getKey() + " loaded outside its module output");
+        }
+        for (Class<?> internal : List.of(com.tenio.core.transport.protocol.ReliablePacketStream.class,
+                com.tenio.core.transport.staging.LocalStagingPilot.class,
+                com.tenio.core.network.entity.connection.internal.ConnectionContext.class)) {
+            assertTrue(Path.of(internal.getProtectionDomain().getCodeSource().getLocation().toURI())
+                    .toAbsolutePath().normalize().startsWith(modulePath("tenio-runtime").resolve("target")));
+        }
+        for (Class<?> contract : List.of(com.tenio.core.entity.Player.class,
+                com.tenio.core.entity.Room.class, com.tenio.core.entity.Channel.class,
+                com.tenio.core.entity.RoomMembership.class, Connection.class,
+                com.tenio.core.api.ServerApi.class, Response.class, ConnectionResponse.class,
+                com.tenio.core.entity.setting.InitialRoomSetting.class,
+                com.tenio.core.entity.setting.strategy.implement.DefaultRoomCredentialValidatedStrategy.class,
+                com.tenio.core.entity.setting.strategy.implement.DefaultRoomPlayerSlotGeneratedStrategy.class,
+                com.tenio.core.recovery.RecoveryManager.class, com.tenio.core.recovery.RecoveryPolicy.class,
+                com.tenio.core.handler.event.EventPlayerLogin.class,
+                com.tenio.core.handler.event.EventPlayerConnectionReplacing.class,
+                com.tenio.core.entity.replication.ReplicatedState.class,
+                com.tenio.core.entity.replication.StateReplication.class,
+                com.tenio.core.entity.discovery.RoomDirectory.class,
+                com.tenio.core.command.client.ExecutionMode.class,
+                com.tenio.core.bootstrap.annotation.ClientCommand.class)) {
+            assertTrue(Path.of(contract.getProtectionDomain().getCodeSource().getLocation().toURI())
+                    .toAbsolutePath().normalize().startsWith(modulePath("tenio-api").resolve("target")));
+        }
+        for (Class<?> service : List.of(com.tenio.core.entity.implement.DefaultPlayer.class,
+                com.tenio.core.entity.implement.DefaultRoom.class,
+                com.tenio.core.entity.internal.ConnectionOwnership.class,
+                com.tenio.core.entity.internal.PlayerOwnership.class,
+                com.tenio.core.recovery.DefaultRecoveryManager.class,
+                com.tenio.core.entity.replication.implement.DefaultStateReplication.class,
+                com.tenio.core.entity.replication.implement.DefaultReplicatedState.class,
+                com.tenio.core.entity.discovery.implement.DefaultRoomDirectory.class,
+                com.tenio.core.command.client.CommandDispatcher.class,
+                com.tenio.core.admin.PerformanceHistory.class)) {
+            assertTrue(Path.of(service.getProtectionDomain().getCodeSource().getLocation().toURI())
+                    .toAbsolutePath().normalize().startsWith(modulePath("tenio-services").resolve("target")));
         }
         // Preserve the actual Maven-resolved test classpath locally so the post-package
         // standalone check can replace every reactor output with its exact JAR.
@@ -227,6 +277,149 @@ class ModuleBoundaryTest {
                 .collect(java.util.stream.Collectors.joining(java.io.File.pathSeparator));
         Path receipt = REACTOR.resolve("tenio-runtime/target/standalone-test-classpath.txt");
         Files.writeString(receipt, absoluteClasspath, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Verifies that application recovery and server operations use public contracts, not concrete services.
+     */
+    @Test
+    void publicServerOperationsAndRecoveryUseContracts() throws Exception {
+        assertTrue(com.tenio.core.recovery.RecoveryManager.class.isInterface());
+        assertTrue(com.tenio.core.recovery.RecoveryManager.class
+                .isAssignableFrom(com.tenio.core.recovery.DefaultRecoveryManager.class));
+        assertEquals(com.tenio.core.recovery.RecoveryManager.class,
+                com.tenio.core.api.ServerApi.class.getMethod("getRecoveryManager").getReturnType());
+        assertEquals(com.tenio.core.entity.setting.InitialRoomSetting.class,
+                com.tenio.core.entity.setting.InitialRoomSetting.Builder.class.getMethod("build").getReturnType());
+        assertTrue(com.tenio.core.handler.event.EventPlayerConnectionReplacing.class.isInterface());
+        byte[] bytes = {1, 2};
+        var message = new com.tenio.core.recovery.RecoveryManager.Message(
+                1L, com.tenio.common.data.DataType.values()[0], bytes, 0L);
+        bytes[0] = 9;
+        assertEquals(2, message.byteSize());
+        assertEquals(1, message.bytes()[0]);
+        message.bytes()[0] = 9;
+        assertEquals(1, message.bytes()[0]);
+    }
+
+    /**
+     * Exercises the separated service contracts without initializing a game runtime.
+     */
+    @Test
+    void publicServiceContractsWorkWithoutRuntimeBootstrap() {
+        var schema = java.util.Map.of("ready", new com.tenio.core.entity.replication.ReplicatedState.Definition(
+                com.tenio.core.entity.replication.ReplicatedState.Type.BOOLEAN,
+                com.tenio.core.entity.replication.ReplicatedState.Visibility.OWNER, true, 1));
+        try (com.tenio.core.entity.replication.StateReplication replication =
+                     new com.tenio.core.entity.replication.implement.DefaultStateReplication(3, 1024, 3)) {
+            var state = replication.createPlayer("alice", schema);
+            var owner = new com.tenio.core.entity.replication.ReplicatedState.Audience("alice", false, false);
+            var outsider = new com.tenio.core.entity.replication.ReplicatedState.Audience("bob", false, false);
+            try (var subscription = state.subscribe("alice")) {
+                assertEquals(0, subscription.snapshot(owner).revision());
+                assertEquals(1, state.updateClient(owner, java.util.Map.of("ready", true), 0));
+                assertEquals(Boolean.TRUE, subscription.poll(owner).values().get("ready"));
+                assertTrue(state.snapshot(outsider).values().isEmpty());
+            }
+            replication.removePlayer("alice");
+            assertEquals(null, replication.player("alice"));
+        }
+        try (com.tenio.core.entity.discovery.RoomDirectory directory =
+                     new com.tenio.core.entity.discovery.implement.DefaultRoomDirectory(java.util.Set.of(), 2, 2)) {
+            var room = new com.tenio.core.entity.discovery.RoomSummarySource() {
+                @Override public long getId() { return 1; }
+                @Override public String getName() { return "Lobby"; }
+                @Override public int getMaxParticipants() { return 4; }
+                @Override public int getSnapshotParticipantCount() { return 1; }
+                @Override public boolean isActivated() { return true; }
+            };
+            try (var subscription = directory.subscribe("alice", "lobby")) {
+                directory.publish(room, "lobby", "test", "ready", java.util.Map.of());
+                var page = directory.query(com.tenio.core.entity.discovery.RoomDirectory.Query.group("lobby"));
+                assertEquals(1, page.total());
+                assertEquals(3, page.rooms().getFirst().availableSlots());
+                assertEquals(com.tenio.core.entity.discovery.RoomDirectory.Kind.ADD, subscription.poll().kind());
+                directory.remove(1);
+                assertEquals(com.tenio.core.entity.discovery.RoomDirectory.Kind.REMOVE, subscription.poll().kind());
+            }
+        }
+    }
+
+    /**
+     * Verifies that consumer contracts load without the provider-specific connection I/O surface.
+     */
+    @Test
+    void publicEntitiesAndConnectionOwnStableContracts() throws Exception {
+        for (String method : List.of("fetchSocketChannel", "fetchWebSocketChannel", "fetchDatagramChannel",
+                "fetchOutboundQueue", "configureConnectionManager", "enqueueInbound",
+                "getPacketReadState", "attachReliableStreamRegistration",
+                "setName", "setAssociatedToPlayer", "transitionAssociatedState",
+                "associatePlayer", "beginPlayerAssociationClose", "prepareForReplacement",
+                "markCloseAfterPendingWrite", "tryQueueInitialConnectionRequest",
+                "setDatagramRemoteAddress", "setLastReadTime", "setLastReliableReadTime",
+                "setLastWriteTime", "addReadBytes", "addWrittenBytes", "increaseReadMessages",
+                "addDroppedPackets", "configureMaxIdleTimeInSeconds", "activate", "remove")) {
+            assertFalse(Arrays.stream(Connection.class.getMethods())
+                    .anyMatch(candidate -> candidate.getName().equals(method)), method);
+        }
+        assertThrows(NoSuchMethodException.class, () -> com.tenio.core.entity.Player.class
+                .getMethod("setConnection", Connection.class));
+        assertThrows(NoSuchMethodException.class, () -> com.tenio.core.entity.Player.class
+                .getMethod("compareAndSetSession", Session.class, Session.class));
+        assertNotNull(com.tenio.core.entity.Room.class.getMethod("configureMembership",
+                com.tenio.core.entity.RoomMembership.class));
+        assertTrue(com.tenio.core.entity.RoomMembership.class.isAssignableFrom(
+                com.tenio.core.entity.manager.PlayerManager.class));
+        Connection connection = com.tenio.core.network.entity.connection.implement.ConnectionImpl.newInstance();
+        assertTrue(connection instanceof com.tenio.core.network.entity.connection.internal.ConnectionContext);
+        assertTrue(connection == com.tenio.core.network.entity.connection.internal.ConnectionContext.require(connection));
+        Connection metadataOnly = org.mockito.Mockito.mock(Connection.class);
+        assertThrows(IllegalArgumentException.class,
+                () -> com.tenio.core.network.entity.connection.internal.ConnectionContext.require(metadataOnly));
+    }
+
+    /**
+     * Rejects metadata-only implementations before publishing a connection or session owner.
+     */
+    @Test
+    void ownershipRequiresManagedCapabilitiesBeforeMutation() {
+        var connection = com.tenio.core.network.entity.connection.implement.ConnectionImpl.newInstance();
+        var context = com.tenio.core.network.entity.connection.internal.ConnectionContext.require(connection);
+        var metadataPlayer = org.mockito.Mockito.mock(com.tenio.core.entity.Player.class);
+        org.mockito.Mockito.when(metadataPlayer.getIdentity()).thenReturn("metadata-only");
+        assertThrows(IllegalArgumentException.class, () -> context.associatePlayer(metadataPlayer));
+        assertTrue(connection.isAssociatedToPlayer(Connection.AssociatedState.NONE));
+        var manager = new com.tenio.core.server.session.SessionManager();
+        assertThrows(IllegalArgumentException.class, () -> manager.login(metadataPlayer, null, null));
+        assertTrue(manager.find("metadata-only").isEmpty());
+        var player = new com.tenio.core.entity.implement.DefaultPlayer("managed");
+        Connection metadataConnection = org.mockito.Mockito.mock(Connection.class);
+        assertThrows(IllegalArgumentException.class, () -> player.setConnection(metadataConnection));
+        assertTrue(player.getConnection().isEmpty());
+        assertTrue(context.associatePlayer(player));
+        assertTrue(player.getConnection().orElseThrow() == connection);
+        assertTrue(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE));
+        assertTrue(com.tenio.core.entity.internal.PlayerOwnership.require(player) == player);
+        assertTrue(com.tenio.core.entity.internal.ConnectionOwnership.require(connection) == connection);
+        manager.shutdown();
+    }
+
+    /**
+     * Verifies the actual Maven-resolved classpath excludes modules deferred to 2.1.0.
+     */
+    @Test
+    void noDeferredNettyProtocolsOnRuntimeClasspath() {
+        String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        var resolved = Arrays.stream(classpath.split(
+                        java.util.regex.Pattern.quote(java.io.File.pathSeparator)))
+                .map(entry -> Path.of(entry).getFileName().toString().toLowerCase(Locale.ROOT))
+                .filter(name -> name.startsWith("netty-")).toList();
+        assertTrue(resolved.stream().anyMatch(name -> name.startsWith("netty-codec-http-")));
+        assertTrue(resolved.stream().anyMatch(name -> name.startsWith("netty-transport-")));
+        for (String name : resolved) {
+            assertFalse(name.startsWith("netty-all-") || name.contains("quic")
+                    || name.contains("http3") || name.contains("webtransport"), name);
+        }
     }
 
     private static List<Path> files(Path directory, String prefix) throws IOException {

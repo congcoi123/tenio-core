@@ -25,19 +25,20 @@ THE SOFTWARE.
 package com.tenio.core.server.session;
 
 import com.tenio.core.entity.Player;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.transport.session.ConnectionBinding;
-import com.tenio.core.session.internal.LogicalSessionRegistry;
-import com.tenio.core.session.internal.LogicalSessionRegistry.Binding;
-import com.tenio.core.session.internal.LogicalSessionRegistry.RecoveryBinding;
+import com.tenio.core.session.internal.SessionRegistry;
+import com.tenio.core.session.internal.SessionRegistry.Binding;
+import com.tenio.core.session.internal.SessionRegistry.RecoveryBinding;
 import com.tenio.core.api.session.Session;
 
 import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Runtime authority for authenticated logical sessions, separate from physical connection indexes.
+ * Runtime authority for authenticated sessions, separate from physical connection indexes.
  *
  * <p>Each authenticated player references the exact session retained by this manager. Registry
  * generations fence stale physical owners; the player's monitor serializes publication, rebind and
@@ -48,27 +49,28 @@ import java.util.Optional;
  */
 public final class SessionManager {
 
-    private final LogicalSessionRegistry registry = new LogicalSessionRegistry();
+    private final SessionRegistry registry = new SessionRegistry();
 
     /**
-     * Creates an empty runtime logical session manager.
+     * Creates an empty runtime session manager.
      */
     public SessionManager() {
         // Sessions are created only after the application approves login.
     }
 
     /**
-     * Opens a new authenticated logical session and publishes its initial physical owner, if any.
+     * Opens a new authenticated session and publishes its initial physical owner, if any.
      *
      * @param player the application-approved player
      * @param connection the initial physical connection, or null for a server-side player
      * @param physical the registered binding for the connection, or null without a connection
-     * @return the newly published logical session
+     * @return the newly published session
      * @throws IllegalStateException if ownership cannot be published, or the identity already exists
      * @throws NullPointerException if the player is null
      */
     public Session login(Player player, Connection connection, ConnectionBinding physical) {
         Objects.requireNonNull(player, "player");
+        PlayerOwnership ownership = PlayerOwnership.require(player);
         synchronized (player) {
             if (player.getSession().isPresent() || (connection != null && !eligible(player, connection, physical))
                     || (connection == null && (physical != null || player.getConnection().isPresent()))) {
@@ -77,8 +79,8 @@ public final class SessionManager {
             Session logical = registry.open(player.getIdentity());
             boolean published = false;
             try {
-                if (!player.compareAndSetSession(null, logical)) {
-                    throw new IllegalStateException("Player logical session was already published");
+                if (!ownership.compareAndSetSession(null, logical)) {
+                    throw new IllegalStateException("Player session was already published");
                 }
                 if (connection != null && !attach(player, connection, physical)) {
                     throw new IllegalStateException("Login lost its physical association");
@@ -88,7 +90,7 @@ public final class SessionManager {
             } finally {
                 if (!published) {
                     registry.close(player.getIdentity(), logical);
-                    player.compareAndSetSession(logical, null);
+                    ownership.compareAndSetSession(logical, null);
                 }
             }
         }
@@ -96,7 +98,7 @@ public final class SessionManager {
 
     /**
      * Attaches a replacement connection to an already authenticated player. A closed connection
-     * or a different logical session incarnation cannot publish ownership.
+     * or a different session incarnation cannot publish ownership.
      *
      * @param player the previously authenticated player
      * @param connection the new physical connection
@@ -190,10 +192,10 @@ public final class SessionManager {
     }
 
     /**
-     * Captures the current physical ownership generation for an authenticated logical session.
+     * Captures the current physical ownership generation for an authenticated session.
      * This snapshot never follows a later replacement or a new login with the same identity.
      *
-     * @param session the exact logical session incarnation
+     * @param session the exact session incarnation
      * @return the frozen owner token, or empty when detached or no longer retained
      * @since 2.0.0
      */
@@ -204,9 +206,9 @@ public final class SessionManager {
     }
 
     /**
-     * Determines whether the exact logical session is still retained, even while detached.
+     * Determines whether the exact session is still retained, even while detached.
      *
-     * @param session the logical session incarnation
+     * @param session the session incarnation
      * @return whether the same incarnation remains registered
      * @since 2.0.0
      */
@@ -266,14 +268,14 @@ public final class SessionManager {
      * Retrieves a retained session independently of physical connection presence.
      *
      * @param playerId the approved player identity
-     * @return the logical session, if retained
+     * @return the session, if retained
      */
     public Optional<Session> find(String playerId) {
         return registry.find(playerId);
     }
 
     /**
-     * Retrieves the currently published physical ownership token for a logical session.
+     * Retrieves the currently published physical ownership token for a session.
      *
      * @param playerId the approved player identity
      * @return the current physical binding, or empty when detached
@@ -283,7 +285,7 @@ public final class SessionManager {
     }
 
     /**
-     * Claims recovery for the exact logical session referenced by the authenticated player.
+     * Claims recovery for the exact session referenced by the authenticated player.
      *
      * @param player the authenticated player
      * @return a fenced claim token, or empty if no eligible incarnation remains
@@ -315,7 +317,7 @@ public final class SessionManager {
     }
 
     /**
-     * Closes the exact detached logical session and removes only that player's reference.
+     * Closes the exact detached session and removes only that player's reference.
      *
      * @param player the player being permanently logged out
      * @return whether the retained session was closed
@@ -323,16 +325,20 @@ public final class SessionManager {
     public boolean close(Player player) {
         synchronized (player) {
             Session logical = player.getSession().orElse(null);
-            if (logical == null || !registry.close(player.getIdentity(), logical)) {
+            if (logical == null) {
                 return false;
             }
-            player.compareAndSetSession(logical, null);
+            PlayerOwnership ownership = PlayerOwnership.require(player);
+            if (!registry.close(player.getIdentity(), logical)) {
+                return false;
+            }
+            ownership.compareAndSetSession(logical, null);
             return true;
         }
     }
 
     /**
-     * Terminates remaining logical sessions after physical connection and processor shutdown.
+     * Terminates remaining sessions after physical connection and processor shutdown.
      */
     public void shutdown() {
         registry.shutdown();

@@ -85,7 +85,7 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
     String marker = map.getString("logical");
     String physical = Long.toString(binding.physicalConnectionId());
     if (!java.util.Objects.equals(marker, binding.session().attributes().get(LOGICAL_MARKER))) {
-      throw new IllegalStateException("Recovery snapshot lost the original logical session");
+      throw new IllegalStateException("Recovery snapshot lost the original session");
     }
     DataCollection reply;
     if (session.isWebSocket()) {

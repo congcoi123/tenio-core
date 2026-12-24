@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network.zero.engine.reader;
 
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
@@ -61,7 +62,7 @@ class SocketReaderSelectionRegressionTest {
             try (var client = SocketChannel.open(listener.getLocalAddress());
                  var server = listener.accept()) {
                 server.configureBlocking(false);
-                var session = mock(Connection.class);
+                Connection session = mock(ConnectionContext.class);
                 when(sessions.getConnectionBySocket(server)).thenReturn(session);
                 when(session.isActivated()).thenReturn(true);
                 reader.registerClientSocketChannel(server, (key, registration) -> {}, () -> {});

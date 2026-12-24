@@ -31,6 +31,7 @@ import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.engine.ZeroWriter;
 import com.tenio.core.network.zero.engine.manager.ConnectionTicketsQueueManager;
@@ -124,7 +125,7 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
         }
 
         // now we can iterate packets from queue to proceed
-        var outboundQueue = session.fetchOutboundQueue();
+        var outboundQueue = ConnectionContext.require(session).fetchOutboundQueue();
         // ignore the empty queue
         if (outboundQueue == null || outboundQueue.isSnapshotEmpty()) {
             return;
@@ -192,17 +193,17 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
         boolean scheduled = false;
         try {
             // loops through the outbound queue and handles its packets
-            var outboundQueue = session.fetchOutboundQueue();
+            var outboundQueue = ConnectionContext.require(session).fetchOutboundQueue();
             if (outboundQueue != null) {
                 var result = outboundQueue.put(packet);
                 if (result.isCapacityRejection()) {
-                    session.addDroppedPackets(1);
+                    ConnectionContext.require(session).addDroppedPackets(1);
                     networkWriterStatistic.updateWrittenDroppedPacketsByFull(1);
                     if (!result.isSilent()) {
                         warnQueueRejection(session, outboundQueue, "Full");
                     }
                 } else if (result.isPolicyRejection()) {
-                    session.addDroppedPackets(1);
+                    ConnectionContext.require(session).addDroppedPackets(1);
                     networkWriterStatistic.updateWrittenDroppedPacketsByPolicy(1);
                     if (!result.isSilent()) {
                         warnQueueRejection(session, outboundQueue, "Policy");
@@ -241,7 +242,7 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
 
     private void warnSlowQueue(Connection session) {
         if (isWarnEnabled()) {
-            int remaining = session.pollSlowConsumingOutboundQueueWarning();
+            int remaining = ConnectionContext.require(session).pollSlowConsumingOutboundQueueWarning();
             if (remaining > 0) {
                 warn("[Slow Consuming Outbound Queue] Remaining: ", remaining, " > ", session);
             }
@@ -249,7 +250,7 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
     }
 
     private void warnQueueRejection(Connection session, OutboundQueue outboundQueue, String reason) {
-        if (isWarnEnabled() && session.pollOutboundQueueFullWarning()) {
+        if (isWarnEnabled() && ConnectionContext.require(session).pollOutboundQueueFullWarning()) {
             warn("[Outbound Queue ", reason, "] Rejected packet; depth: ", outboundQueue.getSnapshotSize(),
                     ", sessionId: ", session.getId());
         }

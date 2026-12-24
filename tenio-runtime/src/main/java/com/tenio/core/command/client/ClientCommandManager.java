@@ -32,7 +32,7 @@ import com.tenio.core.bootstrap.injector.ComponentAnnotations;
 import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.server.session.SessionManager;
-import com.tenio.core.session.internal.LogicalSessionRegistry.Binding;
+import com.tenio.core.session.internal.SessionRegistry.Binding;
 import com.tenio.core.exception.AddedDuplicatedClientCommandException;
 
 import java.util.HashMap;
@@ -270,7 +270,7 @@ public final class ClientCommandManager extends SystemLogger {
     /**
      * Admits a network command using the ownership generation captured from its actual sending
      * connection. Queued work is checked again on execution, and SESSION lanes use the stable
-     * logical session identity, including across physical reconnects. A running handler is not
+     * session identity, including across physical reconnects. A running handler is not
      * retroactively interrupted and remains responsible for application-level atomic state changes.
      *
      * @param code the registered command code

@@ -46,6 +46,7 @@ import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.security.filter.ConnectionFilter;
@@ -104,7 +105,7 @@ class NettyWsHandlerTest {
   void testChannelInactiveWithInactiveSessionClosesChannel() {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(ctx.channel()).thenReturn(channel);
     when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
     when(session.isActivated()).thenReturn(false);
@@ -131,7 +132,7 @@ class NettyWsHandlerTest {
   void testChannelInactiveWithActivatedSessionClosesSession() throws IOException {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(ctx.channel()).thenReturn(channel);
     when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
     when(session.isActivated()).thenReturn(true);
@@ -146,7 +147,7 @@ class NettyWsHandlerTest {
   void testExceptionCaughtWithSessionClosesSession() throws IOException {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     Throwable cause = new RuntimeException("ws error");
     when(ctx.channel()).thenReturn(channel);
     when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
@@ -174,7 +175,7 @@ class NettyWsHandlerTest {
     Channel channel = newChannel();
     BinaryWebSocketFrame frame = mock(BinaryWebSocketFrame.class);
     ByteBuf byteBuf = mock(ByteBuf.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
 
     when(ctx.channel()).thenReturn(channel);
@@ -190,8 +191,8 @@ class NettyWsHandlerTest {
 
     assertDoesNotThrow(() -> handler.channelRead(ctx, frame));
 
-    verify(session).setLastReliableReadTime(anyLong());
-    verify(session).enqueueInbound(message);
+    verify(ConnectionContext.require(session)).setLastReliableReadTime(anyLong());
+    verify(ConnectionContext.require(session)).enqueueInbound(message);
     verify(networkReaderStatistic).updateReadBytes(3);
     verify(networkReaderStatistic).updateReadPackets(1);
   }
@@ -203,7 +204,7 @@ class NettyWsHandlerTest {
     Channel channel = newChannel();
     BinaryWebSocketFrame frame = mock(BinaryWebSocketFrame.class);
     ByteBuf byteBuf = mock(ByteBuf.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
 
     when(ctx.channel()).thenReturn(channel);
@@ -214,7 +215,7 @@ class NettyWsHandlerTest {
     when(session.isActivated()).thenReturn(true);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(true);
-    when(session.tryQueueInitialConnectionRequest()).thenReturn(true);
+    when(ConnectionContext.require(session).tryQueueInitialConnectionRequest()).thenReturn(true);
     when(binaryPacketDecoder.decode(any(byte[].class))).thenReturn(message);
 
     assertDoesNotThrow(() -> handler.channelRead(ctx, frame));
@@ -245,7 +246,7 @@ class NettyWsHandlerTest {
     }
     verify(eventManager).emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, first);
     verify(eventManager, never()).emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, early);
-    verify(session, never()).enqueueInbound(early);
+    verify(ConnectionContext.require(session), never()).enqueueInbound(early);
   }
 
   @Test
@@ -255,7 +256,7 @@ class NettyWsHandlerTest {
     Channel channel = newChannel();
     BinaryWebSocketFrame frame = mock(BinaryWebSocketFrame.class);
     ByteBuf byteBuf = mock(ByteBuf.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
 
     when(ctx.channel()).thenReturn(channel);
     when(frame.content()).thenReturn(byteBuf);
@@ -276,7 +277,7 @@ class NettyWsHandlerTest {
     Channel channel = newChannel();
     BinaryWebSocketFrame frame = mock(BinaryWebSocketFrame.class);
     ByteBuf byteBuf = mock(ByteBuf.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
 
     when(ctx.channel()).thenReturn(channel);
     when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 1234));
@@ -301,7 +302,7 @@ class NettyWsHandlerTest {
     Channel channel = newChannel();
     BinaryWebSocketFrame frame = mock(BinaryWebSocketFrame.class);
     ByteBuf byteBuf = mock(ByteBuf.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
 
     when(ctx.channel()).thenReturn(channel);
     when(frame.content()).thenReturn(byteBuf);
@@ -321,7 +322,7 @@ class NettyWsHandlerTest {
   void testChannelInactiveWithSessionCloseIOExceptionDoesNotPropagate() throws IOException {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(ctx.channel()).thenReturn(channel);
     when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
     when(session.isActivated()).thenReturn(true);
@@ -335,7 +336,7 @@ class NettyWsHandlerTest {
   void testExceptionCaughtWithSessionCloseIOExceptionDoesNotPropagate() throws IOException {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(ctx.channel()).thenReturn(channel);
     when(channel.toString()).thenReturn("MockChannel");
     when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
@@ -353,7 +354,7 @@ class NettyWsHandlerTest {
     BinaryWebSocketFrame frame = mock(BinaryWebSocketFrame.class);
     ByteBuf byteBuf = mock(ByteBuf.class);
     ConnectionFilter filter = mock(ConnectionFilter.class);
-    Connection newSession = mock(Connection.class);
+    Connection newSession = mock(ConnectionContext.class);
 
     NettyWsHandler localHandler = NettyWsHandler.newInstance(
         eventManager, sessionManager, filter, binaryPacketDecoder, networkReaderStatistic);
@@ -386,7 +387,7 @@ class NettyWsHandlerTest {
     Channel channel = newChannel();
     BinaryWebSocketFrame frame = mock(BinaryWebSocketFrame.class);
     ByteBuf byteBuf = mock(ByteBuf.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
 
     when(ctx.channel()).thenReturn(channel);
@@ -399,7 +400,7 @@ class NettyWsHandlerTest {
     when(session.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(false);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
     when(binaryPacketDecoder.decode(any(byte[].class))).thenReturn(message);
-    doThrow(new InboundQueueFullException(100)).when(session).enqueueInbound(message);
+    doThrow(new InboundQueueFullException(100)).when(ConnectionContext.require(session)).enqueueInbound(message);
 
     assertDoesNotThrow(() -> handler.channelRead(ctx, frame));
 

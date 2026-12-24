@@ -49,6 +49,7 @@ import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.CreatedRoomException;
 import com.tenio.core.exception.PlayerJoinedRoomException;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
 import com.tenio.core.server.Server;
@@ -158,11 +159,10 @@ class ServerApiTest {
   @Test
   @DisplayName("When a player login with an unavailable player instance, it should have null pointer exception")
   void playerLoginWithPlayerShouldHaveNullPointerException() {
-    var playerManager = PlayerManagerImpl.newInstance(eventManager);
-    Mockito.when(server.getPlayerManager()).thenReturn(playerManager);
-
     Player player = null;
     Assertions.assertThrows(NullPointerException.class, () -> serverApi.login(player));
+    Mockito.verify(server, Mockito.never()).getPlayerManager();
+    Mockito.verifyNoInteractions(playerManager, eventManager);
   }
 
   @Test
@@ -237,7 +237,7 @@ class ServerApiTest {
   @DisplayName("When it tries to logout a player which has session, the session should be closed")
   void itLogoutPlayerHasSessionShouldCloseSession() throws IOException {
     var player = Mockito.mock(Player.class);
-    var session = Mockito.mock(Connection.class);
+    Connection session = Mockito.mock(ConnectionContext.class);
     Mockito.when(server.getPlayerManager()).thenReturn(playerManager);
     Mockito.when(player.getConnection()).thenReturn(Optional.of(session));
     Mockito.when(session.isActivated()).thenReturn(true);
@@ -250,7 +250,7 @@ class ServerApiTest {
   @DisplayName("When it tries to logout a player which has session, and the closed session has IO exception")
   void itLogoutPlayerHasSessionShouldHaveClosedSessionIoException() {
     var player = Mockito.mock(Player.class);
-    var session = Mockito.mock(Connection.class);
+    Connection session = Mockito.mock(ConnectionContext.class);
     Mockito.when(server.getPlayerManager()).thenReturn(playerManager);
     Mockito.when(player.getConnection()).thenReturn(Optional.of(session));
     Mockito.when(session.isActivated()).thenReturn(true);

@@ -27,6 +27,7 @@ package com.tenio.core.network.zero.engine.reader;
 import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.zero.engine.acceptor.AcceptorHandler;
@@ -305,7 +306,7 @@ public final class SocketReaderHandler extends SystemLogger {
           if (session != null && zeroWriter != null) {
             registerLegacyWritableRetry(selectionKey, generation, session, zeroWriter);
             writableRetryGenerations.put(selectionKey, generation);
-            session.attachLegacyWritableRetryRetirement(
+            ConnectionContext.require(session).attachLegacyWritableRetryRetirement(
                 () -> retireLegacyWritableRetry(selectionKey, generation, zeroWriter));
           }
         } catch (RuntimeException exception) {
@@ -397,7 +398,7 @@ public final class SocketReaderHandler extends SystemLogger {
       }
       if (byteCount > 0) {
         // update statistic data
-        session.addReadBytes(byteCount);
+        ConnectionContext.require(session).addReadBytes(byteCount);
         networkReaderStatistic.updateReadBytes(byteCount);
         // ready to read data from buffer
         readerBuffer.flip();

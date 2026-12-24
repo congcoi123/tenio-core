@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.protocol;
 
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.transport.legacy.protocol.OutboundQueueDispatcher;
 
 import com.tenio.core.transport.legacy.protocol.LegacyTcpPacketEncoder;
@@ -145,8 +146,8 @@ class TenioTcpCodecParityTest {
       assertArrayEquals(payload, decoded.getByteArray("payload"));
       assertEquals("second", ((MsgPackMap) result.get(1)).getString("name"));
     }
-    assertEquals(PacketReadState.WAIT_NEW_PACKET, legacySession.getPacketReadState());
-    assertEquals(PacketReadState.WAIT_NEW_PACKET, candidateSession.getPacketReadState());
+    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(legacySession).getPacketReadState());
+    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(candidateSession).getPacketReadState());
   }
 
   @ParameterizedTest
@@ -229,8 +230,8 @@ class TenioTcpCodecParityTest {
     assertEquals(expected, ((ZeroMap) outputA.getFirst()).getString("name"));
     assertEquals("plain", ((MsgPackMap) outputA.get(1)).getString("name"));
     assertEquals(1, outputB.size());
-    assertEquals(PacketReadState.WAIT_NEW_PACKET, sessionA.getPacketReadState());
-    assertEquals(PacketReadState.WAIT_NEW_PACKET, sessionB.getPacketReadState());
+    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(sessionA).getPacketReadState());
+    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(sessionB).getPacketReadState());
   }
 
   @Test
@@ -463,7 +464,7 @@ class TenioTcpCodecParityTest {
             var next = accepted.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             assertNotNull(next);
             var replacement = staged.owner(approvedId).orElseThrow();
-            assertEquals(originalOwner.logicalSessionId(), replacement.logicalSessionId());
+            assertEquals(originalOwner.sessionId(), replacement.sessionId());
             assertTrue(replacement.generation() > originalOwner.generation());
             assertThrows(ExecutionException.class,
                 () -> get(old.player().write(ByteBuffer.wrap(new byte[] {1}))));

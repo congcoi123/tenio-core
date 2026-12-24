@@ -24,7 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.session;
 
-import com.tenio.core.session.internal.LogicalSessionRegistry;
+import com.tenio.core.session.internal.SessionRegistry;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -34,17 +34,17 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Exercises connection binding association behavior through {@code publishesPlayerLogicalSession}, {@code
+ * Exercises connection binding association behavior through {@code publishesPlayerSession}, {@code
  * delayedOlderAssociationCannotOverwriteReplacement}, {@code staleAssociationCannotClearReplacement}.
  */
 @DisplayName("Physical session binding association")
 class ConnectionBindingAssociationTest {
 
   @Test
-  @DisplayName("Publishes the player-scoped logical session without replacing physical identity")
-  void publishesPlayerLogicalSession() {
+  @DisplayName("Publishes the player-scoped session without replacing physical identity")
+  void publishesPlayerSession() {
     var binding = new ConnectionBinding();
-    var registry = new LogicalSessionRegistry();
+    var registry = new SessionRegistry();
     var association = registry.bind("player-1", 10L);
 
     assertTrue(binding.session().isEmpty());
@@ -58,7 +58,7 @@ class ConnectionBindingAssociationTest {
   @DisplayName("A delayed older association cannot overwrite a newer association")
   void delayedOlderAssociationCannotOverwriteReplacement() {
     var binding = new ConnectionBinding();
-    var registry = new LogicalSessionRegistry();
+    var registry = new SessionRegistry();
     var older = registry.bind("player-1", 10L);
     var newer = registry.bind("player-1", 11L);
 
@@ -72,7 +72,7 @@ class ConnectionBindingAssociationTest {
   @DisplayName("A stale association cleanup cannot clear a later association")
   void staleAssociationCannotClearReplacement() {
     var binding = new ConnectionBinding();
-    var registry = new LogicalSessionRegistry();
+    var registry = new SessionRegistry();
     var first = registry.bind("player-1", 10L);
     var replacement = registry.bind("player-1", 11L);
 

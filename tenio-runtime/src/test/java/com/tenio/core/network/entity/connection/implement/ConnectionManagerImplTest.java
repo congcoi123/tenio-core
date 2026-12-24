@@ -40,9 +40,10 @@ import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.connection.manager.ConnectionManagerImpl;
-import com.tenio.core.session.internal.LogicalSessionRegistry;
+import com.tenio.core.session.internal.SessionRegistry;
 import com.tenio.core.api.session.Session;
 import com.tenio.core.transport.session.ConnectionBinding;
 import com.tenio.core.network.security.filter.ConnectionFilter;
@@ -60,12 +61,12 @@ import org.junit.jupiter.api.Test;
 class ConnectionManagerImplTest {
 
   private ConnectionManager sessionManager;
-  private LogicalSessionRegistry logicalSessions;
+  private SessionRegistry sessionRegistry;
 
   @BeforeEach
   void setUp() {
     sessionManager = ConnectionManagerImpl.newInstance(EventManager.newInstance());
-    logicalSessions = new LogicalSessionRegistry();
+    sessionRegistry = new SessionRegistry();
   }
 
   @Test
@@ -121,7 +122,7 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("Test addDatagramForSession throws when session is not TCP")
   void testAddDatagramForSessionThrowsWhenNotTcp() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(session.isTcp()).thenReturn(false);
     assertThrows(IllegalArgumentException.class,
         () -> sessionManager.addDatagramForConnection(null, 1, session));
@@ -181,7 +182,7 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("Test removeSession with UNKNOWN transport type does not throw")
   void testRemoveSessionWithUnknownTransport() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(session.getTransportType()).thenReturn(TransportType.UNKNOWN);
     when(session.getId()).thenReturn(99L);
     sessionManager.removeConnection(session);
@@ -191,10 +192,10 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("Test removeSession with TCP transport removes from socket map")
   void testRemoveSessionWithTcpTransport() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(session.getTransportType()).thenReturn(TransportType.TCP);
     when(session.containsUdp()).thenReturn(false);
-    when(session.fetchSocketChannel()).thenReturn(null);
+    when(ConnectionContext.require(session).fetchSocketChannel()).thenReturn(null);
     when(session.getId()).thenReturn(1L);
     sessionManager.removeConnection(session);
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
@@ -203,11 +204,11 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("Test removeSession with TCP+UDP transport removes UDP datagram entry")
   void testRemoveSessionWithTcpAndUdpTransport() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(session.getTransportType()).thenReturn(TransportType.TCP);
     when(session.containsUdp()).thenReturn(true);
     when(session.getUdpConveyId()).thenReturn(5);
-    when(session.fetchSocketChannel()).thenReturn(null);
+    when(ConnectionContext.require(session).fetchSocketChannel()).thenReturn(null);
     when(session.getId()).thenReturn(2L);
     sessionManager.removeConnection(session);
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
@@ -216,9 +217,9 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("Test removeSession with WEB_SOCKET transport removes from websocket map")
   void testRemoveSessionWithWebSocketTransport() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(session.getTransportType()).thenReturn(TransportType.WEB_SOCKET);
-    when(session.fetchWebSocketChannel()).thenReturn(null);
+    when(ConnectionContext.require(session).fetchWebSocketChannel()).thenReturn(null);
     when(session.getId()).thenReturn(3L);
     sessionManager.removeConnection(session);
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
@@ -227,7 +228,7 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("Test addDatagramForSession happy path when session is TCP")
   void testAddDatagramForSessionWhenTcp() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(session.isTcp()).thenReturn(true);
     sessionManager.addDatagramForConnection(null, 42, session);
     assertEquals(session, sessionManager.getConnectionByDatagram(42));
@@ -318,27 +319,27 @@ class ConnectionManagerImplTest {
 
     ConnectionBinding oldBinding = sessionManager.getConnectionBinding(oldPhysical.getId()).orElseThrow();
     ConnectionBinding newBinding = sessionManager.getConnectionBinding(newPhysical.getId()).orElseThrow();
-    LogicalSessionRegistry.Binding oldOwner =
-        logicalSessions.bind("transport-player", oldPhysical.getId());
+    SessionRegistry.Binding oldOwner =
+        sessionRegistry.bind("transport-player", oldPhysical.getId());
     assertTrue(oldBinding.associate(oldOwner));
 
-    LogicalSessionRegistry.Binding newOwner =
-        logicalSessions.bind("transport-player", newPhysical.getId());
+    SessionRegistry.Binding newOwner =
+        sessionRegistry.bind("transport-player", newPhysical.getId());
     assertTrue(newBinding.associate(newOwner));
     assertSame(oldOwner.session(), newOwner.session());
     assertSame(newOwner.session(), newBinding.session().orElseThrow());
 
     // The old transport's delayed close callback must not detach the replacement owner.
-    assertFalse(logicalSessions.unbind("transport-player", oldPhysical.getId(),
+    assertFalse(sessionRegistry.unbind("transport-player", oldPhysical.getId(),
         oldOwner.generation()));
     sessionManager.removeConnection(oldPhysical);
 
-    assertSame(newOwner.session(), logicalSessions.find("transport-player").orElseThrow());
+    assertSame(newOwner.session(), sessionRegistry.find("transport-player").orElseThrow());
     assertSame(newOwner.session(), newBinding.session().orElseThrow());
     assertEquals(Session.State.ACTIVE, newOwner.session().state());
-    assertTrue(logicalSessions.unbind("transport-player", newPhysical.getId(),
+    assertTrue(sessionRegistry.unbind("transport-player", newPhysical.getId(),
         newOwner.generation()));
-    assertTrue(logicalSessions.close("transport-player"));
+    assertTrue(sessionRegistry.close("transport-player"));
   }
 
   @Test
@@ -349,18 +350,18 @@ class ConnectionManagerImplTest {
     sessionManager.addDatagramForConnection(datagramChannel, 73, physical);
 
     ConnectionBinding binding = sessionManager.getConnectionBinding(physical.getId()).orElseThrow();
-    LogicalSessionRegistry.Binding owner =
-        logicalSessions.bind("tcp-udp-player", physical.getId());
+    SessionRegistry.Binding owner =
+        sessionRegistry.bind("tcp-udp-player", physical.getId());
     assertTrue(binding.associate(owner));
 
     sessionManager.removeConnection(physical);
 
     assertNull(sessionManager.getConnectionByDatagram(73));
     assertEquals(Session.State.ACTIVE, owner.session().state());
-    assertSame(owner.session(), logicalSessions.find("tcp-udp-player").orElseThrow());
-    assertTrue(logicalSessions.unbind("tcp-udp-player", physical.getId(),
+    assertSame(owner.session(), sessionRegistry.find("tcp-udp-player").orElseThrow());
+    assertTrue(sessionRegistry.unbind("tcp-udp-player", physical.getId(),
         owner.generation()));
-    assertTrue(logicalSessions.close("tcp-udp-player"));
+    assertTrue(sessionRegistry.close("tcp-udp-player"));
   }
 
   @Test
@@ -370,19 +371,19 @@ class ConnectionManagerImplTest {
     when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 8081));
     Connection physical = sessionManager.createWebSocketConnection(channel);
     ConnectionBinding binding = sessionManager.getConnectionBinding(physical.getId()).orElseThrow();
-    LogicalSessionRegistry.Binding owner =
-        logicalSessions.bind("websocket-player", physical.getId());
+    SessionRegistry.Binding owner =
+        sessionRegistry.bind("websocket-player", physical.getId());
     assertTrue(binding.associate(owner));
 
     sessionManager.removeConnectionByWebSocket(channel);
 
     assertEquals(Session.State.ACTIVE, owner.session().state());
-    assertSame(owner.session(), logicalSessions.find("websocket-player").orElseThrow());
+    assertSame(owner.session(), sessionRegistry.find("websocket-player").orElseThrow());
     assertTrue(binding.session().isEmpty());
     assertFalse(binding.associate(owner));
-    assertTrue(logicalSessions.unbind("websocket-player", physical.getId(),
+    assertTrue(sessionRegistry.unbind("websocket-player", physical.getId(),
         owner.generation()));
-    assertTrue(logicalSessions.close("websocket-player"));
+    assertTrue(sessionRegistry.close("websocket-player"));
   }
 
 }

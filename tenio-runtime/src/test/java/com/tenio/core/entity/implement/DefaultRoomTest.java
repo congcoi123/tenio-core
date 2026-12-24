@@ -76,7 +76,7 @@ class DefaultRoomTest {
   @DisplayName("Test room getters/setters")
   void testSettersAndGetters() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    room.configurePlayerManager(mock(PlayerManager.class));
+    room.configureMembership(mock(PlayerManager.class));
     room.configureRoomCredentialValidatedStrategy(mock(RoomCredentialValidatedStrategy.class));
     room.configurePlayerSlotGeneratedStrategy(mock(RoomPlayerSlotGeneratedStrategy.class));
     room.setName("Room1");
@@ -164,7 +164,7 @@ class DefaultRoomTest {
   @DisplayName("Test retrieving snapshot participants and spectators lists")
   void testSnapshotParticipantAndSpectatorLists() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    room.configurePlayerManager(mock(PlayerManager.class));
+    room.configureMembership(mock(PlayerManager.class));
     assertEquals(0, room.getSnapshotParticipantsList().size());
     assertEquals(0, room.getSnapshotSpectatorsList().size());
     assertEquals(0, room.getSnapshotPlayersList().size());
@@ -186,7 +186,7 @@ class DefaultRoomTest {
   void testCapacityAndFullness() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
     PlayerManager pm = mock(PlayerManager.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.setMaxParticipants(2);
     room.setMaxSpectators(1);
     room.setCapacity(2, 1);
@@ -202,7 +202,7 @@ class DefaultRoomTest {
   @DisplayName("Add a player with invalid password into a room should throw exception")
   void testExceptionOnInvalidAddPlayer() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    room.configurePlayerManager(mock(PlayerManager.class));
+    room.configureMembership(mock(PlayerManager.class));
     room.configureRoomCredentialValidatedStrategy(mock(RoomCredentialValidatedStrategy.class));
     room.configurePlayerSlotGeneratedStrategy(mock(RoomPlayerSlotGeneratedStrategy.class));
     Player player = mock(Player.class);
@@ -215,7 +215,7 @@ class DefaultRoomTest {
   void testGetSnapshotPlayerCount() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
     PlayerManager pm = mock(PlayerManager.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     when(pm.getSnapshotPlayerCount()).thenReturn(5);
     assertEquals(5, room.getSnapshotPlayerCount());
   }
@@ -225,7 +225,7 @@ class DefaultRoomTest {
   void testContainsPlayerIdentity() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
     PlayerManager pm = mock(PlayerManager.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     when(pm.containsPlayerIdentity("alice")).thenReturn(true);
     assertTrue(room.containsPlayerIdentity("alice"));
     assertFalse(room.containsPlayerIdentity("unknown"));
@@ -236,7 +236,7 @@ class DefaultRoomTest {
   void testGetPlayerByIdentity() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
     PlayerManager pm = mock(PlayerManager.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     Player player = mock(Player.class);
     when(pm.getPlayerByIdentity("alice")).thenReturn(player);
     assertTrue(room.getPlayerByIdentity("alice").isPresent());
@@ -249,7 +249,7 @@ class DefaultRoomTest {
   void testComputePlayers() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
     PlayerManager pm = mock(PlayerManager.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     Consumer<Iterator<Player>> consumer = mock(Consumer.class);
     room.computePlayers(consumer);
     verify(pm).computePlayers(consumer);
@@ -262,7 +262,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
@@ -280,7 +280,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxSpectators(2);
@@ -298,7 +298,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(0);
@@ -315,7 +315,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     when(pm.getSnapshotPlayersList()).thenReturn(List.of());
@@ -335,7 +335,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     Player player = mock(Player.class);
@@ -353,7 +353,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxSpectators(2);
@@ -374,7 +374,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     Player player = mock(Player.class);
@@ -392,7 +392,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
@@ -413,7 +413,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
@@ -430,7 +430,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
@@ -447,7 +447,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
@@ -464,7 +464,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
@@ -491,7 +491,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     when(pm.getSnapshotPlayersList()).thenReturn(List.of());
@@ -510,7 +510,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxSpectators(0);
@@ -530,7 +530,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(0);
@@ -551,7 +551,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
@@ -569,7 +569,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
@@ -589,7 +589,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
@@ -610,7 +610,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
@@ -632,7 +632,7 @@ class DefaultRoomTest {
     PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configurePlayerManager(pm);
+    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);

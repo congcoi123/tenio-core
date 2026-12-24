@@ -33,6 +33,7 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -66,7 +67,7 @@ class SocketReaderRetryLifecycleIntegrationTest {
       peer.connect((InetSocketAddress) listener.getLocalAddress());
       try (SocketChannel server = listener.accept()) {
         server.configureBlocking(false);
-        Connection session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(session.getId()).thenReturn(7L);
         when(session.isActivated()).thenReturn(true);
         ConnectionManager sessions = mock(ConnectionManager.class);
@@ -95,7 +96,7 @@ class SocketReaderRetryLifecycleIntegrationTest {
             replacementPeer.connect((InetSocketAddress) listener.getLocalAddress());
             try (SocketChannel replacementServer = listener.accept()) {
               replacementServer.configureBlocking(false);
-              Connection replacementSession = mock(Connection.class);
+              Connection replacementSession = mock(ConnectionContext.class);
               when(replacementSession.getId()).thenReturn(8L);
               when(replacementSession.isActivated()).thenReturn(true);
               when(sessions.getConnectionBySocket(replacementServer)).thenReturn(replacementSession);
@@ -129,7 +130,7 @@ class SocketReaderRetryLifecycleIntegrationTest {
       peer.connect((InetSocketAddress) listener.getLocalAddress());
       try (SocketChannel server = listener.accept()) {
         server.configureBlocking(false);
-        Connection session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(session.getId()).thenReturn(9L);
         when(session.isActivated()).thenReturn(true);
         ConnectionManager sessions = mock(ConnectionManager.class);
@@ -166,10 +167,10 @@ class SocketReaderRetryLifecycleIntegrationTest {
       try (SocketChannel server = listener.accept()) {
         server.configureBlocking(false);
         Connection concreteSession = ConnectionImpl.newInstance();
-        concreteSession.activate();
+        ConnectionContext.require(concreteSession).activate();
         ConnectionManager sessions = mock(ConnectionManager.class);
         when(sessions.getConnectionBySocket(server)).thenReturn(concreteSession);
-        concreteSession.configureConnectionManager(sessions);
+        ConnectionContext.require(concreteSession).configureConnectionManager(sessions);
         ZeroWriterImpl writer = initializedWriter();
         SocketReaderHandler reader = new SocketReaderHandler(ByteBuffer.allocate(128), sessions,
             mock(NetworkReaderStatistic.class), mock(SocketIoHandler.class), writer);
@@ -207,7 +208,7 @@ class SocketReaderRetryLifecycleIntegrationTest {
       peer.connect((InetSocketAddress) listener.getLocalAddress());
       try (SocketChannel server = listener.accept()) {
         server.configureBlocking(false);
-        Connection session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(session.getId()).thenReturn(10L);
         when(session.isActivated()).thenReturn(true);
         ConnectionManager sessions = mock(ConnectionManager.class);
@@ -249,8 +250,8 @@ class SocketReaderRetryLifecycleIntegrationTest {
         SelectionKey key = server.register(selector, SelectionKey.OP_WRITE);
         LegacyWritableRetryScheduler scheduler = new LegacyWritableRetryScheduler(4);
         Connection session = ConnectionImpl.newInstance();
-        session.configureConnectionManager(mock(ConnectionManager.class));
-        session.activate();
+        ConnectionContext.require(session).configureConnectionManager(mock(ConnectionManager.class));
+        ConnectionContext.require(session).activate();
         CountDownLatch callbackEntered = new CountDownLatch(1);
         CountDownLatch releaseCallback = new CountDownLatch(1);
         CountDownLatch closeStarted = new CountDownLatch(1);
@@ -267,7 +268,7 @@ class SocketReaderRetryLifecycleIntegrationTest {
             callbackFailure.set(exception);
           }
         });
-        session.attachLegacyWritableRetryRetirement(() -> scheduler.retire(key, 1));
+        ConnectionContext.require(session).attachLegacyWritableRetryRetirement(() -> scheduler.retire(key, 1));
         assertEquals(LegacyWritableRetryScheduler.SignalResult.ENQUEUED,
             scheduler.signal(key, 1));
 

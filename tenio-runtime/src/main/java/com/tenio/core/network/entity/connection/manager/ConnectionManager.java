@@ -40,6 +40,7 @@ import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import io.netty.channel.Channel;
 import java.nio.channels.DatagramChannel;
@@ -51,7 +52,7 @@ import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 
 /**
- * Manages physical connections and their transport-specific indexes. Logical sessions are
+ * Manages physical connections and their transport-specific indexes. Sessions are
  * owned by the runtime SessionManager independently of this manager.
  *
  * @since 2.0.0
@@ -107,7 +108,7 @@ public interface ConnectionManager extends Manager {
   default Connection createSocketConnection(SocketChannel socketChannel, SelectionKey selectionKey,
                                       ReliableStreamRegistration registration) {
     Connection session = createSocketConnection(socketChannel, selectionKey);
-    session.attachReliableStreamRegistration(registration);
+    ConnectionContext.require(session).attachReliableStreamRegistration(registration);
     return session;
   }
 

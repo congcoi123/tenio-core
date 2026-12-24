@@ -42,6 +42,7 @@ import com.tenio.core.network.codec.packet.PacketReadState;
 import com.tenio.core.network.codec.packet.PendingPacket;
 import com.tenio.core.network.codec.packet.ProcessedPacket;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -77,39 +78,39 @@ class BinaryPacketFramerTest {
   @Test
   @DisplayName("framing with empty byte array does not alter session state")
   void testFramingWithEmptyArrayDoesNothing() {
-    Connection session = mock(Connection.class);
-    when(session.getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
+    Connection session = mock(ConnectionContext.class);
+    when(ConnectionContext.require(session).getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
 
     framer.framing(session, new byte[0]);
 
     // The empty array exits the while loop immediately; setPacketReadState is still called
-    verify(session).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
-    verify(session, never()).getPendingPacket();
+    verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
+    verify(ConnectionContext.require(session), never()).getPendingPacket();
   }
 
   @Test
   @DisplayName("framing with header missing LENGTH_PREFIXED swallows exception and resets state")
   void testFramingWithMissingLengthPrefixedFlagResetsState() {
-    Connection session = mock(Connection.class);
-    when(session.getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
+    Connection session = mock(ConnectionContext.class);
+    when(ConnectionContext.require(session).getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
 
     // 0x00: no LENGTH_PREFIXED bit, DataType=ZERO (bits 0-1 = 0)
     framer.framing(session, new byte[]{0x00});
 
     // Exception thrown in handleNewPacket is swallowed; state is reset to WAIT_NEW_PACKET
-    verify(session).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
+    verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
   }
 
   @Test
   @DisplayName("framing with unsupported DataType swallows exception and resets state")
   void testFramingWithUnsupportedDataTypeResetsState() {
-    Connection session = mock(Connection.class);
-    when(session.getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
+    Connection session = mock(ConnectionContext.class);
+    when(ConnectionContext.require(session).getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
 
     // 0b10000010 = LENGTH_PREFIXED + DataType value 2 (0b10), which has no DataType mapping
     framer.framing(session, new byte[]{(byte) 0b10000010});
 
-    verify(session).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
+    verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
   }
 
   @Test
@@ -122,12 +123,12 @@ class BinaryPacketFramerTest {
     framer.setPacketFramingResult(listener);
 
     // Set up a real session state machine using real PendingPacket and ProcessedPacket
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     PendingPacket pendingPacket = PendingPacket.newInstance();
     ProcessedPacket processedPacket = ProcessedPacket.newInstance();
-    when(session.getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
-    when(session.getPendingPacket()).thenReturn(pendingPacket);
-    when(session.getProcessedPacket()).thenReturn(processedPacket);
+    when(ConnectionContext.require(session).getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
+    when(ConnectionContext.require(session).getPendingPacket()).thenReturn(pendingPacket);
+    when(ConnectionContext.require(session).getProcessedPacket()).thenReturn(processedPacket);
     when(decoder.decode(any(PacketHeader.class), any(byte[].class))).thenReturn(decodedMessage);
 
     // Construct a valid binary packet:
@@ -139,7 +140,7 @@ class BinaryPacketFramerTest {
     framer.framing(session, packet);
 
     verify(listener).onFramedResult(session, decodedMessage);
-    verify(session).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
+    verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
   }
 
   @Test
@@ -151,12 +152,12 @@ class BinaryPacketFramerTest {
     framer.setBinaryPacketDecoder(decoder);
     framer.setPacketFramingResult(listener);
 
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     PendingPacket pendingPacket = PendingPacket.newInstance();
     ProcessedPacket processedPacket = ProcessedPacket.newInstance();
-    when(session.getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
-    when(session.getPendingPacket()).thenReturn(pendingPacket);
-    when(session.getProcessedPacket()).thenReturn(processedPacket);
+    when(ConnectionContext.require(session).getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
+    when(ConnectionContext.require(session).getPendingPacket()).thenReturn(pendingPacket);
+    when(ConnectionContext.require(session).getProcessedPacket()).thenReturn(processedPacket);
     when(decoder.decode(any(PacketHeader.class), any(byte[].class))).thenReturn(decodedMessage);
 
     // Byte 0: 0xC0 = LENGTH_PREFIXED (0x80) | BIG_SIZE (0x40) | DataType ZERO (0x00)
@@ -167,7 +168,7 @@ class BinaryPacketFramerTest {
     framer.framing(session, packet);
 
     verify(listener).onFramedResult(session, decodedMessage);
-    verify(session).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
+    verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
   }
 
   @Test
@@ -177,12 +178,12 @@ class BinaryPacketFramerTest {
     framer.setBinaryPacketDecoder(mock(BinaryPacketDecoder.class));
     framer.setPacketFramingResult(mock(PacketFramingListener.class));
 
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     PendingPacket pendingPacket = PendingPacket.newInstance();
     ProcessedPacket processedPacket = ProcessedPacket.newInstance();
-    when(session.getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
-    when(session.getPendingPacket()).thenReturn(pendingPacket);
-    when(session.getProcessedPacket()).thenReturn(processedPacket);
+    when(ConnectionContext.require(session).getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
+    when(ConnectionContext.require(session).getPendingPacket()).thenReturn(pendingPacket);
+    when(ConnectionContext.require(session).getProcessedPacket()).thenReturn(processedPacket);
 
     // Byte 0: 0xC0 = LENGTH_PREFIXED | BIG_SIZE | DataType ZERO
     // Bytes 1-2: only 2 of the 4 required int-size bytes — header is incomplete
@@ -190,7 +191,7 @@ class BinaryPacketFramerTest {
 
     framer.framing(session, partial);
 
-    verify(session).setPacketReadState(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
+    verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
   }
 
   @Test
@@ -202,7 +203,7 @@ class BinaryPacketFramerTest {
     framer.setBinaryPacketDecoder(decoder);
     framer.setPacketFramingResult(listener);
 
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     PendingPacket pendingPacket = PendingPacket.newInstance();
     // Small-packet header: not big-sized; partial 2-byte size buffer with 1 byte already present
     pendingPacket.setPacketHeader(
@@ -212,9 +213,9 @@ class BinaryPacketFramerTest {
     pendingPacket.setBuffer(headerBuffer);
 
     ProcessedPacket processedPacket = ProcessedPacket.newInstance();
-    when(session.getPacketReadState()).thenReturn(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
-    when(session.getPendingPacket()).thenReturn(pendingPacket);
-    when(session.getProcessedPacket()).thenReturn(processedPacket);
+    when(ConnectionContext.require(session).getPacketReadState()).thenReturn(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
+    when(ConnectionContext.require(session).getPendingPacket()).thenReturn(pendingPacket);
+    when(ConnectionContext.require(session).getProcessedPacket()).thenReturn(processedPacket);
     when(decoder.decode(any(PacketHeader.class), any(byte[].class))).thenReturn(decodedMessage);
 
     // Byte 0: second size byte → short(0x00, 0x05) = 5
@@ -224,7 +225,7 @@ class BinaryPacketFramerTest {
     framer.framing(session, incoming);
 
     verify(listener).onFramedResult(session, decodedMessage);
-    verify(session).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
+    verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
   }
 
   @Test
@@ -234,7 +235,7 @@ class BinaryPacketFramerTest {
     framer.setBinaryPacketDecoder(mock(BinaryPacketDecoder.class));
     framer.setPacketFramingResult(listener);
 
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     PendingPacket pendingPacket = PendingPacket.newInstance();
     // Big-sized header: needs Integer.BYTES (4) for size; 1 byte already put, 3 more needed
     pendingPacket.setPacketHeader(
@@ -244,14 +245,14 @@ class BinaryPacketFramerTest {
     pendingPacket.setBuffer(headerBuffer);
 
     ProcessedPacket processedPacket = ProcessedPacket.newInstance();
-    when(session.getPacketReadState()).thenReturn(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
-    when(session.getPendingPacket()).thenReturn(pendingPacket);
-    when(session.getProcessedPacket()).thenReturn(processedPacket);
+    when(ConnectionContext.require(session).getPacketReadState()).thenReturn(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
+    when(ConnectionContext.require(session).getPendingPacket()).thenReturn(pendingPacket);
+    when(ConnectionContext.require(session).getProcessedPacket()).thenReturn(processedPacket);
 
     // Only 1 byte — fewer than the 3 still needed to complete the size field
     framer.framing(session, new byte[]{(byte) 0x01});
 
-    verify(session).setPacketReadState(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
+    verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
     verify(listener, never()).onFramedResult(any(), any());
   }
 
@@ -262,7 +263,7 @@ class BinaryPacketFramerTest {
     framer.setBinaryPacketDecoder(mock(BinaryPacketDecoder.class));
     framer.setPacketFramingResult(listener);
 
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     PendingPacket pendingPacket = PendingPacket.newInstance();
     pendingPacket.setPacketHeader(
         PacketHeader.newInstance(true, false, false, false, DataType.ZERO));
@@ -270,14 +271,14 @@ class BinaryPacketFramerTest {
     pendingPacket.setBuffer(ByteBuffer.allocate(5));
 
     ProcessedPacket processedPacket = ProcessedPacket.newInstance();
-    when(session.getPacketReadState()).thenReturn(PacketReadState.WAIT_DATA);
-    when(session.getPendingPacket()).thenReturn(pendingPacket);
-    when(session.getProcessedPacket()).thenReturn(processedPacket);
+    when(ConnectionContext.require(session).getPacketReadState()).thenReturn(PacketReadState.WAIT_DATA);
+    when(ConnectionContext.require(session).getPendingPacket()).thenReturn(pendingPacket);
+    when(ConnectionContext.require(session).getProcessedPacket()).thenReturn(processedPacket);
 
     // Only 2 bytes — fewer than the 5 needed
     framer.framing(session, new byte[]{0x01, 0x02});
 
-    verify(session).setPacketReadState(PacketReadState.WAIT_DATA);
+    verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_DATA);
     verify(listener, never()).onFramedResult(any(), any());
   }
 
@@ -290,12 +291,12 @@ class BinaryPacketFramerTest {
     framer.setBinaryPacketDecoder(decoder);
     framer.setPacketFramingResult(listener);
 
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     PendingPacket pendingPacket = PendingPacket.newInstance();
     ProcessedPacket processedPacket = ProcessedPacket.newInstance();
-    when(session.getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
-    when(session.getPendingPacket()).thenReturn(pendingPacket);
-    when(session.getProcessedPacket()).thenReturn(processedPacket);
+    when(ConnectionContext.require(session).getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
+    when(ConnectionContext.require(session).getPendingPacket()).thenReturn(pendingPacket);
+    when(ConnectionContext.require(session).getProcessedPacket()).thenReturn(processedPacket);
     when(decoder.decode(any(PacketHeader.class), any(byte[].class))).thenReturn(decodedMessage);
 
     // Two back-to-back small packets: 0x80 | size(short)=3 | 3 data bytes each
@@ -317,7 +318,7 @@ class BinaryPacketFramerTest {
     framer.setBinaryPacketDecoder(decoder);
     framer.setPacketFramingResult(listener);
 
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     PendingPacket pendingPacket = PendingPacket.newInstance();
     pendingPacket.setPacketHeader(
         PacketHeader.newInstance(true, false, true, false, DataType.ZERO));
@@ -326,14 +327,14 @@ class BinaryPacketFramerTest {
     pendingPacket.setBuffer(headerBuffer);
 
     ProcessedPacket processedPacket = ProcessedPacket.newInstance();
-    when(session.getPacketReadState()).thenReturn(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
-    when(session.getPendingPacket()).thenReturn(pendingPacket);
-    when(session.getProcessedPacket()).thenReturn(processedPacket);
+    when(ConnectionContext.require(session).getPacketReadState()).thenReturn(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
+    when(ConnectionContext.require(session).getPendingPacket()).thenReturn(pendingPacket);
+    when(ConnectionContext.require(session).getProcessedPacket()).thenReturn(processedPacket);
 
     // Exactly 3 more bytes to complete 4-byte int size field (value = 5)
     framer.framing(session, new byte[]{0x00, 0x00, 0x05});
 
-    verify(session).setPacketReadState(PacketReadState.WAIT_DATA);
+    verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_DATA);
     verify(listener, never()).onFramedResult(any(), any());
   }
 
@@ -345,7 +346,7 @@ class BinaryPacketFramerTest {
     framer.setBinaryPacketDecoder(decoder);
     framer.setPacketFramingResult(listener);
 
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     PendingPacket pendingPacket = PendingPacket.newInstance();
     pendingPacket.setPacketHeader(
         PacketHeader.newInstance(true, false, false, false, DataType.ZERO));
@@ -354,14 +355,14 @@ class BinaryPacketFramerTest {
     pendingPacket.setBuffer(ByteBuffer.allocate(3));
 
     ProcessedPacket processedPacket = ProcessedPacket.newInstance();
-    when(session.getPacketReadState()).thenReturn(PacketReadState.WAIT_DATA);
-    when(session.getPendingPacket()).thenReturn(pendingPacket);
-    when(session.getProcessedPacket()).thenReturn(processedPacket);
+    when(ConnectionContext.require(session).getPacketReadState()).thenReturn(PacketReadState.WAIT_DATA);
+    when(ConnectionContext.require(session).getPendingPacket()).thenReturn(pendingPacket);
+    when(ConnectionContext.require(session).getProcessedPacket()).thenReturn(processedPacket);
 
     // framing() swallows the IllegalStateException and resets state to WAIT_NEW_PACKET
     framer.framing(session, new byte[]{0x01, 0x02, 0x03});
 
-    verify(session).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
+    verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
     verify(listener, never()).onFramedResult(any(), any());
   }
 
@@ -373,12 +374,12 @@ class BinaryPacketFramerTest {
     framer.setBinaryPacketDecoder(decoder);
     framer.setPacketFramingResult(listener);
 
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     PendingPacket pendingPacket = PendingPacket.newInstance();
     ProcessedPacket processedPacket = ProcessedPacket.newInstance();
-    when(session.getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
-    when(session.getPendingPacket()).thenReturn(pendingPacket);
-    when(session.getProcessedPacket()).thenReturn(processedPacket);
+    when(ConnectionContext.require(session).getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
+    when(ConnectionContext.require(session).getPendingPacket()).thenReturn(pendingPacket);
+    when(ConnectionContext.require(session).getProcessedPacket()).thenReturn(processedPacket);
 
     // Only header byte + 1 byte of the 2-byte size field: size is incomplete
     // 0x80 = LENGTH_PREFIXED + ZERO type; 0x00 = partial first size byte
@@ -387,7 +388,7 @@ class BinaryPacketFramerTest {
     framer.framing(session, partial);
 
     // The loop exits due to empty binaries; final state should be WAIT_DATA_SIZE_FRAGMENT
-    verify(session).setPacketReadState(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
+    verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
     // Listener should NOT be called since packet is incomplete
     verify(listener, never()).onFramedResult(any(), any());
   }

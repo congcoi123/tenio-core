@@ -313,7 +313,7 @@ integration checks.
 ### Logical response addressing
 
 For ordinary authenticated gameplay, `response().setRecipientPlayer(player)` addresses the
-player's logical session, and `response().setRecipientSession(session)` addresses it directly.
+player's session, and `response().setRecipientSession(session)` addresses it directly.
 Both capture the current physical ownership generation. A delayed response does not follow a
 replacement socket, and a detached target is not automatically queued for replay. Use the existing
 recovery policy for replay when needed. Use `connectionResponse().setRecipientConnection(connection)` for

@@ -53,6 +53,7 @@ import com.tenio.core.entity.manager.implement.ChannelManagerImpl;
 import com.tenio.core.entity.manager.implement.PlayerManagerImpl;
 import com.tenio.core.entity.manager.implement.RoomManagerImpl;
 import com.tenio.core.entity.replication.StateReplication;
+import com.tenio.core.entity.replication.implement.DefaultStateReplication;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.LocalStagedTcp;
 import com.tenio.core.network.Network;
@@ -74,6 +75,7 @@ import com.tenio.core.network.security.filter.DefaultConnectionFilter;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.network.zero.engine.reader.policy.DefaultDatagramPacketPolicy;
+import com.tenio.core.recovery.DefaultRecoveryManager;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.recovery.RecoveryPolicy;
 import com.tenio.core.scheduler.ScheduledJobs;
@@ -107,7 +109,7 @@ public final class ServerImpl extends SystemLogger implements Server {
     private final EventManager eventManager;
     private final RoomManager roomManager;
     private final PlayerManager playerManager;
-    private final SessionManager logicalSessions = new SessionManager();
+    private final SessionManager sessions = new SessionManager();
     private final ChannelManager channelManager;
     private final DatagramChannelManager datagramChannelManager;
     private final ZeroProcessor zeroProcessor;
@@ -254,7 +256,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         setupScheduledJobs(bootstrapHandler);
         var recoveryPolicy = bootstrapHandler.getBeanByClazz(RecoveryPolicy.class);
         if (recoveryPolicy != null) {
-            recoveryManager = new RecoveryManager(recoveryPolicy, player -> serverApi.logout(player, ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.IDLE));
+            recoveryManager = new DefaultRecoveryManager(recoveryPolicy, player -> serverApi.logout(player, ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.IDLE));
             zeroProcessor.configureRecovery(recoveryManager, recoveryPolicy);
             scheduledJobs.registerInterval("EXPIRE_RECOVERY_WINDOWS", recoveryManager::expire, 1);
         }
@@ -566,7 +568,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         }
         zeroProcessor.setMaxNumberPlayers(configuration.getInt(CoreConfigurationType.PROP_MAX_NUMBER_PLAYERS));
         zeroProcessor.setConnectionManager(network.getConnectionManager());
-        zeroProcessor.setSessionManager(logicalSessions);
+        zeroProcessor.setSessionManager(sessions);
         zeroProcessor.setPlayerManager(playerManager);
         zeroProcessor.setThreadPoolSize(configuration.getInt(CoreConfigurationType.WORKER_PROCESSOR));
         zeroProcessor.setKeepPlayerOnDisconnection(configuration.getBoolean(CoreConfigurationType.PROP_KEEP_PLAYER_ON_DISCONNECTION));
@@ -677,7 +679,7 @@ public final class ServerImpl extends SystemLogger implements Server {
             sessionManager.getOperationalHistory().close();
         }
         zeroProcessor.shutdown();
-        logicalSessions.shutdown();
+        sessions.shutdown();
         if (clientCommandManager != null) {
             clientCommandManager.clear();
         }
@@ -760,7 +762,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         if (stateReplication != null) {
             throw new IllegalStateException("State replication already enabled");
         }
-        stateReplication = new StateReplication(maximumEntities, maximumBytes, maximumSubscribers);
+        stateReplication = new DefaultStateReplication(maximumEntities, maximumBytes, maximumSubscribers);
         return stateReplication;
     }
 
@@ -776,7 +778,7 @@ public final class ServerImpl extends SystemLogger implements Server {
 
     @Override
     public SessionManager getSessionManager() {
-        return logicalSessions;
+        return sessions;
     }
 
     @Override

@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.connection.implement;
 
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.transport.channel.ReliableStreamRegistration;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.logger.AbstractLogger;
@@ -40,6 +41,7 @@ import com.tenio.core.network.codec.packet.ProcessedPacket;
 import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.utility.SocketUtility;
@@ -73,7 +75,10 @@ import java.util.function.LongSupplier;
  *
  * @since 2.0.0
  */
-public class ConnectionImpl extends AbstractLogger implements Connection {
+public class ConnectionImpl extends AbstractLogger implements ConnectionContext {
+
+    private static final AtomicLong ID_COUNTER = new AtomicLong(1L);
+    private static final long ORPHAN_ALLOWANCE_TIME_IN_MILLISECONDS = 3000L;
 
     private final long id;
     private final long createdTime;
@@ -208,6 +213,7 @@ public class ConnectionImpl extends AbstractLogger implements Connection {
         if (player == null) {
             throw new NullPointerException("Unable to associate an unavailable player");
         }
+        PlayerOwnership ownership = PlayerOwnership.require(player);
         synchronized (playerAssociationLock) {
             if (isAssociatedToPlayer(AssociatedState.NONE)
                     && !transitionAssociatedState(AssociatedState.NONE, AssociatedState.DOING)) {
@@ -216,9 +222,9 @@ public class ConnectionImpl extends AbstractLogger implements Connection {
             if (!transitionAssociatedState(AssociatedState.DOING, AssociatedState.DONE)) {
                 return false;
             }
-            // Player.setConnection owns the player-side monitor. The session lock keeps the association
+            // Player ownership owns the player-side monitor. The session lock keeps the association
             // state stable until that assignment has completed.
-            player.setConnection(this);
+            ownership.setConnection(this);
             return true;
         }
     }
@@ -461,7 +467,7 @@ public class ConnectionImpl extends AbstractLogger implements Connection {
 
     @Override
     public CompletionStage<Void> stagedTcpCleanup() {
-        return stagedTcpCleanup == null ? Connection.super.stagedTcpCleanup()
+        return stagedTcpCleanup == null ? ConnectionContext.super.stagedTcpCleanup()
                 : stagedTcpCleanup.minimalCompletionStage();
     }
 

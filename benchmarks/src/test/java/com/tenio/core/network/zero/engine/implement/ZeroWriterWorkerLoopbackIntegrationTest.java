@@ -39,6 +39,7 @@ import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.engine.manager.ConnectionTicketsQueueManager;
 import com.tenio.core.transport.channel.LegacyWritableRetryScheduler;
@@ -77,7 +78,7 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
         server.setOption(java.net.StandardSocketOptions.SO_SNDBUF, 1024);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
 
-        Connection session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         OutboundQueue outboundQueue = mock(OutboundQueue.class);
         Packet packet = mock(Packet.class);
         BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
@@ -88,9 +89,9 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
 
         when(session.getId()).thenReturn(0L);
         when(session.isActivated()).thenReturn(true);
-        when(session.fetchOutboundQueue()).thenReturn(outboundQueue);
-        when(session.fetchSocketChannel()).thenReturn(server);
-        when(session.fectchSocketSelectionKey()).thenReturn(key);
+        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(outboundQueue);
+        when(ConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
+        when(ConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(key);
         when(outboundQueue.put(packet)).thenReturn(OutboundQueue.Admission.ENQUEUED);
         when(outboundQueue.isSnapshotEmpty()).thenReturn(false);
         when(outboundQueue.peek()).thenReturn(packet);
@@ -171,7 +172,7 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
         writer.initialize();
         try {
           for (int i = 0; i < keys.size(); i++) {
-            Connection session = mock(Connection.class);
+            Connection session = mock(ConnectionContext.class);
             when(session.getId()).thenReturn((long) i);
             writer.registerWritableRetry(keys.get(i), i + 1L, session);
             assertEquals(LegacyWritableRetryScheduler.SignalResult.ENQUEUED,
@@ -213,7 +214,7 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
         var callbackEntered = new java.util.concurrent.CountDownLatch(1);
         var releaseCallback = new java.util.concurrent.CountDownLatch(1);
-        Connection session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(session.getId()).thenAnswer(invocation -> {
           callbackEntered.countDown();
           if (!releaseCallback.await(5, TimeUnit.SECONDS)) {
@@ -285,7 +286,7 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
         Thread shutdownThread = null;
         try {
           for (int i = 0; i < 3; i++) {
-            Connection session = mock(Connection.class);
+            Connection session = mock(ConnectionContext.class);
             when(session.getId()).thenAnswer(invocation -> {
               callbackEntered.countDown();
               if (!releaseCallbacks.await(5, TimeUnit.SECONDS)) {

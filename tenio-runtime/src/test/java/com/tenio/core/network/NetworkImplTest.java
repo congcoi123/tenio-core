@@ -48,6 +48,7 @@ import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.jetty.JettyHttp;
 import com.tenio.core.network.netty.NettyWebSocket;
 import com.tenio.core.network.security.filter.ConnectionFilter;
@@ -407,7 +408,7 @@ class NetworkImplTest {
   @Test
   @DisplayName("Test write() with TCP session adds to socket sessions")
   void testWriteWithTcpSession() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     org.mockito.Mockito.when(session.isTcp()).thenReturn(true);
     org.mockito.Mockito.when(session.containsUdp()).thenReturn(false);
 
@@ -426,7 +427,7 @@ class NetworkImplTest {
   @Test
   @DisplayName("Test write() with WebSocket session adds to websocket sessions")
   void testWriteWithWebSocketSession() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     org.mockito.Mockito.when(session.isTcp()).thenReturn(false);
     org.mockito.Mockito.when(session.isWebSocket()).thenReturn(true);
 
@@ -474,7 +475,7 @@ class NetworkImplTest {
     com.tenio.common.data.DataCollection content = mock(com.tenio.common.data.DataCollection.class);
     Mockito.when(content.getType()).thenReturn(com.tenio.common.data.DataType.ZERO);
     Mockito.when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     Mockito.when(session.isTcp()).thenReturn(true);
     Mockito.when(session.containsUdp()).thenReturn(true);
 
@@ -497,18 +498,18 @@ class NetworkImplTest {
     eventManager.subscribe();
     service.initialize();
     service.activate();
-    Connection tcp = mock(Connection.class);
+    Connection tcp = mock(ConnectionContext.class);
     when(tcp.isTcp()).thenReturn(true);
-    Connection udp = mock(Connection.class);
+    Connection udp = mock(ConnectionContext.class);
     when(udp.isTcp()).thenReturn(true);
     when(udp.containsUdp()).thenReturn(true);
-    Connection web = mock(Connection.class);
+    Connection web = mock(ConnectionContext.class);
     when(web.isWebSocket()).thenReturn(true);
-    Connection stale = mock(Connection.class);
+    Connection stale = mock(ConnectionContext.class);
     when(stale.isTcp()).thenReturn(true);
     when(stale.isStagedTcp()).thenReturn(true);
     when(stale.getId()).thenReturn(999L);
-    Connection staleUdp = mock(Connection.class);
+    Connection staleUdp = mock(ConnectionContext.class);
     when(staleUdp.isTcp()).thenReturn(true);
     when(staleUdp.isStagedTcp()).thenReturn(true);
     when(staleUdp.containsUdp()).thenReturn(true);
@@ -564,7 +565,7 @@ class NetworkImplTest {
     com.tenio.common.data.DataCollection content = mock(com.tenio.common.data.DataCollection.class);
     Mockito.when(content.getType()).thenReturn(com.tenio.common.data.DataType.ZERO);
     Mockito.when(content.toBinaries()).thenReturn(new byte[]{1});
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     Mockito.when(session.isTcp()).thenReturn(false);
     Mockito.when(session.isWebSocket()).thenReturn(true);
 

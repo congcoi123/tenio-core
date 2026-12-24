@@ -86,9 +86,9 @@ public interface ZeroProcessor extends Processor {
     void setConnectionManager(ConnectionManager sessionManager);
 
     /**
-     * Sets the authenticated logical session manager before processing starts.
+     * Sets the authenticated session manager before processing starts.
      *
-     * @param sessionManager the server-owned logical session authority
+     * @param sessionManager the server-owned session authority
      * @since 2.0.0
      */
     void setSessionManager(SessionManager sessionManager);

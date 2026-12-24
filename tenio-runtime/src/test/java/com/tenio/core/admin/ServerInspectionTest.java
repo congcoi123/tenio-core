@@ -30,6 +30,7 @@ import com.tenio.core.entity.manager.RoomManager;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
@@ -110,7 +111,7 @@ class ServerInspectionTest {
         var network = mock(Network.class);
         var sessions = mock(ConnectionManager.class);
         var rooms = mock(RoomManager.class);
-        var session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         var queue = mock(OutboundQueue.class);
         var room = mock(Room.class);
         try (var history = new OperationalHistory(4)) {
@@ -123,7 +124,7 @@ class ServerInspectionTest {
             when(sessions.getSnapshotConnectionsList()).thenReturn(List.of(session));
             when(session.getId()).thenReturn(7L);
             when(session.inboundQueueStatistics()).thenReturn(new Connection.InboundQueueStatistics(8, 10, 3));
-            when(session.fetchOutboundQueue()).thenReturn(queue);
+            when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
             when(queue.statistics()).thenReturn(new OutboundQueue.Statistics(8, 10, 8, 0, 0, 12));
             when(sessions.getOperationalHistory()).thenReturn(history);
             history.record(7, "TCP", OperationalHistory.Kind.DISCONNECT, "EXCEPTION");
@@ -167,7 +168,7 @@ class ServerInspectionTest {
         var server = mock(Server.class);
         var network = mock(Network.class);
         var sessions = mock(ConnectionManager.class);
-        var session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(network.getConnectionManager()).thenReturn(sessions);
         when(sessions.getSnapshotConnectionsList()).thenReturn(Collections.nCopies(51, session));
         when(session.inboundQueueStatistics()).thenReturn(new Connection.InboundQueueStatistics(8, 10, 0));

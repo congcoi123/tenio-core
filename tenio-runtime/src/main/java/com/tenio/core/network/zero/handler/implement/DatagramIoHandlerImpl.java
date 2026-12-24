@@ -29,6 +29,7 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.zero.handler.DatagramIoHandler;
 
 import java.io.IOException;
@@ -64,7 +65,7 @@ public final class DatagramIoHandlerImpl extends AbstractIoHandler implements Da
   @Override
   public void sessionRead(Connection session, DataCollection message) {
     try {
-      session.enqueueInbound(message);
+      ConnectionContext.require(session).enqueueInbound(message);
     } catch (InboundQueueFullException exception) {
       networkReaderStatistic.updateReadDroppedPackets(1);
     }

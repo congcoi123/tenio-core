@@ -130,7 +130,7 @@ class PlayerAndRoomTest {
   public void createDuplicatedRoomShouldCauseException() {
     assertThrows(AddedDuplicatedRoomException.class, () -> {
       var room = DefaultRoom.newInstance();
-      room.configurePlayerManager(Mockito.mock(PlayerManager.class));
+      room.configureMembership(Mockito.mock(PlayerManager.class));
       roomManager.addRoom(room);
       roomManager.addRoom(room);
     });

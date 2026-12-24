@@ -30,6 +30,7 @@ import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -212,7 +213,7 @@ class NettyWsProtocolTest {
 
     @Test
     void testCloseRecordsClientRequestInsteadOfConnectionLoss() throws Exception {
-        var session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         when(sessions.getConnectionByWebSocket(any())).thenReturn(session);
         when(session.isActivated()).thenReturn(true, false);
         var channel = new EmbeddedChannel(handler());
@@ -263,7 +264,7 @@ class NettyWsProtocolTest {
 
     @Test
     void testFragmentsAreDecodedOnceWithInterleavedPing() throws Exception {
-        var session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         var message = mock(DataCollection.class);
         when(sessions.getConnectionByWebSocket(any())).thenReturn(session);
         when(session.isActivated()).thenReturn(true);
@@ -280,7 +281,7 @@ class NettyWsProtocolTest {
             pong.release();
             channel.writeInbound(last);
             verify(decoder).decode(new byte[]{1, 2, 3, 4});
-            verify(session).enqueueInbound(message);
+            verify(ConnectionContext.require(session)).enqueueInbound(message);
             assertEquals(0, first.refCnt());
             assertEquals(0, last.refCnt());
         } finally {

@@ -7,7 +7,7 @@
 <h1 align="center">TenIO API</h1>
 
 <p align="center">
-  Logical session API, without transport or runtime dependencies.
+  Application-facing server and service contracts.
 </p>
 
 <p align="center">
@@ -34,11 +34,17 @@
 
 ## Module boundary
 
-Logical session API, without transport or runtime dependencies.
+ServerApi, Player, Room, Channel, Session and Connection contracts, room settings,
+membership and default slot/credential policies, responses, provider-neutral event
+callbacks, recovery policy/results, annotations, replication and room discovery.
+Uses the JDK and TenIO Common for shared data messages and room-builder logging.
+No runtime or transport-provider dependency.
 
-Direct reactor dependencies: none (JDK 21 only).
-
-No third-party runtime dependency is declared by this module. The shared integration tests are in the runtime module.
+Connection exposes provider-neutral metadata and explicit close, not native
+handles, decoder state, mutable queues, association publication or transport
+accounting. Player exposes its current Session and Connection without setters.
+Use server operations for login, logout and recovery. Native refusal and packet
+callbacks stay in runtime.
 
 ## Installation
 

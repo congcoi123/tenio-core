@@ -3,19 +3,26 @@
 ## Unreleased (2.0.0)
 
 ### Architecture and API
-- Reorganized the framework into the `tenio-core` Maven parent and nine JAR modules. Applications depend on `tenio-runtime`; the parent is not an executable artifact.
+- Grouped SPI, NIO and WebSocket under the `tenio-transport` Maven parent.
+- Expanded the API and services modules with transport-independent annotations, entity values, room discovery and replicated-state contracts; moved command dispatch, replication, discovery and operational history implementations into services.
+- Standardized Session and Connection naming.
+- Restricted association publication and transport-accounting mutations to service/runtime ownership capabilities; public Player and Connection retain read access and explicit close.
+- Replaced the Netty umbrella dependency with required WebSocket libraries and rejected deferred QUIC, HTTP/3 and WebTransport dependencies in packaged acceptance.
+- Extracted Player, Room, Channel and Connection contracts into API; moved default player/room implementations into services. Native I/O state stays in runtime.
+- Extracted ServerApi, response contracts, room settings/default policies, recovery contracts and provider-neutral callbacks into API; moved the default recovery authority into services. Preserve existing handshake, token and generation fencing.
+- Reorganized the framework into the `tenio-core` Maven parent and seven JAR modules. Applications depend on `tenio-runtime`; the parent is not an executable artifact.
 - Extracted the Netty WebSocket listener and physical connection adapter, and Jetty HTTP listener, into separate modules; existing runtime application integration remains.
 - Added cross-platform benchmark CI and full first-party MIT source headers.
-- Distinguished the authenticated logical `Session` from the physical `Connection`, with runtime-owned binding generations and transport-independent recovery.
+- Distinguished the authenticated `Session` from the physical `Connection`, with runtime-owned binding generations and transport-independent recovery.
 - Separated logical `Response` and physical `ConnectionResponse` addressing. Stale input and delayed output cannot act on a replacement connection.
-- Separated logical session services, transport contracts, NIO provider, stream protocol and local staging orchestration into dedicated modules.
+- Separated session services, transport contracts and NIO provider into dedicated modules; stream protocol and staging orchestration are runtime packages.
 - Retained the connection-replacing event for physical final-response delivery, separate from successful connection resumption.
 
 ### Networking and lifecycle
 - Preserved standalone application startup with TCP, UDP, WebSocket and HTTP; retained host lifecycle adapters for Spring Boot, Micronaut, Quarkus and Vert.x.
 - Added bounded stream ingress, ordered writes, explicit cancellation and drain deadlines, admission limits and transport diagnostics.
 - Improved connection replacement, recovery fencing, shutdown ordering and cleanup after disconnect.
-- Fenced recovery completion/abort with logical-session incarnation and recovery-generation tokens; added stale-claim regression coverage.
+- Fenced recovery completion/abort with session incarnation and recovery-generation tokens; added stale-claim regression coverage.
 - Kept QUIC and WebTransport outside this release.
 
 ### Build and documentation

@@ -34,6 +34,7 @@ import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
@@ -108,7 +109,7 @@ public final class LocalStagedTcp {
           return new StagedTcpPacketEndpoint.ApplicationBinding() {
             @Override
             public void onBytes(byte[] bytes) {
-              session.addReadBytes(bytes.length);
+              ConnectionContext.require(session).addReadBytes(bytes.length);
               readStats.updateReadBytes(bytes.length);
               handler.sessionRead(session, bytes);
             }
@@ -120,7 +121,7 @@ public final class LocalStagedTcp {
               closeSession(session, false);
               // A final reply or replacement can have already won Connection.close on
               // another thread. EOF is not proof that its Core callbacks have returned.
-              session.stagedTcpCleanup().toCompletableFuture().join();
+              ConnectionContext.require(session).stagedTcpCleanup().toCompletableFuture().join();
             }
           };
         }, LocalStagedTcp::report);
@@ -236,7 +237,7 @@ public final class LocalStagedTcp {
         LegacyTcpPacketEncoder framing, BinaryPacketEncoder encoder) {
       this.session = session;
       this.connection = connection;
-      queue = session.fetchOutboundQueue();
+      queue = ConnectionContext.require(session).fetchOutboundQueue();
       dispatcher = OutboundQueueDispatcher.withPacketWriterAndFinalPacketClose(queue, packet -> {
         if (packet.isUdp()) {
           sendOneDatagram(packet, encoder);
@@ -247,7 +248,7 @@ public final class LocalStagedTcp {
         return connection.write(bytes).thenRun(() -> {
           writeStats.updateWrittenBytes(length);
           writeStats.updateWrittenPackets(1);
-          session.addWrittenBytes(length);
+          ConnectionContext.require(session).addWrittenBytes(length);
         });
       }, ignored -> { }, () -> {
         closeSession(session, true);
@@ -262,13 +263,13 @@ public final class LocalStagedTcp {
         var encoded = encoder.encode(copy).getData();
         synchronized (this) {
           if (!closed && session.isActivated() && session.containsUdp()
-              && encoded != null && LocalDatagramDelivery.send(session.fetchDatagramChannel(),
+              && encoded != null && LocalDatagramDelivery.send(ConnectionContext.require(session).fetchDatagramChannel(),
                   session.getSocketRemoteAddress(), session.getDatagramRemoteAddress(),
                   ByteBuffer.wrap(encoded))) {
             datagramsSent.increment();
             writeStats.updateWrittenBytes(encoded.length);
             writeStats.updateWrittenPackets(1);
-            session.addWrittenBytes(encoded.length);
+            ConnectionContext.require(session).addWrittenBytes(encoded.length);
             return;
           }
         }
@@ -276,7 +277,7 @@ public final class LocalStagedTcp {
         // A datagram failure must not close or corrupt the reliable TCP stream.
       }
       datagramsDropped.increment();
-      session.addDroppedPackets(1);
+      ConnectionContext.require(session).addDroppedPackets(1);
     }
 
     void offer(Packet packet) {
@@ -297,7 +298,7 @@ public final class LocalStagedTcp {
           }
         } else {
           rejectedFinal = packet.isMarkedAsLast();
-          session.addDroppedPackets(1);
+          ConnectionContext.require(session).addDroppedPackets(1);
           if (result.isCapacityRejection()) {
             rejectedCapacity.increment();
             writeStats.updateWrittenDroppedPacketsByFull(1);

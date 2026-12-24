@@ -5,78 +5,247 @@ test-only: no benchmark JAR is published. The Maven
 runtime module includes these Java test sources, so moving them here does not
 remove the regression tests from `mvn test`.
 
-## Run
+## Requirements and commands
 
-Install Java 21 and Python 3.10 or later. Set `JAVA_HOME` (or put Java on your
-PATH). No external server, database, Maven repository or game client is
-required for the default benchmark.
+Install a Java 21 JDK and Python 3.10 or later. Set `JAVA_HOME` (or put Java
+on PATH). On Unix, Bash and Python 3 are required. No external server,
+database, Maven repository or game client is needed for the default run.
+The optional runtime mode additionally requires Maven and the project's
+normal test dependencies.
 
-Windows CMD, from the repository root:
+Run from the repository root:
 
-```cmd
-benchmarks\run.cmd
+| Profile | Windows CMD | Linux/macOS |
+| --- | --- | --- |
+| Quick (default) | `benchmarks\run.cmd` | `./benchmarks/run.sh` |
+| Extended | `benchmarks\run.cmd --runs 10 --scheduler-runs 100 --runtime` | `./benchmarks/run.sh --runs 10 --scheduler-runs 100 --runtime` |
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--runs N` | 3 | Local rollout repetitions (1–100) |
+| `--scheduler-runs N` | 20 | Retry scheduler repetitions (1–100) |
+| `--runtime` | off | Also run the Maven headless suites and two runtime harnesses |
+| `--maven PATH` | mvn.cmd / mvn | Select the Maven executable |
+
+The quick profile executes 43 × 3 + 4 × 20 + 6 × 100 = **809 scenario
+executions**. The extended command above executes 1,430 such scenarios plus
+the Maven tests and runtime harnesses. These are check counts, not players or
+packets per second. The scenarios finish when their assertions complete;
+the quick profile is not a fixed-duration soak test. Larger repetition
+counts exercise the same finite workloads more often, rather than increasing
+the simultaneous peer limit. Runtime mode runs Maven `clean test` (rebuilds
+test outputs), does not install or publish, and requires appropriate
+dependency resolution. Keep other builds and traffic off the same fixture.
+
+## Workloads and acceptance criteria
+
+All Java entry points are under [src/test/java](src/test/java), and the main
+orchestrator is [run-benchmarks.py](run-benchmarks.py).
+
+### Local rollout (loopback networking)
+
+[StagedRolloutScenarios](src/test/java/com/tenio/core/transport/staging/StagedRolloutScenarios.java)
+runs 43 scenarios per repetition, including bounded ordered writers, admission
+and retirement, identity replacement, connection cleanup, slow/failing
+application setup, drain deadlines, endpoint conflicts, packet boundaries,
+recovery and local JVM switchback. Companion scenarios include
+[StagedDrainScenarios](src/test/java/com/tenio/core/transport/staging/StagedDrainScenarios.java),
+[LocalStagingPilotScenarios](src/test/java/com/tenio/core/transport/staging/LocalStagingPilotScenarios.java),
+[LocalPilotProcessScenarios](src/test/java/com/tenio/core/transport/staging/LocalPilotProcessScenarios.java),
+[LocalPilotRecoveryScenarios](src/test/java/com/tenio/core/transport/staging/LocalPilotRecoveryScenarios.java)
+and [StagedRetirementScenarios](src/test/java/com/tenio/core/transport/staging/StagedRetirementScenarios.java).
+
+| Per repetition | Expected workload/evidence |
+| --- | --- |
+| Pilot round trips | 4 peers, 96 exchanges, ordered p50 ≤ p95 ≤ maximum |
+| Capacity | 8 peers, 513 verified echoes / 8,208 bytes, 1 intended capacity rejection, 9 retirements |
+| Configured capacity | 16 peers, 513 verified echoes / 8,208 bytes, 1 intended capacity rejection, 17 retirements |
+| Mixed TCP/UDP | 200 TCP and 201 UDP echoes, independently reconciled |
+| Recovery | Sequential waves retire and reuse capacity |
+| Switchback | Successful replacement/switchback across local JVMs |
+
+Each scenario must complete its assertions; the runner also rejects missing,
+duplicate or inconsistent summaries, incorrect echo/rejection/retirement
+counts, missing recovery/switchback markers, and inconsistent timing samples.
+The intentional capacity rejection is expected behavior, not a dropped
+accepted request. See [run-staged-rollout.py](run-staged-rollout.py) for the
+evidence parser and separate runner.
+
+### Retry scheduler concurrency
+
+[RetrySchedulerShutdownSmoke](src/test/java/com/tenio/core/transport/channel/RetrySchedulerShutdownSmoke.java)
+executes four cases per repetition: bounded signals and shutdown, concurrent
+callbacks joining shutdown, a callback joining externally owned shutdown,
+and retirement waiting for an active callback. Pass means the assertions
+and exactly one completion marker succeed each time. This is a concurrency
+and lifecycle check, not a scheduler latency microbenchmark.
+
+### Injected provider boundaries
+
+[StagingProviderBoundaryScenarios](src/test/java/com/tenio/core/transport/staging/StagingProviderBoundaryScenarios.java)
+executes six synthetic SPI contracts 100 times: reject missing bidirectional
+streams, unexpected bound address, missing drain support, and non-loopback
+peers; dispatch and drain through the SPI; and wait for cleanup even after a
+failed drain. The required pass marker confirms all 600 checks. This includes
+fault injection but does not measure real network throughput.
+
+### Full-runtime headless tests (`--runtime`)
+
+The actual Maven test classpath runs these six selected suites:
+
+| Suite | Coverage |
+| --- | --- |
+| ConfiguredTransportLauncherTest | Child-JVM TCP, UDP, WebSocket and HTTP, provider selection, real connections, replacement, recovery and configured listener isolation |
+| ApplicationLauncherProfilesTest | Standalone launcher profile/component selection |
+| ModuleBoundaryTest | Contract/module isolation and classpath boundaries |
+| SocketReaderWriterRetryLoopbackIntegrationTest | Reader/writer and retry loopback behavior |
+| SocketWriterHandlerLoopbackIntegrationTest | Writer handler loopback behavior |
+| ZeroWriterWorkerLoopbackIntegrationTest | Worker writer and loopback behavior |
+
+The runner requires a unique Surefire XML report for every requested suite;
+each must execute tests with zero failures, errors or skips. There is no
+fixed total test count in this public benchmark: suite membership and
+actual executed counts are recorded in the receipt. Standard `mvn test`
+continues compiling the benchmark Java sources and executing the JUnit
+regression tests. The packaged standalone gate is separate: it uses the
+exact seven built JARs and checks their class origins and four standalone
+cases using [PackagedStandaloneGate](src/test/java/com/tenio/core/PackagedStandaloneGate.java).
+A successful runtime benchmark from source is not proof of packaged artifact
+origin or external application acceptance.
+
+### Disabled-feature microbenchmark (`--runtime`)
+
+[DisabledFeatureBenchmark](src/test/java/com/tenio/core/benchmark/DisabledFeatureBenchmark.java)
+uses one JVM fork with a fixed 256 MiB heap. For each of packet creation,
+FIFO enqueue/peek/dequeue, and inline command dispatch, it runs four warm-up
+rounds and seven measured rounds of two million operations each. It reports
+median nanoseconds per operation and bytes allocated per operation on the
+benchmark thread. No command-dispatch or performance-export worker may
+exist with those features disabled. The runner requires one valid numeric measurement for each of the three
+paths and the disabled-worker completion marker. No absolute ns/op or bytes/op threshold is used by this runner;
+compare identical JDK/heap/hardware/workloads across several fresh forks.
+See [historical comparison and reproducibility instructions](results/disabled-results.md).
+
+### Headless performance dashboard (`--runtime`)
+
+[PanelSmoke](src/test/java/com/tenio/core/admin/PanelSmoke.java) loads the
+performance archive off the event-dispatch thread and renders a diagnostic
+PNG without opening a desktop window. The runner requires its completion
+message and a nonempty `performance-panel.png`. It verifies rendering and
+archive loading, not interactive visual quality or frame rate.
+
+### Additional targeted checks
+
+- `python benchmarks/run-staged-rollout.py --runs 3 --receipt rollout.json`
+  runs rollout only; the receipt must be a new path.
+- `python benchmarks/run-transport-contracts.py --jars <directory> --runs 3`
+  independently compiles and repeats the focused contract cases, using the
+  existing JUnit and Mockito test JARs required by that script.
+- `python -m unittest discover -s benchmarks/tests` verifies the runner and
+  supporting public checks. These are tooling tests, not pressure-test
+  measurements.
+- The standalone smoke shell script
+  [run-retry-scheduler-smoke.sh](run-retry-scheduler-smoke.sh) is available
+  separately; the cross-platform main runner already includes its Java cases.
+
+## Metrics, output and troubleshooting
+
+The pretty-printed summary and receipt separate six catalogues by purpose.
+Each of the 43 rollout cases emits a named completion marker with exactly one
+primary category. The runner requires every known marker once per completed
+run and rejects unknown, missing, duplicated or misclassified cases.
+
+| Catalogue | Quick default cases | What it verifies |
+| --- | ---: | --- |
+| Transport | 27 | 9 × 3: connections, ordering, queue/capacity, TCP and UDP delivery |
+| Reconnection | 15 | 5 × 3: session retention, replacement, stale close/write handling, reuse |
+| Rollout | 33 | 11 × 3: starting/stopping, listener configuration, replacement, local JVM switchback |
+| Fault injection | 654 | 18 × 3 rollout failure cases plus 6 × 100 injected provider contracts |
+| Scheduler | 80 | 4 × 20: bounded retry signals, callback concurrency and retirement |
+| Runtime/headless | skipped | Six actual framework test suites, disabled-path benchmark and dashboard with --runtime |
+
+Total: **809 distinct scenario executions**, not a sum of overlapping
+labels. Extended scenario total is 1,430; actual Maven JUnit counts and
+microbenchmark metrics are separate. A failed/incomplete workload never
+becomes a passing catalogue; unverified categories are printed explicitly.
+
+Example quick output (timing values vary by run):
+
+```text
+BENCHMARK CATALOGUE     RESULT          EVIDENCE
+Transport               PASSED          27/27 cases
+  Pilot RTT: median run p50 ... ms; p95 ... ms; max ... ms
+  Mixed transport: 600 TCP / 603 UDP verified echoes across complete runs
+  Capacity: 8 peers, 513 echoes, 8208 bytes; 1 intended rejection, 9 retirements (last run)
+  Capacity: 16 peers, 513 echoes, 8208 bytes; 1 intended rejection, 17 retirements (last run)
+Reconnection            PASSED          15/15 cases
+Rollout                 PASSED          33/33 cases
+Fault injection         PASSED          654/654 cases
+  Injected provider contracts: 600/600
+Scheduler               PASSED          80/80 cases
+Runtime/headless        SKIPPED         Enable --runtime
+Unique quick-scenario executions: 809/809 (runtime tests and microbenchmarks reported separately)
 ```
 
-Linux/macOS:
+The receipt retains raw workload evidence in `checks`, per-run
+`caseCounts`, and the six structured `catalogues`, plus
+`quickScenarioExecutions` totals. An incomplete rollout group is not
+counted as verified even if some individual markers appear in its raw log.
 
-```sh
-./benchmarks/run.sh
-```
+| Metric / evidence | Interpretation |
+| --- | --- |
+| Pilot RTT p50 / p95 | Median across run-level observed percentiles, converted from ns to ms, not a pooled percentile or server tick time |
+| Pilot RTT maximum | Maximum round-trip sample across rollout repetitions, in ms |
+| Capacity callback p99 upper / maximum | Histogram upper bound and observed maximum callback time, in ns, per repetition; not RTT |
+| Echoes / bytes | Reconciled traffic totals; not a sustained throughput measurement |
+| Rejections / retirements | Expected capacity rejection and cleanup accounting; scenario assertions detect unexpected failures |
+| ns/op / bytes/op | Median of seven rounds for an isolated operation; not whole-server latency or memory footprint |
+| Runtime tests | Executed, failed, errored and skipped counts per requested suite |
+| elapsedSeconds | Total wall-clock time of the selected benchmark invocation |
+| sourceBefore / sourceAfter | File count and SHA-256 source fingerprint; must match on successful completion |
+| productionCapacityVerified | Always false for this single-machine benchmark |
 
-The runner prints a result table, observed local latency statistics and the
-output directory. All raw logs and a structured `receipt.json` are written
-to an ignored, unique `benchmarks/target/results/` directory. A failed
-workload returns a nonzero exit code; no previous result is overwritten.
+The runner returns exit code 0 only for a complete successful selected run.
+A failure returns nonzero and preserves the completed check entries and error
+in `receipt.json`. Results are placed under a new, ignored
+`benchmarks/target/results/<run-id>/` directory, never overwritten:
 
-Customize repetitions or include the full-runtime tests (Maven required):
+- `receipt.json`, `java-version.log`, `compile.log`, `rollout-*.log`,
+  `scheduler-*.log`, `provider-boundaries.log`.
+- Runtime mode additionally creates `runtime-maven.log`,
+  `disabled-feature.log`, `panel.log` and `performance-panel.png` on success.
 
-```cmd
-benchmarks\run.cmd --runs 10 --scheduler-runs 100 --runtime
-```
-
-```sh
-./benchmarks/run.sh --runs 10 --scheduler-runs 100 --runtime
-```
-
-The runtime mode builds from source and runs actual Maven process tests,
-the disabled-feature microbenchmark and the offscreen performance-history
-panel. It does not install or publish any artifacts. Artifact-level
-verification is separately covered by the normal build and packaged-runtime
-tests.
+For failures, inspect the receipt first, then the named raw log. Confirm Java
+21, compatible Maven dependencies for runtime mode, and free loopback ports;
+do not change capacity or correctness assertions merely to produce a pass.
+Compile, process and CI timeouts bound the runs; these are correctness
+watchdogs, not performance service-level objectives.
 
 ## GitHub Actions
 
-The [Benchmarks workflow](../.github/workflows/benchmarks.yml) runs the public
-scripts on Windows and Ubuntu for pushes and pull requests. A nightly and
-manual extended run includes Maven-based runtime workloads on Ubuntu.
-Download the workflow artifacts for raw logs, receipts and the dashboard image
-when generated. Correctness failures fail the job; latency and throughput are
-informational on shared CI runners, not machine-independent performance limits.
+The [Benchmarks workflow](../.github/workflows/benchmarks.yml) is public and
+does not depend on private tooling. Pushes and pull requests run the quick
+profile on Windows and Ubuntu (15-minute job time limit). Nightly at 03:30
+UTC and manual workflow dispatch run the extended profile on Ubuntu
+(45-minute limit). Manual dispatch also runs the quick matrix.
 
-## Workloads
-
-| Workload | What is exercised |
-| --- | --- |
-| Local staging rollout | 43 scenarios per repetition: real TCP/UDP loopback, concurrent reliable writes, ordered ingress, capacity, retirement, recovery and local JVM switchback. |
-| Retry scheduler smoke | Four shutdown and concurrency cases per repetition; verifies bounded signals and callback cleanup. |
-| Injected provider | Six contract cases repeated 100 times, using a synthetic provider without a concrete NIO dependency. |
-| Full-runtime headless tests | Standalone child-JVM TCP, UDP, WebSocket and HTTP traffic, launcher profile selection, session recovery and replacement, and socket reader/writer parity. |
-| Disabled-feature microbenchmark | Packet creation, FIFO and inline dispatch; reports median ns/op and allocated bytes/op. |
-| Offscreen dashboard | Loads the performance archive off the event-dispatch thread and renders a diagnostic PNG without opening a desktop window. |
-
-The focused JUnit tests, their process fixtures, and their shared scenarios
-are in [src/test/java](src/test/java) and still run in the runtime Maven
-suite. Additional transport contract repetitions can be run with
-`python benchmarks/run-transport-contracts.py --jars <directory>` using the
-explicit JUnit and Mockito test JARs required by that script. The standalone
-rollout can also be run with
-`python benchmarks/run-staged-rollout.py --runs 3 --receipt <new-json-path>`.
+In GitHub Actions, open a Benchmarks run and download the results artifacts:
+`quick-benchmark-ubuntu-latest` / `quick-benchmark-windows-latest`
+(14-day retention), or `extended-benchmark-linux` (30 days). Artifact
+upload is attempted even when the workload fails. Correctness failures fail
+the job; shared-runner latency and throughput observations are informational,
+not machine-independent performance limits. Hosted run results are separate
+from local results; check the actual workflow run when drawing conclusions.
 
 ## Recorded results and limits
 
+- [Seven-module local headless run](results/local-headless-2026-12-24.json):
+  all 809 categorized quick scenarios passed on a fresh public checkout;
+  runtime/headless was not requested. This is not a Windows Maven or production capacity result.
+
 - [Local headless run receipt](results/local-headless-2026-12-23.json): 129 rollout checks, 80 scheduler checks and 600 injected-provider checks passed. Timing is illustrative; the host was also running an independent checkout test.
 - [Disabled-feature comparison](results/disabled-results.md): historical
-  isolated before/after timing and allocation measurements.
+  isolated before/after timing and allocation measurements ([raw JSON](results/disabled-results.json)).
 - [Local application workload](results/application-local-2026-12-23.md):
   historical integration measurements from a separate game application.
 
@@ -87,3 +256,12 @@ external application numbers were observed before the module split and must
 not be treated as acceptance for the new modular build. Measure realistic
 game logic, visibility, persistence, combat, latency, GC and multi-host
 deployment separately before making a capacity claim.
+
+## Maintaining the benchmark suite
+
+When adding or changing a benchmark, update this guide with its entry point,
+commands, actual workload, metrics, pass/fail criteria, and scope. Store dated
+measured results in [results](results/) and retain machine-readable evidence
+where available. Keep the root project README concise. Do not publish a
+capacity claim based only on the synthetic workload, a local development
+fixture, or evidence from a different artifact.

@@ -5,7 +5,7 @@ from pathlib import Path
 
 def source_identity(root: Path):
     paths = [root / "pom.xml", root / "configuration.example.xml", root / "checkstyle.xml"]
-    for module in sorted(root.glob("tenio-*")):
+    for module in sorted((*root.glob("tenio-*"), *root.glob("tenio-transport/tenio-*"))):
         if (module / "pom.xml").is_file():
             paths.append(module / "pom.xml")
             paths.extend(p for p in (module / "src").rglob("*") if p.is_file())

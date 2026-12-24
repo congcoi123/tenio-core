@@ -29,6 +29,7 @@ import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -146,7 +147,7 @@ class PacketImplTest {
 
     @Test
     void testSetAndGetRecipients() {
-        Connection session = mock(Connection.class);
+        Connection session = mock(ConnectionContext.class);
         packet.setRecipients(List.of(session));
         assertEquals(1, packet.getRecipients().size());
         assertTrue(packet.getRecipients().contains(session));

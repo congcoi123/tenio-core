@@ -32,9 +32,11 @@ import com.tenio.core.command.client.ClientCommandManager;
 import com.tenio.core.command.client.ClientCommandPolicy;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,8 +66,8 @@ class ClientCommandRoutingTest {
     private final EventManager events = mock(EventManager.class);
     private final ClientCommandManager commands = mock(ClientCommandManager.class);
     private final ClientCommandPolicy policy = mock(ClientCommandPolicy.class);
-    private final Connection session = mock(Connection.class);
-    private final Player player = mock(Player.class);
+    private final Connection session = mock(ConnectionContext.class);
+    private final Player player = mock(PlayerOwnership.class);
     private final PlayerManager players = mock(PlayerManager.class);
     private final DataCollection message = DataUtility.newZeroMap().putShort("op", (short) 42);
     private ZeroProcessorImpl processor;
@@ -168,7 +170,7 @@ class ClientCommandRoutingTest {
     @Test
     void staleSessionNeverReachesPolicy() throws Exception {
         configureCommands();
-        when(player.getConnection()).thenReturn(Optional.of(mock(Connection.class)));
+        when(player.getConnection()).thenReturn(Optional.of(mock(ConnectionContext.class)));
         receive();
         verifyNoInteractions(policy, events);
     }

@@ -43,6 +43,7 @@ import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 
@@ -127,7 +128,7 @@ class SocketIoHandlerImplTest {
   @Test
   @DisplayName("onFramedResult with null message does not update statistics or emit events")
   void testOnFramedResultWithNullMessageDoesNothing() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
 
     handler.onFramedResult(session, null);
 
@@ -138,11 +139,11 @@ class SocketIoHandlerImplTest {
   @Test
   @DisplayName("onFramedResult with NONE state emits SESSION_REQUEST_CONNECTION")
   void testOnFramedResultWithNoneStateEmitsSessionRequestConnection() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(true);
-    when(session.tryQueueInitialConnectionRequest()).thenReturn(true);
+    when(ConnectionContext.require(session).tryQueueInitialConnectionRequest()).thenReturn(true);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(false);
 
     handler.onFramedResult(session, message);
@@ -154,7 +155,7 @@ class SocketIoHandlerImplTest {
   @Test
   @DisplayName("onFramedResult with DONE state emits SESSION_READ_MESSAGE")
   void testOnFramedResultWithDoneStateEmitsSessionReadMessage() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(false);
@@ -163,13 +164,13 @@ class SocketIoHandlerImplTest {
     handler.onFramedResult(session, message);
 
     verify(readerStatistic).updateReadPackets(1);
-    verify(session).enqueueInbound(message);
+    verify(ConnectionContext.require(session)).enqueueInbound(message);
   }
 
   @Test
   @DisplayName("onFramedResult with DOING state rejects the message without emitting an event")
   void testOnFramedResultWithDoingStateRejectsMessage() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(true);
 
@@ -183,7 +184,7 @@ class SocketIoHandlerImplTest {
   @Test
   @DisplayName("sessionException closes session")
   void testSessionExceptionClosesSession() throws IOException {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     Exception exception = new RuntimeException("test error");
 
     handler.sessionException(session, exception);
@@ -207,7 +208,7 @@ class SocketIoHandlerImplTest {
   void testChannelInactiveWithInactiveSessionClosesSocket() {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(sessionManager.getConnectionBySocket(socketChannel)).thenReturn(session);
     when(session.isActivated()).thenReturn(false);
 
@@ -220,7 +221,7 @@ class SocketIoHandlerImplTest {
   void testChannelInactiveWithActiveSessionCallsSessionClose() throws IOException {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(sessionManager.getConnectionBySocket(socketChannel)).thenReturn(session);
     when(session.isActivated()).thenReturn(true);
 
@@ -235,12 +236,12 @@ class SocketIoHandlerImplTest {
   @Test
   @DisplayName("onFramedResult with DONE state and full inbound queue updates dropped packets")
   void testOnFramedResultWithDoneStateAndFullQueueUpdatesDroppedPackets() {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(false);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
-    doThrow(new InboundQueueFullException(10)).when(session).enqueueInbound(message);
+    doThrow(new InboundQueueFullException(10)).when(ConnectionContext.require(session)).enqueueInbound(message);
 
     handler.onFramedResult(session, message);
 
@@ -250,12 +251,12 @@ class SocketIoHandlerImplTest {
   @Test
   @DisplayName("sessionRead delegates framing to the packet framer")
   void testSessionReadDelegatesToPacketFramer() {
-    Connection session = mock(Connection.class);
-    when(session.getPacketReadState()).thenReturn(
+    Connection session = mock(ConnectionContext.class);
+    when(ConnectionContext.require(session).getPacketReadState()).thenReturn(
         com.tenio.core.network.codec.packet.PacketReadState.WAIT_NEW_PACKET);
 
     assertDoesNotThrow(() -> handler.sessionRead(session, new byte[]{(byte) 0x80, 0x00, 0x00}));
-    verify(session).setLastReliableReadTime(anyLong());
+    verify(ConnectionContext.require(session)).setLastReliableReadTime(anyLong());
   }
 
   @Test
@@ -263,7 +264,7 @@ class SocketIoHandlerImplTest {
   void testChannelInactiveWithActiveSessionIOExceptionDoesNotPropagate() throws Exception {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     when(sessionManager.getConnectionBySocket(socketChannel)).thenReturn(session);
     when(session.isActivated()).thenReturn(true);
     doThrow(new java.io.IOException("close failed")).when(session).close(any(), any());
@@ -276,7 +277,7 @@ class SocketIoHandlerImplTest {
   @Test
   @DisplayName("sessionException when session.close() throws IOException does not propagate")
   void testSessionExceptionWithIOExceptionDoesNotPropagate() throws Exception {
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     doThrow(new java.io.IOException("close error")).when(session).close();
 
     assertDoesNotThrow(() -> handler.sessionException(session, new RuntimeException("err")));

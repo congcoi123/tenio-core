@@ -29,19 +29,19 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Transport-independent logical session identity, lifecycle and application metadata.
+ * Transport-independent session identity, lifecycle and application metadata.
  *
  * <p>The identity is stable across physical connection replacement while this session is retained.
  * It does not expose a socket, provider-specific channel or raw network queue. The runtime alone
  * mutates lifecycle, player association and activity timestamps. Pre-authentication
- * connections do not own a logical session; the runtime session manager publishes it on login.
+ * connections do not own a session; the runtime session manager publishes it on login.
  *
  * @since 2.0.0
  */
 public interface Session {
 
     /**
-     * Retrieves the stable logical session identifier.
+     * Retrieves the stable session identifier.
      *
      * @return the identifier of this session incarnation
      */
@@ -102,7 +102,7 @@ public interface Session {
     enum State {
         /** Newly created, before activation. */
         CREATED,
-        /** Activated logical session; it may be physically detached. */
+        /** Activated session; it may be physically detached. */
         ACTIVE,
         /** Recovery claim is in progress. */
         RECOVERING,

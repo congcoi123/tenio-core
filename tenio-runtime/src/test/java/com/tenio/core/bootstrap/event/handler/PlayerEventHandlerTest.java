@@ -40,6 +40,7 @@ import com.tenio.core.handler.event.EventPlayerLogin;
 import com.tenio.core.handler.event.EventReceivedMessageFromPlayer;
 import com.tenio.core.handler.event.EventSendMessageToPlayer;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import java.lang.reflect.Field;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -88,7 +89,7 @@ class PlayerEventHandlerTest {
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
     em.emit(ServerEvent.PLAYER_CONNECTION_RETRY, session, message);
     verify(mockEvent).onPlayerConnectionRetry(session, message);
@@ -107,7 +108,7 @@ class PlayerEventHandlerTest {
     handler.initialize(em);
     em.subscribe();
     Player player = mock(Player.class);
-    Connection session = mock(Connection.class);
+    Connection session = mock(ConnectionContext.class);
     em.emit(ServerEvent.PLAYER_CONNECTION_RESUMED, player, session);
     verify(mockEvent).onPlayerConnectionResumed(player, session);
   }

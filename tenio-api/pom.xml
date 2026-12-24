@@ -12,11 +12,19 @@
     <artifactId>tenio-api</artifactId>
     <packaging>jar</packaging>
     <name>TenIO API</name>
-    <description>Logical session API, without transport or runtime dependencies.</description>
+    <description>Public server, entity, connection, response, event, recovery and service contracts.</description>
 
     <properties>
         <tenio.checkstyle.path>${project.basedir}/../checkstyle.xml</tenio.checkstyle.path>
     </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>tenio-common</artifactId>
+            <version>${io.github.congcoi123.tenio.common}</version>
+        </dependency>
+    </dependencies>
 
     <build>
         <plugins>
