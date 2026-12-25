@@ -32,6 +32,7 @@ import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.util.concurrent.DefaultThreadFactory;
+import java.net.SocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -89,6 +90,40 @@ public final class NettyWebSocketServer {
     }
 
     /**
+     * Binds a server socket with accepting disabled until explicit activation.
+     * @param address configured bind address
+     * @param port configured port
+     * @throws InterruptedException if binding is interrupted
+     */
+    public void bindInactive(String address, int port) throws InterruptedException {
+        bootstrap.option(ChannelOption.AUTO_READ, false);
+        bind(address, port);
+    }
+
+    /** Enables acceptance on the bound listener. */
+    public void activate() {
+        for (Channel socket : serverWebSockets) {
+            socket.config().setAutoRead(true);
+        }
+    }
+
+    /**
+     * Reports the bound address.
+     * @return bound address, or null before binding
+     */
+    public SocketAddress localAddress() {
+        return serverWebSockets.isEmpty() ? null : serverWebSockets.getFirst().localAddress();
+    }
+
+    /** Stops acceptance before child connections are retired. */
+    public void stopAccepting() {
+        for (Channel socket : serverWebSockets) {
+            socket.close().awaitUninterruptibly();
+        }
+        serverWebSockets.clear();
+    }
+
+    /**
      * Reports whether this resource owner has bound a listener.
      *
      * @return whether the listener has already bound a socket
@@ -99,10 +134,7 @@ public final class NettyWebSocketServer {
 
     /** Closes listener sockets and both event-loop groups. */
     public void shutdown() {
-        for (Channel socket : serverWebSockets) {
-            socket.close().awaitUninterruptibly();
-        }
-        serverWebSockets.clear();
+        stopAccepting();
         if (webSocketAcceptors != null) {
             webSocketAcceptors.shutdownGracefully(0, 10, TimeUnit.SECONDS)
                     .awaitUninterruptibly(10, TimeUnit.SECONDS);

@@ -33,6 +33,7 @@ import com.tenio.core.network.define.TransportType;
 import com.tenio.core.transport.configuration.TcpTransportSelection;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
+import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import java.util.Optional;
 import java.util.HashMap;
 import org.w3c.dom.Node;
@@ -61,6 +62,7 @@ public abstract class CoreConfiguration extends CommonConfiguration {
   private ConfigurationSource startupSource;
   private Optional<ConfiguredStreamListener> configuredStream = Optional.empty();
   private Optional<ConfiguredDatagramListener> configuredDatagram = Optional.empty();
+  private Optional<ConfiguredMessageListener> configuredMessage = Optional.empty();
   private boolean namedTransportPlan;
 
   /**
@@ -80,6 +82,14 @@ public abstract class CoreConfiguration extends CommonConfiguration {
    */
   public final Optional<ConfiguredDatagramListener> configuredDatagram() {
     return configuredDatagram;
+  }
+
+  /**
+   * Returns the selected reliable message endpoint.
+   * @return message listener plan if declared
+   */
+  public final Optional<ConfiguredMessageListener> configuredMessage() {
+    return configuredMessage;
   }
 
   /**
@@ -209,6 +219,7 @@ public abstract class CoreConfiguration extends CommonConfiguration {
     extend(extProperties);
     configuredStream = source.primaryStream();
     configuredDatagram = source.datagramListener();
+    configuredMessage = source.messageListener();
     namedTransportPlan = source.hasNamedProviders();
   }
 

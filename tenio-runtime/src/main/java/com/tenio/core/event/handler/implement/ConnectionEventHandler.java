@@ -41,6 +41,8 @@ import com.tenio.core.handler.event.EventConnectionEstablishedResult;
 import com.tenio.core.handler.event.EventConnectionWillBeClosed;
 import com.tenio.core.handler.event.EventSocketConnectionRefused;
 import com.tenio.core.handler.event.EventWebSocketConnectionRefused;
+import com.tenio.core.handler.event.EventMessageConnectionRefused;
+import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.Packet;
@@ -60,6 +62,9 @@ public final class ConnectionEventHandler {
 
   @AutowiredAcceptNull
   private EventWebSocketConnectionRefused eventWebSocketConnectionRefused;
+
+  @AutowiredAcceptNull
+  private EventMessageConnectionRefused eventMessageConnectionRefused;
 
   @AutowiredAcceptNull
   private EventConnectionEstablishedResult<DataCollection> eventConnectionEstablishedResult;
@@ -115,6 +120,13 @@ public final class ConnectionEventHandler {
 
           event.onWebSocketConnectionRefused(channel, exception);
 
+          return null;
+        }));
+
+    Optional.ofNullable(eventMessageConnectionRefused).ifPresent(
+        event -> eventManager.on(ServerEvent.MESSAGE_CONNECTION_REFUSED, params -> {
+          event.onMessageConnectionRefused((ClientConnection) params[0],
+              (RefusedConnectionAddressException) params[1]);
           return null;
         }));
 

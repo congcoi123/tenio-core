@@ -38,7 +38,7 @@ import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.netty.websocket.NettyWsInitializer;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import com.tenio.core.network.security.ssl.WebSocketSslContext;
+import com.tenio.core.transport.netty.WebSocketSslContext;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.transport.netty.NettyWebSocketServer;

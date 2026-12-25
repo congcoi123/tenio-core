@@ -40,6 +40,13 @@ public interface ReliableMessageChannel {
      */
     void setListener(MessageListener listener);
     /**
+     * Reports whether this channel can accept another local write without exceeding its
+     * provider-owned outbound capacity. It is advisory; the write can still fail.
+     * @return whether a local write can be attempted
+     */
+    boolean isWritable();
+
+    /**
      * Sends one complete message without mutating the caller's buffer.
      *
      * @param message message buffer supplied by the transport

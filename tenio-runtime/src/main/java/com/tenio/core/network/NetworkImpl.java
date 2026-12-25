@@ -53,6 +53,8 @@ import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
 import com.tenio.core.transport.legacy.LegacyTransportAdapter;
 import com.tenio.core.transport.legacy.ServiceLegacyTransportAdapter;
 import com.tenio.core.transport.api.BoundDatagramListener;
+import com.tenio.core.transport.api.BoundMessageListener;
+import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.TransportServerConfig;
@@ -95,6 +97,9 @@ public final class NetworkImpl extends AbstractManager implements Network {
   private DatagramPacketPolicy datagramPolicy;
   private BoundDatagramListener datagramServer;
   private ConfiguredDatagramListener configuredDatagram;
+  private ConfiguredMessageListener configuredMessage;
+  private BoundMessageListener messageServer;
+  private volatile MessageEndpoint messageEndpoint;
   private BinaryPacketEncoder stagedEncoder;
   private BinaryPacketDecoder stagedDecoder;
   private boolean stagingReady;
@@ -152,9 +157,11 @@ public final class NetworkImpl extends AbstractManager implements Network {
   public void start() {
     startIndependentUdp();
     try {
+      startConfiguredMessage();
       httpService.start();
       webSocketTransport.start();
     } catch (RuntimeException | Error failure) {
+      stopConfiguredMessage();
       stopIndependentUdp();
       throw failure;
     }
@@ -172,6 +179,13 @@ public final class NetworkImpl extends AbstractManager implements Network {
   public synchronized void activate() {
     httpService.activate();
     webSocketTransport.activate();
+    if (messageServer != null) {
+      messageServer.activate();
+      if (isInfoEnabled()) {
+        info("MESSAGE", buildgen(configuredMessage.provider().id(), " at ",
+            configuredMessage.config().bindAddress(), ":", configuredMessage.config().port()));
+      }
+    }
     if (datagramServer != null) {
       datagramServer.activate();
     }
@@ -288,7 +302,54 @@ public final class NetworkImpl extends AbstractManager implements Network {
     stopStagedTcp();
     httpService.shutdown();
     webSocketTransport.stop();
+    stopConfiguredMessage();
     stopIndependentUdp();
+  }
+
+  @Override
+  public void configureMessageListener(ConfiguredMessageListener settings) {
+    if (initialized) {
+      throw new IllegalStateException("Select message listener before initialization");
+    }
+    configuredMessage = Objects.requireNonNull(settings, "settings");
+  }
+
+  private void startConfiguredMessage() {
+    if (configuredMessage == null) {
+      return;
+    }
+    if (messageServer != null) {
+      throw new IllegalStateException("Message listener already bound");
+    }
+    messageEndpoint = new MessageEndpoint(sessionManager,
+        new MessageIngress(eventManager, stagedDecoder, networkReaderStatistic),
+        eventManager, stagedEncoder, networkWriterStatistic);
+    try {
+      var plan = configuredMessage;
+      messageServer = plan.provider().bind(plan.config(), messageEndpoint);
+      var expected = new InetSocketAddress(plan.config().bindAddress(), plan.config().port());
+      if (!expected.equals(messageServer.localAddress())) {
+        throw new IOException("Message provider bound an unexpected endpoint");
+      }
+    } catch (IOException | RuntimeException failure) {
+      stopConfiguredMessage();
+      throw new IllegalStateException("Could not bind configured message endpoint", failure);
+    }
+  }
+
+  private void stopConfiguredMessage() {
+    if (messageServer == null) {
+      return;
+    }
+    try {
+      messageServer.close();
+    } catch (IOException failure) {
+      if (isErrorEnabled()) {
+        error(failure, "Message listener retirement failed");
+      }
+    } finally {
+      messageServer = null;
+    }
   }
 
   @Override
@@ -579,7 +640,14 @@ public final class NetworkImpl extends AbstractManager implements Network {
     if (webSocketSessions != null) {
       var packet = createPacket(response, webSocketSessions, TransportType.WEB_SOCKET);
       packet.setMarkedAsLast(markedAsLast);
-      webSocketService.write(packet);
+      if (configuredMessage != null) {
+        var endpoint = messageEndpoint;
+        if (endpoint != null) {
+          endpoint.write(packet);
+        }
+      } else {
+        webSocketService.write(packet);
+      }
       webSocketSessions.forEach(
           session -> eventManager.emit(ServerEvent.SESSION_WRITE_MESSAGE, session, packet));
     }

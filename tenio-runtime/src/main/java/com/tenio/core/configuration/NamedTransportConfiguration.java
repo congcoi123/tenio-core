@@ -30,6 +30,9 @@ import com.tenio.core.transport.api.DrainableStreamTransportProvider;
 import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.api.TransportRegistry;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
+import com.tenio.core.transport.configuration.ConfiguredMessageListener;
+import com.tenio.core.transport.api.MessageListenerProvider;
+import com.tenio.core.transport.api.MessageListenerProviders;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.TcpTransportSelection;
 import com.tenio.core.transport.configuration.TransportConfigurationSchema;
@@ -64,7 +67,7 @@ final class NamedTransportConfiguration {
   // Temporary lowering into the existing startup bindings. These are not provider schemas;
   // the discoverable provider owns its accepted options, defaults and validation.
   private static final Map<String, String> STARTUP_TYPES = Map.of(
-      "netty-websocket", "websocket", "jetty-http", "http");
+      "jetty-http", "http");
   private static final Map<String, String> NIO_OPTIONS = Map.of(
       "acceptor-buffer-size", "socket-acceptor-buffer-size",
       "reader-buffer-size", "socket-reader-buffer-size",
@@ -106,10 +109,11 @@ final class NamedTransportConfiguration {
    * @param summary effective provider settings and all defaults applied
    * @param primaryStream validated named reliable stream listener, if declared
    * @param datagramListener validated connectionless endpoint, if declared
+   * @param messageListener validated reliable message endpoint, if declared
    * @since 2.0.0
    */
   record Result(Map<String, String> paths, String summary, Optional<ConfiguredStreamListener> primaryStream,
-      Optional<ConfiguredDatagramListener> datagramListener) {
+      Optional<ConfiguredDatagramListener> datagramListener, Optional<ConfiguredMessageListener> messageListener) {
   }
 
   /**
@@ -138,7 +142,7 @@ final class NamedTransportConfiguration {
           throw invalid(key, "declare the named provider in XML first");
         }
       }
-      return new Result(Map.of(), "", Optional.empty(), Optional.empty());
+      return new Result(Map.of(), "", Optional.empty(), Optional.empty(), Optional.empty());
     }
     if (!"Server".equals(server.getTagName()) || network == null || transports == null
         || section(network, "Sockets", false) != null) {
@@ -225,17 +229,19 @@ final class NamedTransportConfiguration {
     Map<String, TransportConfigurationSchema> schemas;
     TransportRegistry factories;
     Map<String, DatagramListenerProvider> datagramFactories;
+    Map<String, MessageListenerProvider> messageFactories;
     try {
       schemas = TransportConfigurationSchemas.discover(loader);
       factories = TransportProviders.discover(loader);
       datagramFactories = DatagramListenerProviders.discover(loader);
+      messageFactories = MessageListenerProviders.discover(loader);
     } catch (IllegalArgumentException | ServiceConfigurationError failure) {
       throw invalid("Network.Transports", "could not discover provider schemas: " + failure.getMessage());
     }
     var named = new LinkedHashMap<String, Endpoint>();
-    readEndpoints(transports, false, named, schemas, factories, datagramFactories);
+    readEndpoints(transports, false, named, schemas, factories, datagramFactories, messageFactories);
     if (services != null) {
-      readEndpoints(services, true, named, schemas, factories, datagramFactories);
+      readEndpoints(services, true, named, schemas, factories, datagramFactories, messageFactories);
     }
     applyOverrides(named, overrides, paths);
 
@@ -244,6 +250,7 @@ final class NamedTransportConfiguration {
     var datagramPorts = new HashSet<Integer>();
     ConfiguredStreamListener primaryStream = null;
     Endpoint datagramEndpoint = null;
+    ConfiguredMessageListener messageListener = null;
     for (Endpoint endpoint : named.values()) {
       endpoint.validate(address, defaults);
       if (!endpoint.enabled) {
@@ -259,6 +266,17 @@ final class NamedTransportConfiguration {
           throw invalid(endpoint.name, "only one active connectionless endpoint is supported");
         }
         datagramEndpoint = endpoint;
+      }
+      if (endpoint.messageProvider != null) {
+        if (messageListener != null) {
+          throw invalid(endpoint.name, "only one active reliable message listener is supported");
+        }
+        try {
+          messageListener = new ConfiguredMessageListener(endpoint.messageProvider,
+              new TransportServerConfig(address, endpoint.port, endpoint.options));
+        } catch (IllegalArgumentException failure) {
+          throw invalid(endpoint.name, failure.getMessage());
+        }
       }
       if (endpoint.streamProvider != null) {
         if (primaryStream != null) {
@@ -373,7 +391,7 @@ final class NamedTransportConfiguration {
     return new Result(Map.copyOf(paths), "Named provider configuration:\n  "
         + String.join("\n  ", lines) + (defaults.isEmpty() ? ""
         : "\nDefaults applied:\n  " + String.join("\n  ", defaults)), Optional.ofNullable(primaryStream),
-        Optional.ofNullable(datagramListener));
+        Optional.ofNullable(datagramListener), Optional.ofNullable(messageListener));
   }
 
   private static Map<String, String> resolve(Element parent, String tag,
@@ -407,13 +425,14 @@ final class NamedTransportConfiguration {
 
   private static void readEndpoints(Element parent, boolean service,
       Map<String, Endpoint> named, Map<String, TransportConfigurationSchema> schemas,
-      TransportRegistry factories, Map<String, DatagramListenerProvider> datagramFactories) {
+      TransportRegistry factories, Map<String, DatagramListenerProvider> datagramFactories,
+        Map<String, MessageListenerProvider> messageFactories) {
     String tag = service ? "Service" : "Transport";
     for (Element node : children(parent)) {
       if (!tag.equals(node.getTagName())) {
         throw invalid(parent.getTagName(), "expected <" + tag + ">");
       }
-      var endpoint = new Endpoint(node, service, schemas, factories, datagramFactories);
+      var endpoint = new Endpoint(node, service, schemas, factories, datagramFactories, messageFactories);
       if (named.putIfAbsent(endpoint.name, endpoint) != null) {
         throw invalid(endpoint.name, "duplicate endpoint name");
       }
@@ -477,6 +496,7 @@ final class NamedTransportConfiguration {
     private final TransportConfigurationSchema schema;
     private final DrainableStreamTransportProvider streamProvider;
     private final DatagramListenerProvider datagramProvider;
+    private final MessageListenerProvider messageProvider;
     private final boolean service;
     private final String bind;
     private final Map<String, String> options;
@@ -484,7 +504,8 @@ final class NamedTransportConfiguration {
     private int port;
 
     private Endpoint(Element node, boolean service, Map<String, TransportConfigurationSchema> schemas,
-        TransportRegistry factories, Map<String, DatagramListenerProvider> datagramFactories) {
+        TransportRegistry factories, Map<String, DatagramListenerProvider> datagramFactories,
+        Map<String, MessageListenerProvider> messageFactories) {
       this.service = service;
       name = node.getAttribute("name");
       if (!name.matches("[A-Za-z0-9][A-Za-z0-9_-]*")) {
@@ -501,12 +522,17 @@ final class NamedTransportConfiguration {
           && (service || !schema.datagramPort() || candidate != null)) {
         throw invalid(name + ".provider", "conflicting datagram provider binding");
       }
+      if (messageFactories.containsKey(provider)
+          && (service || schema.datagramPort() || candidate != null || datagramFactories.containsKey(provider))) {
+        throw invalid(name + ".provider", "conflicting message provider binding");
+      }
       if (candidate != null && STARTUP_TYPES.containsKey(provider)) {
         throw invalid(name + ".provider", "cannot replace a reserved built-in listener binding");
       }
       streamProvider = !service && !schema.datagramPort()
           && candidate instanceof DrainableStreamTransportProvider drainable ? drainable : null;
       datagramProvider = !service && schema.datagramPort() ? datagramFactories.get(provider) : null;
+      messageProvider = !service && !schema.datagramPort() ? messageFactories.get(provider) : null;
       for (int i = 0; i < node.getAttributes().getLength(); i++) {
         String attribute = node.getAttributes().item(i).getNodeName();
         if (!Set.of("name", "provider", "port", "enabled", "depends-on", "bind-address")
@@ -558,6 +584,9 @@ final class NamedTransportConfiguration {
     private String type() {
       if (streamProvider != null) {
         return "tcp";
+      }
+      if (messageProvider != null) {
+        return "websocket";
       }
       return datagramProvider != null ? "udp" : STARTUP_TYPES.get(provider);
     }

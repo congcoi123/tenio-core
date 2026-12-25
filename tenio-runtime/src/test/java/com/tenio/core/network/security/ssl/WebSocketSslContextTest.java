@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network.security.ssl;
 
+import com.tenio.core.transport.netty.WebSocketSslContext;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

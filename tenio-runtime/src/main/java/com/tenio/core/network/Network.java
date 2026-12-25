@@ -42,6 +42,7 @@ import com.tenio.core.service.Service;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
+import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.channel.DatagramChannel;
 import com.tenio.core.transport.channel.ReliableMessageChannel;
 import com.tenio.core.transport.channel.ReliableStream;
@@ -106,8 +107,8 @@ import java.util.Map;
  * encryption and transport cleanup. The runtime owns configuration selection,
  * admission, connection association, application packet handling, bounded queues,
  * delivery policy, statistics, and orderly shutdown coordination. The current
- * runtime supports a primary reliable stream, a reliable message route through
- * the WebSocket adapter, and an authenticated connectionless datagram companion.
+ * runtime supports a primary reliable stream, a named reliable message provider,
+ * and an authenticated connectionless datagram companion.
  * Multiplexed channels and native datagrams on a single future connection must
  * be selected and verified explicitly; they are not implied by these definitions.
  *
@@ -155,6 +156,13 @@ public interface Network extends Service {
    * @since 2.0.0
    */
   default void configureDatagramListener(ConfiguredDatagramListener settings) { }
+
+  /**
+   * Selects the validated reliable message listener before initialization.
+   * @param settings resolved provider and endpoint settings
+   * @since 2.0.0
+   */
+  default void configureMessageListener(ConfiguredMessageListener settings) { }
 
   /**
    * Opens the exact configured primary stream endpoint using the active session pipeline.

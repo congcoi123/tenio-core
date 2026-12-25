@@ -37,7 +37,7 @@ import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import com.tenio.core.network.security.ssl.WebSocketSslContext;
+import com.tenio.core.transport.netty.WebSocketSslContext;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelPipeline;

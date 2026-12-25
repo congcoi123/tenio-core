@@ -26,6 +26,7 @@ package com.tenio.core.network.entity.connection.implement;
 
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.transport.channel.ReliableStreamRegistration;
+import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.logger.AbstractLogger;
 import com.tenio.common.utility.TimeUtility;
@@ -104,6 +105,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private final AtomicReference<Runnable> legacyWritableRetryRetirement = new AtomicReference<>();
     private DatagramSender datagramChannel;
     private Channel webSocketChannel;
+    private ClientConnection messageConnection;
     private ConnectionFilter connectionFilter;
     private int maxInboundQueueSize;
     private AtomicLong inboundFullRejections;
@@ -474,6 +476,24 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
         return session;
     }
 
+    /**
+     * Creates a physical runtime connection for a reliable message provider.
+     * @param provider current provider connection
+     * @param remote transport-observed peer address
+     * @return configured but inactive connection
+     */
+    public static Connection newProviderMessage(ClientConnection provider, InetSocketAddress remote) {
+        if (provider == null || remote == null || remote.getAddress() == null
+                || provider.transportConnection().messages().isEmpty()) {
+            throw new IllegalArgumentException("Fresh message connection and resolved peer required");
+        }
+        var connection = new ConnectionImpl();
+        connection.messageConnection = provider;
+        connection.socketRemoteAddress = remote;
+        connection.transportType = TransportType.WEB_SOCKET;
+        return connection;
+    }
+
     @Override
     public boolean isStagedTcp() {
         return stagedTcpConnection != null;
@@ -795,7 +815,11 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
                 break;
 
             case WEB_SOCKET:
-                SocketUtility.closeSocket(webSocketChannel);
+                if (messageConnection != null) {
+                    messageConnection.closeAsync();
+                } else {
+                    SocketUtility.closeSocket(webSocketChannel);
+                }
                 break;
 
             default:

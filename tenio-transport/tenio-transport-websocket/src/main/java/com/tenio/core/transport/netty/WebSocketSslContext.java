@@ -22,9 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.network.security.ssl;
+package com.tenio.core.transport.netty;
 
-import com.tenio.common.logger.SystemLogger;
 import java.io.FileInputStream;
 import java.security.KeyStore;
 import java.security.Security;
@@ -32,9 +31,11 @@ import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 
 /**
- * The SSL configuration for the WebSocket.
+ * Loads the WebSocket provider TLS context from the configured keystore.
+ *
+ * @since 2.0.0
  */
-public final class WebSocketSslContext extends SystemLogger {
+public final class WebSocketSslContext {
 
   private static final String KEY_MANAGER_FACTORY_ALGORITHM = "ssl.KeyManagerFactory.algorithm";
   private static final String DEFAULT_ALGORITHM = "SunX509";

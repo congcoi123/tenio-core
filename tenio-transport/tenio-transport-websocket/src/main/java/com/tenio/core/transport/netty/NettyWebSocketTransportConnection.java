@@ -110,6 +110,9 @@ public final class NettyWebSocketTransportConnection implements TransportConnect
     @Override public void setListener(MessageListener next) {
       listener.set(Objects.requireNonNull(next, "listener"));
     }
+    @Override public boolean isWritable() {
+      return channel.isActive() && channel.isWritable();
+    }
     @Override public CompletionStage<Void> send(ByteBuffer message) {
       Objects.requireNonNull(message, "message");
       return complete(channel.writeAndFlush(

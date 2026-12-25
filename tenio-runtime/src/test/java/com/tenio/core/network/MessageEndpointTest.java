@@ -1,0 +1,146 @@
+/*
+The MIT License
+
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+
+package com.tenio.core.network;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
+import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.exception.RefusedConnectionAddressException;
+import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.entity.outbound.packet.Packet;
+import com.tenio.core.network.statistic.NetworkWriterStatistic;
+import com.tenio.core.transport.api.ClientConnection;
+import com.tenio.core.transport.api.TransportConnection;
+import com.tenio.core.transport.channel.ReliableMessageChannel;
+import com.tenio.core.transport.session.ConnectionBinding;
+import java.nio.ByteBuffer;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Exercises provider-neutral message admission, rejection, outbound ownership, and close ordering.
+ *
+ * @since 2.0.0
+ */
+class MessageEndpointTest {
+
+  /** A physical facade is admitted once and its peer-close event retires the same connection. */
+  @Test
+  void samePeerUsesOneConnection() throws Exception {
+    var manager = mock(ConnectionManager.class);
+    var ingress = mock(MessageIngress.class);
+    var peer = mock(ClientConnection.class);
+    var connection = mock(ConnectionContext.class);
+    when(peer.state()).thenReturn(ClientConnection.State.OPEN);
+    when(manager.createMessageConnection(peer)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(true);
+    var endpoint = new MessageEndpoint(manager, ingress, mock(EventManager.class),
+        mock(BinaryPacketEncoder.class), mock(NetworkWriterStatistic.class));
+
+    byte[] bytes = {1, 2};
+    endpoint.received(peer, bytes);
+    endpoint.received(peer, bytes);
+    endpoint.closed(peer, true, null);
+
+    verify(manager).createMessageConnection(peer);
+    verify(ingress, times(2)).receive(connection, bytes);
+    verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+  }
+
+  /** An address-filter rejection exposes only the independent facade and closes that peer. */
+  @Test
+  void rejectedPeerDoesNotDispatch() {
+    var manager = mock(ConnectionManager.class);
+    var ingress = mock(MessageIngress.class);
+    var events = mock(EventManager.class);
+    var peer = mock(ClientConnection.class);
+    var failure = new RefusedConnectionAddressException("refused", "127.0.0.1");
+    when(peer.state()).thenReturn(ClientConnection.State.OPEN);
+    when(manager.createMessageConnection(peer)).thenThrow(failure);
+    var endpoint = new MessageEndpoint(manager, ingress, events, mock(BinaryPacketEncoder.class),
+        mock(NetworkWriterStatistic.class));
+
+    endpoint.received(peer, new byte[] {1});
+
+    verify(events).emit(ServerEvent.MESSAGE_CONNECTION_REFUSED, peer, failure);
+    verify(peer).closeAsync();
+    verify(ingress, never()).receive(any(), any());
+  }
+
+  /** A final response waits for its own physical message write, not a later session owner. */
+  @Test
+  void finalMessageWaitsForLocalCompletion() throws Exception {
+    var manager = mock(ConnectionManager.class);
+    var ingress = mock(MessageIngress.class);
+    var encoder = mock(BinaryPacketEncoder.class);
+    var statistics = mock(NetworkWriterStatistic.class);
+    var connection = mock(ConnectionContext.class);
+    var peer = mock(ClientConnection.class);
+    var transport = mock(TransportConnection.class);
+    var channel = mock(ReliableMessageChannel.class);
+    var packet = mock(Packet.class);
+    var copy = mock(Packet.class);
+    var write = new CompletableFuture<Void>();
+    var binding = new ConnectionBinding();
+    binding.bind(peer);
+    when(connection.isActivated()).thenReturn(true);
+    when(peer.state()).thenReturn(ClientConnection.State.OPEN);
+    when(peer.transportConnection()).thenReturn(transport);
+    when(transport.messages()).thenReturn(Optional.of(channel));
+    when(channel.isWritable()).thenReturn(true);
+    when(manager.createMessageConnection(peer)).thenReturn(connection);
+    when(connection.getId()).thenReturn(1L);
+    when(manager.getConnectionBinding(1L)).thenReturn(Optional.of(binding));
+    when(packet.getRecipients()).thenReturn(List.of(connection));
+    when(packet.getOriginalSize()).thenReturn(2);
+    when(packet.isMarkedAsLast()).thenReturn(true);
+    when(packet.deepCopy()).thenReturn(copy);
+    when(encoder.encode(copy)).thenReturn(copy);
+    byte[] bytes = {1, 2};
+    when(copy.getData()).thenReturn(bytes);
+    when(channel.send(ByteBuffer.wrap(bytes).asReadOnlyBuffer())).thenReturn(write);
+    var endpoint = new MessageEndpoint(manager, ingress, mock(EventManager.class), encoder, statistics);
+    endpoint.received(peer, bytes);
+    endpoint.write(packet);
+
+    verify(channel).send(ByteBuffer.wrap(bytes).asReadOnlyBuffer());
+    verify(connection, never()).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+    write.complete(null);
+    verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+    verify(statistics).updateWrittenPackets(1);
+  }
+}

@@ -78,6 +78,9 @@ public final class ConfiguredTransportEcho
         verifyInitialOwner(proof, session);
       }
       var webReply = DataUtility.newMsgMap().putString("proof", proof).putString("route", route);
+      ServerImpl.getInstance().getConnectionManager().getConnectionBinding(session.getId())
+          .flatMap(binding -> binding.clientConnection())
+          .ifPresent(provider -> webReply.putString("messageProvider", provider.providerId()));
       if (proof.startsWith("ws-auth-recovery-")) {
         var enrollment = enroll(proof, session);
         webReply.putString("token", enrollment.getString("token"));

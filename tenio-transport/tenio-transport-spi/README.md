@@ -72,8 +72,16 @@ reports its actual address and starts dispatch only upon activation. The
 BoundDatagramListener.Listener callbacks receive complete packets and a
 borrowed DatagramSender route, not a native socket. The runtime validates
 association and ownership; the provider is responsible for physical send,
-receive and cleanup. Currently one connectionless companion is supported;
-message-oriented WebSocket lifecycle generalization is a separate boundary.
+receive and cleanup. Currently one connectionless companion is supported.
+
+A reliable Message listener registers `MessageListenerProvider` using the same
+identifier as its schema. It validates options, binds an inactive exact endpoint,
+activates acceptance explicitly and delivers complete owned message arrays and
+terminal physical connection callbacks through `BoundMessageListener.Listener`.
+It handles negotiation and fragmentation and exposes a `ReliableMessageChannel`
+with local write capacity and completion. Session admission and application
+packet dispatch remain runtime responsibilities; write completion is not
+remote acknowledgement.
 
 ## Installation
 

@@ -44,10 +44,12 @@ import com.tenio.core.recovery.DefaultRecoveryManager;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.session.internal.SessionRegistry;
 import com.tenio.core.transport.api.DatagramListenerProviders;
+import com.tenio.core.transport.api.MessageListenerProviders;
 import com.tenio.core.transport.api.TransportProvider;
 import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.configuration.TransportConfigurationSchemas;
 import com.tenio.core.transport.netty.NettyWebSocketServer;
+import com.tenio.core.transport.netty.NettyMessageListenerProvider;
 import com.tenio.core.transport.nio.NioDatagramListenerProvider;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import com.tenio.core.transport.protocol.ReliablePacketStream;
@@ -69,7 +71,7 @@ import org.junit.platform.launcher.listeners.SummaryGeneratingListener;
  */
 public final class PackagedStandaloneGate {
 
-    private static final long EXPECTED_TESTS = 8L;
+    private static final long EXPECTED_TESTS = 10L;
 
     private PackagedStandaloneGate() {
     }
@@ -120,6 +122,13 @@ public final class PackagedStandaloneGate {
                 || datagrams.get("nio-udp").getClass()
                     != NioDatagramListenerProvider.class) {
             throw new IllegalStateException("Packaged Core datagram provider discovery failed");
+        }
+        var messages = MessageListenerProviders.discover(PackagedStandaloneGate.class.getClassLoader());
+        if (!messages.keySet().equals(Set.of("netty-websocket"))
+                || messages.get("netty-websocket").getClass() != NettyMessageListenerProvider.class
+                || !NettyMessageListenerProvider.class.getProtectionDomain().getCodeSource().getLocation()
+                    .equals(NettyWebSocketServer.class.getProtectionDomain().getCodeSource().getLocation())) {
+            throw new IllegalStateException("Packaged Core message provider discovery failed");
         }
         Path nioJar = reactor.resolve("tenio-transport/tenio-transport-nio/target")
                 .resolve("tenio-transport-nio-" + version + ".jar").toRealPath();
@@ -206,6 +215,10 @@ public final class PackagedStandaloneGate {
                                 "independentStreamProviderJarSupportsRealSessionAndRebind"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "independentDatagramProviderJarSupportsAuthenticatedCompanionAndRebind"),
+                        selectMethod(ConfiguredTransportLauncherTest.class,
+                                "independentMessageProviderJarSupportsRealSessionAndRebind"),
+                        selectMethod(ConfiguredTransportLauncherTest.class,
+                                "namedMessageProviderRecoversAcrossStreamAndMessage"),
                         selectMethod(ApplicationLauncherProfilesTest.class,
                                 "xmlSelectionExcludesComponentsForOtherProfiles"))
                 .build();
@@ -221,6 +234,6 @@ public final class PackagedStandaloneGate {
             summary.printFailuresTo(new PrintWriter(System.err, true));
             throw new IllegalStateException("Packaged standalone verification did not pass all selected tests");
         }
-        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=8");
+        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=10");
     }
 }

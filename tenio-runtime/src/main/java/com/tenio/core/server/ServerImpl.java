@@ -208,7 +208,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         } else if (configuration instanceof CoreConfiguration core) {
             core.loadPrepared(source.path(), source);
         } else {
-            if (source.hasOverrides() || source.primaryStream().isPresent() || source.datagramListener().isPresent()) {
+            if (source.hasOverrides() || source.primaryStream().isPresent() || source.datagramListener().isPresent() || source.messageListener().isPresent()) {
                 throw new IllegalArgumentException("TenIO overrides and named transport plans require CoreConfiguration");
             }
             configuration.load(source.path());
@@ -225,7 +225,20 @@ public final class ServerImpl extends SystemLogger implements Server {
                     || !core.configuredDatagram().equals(source.datagramListener()))) {
             throw new IllegalArgumentException("The prepared datagram provider plan was not loaded");
         }
+        if (source != null && source.messageListener().isPresent()
+                && (!(configuration instanceof CoreConfiguration core)
+                    || !core.configuredMessage().equals(source.messageListener()))) {
+            throw new IllegalArgumentException("The prepared message provider plan was not loaded");
+        }
         if (configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan()) {
+            var message = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET);
+            var messagePlan = core.configuredMessage().orElse(null);
+            if ((message == null) != (messagePlan == null)
+                    || (messagePlan != null && (message.port() != messagePlan.config().port()
+                        || !configuration.getString(CoreConfigurationType.SERVER_ADDRESS)
+                            .equals(messagePlan.config().bindAddress())))) {
+                throw new IllegalArgumentException("Prepared message configuration changed before startup");
+            }
             var datagram = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_UDP);
             var plan = core.configuredDatagram().orElse(null);
             if ((datagram == null) != (plan == null)
@@ -602,7 +615,12 @@ public final class ServerImpl extends SystemLogger implements Server {
         if (configuration instanceof CoreConfiguration core && core.configuredDatagram().isPresent()) {
             network.configureDatagramListener(core.configuredDatagram().orElseThrow());
         }
-        network.setSocketConfigurations(null, udpChannelConfiguration, webSocketConfiguration);
+        if (configuration instanceof CoreConfiguration core && core.configuredMessage().isPresent()) {
+            network.configureMessageListener(core.configuredMessage().orElseThrow());
+            network.setSocketConfigurations(null, udpChannelConfiguration, null);
+        } else {
+            network.setSocketConfigurations(null, udpChannelConfiguration, webSocketConfiguration);
+        }
 
         if (udpChannelConfiguration != null) {
             datagramChannelManager.configureUdpPort(udpChannelConfiguration.port());

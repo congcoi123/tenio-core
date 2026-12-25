@@ -3,12 +3,13 @@
 ## Unreleased (2.0.0)
 
 ### Architecture and API
+- Discover reliable Message providers through the transport SPI; move named WebSocket TLS, frame reassembly and control frames into its provider. Process complete application messages and route final responses through the current physical connection. Add independent Message-provider and named cross-transport recovery acceptance.
 - Discover reliable single-stream listener factories via the transport SPI, retain provider settings through bootstrap and register actual provider identity on physical connections. Run an isolated external-provider JAR acceptance test.
 - Discover connectionless listener factories through SPI; carry validated options to the provider and route authenticated datagrams without exposing native socket handles to Core. Test an independently compiled companion provider.
 - Moved named transport defaults, option validation and UDP companion rules into discoverable transport-module schemas. Reject missing or duplicate schemas and enabled transports without a runtime binding.
 - Documented and separately reported the benchmark-only historical Zero baseline.
 - Removed the Zero TCP/UDP engine from production artifacts; retained its isolated benchmark-only comparison fixtures. All normal and local test listeners use NIO; retired selector strings and fallback routes are rejected.
-- Named XML accepts only NIO TCP and NIO UDP (alongside WebSocket and HTTP).
+- Named XML uses the built-in NIO TCP, NIO UDP and WebSocket provider IDs plus HTTP; additional compatible transport providers can be discovered through SPI.
 - Moved primary TCP and replacement UDP listener ownership, selector lifecycle and bounded receive dispatch into the NIO transport module. Removed the duplicate Zero UDP-only branch; runtime retains authentication, packet policy and command queues.
 - Bounded independent UDP reader and channel configuration for the NIO TCP provider.
 - Added named `nio-tcp` as the candidate default TCP provider, including bounded connections and authenticated UDP.

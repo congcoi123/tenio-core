@@ -1,0 +1,167 @@
+/*
+The MIT License
+
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+
+package com.tenio.core.network;
+
+import com.tenio.common.logger.SystemLogger;
+import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
+import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.exception.RefusedConnectionAddressException;
+import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.entity.outbound.packet.Packet;
+import com.tenio.core.network.statistic.NetworkWriterStatistic;
+import com.tenio.core.transport.api.BoundMessageListener;
+import com.tenio.core.transport.api.ClientConnection;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Connects provider-owned complete messages to the runtime connection and packet lifecycle.
+ * Only the exact physical connection receives its responses; no fallback to another route.
+ *
+ * @since 2.0.0
+ */
+final class MessageEndpoint extends SystemLogger implements BoundMessageListener.Listener {
+
+  private final ConcurrentHashMap<ClientConnection, Connection> connections = new ConcurrentHashMap<>();
+  private final ConnectionManager manager;
+  private final MessageIngress ingress;
+  private final EventManager events;
+  private final BinaryPacketEncoder encoder;
+  private final NetworkWriterStatistic writerStatistics;
+
+  /**
+   * Creates the runtime bridge for one selected provider listener.
+   * @param manager physical connection registry and filter
+   * @param ingress bounded application message dispatcher
+   * @param events lifecycle event dispatcher
+   * @param encoder application packet encoder
+   * @param writerStatistics shared outbound accounting
+   */
+  MessageEndpoint(ConnectionManager manager, MessageIngress ingress, EventManager events,
+      BinaryPacketEncoder encoder, NetworkWriterStatistic writerStatistics) {
+    this.manager = manager;
+    this.ingress = ingress;
+    this.events = events;
+    this.encoder = encoder;
+    this.writerStatistics = writerStatistics;
+  }
+
+  @Override
+  public void received(ClientConnection peer, byte[] message) {
+    if (peer.state() != ClientConnection.State.OPEN || message.length == 0) {
+      return;
+    }
+    Connection connection = connections.get(peer);
+    if (connection == null) {
+      try {
+        connection = manager.createMessageConnection(peer);
+        connections.put(peer, connection);
+      } catch (RefusedConnectionAddressException failure) {
+        try {
+          events.emit(ServerEvent.MESSAGE_CONNECTION_REFUSED, peer, failure);
+        } finally {
+          peer.closeAsync();
+        }
+        return;
+      }
+    }
+    ingress.receive(connection, message);
+  }
+
+  @Override
+  public void closed(ClientConnection peer, boolean orderly, Throwable cause) {
+    Connection connection = connections.remove(peer);
+    if (connection == null || !connection.isActivated()) {
+      return;
+    }
+    close(connection, orderly);
+  }
+
+  private void close(Connection connection, boolean orderly) {
+    try {
+      if (connection.isActivated()) {
+        connection.close(orderly ? ConnectionDisconnectMode.CLIENT_REQUEST : ConnectionDisconnectMode.LOST_IN_READ,
+            orderly ? PlayerDisconnectMode.CLIENT_REQUEST : PlayerDisconnectMode.CONNECTION_LOST);
+      }
+    } catch (IOException | RuntimeException failure) {
+      if (isErrorEnabled()) {
+        error(failure, "Message connection retirement failed: ", connection.getId());
+      }
+    }
+  }
+
+  /**
+   * Encodes and sends a complete packet on each current physical message route.
+   * Local completion is not an application acknowledgement.
+   * @param packet outbound application packet
+   */
+  void write(Packet packet) {
+    byte[] encoded = null;
+    int originalSize = packet.getOriginalSize();
+    for (Connection connection : packet.getRecipients()) {
+      if (!connection.isActivated()) {
+        continue;
+      }
+      boolean scheduled = false;
+      try {
+        var peer = manager.getConnectionBinding(connection.getId())
+            .flatMap(binding -> binding.clientConnection()).orElse(null);
+        if (peer == null || connections.get(peer) != connection || peer.state() != ClientConnection.State.OPEN) {
+          continue;
+        }
+        var channel = peer.transportConnection().messages().orElseThrow();
+        if (!channel.isWritable()) {
+          ConnectionContext.require(connection).addDroppedPackets(1);
+          writerStatistics.updateWrittenDroppedPacketsByFull(1);
+          if (isWarnEnabled() && ConnectionContext.require(connection).pollOutboundQueueFullWarning()) {
+            warn("[Outbound Queue Full] Rejected message packet; connectionId: ", connection.getId());
+          }
+          continue;
+        }
+        if (encoded == null) {
+          encoded = encoder.encode(packet.deepCopy()).getData();
+        }
+        var completion = channel.send(ByteBuffer.wrap(encoded).asReadOnlyBuffer());
+        ConnectionContext.require(connection).addWrittenBytes(originalSize);
+        writerStatistics.updateWrittenBytes(originalSize);
+        writerStatistics.updateWrittenPackets(1);
+        if (packet.isMarkedAsLast()) {
+          completion.whenComplete((unused, failure) -> close(connection, true));
+        }
+        scheduled = true;
+      } finally {
+        if (!scheduled && packet.isMarkedAsLast()) {
+          close(connection, true);
+        }
+      }
+    }
+  }
+}

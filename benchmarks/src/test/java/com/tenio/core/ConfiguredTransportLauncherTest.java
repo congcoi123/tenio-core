@@ -55,6 +55,7 @@ import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import java.io.BufferedWriter;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
@@ -95,6 +96,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
@@ -138,7 +140,7 @@ class ConfiguredTransportLauncherTest {
         "--transport.game-udp.port=" + ports.udp(),
         "--transport.browser.port=" + ports.websocket())) {
       child.awaitLine(READY + "nio-primary:2048");
-      exchangeWebSocket(ports.websocket(), "browser-default");
+      exchangeWebSocket(ports.websocket(), "browser-default", true);
       verifyUnknownUdpRejected(child, ports.udp());
       verifyAuthenticatedUdpThroughSelectedTcp(child, ports, "nio-tcp", "named");
     }
@@ -377,14 +379,87 @@ class ConfiguredTransportLauncherTest {
   }
 
   /**
+   * Verifies an independently compiled reliable Message provider against the unchanged host
+   * using a different wire envelope, real authentication, request/reply, and exact rebind.
+   *
+   * @throws Exception if provider installation or application acceptance fails
+   */
+  @Test
+  void independentMessageProviderJarSupportsRealSessionAndRebind() throws Exception {
+    var before = packagedCoreHashes();
+    var jars = buildExternalProbeJars();
+    var ports = Ports.allocate();
+    Path xml = Files.writeString(directory.resolve("external-message.xml"), """
+        <Server schemaVersion="2">
+          <Properties><Property name="profile">default</Property></Properties>
+          <Network>
+            <Transports>
+              <Transport name="probe" provider="external-message-probe" port="8033"/>
+            </Transports>
+            <Properties><Property name="packet-compression-threshold-bytes">0</Property></Properties>
+          </Network>
+        </Server>
+        """);
+    String port = "--transport.probe.port=" + ports.websocket();
+    String ceiling = "--transport.probe.property.message-ceiling=2048";
+    for (int attempt = 0; attempt < 2; attempt++) {
+      try (var child = launch(ports, xml, true, List.of(jars.provider()), port, ceiling)) {
+        child.awaitLine("EXTERNAL_MESSAGE_CEILING=2048");
+        child.awaitLine(READY + "nio-default");
+        try (var socket = connect(ports.websocket())) {
+          String identity = "ws-auth-" + UUID.randomUUID();
+          String proof = "ws-data-external-" + attempt;
+          var initial = exchangeIndependentMessage(socket, identity);
+          assertEquals(identity, initial.getString("proof"));
+          assertEquals("external-message-probe", initial.getString("messageProvider"));
+          assertEquals(proof, exchangeIndependentMessage(socket, proof).getString("proof"));
+          child.stop();
+          assertPeerClosed(socket);
+        }
+      }
+      assertClosed(ports.websocket());
+    }
+    try (var absent = launch(ports, xml, true, List.of(), port)) {
+      absent.expectFailure("transport schema not installed");
+    }
+    assertClosed(ports.websocket());
+    try (var invalid = launch(ports, xml, true, List.of(jars.provider()), port,
+        "--transport.probe.property.message-ceiling=1")) {
+      invalid.expectFailure("Invalid independent message-ceiling");
+    }
+    assertClosed(ports.websocket());
+    try (var duplicate = launch(ports, xml, true, List.of(jars.duplicateMessage()), port)) {
+      duplicate.expectFailure("Duplicate message provider: external-message-probe");
+    }
+    assertClosed(ports.websocket());
+    assertEquals(before, packagedCoreHashes(), "Provider acceptance must not modify the packaged host");
+  }
+
+  private static MsgPackMap exchangeIndependentMessage(Socket socket, String proof) throws IOException {
+    byte[] request = encode(DataUtility.newMsgMap().putString("proof", proof), false);
+    var output = new DataOutputStream(socket.getOutputStream());
+    output.writeInt(request.length);
+    output.write(request);
+    output.flush();
+    var input = new DataInputStream(socket.getInputStream());
+    int size = input.readInt();
+    assertTrue(size > 0 && size <= 2048);
+    byte[] bytes = input.readNBytes(size);
+    assertEquals(size, bytes.length);
+    assertFalse(CodecUtility.decodeFirstHeaderByte(bytes[0]).hasLengthPrefixed());
+    return (MsgPackMap) new BinaryPacketDecoderImpl().decode(bytes);
+  }
+
+  /**
    * The original provider JAR and a variant with a deliberately conflicting service entry.
    *
    * @param provider valid external provider
    * @param duplicate duplicate stream-service negative control
    * @param duplicateDatagram duplicate datagram-service negative control
+   * @param duplicateMessage duplicate message-service negative control
    * @since 2.0.0
    */
-  private record ProbeJars(Path provider, Path duplicate, Path duplicateDatagram) { }
+  private record ProbeJars(Path provider, Path duplicate, Path duplicateDatagram, Path duplicateMessage) { }
 
   private ProbeJars buildExternalProbeJars() throws Exception {
     Path testClasses = Path.of(getClass().getProtectionDomain().getCodeSource()
@@ -401,19 +476,22 @@ class ConfiguredTransportLauncherTest {
         "-classpath", spi.toString(), "-d", classes.toString(),
         source.resolve("ProbeProvider.java").toString(), source.resolve("ProbeSchema.java").toString(),
         source.resolve("ProbeDatagramProvider.java").toString(),
-        source.resolve("ProbeDatagramSchema.java").toString());
+        source.resolve("ProbeDatagramSchema.java").toString(),
+        source.resolve("ProbeMessageProvider.java").toString(), source.resolve("ProbeMessageSchema.java").toString());
     assertEquals(0, result, errors.toString(StandardCharsets.UTF_8));
     Path provider = directory.resolve("external-stream-probe.jar");
     Path duplicate = directory.resolve("external-stream-duplicate.jar");
     Path duplicateDatagram = directory.resolve("external-datagram-duplicate.jar");
-    writeProbeJar(provider, classes, false, false);
-    writeProbeJar(duplicate, classes, true, false);
-    writeProbeJar(duplicateDatagram, classes, false, true);
-    return new ProbeJars(provider, duplicate, duplicateDatagram);
+    Path duplicateMessage = directory.resolve("external-message-duplicate.jar");
+    writeProbeJar(provider, classes, false, false, false);
+    writeProbeJar(duplicate, classes, true, false, false);
+    writeProbeJar(duplicateDatagram, classes, false, true, false);
+    writeProbeJar(duplicateMessage, classes, false, false, true);
+    return new ProbeJars(provider, duplicate, duplicateDatagram, duplicateMessage);
   }
 
   private static void writeProbeJar(Path output, Path classes, boolean duplicate,
-      boolean duplicateDatagram) throws IOException {
+      boolean duplicateDatagram, boolean duplicateMessage) throws IOException {
     try (var archive = new JarOutputStream(Files.newOutputStream(output));
          var paths = Files.walk(classes)) {
       for (Path path : paths.filter(Files::isRegularFile).sorted().toList()) {
@@ -432,7 +510,8 @@ class ConfiguredTransportLauncherTest {
       archive.putNextEntry(new JarEntry(
           "META-INF/services/com.tenio.core.transport.configuration.TransportConfigurationSchema"));
       archive.write(("example.tenio.canary.ProbeSchema\n"
-          + "example.tenio.canary.ProbeDatagramSchema\n").getBytes(StandardCharsets.UTF_8));
+          + "example.tenio.canary.ProbeDatagramSchema\n"
+          + "example.tenio.canary.ProbeMessageSchema\n").getBytes(StandardCharsets.UTF_8));
       archive.closeEntry();
       archive.putNextEntry(new JarEntry(
           "META-INF/services/com.tenio.core.transport.api.DatagramListenerProvider"));
@@ -441,6 +520,14 @@ class ConfiguredTransportLauncherTest {
         datagram += "example.tenio.canary.ProbeDatagramProvider$Duplicate\n";
       }
       archive.write(datagram.getBytes(StandardCharsets.UTF_8));
+      archive.closeEntry();
+      archive.putNextEntry(new JarEntry(
+          "META-INF/services/com.tenio.core.transport.api.MessageListenerProvider"));
+      String message = "example.tenio.canary.ProbeMessageProvider\n";
+      if (duplicateMessage) {
+        message += "example.tenio.canary.ProbeMessageProvider$Duplicate\n";
+      }
+      archive.write(message.getBytes(StandardCharsets.UTF_8));
       archive.closeEntry();
     }
   }
@@ -1038,6 +1125,62 @@ class ConfiguredTransportLauncherTest {
     assertUdpReleased(ports.udp());
   }
 
+  /**
+   * Verifies session recovery in both directions between the named stream and message providers.
+   *
+   * @throws Exception if a connection, ownership fence or recovered application state fails
+   */
+  @Test
+  void namedMessageProviderRecoversAcrossStreamAndMessage() throws Exception {
+    var ports = Ports.allocate();
+    Path xml = Files.writeString(directory.resolve("named-message-recovery.xml"), """
+        <Server schemaVersion="2">
+          <Properties><Property name="profile">default,recovery-fixture</Property></Properties>
+          <Network>
+            <Transports>
+              <Transport name="game" provider="nio-tcp" port="8032"/>
+              <Transport name="browser" provider="netty-websocket" port="8033"/>
+            </Transports>
+          </Network>
+        </Server>
+        """);
+    try (var child = launch(ports, xml, true, "--profile=default,recovery-fixture",
+        "--transport.game.port=" + ports.tcp(), "--transport.browser.port=" + ports.websocket())) {
+      child.awaitLine(READY + "nio-primary:2048");
+      try (var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+           var first = new MixedWebPeer(http, ports.websocket(), false)) {
+        String identity = "ws-auth-recovery-" + UUID.randomUUID();
+        var admission = first.exchangeMap(DataUtility.newMsgMap().putString("proof", identity));
+        assertEquals("netty-websocket", admission.getString("messageProvider"));
+        String logical = admission.getString("logical");
+        String firstPhysical = admission.getString("physical");
+        String token = admission.getString("token");
+        assertNotNull(logical);
+        assertNotNull(token);
+        mutateRecoveredWebPlayer(first, 1);
+        try (var tcp = connect(ports.tcp())) {
+          sendRecovery(tcp, identity, token, 1);
+          var snapshot = readTcpMap(tcp);
+          String rotated = assertCrossTcpSnapshot(snapshot, identity, logical, firstPhysical, token, 1);
+          first.awaitPeerClosed();
+          mutateRecoveredPlayer(tcp, 2);
+          try (var next = new MixedWebPeer(http, ports.websocket(), false)) {
+            var nextSnapshot = next.exchangeMap(webCredentials(identity, rotated, 2));
+            assertCrossWebSnapshot(nextSnapshot, identity, logical, snapshot.getString("physical"), rotated, 2);
+            assertPeerClosed(tcp);
+            rejectWebRecoveryToken(http, ports.websocket(), identity, rotated, 2);
+            mutateRecoveredWebPlayer(next, 3);
+            next.disconnect();
+          }
+        }
+      }
+      child.drain();
+      child.stop();
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+  }
+
   @Test
   void sameRecoveryTokenCannotWinBothTcpAndWebSocketAdmission() throws Exception {
     var ports = Ports.allocate();
@@ -1546,6 +1689,11 @@ class ConfiguredTransportLauncherTest {
   }
 
   private static void exchangeWebSocket(int port, String proof) throws Exception {
+    exchangeWebSocket(port, proof, false);
+  }
+
+  private static void exchangeWebSocket(int port, String proof, boolean fragmented) throws Exception {
+    var replies = new AtomicInteger();
     var reply = new CompletableFuture<byte[]>();
     var fragments = new ByteArrayOutputStream();
     var listener = new WebSocket.Listener() {
@@ -1560,7 +1708,9 @@ class ConfiguredTransportLauncherTest {
         bytes.get(part);
         fragments.writeBytes(part);
         if (last) {
+          replies.incrementAndGet();
           reply.complete(fragments.toByteArray());
+          fragments.reset();
         }
         socket.request(1);
         return null;
@@ -1583,12 +1733,21 @@ class ConfiguredTransportLauncherTest {
           .get(8, TimeUnit.SECONDS);
       try {
         byte[] request = encode(DataUtility.newMsgMap().putString("proof", proof), false);
-        web.sendBinary(ByteBuffer.wrap(request), true).get(8, TimeUnit.SECONDS);
+        if (fragmented) {
+          int split = request.length / 2;
+          web.sendBinary(ByteBuffer.wrap(request, 0, split), false).get(8, TimeUnit.SECONDS);
+          assertThrows(TimeoutException.class, () -> reply.get(200, TimeUnit.MILLISECONDS));
+          web.sendBinary(ByteBuffer.wrap(request, split, request.length - split), true)
+              .get(8, TimeUnit.SECONDS);
+        } else {
+          web.sendBinary(ByteBuffer.wrap(request), true).get(8, TimeUnit.SECONDS);
+        }
         byte[] bytes = reply.get(8, TimeUnit.SECONDS);
         assertFalse(CodecUtility.decodeFirstHeaderByte(bytes[0]).hasLengthPrefixed());
         var data = (MsgPackMap) new BinaryPacketDecoderImpl().decode(bytes);
         assertEquals(proof, data.getString("proof"));
         assertEquals("websocket", data.getString("route"));
+        assertEquals(1, replies.get());
       } finally {
         web.abort();
       }

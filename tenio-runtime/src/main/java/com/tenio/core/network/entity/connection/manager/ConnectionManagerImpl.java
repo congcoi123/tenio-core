@@ -296,6 +296,45 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
+  public Connection createMessageConnection(ClientConnection provider) {
+    if (connectionFilter == null || provider == null
+        || !(provider.remoteAddress().orElse(null) instanceof InetSocketAddress remote)
+        || remote.getAddress() == null || provider.state() != ClientConnection.State.OPEN) {
+      throw new IllegalArgumentException("Message provider requires an active filter and resolved peer");
+    }
+    String address = remote.getAddress().getHostAddress();
+    var connection = ConnectionImpl.newProviderMessage(provider, remote);
+    connectionFilter.validateAndAddAddress(address);
+    boolean registered = false;
+    try {
+      configureSession(connection);
+      registerConnectionBinding(connection, provider);
+      lock.writeLock().lock();
+      try {
+        sessionByIds.put(connection.getId(), connection);
+        registered = true;
+        updateSnapshot();
+        ConnectionContext.require(connection).activate();
+      } finally {
+        lock.writeLock().unlock();
+      }
+      return connection;
+    } catch (RuntimeException | Error failure) {
+      if (registered) {
+        try {
+          connection.close();
+        } catch (IOException | RuntimeException cleanup) {
+          failure.addSuppressed(cleanup);
+        }
+      } else {
+        retireConnectionBinding(connection);
+        connectionFilter.removeAddress(address);
+      }
+      throw failure;
+    }
+  }
+
+  @Override
   public Connection createWebSocketConnection(Channel webSocketChannel) {
     Connection session = ConnectionImpl.newInstance();
     ConnectionContext.require(session).configureWebSocketChannel(webSocketChannel);

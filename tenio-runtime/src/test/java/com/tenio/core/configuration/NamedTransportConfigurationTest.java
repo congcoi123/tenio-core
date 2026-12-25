@@ -80,6 +80,10 @@ class NamedTransportConfigurationTest {
         config.get(CoreConfigurationType.NETWORK_UDP));
     assertEquals(new SocketConfiguration("browser", TransportType.WEB_SOCKET, 8033, 1),
         config.get(CoreConfigurationType.NETWORK_WEBSOCKET));
+    var message = source.messageListener().orElseThrow();
+    assertEquals("netty-websocket", message.provider().id());
+    assertEquals("true", message.config().options().get("ssl"));
+    assertEquals(source.messageListener(), config.configuredMessage());
     assertEquals(new SocketConfiguration("rest", TransportType.HTTP, 9999, 1),
         config.get(CoreConfigurationType.NETWORK_HTTP));
     assertEquals(1, config.getInt(CoreConfigurationType.WORKER_SOCKET_READER));

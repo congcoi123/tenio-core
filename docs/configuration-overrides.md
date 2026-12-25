@@ -220,6 +220,13 @@ The built-in NIO UDP companion still requires nio-tcp by schema, and its
 receive limit follows the stream's reader-buffer-size. Other datagram providers
 may declare their own option and companion rules. Disabled external schemas
 may be validated without starting a listener.
+A reliable message provider registers `MessageListenerProvider` with its named
+schema ID. The runtime validates and binds one active reliable message listener
+through that factory, without selecting a protocol by name. The provider owns
+TLS, negotiation, message fragmentation and physical closure; runtime admission,
+application decoding and routing receive complete message payloads. The built-in
+WebSocket wire format and configuration are unchanged. External providers can
+declare their own options and complete-message wire envelope.
 HTTP remains a separate service. Provider options are public non-secret
 settings; credentials belong in the application's secure configuration.
 

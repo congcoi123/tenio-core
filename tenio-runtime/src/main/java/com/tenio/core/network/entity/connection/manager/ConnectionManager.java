@@ -31,6 +31,7 @@ import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.manager.Manager;
+import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.session.ConnectionBinding;
 import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
 import java.net.InetSocketAddress;
@@ -162,6 +163,14 @@ public interface ConnectionManager extends Manager {
    * @return a new instance of {@link Connection}
    */
   Connection createWebSocketConnection(Channel webSocketChannel);
+
+  /**
+   * Admits a fresh physical reliable message connection through the address filter.
+   * @param provider current provider facade
+   * @return registered runtime connection
+   * @since 2.0.0
+   */
+  Connection createMessageConnection(ClientConnection provider);
 
   /**
    * Removes a WebSocket session from the management list.

@@ -38,7 +38,7 @@ Netty WebSocket listener and physical connection adapter.
 
 Direct reactor dependencies: [tenio-transport-spi](../tenio-transport-spi/README.md)
 
-Declares the specific Netty Common, Buffer, Transport, Handler and HTTP codec dependencies rather than netty-all. QUIC, HTTP/3 and WebTransport are intentionally outside 2.0.0. Runtime supplies the existing TLS, handshake, packet codec and game-session integration pipeline. The shared integration tests are in the runtime module.
+Declares the specific Netty Common, Buffer, Transport, Handler and HTTP codec dependencies rather than netty-all. QUIC, HTTP/3 and WebTransport are intentionally outside 2.0.0. The named listener is provided by `NettyMessageListenerProvider` through the reliable message SPI. This module owns TLS, handshake validation, frame reassembly, control frames, physical writes and physical retirement. Runtime supplies the application packet codec, admission and session dispatch. The shared integration tests are in the runtime module.
 
 ## Named configuration
 
