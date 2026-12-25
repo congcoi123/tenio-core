@@ -40,7 +40,6 @@ import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.entity.Channel;
-import java.nio.channels.SocketChannel;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -196,15 +195,6 @@ class EventHandlerInterfacesTest {
   }
 
   @Test
-  @DisplayName("Test EventSocketConnectionRefused")
-  void testEventSocketConnectionRefused() {
-    EventSocketConnectionRefused handler = (channel, exception) -> {
-    };
-    handler.onSocketConnectionRefused(Mockito.mock(SocketChannel.class),
-        Mockito.mock(RefusedConnectionAddressException.class));
-  }
-
-  @Test
   @DisplayName("Test EventConnectionEstablishedResult")
   void testEventConnectionEstablishedResult() {
     EventConnectionEstablishedResult<DataCollection> handler = (session, message, result) -> {
@@ -230,11 +220,11 @@ class EventHandlerInterfacesTest {
   }
 
   @Test
-  @DisplayName("Test EventMessageConnectionRefused")
-  void testEventMessageConnectionRefused() {
-    EventMessageConnectionRefused handler = (channel, exception) -> {
+  @DisplayName("Test EventConnectionRefused")
+  void testEventConnectionRefused() {
+    EventConnectionRefused handler = (channel, exception) -> {
     };
-    handler.onMessageConnectionRefused(Mockito.mock(ClientConnection.class),
+    handler.onConnectionRefused(Mockito.mock(ClientConnection.class),
         Mockito.mock(RefusedConnectionAddressException.class));
   }
 }

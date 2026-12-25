@@ -29,21 +29,24 @@ import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.transport.api.ClientConnection;
 
 /**
- * Reports rejection of a physical reliable message connection before session authentication.
+ * Reports an address-policy rejection of a physical client connection before authentication.
+ * Applies to all reliable connection providers, independently of framing or transport.
+ * No application connection or player session is admitted.
  *
  * @since 2.0.0
  */
 @FunctionalInterface
-public interface EventMessageConnectionRefused {
+public interface EventConnectionRefused {
 
   /**
-   * When a connection is refused to establish itself on the server.
+   * Observes a refused connection before its provider retires it. Do not retain the
+   * facade as a session or wait for its own close operation from this callback.
    *
    * @param connection the refused physical provider connection
    * @param exception an {@link RefusedConnectionAddressException} occurred with detailed
    *                  reasons
-   * @see ServerEvent#MESSAGE_CONNECTION_REFUSED
+   * @see ServerEvent#CONNECTION_REFUSED
    * @since 2.0.0
    */
-  void onMessageConnectionRefused(ClientConnection connection, RefusedConnectionAddressException exception);
+  void onConnectionRefused(ClientConnection connection, RefusedConnectionAddressException exception);
 }

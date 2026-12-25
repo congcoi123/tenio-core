@@ -25,10 +25,8 @@ THE SOFTWARE.
 package com.tenio.core.network;
 
 import com.tenio.common.logger.SystemLogger;
-import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
-import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.entity.connection.Connection;
@@ -53,7 +51,6 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
   private final ConcurrentHashMap<ClientConnection, Connection> connections = new ConcurrentHashMap<>();
   private final ConnectionManager manager;
   private final MessageIngress ingress;
-  private final EventManager events;
   private final BinaryPacketEncoder encoder;
   private final NetworkWriterStatistic writerStatistics;
 
@@ -61,15 +58,13 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
    * Creates the runtime bridge for one selected provider listener.
    * @param manager physical connection registry and filter
    * @param ingress bounded application message dispatcher
-   * @param events lifecycle event dispatcher
    * @param encoder application packet encoder
    * @param writerStatistics shared outbound accounting
    */
-  MessageEndpoint(ConnectionManager manager, MessageIngress ingress, EventManager events,
+  MessageEndpoint(ConnectionManager manager, MessageIngress ingress,
       BinaryPacketEncoder encoder, NetworkWriterStatistic writerStatistics) {
     this.manager = manager;
     this.ingress = ingress;
-    this.events = events;
     this.encoder = encoder;
     this.writerStatistics = writerStatistics;
   }
@@ -85,11 +80,7 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
         connection = manager.createMessageConnection(peer);
         connections.put(peer, connection);
       } catch (RefusedConnectionAddressException failure) {
-        try {
-          events.emit(ServerEvent.MESSAGE_CONNECTION_REFUSED, peer, failure);
-        } finally {
-          peer.closeAsync();
-        }
+        peer.closeAsync();
         return;
       }
     }

@@ -119,11 +119,11 @@ EventBroadcastToChannel
 EventChannelCreated
 EventChannelWillBeRemoved
 EventConnectionEstablishedResult
+EventConnectionRefused
 EventConnectionWillBeClosed
 EventDisconnectPlayer
 EventFetchedBandwidthInfo
 EventFetchedCcuInfo
-EventMessageConnectionRefused
 EventPlayerAfterLeftRoom
 EventPlayerBeforeLeaveRoom
 EventPlayerConnectionReplacing
@@ -139,7 +139,6 @@ EventRoomWillBeRemoved
 EventSendMessageToPlayer
 EventServerInitialization
 EventServerTeardown
-EventSocketConnectionRefused
 EventSwitchParticipantToSpectatorResult
 EventSwitchSpectatorToParticipantResult
 EventSystemMonitoring

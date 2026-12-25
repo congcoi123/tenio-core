@@ -31,10 +31,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
-import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
@@ -68,7 +66,7 @@ class MessageEndpointTest {
     when(peer.state()).thenReturn(ClientConnection.State.OPEN);
     when(manager.createMessageConnection(peer)).thenReturn(connection);
     when(connection.isActivated()).thenReturn(true);
-    var endpoint = new MessageEndpoint(manager, ingress, mock(EventManager.class),
+    var endpoint = new MessageEndpoint(manager, ingress,
         mock(BinaryPacketEncoder.class), mock(NetworkWriterStatistic.class));
 
     byte[] bytes = {1, 2};
@@ -81,22 +79,20 @@ class MessageEndpointTest {
     verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
-  /** An address-filter rejection exposes only the independent facade and closes that peer. */
+  /** A previously reported address-filter rejection closes the exact peer without dispatch. */
   @Test
   void rejectedPeerDoesNotDispatch() {
     var manager = mock(ConnectionManager.class);
     var ingress = mock(MessageIngress.class);
-    var events = mock(EventManager.class);
     var peer = mock(ClientConnection.class);
     var failure = new RefusedConnectionAddressException("refused", "127.0.0.1");
     when(peer.state()).thenReturn(ClientConnection.State.OPEN);
     when(manager.createMessageConnection(peer)).thenThrow(failure);
-    var endpoint = new MessageEndpoint(manager, ingress, events, mock(BinaryPacketEncoder.class),
+    var endpoint = new MessageEndpoint(manager, ingress, mock(BinaryPacketEncoder.class),
         mock(NetworkWriterStatistic.class));
 
     endpoint.received(peer, new byte[] {1});
 
-    verify(events).emit(ServerEvent.MESSAGE_CONNECTION_REFUSED, peer, failure);
     verify(peer).closeAsync();
     verify(ingress, never()).receive(any(), any());
   }
@@ -133,7 +129,7 @@ class MessageEndpointTest {
     byte[] bytes = {1, 2};
     when(copy.getData()).thenReturn(bytes);
     when(channel.send(ByteBuffer.wrap(bytes).asReadOnlyBuffer())).thenReturn(write);
-    var endpoint = new MessageEndpoint(manager, ingress, mock(EventManager.class), encoder, statistics);
+    var endpoint = new MessageEndpoint(manager, ingress, encoder, statistics);
     endpoint.received(peer, bytes);
     endpoint.write(packet);
 

@@ -151,6 +151,92 @@ class ConfiguredTransportLauncherTest {
     assertUdpReleased(ports.udp());
   }
 
+  /**
+   * Observes both providers through one refusal callback and proves that a rejected
+   * connection neither releases another peer's address slot nor enters application admission.
+   */
+  @Test
+  void namedProvidersShareConnectionRefusalEvent() throws Exception {
+    var ports = Ports.allocate();
+    Path xml = Files.writeString(directory.resolve("named-refusal.xml"), """
+        <Server schemaVersion="2">
+          <Properties><Property name="profile">default</Property></Properties>
+          <Network>
+            <Transports>
+              <Transport name="game" provider="nio-tcp" port="8032"/>
+              <Transport name="browser" provider="netty-websocket" port="8033"/>
+            </Transports>
+          </Network>
+        </Server>
+        """);
+    try (var child = launch(ports, xml, true, "--max-connections-per-ip=1",
+        "--transport.game.port=" + ports.tcp(), "--transport.browser.port=" + ports.websocket())) {
+      child.awaitLine(READY + "nio-primary:2048");
+      try (var survivor = connect(ports.tcp())) {
+        exchangeTcp(survivor, "refusal-survivor", "nio-tcp");
+        try (var rejected = connect(ports.tcp())) {
+          assertPeerClosed(rejected);
+        }
+        child.awaitLine("CONFIGURED_TRANSPORT_REFUSED provider=nio-tcp remote=" + HOST);
+        verifyAddressRefusedWebSocket(ports.websocket());
+        child.awaitLine("CONFIGURED_TRANSPORT_REFUSED provider=netty-websocket remote=" + HOST);
+        assertEquals(2L, child.log().lines()
+            .filter(line -> line.startsWith("CONFIGURED_TRANSPORT_REFUSED provider=")).count());
+      }
+      child.drain();
+      exchangeWebSocket(ports.websocket(), "refusal-capacity-reused");
+      assertEquals(2L, child.log().lines()
+          .filter(line -> line.startsWith("CONFIGURED_TRANSPORT_REFUSED provider=")).count());
+      child.stop();
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+  }
+
+  /** Requires transport termination, without any application reply, after a valid first frame. */
+  private static void verifyAddressRefusedWebSocket(int port) throws Exception {
+    var terminal = new CompletableFuture<Void>();
+    var replies = new AtomicInteger();
+    var listener = new WebSocket.Listener() {
+      @Override
+      public void onOpen(WebSocket socket) {
+        socket.request(1);
+      }
+
+      @Override
+      public CompletionStage<?> onBinary(WebSocket socket, ByteBuffer bytes, boolean last) {
+        replies.incrementAndGet();
+        socket.request(1);
+        return null;
+      }
+
+      @Override
+      public CompletionStage<?> onClose(WebSocket socket, int code, String reason) {
+        terminal.complete(null);
+        return null;
+      }
+
+      @Override
+      public void onError(WebSocket socket, Throwable cause) {
+        terminal.complete(null);
+      }
+    };
+    try (var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build()) {
+      var web = http.newWebSocketBuilder()
+          .buildAsync(URI.create("ws://" + HOST + ":" + port + "/ws"), listener)
+          .get(8, TimeUnit.SECONDS);
+      try {
+        web.sendBinary(ByteBuffer.wrap(
+            encode(DataUtility.newMsgMap().putString("proof", "refused-message"), false)), true)
+            .get(8, TimeUnit.SECONDS);
+        terminal.get(8, TimeUnit.SECONDS);
+        assertEquals(0, replies.get());
+      } finally {
+        web.abort();
+      }
+    }
+  }
+
   @Test
   void configuredPrimaryUsesNormalPortAndAuthenticatedUdp() throws Exception {
     var ports = Ports.allocate();
@@ -1940,7 +2026,10 @@ class ConfiguredTransportLauncherTest {
     var arguments = new ArrayList<>(List.of("-Djava.awt.headless=true", "-cp",
         String.join(File.pathSeparator, classpath), ConfiguredTransportApplication.class.getName(),
         "--profile=default", "--server-address=" + HOST,
-        "--packet-compression-threshold-bytes=0", "--max-connections-per-ip=16"));
+        "--packet-compression-threshold-bytes=0"));
+    if (Arrays.stream(extras).noneMatch(value -> value.startsWith("--max-connections-per-ip="))) {
+      arguments.add("--max-connections-per-ip=16");
+    }
     if (!named) {
       arguments.addAll(List.of("--socket.tcp.port=" + ports.tcp(),
           "--socket.websocket.port=" + ports.websocket(),

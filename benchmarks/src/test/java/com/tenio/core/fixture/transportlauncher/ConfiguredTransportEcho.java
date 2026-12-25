@@ -32,6 +32,10 @@ import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.handler.event.EventConnectionEstablishedResult;
+import com.tenio.core.handler.event.EventConnectionRefused;
+import com.tenio.core.exception.RefusedConnectionAddressException;
+import com.tenio.core.transport.api.ClientConnection;
+import java.net.InetSocketAddress;
 import com.tenio.core.handler.event.EventReceivedMessageFromPlayer;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.connection.Connection;
@@ -42,8 +46,19 @@ import java.util.UUID;
 /** Responds to an actual connection request, identifying the physical Core session route. */
 @Component
 public final class ConfiguredTransportEcho
-    implements EventConnectionEstablishedResult<DataCollection>,
+    implements EventConnectionEstablishedResult<DataCollection>, EventConnectionRefused,
     EventReceivedMessageFromPlayer<Player, DataCollection> {
+  @Override
+  public void onConnectionRefused(ClientConnection connection, RefusedConnectionAddressException exception) {
+    var address = (InetSocketAddress) connection.remoteAddress().orElseThrow();
+    if (connection.state() != ClientConnection.State.OPEN || connection.id().isBlank()
+        || !address.getAddress().isLoopbackAddress() || exception == null) {
+      throw new IllegalStateException("Invalid physical refusal evidence");
+    }
+    System.out.println("CONFIGURED_TRANSPORT_REFUSED provider=" + connection.providerId()
+        + " remote=" + address.getAddress().getHostAddress());
+  }
+
   @Override
   public void onConnectionEstablishedResult(Connection session, DataCollection message,
       ConnectionEstablishedResult result) {

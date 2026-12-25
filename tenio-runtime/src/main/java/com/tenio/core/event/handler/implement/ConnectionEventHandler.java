@@ -39,14 +39,12 @@ import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidation;
 import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidationResult;
 import com.tenio.core.handler.event.EventConnectionEstablishedResult;
 import com.tenio.core.handler.event.EventConnectionWillBeClosed;
-import com.tenio.core.handler.event.EventSocketConnectionRefused;
-import com.tenio.core.handler.event.EventMessageConnectionRefused;
+import com.tenio.core.handler.event.EventConnectionRefused;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
-import java.nio.channels.SocketChannel;
 import java.util.Optional;
 
 /**
@@ -56,10 +54,7 @@ import java.util.Optional;
 public final class ConnectionEventHandler {
 
   @AutowiredAcceptNull
-  private EventSocketConnectionRefused eventSocketConnectionRefused;
-
-  @AutowiredAcceptNull
-  private EventMessageConnectionRefused eventMessageConnectionRefused;
+  private EventConnectionRefused eventConnectionRefused;
 
   @AutowiredAcceptNull
   private EventConnectionEstablishedResult<DataCollection> eventConnectionEstablishedResult;
@@ -83,7 +78,6 @@ public final class ConnectionEventHandler {
    */
   public void initialize(EventManager eventManager) {
 
-    final var eventSocketConnectionRefusedOp = Optional.ofNullable(eventSocketConnectionRefused);
 
     final var eventConnectionEstablishedResultOp =
         Optional.ofNullable(eventConnectionEstablishedResult);
@@ -96,19 +90,9 @@ public final class ConnectionEventHandler {
     final var eventAccessDatagramChannelRequestValidationResultOp =
         Optional.ofNullable(eventAccessDatagramChannelRequestValidationResult);
 
-    eventSocketConnectionRefusedOp.ifPresent(
-        event -> eventManager.on(ServerEvent.SOCKET_CONNECTION_REFUSED, params -> {
-          var socketChannel = (SocketChannel) params[0];
-          var exception = (RefusedConnectionAddressException) params[1];
-
-          event.onSocketConnectionRefused(socketChannel, exception);
-
-          return null;
-        }));
-
-    Optional.ofNullable(eventMessageConnectionRefused).ifPresent(
-        event -> eventManager.on(ServerEvent.MESSAGE_CONNECTION_REFUSED, params -> {
-          event.onMessageConnectionRefused((ClientConnection) params[0],
+    Optional.ofNullable(eventConnectionRefused).ifPresent(
+        event -> eventManager.on(ServerEvent.CONNECTION_REFUSED, params -> {
+          event.onConnectionRefused((ClientConnection) params[0],
               (RefusedConnectionAddressException) params[1]);
           return null;
         }));

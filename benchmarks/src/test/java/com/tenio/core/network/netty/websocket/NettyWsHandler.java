@@ -166,7 +166,7 @@ public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
             logger.error(exception, "Refused connection with address: ", exception.getMessage());
           }
           // handle refused connection, it should send to the client the reason before closing connection
-          eventManager.emit(ServerEvent.MESSAGE_CONNECTION_REFUSED,
+          eventManager.emit(ServerEvent.CONNECTION_REFUSED,
               new NettyClientConnectionBridge().attach(ctx.channel()), exception);
           ctx.channel().close();
           return;

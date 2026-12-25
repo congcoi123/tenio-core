@@ -347,7 +347,7 @@ class NettyWsHandlerTest {
   }
 
   @Test
-  @DisplayName("channelRead with null session and refused connection emits MESSAGE_CONNECTION_REFUSED and closes channel")
+  @DisplayName("channelRead with null session and refused connection emits CONNECTION_REFUSED and closes channel")
   void testChannelReadWithRefusedConnectionEmitsEventAndClosesChannel() throws Exception {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
@@ -376,7 +376,7 @@ class NettyWsHandlerTest {
     assertDoesNotThrow(() -> localHandler.channelRead(ctx, frame));
 
     var provider = new NettyClientConnectionBridge().attach(channel);
-    verify(eventManager).emit(eq(ServerEvent.MESSAGE_CONNECTION_REFUSED),
+    verify(eventManager).emit(eq(ServerEvent.CONNECTION_REFUSED),
         eq(provider),
         any(RefusedConnectionAddressException.class));
     verify(channel).close();

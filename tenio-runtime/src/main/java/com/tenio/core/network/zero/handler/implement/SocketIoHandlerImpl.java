@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network.zero.handler.implement;
 
 import com.tenio.core.transport.channel.ReliableStreamRegistration;
+import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.configuration.define.ServerEvent;
@@ -149,10 +150,10 @@ public final class SocketIoHandlerImpl extends AbstractIoHandler
   }
 
   @Override
-  public void channelException(SocketChannel socketChannel, Exception exception) {
+  public void connectionException(ClientConnection connection, Exception exception) {
     // handle refused connection, it should send to the client the reason before closing connection
     if (exception instanceof RefusedConnectionAddressException) {
-      eventManager.emit(ServerEvent.SOCKET_CONNECTION_REFUSED, socketChannel, exception);
+      eventManager.emit(ServerEvent.CONNECTION_REFUSED, connection, exception);
     }
   }
 

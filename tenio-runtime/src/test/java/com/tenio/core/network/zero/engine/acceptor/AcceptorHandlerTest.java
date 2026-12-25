@@ -152,7 +152,7 @@ class AcceptorHandlerTest {
     try {
       client.connect(new InetSocketAddress("127.0.0.1", port));
       assertDoesNotThrow(() -> handler.running());
-      verify(ioHandler, timeout(1000)).channelException(any(), any());
+      verify(ioHandler, timeout(1000)).connectionException(any(), any());
       verify(ioHandler, timeout(1000)).channelInactive(any(), any(),
           eq(ConnectionDisconnectMode.REFUSED_CONNECTION));
     } finally {

@@ -61,9 +61,9 @@ class ServerEventTest {
   }
 
   @Test
-  @DisplayName("Total number of ServerEvent values is 35")
+  @DisplayName("Total number of ServerEvent values is 34")
   void testTotalCount() {
-    assertEquals(35, ServerEvent.values().length);
+    assertEquals(34, ServerEvent.values().length);
   }
 
   @Test

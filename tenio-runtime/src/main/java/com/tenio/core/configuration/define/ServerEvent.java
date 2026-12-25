@@ -50,11 +50,10 @@ import com.tenio.core.handler.event.EventBroadcastToChannel;
 import com.tenio.core.handler.event.EventSendMessageToPlayer;
 import com.tenio.core.handler.event.EventServerInitialization;
 import com.tenio.core.handler.event.EventServerTeardown;
-import com.tenio.core.handler.event.EventSocketConnectionRefused;
 import com.tenio.core.handler.event.EventSwitchParticipantToSpectatorResult;
 import com.tenio.core.handler.event.EventSwitchSpectatorToParticipantResult;
 import com.tenio.core.handler.event.EventSystemMonitoring;
-import com.tenio.core.handler.event.EventMessageConnectionRefused;
+import com.tenio.core.handler.event.EventConnectionRefused;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
 
 /**
@@ -63,18 +62,11 @@ import com.tenio.core.handler.event.EventWriteMessageToConnection;
 public enum ServerEvent {
 
   /**
-   * When an incoming connection is refused to establish a session on the server.
-   *
-   * @see EventSocketConnectionRefused
-   * @since 0.3.1
-   */
-  SOCKET_CONNECTION_REFUSED,
-  /**
-   * When a reliable message provider connection is refused before authentication.
-   * @see EventMessageConnectionRefused
+   * When an incoming physical connection is refused by the address policy before authentication.
+   * @see EventConnectionRefused
    * @since 2.0.0
    */
-  MESSAGE_CONNECTION_REFUSED,
+  CONNECTION_REFUSED,
   /**
    * When a new session requests to connect to the server.
    */

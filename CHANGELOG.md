@@ -3,6 +3,7 @@
 ## Unreleased (2.0.0)
 
 ### Architecture and API
+- Unify Stream and Message address-policy rejections in `EventConnectionRefused`, exposing the actual provider-owned physical facade before session admission. Keep the datagram companion-access validation contract separate.
 - Remove native Netty channel ownership from runtime connection management and retire the WebSocket-specific refusal event. Reliable Message connections use the provider facade, including address admission, physical close and refusal reporting. Keep historical native fixtures test-only.
 - Retire the runtime-owned WebSocket bridge. All Message listeners, including internal raw fixtures, use the validated provider lifecycle and physical response route. Preserve the old bridge only in historical test sources; verify fragmentation, interleaved ping/pong, empty/text rejection and artifact absence.
 - Discover reliable Message providers through the transport SPI; move named WebSocket TLS, frame reassembly and control frames into its provider. Process complete application messages and route final responses through the current physical connection. Add independent Message-provider and named cross-transport recovery acceptance.

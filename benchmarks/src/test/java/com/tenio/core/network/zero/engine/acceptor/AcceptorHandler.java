@@ -33,6 +33,8 @@ import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.utility.SocketUtility;
 import com.tenio.core.network.zero.engine.listener.ZeroReaderListener;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
+import com.tenio.core.transport.api.DefaultClientConnection;
+import com.tenio.core.transport.nio.NioTcpTransportConnection;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -253,7 +255,8 @@ public final class AcceptorHandler extends SystemLogger {
           if (isErrorEnabled()) {
             error(exception1, "Refused connection with address: ", exception1.getMessage());
           }
-          socketIoHandler.channelException(info.clientSocketChannel, exception1);
+          socketIoHandler.connectionException(new DefaultClientConnection("historical-zero",
+              new NioTcpTransportConnection(info.clientSocketChannel, null)), exception1);
           socketIoHandler.channelInactive(info.clientSocketChannel,
                   info.acceptorSelectionKey, ConnectionDisconnectMode.REFUSED_CONNECTION);
         } catch (IOException exception2) {
@@ -264,7 +267,8 @@ public final class AcceptorHandler extends SystemLogger {
             }
             error(exception2, logger);
           }
-          socketIoHandler.channelException(info.clientSocketChannel, exception2);
+          socketIoHandler.connectionException(new DefaultClientConnection("historical-zero",
+              new NioTcpTransportConnection(info.clientSocketChannel, null)), exception2);
           socketIoHandler.channelInactive(info.clientSocketChannel, info.acceptorSelectionKey, ConnectionDisconnectMode.EXCEPTION);
         }
       } catch (InterruptedException exception) {

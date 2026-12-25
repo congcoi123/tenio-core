@@ -36,6 +36,7 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
@@ -104,25 +105,25 @@ class SocketIoHandlerImplTest {
   }
 
   @Test
-  @DisplayName("channelException with RefusedConnectionAddressException emits SOCKET_CONNECTION_REFUSED")
+  @DisplayName("connectionException with RefusedConnectionAddressException emits CONNECTION_REFUSED")
   void testChannelExceptionWithRefusedConnectionEmitsEvent() {
-    SocketChannel socketChannel = mock(SocketChannel.class);
+    ClientConnection connection = mock(ClientConnection.class);
     RefusedConnectionAddressException exception = mock(RefusedConnectionAddressException.class);
 
-    handler.channelException(socketChannel, exception);
+    handler.connectionException(connection, exception);
 
-    verify(eventManager).emit(ServerEvent.SOCKET_CONNECTION_REFUSED, socketChannel, exception);
+    verify(eventManager).emit(ServerEvent.CONNECTION_REFUSED, connection, exception);
   }
 
   @Test
-  @DisplayName("channelException with generic exception does not emit any event")
+  @DisplayName("connectionException with generic exception does not emit any event")
   void testChannelExceptionWithGenericExceptionDoesNotEmitEvent() {
-    SocketChannel socketChannel = mock(SocketChannel.class);
+    ClientConnection connection = mock(ClientConnection.class);
     RuntimeException exception = new RuntimeException("generic error");
 
-    handler.channelException(socketChannel, exception);
+    handler.connectionException(connection, exception);
 
-    verify(eventManager, never()).emit(ServerEvent.SOCKET_CONNECTION_REFUSED, socketChannel,
+    verify(eventManager, never()).emit(ServerEvent.CONNECTION_REFUSED, connection,
         exception);
   }
 

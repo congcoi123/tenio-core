@@ -304,7 +304,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
     }
     messageEndpoint = new MessageEndpoint(sessionManager,
         new MessageIngress(eventManager, stagedDecoder, networkReaderStatistic),
-        eventManager, stagedEncoder, networkWriterStatistic);
+        stagedEncoder, networkWriterStatistic);
     try {
       var plan = configuredMessage;
       messageServer = plan.provider().bind(plan.config(), messageEndpoint);

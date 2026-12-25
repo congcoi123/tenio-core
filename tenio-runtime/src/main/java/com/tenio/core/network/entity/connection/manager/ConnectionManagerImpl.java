@@ -27,6 +27,7 @@ package com.tenio.core.network.entity.connection.manager;
 import com.tenio.core.transport.channel.ReliableStreamRegistration;
 import com.tenio.core.admin.OperationalHistory;
 import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.manager.AbstractManager;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
@@ -167,12 +168,12 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     }
     String address = remote.getAddress().getHostAddress();
     var session = ConnectionImpl.newProviderTcp(route, remote, localOnly);
-    connectionFilter.validateAndAddAddress(address);
+    var provider = new DefaultClientConnection(providerId, new StagedConnectionAdapter(route, remote));
+    validateAddress(provider, address);
     boolean registered = false;
     try {
       configureSession(session);
-      registerConnectionBinding(session, new DefaultClientConnection(
-          providerId, new StagedConnectionAdapter(route, remote)));
+      registerConnectionBinding(session, provider);
       lock.writeLock().lock();
       try {
         sessionByIds.put(session.getId(), session);
@@ -298,7 +299,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     }
     String address = remote.getAddress().getHostAddress();
     var connection = ConnectionImpl.newProviderMessage(provider, remote);
-    connectionFilter.validateAndAddAddress(address);
+    validateAddress(provider, address);
     boolean registered = false;
     try {
       configureSession(connection);
@@ -325,6 +326,25 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
         connectionFilter.removeAddress(address);
       }
       throw failure;
+    }
+  }
+
+  /**
+   * Reports the same physical provider on either admission path, before registration.
+   * The endpoint owns shutdown after the original policy rejection propagates.
+   */
+  private void validateAddress(ClientConnection provider, String address) {
+    try {
+      connectionFilter.validateAndAddAddress(address);
+    } catch (RefusedConnectionAddressException refusal) {
+      try {
+        emitEvent(ServerEvent.CONNECTION_REFUSED, provider, refusal);
+      } catch (RuntimeException | Error callbackFailure) {
+        if (callbackFailure != refusal) {
+          refusal.addSuppressed(callbackFailure);
+        }
+      }
+      throw refusal;
     }
   }
 

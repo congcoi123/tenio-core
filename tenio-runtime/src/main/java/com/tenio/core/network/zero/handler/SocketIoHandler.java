@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network.zero.handler;
 
 import com.tenio.core.transport.channel.ReliableStreamRegistration;
+import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
@@ -71,12 +72,12 @@ public interface SocketIoHandler extends BaseIoHandler {
                        ConnectionDisconnectMode connectionDisconnectMode);
 
   /**
-   * When any exception occurred on the socket (TCP) channel then this method is invoked.
+   * Reports a physical connection failure from the historical engine.
    *
-   * @param socketChannel the {@link SocketChannel} created on the server
+   * @param connection the refused physical provider facade
    * @param exception     an {@link Exception} emerging
    */
-  void channelException(SocketChannel socketChannel, Exception exception);
+  void connectionException(ClientConnection connection, Exception exception);
 
   /**
    * Retrieves the packet decoder.

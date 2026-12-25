@@ -32,11 +32,20 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static com.tenio.core.network.fixture.MessageConnectionFixture.newMessageConnection;
 
 import com.tenio.core.api.session.Session;
 import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.exception.RefusedConnectionAddressException;
+import com.tenio.core.transport.api.ConnectionId;
+import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
+import org.mockito.ArgumentCaptor;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.entity.connection.Connection;
@@ -264,6 +273,69 @@ class ConnectionManagerImplTest {
     sessionManager.removeConnection(session);
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
     assertNull(sessionManager.getConnectionById(session.getId()));
+  }
+
+  /** The refused Message facade is reported once, and no address or connection is reserved. */
+  @Test
+  void testMessagePolicyRefusalUsesExactFacade() {
+    var events = mock(EventManager.class);
+    var manager = ConnectionManagerImpl.newInstance(events);
+    var filter = mock(ConnectionFilter.class);
+    manager.configureConnectionFilter(filter);
+    var peer = newMessageConnection(8080);
+    var refusal = new RefusedConnectionAddressException("blocked", "127.0.0.1");
+    doThrow(refusal).when(filter).validateAndAddAddress("127.0.0.1");
+
+    assertSame(refusal, assertThrows(RefusedConnectionAddressException.class,
+        () -> manager.createMessageConnection(peer)));
+    verify(events).emit(ServerEvent.CONNECTION_REFUSED, peer, refusal);
+    verify(filter, never()).removeAddress(any());
+    assertEquals(0, manager.getConnectionCount());
+  }
+
+  /** A Stream rejection reports the owning provider and never registers an application connection. */
+  @Test
+  void testStreamPolicyRefusalUsesProviderFacade() {
+    var events = mock(EventManager.class);
+    var manager = ConnectionManagerImpl.newInstance(events);
+    var filter = mock(ConnectionFilter.class);
+    manager.configureConnectionFilter(filter);
+    var route = mock(ApplicationConnection.class);
+    when(route.id()).thenReturn(new ConnectionId("refused-stream"));
+    var address = new InetSocketAddress("127.0.0.1", 9090);
+    var refusal = new RefusedConnectionAddressException("blocked", "127.0.0.1");
+    doThrow(refusal).when(filter).validateAndAddAddress("127.0.0.1");
+
+    assertSame(refusal, assertThrows(RefusedConnectionAddressException.class,
+        () -> manager.createConfiguredTcpConnection(route, address, "external-stream")));
+    var captured = ArgumentCaptor.forClass(ClientConnection.class);
+    verify(events).emit(eq(ServerEvent.CONNECTION_REFUSED), captured.capture(), eq(refusal));
+    var peer = captured.getValue();
+    assertEquals("external-stream", peer.providerId());
+    assertEquals("refused-stream", peer.id());
+    assertEquals(address, peer.remoteAddress().orElseThrow());
+    verify(filter, never()).removeAddress(any());
+    assertEquals(0, manager.getConnectionCount());
+  }
+
+  /** A throwing refusal observer cannot replace the original policy failure or admit a peer. */
+  @Test
+  void testRefusalObserverFailureDoesNotChangeAdmissionOutcome() {
+    var events = mock(EventManager.class);
+    var manager = ConnectionManagerImpl.newInstance(events);
+    var filter = mock(ConnectionFilter.class);
+    manager.configureConnectionFilter(filter);
+    var peer = newMessageConnection(8080);
+    var refusal = new RefusedConnectionAddressException("blocked", "127.0.0.1");
+    var observerFailure = new IllegalStateException("observer failed");
+    doThrow(refusal).when(filter).validateAndAddAddress("127.0.0.1");
+    doThrow(observerFailure).when(events).emit(ServerEvent.CONNECTION_REFUSED, peer, refusal);
+
+    assertSame(refusal, assertThrows(RefusedConnectionAddressException.class,
+        () -> manager.createMessageConnection(peer)));
+    assertSame(observerFailure, refusal.getSuppressed()[0]);
+    verify(filter, never()).removeAddress(any());
+    assertEquals(0, manager.getConnectionCount());
   }
 
   private SocketChannel mockSocketChannel() {

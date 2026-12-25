@@ -71,7 +71,7 @@ import org.junit.platform.launcher.listeners.SummaryGeneratingListener;
  */
 public final class PackagedStandaloneGate {
 
-    private static final long EXPECTED_TESTS = 10L;
+    private static final long EXPECTED_TESTS = 11L;
 
     private PackagedStandaloneGate() {
     }
@@ -157,6 +157,8 @@ public final class PackagedStandaloneGate {
         Path runtimeJar = reactor.resolve("tenio-runtime/target/tenio-runtime-" + version + ".jar").toRealPath();
         try (var jar = new JarFile(runtimeJar.toFile())) {
             if (jar.stream().anyMatch(entry -> (entry.getName().startsWith("com/tenio/core/network/netty/")
+                    || entry.getName().startsWith("com/tenio/core/handler/event/EventSocketConnectionRefused")
+                    || entry.getName().startsWith("com/tenio/core/handler/event/EventMessageConnectionRefused")
                     || entry.getName().startsWith("com/tenio/core/handler/event/EventWebSocketConnectionRefused")
                     || entry.getName().startsWith("com/tenio/core/transport/legacy/LegacyTransportAdapter")
                     || entry.getName().startsWith("com/tenio/core/transport/legacy/ServiceLegacyTransportAdapter"))
@@ -226,6 +228,8 @@ public final class PackagedStandaloneGate {
                                 "independentMessageProviderJarSupportsRealSessionAndRebind"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "namedMessageProviderRecoversAcrossStreamAndMessage"),
+                        selectMethod(ConfiguredTransportLauncherTest.class,
+                                "namedProvidersShareConnectionRefusalEvent"),
                         selectMethod(ApplicationLauncherProfilesTest.class,
                                 "xmlSelectionExcludesComponentsForOtherProfiles"))
                 .build();
@@ -241,6 +245,6 @@ public final class PackagedStandaloneGate {
             summary.printFailuresTo(new PrintWriter(System.err, true));
             throw new IllegalStateException("Packaged standalone verification did not pass all selected tests");
         }
-        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=10");
+        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=11");
     }
 }
