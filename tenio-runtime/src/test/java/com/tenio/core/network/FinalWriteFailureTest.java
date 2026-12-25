@@ -208,8 +208,8 @@ class FinalWriteFailureTest {
     @ValueSource(booleans = {false, true})
     void webSocketBackpressureClosesOnlyFinalWrites(boolean finalPacket) throws Exception {
         var session = session();
-        when(ConnectionContext.require(session).fetchWebSocketChannel()).thenReturn(mock(Channel.class));
         var webSocket = NettyWebSocketImpl.newInstance(mock(EventManager.class));
+        webSocket.setChannelLookup(ignored -> mock(Channel.class));
         var statistics = mock(NetworkWriterStatistic.class);
         webSocket.setNetworkWriterStatistic(statistics);
         webSocket.write(packet(session, finalPacket));
@@ -225,7 +225,6 @@ class FinalWriteFailureTest {
             var session = session();
             var channel = mock(Channel.class);
             when(channel.isWritable()).thenReturn(true);
-            when(ConnectionContext.require(session).fetchWebSocketChannel()).thenReturn(channel);
             var encoder = mock(BinaryPacketEncoder.class);
             var failure = new IllegalArgumentException("WebSocket write failure");
             if (encodingFailure) {
@@ -238,6 +237,7 @@ class FinalWriteFailureTest {
                 }).when(channel).writeAndFlush(any());
             }
             var webSocket = NettyWebSocketImpl.newInstance(mock(EventManager.class));
+            webSocket.setChannelLookup(ignored -> channel);
             webSocket.setNetworkWriterStatistic(mock(NetworkWriterStatistic.class));
             webSocket.setPacketEncoder(encoder);
             assertSame(failure, assertThrows(IllegalArgumentException.class,
@@ -253,7 +253,6 @@ class FinalWriteFailureTest {
         var session = session();
         var channel = mock(Channel.class);
         when(channel.isWritable()).thenReturn(true);
-        when(ConnectionContext.require(session).fetchWebSocketChannel()).thenReturn(channel);
         var promise = new DefaultChannelPromise(channel, ImmediateEventExecutor.INSTANCE);
         doAnswer(call -> {
             ReferenceCountUtil.release(call.getArgument(0));
@@ -262,6 +261,7 @@ class FinalWriteFailureTest {
         var encoder = mock(BinaryPacketEncoder.class);
         when(encoder.encode(any())).thenReturn(packet(session, true));
         var webSocket = NettyWebSocketImpl.newInstance(mock(EventManager.class));
+        webSocket.setChannelLookup(ignored -> channel);
         webSocket.setPacketEncoder(encoder);
         webSocket.setNetworkWriterStatistic(mock(NetworkWriterStatistic.class));
         webSocket.write(packet(session, true));

@@ -141,6 +141,8 @@ class ConfiguredTransportLauncherTest {
         "--transport.browser.port=" + ports.websocket())) {
       child.awaitLine(READY + "nio-primary:2048");
       exchangeWebSocket(ports.websocket(), "browser-default", true);
+      verifyRejectedWebSocketPayload(ports.websocket(), false, 1002);
+      verifyRejectedWebSocketPayload(ports.websocket(), true, 1003);
       verifyUnknownUdpRejected(child, ports.udp());
       verifyAuthenticatedUdpThroughSelectedTcp(child, ports, "nio-tcp", "named");
     }
@@ -1695,6 +1697,8 @@ class ConfiguredTransportLauncherTest {
   private static void exchangeWebSocket(int port, String proof, boolean fragmented) throws Exception {
     var replies = new AtomicInteger();
     var reply = new CompletableFuture<byte[]>();
+    var closeCode = new CompletableFuture<Integer>();
+    var pong = new CompletableFuture<byte[]>();
     var fragments = new ByteArrayOutputStream();
     var listener = new WebSocket.Listener() {
       @Override
@@ -1717,12 +1721,23 @@ class ConfiguredTransportLauncherTest {
       }
 
       @Override
+      public CompletionStage<?> onPong(WebSocket socket, ByteBuffer bytes) {
+        byte[] part = new byte[bytes.remaining()];
+        bytes.get(part);
+        pong.complete(part);
+        socket.request(1);
+        return null;
+      }
+
+      @Override
       public void onError(WebSocket socket, Throwable cause) {
         reply.completeExceptionally(cause);
+        closeCode.completeExceptionally(cause);
       }
 
       @Override
       public CompletionStage<?> onClose(WebSocket socket, int code, String reason) {
+        closeCode.complete(code);
         reply.completeExceptionally(new IOException("WebSocket closed before reply: " + code));
         return null;
       }
@@ -1736,6 +1751,9 @@ class ConfiguredTransportLauncherTest {
         if (fragmented) {
           int split = request.length / 2;
           web.sendBinary(ByteBuffer.wrap(request, 0, split), false).get(8, TimeUnit.SECONDS);
+          byte[] ping = {17, 29};
+          web.sendPing(ByteBuffer.wrap(ping)).get(8, TimeUnit.SECONDS);
+          assertEquals(ByteBuffer.wrap(ping), ByteBuffer.wrap(pong.get(8, TimeUnit.SECONDS)));
           assertThrows(TimeoutException.class, () -> reply.get(200, TimeUnit.MILLISECONDS));
           web.sendBinary(ByteBuffer.wrap(request, split, request.length - split), true)
               .get(8, TimeUnit.SECONDS);
@@ -1747,7 +1765,59 @@ class ConfiguredTransportLauncherTest {
         var data = (MsgPackMap) new BinaryPacketDecoderImpl().decode(bytes);
         assertEquals(proof, data.getString("proof"));
         assertEquals("websocket", data.getString("route"));
+        assertEquals("netty-websocket", data.getString("messageProvider"));
+        // Both normal and raw fixture configuration must use the same provider.
+        if (fragmented) {
+          web.sendBinary(ByteBuffer.allocate(0), true).get(8, TimeUnit.SECONDS);
+          assertEquals(1002, closeCode.get(8, TimeUnit.SECONDS));
+        }
         assertEquals(1, replies.get());
+      } finally {
+        web.abort();
+      }
+    }
+  }
+
+  /** A rejected frame closes the physical socket without a binary application response. */
+  private static void verifyRejectedWebSocketPayload(int port, boolean text, int expectedCode) throws Exception {
+    var close = new CompletableFuture<Integer>();
+    var replies = new AtomicInteger();
+    var listener = new WebSocket.Listener() {
+      @Override
+      public void onOpen(WebSocket socket) {
+        socket.request(1);
+      }
+
+      @Override
+      public CompletionStage<?> onBinary(WebSocket socket, ByteBuffer bytes, boolean last) {
+        replies.incrementAndGet();
+        socket.request(1);
+        return null;
+      }
+
+      @Override
+      public CompletionStage<?> onClose(WebSocket socket, int code, String reason) {
+        close.complete(code);
+        return null;
+      }
+
+      @Override
+      public void onError(WebSocket socket, Throwable cause) {
+        close.completeExceptionally(cause);
+      }
+    };
+    try (var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build()) {
+      var web = client.newWebSocketBuilder()
+          .buildAsync(URI.create("ws://" + HOST + ":" + port + "/ws"), listener)
+          .get(8, TimeUnit.SECONDS);
+      try {
+        if (text) {
+          web.sendText("invalid packet", true).get(8, TimeUnit.SECONDS);
+        } else {
+          web.sendBinary(ByteBuffer.allocate(0), true).get(8, TimeUnit.SECONDS);
+        }
+        assertEquals(expectedCode, close.get(8, TimeUnit.SECONDS));
+        assertEquals(0, replies.get());
       } finally {
         web.abort();
       }

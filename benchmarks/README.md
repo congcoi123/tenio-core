@@ -97,7 +97,7 @@ The Maven test classpath runs three current-runtime suites and three historical 
 
 | Suite | Coverage |
 | --- | --- |
-| ConfiguredTransportLauncherTest | Child-JVM TCP, UDP, WebSocket and HTTP, primary/companion NIO, independent Stream, Message and Datagram SPI providers, fragmented binary WebSocket messages, retired selector rejection, real connections, replacement, recovery and configured listener isolation |
+| ConfiguredTransportLauncherTest | Child-JVM TCP, UDP, WebSocket and HTTP, primary/companion NIO, independent Stream, Message and Datagram SPI providers, fragmented binary WebSocket messages with interleaved ping/pong and protocol rejection, retired selector rejection, real connections, replacement, recovery and configured listener isolation |
 | ApplicationLauncherProfilesTest | Standalone launcher profile/component selection |
 | ModuleBoundaryTest | Contract/module isolation and classpath boundaries |
 | SocketReaderWriterRetryLoopbackIntegrationTest | Reader/writer and retry loopback behavior |
@@ -110,7 +110,7 @@ fixed total test count in this public benchmark: suite membership and
 actual executed counts are recorded in the receipt. Standard `mvn test`
 continues compiling the benchmark Java sources and executing the JUnit
 regression tests. The packaged standalone gate is separate: it uses the
-exact seven built JARs and checks their class origins and eight standalone
+exact seven built JARs and checks their class origins and ten standalone
 cases using [PackagedStandaloneGate](src/test/java/com/tenio/core/PackagedStandaloneGate.java).
 A successful runtime benchmark from source is not proof of packaged artifact
 origin or external application acceptance.
@@ -143,6 +143,21 @@ the identical endpoint. Missing schema, invalid receive bounds and a duplicate
 factory must fail without binding either listener. The test freezes the seven
 host JAR hashes before/after. This is connectionless companion acceptance,
 not proof of native datagrams multiplexed inside a future transport.
+
+### Historical WebSocket bridge baseline
+
+The old runtime-owned Netty bridge and its six implementation types and related
+unit/integration fixtures reside under
+[benchmark test sources](src/test/java/com/tenio/core/network/netty/). They are
+not packaged or selectable by runtime configuration. The two unused service
+lifecycle adapters are likewise test-only under
+[legacy adapter fixtures](src/test/java/com/tenio/core/transport/legacy/). Ordinary Maven regression
+tests retain the historical behavior checks; the current-runtime launcher test
+verifies the actual provider implementation using complete and fragmented binary
+messages, interleaved ping/pong, empty/text rejection and real recovery. The
+artifact gate rejects the retired bridge in production sources and JARs.
+The quick suite and catalogued extended runtime benchmark do not add a separate
+historical WebSocket throughput claim. The retired WebSocket fixture uses its own test-only native connection lookup and outbound channel resolver. Current runtime tests verify the provider facade, not a native Netty channel API.
 
 ### Historical Zero engine baseline (`--runtime`)
 

@@ -26,7 +26,7 @@ package com.tenio.core.network.netty.websocket;
 
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.netty.HistoricalWebSocketConnections;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import io.netty.buffer.UnpooledByteBufAllocator;
@@ -64,12 +64,12 @@ class NettyWsHandShakeTest {
 
     private NettyWsHandShake handShake;
     private EventManager eventManager;
-    private ConnectionManager sessionManager;
+    private HistoricalWebSocketConnections sessionManager;
 
     @BeforeEach
     void setUp() {
         eventManager = mock(EventManager.class);
-        sessionManager = mock(ConnectionManager.class);
+        sessionManager = mock(HistoricalWebSocketConnections.class);
         handShake = NettyWsHandShake.newInstance(
                 eventManager,
                 sessionManager,

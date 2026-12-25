@@ -41,8 +41,6 @@ import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.jetty.JettyHttp;
-import com.tenio.core.network.netty.NettyWebSocket;
-import com.tenio.core.network.netty.NettyWebSocketImpl;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
@@ -50,8 +48,6 @@ import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.network.zero.handler.implement.DatagramIoHandlerImpl;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
-import com.tenio.core.transport.legacy.LegacyTransportAdapter;
-import com.tenio.core.transport.legacy.ServiceLegacyTransportAdapter;
 import com.tenio.core.transport.api.BoundDatagramListener;
 import com.tenio.core.transport.api.BoundMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
@@ -81,14 +77,11 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   private final ConnectionManager sessionManager;
   private final JettyHttp httpService;
-  private final NettyWebSocket webSocketService;
-  private final LegacyTransportAdapter webSocketTransport;
   private final NetworkReaderStatistic networkReaderStatistic;
   private final NetworkWriterStatistic networkWriterStatistic;
   private boolean initialized;
 
   private boolean httpServiceInitialized;
-  private boolean webSocketServiceInitialized;
   private boolean primaryNio;
   private String datagramAddress;
   private int datagramReaders = 1;
@@ -113,15 +106,12 @@ public final class NetworkImpl extends AbstractManager implements Network {
     initialized = false;
 
     httpServiceInitialized = false;
-    webSocketServiceInitialized = false;
 
     sessionManager = ConnectionManagerImpl.newInstance(eventManager);
     networkReaderStatistic = NetworkReaderStatistic.newInstance();
     networkWriterStatistic = NetworkWriterStatistic.newInstance();
 
     httpService = JettyHttp.newInstance(eventManager);
-    webSocketService = NettyWebSocketImpl.newInstance(eventManager);
-    webSocketTransport = new ServiceLegacyTransportAdapter("legacy-websocket", webSocketService);
   }
 
   /**
@@ -141,15 +131,9 @@ public final class NetworkImpl extends AbstractManager implements Network {
   }
 
   private void initializeServices() {
-    webSocketService.setConnectionManager(sessionManager);
-    webSocketService.setNetworkReaderStatistic(networkReaderStatistic);
-    webSocketService.setNetworkWriterStatistic(networkWriterStatistic);
 
     if (httpServiceInitialized) {
       httpService.initialize();
-    }
-    if (webSocketServiceInitialized) {
-      webSocketTransport.initialize();
     }
   }
 
@@ -159,7 +143,6 @@ public final class NetworkImpl extends AbstractManager implements Network {
     try {
       startConfiguredMessage();
       httpService.start();
-      webSocketTransport.start();
     } catch (RuntimeException | Error failure) {
       stopConfiguredMessage();
       stopIndependentUdp();
@@ -178,7 +161,6 @@ public final class NetworkImpl extends AbstractManager implements Network {
   @Override
   public synchronized void activate() {
     httpService.activate();
-    webSocketTransport.activate();
     if (messageServer != null) {
       messageServer.activate();
       if (isInfoEnabled()) {
@@ -301,7 +283,6 @@ public final class NetworkImpl extends AbstractManager implements Network {
   private void attemptToShutdown() {
     stopStagedTcp();
     httpService.shutdown();
-    webSocketTransport.stop();
     stopConfiguredMessage();
     stopIndependentUdp();
   }
@@ -339,6 +320,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   private void stopConfiguredMessage() {
     if (messageServer == null) {
+      messageEndpoint = null;
       return;
     }
     try {
@@ -349,6 +331,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
       }
     } finally {
       messageServer = null;
+      messageEndpoint = null;
     }
   }
 
@@ -445,9 +428,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   @Override
   public int getMaximumStartingTimeInMilliseconds() {
-    int httpServiceStartingTime = httpService.getMaximumStartingTimeInMilliseconds();
-    int webSocketServiceStartingTime = webSocketTransport.maximumStartingTimeInMilliseconds();
-    return Math.max(httpServiceStartingTime, webSocketServiceStartingTime);
+    return httpService.getMaximumStartingTimeInMilliseconds();
   }
 
   @Override
@@ -473,39 +454,12 @@ public final class NetworkImpl extends AbstractManager implements Network {
   public void setConnectionFilterClass(ConnectionFilter connectionFilter, int maxConnectionsPerIp) {
     connectionFilter.configureMaxConnectionsPerIp(maxConnectionsPerIp);
 
-    webSocketService.setConnectionFilter(connectionFilter);
     sessionManager.configureConnectionFilter(connectionFilter);
-  }
-
-  @Override
-  public void setWebSocketConsumerWorkers(int workerSize) {
-    webSocketService.setConsumerWorkerSize(workerSize);
-  }
-
-  @Override
-  public void setWebSocketProducerWorkers(int workerSize) {
-    webSocketService.setProducerWorkerSize(workerSize);
-  }
-
-  @Override
-  public void setWebSocketSenderBufferSize(int bufferSize) {
-    webSocketService.setSenderBufferSize(bufferSize);
-  }
-
-  @Override
-  public void setWebSocketReceiverBufferSize(int bufferSize) {
-    webSocketService.setReceiverBufferSize(bufferSize);
-  }
-
-  @Override
-  public void setWebSocketUsingSsl(boolean usingSsl) {
-    webSocketService.setUsingSsl(usingSsl);
   }
 
   @Override
   public void setSocketAcceptorServerAddress(String serverAddress) {
     datagramAddress = serverAddress;
-    webSocketService.setServerAddress(serverAddress);
   }
 
   @Override
@@ -525,13 +479,11 @@ public final class NetworkImpl extends AbstractManager implements Network {
     if (tcpSocketConfiguration != null) {
       throw new IllegalArgumentException("TCP listeners must be opened through the NIO provider");
     }
+    if (webSocketConfiguration != null) {
+      throw new IllegalArgumentException("Message listeners require a resolved provider plan");
+    }
     if (udpChannelConfiguration != null) {
       independentUdp = udpChannelConfiguration;
-    }
-
-    if (webSocketConfiguration != null) {
-      webSocketServiceInitialized = true;
-      webSocketService.setWebSocketConfiguration(webSocketConfiguration);
     }
   }
 
@@ -568,13 +520,11 @@ public final class NetworkImpl extends AbstractManager implements Network {
   @Override
   public void setPacketEncoder(BinaryPacketEncoder packetEncoder) {
     stagedEncoder = packetEncoder;
-    webSocketService.setPacketEncoder(packetEncoder);
   }
 
   @Override
   public void setPacketDecoder(BinaryPacketDecoder packetDecoder) {
     stagedDecoder = packetDecoder;
-    webSocketService.setPacketDecoder(packetDecoder);
   }
 
   @Override
@@ -640,13 +590,11 @@ public final class NetworkImpl extends AbstractManager implements Network {
     if (webSocketSessions != null) {
       var packet = createPacket(response, webSocketSessions, TransportType.WEB_SOCKET);
       packet.setMarkedAsLast(markedAsLast);
-      if (configuredMessage != null) {
-        var endpoint = messageEndpoint;
-        if (endpoint != null) {
-          endpoint.write(packet);
-        }
+      var endpoint = messageEndpoint;
+      if (endpoint != null) {
+        endpoint.write(packet);
       } else {
-        webSocketService.write(packet);
+        return;
       }
       webSocketSessions.forEach(
           session -> eventManager.emit(ServerEvent.SESSION_WRITE_MESSAGE, session, packet));

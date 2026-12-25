@@ -206,43 +206,6 @@ public interface Network extends Service {
   void setConnectionFilterClass(ConnectionFilter connectionFilter, int maxConnectionsPerIp);
 
   /**
-   * Sets the number of consumer workers for the WebSocket.
-   *
-   * @param workerSize the number ({@code integer} value) of consumer workers for the WebSocket
-   */
-  void setWebSocketConsumerWorkers(int workerSize);
-
-  /**
-   * Sets the number of producer workers for the WebSocket.
-   *
-   * @param workerSize the number ({@code integer} value) of producer workers for the WebSocket
-   */
-  void setWebSocketProducerWorkers(int workerSize);
-
-  /**
-   * Sets size of {@link ByteBuffer} using for the WebSocket to write binaries data down.
-   *
-   * @param bufferSize the size of {@link ByteBuffer} ({@code integer} value) for writing
-   *                   binaries data
-   */
-  void setWebSocketSenderBufferSize(int bufferSize);
-
-  /**
-   * Sets size of {@link ByteBuffer} using for the WebSocket to read binaries data from.
-   *
-   * @param bufferSize the size of {@link ByteBuffer} ({@code integer} value) for reading
-   *                   binaries data
-   */
-  void setWebSocketReceiverBufferSize(int bufferSize);
-
-  /**
-   * Determines whether the WebSocket is able to use the SSL.
-   *
-   * @param usingSsl sets to {@code true} in case of using SSL, otherwise returns {@code false}
-   */
-  void setWebSocketUsingSsl(boolean usingSsl);
-
-  /**
    * Declares the server IP address.
    *
    * @param serverAddress the {@link String} value of server IP address
@@ -269,7 +232,7 @@ public interface Network extends Service {
    *
    * @param tcpSocketConfiguration  must be null; TCP is opened via the NIO provider
    * @param udpChannelConfiguration a {@link SocketConfiguration} instance for UDP
-   * @param webSocketConfiguration  a {@link SocketConfiguration} instance for WebSocket
+   * @param webSocketConfiguration  must be null; message listeners require a provider plan
    */
   void setSocketConfigurations(SocketConfiguration tcpSocketConfiguration,
                                SocketConfiguration udpChannelConfiguration,

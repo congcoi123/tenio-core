@@ -225,7 +225,10 @@ schema ID. The runtime validates and binds one active reliable message listener
 through that factory, without selecting a protocol by name. The provider owns
 TLS, negotiation, message fragmentation and physical closure; runtime admission,
 application decoding and routing receive complete message payloads. The built-in
-WebSocket wire format and configuration are unchanged. External providers can
+WebSocket wire format and configuration are unchanged: complete nonempty binary
+messages are passed to Core, empty binary messages close with status 1002 and text
+with status 1003. Ping/pong and fragmentation are handled in the provider. There is
+no runtime-owned WebSocket fallback. External providers can
 declare their own options and complete-message wire envelope.
 HTTP remains a separate service. Provider options are public non-secret
 settings; credentials belong in the application's secure configuration.
@@ -380,7 +383,7 @@ not under this section.
 
 Path: `Server/Configuration/Properties/Property`. These settings operate
 on connection-owned runtime queues where that transport uses the queue;
-the current direct Netty WebSocket output bypasses the enhanced queued
+the direct reliable Message-channel output bypasses the enhanced queued
 delivery semantics. See [Queued delivery](../docs/framework-services.md)
 for delivery modes, expiry and admission policies.
 

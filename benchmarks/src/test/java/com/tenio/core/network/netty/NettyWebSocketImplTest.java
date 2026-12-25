@@ -42,7 +42,6 @@ import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -163,7 +162,7 @@ class NettyWebSocketImplTest {
   @Test
   @DisplayName("setSessionManager does not throw")
   void testSetSessionManagerDoesNotThrow() {
-    assertDoesNotThrow(() -> webSocket.setConnectionManager(mock(ConnectionManager.class)));
+    assertDoesNotThrow(() -> webSocket.setConnectionManager(mock(HistoricalWebSocketConnections.class)));
   }
 
   @Test
@@ -227,7 +226,7 @@ class NettyWebSocketImplTest {
     when(encoder.encode(packetCopy)).thenReturn(encodedPacket);
     when(encodedPacket.getData()).thenReturn(new byte[]{1});
     when(session.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(session).fetchWebSocketChannel()).thenReturn(channel);
+    webSocket.setChannelLookup(ignored -> channel);
     when(channel.isWritable()).thenReturn(true);
     when(channel.writeAndFlush(any())).thenReturn(future);
 
@@ -247,7 +246,7 @@ class NettyWebSocketImplTest {
     SocketConfiguration config =
         new SocketConfiguration("websocket", TransportType.WEB_SOCKET, 8080, 4);
     webSocket.setWebSocketConfiguration(config);
-    webSocket.setConnectionManager(mock(ConnectionManager.class));
+    webSocket.setConnectionManager(mock(HistoricalWebSocketConnections.class));
     webSocket.setPacketDecoder(mock(BinaryPacketDecoder.class));
     webSocket.initialize();
     assertDoesNotThrow(() -> webSocket.start());
@@ -273,7 +272,7 @@ class NettyWebSocketImplTest {
     when(encoder.encode(packetCopy)).thenReturn(encodedPacket);
     when(encodedPacket.getData()).thenReturn(new byte[]{1, 2, 3});
     when(encodedPacket.getOriginalSize()).thenReturn(3);
-    when(ConnectionContext.require(session).fetchWebSocketChannel()).thenReturn(nettyChannel);
+    webSocket.setChannelLookup(ignored -> nettyChannel);
     when(nettyChannel.isWritable()).thenReturn(true);
     when(nettyChannel.writeAndFlush(any())).thenReturn(
         mock(ChannelFuture.class));
@@ -296,7 +295,7 @@ class NettyWebSocketImplTest {
     SocketConfiguration config =
         new SocketConfiguration("websocket", TransportType.WEB_SOCKET, 0, 4);
     webSocket.setWebSocketConfiguration(config);
-    webSocket.setConnectionManager(mock(ConnectionManager.class));
+    webSocket.setConnectionManager(mock(HistoricalWebSocketConnections.class));
     webSocket.setPacketDecoder(mock(BinaryPacketDecoder.class));
     webSocket.setConnectionFilter(mock(ConnectionFilter.class));
     webSocket.initialize();
@@ -321,7 +320,7 @@ class NettyWebSocketImplTest {
     when(encoder.encode(packetCopy)).thenReturn(encodedPacket);
     when(encodedPacket.getData()).thenReturn(new byte[]{1});
     when(session.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(session).fetchWebSocketChannel()).thenReturn(channel);
+    webSocket.setChannelLookup(ignored -> channel);
     when(channel.isWritable()).thenReturn(true);
     when(channel.writeAndFlush(any())).thenReturn(future);
 

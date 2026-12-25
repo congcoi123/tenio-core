@@ -43,7 +43,6 @@ import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import io.netty.channel.Channel;
 import com.tenio.core.transport.channel.DatagramSender;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
@@ -157,36 +156,12 @@ public interface ConnectionManager extends Manager {
   Connection getConnectionBySocket(SocketChannel socketChannel);
 
   /**
-   * Creates a new WebSocket session and adds it to the management list.
-   *
-   * @param webSocketChannel the WebSocket {@link Channel}
-   * @return a new instance of {@link Connection}
-   */
-  Connection createWebSocketConnection(Channel webSocketChannel);
-
-  /**
    * Admits a fresh physical reliable message connection through the address filter.
    * @param provider current provider facade
    * @return registered runtime connection
    * @since 2.0.0
    */
   Connection createMessageConnection(ClientConnection provider);
-
-  /**
-   * Removes a WebSocket session from the management list.
-   *
-   * @param webSocketChannel the WebSocket {@link Channel}
-   * @throws NullPointerException if the removing session could not be found
-   */
-  void removeConnectionByWebSocket(Channel webSocketChannel) throws NullPointerException;
-
-  /**
-   * Retrieves a WebSocket session from the management list.
-   *
-   * @param webSocketChannel the WebSocket {@link Channel} associating to the session
-   * @return a corresponding {@link Connection} instance, otherwise {@code null}
-   */
-  Connection getConnectionByWebSocket(Channel webSocketChannel);
 
   /**
    * Allows a session to use datagram (UDP) channel for communication. This should be applied for

@@ -38,7 +38,8 @@ import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import io.netty.channel.Channel;
+import com.tenio.core.transport.api.ClientConnection;
+import com.tenio.core.entity.Channel;
 import java.nio.channels.SocketChannel;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -97,7 +98,7 @@ class EventHandlerInterfacesTest {
   void testEventBroadcastToChannel() {
     EventBroadcastToChannel<Player, DataCollection> handler = (channel, player, message) -> {
     };
-    handler.onBroadcastToChannel(Mockito.mock(com.tenio.core.entity.Channel.class), Mockito.mock(Player.class),
+    handler.onBroadcastToChannel(Mockito.mock(Channel.class), Mockito.mock(Player.class),
         Mockito.mock(DataCollection.class));
   }
 
@@ -122,7 +123,7 @@ class EventHandlerInterfacesTest {
   void testEventPlayerSubscribedChannel() {
     EventPlayerSubscribedChannel<Player> handler = (channel, player) -> {
     };
-    handler.onPlayerSubscribedChannel(Mockito.mock(com.tenio.core.entity.Channel.class), Mockito.mock(Player.class));
+    handler.onPlayerSubscribedChannel(Mockito.mock(Channel.class), Mockito.mock(Player.class));
   }
 
   @Test
@@ -130,7 +131,7 @@ class EventHandlerInterfacesTest {
   void testEventChannelCreated() {
     EventChannelCreated handler = channel -> {
     };
-    handler.onChannelCreated(Mockito.mock(com.tenio.core.entity.Channel.class));
+    handler.onChannelCreated(Mockito.mock(Channel.class));
   }
 
   @Test
@@ -154,7 +155,7 @@ class EventHandlerInterfacesTest {
   void testEventChannelWillBeRemoved() {
     EventChannelWillBeRemoved handler = channel -> {
     };
-    handler.onChannelWillBeRemoved(Mockito.mock(com.tenio.core.entity.Channel.class));
+    handler.onChannelWillBeRemoved(Mockito.mock(Channel.class));
   }
 
   @Test
@@ -225,15 +226,15 @@ class EventHandlerInterfacesTest {
   void testEventPlayerUnsubscribedChannel() {
     EventPlayerUnsubscribedChannel<Player> handler = (channel, player) -> {
     };
-    handler.onPlayerUnsubscribedChannel(Mockito.mock(com.tenio.core.entity.Channel.class), Mockito.mock(Player.class));
+    handler.onPlayerUnsubscribedChannel(Mockito.mock(Channel.class), Mockito.mock(Player.class));
   }
 
   @Test
-  @DisplayName("Test EventWebSocketConnectionRefused")
-  void testEventWebSocketConnectionRefused() {
-    EventWebSocketConnectionRefused handler = (channel, exception) -> {
+  @DisplayName("Test EventMessageConnectionRefused")
+  void testEventMessageConnectionRefused() {
+    EventMessageConnectionRefused handler = (channel, exception) -> {
     };
-    handler.onWebSocketConnectionRefused(Mockito.mock(Channel.class),
+    handler.onMessageConnectionRefused(Mockito.mock(ClientConnection.class),
         Mockito.mock(RefusedConnectionAddressException.class));
   }
 }

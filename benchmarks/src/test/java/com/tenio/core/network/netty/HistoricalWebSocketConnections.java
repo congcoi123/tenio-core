@@ -22,26 +22,29 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.handler.event;
+package com.tenio.core.network.netty;
 
-import com.tenio.core.configuration.define.ServerEvent;
-import com.tenio.core.exception.RefusedConnectionAddressException;
+import com.tenio.core.network.entity.connection.Connection;
 import io.netty.channel.Channel;
 
 /**
- * When a connection is refused to establish itself on the server.
+ * Test-only native lookup used by the retired WebSocket benchmark.
+ *
+ * @since 2.0.0
  */
-@FunctionalInterface
-public interface EventWebSocketConnectionRefused {
+public interface HistoricalWebSocketConnections {
 
-  /**
-   * When a connection is refused to establish itself on the server.
-   *
-   * @param channel   the {@link Channel} that is using to transfer data between client and server
-   * @param exception an {@link RefusedConnectionAddressException} occurred with detailed
-   *                  reasons
-   * @see ServerEvent#WEBSOCKET_CONNECTION_REFUSED
-   * @since 0.3.1
-   */
-  void onWebSocketConnectionRefused(Channel channel, RefusedConnectionAddressException exception);
+    /**
+     * Finds an existing physical connection using the old native channel key.
+     * @param channel observed native channel
+     * @return registered connection, or null
+     */
+    Connection getConnectionByWebSocket(Channel channel);
+
+    /**
+     * Admits the native channel through the historical fixture.
+     * @param channel observed native channel
+     * @return registered connection
+     */
+    Connection createWebSocketConnection(Channel channel);
 }

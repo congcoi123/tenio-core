@@ -54,7 +54,6 @@ import com.tenio.core.handler.event.EventSocketConnectionRefused;
 import com.tenio.core.handler.event.EventSwitchParticipantToSpectatorResult;
 import com.tenio.core.handler.event.EventSwitchSpectatorToParticipantResult;
 import com.tenio.core.handler.event.EventSystemMonitoring;
-import com.tenio.core.handler.event.EventWebSocketConnectionRefused;
 import com.tenio.core.handler.event.EventMessageConnectionRefused;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
 
@@ -70,13 +69,6 @@ public enum ServerEvent {
    * @since 0.3.1
    */
   SOCKET_CONNECTION_REFUSED,
-  /**
-   * When an incoming connection is refused to establish a session on the server.
-   *
-   * @see EventWebSocketConnectionRefused
-   * @since 0.3.1
-   */
-  WEBSOCKET_CONNECTION_REFUSED,
   /**
    * When a reliable message provider connection is refused before authentication.
    * @see EventMessageConnectionRefused

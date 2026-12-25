@@ -156,6 +156,13 @@ public final class PackagedStandaloneGate {
 
         Path runtimeJar = reactor.resolve("tenio-runtime/target/tenio-runtime-" + version + ".jar").toRealPath();
         try (var jar = new JarFile(runtimeJar.toFile())) {
+            if (jar.stream().anyMatch(entry -> (entry.getName().startsWith("com/tenio/core/network/netty/")
+                    || entry.getName().startsWith("com/tenio/core/handler/event/EventWebSocketConnectionRefused")
+                    || entry.getName().startsWith("com/tenio/core/transport/legacy/LegacyTransportAdapter")
+                    || entry.getName().startsWith("com/tenio/core/transport/legacy/ServiceLegacyTransportAdapter"))
+                    && entry.getName().endsWith(".class"))) {
+                throw new IllegalStateException("Retired message bridge still packaged");
+            }
             for (String engine : List.of("ZeroSocket", "ZeroSocketImpl",
                     "engine/ZeroAcceptor", "engine/ZeroReader", "engine/ZeroWriter", "engine/ZeroEngine",
                     "engine/acceptor/AcceptorHandler", "engine/implement/AbstractZeroEngine",

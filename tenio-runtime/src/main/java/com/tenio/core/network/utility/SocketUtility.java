@@ -24,7 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.network.utility;
 
-import io.netty.channel.Channel;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
@@ -129,17 +128,6 @@ public final class SocketUtility {
       if (datagramChannel.isOpen()) {
         datagramChannel.close();
       }
-    }
-  }
-
-  /**
-   * Closes a socket channel.
-   *
-   * @param channel the {@link Channel}
-   */
-  public static void closeSocket(Channel channel) {
-    if (channel != null) {
-      channel.close();
     }
   }
 

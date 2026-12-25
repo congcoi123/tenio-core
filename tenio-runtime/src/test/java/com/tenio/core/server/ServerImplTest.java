@@ -65,6 +65,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -342,6 +343,49 @@ class ServerImplTest {
         () -> server.start(bootstrapFor(configuration, Set.of()), null));
     verifyNoInteractions(network, processor);
     assertNull(server.getConfiguration());
+  }
+
+  /** Raw test listeners use the registered Message provider and original options. */
+  @Test
+  void rawMessageFixtureResolvesProviderAndOptions() {
+    var configuration = rawMessageFixtureConfiguration();
+    var plan = ServerImpl.configuredMessageSettings(configuration);
+    assertEquals("netty-websocket", plan.provider().id());
+    assertEquals("127.0.0.1", plan.config().bindAddress());
+    assertEquals(19005, plan.config().port());
+    assertEquals(Map.of("producer-workers", "2", "consumer-workers", "3",
+        "sender-buffer-size", "1024", "receiver-buffer-size", "2048", "ssl", "false"),
+        plan.config().options());
+  }
+
+  /** Invalid raw fixture options fail preflight instead of opening the old engine. */
+  @Test
+  void rawMessageFixtureRejectsInvalidProviderOptions() {
+    var configuration = rawMessageFixtureConfiguration();
+    when(configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_PRODUCER)).thenReturn(0);
+    assertThrows(IllegalArgumentException.class, () -> ServerImpl.configuredMessageSettings(configuration));
+  }
+
+  /** A colliding raw HTTP and Message port is rejected before listener startup. */
+  @Test
+  void rawMessageFixtureRejectsConflictingPort() {
+    var configuration = rawMessageFixtureConfiguration();
+    when(configuration.get(CoreConfigurationType.NETWORK_HTTP))
+        .thenReturn(new SocketConfiguration("http", TransportType.HTTP, 19005, 1));
+    assertThrows(IllegalArgumentException.class, () -> ServerImpl.configuredMessageSettings(configuration));
+  }
+
+  /** Creates a raw fixture configuration without allocating a network listener. */
+  private static Configuration rawMessageFixtureConfiguration() {
+    var configuration = mock(Configuration.class);
+    when(configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET))
+        .thenReturn(new SocketConfiguration("websocket", TransportType.WEB_SOCKET, 19005, 1));
+    when(configuration.getString(CoreConfigurationType.SERVER_ADDRESS)).thenReturn("127.0.0.1");
+    when(configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_PRODUCER)).thenReturn(2);
+    when(configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_CONSUMER)).thenReturn(3);
+    when(configuration.getInt(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_SENDER_BUFFER_SIZE)).thenReturn(1024);
+    when(configuration.getInt(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_RECEIVER_BUFFER_SIZE)).thenReturn(2048);
+    return configuration;
   }
 
   @Test

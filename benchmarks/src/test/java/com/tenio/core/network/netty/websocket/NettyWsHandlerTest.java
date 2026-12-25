@@ -48,11 +48,12 @@ import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.netty.HistoricalWebSocketConnections;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
+import com.tenio.core.transport.netty.NettyClientConnectionBridge;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelFuture;
 import io.netty.handler.codec.http.websocketx.BinaryWebSocketFrame;
@@ -72,14 +73,14 @@ class NettyWsHandlerTest {
 
   private NettyWsHandler handler;
   private EventManager eventManager;
-  private ConnectionManager sessionManager;
+  private HistoricalWebSocketConnections sessionManager;
   private BinaryPacketDecoder binaryPacketDecoder;
   private NetworkReaderStatistic networkReaderStatistic;
 
   @BeforeEach
   void setUp() {
     eventManager = mock(EventManager.class);
-    sessionManager = mock(ConnectionManager.class);
+    sessionManager = mock(HistoricalWebSocketConnections.class);
     binaryPacketDecoder = mock(BinaryPacketDecoder.class);
     networkReaderStatistic = mock(NetworkReaderStatistic.class);
     handler = NettyWsHandler.newInstance(
@@ -346,7 +347,7 @@ class NettyWsHandlerTest {
   }
 
   @Test
-  @DisplayName("channelRead with null session and refused connection emits WEBSOCKET_CONNECTION_REFUSED and closes channel")
+  @DisplayName("channelRead with null session and refused connection emits MESSAGE_CONNECTION_REFUSED and closes channel")
   void testChannelReadWithRefusedConnectionEmitsEventAndClosesChannel() throws Exception {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
@@ -366,7 +367,7 @@ class NettyWsHandlerTest {
     when(byteBuf.readableBytes()).thenReturn(3);
     when(byteBuf.readerIndex()).thenReturn(0);
     when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(null);
-    // After refused connection, code falls through and creates a session - return inactive session
+    // Refused admission must never create a connection.
     when(sessionManager.createWebSocketConnection(channel)).thenReturn(newSession);
     when(newSession.isActivated()).thenReturn(false);
     doThrow(new RefusedConnectionAddressException("refused", "127.0.0.1"))
@@ -374,7 +375,9 @@ class NettyWsHandlerTest {
 
     assertDoesNotThrow(() -> localHandler.channelRead(ctx, frame));
 
-    verify(eventManager).emit(eq(ServerEvent.WEBSOCKET_CONNECTION_REFUSED), eq(channel),
+    var provider = new NettyClientConnectionBridge().attach(channel);
+    verify(eventManager).emit(eq(ServerEvent.MESSAGE_CONNECTION_REFUSED),
+        eq(provider),
         any(RefusedConnectionAddressException.class));
     verify(channel).close();
     verify(sessionManager, never()).createWebSocketConnection(channel);

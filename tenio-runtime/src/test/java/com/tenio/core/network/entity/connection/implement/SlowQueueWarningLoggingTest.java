@@ -512,9 +512,9 @@ class SlowQueueWarningLoggingTest {
         when(session.isActivated()).thenReturn(true);
         var channel = mock(Channel.class);
         when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 1234));
-        ConnectionContext.require(session).configureWebSocketChannel(channel);
         var stats = mock(NetworkWriterStatistic.class);
         var webSocket = NettyWebSocketImpl.newInstance(mock(EventManager.class));
+        webSocket.setChannelLookup(ignored -> channel);
         webSocket.setNetworkWriterStatistic(stats);
         var packet = PacketImpl.newInstance();
         packet.setRecipients(List.of(session));

@@ -31,7 +31,7 @@ import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.netty.HistoricalWebSocketConnections;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import io.netty.buffer.ByteBuf;
@@ -76,7 +76,7 @@ import static org.mockito.Mockito.when;
  */
 class NettyWsProtocolTest {
 
-    private final ConnectionManager sessions = mock(ConnectionManager.class);
+    private final HistoricalWebSocketConnections sessions = mock(HistoricalWebSocketConnections.class);
     private final BinaryPacketDecoder decoder = mock(BinaryPacketDecoder.class);
 
     private NettyWsHandler handler() {

@@ -41,12 +41,12 @@ import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidationR
 import com.tenio.core.handler.event.EventConnectionEstablishedResult;
 import com.tenio.core.handler.event.EventConnectionWillBeClosed;
 import com.tenio.core.handler.event.EventSocketConnectionRefused;
-import com.tenio.core.handler.event.EventWebSocketConnectionRefused;
+import com.tenio.core.handler.event.EventMessageConnectionRefused;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import io.netty.channel.Channel;
+import com.tenio.core.transport.api.ClientConnection;
 import java.lang.reflect.Field;
 import java.nio.channels.SocketChannel;
 import org.junit.jupiter.api.DisplayName;
@@ -54,7 +54,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Exercises connection event handler behavior through {@code testInitialize}, {@code
- * testSocketConnectionRefusedEvent}, {@code testWebSocketConnectionRefusedEvent} and related scenarios.
+ * testSocketConnectionRefusedEvent}, {@code testMessageConnectionRefusedEvent} and related scenarios.
  */
 @DisplayName("Unit Test Cases For ConnectionEventHandler")
 class ConnectionEventHandlerTest {
@@ -84,20 +84,20 @@ class ConnectionEventHandlerTest {
   }
 
   @Test
-  @DisplayName("Test WEBSOCKET_CONNECTION_REFUSED event dispatches to listener")
-  void testWebSocketConnectionRefusedEvent() throws Exception {
+  @DisplayName("Test MESSAGE_CONNECTION_REFUSED event dispatches to listener")
+  void testMessageConnectionRefusedEvent() throws Exception {
     ConnectionEventHandler handler = new ConnectionEventHandler();
     EventManager em = EventManager.newInstance();
-    EventWebSocketConnectionRefused mockEvent = mock(EventWebSocketConnectionRefused.class);
-    Field field = ConnectionEventHandler.class.getDeclaredField("eventWebSocketConnectionRefused");
+    EventMessageConnectionRefused mockEvent = mock(EventMessageConnectionRefused.class);
+    Field field = ConnectionEventHandler.class.getDeclaredField("eventMessageConnectionRefused");
     field.setAccessible(true);
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    Channel channel = mock(Channel.class);
+    ClientConnection channel = mock(ClientConnection.class);
     RefusedConnectionAddressException ex = new RefusedConnectionAddressException("blocked", "127.0.0.1");
-    em.emit(ServerEvent.WEBSOCKET_CONNECTION_REFUSED, channel, ex);
-    verify(mockEvent).onWebSocketConnectionRefused(channel, ex);
+    em.emit(ServerEvent.MESSAGE_CONNECTION_REFUSED, channel, ex);
+    verify(mockEvent).onMessageConnectionRefused(channel, ex);
   }
 
   @SuppressWarnings("unchecked")

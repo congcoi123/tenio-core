@@ -50,7 +50,6 @@ import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.transport.staging.LocalStagingPilot;
@@ -99,7 +98,7 @@ class NettyWebSocketIntegrationTest {
         service.setServerAddress("127.0.0.1");
         service.setProducerWorkerSize(1);
         service.setConsumerWorkerSize(1);
-        service.setConnectionManager(mock(ConnectionManager.class));
+        service.setConnectionManager(mock(HistoricalWebSocketConnections.class));
         service.setPacketDecoder(mock(BinaryPacketDecoder.class));
         service.setConnectionFilter(mock(ConnectionFilter.class));
         service.setNetworkReaderStatistic(mock(NetworkReaderStatistic.class));
@@ -127,7 +126,7 @@ class NettyWebSocketIntegrationTest {
         System.setProperty("keystore.file.password", "changeit");
         var service = service(0);
         Connection session = mock(ConnectionContext.class);
-        var sessions = mock(ConnectionManager.class);
+        var sessions = mock(HistoricalWebSocketConnections.class);
         var decoder = mock(BinaryPacketDecoder.class);
         var message = mock(DataCollection.class);
         var delivered = new CompletableFuture<Void>();
@@ -250,7 +249,7 @@ class NettyWebSocketIntegrationTest {
     void legacyWebSocketCarriesMessagePackAcrossLocalTcpPilotStop() throws Exception {
         var service = service(0);
         Connection session = mock(ConnectionContext.class);
-        var sessions = mock(ConnectionManager.class);
+        var sessions = mock(HistoricalWebSocketConnections.class);
         var received = new LinkedBlockingQueue<DataCollection>();
         when(sessions.getConnectionByWebSocket(any())).thenReturn(session);
         when(session.isActivated()).thenReturn(true);

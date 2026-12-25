@@ -34,7 +34,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import io.netty.channel.Channel;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -49,7 +48,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Exercises socket utility behavior through {@code testCloseSocketChannelAndSelectionKey}, {@code
- * testCloseSocketChannelNulls}, {@code testCloseSocketNettyChannel} and related scenarios.
+ * testCloseSocketChannelNulls}, and related scenarios.
  */
 @DisplayName("Unit Test Cases For SocketUtility")
 class SocketUtilityTest {
@@ -75,21 +74,6 @@ class SocketUtilityTest {
     SocketUtility.closeServerSocket(serverSocketChannel, null);
     SocketChannel socketChannel = null;
     SocketUtility.closeSocket(socketChannel, null);
-  }
-
-  @Test
-  @DisplayName("Test closing netty channel")
-  void testCloseSocketNettyChannel() {
-    Channel channel = mock(Channel.class);
-    SocketUtility.closeSocket(channel);
-    verify(channel).close();
-  }
-
-  @Test
-  @DisplayName("Close a null netty channel should not do anything")
-  void testCloseSocketNettyChannelNull() {
-    // Should not throw
-    SocketUtility.closeSocket(null);
   }
 
   @Test

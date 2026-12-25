@@ -25,7 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network.netty.websocket;
 
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.netty.HistoricalWebSocketConnections;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.transport.netty.WebSocketSslContext;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -50,14 +50,14 @@ public final class NettyWsInitializer extends ChannelInitializer<SocketChannel> 
   private static final int HANDSHAKE_TIMEOUT_SECONDS = 10;
 
   private final EventManager eventManager;
-  private final ConnectionManager sessionManager;
+  private final HistoricalWebSocketConnections sessionManager;
   private final ConnectionFilter connectionFilter;
   private final BinaryPacketDecoder binaryPacketDecoder;
   private final NetworkReaderStatistic networkReaderStatistic;
   private final WebSocketSslContext sslContext;
   private final boolean usingSsl;
 
-  private NettyWsInitializer(EventManager eventManager, ConnectionManager sessionManager,
+  private NettyWsInitializer(EventManager eventManager, HistoricalWebSocketConnections sessionManager,
                              ConnectionFilter connectionFilter,
                              BinaryPacketDecoder binaryPacketDecoder,
                              NetworkReaderStatistic networkReaderStatistic,
@@ -75,7 +75,7 @@ public final class NettyWsInitializer extends ChannelInitializer<SocketChannel> 
    * Initialization.
    *
    * @param eventManager           the instance of {@link EventManager}
-   * @param sessionManager         the instance of {@link ConnectionManager}
+   * @param sessionManager         the instance of {@link HistoricalWebSocketConnections}
    * @param connectionFilter       the instance of {@link ConnectionFilter}
    * @param binaryPacketDecoder    the instance of {@link BinaryPacketDecoder}
    * @param networkReaderStatistic the instance of {@link NetworkReaderStatistic}
@@ -84,7 +84,7 @@ public final class NettyWsInitializer extends ChannelInitializer<SocketChannel> 
    * @return an instance
    */
   public static NettyWsInitializer newInstance(EventManager eventManager,
-                                               ConnectionManager sessionManager,
+                                               HistoricalWebSocketConnections sessionManager,
                                                ConnectionFilter connectionFilter,
                                                BinaryPacketDecoder binaryPacketDecoder,
                                                NetworkReaderStatistic networkReaderStatistic,

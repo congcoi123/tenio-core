@@ -92,6 +92,8 @@ import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.api.DatagramListenerProviders;
+import com.tenio.core.transport.api.MessageListenerProviders;
+import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.TransportServerConfig;
 import java.util.Map;
@@ -134,6 +136,7 @@ public final class ServerImpl extends SystemLogger implements Server {
     private SystemCommandManager systemCommandManager;
     private Configuration configuration;
     private ConfiguredStreamListener configuredPrimaryListener;
+    private ConfiguredMessageListener configuredMessageListener;
     private volatile boolean replacementTcpSelected;
     private AdminWindow adminWindow;
     private long startedTime;
@@ -263,6 +266,8 @@ public final class ServerImpl extends SystemLogger implements Server {
         if (!replacementTcpSelected && configuration.get(CoreConfigurationType.NETWORK_TCP) != null) {
             configuredPrimaryListener = configuredStreamSettings(configuration, transportSelection);
         }
+
+        configuredMessageListener = configuredMessageSettings(configuration);
 
         // Put the current configurations to the logger
         if (isInfoEnabled()) {
@@ -463,6 +468,46 @@ public final class ServerImpl extends SystemLogger implements Server {
                 raw.transportConfig(), raw.maxConnections());
     }
 
+    /**
+     * Resolves the selected Message provider before any network service is initialized.
+     * Raw fixture configuration is translated into the same validated plan; it never
+     * selects a second socket implementation.
+     *
+     * @param configuration prepared server configuration
+     * @return the configured Message listener, or null when disabled
+     */
+    static ConfiguredMessageListener configuredMessageSettings(Configuration configuration) {
+        if (configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan()) {
+            return core.configuredMessage().orElse(null);
+        }
+        var socket = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET);
+        if (socket == null) {
+            return null;
+        }
+        var stream = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_TCP);
+        var http = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_HTTP);
+        if (socket.port() == portOf(stream) || socket.port() == portOf(http)) {
+            throw new IllegalArgumentException("Message fixture requires a distinct fixed endpoint");
+        }
+        var provider = MessageListenerProviders.discover(configuration.getClass().getClassLoader())
+                .get("netty-websocket");
+        if (provider == null) {
+            throw new IllegalArgumentException("Default message provider not installed");
+        }
+        var options = Map.of(
+                "producer-workers", Integer.toString(
+                        configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_PRODUCER)),
+                "consumer-workers", Integer.toString(
+                        configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_CONSUMER)),
+                "sender-buffer-size", Integer.toString(
+                        configuration.getInt(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_SENDER_BUFFER_SIZE)),
+                "receiver-buffer-size", Integer.toString(
+                        configuration.getInt(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_RECEIVER_BUFFER_SIZE)),
+                "ssl", Boolean.toString(configuration.getBoolean(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_USING_SSL)));
+        return new ConfiguredMessageListener(provider, new TransportServerConfig(
+                configuration.getString(CoreConfigurationType.SERVER_ADDRESS), socket.port(), options));
+    }
+
     private static int portOf(SocketConfiguration socket) {
         return socket == null ? 0 : socket.port();
     }
@@ -615,12 +660,10 @@ public final class ServerImpl extends SystemLogger implements Server {
         if (configuration instanceof CoreConfiguration core && core.configuredDatagram().isPresent()) {
             network.configureDatagramListener(core.configuredDatagram().orElseThrow());
         }
-        if (configuration instanceof CoreConfiguration core && core.configuredMessage().isPresent()) {
-            network.configureMessageListener(core.configuredMessage().orElseThrow());
-            network.setSocketConfigurations(null, udpChannelConfiguration, null);
-        } else {
-            network.setSocketConfigurations(null, udpChannelConfiguration, webSocketConfiguration);
+        if (configuredMessageListener != null) {
+            network.configureMessageListener(configuredMessageListener);
         }
+        network.setSocketConfigurations(null, udpChannelConfiguration, null);
 
         if (udpChannelConfiguration != null) {
             datagramChannelManager.configureUdpPort(udpChannelConfiguration.port());
@@ -628,13 +671,6 @@ public final class ServerImpl extends SystemLogger implements Server {
 
         network.setSocketReaderBufferSize(socketReaderBufferSize);
         network.setSocketReaderWorkers(socketReaderWorkers);
-
-        network.setWebSocketConsumerWorkers(configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_CONSUMER));
-        network.setWebSocketProducerWorkers(configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_PRODUCER));
-
-        network.setWebSocketReceiverBufferSize(configuration.getInt(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_RECEIVER_BUFFER_SIZE));
-        network.setWebSocketSenderBufferSize(configuration.getInt(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_SENDER_BUFFER_SIZE));
-        network.setWebSocketUsingSsl(configuration.getBoolean(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_USING_SSL));
 
         OutboundQueuePolicy outboundQueuePolicy = bootstrapHandler.getBeanByClazz(OutboundQueuePolicy.class);
         if (outboundQueuePolicy == null) {

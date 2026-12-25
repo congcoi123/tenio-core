@@ -45,7 +45,6 @@ import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
-import io.netty.bootstrap.Bootstrap;
 
 /**
  * This class manages the workflow of the current server. The instruction's orders are important,
@@ -60,7 +59,6 @@ public interface Server {
      *                         mechanism
      * @param params           a list of {@link String} arguments used by the boostrap
      * @throws Exception whenever any issue emerged
-     * @see Bootstrap
      * @see Bootstrapper
      */
     void start(BootstrapHandler bootstrapHandler, String[] params) throws Exception;

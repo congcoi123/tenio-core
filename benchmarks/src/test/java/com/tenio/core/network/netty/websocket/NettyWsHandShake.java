@@ -26,7 +26,7 @@ package com.tenio.core.network.netty.websocket;
 
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.netty.HistoricalWebSocketConnections;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import io.netty.channel.ChannelFutureListener;
@@ -58,12 +58,12 @@ import java.util.Base64;
 public final class NettyWsHandShake extends ChannelInboundHandlerAdapter {
 
     private final EventManager eventManager;
-    private final ConnectionManager sessionManager;
+    private final HistoricalWebSocketConnections sessionManager;
     private final ConnectionFilter connectionFilter;
     private final BinaryPacketDecoder binaryPacketDecoder;
     private final NetworkReaderStatistic networkReaderStatistic;
 
-    private NettyWsHandShake(EventManager eventManager, ConnectionManager sessionManager,
+    private NettyWsHandShake(EventManager eventManager, HistoricalWebSocketConnections sessionManager,
                              ConnectionFilter connectionFilter,
                              BinaryPacketDecoder binaryPacketDecoder,
                              NetworkReaderStatistic networkReaderStatistic) {
@@ -78,14 +78,14 @@ public final class NettyWsHandShake extends ChannelInboundHandlerAdapter {
      * Creates a new instance of the websocket handshaker.
      *
      * @param eventManager           the instance of {@link EventManager}
-     * @param sessionManager         the instance of {@link ConnectionManager}
+     * @param sessionManager         the instance of {@link HistoricalWebSocketConnections}
      * @param connectionFilter       the instance of {@link ConnectionFilter}
      * @param binaryPacketDecoder    the instance of {@link BinaryPacketDecoder}
      * @param networkReaderStatistic the instance of {@link NetworkReaderStatistic}
      * @return a new instance of {@link NettyWsHandShake}
      */
     public static NettyWsHandShake newInstance(EventManager eventManager,
-                                               ConnectionManager sessionManager,
+                                               HistoricalWebSocketConnections sessionManager,
                                                ConnectionFilter connectionFilter,
                                                BinaryPacketDecoder binaryPacketDecoder,
                                                NetworkReaderStatistic networkReaderStatistic) {

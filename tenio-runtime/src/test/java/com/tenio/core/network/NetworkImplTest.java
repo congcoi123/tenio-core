@@ -50,16 +50,19 @@ import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.jetty.JettyHttp;
-import com.tenio.core.network.netty.NettyWebSocket;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
-import com.tenio.core.transport.legacy.ServiceLegacyTransportAdapter;
+import com.tenio.core.transport.api.BoundMessageListener;
+import com.tenio.core.transport.api.MessageListenerProvider;
+import com.tenio.core.transport.configuration.ConfiguredMessageListener;
+import com.tenio.core.transport.configuration.TransportServerConfig;
 import com.tenio.core.transport.nio.LocalDatagramDelivery;
 import jakarta.servlet.http.HttpServlet;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -84,25 +87,21 @@ class NetworkImplTest {
   private NetworkImpl service;
   private EventManager eventManager;
   private JettyHttp jettyService;
-  private NettyWebSocket nettyService;
+  private MessageEndpoint messageEndpoint;
 
   @BeforeEach
   void setUp() throws Exception {
     eventManager = EventManager.newInstance();
     service = (NetworkImpl) NetworkImpl.newInstance(eventManager);
     jettyService = mock(JettyHttp.class);
-    nettyService = mock(NettyWebSocket.class);
+    messageEndpoint = mock(MessageEndpoint.class);
     // Inject mocks into private final fields
     Field f1 = NetworkImpl.class.getDeclaredField("httpService");
     f1.setAccessible(true);
     f1.set(service, jettyService);
-    Field f2 = NetworkImpl.class.getDeclaredField("webSocketService");
-    f2.setAccessible(true);
-    f2.set(service, nettyService);
-    // Inject the WebSocket lifecycle adapter.
-    Field wsTransport = NetworkImpl.class.getDeclaredField("webSocketTransport");
-    wsTransport.setAccessible(true);
-    wsTransport.set(service, new ServiceLegacyTransportAdapter("legacy-websocket", nettyService));
+    Field endpoint = NetworkImpl.class.getDeclaredField("messageEndpoint");
+    endpoint.setAccessible(true);
+    endpoint.set(service, messageEndpoint);
   }
 
   @Test
@@ -116,7 +115,7 @@ class NetworkImplTest {
   @DisplayName("Test initialize() calls services")
   void testInitialize() {
     assertDoesNotThrow(() -> service.initialize());
-    verify(nettyService).setConnectionManager(service.getConnectionManager());
+    assertNotNull(service.getConnectionManager());
   }
 
   @Test
@@ -132,7 +131,7 @@ class NetworkImplTest {
   void testActivate() {
     assertDoesNotThrow(() -> service.activate());
     verify(jettyService).activate();
-    verify(nettyService).activate();
+    Mockito.verifyNoInteractions(messageEndpoint);
   }
 
   @Test
@@ -213,53 +212,97 @@ class NetworkImplTest {
 
   @Test
   @DisplayName("Test setConnectionFilterClass() configures and distributes filter")
-  void testSetConnectionFilterClass() {
+  void testSetConnectionFilterClass() throws Exception {
     ConnectionFilter filter = mock(ConnectionFilter.class);
     assertDoesNotThrow(() -> service.setConnectionFilterClass(filter, 10));
     verify(filter).configureMaxConnectionsPerIp(10);
-    verify(nettyService).setConnectionFilter(filter);
+    var manager = service.getConnectionManager();
+    var field = manager.getClass().getDeclaredField("connectionFilter");
+    field.setAccessible(true);
+    assertEquals(filter, field.get(manager));
   }
 
+  /** A configured provider binds inactive and only activates after bootstrap. */
   @Test
-  @DisplayName("Test setWebSocketConsumerWorkers() delegates to webSocketService")
-  void testSetWebSocketConsumerWorkers() {
-    assertDoesNotThrow(() -> service.setWebSocketConsumerWorkers(4));
-    verify(nettyService).setConsumerWorkerSize(4);
+  void messageProviderBindsActivatesAndCloses() throws Exception {
+    var provider = mock(MessageListenerProvider.class);
+    when(provider.id()).thenReturn("test-message-provider");
+    var listener = mock(BoundMessageListener.class);
+    var config = messageConfig();
+    when(provider.bind(Mockito.eq(config), Mockito.any())).thenReturn(listener);
+    when(listener.localAddress()).thenReturn(new InetSocketAddress(config.bindAddress(), config.port()));
+    service.setPacketEncoder(mock(BinaryPacketEncoder.class));
+    service.setPacketDecoder(mock(BinaryPacketDecoder.class));
+    service.configureMessageListener(new ConfiguredMessageListener(provider, config));
+    service.initialize();
+    service.start();
+    verify(provider).bind(Mockito.eq(config), Mockito.any());
+    verify(listener, Mockito.never()).activate();
+    service.activate();
+    verify(listener).activate();
+    service.shutdown();
+    verify(listener).close();
   }
 
+  /** A provider cannot be replaced after network initialization. */
   @Test
-  @DisplayName("Test setWebSocketProducerWorkers() delegates to webSocketService")
-  void testSetWebSocketProducerWorkers() {
-    assertDoesNotThrow(() -> service.setWebSocketProducerWorkers(4));
-    verify(nettyService).setProducerWorkerSize(4);
+  void messageProviderMustBeConfiguredBeforeInitialization() {
+    var plan = new ConfiguredMessageListener(mock(MessageListenerProvider.class), messageConfig());
+    service.initialize();
+    assertThrows(IllegalStateException.class, () -> service.configureMessageListener(plan));
   }
 
+  /** A mismatched provider endpoint is retired before startup can continue. */
   @Test
-  @DisplayName("Test setWebSocketSenderBufferSize() delegates to webSocketService")
-  void testSetWebSocketSenderBufferSize() {
-    assertDoesNotThrow(() -> service.setWebSocketSenderBufferSize(1024));
-    verify(nettyService).setSenderBufferSize(1024);
+  void messageProviderCannotBindUnexpectedPort() throws Exception {
+    var provider = mock(MessageListenerProvider.class);
+    var listener = mock(BoundMessageListener.class);
+    var config = messageConfig();
+    when(provider.bind(Mockito.eq(config), Mockito.any())).thenReturn(listener);
+    when(listener.localAddress()).thenReturn(new InetSocketAddress(config.bindAddress(), 19006));
+    service.setPacketEncoder(mock(BinaryPacketEncoder.class));
+    service.setPacketDecoder(mock(BinaryPacketDecoder.class));
+    service.configureMessageListener(new ConfiguredMessageListener(provider, config));
+    service.initialize();
+    assertThrows(IllegalStateException.class, service::start);
+    verify(listener).close();
+    verify(listener, Mockito.never()).activate();
+    verify(jettyService, Mockito.never()).start();
   }
 
+  /** A failed bind does not trigger a fallback listener. */
   @Test
-  @DisplayName("Test setWebSocketReceiverBufferSize() delegates to webSocketService")
-  void testSetWebSocketReceiverBufferSize() {
-    assertDoesNotThrow(() -> service.setWebSocketReceiverBufferSize(2048));
-    verify(nettyService).setReceiverBufferSize(2048);
+  void messageProviderBindFailureStopsStartup() throws Exception {
+    var provider = mock(MessageListenerProvider.class);
+    var config = messageConfig();
+    when(provider.bind(Mockito.eq(config), Mockito.any())).thenThrow(new IOException("occupied"));
+    service.setPacketEncoder(mock(BinaryPacketEncoder.class));
+    service.setPacketDecoder(mock(BinaryPacketDecoder.class));
+    service.configureMessageListener(new ConfiguredMessageListener(provider, config));
+    service.initialize();
+    assertThrows(IllegalStateException.class, service::start);
+    verify(jettyService, Mockito.never()).start();
   }
 
+  /** The retired transport is not constructed by any network instance. */
   @Test
-  @DisplayName("Test setWebSocketUsingSsl() delegates to webSocketService")
-  void testSetWebSocketUsingSsl() {
-    assertDoesNotThrow(() -> service.setWebSocketUsingSsl(true));
-    verify(nettyService).setUsingSsl(true);
+  void messageProviderHasNoLegacyService() {
+    assertThrows(NoSuchFieldException.class, () -> NetworkImpl.class.getDeclaredField("webSocketService"));
+    assertThrows(NoSuchFieldException.class, () -> NetworkImpl.class.getDeclaredField("webSocketTransport"));
+  }
+
+  /** A fixed endpoint used by mock provider lifecycle tests, without a real bind. */
+  private static TransportServerConfig messageConfig() {
+    return new TransportServerConfig("127.0.0.1", 19005, Map.of());
   }
 
   @Test
   @DisplayName("Test setSocketAcceptorServerAddress() configures the active provider")
-  void testSetSocketAcceptorServerAddress() {
+  void testSetSocketAcceptorServerAddress() throws Exception {
     assertDoesNotThrow(() -> service.setSocketAcceptorServerAddress("127.0.0.1"));
-    verify(nettyService).setServerAddress("127.0.0.1");
+    var field = NetworkImpl.class.getDeclaredField("datagramAddress");
+    field.setAccessible(true);
+    assertEquals("127.0.0.1", field.get(service));
   }
 
   @Test
@@ -322,11 +365,10 @@ class NetworkImplTest {
   }
 
   @Test
-  @DisplayName("Test setSocketConfigurations() with WebSocket config marks ws service initialized")
+  @DisplayName("Old socket configuration entry cannot open a Message listener")
   void testSetSocketConfigurationsWithWebSocket() {
     SocketConfiguration wsConfig = mock(SocketConfiguration.class);
-    assertDoesNotThrow(() -> service.setSocketConfigurations(null, null, wsConfig));
-    verify(nettyService).setWebSocketConfiguration(wsConfig);
+    assertThrows(IllegalArgumentException.class, () -> service.setSocketConfigurations(null, null, wsConfig));
   }
 
   @Test
@@ -373,21 +415,25 @@ class NetworkImplTest {
   }
 
   @Test
-  @DisplayName("Test setPacketEncoder() delegates to socket and websocket services")
-  void testSetPacketEncoder() {
+  @DisplayName("Test setPacketEncoder() retains the shared codec")
+  void testSetPacketEncoder() throws Exception {
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
     assertDoesNotThrow(() -> service.setPacketEncoder(encoder));
 
-    verify(nettyService).setPacketEncoder(encoder);
+    var field = NetworkImpl.class.getDeclaredField("stagedEncoder");
+    field.setAccessible(true);
+    assertEquals(encoder, field.get(service));
   }
 
   @Test
-  @DisplayName("Test setPacketDecoder() delegates to socket and websocket services")
-  void testSetPacketDecoder() {
+  @DisplayName("Test setPacketDecoder() retains the shared codec")
+  void testSetPacketDecoder() throws Exception {
     BinaryPacketDecoder decoder = mock(BinaryPacketDecoder.class);
     assertDoesNotThrow(() -> service.setPacketDecoder(decoder));
 
-    verify(nettyService).setPacketDecoder(decoder);
+    var field = NetworkImpl.class.getDeclaredField("stagedDecoder");
+    field.setAccessible(true);
+    assertEquals(decoder, field.get(service));
   }
 
   @Test
@@ -416,7 +462,7 @@ class NetworkImplTest {
     response.setRecipientConnection(session);
 
     assertDoesNotThrow(() -> service.write(response, false));
-    verify(nettyService, Mockito.never()).write(Mockito.any());
+    verify(messageEndpoint, Mockito.never()).write(Mockito.any());
   }
 
   @Test
@@ -435,7 +481,7 @@ class NetworkImplTest {
     response.setRecipientConnection(session);
 
     assertDoesNotThrow(() -> service.write(response, false));
-    verify(nettyService).write(Mockito.any());
+    verify(messageEndpoint).write(Mockito.any());
   }
 
   @Test
@@ -480,7 +526,7 @@ class NetworkImplTest {
     response.setRecipientConnection(session);
 
     assertDoesNotThrow(() -> service.write(response, false));
-    verify(nettyService, Mockito.never()).write(Mockito.any());
+    verify(messageEndpoint, Mockito.never()).write(Mockito.any());
   }
 
   @Test
@@ -516,7 +562,7 @@ class NetworkImplTest {
     when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
     service.write(ResponseImpl.newInstance().setContent(content).prioritizedUdp()
         .setRecipientConnections(List.of(tcp, udp)), false);
-    verify(nettyService, Mockito.never()).write(Mockito.any());
+    verify(messageEndpoint, Mockito.never()).write(Mockito.any());
 
   }
 
@@ -570,11 +616,11 @@ class NetworkImplTest {
 
   private void verifyWebSocketOnly(DataCollection content, byte[] bytes, Connection web,
                                    List<Connection> recipients) {
-    Mockito.clearInvocations(nettyService);
+    Mockito.clearInvocations(messageEndpoint);
     service.write(ResponseImpl.newInstance().setContent(content).prioritizedUdp()
         .setRecipientConnections(recipients), false);
     var websocket = ArgumentCaptor.forClass(Packet.class);
-    verify(nettyService).write(websocket.capture());
+    verify(messageEndpoint).write(websocket.capture());
     var packet = websocket.getValue();
     assertEquals(TransportType.WEB_SOCKET, packet.getTransportType());
     assertEquals(List.of(web), packet.getRecipients());
@@ -597,18 +643,18 @@ class NetworkImplTest {
     response.setRecipientConnection(session);
 
     assertDoesNotThrow(() -> service.write(response, true));
-    verify(nettyService).write(Mockito.any());
+    var packet = ArgumentCaptor.forClass(Packet.class);
+    verify(messageEndpoint).write(packet.capture());
+    assertTrue(packet.getValue().isMarkedAsLast());
   }
 
   @Test
   @DisplayName("initialize() calls httpService.initialize() when httpServiceInitialized=true")
   void testInitializeCallsServicesWhenInitialized() {
-    SocketConfiguration wsConfig = mock(SocketConfiguration.class);
     service.setHttpConfiguration(1, 8080, Map.of("ping", mock(HttpServlet.class)));
-    service.setSocketConfigurations(null, null, wsConfig);
     assertDoesNotThrow(() -> service.initialize());
     verify(jettyService).initialize();
-    verify(nettyService).initialize();
+    Mockito.verifyNoInteractions(messageEndpoint);
   }
 
   @Test

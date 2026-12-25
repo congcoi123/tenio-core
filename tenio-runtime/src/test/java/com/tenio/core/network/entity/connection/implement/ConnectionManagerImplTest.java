@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import static com.tenio.core.network.fixture.NettyChannelFixture.newChannel;
+import static com.tenio.core.network.fixture.MessageConnectionFixture.newMessageConnection;
 
 import com.tenio.core.api.session.Session;
 import com.tenio.core.configuration.define.ServerEvent;
@@ -48,7 +48,7 @@ import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.session.internal.SessionRegistry;
 import com.tenio.core.transport.channel.DatagramSender;
 import com.tenio.core.transport.session.ConnectionBinding;
-import io.netty.channel.Channel;
+import com.tenio.core.transport.api.ClientConnection;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.channels.SelectionKey;
@@ -72,6 +72,7 @@ class ConnectionManagerImplTest {
   void setUp() {
     sessionManager = ConnectionManagerImpl.newInstance(EventManager.newInstance());
     sessionRegistry = new SessionRegistry();
+    sessionManager.configureConnectionFilter(mock(ConnectionFilter.class));
   }
 
   @Test
@@ -113,9 +114,9 @@ class ConnectionManagerImplTest {
   }
 
   @Test
-  @DisplayName("Test getSessionByWebSocket returns null for unknown channel")
-  void testGetSessionByWebSocketReturnsNullForUnknown() {
-    assertNull(sessionManager.getConnectionByWebSocket(null));
+  @DisplayName("Test getMessageConnectionById returns null for unknown connection ID")
+  void testGetMessageConnectionByIdReturnsNullForUnknown() {
+    assertNull(sessionManager.getConnectionById(-1L));
   }
 
   @Test
@@ -220,11 +221,10 @@ class ConnectionManagerImplTest {
   }
 
   @Test
-  @DisplayName("Test removeSession with WEB_SOCKET transport removes from websocket map")
+  @DisplayName("Test removeSession with WEB_SOCKET transport removes from connection index")
   void testRemoveSessionWithWebSocketTransport() {
     Connection session = mock(ConnectionContext.class);
     when(session.getTransportType()).thenReturn(TransportType.WEB_SOCKET);
-    when(ConnectionContext.require(session).fetchWebSocketChannel()).thenReturn(null);
     when(session.getId()).thenReturn(3L);
     sessionManager.removeConnection(session);
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
@@ -240,32 +240,30 @@ class ConnectionManagerImplTest {
   }
 
   @Test
-  @DisplayName("createWebSocketSession creates an activated WEB_SOCKET session")
-  void testCreateWebSocketSession() {
-    Channel channel = newChannel();
-    when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 8080));
+  @DisplayName("createMessageConnection creates an activated WEB_SOCKET session")
+  void testCreateMessageConnection() {
+    ClientConnection channel = newMessageConnection(8080);
 
-    Connection session = sessionManager.createWebSocketConnection(channel);
+    Connection session = sessionManager.createMessageConnection(channel);
 
     assertNotNull(session);
     assertTrue(session.isActivated());
     assertEquals(TransportType.WEB_SOCKET, session.getTransportType());
     assertEquals(1, sessionManager.getSnapshotConnectionCount());
-    assertEquals(session, sessionManager.getConnectionByWebSocket(channel));
+    assertEquals(session, sessionManager.getConnectionById(session.getId()));
   }
 
   @Test
-  @DisplayName("removeSessionByWebSocket removes the session and decrements count")
-  void testRemoveSessionByWebSocket() {
-    Channel channel = newChannel();
-    when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 8080));
+  @DisplayName("removeMessageConnectionById removes the session and decrements count")
+  void testRemoveMessageConnectionById() {
+    ClientConnection channel = newMessageConnection(8080);
 
-    sessionManager.createWebSocketConnection(channel);
+    Connection session = sessionManager.createMessageConnection(channel);
     assertEquals(1, sessionManager.getSnapshotConnectionCount());
 
-    sessionManager.removeConnectionByWebSocket(channel);
+    sessionManager.removeConnection(session);
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
-    assertNull(sessionManager.getConnectionByWebSocket(channel));
+    assertNull(sessionManager.getConnectionById(session.getId()));
   }
 
   private SocketChannel mockSocketChannel() {
@@ -372,15 +370,14 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("WebSocket removal closes only its physical placeholder, not the player session")
   void testWebSocketRemovalDoesNotClosePlayerSession() {
-    Channel channel = newChannel();
-    when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 8081));
-    Connection physical = sessionManager.createWebSocketConnection(channel);
+    ClientConnection channel = newMessageConnection(8081);
+    Connection physical = sessionManager.createMessageConnection(channel);
     ConnectionBinding binding = sessionManager.getConnectionBinding(physical.getId()).orElseThrow();
     SessionRegistry.Binding owner =
         sessionRegistry.bind("websocket-player", physical.getId());
     assertTrue(binding.associate(owner));
 
-    sessionManager.removeConnectionByWebSocket(channel);
+    sessionManager.removeConnection(physical);
 
     assertEquals(Session.State.ACTIVE, owner.session().state());
     assertSame(owner.session(), sessionRegistry.find("websocket-player").orElseThrow());

@@ -401,7 +401,7 @@ class ModuleBoundaryTest {
      */
     @Test
     void publicEntitiesAndConnectionOwnStableContracts() throws Exception {
-        for (String method : List.of("fetchSocketChannel", "fetchWebSocketChannel", "fetchDatagramChannel",
+        for (String method : List.of("fetchSocketChannel", "fetchWebSocketChannel", "fetchMessageConnection", "fetchDatagramChannel",
                 "fetchOutboundQueue", "configureConnectionManager", "enqueueInbound",
                 "getPacketReadState", "attachReliableStreamRegistration",
                 "setName", "setAssociatedToPlayer", "transitionAssociatedState",

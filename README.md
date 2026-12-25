@@ -62,7 +62,8 @@ Java package names stay under `com.tenio.core`.
 
 Supported transports are TCP, UDP, WebSocket and HTTP. Named XML uses `nio-tcp`,
 `nio-udp` and `netty-websocket`; HTTP is a separate service. NIO is the built-in TCP/UDP engine. Transport modules register their own configuration schemas; a compatible
-single-stream, reliable Message, or compatible Datagram provider can be installed as a separate SPI JAR. Optional server-to-server
+single-stream, reliable Message, or compatible Datagram provider can be installed as a separate SPI JAR. All Message listeners use the same provider
+lifecycle and response route; WebSocket negotiation and framing stay in its module. Optional server-to-server
 TenIO Cluster is planned for 2.0.0, with explicit configuration and event-handler
 registration; it is not implemented in the current reactor. QUIC, WebTransport
 and KCP are planned for 2.1.0.
@@ -122,6 +123,7 @@ EventConnectionWillBeClosed
 EventDisconnectPlayer
 EventFetchedBandwidthInfo
 EventFetchedCcuInfo
+EventMessageConnectionRefused
 EventPlayerAfterLeftRoom
 EventPlayerBeforeLeaveRoom
 EventPlayerConnectionReplacing
@@ -141,7 +143,6 @@ EventSocketConnectionRefused
 EventSwitchParticipantToSpectatorResult
 EventSwitchSpectatorToParticipantResult
 EventSystemMonitoring
-EventWebSocketConnectionRefused
 EventWriteMessageToConnection
 ```
 
@@ -154,7 +155,7 @@ selected explicitly on `InitialRoomSetting.Builder` and are created per room ins
 | Interface | Built-in behavior when no override is supplied | How to change it |
 | --- | --- | --- |
 | `ConnectionFilter` | `DefaultConnectionFilter` rejects banned IPs and connections above `max-connections-per-ip`. The configured limit is applied at startup. | Register a filter bean implementing the complete admission/counting/ban contract. |
-| `OutboundQueuePolicy` | `DefaultOutboundQueuePolicy` silently rejects UDP at 90% packet occupancy or a hard capacity bound. TCP remains eligible until full, with visible capacity rejections. Delivery modes do not override admission, reorder queued packets or promise delivery. Current direct Netty WebSocket writes bypass the shared queue. | Register a policy bean to change admission rules; hard packet/byte bounds still apply. |
+| `OutboundQueuePolicy` | `DefaultOutboundQueuePolicy` silently rejects UDP at 90% packet occupancy or a hard capacity bound. TCP remains eligible until full, with visible capacity rejections. Delivery modes do not override admission, reorder queued packets or promise delivery. Current direct reliable Message-channel writes bypass the shared queue. | Register a policy bean to change admission rules; hard packet/byte bounds still apply. |
 | `DatagramPacketPolicy` | `DefaultDatagramPacketPolicy`: `ZeroMap`/`MsgPackMap` use integer `u` (convey ID) and nested `d` (payload). `ZeroArray` takes its last integer as convey ID and removes that element from the payload. Missing/unsupported content is not routed as a player command. | Register a policy bean matching your client's UDP envelope. It does not extract application command codes. |
 | `RequestPolicy` | No extra preprocessing of queued connection/UDP-access requests. This is not the gameplay command router. | Register a policy bean to preprocess those requests. |
 | `BinaryPacketCompressor` | No application compressor is installed. | Register a compressor bean and implement the matching client codec. |
@@ -434,7 +435,7 @@ Existing factory calls remain valid. Direct construction now uses
 an `OutboundQueuePolicy` implementation.
 
 These modes govern queued-message behavior, not end-to-end acknowledgement or durable storage. Writer-claimed
-packets cannot be replaced. The current direct Netty WebSocket output bypasses these queue semantics.
+packets cannot be replaced. The current direct reliable Message-channel output bypasses these queue semantics.
 See **Queued delivery** in the [framework services guide](./docs/framework-services.md) for limits and transport support.
 
 ## Configuration overrides

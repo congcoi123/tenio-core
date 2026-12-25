@@ -35,7 +35,7 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.netty.HistoricalWebSocketConnections;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.transport.netty.WebSocketSslContext;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -60,7 +60,7 @@ class NettyWsInitializerTest {
     NettyWsInitializer initializer = assertDoesNotThrow(() ->
         NettyWsInitializer.newInstance(
             mock(EventManager.class),
-            mock(ConnectionManager.class),
+            mock(HistoricalWebSocketConnections.class),
             mock(ConnectionFilter.class),
             mock(BinaryPacketDecoder.class),
             mock(NetworkReaderStatistic.class),
@@ -76,7 +76,7 @@ class NettyWsInitializerTest {
     NettyWsInitializer initializer = assertDoesNotThrow(() ->
         NettyWsInitializer.newInstance(
             mock(EventManager.class),
-            mock(ConnectionManager.class),
+            mock(HistoricalWebSocketConnections.class),
             mock(ConnectionFilter.class),
             mock(BinaryPacketDecoder.class),
             mock(NetworkReaderStatistic.class),
@@ -91,7 +91,7 @@ class NettyWsInitializerTest {
   void testInitChannelWithoutSslAddsPipelineHandlers() {
     NettyWsInitializer initializer = NettyWsInitializer.newInstance(
         mock(EventManager.class),
-        mock(ConnectionManager.class),
+        mock(HistoricalWebSocketConnections.class),
         mock(ConnectionFilter.class),
         mock(BinaryPacketDecoder.class),
         mock(NetworkReaderStatistic.class),
@@ -120,7 +120,7 @@ class NettyWsInitializerTest {
 
     NettyWsInitializer initializer = NettyWsInitializer.newInstance(
         mock(EventManager.class),
-        mock(ConnectionManager.class),
+        mock(HistoricalWebSocketConnections.class),
         mock(ConnectionFilter.class),
         mock(BinaryPacketDecoder.class),
         mock(NetworkReaderStatistic.class),

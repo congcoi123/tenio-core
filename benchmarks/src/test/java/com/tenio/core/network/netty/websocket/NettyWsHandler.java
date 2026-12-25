@@ -30,10 +30,10 @@ import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.RefusedConnectionAddressException;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.netty.HistoricalWebSocketConnections;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
-import com.tenio.core.network.utility.SocketUtility;
+import com.tenio.core.transport.netty.NettyClientConnectionBridge;
 import com.tenio.core.transport.netty.NettyClientConnectionBridge;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import io.netty.channel.ChannelFutureListener;
@@ -56,13 +56,13 @@ import java.net.InetSocketAddress;
 public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
 
   private final EventManager eventManager;
-  private final ConnectionManager sessionManager;
+  private final HistoricalWebSocketConnections sessionManager;
   private final ConnectionFilter connectionFilter;
   private final MessageIngress messageIngress;
   private final NettyWsHandlerPrivateLogger logger;
   private final NettyClientConnectionBridge connectionBridge = new NettyClientConnectionBridge();
 
-  private NettyWsHandler(EventManager eventManager, ConnectionManager sessionManager,
+  private NettyWsHandler(EventManager eventManager, HistoricalWebSocketConnections sessionManager,
                          ConnectionFilter connectionFilter, BinaryPacketDecoder binaryPacketDecoder,
                          NetworkReaderStatistic networkReaderStatistic) {
     this.eventManager = eventManager;
@@ -76,13 +76,13 @@ public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
    * Creates a new instance of the websocket handler.
    *
    * @param eventManager           the instance of {@link EventManager}
-   * @param sessionManager         the instance of {@link ConnectionManager}
+   * @param sessionManager         the instance of {@link HistoricalWebSocketConnections}
    * @param connectionFilter       the instance of {@link ConnectionFilter}
    * @param binaryPacketDecoder    the instance of {@link BinaryPacketDecoder}
    * @param networkReaderStatistic the instance of {@link NetworkReaderStatistic}
    * @return a new instance of {@link NettyWsHandler}
    */
-  public static NettyWsHandler newInstance(EventManager eventManager, ConnectionManager sessionManager,
+  public static NettyWsHandler newInstance(EventManager eventManager, HistoricalWebSocketConnections sessionManager,
                                            ConnectionFilter connectionFilter,
                                            BinaryPacketDecoder binaryPacketDecoder,
                                            NetworkReaderStatistic networkReaderStatistic) {
@@ -105,7 +105,7 @@ public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
       }
     } else {
       // let the socket be closed
-      SocketUtility.closeSocket(ctx.channel());
+      ctx.channel().close();
     }
   }
 
@@ -166,7 +166,8 @@ public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
             logger.error(exception, "Refused connection with address: ", exception.getMessage());
           }
           // handle refused connection, it should send to the client the reason before closing connection
-          eventManager.emit(ServerEvent.WEBSOCKET_CONNECTION_REFUSED, ctx.channel(), exception);
+          eventManager.emit(ServerEvent.MESSAGE_CONNECTION_REFUSED,
+              new NettyClientConnectionBridge().attach(ctx.channel()), exception);
           ctx.channel().close();
           return;
         }

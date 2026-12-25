@@ -122,7 +122,7 @@ Congestion admission is a separate `OutboundQueuePolicy` responsibility. The def
 silently rejects incoming UDP at 90% or greater packet occupancy or a hard capacity bound. TCP remains
 eligible until full. Delivery mode cannot bypass these rules, provide UDP reliability, reorder
 retained FIFO packets or bypass hard packet/byte bounds. Register an application policy bean to
-change admission rules. Current direct Netty WebSocket writes use writability checks rather than
+change admission rules. Current direct reliable Message-channel writes use writability checks rather than
 the shared outbound queue policy.
 
 The priority component, `Priority` enum and `withPriority(...)` API have been removed without

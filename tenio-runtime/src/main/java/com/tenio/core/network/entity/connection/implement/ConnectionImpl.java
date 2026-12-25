@@ -46,7 +46,6 @@ import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.utility.SocketUtility;
-import io.netty.channel.Channel;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -104,7 +103,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private volatile ReliableStreamRegistration reliableStreamRegistration;
     private final AtomicReference<Runnable> legacyWritableRetryRetirement = new AtomicReference<>();
     private DatagramSender datagramChannel;
-    private Channel webSocketChannel;
     private ClientConnection messageConnection;
     private ConnectionFilter connectionFilter;
     private int maxInboundQueueSize;
@@ -483,14 +481,8 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
      * @return configured but inactive connection
      */
     public static Connection newProviderMessage(ClientConnection provider, InetSocketAddress remote) {
-        if (provider == null || remote == null || remote.getAddress() == null
-                || provider.transportConnection().messages().isEmpty()) {
-            throw new IllegalArgumentException("Fresh message connection and resolved peer required");
-        }
         var connection = new ConnectionImpl();
-        connection.messageConnection = provider;
-        connection.socketRemoteAddress = remote;
-        connection.transportType = TransportType.WEB_SOCKET;
+        connection.configureMessageConnection(provider, remote);
         return connection;
     }
 
@@ -584,26 +576,23 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public Channel fetchWebSocketChannel() {
-        return webSocketChannel;
+    public ClientConnection fetchMessageConnection() {
+        return messageConnection;
     }
 
     @Override
-    public void configureWebSocketChannel(Channel webSocketChannel) {
+    public void configureMessageConnection(ClientConnection provider, InetSocketAddress remote) {
         if (transportType != TransportType.UNKNOWN) {
-            throw new IllegalCallerException(
-                    String.format("Unable to add another connection type, the current connection is: %s",
-                            transportType.toString()));
+            throw new IllegalCallerException("Connection already has a transport");
         }
-
-        if (webSocketChannel == null) {
-            throw new IllegalArgumentException("Null value is unacceptable");
+        if (provider == null || remote == null || remote.getAddress() == null
+                || provider.transportConnection() == null
+                || provider.transportConnection().messages().isEmpty()) {
+            throw new IllegalArgumentException("Fresh message connection and resolved peer required");
         }
-
+        messageConnection = provider;
+        socketRemoteAddress = remote;
         transportType = TransportType.WEB_SOCKET;
-        this.webSocketChannel = webSocketChannel;
-
-        socketRemoteAddress = (InetSocketAddress) this.webSocketChannel.remoteAddress();
     }
 
     @Override
@@ -817,8 +806,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
             case WEB_SOCKET:
                 if (messageConnection != null) {
                     messageConnection.closeAsync();
-                } else {
-                    SocketUtility.closeSocket(webSocketChannel);
                 }
                 break;
 

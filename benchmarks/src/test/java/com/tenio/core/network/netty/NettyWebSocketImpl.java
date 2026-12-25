@@ -24,6 +24,8 @@ THE SOFTWARE.
 
 package com.tenio.core.network.netty;
 
+import java.util.function.Function;
+
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
@@ -35,7 +37,6 @@ import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.netty.websocket.NettyWsInitializer;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.transport.netty.WebSocketSslContext;
@@ -69,7 +70,8 @@ public final class NettyWebSocketImpl extends AbstractManager implements NettyWe
     private int consumerWorkerSize;
 
     private ConnectionFilter connectionFilter;
-    private ConnectionManager sessionManager;
+    private HistoricalWebSocketConnections sessionManager;
+    private Function<Connection, Channel> channelLookup = connection -> null;
     private BinaryPacketEncoder binaryPacketEncoder;
     private BinaryPacketDecoder binaryPacketDecoder;
     private NetworkReaderStatistic networkReaderStatistic;
@@ -255,7 +257,7 @@ public final class NettyWebSocketImpl extends AbstractManager implements NettyWe
     }
 
     @Override
-    public void setConnectionManager(ConnectionManager sessionManager) {
+    public void setConnectionManager(HistoricalWebSocketConnections sessionManager) {
         this.sessionManager = sessionManager;
     }
 
@@ -280,6 +282,11 @@ public final class NettyWebSocketImpl extends AbstractManager implements NettyWe
     }
 
     @Override
+    public void setChannelLookup(Function<Connection, Channel> lookup) {
+        channelLookup = lookup;
+    }
+
+    @Override
     public void write(Packet packet) {
         int originalSize = packet.getOriginalSize();
         byte[] encodedData = null;
@@ -289,7 +296,7 @@ public final class NettyWebSocketImpl extends AbstractManager implements NettyWe
             if (session.isActivated()) {
                 boolean scheduled = false;
                 try {
-                    Channel channel = ConnectionContext.require(session).fetchWebSocketChannel();
+                    Channel channel = channelLookup.apply(session);
                     if (!channel.isWritable()) {
                         ConnectionContext.require(session).addDroppedPackets(1);
                         networkWriterStatistic.updateWrittenDroppedPacketsByFull(1);

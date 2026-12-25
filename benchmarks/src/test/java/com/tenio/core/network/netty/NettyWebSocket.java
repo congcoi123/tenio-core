@@ -24,11 +24,14 @@ THE SOFTWARE.
 
 package com.tenio.core.network.netty;
 
+import com.tenio.core.network.entity.connection.Connection;
+import io.netty.channel.Channel;
+import java.util.function.Function;
+
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
@@ -104,9 +107,16 @@ public interface NettyWebSocket extends Service {
     /**
      * Sets a session manager instance.
      *
-     * @param sessionManager a {@link ConnectionManager} instance
+     * @param sessionManager a {@link HistoricalWebSocketConnections} instance
      */
-    void setConnectionManager(ConnectionManager sessionManager);
+    void setConnectionManager(HistoricalWebSocketConnections sessionManager);
+
+    /**
+     * Supplies the test-only native channel lookup for historical outbound packets.
+     * @param lookup maps a fixture connection to its native channel
+     * @since 2.0.0
+     */
+    void setChannelLookup(Function<Connection, Channel> lookup);
 
     /**
      * Sets a network reader statistic instance which takes responsibility recording the

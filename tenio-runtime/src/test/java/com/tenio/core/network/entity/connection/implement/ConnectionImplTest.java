@@ -24,6 +24,8 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.connection.implement;
 
+import static com.tenio.core.network.fixture.MessageConnectionFixture.newMessageConnection;
+
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -54,8 +56,9 @@ import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.transport.nio.NioDatagramSender;
-import io.netty.channel.Channel;
-import io.netty.channel.ChannelFuture;
+import com.tenio.core.transport.api.ClientConnection;
+import java.util.Optional;
+import com.tenio.core.transport.api.TransportConnection;
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.nio.channels.DatagramChannel;
@@ -543,11 +546,11 @@ class ConnectionImplTest {
   }
 
   @Test
-  @DisplayName("Test configureWebSocketChannel with null throws IllegalArgumentException")
-  void testConfigureWebSocketChannelNullThrows() {
+  @DisplayName("Test configureMessageConnection with null throws IllegalArgumentException")
+  void testConfigureMessageConnectionNullThrows() {
     Connection session = ConnectionImpl.newInstance();
     assertThrows(IllegalArgumentException.class,
-        () -> ConnectionContext.require(session).configureWebSocketChannel(null));
+        () -> ConnectionContext.require(session).configureMessageConnection(null, null));
   }
 
   @Test
@@ -565,10 +568,10 @@ class ConnectionImplTest {
   }
 
   @Test
-  @DisplayName("Test fetchWebSocketChannel is null for new session")
-  void testFetchWebSocketChannelNullByDefault() {
+  @DisplayName("Test fetchMessageConnection is null for new session")
+  void testFetchMessageConnectionNullByDefault() {
     Connection session = ConnectionImpl.newInstance();
-    assertNull(ConnectionContext.require(session).fetchWebSocketChannel());
+    assertNull(ConnectionContext.require(session).fetchMessageConnection());
   }
 
   @Test
@@ -633,12 +636,12 @@ class ConnectionImplTest {
   }
 
   @Test
-  @DisplayName("Test configureWebSocketChannel duplicate transport throws IllegalCallerException")
-  void testConfigureWebSocketChannelDuplicateTransportThrows() throws Exception {
+  @DisplayName("Test configureMessageConnection duplicate transport throws IllegalCallerException")
+  void testConfigureMessageConnectionDuplicateTransportThrows() throws Exception {
     Connection session = ConnectionImpl.newInstance();
     // Verify null check path
     assertThrows(IllegalArgumentException.class,
-        () -> ConnectionContext.require(session).configureWebSocketChannel(null));
+        () -> ConnectionContext.require(session).configureMessageConnection(null, null));
   }
 
   @Test
@@ -718,17 +721,17 @@ class ConnectionImplTest {
   }
 
   @Test
-  @DisplayName("configureWebSocketChannel with non-null sets transport type to WEB_SOCKET")
-  void testConfigureWebSocketChannelWithNonNull() {
+  @DisplayName("configureMessageConnection with non-null sets transport type to WEB_SOCKET")
+  void testConfigureMessageConnectionWithNonNull() {
     Connection session = ConnectionImpl.newInstance();
-    Channel channel = mock(Channel.class);
-    when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 8080));
+    ClientConnection channel = newMessageConnection(8080);
 
-    ConnectionContext.require(session).configureWebSocketChannel(channel);
+    ConnectionContext.require(session).configureMessageConnection(channel,
+        (InetSocketAddress) channel.remoteAddress().orElseThrow());
 
     assertEquals(TransportType.WEB_SOCKET, session.getTransportType());
     assertTrue(session.isWebSocket());
-    assertEquals(channel, ConnectionContext.require(session).fetchWebSocketChannel());
+    assertEquals(channel, ConnectionContext.require(session).fetchMessageConnection());
     assertNotNull(session.getSocketRemoteAddress());
   }
 
@@ -736,11 +739,10 @@ class ConnectionImplTest {
   @DisplayName("close from INITIALIZED state via WEB_SOCKET path notifies filter and session manager")
   void testCloseFromInitializedStateWebSocketPath() throws Exception {
     Connection session = ConnectionImpl.newInstance();
-    Channel channel = mock(Channel.class);
-    when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 9090));
-    when(channel.close()).thenReturn(mock(ChannelFuture.class));
+    ClientConnection channel = newMessageConnection(9090);
 
-    ConnectionContext.require(session).configureWebSocketChannel(channel);
+    ConnectionContext.require(session).configureMessageConnection(channel,
+        (InetSocketAddress) channel.remoteAddress().orElseThrow());
 
     ConnectionFilter filter = mock(ConnectionFilter.class);
     ConnectionContext.require(session).configureConnectionFilter(filter);
@@ -750,9 +752,38 @@ class ConnectionImplTest {
     session.close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
 
     verify(filter).removeAddress("127.0.0.1");
-    verify(channel).close();
+    assertEquals(ClientConnection.State.CLOSED, channel.state());
     verify(manager).emitEvent(ServerEvent.SESSION_WILL_BE_CLOSED, session,
         ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+  }
+
+  /** Rejects a missing message capability before accepting any physical connection state. */
+  @Test
+  void testConfigureMessageConnectionRequiresMessageCapability() {
+    var provider = mock(ClientConnection.class);
+    var transport = mock(TransportConnection.class);
+    when(provider.transportConnection()).thenReturn(transport);
+    when(transport.messages()).thenReturn(Optional.empty());
+    Connection connection = ConnectionImpl.newInstance();
+    assertThrows(IllegalArgumentException.class, () -> ConnectionContext.require(connection)
+        .configureMessageConnection(provider, new InetSocketAddress("127.0.0.1", 9090)));
+    assertEquals(TransportType.UNKNOWN, connection.getTransportType());
+    assertNull(ConnectionContext.require(connection).fetchMessageConnection());
+  }
+
+  /** A duplicate configuration cannot replace or retire the original physical facade. */
+  @Test
+  void testConfigureMessageConnectionRetainsOriginalOwner() {
+    var original = newMessageConnection(9090);
+    var replacement = newMessageConnection(9091);
+    var connection = ConnectionImpl.newProviderMessage(original,
+        (InetSocketAddress) original.remoteAddress().orElseThrow());
+    assertThrows(IllegalCallerException.class, () -> ConnectionContext.require(connection)
+        .configureMessageConnection(replacement,
+            (InetSocketAddress) replacement.remoteAddress().orElseThrow()));
+    assertEquals(original, ConnectionContext.require(connection).fetchMessageConnection());
+    assertEquals(ClientConnection.State.OPEN, original.state());
+    assertEquals(ClientConnection.State.OPEN, replacement.state());
   }
 
   @Test
@@ -816,17 +847,17 @@ class ConnectionImplTest {
   @DisplayName("configureSocketChannel throws IllegalCallerException if transport already set")
   void testConfigureSocketChannelThrowsIfTransportAlreadySet() throws Exception {
     Connection session = ConnectionImpl.newInstance();
-    Channel wsChannel = mock(Channel.class);
-    when(wsChannel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 9090));
-    ConnectionContext.require(session).configureWebSocketChannel(wsChannel);
+    ClientConnection wsChannel = newMessageConnection(9090);
+    ConnectionContext.require(session).configureMessageConnection(wsChannel,
+        (InetSocketAddress) wsChannel.remoteAddress().orElseThrow());
 
     assertThrows(IllegalCallerException.class,
         () -> ConnectionContext.require(session).configureSocketChannel(mock(SocketChannel.class), null));
   }
 
   @Test
-  @DisplayName("configureWebSocketChannel throws IllegalCallerException if transport already set")
-  void testConfigureWebSocketChannelThrowsIfTransportAlreadySet() throws Exception {
+  @DisplayName("configureMessageConnection throws IllegalCallerException if transport already set")
+  void testConfigureMessageConnectionThrowsIfTransportAlreadySet() throws Exception {
     ServerSocketChannel server = ServerSocketChannel.open();
     server.bind(new InetSocketAddress("127.0.0.1", 0));
     int port = ((InetSocketAddress) server.getLocalAddress()).getPort();
@@ -838,7 +869,7 @@ class ConnectionImplTest {
     ConnectionContext.require(session).configureSocketChannel(serverSide, null);
 
     assertThrows(IllegalCallerException.class,
-        () -> ConnectionContext.require(session).configureWebSocketChannel(mock(Channel.class)));
+        () -> ConnectionContext.require(session).configureMessageConnection(null, null));
 
     client.close();
     serverSide.close();

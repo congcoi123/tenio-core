@@ -36,8 +36,6 @@ import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import io.netty.channel.Channel;
-import com.tenio.core.transport.netty.NettyClientConnectionBridge;
 import com.tenio.core.transport.nio.NioTcpTransportConnection;
 import com.tenio.core.transport.api.DefaultClientConnection;
 import com.tenio.core.transport.session.ConnectionBinding;
@@ -70,11 +68,9 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
 
   private final Map<Long, Connection> sessionByIds;
   private final Map<SocketChannel, Connection> sessionBySockets;
-  private final Map<Channel, Connection> sessionByWebSockets;
   private final Map<Integer, Connection> sessionByDatagrams;
   private final ReentrantReadWriteLock lock;
   private final Map<Long, ConnectionBinding> bindingsByConnectionId;
-  private final NettyClientConnectionBridge nettyConnectionBridge;
   private volatile List<Connection> snapshotSessionsList;
   private volatile int snapshotSessionCount;
   private OutboundQueuePolicy outboundQueuePolicy;
@@ -92,11 +88,9 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     super(eventManager);
     sessionByIds = new HashMap<>();
     sessionBySockets = new HashMap<>();
-    sessionByWebSockets = new HashMap<>();
     sessionByDatagrams = new HashMap<>();
     lock = new ReentrantReadWriteLock();
     bindingsByConnectionId = new HashMap<>();
-    nettyConnectionBridge = new NettyClientConnectionBridge();
     snapshotSessionsList = new ArrayList<>();
     inboundQueueSize = DEFAULT_MAX_INBOUND_QUEUE_SIZE;
     outboundQueueSize = DEFAULT_MAX_OUTBOUND_QUEUE_SIZE;
@@ -335,40 +329,6 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public Connection createWebSocketConnection(Channel webSocketChannel) {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).configureWebSocketChannel(webSocketChannel);
-    configureSession(session);
-    registerConnectionBinding(session, nettyConnectionBridge.attach(webSocketChannel));
-    lock.writeLock().lock();
-    try {
-      sessionByIds.put(session.getId(), session);
-      sessionByWebSockets.put(webSocketChannel, session);
-      updateSnapshot();
-      ConnectionContext.require(session).activate();
-    } finally {
-      lock.writeLock().unlock();
-    }
-    return session;
-  }
-
-  @Override
-  public void removeConnectionByWebSocket(Channel webSocketChannel) {
-    Connection session = getConnectionByWebSocket(webSocketChannel);
-    removeConnection(session);
-  }
-
-  @Override
-  public Connection getConnectionByWebSocket(Channel webSocketChannel) {
-    lock.readLock().lock();
-    try {
-      return sessionByWebSockets.get(webSocketChannel);
-    } finally {
-      lock.readLock().unlock();
-    }
-  }
-
-  @Override
   public void configureOutboundQueuePolicy(OutboundQueuePolicy outboundQueuePolicy) {
     this.outboundQueuePolicy = outboundQueuePolicy;
   }
@@ -410,7 +370,6 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
             sessionBySockets.remove(ConnectionContext.require(session).fetchSocketChannel());
           }
         }
-        case WEB_SOCKET -> sessionByWebSockets.remove(ConnectionContext.require(session).fetchWebSocketChannel());
         default -> {
         }
       }

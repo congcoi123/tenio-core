@@ -40,14 +40,12 @@ import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidationR
 import com.tenio.core.handler.event.EventConnectionEstablishedResult;
 import com.tenio.core.handler.event.EventConnectionWillBeClosed;
 import com.tenio.core.handler.event.EventSocketConnectionRefused;
-import com.tenio.core.handler.event.EventWebSocketConnectionRefused;
 import com.tenio.core.handler.event.EventMessageConnectionRefused;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
-import io.netty.channel.Channel;
 import java.nio.channels.SocketChannel;
 import java.util.Optional;
 
@@ -59,9 +57,6 @@ public final class ConnectionEventHandler {
 
   @AutowiredAcceptNull
   private EventSocketConnectionRefused eventSocketConnectionRefused;
-
-  @AutowiredAcceptNull
-  private EventWebSocketConnectionRefused eventWebSocketConnectionRefused;
 
   @AutowiredAcceptNull
   private EventMessageConnectionRefused eventMessageConnectionRefused;
@@ -89,8 +84,6 @@ public final class ConnectionEventHandler {
   public void initialize(EventManager eventManager) {
 
     final var eventSocketConnectionRefusedOp = Optional.ofNullable(eventSocketConnectionRefused);
-    final var eventWebSocketConnectionRefusedOp =
-        Optional.ofNullable(eventWebSocketConnectionRefused);
 
     final var eventConnectionEstablishedResultOp =
         Optional.ofNullable(eventConnectionEstablishedResult);
@@ -109,16 +102,6 @@ public final class ConnectionEventHandler {
           var exception = (RefusedConnectionAddressException) params[1];
 
           event.onSocketConnectionRefused(socketChannel, exception);
-
-          return null;
-        }));
-
-    eventWebSocketConnectionRefusedOp.ifPresent(
-        event -> eventManager.on(ServerEvent.WEBSOCKET_CONNECTION_REFUSED, params -> {
-          var channel = (Channel) params[0];
-          var exception = (RefusedConnectionAddressException) params[1];
-
-          event.onWebSocketConnectionRefused(channel, exception);
 
           return null;
         }));

@@ -37,9 +37,10 @@ import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.transport.channel.ReliableStreamRegistration;
-import io.netty.channel.Channel;
+import com.tenio.core.transport.api.ClientConnection;
 
 import java.net.SocketAddress;
+import java.net.InetSocketAddress;
 import com.tenio.core.transport.channel.DatagramSender;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
@@ -410,23 +411,21 @@ public interface ConnectionContext extends ConnectionOwnership {
     DatagramSender fetchDatagramChannel();
 
     /**
-     * Retrieves a WebSocket channel which is using for communication between the server and
-     * client sides via WebSocket.
-     *
-     * @return the {@link Channel} WebSocket channel instance
+     * Retrieves the exact provider facade for a reliable message connection.
+     * @return the physical provider facade, or {@code null} before configuration
+     * @since 2.0.0
      */
-    Channel fetchWebSocketChannel();
+    ClientConnection fetchMessageConnection();
 
     /**
-     * Sets a WebSocket channel which is using for communication between the server and client
-     * sides via WebSocket.
-     *
-     * @param webSocketChannel the {@link Channel} WebSocket channel instance
-     * @throws IllegalArgumentException when an invalid value is in use
-     * @throws IllegalCallerException   when an invalid transportation type is declared
+     * Configures a fresh physical reliable message connection once.
+     * @param provider the owning provider facade
+     * @param remote the resolved address observed by the provider
+     * @throws IllegalArgumentException if the facade or address is invalid
+     * @throws IllegalCallerException if the connection already has a transport
+     * @since 2.0.0
      */
-    void configureWebSocketChannel(Channel webSocketChannel)
-            throws IllegalArgumentException, IllegalCallerException;
+    void configureMessageConnection(ClientConnection provider, InetSocketAddress remote);
 
     /**
      * Sets an instance for the connection filter.
