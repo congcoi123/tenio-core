@@ -37,7 +37,7 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.network.entity.inbound.Request;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import java.nio.channels.DatagramChannel;
+import com.tenio.core.transport.channel.DatagramSender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -90,13 +90,9 @@ class DatagramRequestTest {
   @Test
   @DisplayName("setSender stores the DatagramChannel and getSender returns it")
   void testSetAndGetSender() throws Exception {
-    DatagramChannel channel = DatagramChannel.open();
-    try {
-      request.setSender(channel);
-      assertEquals(channel, request.getSender());
-    } finally {
-      channel.close();
-    }
+    DatagramSender channel = org.mockito.Mockito.mock(DatagramSender.class);
+    request.setSender(channel);
+    assertEquals(channel, request.getSender());
   }
 
   @Test

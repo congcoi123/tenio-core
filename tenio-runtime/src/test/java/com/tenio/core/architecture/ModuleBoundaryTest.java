@@ -373,6 +373,9 @@ class ModuleBoundaryTest {
                 com.tenio.core.entity.RoomMembership.class));
         assertTrue(com.tenio.core.entity.RoomMembership.class.isAssignableFrom(
                 com.tenio.core.entity.manager.PlayerManager.class));
+        assertEquals(com.tenio.core.transport.channel.DatagramSender.class,
+                com.tenio.core.network.entity.connection.internal.ConnectionContext.class
+                        .getMethod("fetchDatagramChannel").getReturnType());
         Connection connection = com.tenio.core.network.entity.connection.implement.ConnectionImpl.newInstance();
         assertTrue(connection instanceof com.tenio.core.network.entity.connection.internal.ConnectionContext);
         assertTrue(connection == com.tenio.core.network.entity.connection.internal.ConnectionContext.require(connection));

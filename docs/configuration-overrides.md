@@ -211,8 +211,15 @@ using its own provider ID and options. Native datagrams and independent
 additional streams are not accepted by this single-stream adapter. The generic `max-connections`
 admission limit defaults to 2048 when not declared; it is bounded from
 1 to 65535 and is owned by runtime, not passed to the socket factory.
-The existing NIO UDP companion still requires `nio-tcp`. Disabled external
-schemas may be validated without starting a listener.
+A connectionless provider registers DatagramListenerProvider with the same
+identifier as its datagram schema. The validated plan carries the provider
+options, common bind address, exact port and receive limit; the provider validates
+before startup and must report the actual bound address. The current runtime
+supports one enabled connectionless companion with an active primary stream.
+The built-in NIO UDP companion still requires nio-tcp by schema, and its
+receive limit follows the stream's reader-buffer-size. Other datagram providers
+may declare their own option and companion rules. Disabled external schemas
+may be validated without starting a listener.
 HTTP remains a separate service. Provider options are public non-secret
 settings; credentials belong in the application's secure configuration.
 

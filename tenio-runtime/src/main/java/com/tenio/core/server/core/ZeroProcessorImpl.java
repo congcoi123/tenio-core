@@ -59,7 +59,7 @@ import com.tenio.core.session.internal.SessionRegistry.RecoveryBinding;
 
 import java.io.IOException;
 import java.net.SocketAddress;
-import java.nio.channels.DatagramChannel;
+import com.tenio.core.transport.channel.DatagramSender;
 import java.util.Optional;
 import java.util.concurrent.RejectedExecutionException;
 
@@ -150,7 +150,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
 
         if (supportDatagramChannel) {
             eventManager.on(ServerEvent.DATAGRAM_CHANNEL_REQUEST_ACCESS, params -> {
-                var datagramChannel = (DatagramChannel) params[0];
+                var datagramChannel = (DatagramSender) params[0];
                 var remoteAddress = (SocketAddress) params[1];
                 var message = (DataCollection) params[2];
                 var request = DatagramRequest.newInstance().setEvent(ServerEvent.DATAGRAM_CHANNEL_REQUEST_ACCESS);
@@ -616,7 +616,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                         attached = player.getConnection().orElse(null) == session
                                 && (sessionManager == null || sessionManager.isCurrent(player, session))
                                 && connectionManager.addStagedDatagramForConnection(
-                                        (DatagramChannel) request.getSender(), udpConvey,
+                                        (DatagramSender) request.getSender(), udpConvey,
                                         session, request.getRemoteAddress());
                     }
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
@@ -625,7 +625,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                                     : AccessDatagramChannelResult.INVALID_SESSION_PROTOCOL);
                 } else {
                     var udpConvey = datagramChannelManager.getCurrentUdpConveyId();
-                    var datagramChannel = (DatagramChannel) request.getSender();
+                    var datagramChannel = (DatagramSender) request.getSender();
                     var remoteAddress = request.getRemoteAddress();
 
                     boolean attached;

@@ -45,11 +45,17 @@ and recovery behavior before deploying a game server.
 Verify the named `nio-tcp` normal-port launcher, authenticated UDP, WebSocket,
 session recovery and standalone packaging. Repeat with Ashihara's normal TCP
 listener, desktop movement, reconnect, border crossing and pressure tests.
-Keep the original engine for comparison until these gates pass. The initial NIO
-UDP path supports one exclusive datagram channel only; multi-channel parity
-and legacy engine removal remain separate acceptance work.
+The former Zero engine is retained only in benchmark source. The current NIO
+path supports the exclusive default and validated multi-channel topology.
 
 Verify the primary NIO UDP group through the independent NIO module with two independent readers, two channels
 per reader, two authenticated peers, forged convey rejection, occupied port
 rejection and cleanup. The single-channel default must remain exclusive.
 Multiple channels do not guarantee balanced receive load on every OS.
+
+### Independent provider acceptance
+The packaged gate runs separate reliable-stream and connectionless provider
+canaries compiled against the SPI only. Verify real authenticated traffic,
+unknown provider options, missing and duplicate provider rejection, shutdown
+and exact rebind. Keep the seven host artifact hashes unchanged during both
+checks. Application acceptance in Ashihara remains separate.

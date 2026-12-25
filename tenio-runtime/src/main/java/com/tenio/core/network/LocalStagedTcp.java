@@ -46,7 +46,7 @@ import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.TransportServerConfig;
 import java.util.Map;
 import com.tenio.core.transport.lifecycle.StagedTransportRetirement;
-import com.tenio.core.transport.nio.LocalDatagramDelivery;
+import com.tenio.core.network.entity.connection.manager.DatagramAssociationPolicy;
 import com.tenio.core.transport.staging.StagedTcpPacketEndpoint;
 import com.tenio.core.transport.legacy.protocol.LegacyTcpPacketEncoder;
 import com.tenio.core.transport.legacy.protocol.OutboundQueueDispatcher;
@@ -317,9 +317,8 @@ public final class LocalStagedTcp {
         var encoded = encoder.encode(copy).getData();
         synchronized (this) {
           if (!closed && session.isActivated() && session.containsUdp()
-              && encoded != null && LocalDatagramDelivery.sendAuthenticated(ConnectionContext.require(session).fetchDatagramChannel(),
-                  session.getSocketRemoteAddress(), session.getDatagramRemoteAddress(),
-                  ByteBuffer.wrap(encoded))) {
+              && encoded != null && encoded.length > 0
+              && sendDatagram(encoded)) {
             datagramsSent.increment();
             writeStats.updateWrittenBytes(encoded.length);
             writeStats.updateWrittenPackets(1);
@@ -332,6 +331,14 @@ public final class LocalStagedTcp {
       }
       datagramsDropped.increment();
       ConnectionContext.require(session).addDroppedPackets(1);
+    }
+
+    private boolean sendDatagram(byte[] encoded) throws IOException {
+      var sender = ConnectionContext.require(session).fetchDatagramChannel();
+      var peer = session.getDatagramRemoteAddress();
+      return sender != null && sender.isAvailable()
+          && DatagramAssociationPolicy.matchesPeer(session.getSocketRemoteAddress(), peer)
+          && sender.send(ByteBuffer.wrap(encoded), peer) == encoded.length;
     }
 
     void offer(Packet packet) {

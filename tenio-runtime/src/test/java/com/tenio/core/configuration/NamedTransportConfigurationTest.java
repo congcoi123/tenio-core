@@ -138,6 +138,10 @@ class NamedTransportConfigurationTest {
     assertEquals(2, configuration.getInt(CoreConfigurationType.WORKER_SOCKET_READER));
     assertEquals(2, ((SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_UDP)).cacheSize());
     assertTrue(source.description().contains("independent UDP readers=2, channels=4"));
+    var plan = source.datagramListener().orElseThrow();
+    assertEquals("nio-udp", plan.provider().id());
+    assertEquals(Map.of("reader-workers", "2", "cache-size", "2"), plan.config().options());
+    assertEquals(source.datagramListener(), configuration.configuredDatagram());
     for (Map<String, String> invalid : java.util.List.of(
         Map.of("transport.game-udp.property.reader-workers", "17"),
         Map.of("transport.game-udp.property.cache-size", "65"),

@@ -29,6 +29,7 @@ import com.tenio.core.bootstrap.injector.ProfileSelection;
 import com.tenio.core.configuration.constant.CoreConstant;
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
+import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import org.w3c.dom.Document;
 
 import javax.xml.xpath.XPathExpressionException;
@@ -51,6 +52,7 @@ public final class ConfigurationSource {
     private final Map<String, String> overrideFieldPaths;
     private final boolean namedProviders;
     private final Optional<ConfiguredStreamListener> primaryStream;
+    private final Optional<ConfiguredDatagramListener> datagramListener;
 
     private ConfigurationSource(Document document, String description, String path,
                                 Map<String, String> overrides, ClassLoader loader) throws XPathExpressionException {
@@ -60,6 +62,7 @@ public final class ConfigurationSource {
         var providers = NamedTransportConfiguration.prepare(document.getDocumentElement(), remaining, loader);
         namedProviders = !providers.summary().isEmpty();
         primaryStream = providers.primaryStream();
+        datagramListener = providers.datagramListener();
         this.description = !namedProviders ? description
                 : description + "\n" + providers.summary();
         var fieldPaths = new LinkedHashMap<>(providers.paths());
@@ -196,6 +199,15 @@ public final class ConfigurationSource {
      */
     public Optional<ConfiguredStreamListener> primaryStream() {
         return primaryStream;
+    }
+
+    /**
+     * Retrieves the validated connectionless listener plan.
+     * @return configured listener, or empty
+     * @since 2.0.0
+     */
+    public Optional<ConfiguredDatagramListener> datagramListener() {
+        return datagramListener;
     }
 
     boolean hasNamedProviders() {

@@ -34,7 +34,7 @@ import com.tenio.core.network.zero.handler.DatagramIoHandler;
 
 import java.io.IOException;
 import java.net.SocketAddress;
-import java.nio.channels.DatagramChannel;
+import com.tenio.core.transport.channel.DatagramSender;
 
 /**
  * The implementation for datagram IO handler.
@@ -56,7 +56,7 @@ public final class DatagramIoHandlerImpl extends AbstractIoHandler implements Da
   }
 
   @Override
-  public void channelRead(DatagramChannel datagramChannel, SocketAddress remoteAddress,
+  public void channelRead(DatagramSender datagramChannel, SocketAddress remoteAddress,
                           DataCollection message) {
     eventManager.emit(ServerEvent.DATAGRAM_CHANNEL_REQUEST_ACCESS, datagramChannel,
         remoteAddress, message);
@@ -72,7 +72,7 @@ public final class DatagramIoHandlerImpl extends AbstractIoHandler implements Da
   }
 
   @Override
-  public void channelException(DatagramChannel datagramChannel, Exception exception) {
+  public void channelException(DatagramSender datagramChannel, Exception exception) {
     // do nothing, the exception was already logged
   }
 

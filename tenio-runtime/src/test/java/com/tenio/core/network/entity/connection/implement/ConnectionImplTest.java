@@ -674,7 +674,7 @@ class ConnectionImplTest {
   void testConfigureDatagramChannelWithNonNullSetsHasUdp() throws Exception {
     Connection session = ConnectionImpl.newInstance();
     java.nio.channels.DatagramChannel dc = java.nio.channels.DatagramChannel.open();
-    ConnectionContext.require(session).configureDatagramChannel(dc, 7);
+    ConnectionContext.require(session).configureDatagramChannel(new com.tenio.core.transport.nio.NioDatagramSender(dc), 7);
     assertTrue(session.containsUdp());
     assertEquals(7, session.getUdpConveyId());
     assertNotNull(ConnectionContext.require(session).fetchDatagramChannel());

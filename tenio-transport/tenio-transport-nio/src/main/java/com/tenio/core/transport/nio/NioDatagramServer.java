@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.nio;
 
+import com.tenio.core.transport.api.BoundDatagramListener;
 import java.io.IOException;
 import java.net.SocketAddress;
 import java.net.StandardSocketOptions;
@@ -43,7 +44,7 @@ import java.util.concurrent.TimeUnit;
  *
  * @since 2.0.0
  */
-public final class NioDatagramServer implements AutoCloseable {
+public final class NioDatagramServer implements BoundDatagramListener {
     private static final int BUFFER_BYTES = 1024 * 1024;
     private static final int QUEUE_CAPACITY = 256;
     private static final int MAX_PACKETS_PER_CYCLE = 256;
@@ -137,6 +138,11 @@ public final class NioDatagramServer implements AutoCloseable {
             }
             throw failure;
         }
+    }
+
+    @Override
+    public SocketAddress localAddress() throws IOException {
+        return channels.getFirst().getLocalAddress();
     }
 
     /** Starts the bounded receive and dispatch workers once. */

@@ -62,8 +62,18 @@ compatible factory fails startup explicitly.
 
 The configured stream pipeline accepts one active reliable, ordered,
 bidirectional single-stream provider. It does not interpret multiple
-independent streams as separate player sessions. Datagram and WebSocket/
-message-provider lifecycle generalization is separate from this boundary.
+independent streams as separate player sessions.
+
+A connectionless listener implements DatagramListenerProvider and registers
+in META-INF/services/com.tenio.core.transport.api.DatagramListenerProvider.
+Its schema declares a datagram port, option rules and any required companion.
+The provider validates the receive bound, binds the exact configured endpoint,
+reports its actual address and starts dispatch only upon activation. The
+BoundDatagramListener.Listener callbacks receive complete packets and a
+borrowed DatagramSender route, not a native socket. The runtime validates
+association and ownership; the provider is responsible for physical send,
+receive and cleanup. Currently one connectionless companion is supported;
+message-oriented WebSocket lifecycle generalization is a separate boundary.
 
 ## Installation
 

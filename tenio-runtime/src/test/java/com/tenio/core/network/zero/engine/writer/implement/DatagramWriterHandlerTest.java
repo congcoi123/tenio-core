@@ -61,6 +61,8 @@ import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetSocketAddress;
 import java.nio.channels.DatagramChannel;
+import com.tenio.core.transport.channel.DatagramSender;
+import com.tenio.core.transport.nio.NioDatagramSender;
 import java.util.Arrays;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -96,9 +98,10 @@ class DatagramWriterHandlerTest {
          var receiver = new DatagramSocket(loopback);
          var application = Executors.newSingleThreadExecutor()) {
       source.bind(loopback);
+      source.configureBlocking(false);
       receiver.setSoTimeout(5000);
       Connection session = mock(ConnectionContext.class);
-      when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(source);
+      when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(new NioDatagramSender(source));
       when(session.getDatagramRemoteAddress()).thenReturn(receiver.getLocalSocketAddress());
       handler.setPacketEncoder(new BinaryPacketEncoderImpl());
       var stats = NetworkWriterStatistic.newInstance();
@@ -173,7 +176,7 @@ class DatagramWriterHandlerTest {
   @Test
   @DisplayName("send with null remote address returns early without throwing")
   void testSendWithNullRemoteAddressReturnsEarly() {
-    var datagramChannel = mock(java.nio.channels.DatagramChannel.class);
+    var datagramChannel = mock(DatagramSender.class);
     Connection session = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
@@ -188,7 +191,7 @@ class DatagramWriterHandlerTest {
   @Test
   @DisplayName("send with empty packet data removes packet from queue")
   void testSendWithEmptyDataRemovesPacketFromQueue() {
-    DatagramChannel datagramChannel = mock(DatagramChannel.class);
+    DatagramSender datagramChannel = mock(DatagramSender.class);
     InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 8080);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
     Connection session = mock(ConnectionContext.class);
@@ -208,7 +211,7 @@ class DatagramWriterHandlerTest {
   @Test
   @DisplayName("send successfully writes data, updates statistics and removes packet from queue")
   void testSendSuccessfullyWritesData() throws Exception {
-    DatagramChannel datagramChannel = mock(DatagramChannel.class);
+    DatagramSender datagramChannel = mock(DatagramSender.class);
     InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 8080);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
     Connection session = mock(ConnectionContext.class);
@@ -233,7 +236,7 @@ class DatagramWriterHandlerTest {
   @Test
   @DisplayName("send with large data allocates bigger buffer and writes")
   void testSendWithLargeDataAllocatesBiggerBuffer() throws Exception {
-    DatagramChannel datagramChannel = mock(DatagramChannel.class);
+    DatagramSender datagramChannel = mock(DatagramSender.class);
     InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 8080);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
     Connection session = mock(ConnectionContext.class);
@@ -257,7 +260,7 @@ class DatagramWriterHandlerTest {
   @Test
   @DisplayName("send re-queues session when activated and outbound queue is not empty")
   void testSendReQueuesSessionWhenActivatedAndQueueNotEmpty() throws Exception {
-    DatagramChannel datagramChannel = mock(DatagramChannel.class);
+    DatagramSender datagramChannel = mock(DatagramSender.class);
     InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 8080);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
     Connection session = mock(ConnectionContext.class);
@@ -286,7 +289,7 @@ class DatagramWriterHandlerTest {
   @Test
   @DisplayName("send with IOException from datagramChannel.send does not propagate and skips take")
   void testSendWithIOExceptionFromChannelDoesNotPropagate() throws Exception {
-    DatagramChannel datagramChannel = mock(DatagramChannel.class);
+    DatagramSender datagramChannel = mock(DatagramSender.class);
     InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 8080);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
     Connection session = mock(ConnectionContext.class);

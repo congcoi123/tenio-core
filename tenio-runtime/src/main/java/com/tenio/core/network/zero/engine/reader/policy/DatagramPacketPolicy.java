@@ -26,7 +26,7 @@ package com.tenio.core.network.zero.engine.reader.policy;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidationResult;
-import com.tenio.core.transport.nio.NioDatagramServer;
+import com.tenio.core.transport.api.BoundDatagramListener;
 import org.apache.commons.lang3.tuple.Pair;
 
 /**
@@ -36,7 +36,7 @@ import org.apache.commons.lang3.tuple.Pair;
  * its current physical association before dispatch.
  *
  * @see EventAccessDatagramChannelRequestValidationResult
- * @see NioDatagramServer
+ * @see BoundDatagramListener
  * @since 0.6.7
  */
 public interface DatagramPacketPolicy {

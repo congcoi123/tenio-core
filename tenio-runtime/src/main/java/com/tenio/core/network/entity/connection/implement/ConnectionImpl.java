@@ -50,7 +50,7 @@ import io.netty.channel.Channel;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import java.nio.channels.DatagramChannel;
+import com.tenio.core.transport.channel.DatagramSender;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
@@ -102,7 +102,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private SelectionKey socketSelectionKey;
     private volatile ReliableStreamRegistration reliableStreamRegistration;
     private final AtomicReference<Runnable> legacyWritableRetryRetirement = new AtomicReference<>();
-    private DatagramChannel datagramChannel;
+    private DatagramSender datagramChannel;
     private Channel webSocketChannel;
     private ConnectionFilter connectionFilter;
     private int maxInboundQueueSize;
@@ -531,7 +531,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public void configureDatagramChannel(DatagramChannel datagramChannel, int udpConvey) {
+    public void configureDatagramChannel(DatagramSender datagramChannel, int udpConvey) {
         this.datagramChannel = datagramChannel;
         if (this.datagramChannel == null) {
             datagramRemoteAddress = null;
@@ -544,7 +544,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public DatagramChannel fetchDatagramChannel() {
+    public DatagramSender fetchDatagramChannel() {
         return datagramChannel;
     }
 

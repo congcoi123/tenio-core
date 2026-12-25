@@ -47,7 +47,7 @@ import org.junit.platform.launcher.listeners.SummaryGeneratingListener;
  */
 public final class PackagedStandaloneGate {
 
-    private static final long EXPECTED_TESTS = 7L;
+    private static final long EXPECTED_TESTS = 8L;
 
     private PackagedStandaloneGate() {
     }
@@ -91,6 +91,20 @@ public final class PackagedStandaloneGate {
         if (factories.providers().size() != 1
                 || !nio.getClass().equals(NioTcpStreamTransportProvider.class)) {
             throw new IllegalStateException("Packaged Core stream provider discovery failed");
+        }
+        var datagrams = com.tenio.core.transport.api.DatagramListenerProviders.discover(
+                PackagedStandaloneGate.class.getClassLoader());
+        if (!datagrams.keySet().equals(java.util.Set.of("nio-udp"))
+                || datagrams.get("nio-udp").getClass()
+                    != com.tenio.core.transport.nio.NioDatagramListenerProvider.class) {
+            throw new IllegalStateException("Packaged Core datagram provider discovery failed");
+        }
+        Path nioJar = reactor.resolve("tenio-transport/tenio-transport-nio/target")
+                .resolve("tenio-transport-nio-" + version + ".jar").toRealPath();
+        Path datagramOrigin = Path.of(datagrams.get("nio-udp").getClass().getProtectionDomain()
+                .getCodeSource().getLocation().toURI()).toRealPath();
+        if (!nioJar.equals(datagramOrigin)) {
+            throw new IllegalStateException("Datagram provider loaded outside its module JAR");
         }
         var schemas = com.tenio.core.transport.configuration.TransportConfigurationSchemas.discover(
                 PackagedStandaloneGate.class.getClassLoader());
@@ -168,6 +182,8 @@ public final class PackagedStandaloneGate {
                                 "recoverySwitchesBetweenWebSocketAndStagedTcpWithoutLosingLogicalState"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "independentStreamProviderJarSupportsRealSessionAndRebind"),
+                        selectMethod(ConfiguredTransportLauncherTest.class,
+                                "independentDatagramProviderJarSupportsAuthenticatedCompanionAndRebind"),
                         selectMethod(ApplicationLauncherProfilesTest.class,
                                 "xmlSelectionExcludesComponentsForOtherProfiles"))
                 .build();
@@ -183,6 +199,6 @@ public final class PackagedStandaloneGate {
             summary.printFailuresTo(new PrintWriter(System.err, true));
             throw new IllegalStateException("Packaged standalone verification did not pass all selected tests");
         }
-        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=7");
+        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=8");
     }
 }

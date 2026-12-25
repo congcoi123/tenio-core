@@ -28,7 +28,7 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataType;
 import com.tenio.core.network.entity.connection.Connection;
 import java.net.SocketAddress;
-import java.nio.channels.DatagramChannel;
+import com.tenio.core.transport.channel.DatagramSender;
 
 /**
  * The Datagram IO handler.
@@ -38,14 +38,14 @@ public interface DatagramIoHandler extends BaseIoHandler {
   /**
    * When a new message comes from client side then this method is invoked.
    *
-   * @param datagramChannel a {@link DatagramChannel} created on the server
+   * @param datagramChannel a {@link DatagramSender} created on the server
    * @param remoteAddress   a remote {@link SocketAddress} of client side*
    * @param message         an instance of {@link DataCollection} sent from client side, it can be in
    *                        different formats base on {@link DataType} value defined in {@code
    *                        configuration.xml}. This message should contain credential
    *                        information to verify the sender
    */
-  void channelRead(DatagramChannel datagramChannel, SocketAddress remoteAddress,
+  void channelRead(DatagramSender datagramChannel, SocketAddress remoteAddress,
                    DataCollection message);
 
   /**
@@ -61,8 +61,8 @@ public interface DatagramIoHandler extends BaseIoHandler {
   /**
    * When any exception occurred on the Datagram channel then this method is invoked.
    *
-   * @param datagramChannel the {@link DatagramChannel} created on the server
+   * @param datagramChannel the {@link DatagramSender} created on the server
    * @param exception       an {@link Exception} emerging
    */
-  void channelException(DatagramChannel datagramChannel, Exception exception);
+  void channelException(DatagramSender datagramChannel, Exception exception);
 }

@@ -61,7 +61,7 @@ import java.io.IOException;
 import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import java.nio.channels.DatagramChannel;
+import com.tenio.core.transport.channel.DatagramSender;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -101,7 +101,7 @@ public class ZeroProcessorImplTest {
   @Mock
   private DataCollection message;
   @Mock
-  private DatagramChannel datagramChannel;
+  private DatagramSender datagramChannel;
   @Mock
   private NetworkReaderStatistic networkReaderStatistic;
   @Mock

@@ -110,7 +110,7 @@ fixed total test count in this public benchmark: suite membership and
 actual executed counts are recorded in the receipt. Standard `mvn test`
 continues compiling the benchmark Java sources and executing the JUnit
 regression tests. The packaged standalone gate is separate: it uses the
-exact seven built JARs and checks their class origins and seven standalone
+exact seven built JARs and checks their class origins and eight standalone
 cases using [PackagedStandaloneGate](src/test/java/com/tenio/core/PackagedStandaloneGate.java).
 A successful runtime benchmark from source is not proof of packaged artifact
 origin or external application acceptance.
@@ -131,7 +131,18 @@ exact reactor JARs; it compares all their SHA-256 values before and after the
 external JAR is built and exercised. The fixture is independent, test-only,
 and deliberately restricted to single-stream loopback sockets. This proves
 provider extensibility for reliable byte streams, not arbitrary future
-multiplexed, datagram or message-oriented transports.
+multiplexed or message-oriented transports.
+
+### External connectionless-provider acceptance
+
+The same SPI-only test JAR also registers external-datagram-probe and its
+receive-ceiling setting. The eighth packaged check binds this provider as a
+companion to the normal NIO stream, then authenticates a real session, exchanges
+UDP packets, rejects a forged source and retired convey, and stops/rebinds
+the identical endpoint. Missing schema, invalid receive bounds and a duplicate
+factory must fail without binding either listener. The test freezes the seven
+host JAR hashes before/after. This is connectionless companion acceptance,
+not proof of native datagrams multiplexed inside a future transport.
 
 ### Historical Zero engine baseline (`--runtime`)
 

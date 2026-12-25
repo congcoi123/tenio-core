@@ -41,6 +41,7 @@ import java.net.SocketAddress;
 import java.net.StandardSocketOptions;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
+import com.tenio.core.transport.nio.NioDatagramSender;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.util.concurrent.BlockingQueue;
@@ -248,7 +249,7 @@ public final class DatagramReaderHandler extends SystemLogger {
         if (isErrorEnabled()) {
           error(exception, "An exception was occurred on channel: ", datagramChannel.toString());
         }
-        datagramIoHandler.channelException(datagramChannel, exception);
+        datagramIoHandler.channelException(new NioDatagramSender(datagramChannel), exception);
       }
     }
   }
@@ -271,7 +272,7 @@ public final class DatagramReaderHandler extends SystemLogger {
         Connection session = sessionManager.getConnectionByDatagram(udpConvey);
 
         if (session == null) {
-          datagramIoHandler.channelRead(info.datagramChannel, info.remoteAddress, message);
+          datagramIoHandler.channelRead(new NioDatagramSender(info.datagramChannel), info.remoteAddress, message);
         } else {
           if (session.isActivated()) {
             // When a client (like A or B) is behind a NAT (Network Address Translation), its

@@ -31,9 +31,9 @@ import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.network.zero.handler.DatagramIoHandler;
-import com.tenio.core.transport.nio.NioDatagramServer;
+import com.tenio.core.transport.api.BoundDatagramListener;
+import com.tenio.core.transport.channel.DatagramSender;
 import java.net.SocketAddress;
-import java.nio.channels.DatagramChannel;
 import java.util.Objects;
 
 /**
@@ -42,7 +42,7 @@ import java.util.Objects;
  *
  * @since 2.0.0
  */
-final class NioDatagramIngress extends SystemLogger implements NioDatagramServer.Listener {
+final class DatagramIngress extends SystemLogger implements BoundDatagramListener.Listener {
 
   private final ConnectionManager connections;
   private final BinaryPacketDecoder decoder;
@@ -50,7 +50,7 @@ final class NioDatagramIngress extends SystemLogger implements NioDatagramServer
   private final NetworkReaderStatistic statistics;
   private final DatagramIoHandler handler;
 
-  NioDatagramIngress(ConnectionManager connections, BinaryPacketDecoder decoder,
+  DatagramIngress(ConnectionManager connections, BinaryPacketDecoder decoder,
       DatagramPacketPolicy policy, NetworkReaderStatistic statistics, DatagramIoHandler handler) {
     this.connections = Objects.requireNonNull(connections);
     this.decoder = Objects.requireNonNull(decoder);
@@ -71,7 +71,7 @@ final class NioDatagramIngress extends SystemLogger implements NioDatagramServer
   }
 
   @Override
-  public void packet(DatagramChannel channel, SocketAddress remote, byte[] bytes) {
+  public void packet(DatagramSender channel, SocketAddress remote, byte[] bytes) {
     var decoded = policy.applyPolicy(decoder.decode(bytes));
     int convey = decoded.getLeft();
     var connection = connections.getConnectionByDatagram(convey);
@@ -95,7 +95,7 @@ final class NioDatagramIngress extends SystemLogger implements NioDatagramServer
   public void failed(Exception failure) {
     if (isErrorEnabled()) {
       // Do not write untrusted packet contents to the log.
-      error("NIO UDP receive or dispatch failed: ", failure.getClass().getSimpleName());
+      error("Datagram receive or dispatch failed: ", failure.getClass().getSimpleName());
     }
   }
 }

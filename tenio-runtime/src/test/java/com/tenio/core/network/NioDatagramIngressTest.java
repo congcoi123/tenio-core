@@ -41,7 +41,9 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.network.zero.handler.DatagramIoHandler;
 import com.tenio.core.transport.nio.LocalDatagramDelivery;
-import com.tenio.core.transport.nio.NioDatagramServer;
+import com.tenio.core.transport.api.DatagramListenerProviders;
+import com.tenio.core.transport.configuration.TransportServerConfig;
+import java.util.Map;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -67,13 +69,16 @@ class NioDatagramIngressTest {
     var data = mock(DataCollection.class);
     when(decoder.decode(any(byte[].class))).thenReturn(data);
     when(policy.applyPolicy(data)).thenReturn(Pair.of(-1, data));
-    var ingress = new NioDatagramIngress(sessions, decoder, policy, statistics, io);
+    var ingress = new DatagramIngress(sessions, decoder, policy, statistics, io);
     int port;
     try (var reserve = new DatagramSocket(0, InetAddress.getByName("127.0.0.1"))) {
       port = reserve.getLocalPort();
     }
     var endpoint = new InetSocketAddress("127.0.0.1", port);
-    try (var server = NioDatagramServer.bind("127.0.0.1", port, 1, 1, 8, ingress);
+    var provider = DatagramListenerProviders.discover(getClass().getClassLoader()).get("nio-udp");
+    var config = new TransportServerConfig("127.0.0.1", port,
+        Map.of("reader-workers", "1", "cache-size", "1"));
+    try (var server = provider.bind(config, 8, ingress);
          var sender = DatagramChannel.open()) {
       server.activate();
       assertThrows(IllegalStateException.class, server::activate);

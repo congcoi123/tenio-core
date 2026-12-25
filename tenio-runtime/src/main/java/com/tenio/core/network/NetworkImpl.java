@@ -52,7 +52,11 @@ import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
 import com.tenio.core.transport.legacy.LegacyTransportAdapter;
 import com.tenio.core.transport.legacy.ServiceLegacyTransportAdapter;
-import com.tenio.core.transport.nio.NioDatagramServer;
+import com.tenio.core.transport.api.BoundDatagramListener;
+import com.tenio.core.transport.api.DatagramListenerProviders;
+import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
+import com.tenio.core.transport.configuration.TransportServerConfig;
+import java.net.InetSocketAddress;
 import jakarta.servlet.http.HttpServlet;
 import java.io.IOException;
 import java.util.Collection;
@@ -89,7 +93,8 @@ public final class NetworkImpl extends AbstractManager implements Network {
   private int datagramBufferSize = 1024;
   private SocketConfiguration independentUdp;
   private DatagramPacketPolicy datagramPolicy;
-  private NioDatagramServer datagramServer;
+  private BoundDatagramListener datagramServer;
+  private ConfiguredDatagramListener configuredDatagram;
   private BinaryPacketEncoder stagedEncoder;
   private BinaryPacketDecoder stagedDecoder;
   private boolean stagingReady;
@@ -286,6 +291,14 @@ public final class NetworkImpl extends AbstractManager implements Network {
     stopIndependentUdp();
   }
 
+  @Override
+  public void configureDatagramListener(ConfiguredDatagramListener settings) {
+    if (initialized) {
+      throw new IllegalStateException("Select datagram listener before initialization");
+    }
+    configuredDatagram = Objects.requireNonNull(settings, "settings");
+  }
+
   private void startIndependentUdp() {
     if (independentUdp == null) {
       return;
@@ -293,7 +306,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
     if (datagramServer != null) {
       throw new IllegalStateException("Independent UDP listener already bound");
     }
-    if (!primaryNio && (!"127.0.0.1".equals(datagramAddress)
+    if (configuredDatagram == null && !primaryNio && (!"127.0.0.1".equals(datagramAddress)
         || datagramReaders != 1 || independentUdp.cacheSize() != 1)) {
       throw new IllegalArgumentException("UDP-only reader requires one local UDP channel and worker");
     }
@@ -301,18 +314,43 @@ public final class NetworkImpl extends AbstractManager implements Network {
       var handler = DatagramIoHandlerImpl.newInstance(eventManager);
       handler.setConnectionManager(sessionManager);
       handler.setNetworkReaderStatistic(networkReaderStatistic);
-      var ingress = new NioDatagramIngress(sessionManager, stagedDecoder, datagramPolicy,
+      var ingress = new DatagramIngress(sessionManager, stagedDecoder, datagramPolicy,
           networkReaderStatistic, handler);
-      datagramServer = NioDatagramServer.bind(datagramAddress, independentUdp.port(),
-          datagramReaders, independentUdp.cacheSize(), datagramBufferSize, ingress);
+      var plan = configuredDatagram;
+      if (plan == null) {
+        // Raw unversioned fixtures retain the explicit default until pilot retirement.
+        var provider = DatagramListenerProviders.discover(getClass().getClassLoader()).get("nio-udp");
+        if (provider == null) {
+          throw new IllegalArgumentException("Default datagram provider not installed");
+        }
+        plan = new ConfiguredDatagramListener(provider,
+            new TransportServerConfig(datagramAddress, independentUdp.port(),
+                Map.of("reader-workers", Integer.toString(datagramReaders),
+                    "cache-size", Integer.toString(independentUdp.cacheSize()))), datagramBufferSize);
+      }
+      var endpoint = plan.provider().bind(plan.config(), plan.maxPayloadBytes(), ingress);
+      try {
+        var requested = new InetSocketAddress(plan.config().bindAddress(), plan.config().port());
+        if (!requested.equals(endpoint.localAddress())) {
+          throw new IllegalStateException("Datagram provider bound an unexpected address");
+        }
+      } catch (IOException | RuntimeException failure) {
+        try {
+          endpoint.close();
+        } catch (IOException | RuntimeException cleanup) {
+          failure.addSuppressed(cleanup);
+        }
+        throw failure;
+      }
+      datagramServer = endpoint;
       if (isInfoEnabled()) {
-        info("NIO UDP", buildgen("Opened at address: ", datagramAddress, ", port: ",
-            independentUdp.port(), ", readers: ", datagramReaders,
+        info("DATAGRAM", buildgen("Opened ", plan.provider().id(), " at address: ",
+            plan.config().bindAddress(), ", port: ", plan.config().port(),
             ", channels: ", datagramServer.channelCount()));
       }
     } catch (IOException | RuntimeException failure) {
-      String message = primaryNio ? "Could not bind configured NIO UDP"
-          : "Could not bind exclusive local UDP";
+      String message = configuredDatagram != null || primaryNio
+          ? "Could not bind configured datagram endpoint" : "Could not bind exclusive local UDP";
       throw new ServiceRuntimeException(message, failure);
     }
   }
@@ -323,7 +361,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
         datagramServer.close();
       } catch (IOException failure) {
         if (isErrorEnabled()) {
-          error(failure, "NIO UDP shutdown did not complete successfully");
+          error(failure, "Datagram shutdown did not complete successfully");
         }
       }
     }

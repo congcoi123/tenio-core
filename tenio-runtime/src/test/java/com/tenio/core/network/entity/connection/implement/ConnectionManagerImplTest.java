@@ -345,7 +345,7 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("TCP plus UDP removal clears the datagram route without closing the player session")
   void testTcpUdpRemovalPreservesPlayerSession() {
-    java.nio.channels.DatagramChannel datagramChannel = mock(java.nio.channels.DatagramChannel.class);
+    com.tenio.core.transport.channel.DatagramSender datagramChannel = mock(com.tenio.core.transport.channel.DatagramSender.class);
     Connection physical = createSocketConnection();
     sessionManager.addDatagramForConnection(datagramChannel, 73, physical);
 

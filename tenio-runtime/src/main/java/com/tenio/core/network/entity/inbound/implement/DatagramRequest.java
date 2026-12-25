@@ -29,7 +29,7 @@ import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.network.entity.inbound.Request;
 import java.net.SocketAddress;
-import java.nio.channels.DatagramChannel;
+import com.tenio.core.transport.channel.DatagramSender;
 
 /**
  * Request implementation for Datagram channels.
@@ -41,7 +41,7 @@ public class DatagramRequest implements Request {
   private final long id;
   private final long timestamp;
   private ServerEvent event;
-  private DatagramChannel datagramChannel;
+  private DatagramSender datagramChannel;
   private SocketAddress datagramRemoteAddress;
   private DataCollection message;
   private int priority;
@@ -66,13 +66,13 @@ public class DatagramRequest implements Request {
   }
 
   @Override
-  public DatagramChannel getSender() {
+  public DatagramSender getSender() {
     return datagramChannel;
   }
 
   @Override
   public Request setSender(Object sender) {
-    datagramChannel = (DatagramChannel) sender;
+    datagramChannel = (DatagramSender) sender;
     return this;
   }
 

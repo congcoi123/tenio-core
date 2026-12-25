@@ -193,7 +193,7 @@ class ConfiguredTransportLauncherTest {
         "--transport.browser.port=" + ports.websocket()};
     try (var occupied = com.tenio.core.transport.nio.LocalDatagramDelivery.bindExclusive(ports.udp());
          var blocked = launch(ports, xml, true, overrides)) {
-      blocked.expectFailure("Could not bind configured NIO UDP");
+      blocked.expectFailure("Could not bind configured datagram endpoint");
       assertTrue(occupied.isOpen());
     }
     try (var child = launch(ports, xml, true, overrides)) {
@@ -281,13 +281,93 @@ class ConfiguredTransportLauncherTest {
   }
 
   /**
+   * Exercises authenticated datagrams through a separately compiled provider JAR,
+   * including exact endpoint rebind, missing provider and invalid/duplicate rejection.
+   *
+   * @throws Exception if the runtime cannot admit, route or retire a datagram peer
+   */
+  @Test
+  void independentDatagramProviderJarSupportsAuthenticatedCompanionAndRebind() throws Exception {
+    final var before = packagedCoreHashes();
+    var jars = buildExternalProbeJars();
+    var ports = Ports.allocate();
+    Path xml = Files.writeString(directory.resolve("external-datagram.xml"), """
+        <Server schemaVersion="2">
+          <Properties><Property name="profile">default</Property></Properties>
+          <Network>
+            <Transports>
+              <Transport name="game" provider="nio-tcp" port="8032">
+                <Property name="reader-buffer-size">1024</Property>
+              </Transport>
+              <Transport name="probe" provider="external-datagram-probe"
+                         depends-on="game" port="8033"/>
+            </Transports>
+            <Properties><Property name="packet-compression-threshold-bytes">0</Property></Properties>
+          </Network>
+        </Server>
+        """);
+    String tcp = "--transport.game.port=" + ports.tcp();
+    String udp = "--transport.probe.port=" + ports.udp();
+    String ceiling = "--transport.probe.property.receive-ceiling=2048";
+    for (int attempt = 0; attempt < 2; attempt++) {
+      try (var child = launch(ports, xml, true, List.of(jars.provider()), tcp, udp, ceiling)) {
+        child.awaitLine("EXTERNAL_DATAGRAM_RECEIVE_CEILING=2048");
+        child.awaitLine(READY + "nio-primary:2048");
+        verifyUnknownUdpRejected(child, ports.udp());
+        String identity = "udp-auth-" + UUID.randomUUID();
+        try (var connection = connect(ports.tcp());
+             var peer = new DatagramSocket(0, InetAddress.getByName(HOST));
+             var rival = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+          exchangeTcp(connection, identity, "nio-tcp");
+          int convey = authenticateUdp(connection, peer, ports.udp(), identity);
+          exchangeUdp(peer, ports.udp(), convey, "udp-data-external-" + attempt);
+          rival.setSoTimeout(750);
+          sendUdp(rival, ports.udp(), convey, "udp-data-forged");
+          assertThrows(SocketTimeoutException.class, () -> readUdp(rival));
+          exchangeUdp(peer, ports.udp(), convey, "udp-data-owner-" + attempt);
+          exchangeTcpData(connection, "tcp-data-external-" + attempt);
+          connection.shutdownOutput();
+          assertPeerClosed(connection);
+          child.drain();
+          int offset = child.log().length();
+          peer.setSoTimeout(750);
+          sendUdp(peer, ports.udp(), convey, "udp-data-retired");
+          child.awaitLineAfter("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN", offset);
+          assertThrows(SocketTimeoutException.class, () -> readUdp(peer));
+        }
+        child.stop();
+      }
+      assertClosed(ports.tcp());
+      assertUdpReleased(ports.udp());
+    }
+    try (var absent = launch(ports, xml, true, List.of(), tcp, udp)) {
+      absent.expectFailure("transport schema not installed");
+    }
+    assertClosed(ports.tcp());
+    assertUdpReleased(ports.udp());
+    try (var invalid = launch(ports, xml, true, List.of(jars.provider()), tcp, udp,
+        "--transport.probe.property.receive-ceiling=1")) {
+      invalid.expectFailure("Invalid independent datagram receive-ceiling");
+    }
+    assertClosed(ports.tcp());
+    assertUdpReleased(ports.udp());
+    try (var duplicate = launch(ports, xml, true, List.of(jars.duplicateDatagram()), tcp, udp)) {
+      duplicate.expectFailure("Duplicate datagram provider: external-datagram-probe");
+    }
+    assertClosed(ports.tcp());
+    assertUdpReleased(ports.udp());
+    assertEquals(before, packagedCoreHashes(), "Provider acceptance must not modify the packaged host");
+  }
+
+  /**
    * The original provider JAR and a variant with a deliberately conflicting service entry.
    *
    * @param provider valid external provider
-   * @param duplicate duplicate-service negative control
+   * @param duplicate duplicate stream-service negative control
+   * @param duplicateDatagram duplicate datagram-service negative control
    * @since 2.0.0
    */
-  private record ProbeJars(Path provider, Path duplicate) { }
+  private record ProbeJars(Path provider, Path duplicate, Path duplicateDatagram) { }
 
   private ProbeJars buildExternalProbeJars() throws Exception {
     Path testClasses = Path.of(getClass().getProtectionDomain().getCodeSource()
@@ -302,16 +382,21 @@ class ConfiguredTransportLauncherTest {
     var errors = new java.io.ByteArrayOutputStream();
     int result = compiler.run(null, null, errors, "--release", "21", "-proc:none",
         "-classpath", spi.toString(), "-d", classes.toString(),
-        source.resolve("ProbeProvider.java").toString(), source.resolve("ProbeSchema.java").toString());
+        source.resolve("ProbeProvider.java").toString(), source.resolve("ProbeSchema.java").toString(),
+        source.resolve("ProbeDatagramProvider.java").toString(),
+        source.resolve("ProbeDatagramSchema.java").toString());
     assertEquals(0, result, errors.toString(StandardCharsets.UTF_8));
     Path provider = directory.resolve("external-stream-probe.jar");
     Path duplicate = directory.resolve("external-stream-duplicate.jar");
-    writeProbeJar(provider, classes, false);
-    writeProbeJar(duplicate, classes, true);
-    return new ProbeJars(provider, duplicate);
+    Path duplicateDatagram = directory.resolve("external-datagram-duplicate.jar");
+    writeProbeJar(provider, classes, false, false);
+    writeProbeJar(duplicate, classes, true, false);
+    writeProbeJar(duplicateDatagram, classes, false, true);
+    return new ProbeJars(provider, duplicate, duplicateDatagram);
   }
 
-  private static void writeProbeJar(Path output, Path classes, boolean duplicate) throws IOException {
+  private static void writeProbeJar(Path output, Path classes, boolean duplicate,
+      boolean duplicateDatagram) throws IOException {
     try (var archive = new java.util.jar.JarOutputStream(Files.newOutputStream(output));
          var paths = Files.walk(classes)) {
       for (Path path : paths.filter(Files::isRegularFile).sorted().toList()) {
@@ -329,7 +414,16 @@ class ConfiguredTransportLauncherTest {
       archive.closeEntry();
       archive.putNextEntry(new java.util.jar.JarEntry(
           "META-INF/services/com.tenio.core.transport.configuration.TransportConfigurationSchema"));
-      archive.write("example.tenio.canary.ProbeSchema\n".getBytes(StandardCharsets.UTF_8));
+      archive.write(("example.tenio.canary.ProbeSchema\n"
+          + "example.tenio.canary.ProbeDatagramSchema\n").getBytes(StandardCharsets.UTF_8));
+      archive.closeEntry();
+      archive.putNextEntry(new java.util.jar.JarEntry(
+          "META-INF/services/com.tenio.core.transport.api.DatagramListenerProvider"));
+      String datagram = "example.tenio.canary.ProbeDatagramProvider\n";
+      if (duplicateDatagram) {
+        datagram += "example.tenio.canary.ProbeDatagramProvider$Duplicate\n";
+      }
+      archive.write(datagram.getBytes(StandardCharsets.UTF_8));
       archive.closeEntry();
     }
   }
@@ -1691,9 +1785,14 @@ class ConfiguredTransportLauncherTest {
     }
 
     private void awaitLine(String line) throws Exception {
+      awaitLineAfter(line, 0);
+    }
+
+    private void awaitLineAfter(String line, int offset) throws Exception {
       long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT);
       do {
-        if (log().lines().anyMatch(line::equals)) {
+        var current = log();
+        if (current.length() >= offset && current.substring(offset).lines().anyMatch(line::equals)) {
           return;
         }
         if (!process.isAlive()) {

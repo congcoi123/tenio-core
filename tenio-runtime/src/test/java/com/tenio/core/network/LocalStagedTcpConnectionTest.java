@@ -306,6 +306,7 @@ class LocalStagedTcpConnectionTest {
     try (var udp = DatagramChannel.open()) {
       udp.bind(new InetSocketAddress("127.0.0.1", 0));
       udp.configureBlocking(false);
+      var sender = new com.tenio.core.transport.nio.NioDatagramSender(udp);
       var peer = new InetSocketAddress("127.0.0.1", 20001);
       var route = network.openLocalStagedTcp(0);
       Connection session;
@@ -313,22 +314,22 @@ class LocalStagedTcpConnectionTest {
         client.getOutputStream().write(encode(DataUtility.newZeroMap().putString("name", "udp")));
         session = observed.poll(TIMEOUT, TimeUnit.SECONDS);
         assertNotNull(session);
-        assertFalse(manager.addStagedDatagramForConnection(udp, 31, session, peer));
+        assertFalse(manager.addStagedDatagramForConnection(sender, 31, session, peer));
         assertTrue(ConnectionContext.require(session).associatePlayer(mock(PlayerOwnership.class)));
         assertFalse(manager.addStagedDatagramForConnection(
-            udp, 31, session, new InetSocketAddress("127.0.0.2", 20001)));
+            sender, 31, session, new InetSocketAddress("127.0.0.2", 20001)));
         assertThrows(IllegalArgumentException.class,
-            () -> manager.addDatagramForConnection(udp, 31, session));
-        assertTrue(manager.addStagedDatagramForConnection(udp, 31, session, peer));
+            () -> manager.addDatagramForConnection(sender, 31, session));
+        assertTrue(manager.addStagedDatagramForConnection(sender, 31, session, peer));
         assertSame(session, manager.getConnectionByDatagram(31));
         assertEquals(peer, session.getDatagramRemoteAddress());
-        assertFalse(manager.addStagedDatagramForConnection(udp, 32, session, peer));
+        assertFalse(manager.addStagedDatagramForConnection(sender, 32, session, peer));
         assertNull(manager.getConnectionByDatagram(32));
         client.shutdownOutput();
       }
       awaitSessions(network, 0);
       assertNull(manager.getConnectionByDatagram(31));
-      assertFalse(manager.addStagedDatagramForConnection(udp, 33, session, peer));
+      assertFalse(manager.addStagedDatagramForConnection(sender, 33, session, peer));
       route.stop().toCompletableFuture().get(TIMEOUT, TimeUnit.SECONDS);
       assertTrue(udp.isOpen());
     } finally {

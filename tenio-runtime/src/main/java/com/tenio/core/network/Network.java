@@ -41,6 +41,7 @@ import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.service.Service;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
+import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import jakarta.servlet.http.HttpServlet;
 import java.nio.ByteBuffer;
 import java.util.Map;
@@ -106,6 +107,13 @@ public interface Network extends Service {
    * @param configured true when the normal TCP endpoint is provided by NIO
    */
   default void configurePrimaryNio(boolean configured) { }
+
+  /**
+   * Selects the validated connectionless listener before initialization.
+   * @param settings resolved provider and endpoint settings
+   * @since 2.0.0
+   */
+  default void configureDatagramListener(ConfiguredDatagramListener settings) { }
 
   /**
    * Opens the exact configured primary stream endpoint using the active session pipeline.

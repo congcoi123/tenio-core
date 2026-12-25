@@ -79,6 +79,9 @@ and KCP are planned for 2.1.0.
 | [tenio-runtime](tenio-runtime/README.md) | Runtime composition, stream protocol, staged orchestration and central integration tests |
 
 Runtime retains the existing application handshake, codec, controller and service-lifecycle adapters.
+Named reliable-stream and connectionless listener factories are resolved through SPI
+service discovery; the providers own physical I/O. Datagram authentication and routing
+remain runtime responsibilities. See the [provider configuration manual](docs/configuration-overrides.md).
 Reliable stream protocol and local staging are runtime packages rather than separate artifacts.
 Player, Room, Channel and Connection contracts are in API; native channels, decoder
 state, queues, admission transitions and traffic accounting are runtime internals.

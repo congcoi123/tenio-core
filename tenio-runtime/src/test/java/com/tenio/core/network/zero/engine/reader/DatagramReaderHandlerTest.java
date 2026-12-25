@@ -264,7 +264,8 @@ class DatagramReaderHandlerTest {
     method.setAccessible(true);
     method.invoke(readerHandler, datagramChannel, selectionKey, ByteBuffer.allocate(512));
 
-    verify(ioHandler, timeout(1000)).channelException(eq(datagramChannel), any(Exception.class));
+    verify(ioHandler, timeout(1000)).channelException(
+        any(com.tenio.core.transport.channel.DatagramSender.class), any(Exception.class));
     readerHandler.shutdown();
   }
 }

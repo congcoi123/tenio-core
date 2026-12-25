@@ -4,6 +4,7 @@
 
 ### Architecture and API
 - Discover reliable single-stream listener factories via the transport SPI, retain provider settings through bootstrap and register actual provider identity on physical connections. Run an isolated external-provider JAR acceptance test.
+- Discover connectionless listener factories through SPI; carry validated options to the provider and route authenticated datagrams without exposing native socket handles to Core. Test an independently compiled companion provider.
 - Moved named transport defaults, option validation and UDP companion rules into discoverable transport-module schemas. Reject missing or duplicate schemas and enabled transports without a runtime binding.
 - Documented and separately reported the benchmark-only historical Zero baseline.
 - Removed the Zero TCP/UDP engine from production artifacts; retained its isolated benchmark-only comparison fixtures. All normal and local test listeners use NIO; retired selector strings and fallback routes are rejected.

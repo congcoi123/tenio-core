@@ -42,7 +42,7 @@ import com.tenio.core.network.zero.handler.DatagramIoHandler;
 
 import java.io.IOException;
 import java.net.SocketAddress;
-import java.nio.channels.DatagramChannel;
+import com.tenio.core.transport.channel.DatagramSender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -75,7 +75,7 @@ class DatagramIoHandlerImplTest {
   @Test
   @DisplayName("channelRead emits DATAGRAM_CHANNEL_READ_MESSAGE_FIRST_TIME")
   void testChannelReadEmitsDatagramChannelReadMessageFirstTime() {
-    DatagramChannel datagramChannel = mock(DatagramChannel.class);
+    DatagramSender datagramChannel = mock(DatagramSender.class);
     SocketAddress remoteAddress = mock(SocketAddress.class);
     DataCollection message = mock(DataCollection.class);
 
@@ -99,7 +99,7 @@ class DatagramIoHandlerImplTest {
   @Test
   @DisplayName("channelException does not throw and emits no event")
   void testChannelExceptionDoesNothing() {
-    DatagramChannel datagramChannel = mock(DatagramChannel.class);
+    DatagramSender datagramChannel = mock(DatagramSender.class);
     Exception exception = new RuntimeException("udp error");
 
     assertDoesNotThrow(() -> handler.channelException(datagramChannel, exception));

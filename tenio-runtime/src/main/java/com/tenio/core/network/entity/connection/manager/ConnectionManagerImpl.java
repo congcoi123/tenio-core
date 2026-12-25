@@ -38,7 +38,6 @@ import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import io.netty.channel.Channel;
 import com.tenio.core.transport.netty.NettyClientConnectionBridge;
-import com.tenio.core.transport.nio.LocalDatagramDelivery;
 import com.tenio.core.transport.nio.NioTcpTransportConnection;
 import com.tenio.core.transport.api.DefaultClientConnection;
 import com.tenio.core.transport.session.ConnectionBinding;
@@ -48,7 +47,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.Optional;
 import java.net.SocketAddress;
-import java.nio.channels.DatagramChannel;
+import com.tenio.core.transport.channel.DatagramSender;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 import java.util.ArrayList;
@@ -222,7 +221,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public void addDatagramForConnection(DatagramChannel datagramChannel, int udpConvey, Connection session) {
+  public void addDatagramForConnection(DatagramSender datagramChannel, int udpConvey, Connection session) {
     if (session.isStagedTcp()) {
       throw new IllegalArgumentException("Use authenticated staged UDP association");
     }
@@ -240,20 +239,13 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public boolean addStagedDatagramForConnection(DatagramChannel datagramChannel, int udpConvey,
+  public boolean addStagedDatagramForConnection(DatagramSender datagramChannel, int udpConvey,
       Connection session, SocketAddress remote) {
     if (session == null || !session.isStagedTcp() || datagramChannel == null
-        || !datagramChannel.isOpen() || datagramChannel.isBlocking()
-        || udpConvey < 0 || !LocalDatagramDelivery.matchesPeer(session.getSocketRemoteAddress(), remote)
+        || !datagramChannel.isAvailable()
+        || udpConvey < 0 || !DatagramAssociationPolicy.matchesPeer(session.getSocketRemoteAddress(), remote)
         || (ConnectionContext.require(session).isLocalStagingTcp()
-            && !LocalDatagramDelivery.matchesLoopbackPeer(session.getSocketRemoteAddress(), remote))) {
-      return false;
-    }
-    try {
-      if (datagramChannel.getLocalAddress() == null) {
-        return false;
-      }
-    } catch (IOException closed) {
+            && !DatagramAssociationPolicy.matchesLoopbackPeer(session.getSocketRemoteAddress(), remote))) {
       return false;
     }
     lock.writeLock().lock();

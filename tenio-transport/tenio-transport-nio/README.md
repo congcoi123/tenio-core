@@ -58,8 +58,10 @@ The `NioTcpStreamTransportProvider` factory registers the canonical
 
 ## UDP lifecycle
 
-The primary NIO and loopback replacement routes bind their UDP companion
-through `NioDatagramServer`, independently of the Zero stream engine.
+The NioDatagramListenerProvider registers nio-udp through SPI discovery.
+It binds through NioDatagramServer independently of the Zero stream engine
+and adapts each shared physical socket to a borrowed DatagramSender
+without exposing native channels to runtime.
 A bounded selector and dispatch queue are assigned to each configured reader.
 Binding completes before activation; oversized packets and queue overflow
 are dropped rather than decoded as truncated frames. Every bound socket
