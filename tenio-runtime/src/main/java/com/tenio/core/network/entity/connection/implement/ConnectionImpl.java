@@ -37,7 +37,7 @@ import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.network.codec.packet.PacketReadState;
 import com.tenio.core.network.codec.packet.PendingPacket;
 import com.tenio.core.network.codec.packet.ProcessedPacket;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -45,7 +45,7 @@ import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.channel.DatagramSender;
-import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
+import com.tenio.core.transport.staging.StreamPacketEndpoint.ApplicationConnection;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
@@ -62,8 +62,8 @@ import java.util.function.LongSupplier;
 /**
  * The implementation for session.
  * <p>Directional timestamps are visible across network/watchdog threads, and traffic
- * totals use atomic counters. Attached UDP contributes to general receive statistics;
- * the reliable receive timestamp is reserved for primary TCP/WebSocket byte receipt.
+ * totals use atomic counters. Attached datagrams contribute to general receive statistics;
+ * the reliable receive timestamp is reserved for primary reliable receipt.
  * Creation initializes all timestamps, allowing a new connection a full receive window.
  *
  * @see Connection
@@ -90,9 +90,9 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private final AtomicLong droppedPackets;
     private volatile String name;
     private ConnectionManager sessionManager;
-    private ApplicationConnection stagedTcpConnection;
-    private boolean localStagingTcp;
-    private CompletableFuture<Void> stagedTcpCleanup;
+    private ApplicationConnection streamConnection;
+    private boolean localStreamPilot;
+    private CompletableFuture<Void> streamCleanup;
     private final AtomicReference<Runnable> retirementAction = new AtomicReference<>();
     private DatagramSender datagramChannel;
     private ClientConnection messageConnection;
@@ -106,10 +106,10 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private ProcessedPacket processedPacket;
     private volatile PendingPacket pendingPacket;
     private volatile PacketReadState packetReadState;
-    private volatile TransportType transportType;
-    private volatile InetSocketAddress socketRemoteAddress;
+    private volatile TransportKind transportKind;
+    private volatile InetSocketAddress reliableRemoteAddress;
     private volatile InetSocketAddress datagramRemoteAddress;
-    private volatile int udpConvey;
+    private volatile int datagramConvey;
     private volatile long inactivatedTime;
     private volatile long lastActivityTime;
     /**
@@ -121,10 +121,10 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
      */
     private volatile long lastWriteTime;
     /**
-     * Latest TCP/WebSocket byte receipt; attached UDP must never renew this deadline.
+     * Latest reliable receipt; attached datagrams must never renew this deadline.
      */
     private volatile long lastReliableReadTime;
-    private volatile boolean hasUdp;
+    private volatile boolean datagramAssociated;
     private volatile boolean closeAfterPendingWriteMarked;
 
     private int maxIdleTimeInSecond;
@@ -136,8 +136,8 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
      */
     protected ConnectionImpl() {
         id = ID_COUNTER.getAndIncrement();
-        transportType = TransportType.UNKNOWN;
-        udpConvey = Connection.EMPTY_DATAGRAM_CONVEY_ID;
+        transportKind = TransportKind.UNKNOWN;
+        datagramConvey = Connection.EMPTY_DATAGRAM_CONVEY_ID;
         atomicState = new AtomicReference<>(State.INITIALIZED);
         playerAssociationLock = new Object();
         atomicAssociatedState = new AtomicReference<>(AssociatedState.NONE);
@@ -363,29 +363,29 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public TransportType getTransportType() {
-        return transportType;
+    public TransportKind getTransportKind() {
+        return transportKind;
     }
 
     @Override
-    public boolean isTcp() {
-        return getTransportType() == TransportType.TCP;
+    public boolean isStream() {
+        return getTransportKind() == TransportKind.STREAM;
     }
 
     @Override
-    public boolean containsUdp() {
-        return hasUdp;
+    public boolean hasDatagramAssociation() {
+        return datagramAssociated;
     }
 
     @Override
     public boolean hasReliableRoute() {
-        return stagedTcpConnection != null || messageConnection != null;
+        return streamConnection != null || messageConnection != null;
     }
 
     @Override
     public boolean hasDatagramRoute() {
         var sender = datagramChannel;
-        return hasUdp && datagramRemoteAddress != null && sender != null && sender.isAvailable();
+        return datagramAssociated && datagramRemoteAddress != null && sender != null && sender.isAvailable();
     }
 
     @Override
@@ -415,33 +415,33 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     /**
-     * Configures a staging socket without pretending that it has a legacy selector key.
+     * Configures an explicitly isolated stream pilot.
      *
      * @param connection the one physical staging route
      * @param remote an address already admitted by the active connection filter
      * @return the configured, not yet activated session
      */
-    public static Connection newStagedTcp(ApplicationConnection connection, InetSocketAddress remote) {
-        return newProviderTcp(connection, remote, true);
+    public static Connection newPilotStream(ApplicationConnection connection, InetSocketAddress remote) {
+        return newProviderStream(connection, remote, true);
     }
 
     /**
-     * Creates the runtime session for a provider-managed TCP connection.
+     * Creates the runtime session for a provider-managed stream connection.
      * @param connection fresh physical provider route
      * @param remote transport-observed peer address
      * @param localOnly whether this is an isolated staging listener
      * @return configured, not yet activated runtime session
      */
-    public static Connection newProviderTcp(ApplicationConnection connection, InetSocketAddress remote,
+    public static Connection newProviderStream(ApplicationConnection connection, InetSocketAddress remote,
             boolean localOnly) {
         if (connection == null || remote == null || remote.getAddress() == null
                 || (localOnly && !remote.getAddress().isLoopbackAddress())) {
-            throw new IllegalArgumentException("Fresh provider TCP session and permitted peer required");
+            throw new IllegalArgumentException("Fresh provider stream connection and permitted peer required");
         }
         var session = new ConnectionImpl();
-        session.localStagingTcp = localOnly;
-        session.stagedTcpConnection = connection;
-        session.stagedTcpCleanup = new CompletableFuture<>();
+        session.localStreamPilot = localOnly;
+        session.streamConnection = connection;
+        session.streamCleanup = new CompletableFuture<>();
         session.configureStreamTransport(remote);
         return session;
     }
@@ -455,14 +455,14 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
      * @throws IllegalArgumentException if the peer is absent
      */
     protected final void configureStreamTransport(InetSocketAddress remote) {
-        if (getTransportType() != TransportType.UNKNOWN) {
+        if (getTransportKind() != TransportKind.UNKNOWN) {
             throw new IllegalCallerException("A reliable transport is already configured");
         }
         if (remote == null || remote.getAddress() == null) {
             throw new IllegalArgumentException("A resolved peer is required");
         }
-        transportType = TransportType.TCP;
-        socketRemoteAddress = remote;
+        transportKind = TransportKind.STREAM;
+        reliableRemoteAddress = remote;
         createPacketSocketHandler();
     }
 
@@ -472,8 +472,8 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
      * @throws IOException if a transport fails synchronously during retirement
      */
     protected void closeStreamTransport() throws IOException {
-        if (stagedTcpConnection != null) {
-            stagedTcpConnection.closeAsync();
+        if (streamConnection != null) {
+            streamConnection.closeAsync();
         }
     }
 
@@ -490,29 +490,29 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public boolean isStagedTcp() {
-        return stagedTcpConnection != null;
+    public boolean hasManagedStream() {
+        return streamConnection != null;
     }
 
     @Override
-    public boolean isLocalStagingTcp() {
-        return localStagingTcp;
+    public boolean isLocalStreamPilot() {
+        return localStreamPilot;
     }
 
     @Override
-    public CompletionStage<Void> stagedTcpCleanup() {
-        return stagedTcpCleanup == null ? ConnectionContext.super.stagedTcpCleanup()
-                : stagedTcpCleanup.minimalCompletionStage();
+    public CompletionStage<Void> streamCleanup() {
+        return streamCleanup == null ? ConnectionContext.super.streamCleanup()
+                : streamCleanup.minimalCompletionStage();
     }
 
     @Override
-    public boolean isWebSocket() {
-        return getTransportType() == TransportType.WEB_SOCKET;
+    public boolean isMessage() {
+        return getTransportKind() == TransportKind.MESSAGE;
     }
 
     @Override
-    public SocketAddress getSocketRemoteAddress() {
-        return socketRemoteAddress;
+    public SocketAddress getReliableRemoteAddress() {
+        return reliableRemoteAddress;
     }
 
     @Override
@@ -536,15 +536,15 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public void configureDatagramChannel(DatagramSender datagramChannel, int udpConvey) {
+    public void configureDatagramChannel(DatagramSender datagramChannel, int datagramConvey) {
         this.datagramChannel = datagramChannel;
         if (this.datagramChannel == null) {
             datagramRemoteAddress = null;
-            this.udpConvey = Connection.EMPTY_DATAGRAM_CONVEY_ID;
-            hasUdp = false;
+            this.datagramConvey = Connection.EMPTY_DATAGRAM_CONVEY_ID;
+            datagramAssociated = false;
         } else {
-            this.udpConvey = udpConvey;
-            hasUdp = true;
+            this.datagramConvey = datagramConvey;
+            datagramAssociated = true;
         }
     }
 
@@ -554,8 +554,8 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public int getUdpConveyId() {
-        return udpConvey;
+    public int getDatagramConveyId() {
+        return datagramConvey;
     }
 
     @Override
@@ -575,7 +575,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
 
     @Override
     public void configureMessageConnection(ClientConnection provider, InetSocketAddress remote) {
-        if (transportType != TransportType.UNKNOWN) {
+        if (transportKind != TransportKind.UNKNOWN) {
             throw new IllegalCallerException("Connection already has a transport");
         }
         if (provider == null || remote == null || remote.getAddress() == null
@@ -584,8 +584,8 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
             throw new IllegalArgumentException("Fresh message connection and resolved peer required");
         }
         messageConnection = provider;
-        socketRemoteAddress = remote;
-        transportType = TransportType.WEB_SOCKET;
+        reliableRemoteAddress = remote;
+        transportKind = TransportKind.MESSAGE;
     }
 
     @Override
@@ -746,13 +746,13 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
         try {
             finishClose(connectionDisconnectMode, playerDisconnectMode);
         } catch (IOException | RuntimeException | Error failure) {
-            if (stagedTcpCleanup != null) {
-                stagedTcpCleanup.completeExceptionally(failure);
+            if (streamCleanup != null) {
+                streamCleanup.completeExceptionally(failure);
             }
             throw failure;
         }
-        if (stagedTcpCleanup != null) {
-            stagedTcpCleanup.complete(null);
+        if (streamCleanup != null) {
+            streamCleanup.complete(null);
         }
     }
 
@@ -761,12 +761,12 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
         inactivatedTime = now();
         var history = sessionManager == null ? null : sessionManager.getOperationalHistory();
         if (history != null) {
-            history.record(id, String.valueOf(transportType), OperationalHistory.Kind.DISCONNECT,
+            history.record(id, String.valueOf(transportKind), OperationalHistory.Kind.DISCONNECT,
                     String.valueOf(connectionDisconnectMode));
         }
 
-        if (connectionFilter != null && socketRemoteAddress != null) {
-            connectionFilter.removeAddress(socketRemoteAddress.getAddress().getHostAddress());
+        if (connectionFilter != null && reliableRemoteAddress != null) {
+            connectionFilter.removeAddress(reliableRemoteAddress.getAddress().getHostAddress());
         }
 
         // clear inbound queue
@@ -782,12 +782,12 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
         // Retire connection-owned resources before closing the endpoint.
         retireConnectionResources();
 
-        switch (transportType) {
-            case TCP:
+        switch (transportKind) {
+            case STREAM:
                 closeStreamTransport();
                 break;
 
-            case WEB_SOCKET:
+            case MESSAGE:
                 if (messageConnection != null) {
                     messageConnection.closeAsync();
                 }
@@ -867,13 +867,13 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
                 "id=" + id +
                 ", createdTime=" + createdTime +
                 ", name='" + name + '\'' +
-                ", transportType=" + transportType +
-                ", socketRemoteAddress='" +
-                (socketRemoteAddress == null ? "null" :
-                        (socketRemoteAddress.getAddress() + ":" + socketRemoteAddress.getPort())) + '\'' +
+                ", transportKind=" + transportKind +
+                ", reliableRemoteAddress='" +
+                (reliableRemoteAddress == null ? "null" :
+                        (reliableRemoteAddress.getAddress() + ":" + reliableRemoteAddress.getPort())) + '\'' +
                 ", datagramRemoteAddress='" + (datagramRemoteAddress == null ? "null" :
                 (datagramRemoteAddress.getAddress() + ":" + datagramRemoteAddress.getPort())) + '\'' +
-                ", udpConvey=" + udpConvey +
+                ", datagramConvey=" + datagramConvey +
                 ", maxIdleTimeInSecond=" + maxIdleTimeInSecond +
                 ", inactivatedTime=" + inactivatedTime +
                 ", lastActivityTime=" + lastActivityTime +
@@ -885,7 +885,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
                 ", readMessages=" + readMessages.get() +
                 ", droppedPackets=" + droppedPackets.get() +
                 ", state=" + atomicState.get() +
-                ", hasUdp=" + hasUdp +
+                ", datagramAssociated=" + datagramAssociated +
                 ", associatedState=" + atomicAssociatedState.get() +
                 ", remainingInboundQueue=" + inboundQueueCount.intValue() +
                 ", remainingOutboundQueue=" +

@@ -39,7 +39,7 @@ import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.Packet;
@@ -183,7 +183,7 @@ class NettyWebSocketImplTest {
   @DisplayName("setWebSocketConfiguration does not throw")
   void testSetWebSocketConfigurationDoesNotThrow() {
     SocketConfiguration config =
-        new SocketConfiguration("websocket", TransportType.WEB_SOCKET, 8080, 4);
+        new SocketConfiguration("websocket", SocketConfigurationType.WEB_SOCKET, 8080, 4);
     assertDoesNotThrow(() -> webSocket.setWebSocketConfiguration(config));
   }
 
@@ -244,7 +244,7 @@ class NettyWebSocketImplTest {
   @DisplayName("initialize then start then shutdown covers attemptToStart and attemptToShutdown")
   void testInitializeThenStartThenShutdown() {
     SocketConfiguration config =
-        new SocketConfiguration("websocket", TransportType.WEB_SOCKET, 8080, 4);
+        new SocketConfiguration("websocket", SocketConfigurationType.WEB_SOCKET, 8080, 4);
     webSocket.setWebSocketConfiguration(config);
     webSocket.setConnectionManager(mock(HistoricalWebSocketConnections.class));
     webSocket.setPacketDecoder(mock(BinaryPacketDecoder.class));
@@ -293,7 +293,7 @@ class NettyWebSocketImplTest {
   @DisplayName("initialize then start then activate then shutdown covers full lifecycle including close")
   void testInitializeThenStartThenActivateThenShutdown() {
     SocketConfiguration config =
-        new SocketConfiguration("websocket", TransportType.WEB_SOCKET, 0, 4);
+        new SocketConfiguration("websocket", SocketConfigurationType.WEB_SOCKET, 0, 4);
     webSocket.setWebSocketConfiguration(config);
     webSocket.setConnectionManager(mock(HistoricalWebSocketConnections.class));
     webSocket.setPacketDecoder(mock(BinaryPacketDecoder.class));

@@ -24,7 +24,15 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.outbound.packet.implement;
 
-import com.tenio.core.network.define.TransportType;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.spy;
+
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
@@ -35,14 +43,6 @@ import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.spy;
 
 /**
  * Exercises delivery policy behavior through {@code replaceableUpdateCanReplaceAtCapacityButImportantOrderIsKept},
@@ -239,14 +239,14 @@ class DeliveryPolicyTest {
         var q = queue(100);
         for (int i = 0; i < 90; i++) {
             var tcp = packet(1, null);
-            tcp.setTransportType(TransportType.TCP);
+            tcp.setTransportKind(TransportKind.STREAM);
             q.put(tcp);
         }
         for (var options : new DeliveryOptions[]{null, DeliveryOptions.important(),
                 DeliveryOptions.replaceable("udp-state", Duration.ZERO),
                 DeliveryOptions.bestEffort(Duration.ZERO)}) {
             var udp = packet(1, options);
-            udp.setTransportType(TransportType.UDP);
+            udp.setTransportKind(TransportKind.DATAGRAM);
             assertEquals(OutboundQueue.Admission.SILENTLY_POLICY_REJECTED, q.putWithDelivery(udp));
         }
         assertEquals(90, q.getSize());
@@ -259,18 +259,18 @@ class DeliveryPolicyTest {
         var original = new ArrayList<Packet>();
         for (int i = 0; i < 90; i++) {
             var entry = packet(1, null);
-            entry.setTransportType(TransportType.UDP);
+            entry.setTransportKind(TransportKind.DATAGRAM);
             original.add(entry);
             q.put(entry);
         }
         var udp = packet(1, null);
-        udp.setTransportType(TransportType.UDP);
+        udp.setTransportKind(TransportKind.DATAGRAM);
         assertEquals(OutboundQueue.Admission.SILENTLY_POLICY_REJECTED, q.putWithDelivery(udp));
         assertEquals(90, q.getSize());
         assertEquals(1, q.statistics().policyDrops());
         for (int i = 90; i < 100; i++) {
             var entry = packet(1, null);
-            entry.setTransportType(TransportType.TCP);
+            entry.setTransportKind(TransportKind.STREAM);
             original.add(entry);
             q.put(entry);
         }
@@ -290,12 +290,12 @@ class DeliveryPolicyTest {
         var original = new ArrayList<Packet>();
         for (int i = 0; i < 91; i++) {
             var entry = packet(1, i == 1 ? DeliveryOptions.replaceable("position", Duration.ZERO) : null);
-            entry.setTransportType(i == 1 ? TransportType.UDP : TransportType.TCP);
+            entry.setTransportKind(i == 1 ? TransportKind.DATAGRAM : TransportKind.STREAM);
             original.add(entry);
             q.put(entry);
         }
         var replacement = packet(2, DeliveryOptions.replaceable("position", Duration.ZERO));
-        replacement.setTransportType(TransportType.UDP);
+        replacement.setTransportKind(TransportKind.DATAGRAM);
         assertEquals(OutboundQueue.Admission.SILENTLY_POLICY_REJECTED, q.putWithDelivery(replacement));
         assertEquals(91, q.getSize());
         assertEquals(91, q.deliveryStatistics().queuedBytes());
@@ -311,16 +311,16 @@ class DeliveryPolicyTest {
         var q = queue(100);
         for (int i = 0; i < 90; i++) {
             var entry = packet(1, i == 0 ? DeliveryOptions.replaceable("position", Duration.ZERO) : null);
-            entry.setTransportType(i == 0 ? TransportType.UDP : TransportType.TCP);
+            entry.setTransportKind(i == 0 ? TransportKind.DATAGRAM : TransportKind.STREAM);
             q.put(entry);
         }
         var replacement = packet(2, DeliveryOptions.replaceable("position", Duration.ZERO));
-        replacement.setTransportType(TransportType.UDP);
+        replacement.setTransportKind(TransportKind.DATAGRAM);
         q.put(replacement);
         assertEquals(90, q.getSize());
         assertEquals(1, q.deliveryStatistics().replaced());
         for (int i = 1; i < 90; i++) {
-            assertTrue(q.take().isTcp());
+            assertTrue(q.take().isStream());
         }
         assertSame(replacement, q.take());
     }
@@ -331,11 +331,11 @@ class DeliveryPolicyTest {
         q.configureOutboundQueuePolicy((queue, packet, capacityExceeded) -> Decision.ACCEPT);
         for (int i = 0; i < 4; i++) {
             var udp = packet(1, null);
-            udp.setTransportType(TransportType.UDP);
+            udp.setTransportKind(TransportKind.DATAGRAM);
             q.put(udp);
         }
         var extra = packet(1, null);
-        extra.setTransportType(TransportType.UDP);
+        extra.setTransportKind(TransportKind.DATAGRAM);
         assertEquals(OutboundQueue.Admission.DROPPED, q.putWithDelivery(extra));
     }
 
@@ -345,7 +345,7 @@ class DeliveryPolicyTest {
         var q = queue(20);
         for (int i = 0; i < 18; i++) {
             var tcp = packet(1, null);
-            tcp.setTransportType(TransportType.TCP);
+            tcp.setTransportKind(TransportKind.STREAM);
             q.put(tcp);
         }
         var options = switch (mode) {
@@ -354,13 +354,40 @@ class DeliveryPolicyTest {
             case BEST_EFFORT -> DeliveryOptions.bestEffort(Duration.ZERO);
         };
         var tcp = packet(1, options);
-        tcp.setTransportType(TransportType.TCP);
+        tcp.setTransportKind(TransportKind.STREAM);
         q.put(tcp);
         assertEquals(19, q.getSize());
         var finalTcp = packet(1, null);
-        finalTcp.setTransportType(TransportType.TCP);
+        finalTcp.setTransportKind(TransportKind.STREAM);
         q.put(finalTcp);
         assertEquals(20, q.getSize());
         assertEquals(OutboundQueue.Admission.DROPPED, q.putWithDelivery(packet(1, null)));
     }
+
+    /** Same application key cannot collapse distinct framing/delivery kinds. */
+    @Test
+    void replacementRemainsInsideTheResolvedTransportKind() {
+        var queue = queue(8);
+        var options = DeliveryOptions.replaceable("shared-state", Duration.ZERO);
+        var stream = packet(1, options);
+        stream.setTransportKind(TransportKind.STREAM);
+        var message = packet(2, options);
+        message.setTransportKind(TransportKind.MESSAGE);
+        var datagram = packet(3, options);
+        datagram.setTransportKind(TransportKind.DATAGRAM);
+        queue.put(stream);
+        queue.put(message);
+        queue.put(datagram);
+        assertEquals(3, queue.getSize());
+
+        var replacement = packet(4, options);
+        replacement.setTransportKind(TransportKind.STREAM);
+        queue.put(replacement);
+        assertEquals(3, queue.getSize());
+        assertSame(message, queue.take());
+        assertSame(datagram, queue.take());
+        assertSame(replacement, queue.take());
+        assertEquals(1, queue.deliveryStatistics().replaced());
+    }
+
 }

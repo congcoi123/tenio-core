@@ -24,20 +24,19 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.protocol;
 
-import com.tenio.core.transport.legacy.protocol.OutboundQueueDispatcher;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
+import com.tenio.core.transport.legacy.protocol.OutboundQueueDispatcher;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -200,7 +199,7 @@ class OutboundQueueDispatcherTest {
     Packet reliable = packet(1);
     Packet datagram = packet(2);
     Packet last = packet(3);
-    when(datagram.isUdp()).thenReturn(true);
+    when(datagram.isDatagram()).thenReturn(true);
     when(last.isMarkedAsLast()).thenReturn(true);
     queue.put(reliable);
     queue.put(datagram);

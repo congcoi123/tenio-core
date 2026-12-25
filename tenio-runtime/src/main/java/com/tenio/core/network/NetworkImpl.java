@@ -49,7 +49,7 @@ import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
-import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
+import com.tenio.core.transport.configuration.LocalStreamPilotSettings;
 import com.tenio.core.transport.configuration.TransportServerConfig;
 import jakarta.servlet.http.HttpServlet;
 import java.io.IOException;
@@ -94,8 +94,8 @@ public final class NetworkImpl extends AbstractManager implements Network {
   private BinaryPacketDecoder stagedDecoder;
   private boolean stagingReady;
   private boolean stagingShutdown;
-  private volatile LocalStagedTcp stagedTcp;
-  private volatile LocalStagedTcp configuredTcp;
+  private volatile StreamEndpoint pilotStream;
+  private volatile StreamEndpoint configuredStream;
 
   private NetworkImpl(EventManager eventManager) {
     super(eventManager);
@@ -172,27 +172,27 @@ public final class NetworkImpl extends AbstractManager implements Network {
   }
 
   @Override
-  public LocalStagedTcp openLocalStagedTcp(int port) {
-    return openLocalStagedTcp(LocalStagedTcpSettings.defaults(port));
+  public StreamEndpoint openLocalStreamPilot(int port) {
+    return openLocalStreamPilot(LocalStreamPilotSettings.defaults(port));
   }
 
   @Override
-  public synchronized LocalStagedTcp openLocalStagedTcp(LocalStagedTcpSettings settings) {
+  public synchronized StreamEndpoint openLocalStreamPilot(LocalStreamPilotSettings settings) {
     if (!stagingReady || stagingShutdown || stagedEncoder == null || stagedDecoder == null) {
-      throw new IllegalStateException("Start Core before opening a local staging TCP listener");
+      throw new IllegalStateException("Start Core before opening a local stream pilot");
     }
-    if (stagedTcp != null && !stagedTcp.isSuccessfullyRetired()) {
-      throw new IllegalStateException("Previous staged TCP listener has not retired successfully");
+    if (pilotStream != null && !pilotStream.isSuccessfullyRetired()) {
+      throw new IllegalStateException("Previous stream pilot has not retired successfully");
     }
     if (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
         || !eventManager.hasSubscriber(ServerEvent.SESSION_WILL_BE_CLOSED)) {
-      throw new IllegalStateException("Staged TCP requires Core login and close handlers");
+      throw new IllegalStateException("Stream pilot requires Core login and close handlers");
     }
     Objects.requireNonNull(settings, "settings");
-    var candidate = new LocalStagedTcp(settings, eventManager, sessionManager, stagedDecoder,
+    var candidate = new StreamEndpoint(settings, eventManager, sessionManager, stagedDecoder,
         stagedEncoder, networkReaderStatistic, networkWriterStatistic);
-    stagedTcp = candidate;
-    return awaitTcpStart(candidate, "staged loopback TCP");
+    pilotStream = candidate;
+    return awaitStreamStart(candidate, "local stream pilot");
   }
 
   @Override
@@ -207,30 +207,30 @@ public final class NetworkImpl extends AbstractManager implements Network {
   }
 
   @Override
-  public synchronized LocalStagedTcp openConfiguredStream(ConfiguredStreamListener settings) {
+  public synchronized StreamEndpoint openConfiguredStream(ConfiguredStreamListener settings) {
     if (!stagingReady || stagingShutdown || stagedEncoder == null || stagedDecoder == null
-        || configuredTcp != null) {
+        || configuredStream != null) {
       throw new IllegalStateException("Configured stream cannot start in the current network lifecycle");
     }
     if (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
         || !eventManager.hasSubscriber(ServerEvent.SESSION_WILL_BE_CLOSED)) {
-      throw new IllegalStateException("Configured TCP requires Core login and close handlers");
+      throw new IllegalStateException("Configured stream requires Core login and close handlers");
     }
     Objects.requireNonNull(settings, "settings");
-    var candidate = new LocalStagedTcp(settings, eventManager, sessionManager, stagedDecoder,
+    var candidate = new StreamEndpoint(settings, eventManager, sessionManager, stagedDecoder,
         stagedEncoder, networkReaderStatistic, networkWriterStatistic);
-    configuredTcp = candidate;
-    return awaitTcpStart(candidate, "configured stream " + settings.provider().id());
+    configuredStream = candidate;
+    return awaitStreamStart(candidate, "configured stream " + settings.provider().id());
   }
 
-  private LocalStagedTcp awaitTcpStart(LocalStagedTcp candidate, String description) {
+  private StreamEndpoint awaitStreamStart(StreamEndpoint candidate, String description) {
     try {
       candidate.start().toCompletableFuture().get(6, TimeUnit.SECONDS);
       return candidate;
     } catch (InterruptedException interrupted) {
       candidate.stop();
       Thread.currentThread().interrupt();
-      throw new IllegalStateException("Staged TCP startup was interrupted", interrupted);
+      throw new IllegalStateException("Stream startup was interrupted", interrupted);
     } catch (ExecutionException failure) {
       // A failed bind is already terminal; let the dedicated executor finish before
       // returning the startup error. The caller must explicitly choose any retry.
@@ -249,20 +249,20 @@ public final class NetworkImpl extends AbstractManager implements Network {
     }
   }
 
-  private void stopStagedTcp() {
-    LocalStagedTcp primary;
-    LocalStagedTcp pilot;
+  private void stopStreamEndpoints() {
+    StreamEndpoint primary;
+    StreamEndpoint pilot;
     synchronized (this) {
       stagingReady = false;
       stagingShutdown = true;
-      primary = configuredTcp;
-      pilot = stagedTcp;
+      primary = configuredStream;
+      pilot = pilotStream;
     }
-    stopTcp(primary);
-    stopTcp(pilot);
+    stopStreamEndpoint(primary);
+    stopStreamEndpoint(pilot);
   }
 
-  private void stopTcp(LocalStagedTcp candidate) {
+  private void stopStreamEndpoint(StreamEndpoint candidate) {
     if (candidate == null) {
       return;
     }
@@ -272,13 +272,13 @@ public final class NetworkImpl extends AbstractManager implements Network {
       Thread.currentThread().interrupt();
     } catch (ExecutionException | TimeoutException failure) {
       if (isWarnEnabled()) {
-        warn("Staged TCP cleanup did not complete successfully before network shutdown");
+        warn("Stream cleanup did not complete successfully before network shutdown");
       }
     }
   }
 
   private void attemptToShutdown() {
-    stopStagedTcp();
+    stopStreamEndpoints();
     httpService.shutdown();
     stopConfiguredMessage();
     stopIndependentUdp();
@@ -474,7 +474,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
                                       SocketConfiguration udpChannelConfiguration,
                                       SocketConfiguration webSocketConfiguration) {
     if (tcpSocketConfiguration != null) {
-      throw new IllegalArgumentException("TCP listeners must be opened through the NIO provider");
+      throw new IllegalArgumentException("Reliable stream listeners must be opened through a registered provider");
     }
     if (webSocketConfiguration != null) {
       throw new IllegalArgumentException("Message listeners require a resolved provider plan");
@@ -570,8 +570,8 @@ public final class NetworkImpl extends AbstractManager implements Network {
     }
 
     List<OutboundEndpoint> endpoints = new ArrayList<>();
-    var primary = configuredTcp;
-    var pilot = stagedTcp;
+    var primary = configuredStream;
+    var pilot = pilotStream;
     var messages = messageEndpoint;
     if (primary != null) {
       endpoints.add(primary);

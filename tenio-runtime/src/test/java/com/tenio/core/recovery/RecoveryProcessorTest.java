@@ -48,7 +48,7 @@ import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -75,10 +75,10 @@ class RecoveryProcessorTest {
 
     @ParameterizedTest
     @EnumSource(
-            value = TransportType.class,
-            names = {"TCP", "WEB_SOCKET"}
+            value = TransportKind.class,
+            names = {"STREAM", "MESSAGE"}
     )
-    void tcpAndWebSocketUseTheSameValidatedRecoveryAndEventOrder(TransportType transport) {
+    void tcpAndWebSocketUseTheSameValidatedRecoveryAndEventOrder(TransportKind transport) {
         var events = mock(EventManager.class);
         var api = mock(ServerApi.class);
         var player = RecoveryManagerTest.player("alice");
@@ -91,7 +91,7 @@ class RecoveryProcessorTest {
                 ArgumentMatchers.nullable(PlayerIncarnation.class))).thenAnswer(call ->
                 playerSession.compareAndSet(call.getArgument(0), call.getArgument(1)));
         when(session.isActivated()).thenReturn(true);
-        when(session.getTransportType()).thenReturn(transport);
+        when(session.getTransportKind()).thenReturn(transport);
         when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING))
                 .thenReturn(true);
         when(ConnectionContext.require(session).associatePlayer(player)).thenAnswer(call -> {
@@ -110,7 +110,7 @@ class RecoveryProcessorTest {
 
                     @Override
                     public Credentials credentials(Connection s, DataCollection message) {
-                        assertEquals(transport, s.getTransportType());
+                        assertEquals(transport, s.getTransportKind());
                         return new Credentials("alice", token[0], 0);
                     }
 

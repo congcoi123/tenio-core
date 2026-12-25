@@ -29,8 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tenio.core.configuration.define.CoreConfigurationType;
-import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.configuration.SocketConfiguration;
+import com.tenio.core.network.configuration.SocketConfigurationType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -64,8 +64,8 @@ class ConfigurationTest {
     assertAll("getSocketPortsConfiguration",
         () -> assertEquals(8032, tcp.port()),
         () -> assertEquals(8033, webSocket.port()),
-        () -> assertEquals(TransportType.TCP, tcp.type()),
-        () -> assertEquals(TransportType.WEB_SOCKET, webSocket.type())
+        () -> assertEquals(SocketConfigurationType.TCP, tcp.type()),
+        () -> assertEquals(SocketConfigurationType.WEB_SOCKET, webSocket.type())
     );
   }
 }

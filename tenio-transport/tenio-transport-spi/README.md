@@ -34,6 +34,8 @@
 
 ## Module boundary
 
+Provider capabilities and provider IDs are SPI concepts. The application-facing TransportKind describes communication boundaries without requiring a dependency on SPI. The internal local stream pilot settings remain solely for migration verification until that fixture is retired.
+
 Transport provider contracts, capabilities, channel and configuration primitives.
 
 Direct reactor dependencies: none (JDK 21 only).

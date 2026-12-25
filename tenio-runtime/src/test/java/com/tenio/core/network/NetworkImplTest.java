@@ -43,7 +43,8 @@ import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.configuration.SocketConfigurationType;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
@@ -338,7 +339,7 @@ class NetworkImplTest {
     try (var reserve = new DatagramSocket(0, InetAddress.getByName("127.0.0.1"))) {
       port = reserve.getLocalPort();
     }
-    var udp = new SocketConfiguration("udp", TransportType.UDP, port, 1);
+    var udp = new SocketConfiguration("udp", SocketConfigurationType.UDP, port, 1);
     service.setSocketAcceptorServerAddress("127.0.0.1");
     service.setSocketReaderWorkers(1);
     service.setSocketReaderBufferSize(1024);
@@ -654,12 +655,12 @@ class NetworkImplTest {
     when(content.toBinaries()).thenReturn(bytes);
     try {
       verifyWebSocketOnly(content, bytes, web, List.of(tcp, udp, web));
-      var first = service.openLocalStagedTcp(0);
+      var first = service.openLocalStreamPilot(0);
       var mixed = List.of(tcp, udp, web, stale, staleUdp);
       verifyWebSocketOnly(content, bytes, web, mixed);
       first.stop().toCompletableFuture().get(6, TimeUnit.SECONDS);
       verifyWebSocketOnly(content, bytes, web, mixed);
-      var next = service.openLocalStagedTcp(0);
+      var next = service.openLocalStreamPilot(0);
       first.stop().toCompletableFuture().get(6, TimeUnit.SECONDS);
       verifyWebSocketOnly(content, bytes, web, mixed);
       assertEquals(0L, next.queueSnapshot().admitted());
@@ -678,7 +679,7 @@ class NetworkImplTest {
     var websocket = ArgumentCaptor.forClass(Packet.class);
     verify(messageEndpoint).write(websocket.capture());
     var packet = websocket.getValue();
-    assertEquals(TransportType.WEB_SOCKET, packet.getTransportType());
+    assertEquals(TransportKind.MESSAGE, packet.getTransportKind());
     assertEquals(List.of(web), packet.getRecipients());
     assertArrayEquals(bytes, packet.getData());
     assertFalse(packet.isMarkedAsLast());

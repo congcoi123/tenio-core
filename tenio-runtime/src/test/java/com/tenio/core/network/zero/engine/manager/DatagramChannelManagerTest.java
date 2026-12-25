@@ -59,25 +59,25 @@ class DatagramChannelManagerTest {
   }
 
   @Test
-  @DisplayName("getCurrentUdpConveyId should start at zero")
+  @DisplayName("nextDatagramConveyId should start at zero")
   void testGetCurrentUdpConveyIdStartsAtZero() {
-    assertEquals(0, manager.getCurrentUdpConveyId());
+    assertEquals(0, manager.nextDatagramConveyId());
   }
 
   @Test
-  @DisplayName("getCurrentUdpConveyId should increment on each call")
+  @DisplayName("nextDatagramConveyId should increment on each call")
   void testGetCurrentUdpConveyIdIncrements() {
-    manager.getCurrentUdpConveyId(); // 0
-    assertEquals(1, manager.getCurrentUdpConveyId());
-    assertEquals(2, manager.getCurrentUdpConveyId());
+    manager.nextDatagramConveyId(); // 0
+    assertEquals(1, manager.nextDatagramConveyId());
+    assertEquals(2, manager.nextDatagramConveyId());
   }
 
   @Test
   @DisplayName("UDP Convey ID counters are independent")
   void testUdpConveyIdsAreIndependent() {
-    manager.getCurrentUdpConveyId(); // advance UDP to 1
-    manager.getCurrentUdpConveyId(); // advance UDP to 2
+    manager.nextDatagramConveyId(); // advance UDP to 1
+    manager.nextDatagramConveyId(); // advance UDP to 2
     // UDP counter should now be at 2
-    assertEquals(2, manager.getCurrentUdpConveyId());
+    assertEquals(2, manager.nextDatagramConveyId());
   }
 }

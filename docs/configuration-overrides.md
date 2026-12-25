@@ -205,6 +205,8 @@ implementations. Their options, defaults and companion constraints are
 validated before opening listeners. A missing or duplicate schema fails with
 the configuration manual. An enabled schema without a compatible factory or runtime lifecycle
 binding is rejected, rather than silently selecting another transport.
+Named listener provider IDs are distinct from the application TransportKind (Stream, Message, Datagram). The internal raw socket mapping still parses the existing tcp, udp, websocket and http slots; this is not a game connection or packet type.
+
 A compatible `DrainableStreamTransportProvider` registered in a separate
 JAR can supply the one active reliable bidirectional single-stream listener
 using its own provider ID and options. Native datagrams and independent

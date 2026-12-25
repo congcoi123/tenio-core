@@ -25,7 +25,6 @@ THE SOFTWARE.
 package com.tenio.core.transport.staging;
 
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
-
 import java.net.BindException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
@@ -82,7 +81,7 @@ final class LocalStagingPilotScenarios {
         new StagedPlayerEndpoint.Settings(true, 0, 64, 16, 1024 * 1024),
         new StagedPlayerEndpoint.Settings(true, 0, 1, 16, Integer.MAX_VALUE))) {
       try {
-        new LocalStagingPilot.Plan(settings, StagedTcpPacketEndpoint.DrainPolicy.defaults());
+        new LocalStagingPilot.Plan(settings, StreamPacketEndpoint.DrainPolicy.defaults());
         throw new AssertionError("oversized pilot accepted: " + settings);
       } catch (IllegalArgumentException expected) {
         // Rejected before creating a server or starting an executor.
@@ -243,7 +242,7 @@ final class LocalStagingPilotScenarios {
     var release = new CountDownLatch(1);
     try (var app = Executors.newSingleThreadExecutor()) {
       var pilot = new LocalStagingPilot(new NioTcpStreamTransportProvider(), plan(0, 1), app,
-          (connection, player) -> new StagedTcpPacketEndpoint.ApplicationBinding() {
+          (connection, player) -> new StreamPacketEndpoint.ApplicationBinding() {
             @Override
             public void onBytes(byte[] bytes) {
               entered.countDown();
@@ -301,7 +300,7 @@ final class LocalStagingPilotScenarios {
   private static LocalStagingPilot.Plan plan(int port, int maxConnections) {
     return new LocalStagingPilot.Plan(
         new StagedPlayerEndpoint.Settings(true, port, maxConnections, 32, 64 * 1024),
-        StagedTcpPacketEndpoint.DrainPolicy.defaults());
+        StreamPacketEndpoint.DrainPolicy.defaults());
   }
 
   private static Socket connect(InetSocketAddress address) throws Exception {

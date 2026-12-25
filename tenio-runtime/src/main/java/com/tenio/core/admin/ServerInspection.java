@@ -30,7 +30,6 @@ import com.tenio.core.network.Network;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.server.Server;
-
 import java.io.IOException;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -124,14 +123,14 @@ public final class ServerInspection {
                     rows.add("Player", name);
                     rows.add("Room ID", player.getCurrentRoom().map(Room::getId).orElse(null));
                 }
-                rows.add("Transport", session.getTransportType());
-                rows.add("UDP attached", session.containsUdp());
-                if (session.containsUdp()) {
-                    rows.add("Last UDP read age (ms)", "unavailable");
+                rows.add("Transport", session.getTransportKind());
+                rows.add("Datagram attached", session.hasDatagramAssociation());
+                if (session.hasDatagramAssociation()) {
+                    rows.add("Last datagram read age (ms)", "unavailable");
                 }
                 rows.add("Last read age (ms)", age(session.getLastReadTime()));
-                if (session.isTcp()) {
-                    rows.add("Last reliable TCP read age (ms)", age(session.getLastReliableReadTime()));
+                if (session.isStream()) {
+                    rows.add("Last reliable stream read age (ms)", age(session.getLastReliableReadTime()));
                 }
                 rows.add("Last write age (ms)", age(session.getLastWriteTime()));
                 if (queueDiagnostics) {

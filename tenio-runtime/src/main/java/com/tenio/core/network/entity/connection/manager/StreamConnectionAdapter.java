@@ -29,13 +29,13 @@ import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.capability.TransportCapabilities;
 import com.tenio.core.transport.channel.DatagramChannel;
 import com.tenio.core.transport.channel.StreamManager;
-import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
+import com.tenio.core.transport.staging.StreamPacketEndpoint.ApplicationConnection;
 import java.net.SocketAddress;
 import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 
-/** Describes a staged physical connection without exposing its stream to legacy callers. */
-record StagedConnectionAdapter(ApplicationConnection route, SocketAddress peer)
+/** Describes the exact managed stream route without exposing its physical I/O. */
+record StreamConnectionAdapter(ApplicationConnection route, SocketAddress peer)
     implements TransportConnection {
   @Override
   public ConnectionId id() {

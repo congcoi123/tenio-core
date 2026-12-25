@@ -67,11 +67,11 @@ public final class ConfiguredTransportEcho
     if (result != ConnectionEstablishedResult.SUCCESS) {
       throw new IllegalStateException("Unexpected fixture admission result " + result);
     }
-    String route = session.isStagedTcp()
-        ? (ConnectionContext.require(session).isLocalStagingTcp() ? "staged-tcp"
+    String route = ConnectionContext.hasManagedStream(session)
+        ? (ConnectionContext.require(session).isLocalStreamPilot() ? "staged-tcp"
             : ServerImpl.getInstance().getConnectionManager().getConnectionBinding(session.getId())
                 .orElseThrow().clientConnection().orElseThrow().providerId())
-        : session.isWebSocket() ? "websocket" : "unexpected";
+        : session.isMessage() ? "websocket" : "unexpected";
     DataCollection reply;
     if (message instanceof ZeroMap zero) {
       String proof = zero.getString("proof");
@@ -117,7 +117,7 @@ public final class ConfiguredTransportEcho
     if (message instanceof MsgPackMap msg) {
       String proof = msg.getString("proof");
       var session = player.getConnection().orElseThrow();
-      if (!session.isWebSocket() || !proof.startsWith("ws-data-")) {
+      if (!session.isMessage() || !proof.startsWith("ws-data-")) {
         throw new IllegalArgumentException("Unexpected fixture WebSocket message");
       }
       var reply = DataUtility.newMsgMap().putString("proof", proof);

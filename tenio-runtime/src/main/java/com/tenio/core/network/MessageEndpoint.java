@@ -31,7 +31,7 @@ import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -135,7 +135,7 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
     if (current.isEmpty()) {
       return;
     }
-    var packet = OutboundPackets.create(response, current, TransportType.WEB_SOCKET, markedAsLast);
+    var packet = OutboundPackets.create(response, current, TransportKind.MESSAGE, markedAsLast);
     write(packet);
     current.forEach(connection -> events.emit(ServerEvent.SESSION_WRITE_MESSAGE, connection, packet));
   }

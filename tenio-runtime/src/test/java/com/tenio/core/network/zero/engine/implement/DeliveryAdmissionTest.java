@@ -24,28 +24,27 @@ THE SOFTWARE.
 
 package com.tenio.core.network.zero.engine.implement;
 
-import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
-import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
-import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
-import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.statistic.NetworkWriterStatistic;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-
-import java.time.Duration;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.network.define.TransportKind;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
+import com.tenio.core.network.entity.outbound.packet.Packet;
+import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
+import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
+import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
+import com.tenio.core.network.statistic.NetworkWriterStatistic;
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Exercises delivery admission behavior through {@code bestEffortCapacityDropsReachSessionAndNetworkTotals}, {@code
@@ -93,7 +92,7 @@ class DeliveryAdmissionTest {
         when(session.isActivated()).thenReturn(true);
         when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
         var dropped = PacketImpl.newInstance();
-        dropped.setTransportType(TransportType.UDP);
+        dropped.setTransportKind(TransportKind.DATAGRAM);
         dropped.setDeliveryOptions(DeliveryOptions.bestEffort(Duration.ZERO));
         var method = ZeroWriterImpl.class.getDeclaredMethod("enqueuePacket", Connection.class, Packet.class);
         method.setAccessible(true);
@@ -121,7 +120,7 @@ class DeliveryAdmissionTest {
         when(session.isActivated()).thenReturn(true);
         when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
         var udp = PacketImpl.newInstance();
-        udp.setTransportType(TransportType.UDP);
+        udp.setTransportKind(TransportKind.DATAGRAM);
         if (explicitOptions) {
             udp.setDeliveryOptions(DeliveryOptions.important());
         }

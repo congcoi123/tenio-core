@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.network.define;
+package com.tenio.core.network.configuration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -34,15 +34,15 @@ import org.junit.jupiter.api.Test;
 /**
  * Exercises transport type behavior through {@code testAllEnumValues}, {@code testGetByValueWithUnknown}.
  */
-@DisplayName("Unit Test Cases For TransportType")
-class TransportTypeTest {
+@DisplayName("Unit Test Cases For SocketConfigurationType")
+class SocketConfigurationTypeTest {
 
   @Test
   @DisplayName("Test Enum Values")
   void testAllEnumValues() {
-    for (TransportType type : TransportType.values()) {
+    for (SocketConfigurationType type : SocketConfigurationType.values()) {
       assertNotNull(type.getValue());
-      assertEquals(type, TransportType.getByValue(type.getValue()));
+      assertEquals(type, SocketConfigurationType.getByValue(type.getValue()));
       assertEquals(type.name(), type.toString());
     }
   }
@@ -50,7 +50,7 @@ class TransportTypeTest {
   @Test
   @DisplayName("Test getByValue()")
   void testGetByValueWithUnknown() {
-    assertEquals(TransportType.UNKNOWN, TransportType.getByValue("unknown"));
-    assertNull(TransportType.getByValue("not-a-type"));
+    assertEquals(SocketConfigurationType.UNKNOWN, SocketConfigurationType.getByValue("unknown"));
+    assertNull(SocketConfigurationType.getByValue("not-a-type"));
   }
 }

@@ -22,15 +22,18 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.network.define;
+package com.tenio.core.network.configuration;
 
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The definitions of all supported transportation types on the server.
+ * Legacy XML socket configuration slots, not game connection or packet metadata.
+ * The named provider plans are the source of physical listener capabilities.
+ *
+ * @since 2.0.0
  */
-public enum TransportType {
+public enum SocketConfigurationType {
 
   /**
    * UNKNOWN.
@@ -54,17 +57,17 @@ public enum TransportType {
   HTTP("http");
 
   // Reverse-lookup map for getting a type from a value
-  private static final Map<String, TransportType> lookup = new HashMap<>();
+  private static final Map<String, SocketConfigurationType> lookup = new HashMap<>();
 
   static {
-    for (var type : TransportType.values()) {
+    for (var type : SocketConfigurationType.values()) {
       lookup.put(type.getValue(), type);
     }
   }
 
   private final String value;
 
-  TransportType(final String value) {
+  SocketConfigurationType(final String value) {
     this.value = value;
   }
 
@@ -72,9 +75,9 @@ public enum TransportType {
    * Retrieves the transportation type by looking at its value.
    *
    * @param value the corresponding {@link String} value of transportation type
-   * @return the corresponding {@link TransportType} if it is available, otherwise {@code null}
+   * @return the corresponding {@link SocketConfigurationType} if it is available, otherwise {@code null}
    */
-  public static TransportType getByValue(String value) {
+  public static SocketConfigurationType getByValue(String value) {
     return lookup.get(value);
   }
 

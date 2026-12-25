@@ -24,8 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.network.netty;
 
-import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
-
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -46,19 +44,18 @@ import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
 import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
+import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
+import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import com.tenio.core.transport.staging.LocalStagingPilot;
 import com.tenio.core.transport.staging.StagedPlayerEndpoint;
-import com.tenio.core.transport.staging.StagedTcpPacketEndpoint;
-
+import com.tenio.core.transport.staging.StreamPacketEndpoint;
 import io.netty.channel.Channel;
 import io.netty.channel.EventLoopGroup;
-
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -77,10 +74,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -94,7 +89,7 @@ class NettyWebSocketIntegrationTest {
 
     private NettyWebSocket service(int port) {
         var service = NettyWebSocketImpl.newInstance(mock(EventManager.class));
-        service.setWebSocketConfiguration(new SocketConfiguration("websocket", TransportType.WEB_SOCKET, port, 0));
+        service.setWebSocketConfiguration(new SocketConfiguration("websocket", SocketConfigurationType.WEB_SOCKET, port, 0));
         service.setServerAddress("127.0.0.1");
         service.setProducerWorkerSize(1);
         service.setConsumerWorkerSize(1);
@@ -235,7 +230,7 @@ class NettyWebSocketIntegrationTest {
                 var field = listener.getClass().getDeclaredField("webSocketWorkers");
                 field.setAccessible(true);
                 assertTrue(((EventLoopGroup) field.get(listener)).isTerminated());
-                service.setWebSocketConfiguration(new SocketConfiguration("websocket", TransportType.WEB_SOCKET, 0, 0));
+                service.setWebSocketConfiguration(new SocketConfiguration("websocket", SocketConfigurationType.WEB_SOCKET, 0, 0));
                 service.start();
                 service.activate();
                 assertEquals(1, listeners(service).size());
@@ -265,7 +260,7 @@ class NettyWebSocketIntegrationTest {
         try (var application = Executors.newSingleThreadExecutor();
              var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
             var plan = new LocalStagingPilot.Plan(new StagedPlayerEndpoint.Settings(
-                true, 0, 1, 16, 64 * 1024), StagedTcpPacketEndpoint.DrainPolicy.defaults());
+                true, 0, 1, 16, 64 * 1024), StreamPacketEndpoint.DrainPolicy.defaults());
             var pilot = new LocalStagingPilot(new NioTcpStreamTransportProvider(), plan, application,
                 (connection, player) -> bytes -> { }, ignored -> { });
             service.start();

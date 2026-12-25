@@ -24,6 +24,12 @@ THE SOFTWARE.
 
 package com.tenio.core.server;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import com.tenio.common.configuration.Configuration;
 import com.tenio.core.bootstrap.BootstrapHandler;
 import com.tenio.core.command.client.AbstractClientCommandHandler;
@@ -33,13 +39,16 @@ import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.network.codec.compression.BinaryPacketCompressor;
 import com.tenio.core.network.codec.encryption.BinaryPacketEncryptor;
 import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.network.entity.inbound.policy.RequestPolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.network.zero.engine.reader.policy.DefaultDatagramPacketPolicy;
 import com.tenio.core.recovery.RecoveryPolicy;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
@@ -53,16 +62,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 /**
  * Exercises server extension point logger behavior through {@code captureStartupLogs}, {@code restoreLogging}, {@code
@@ -80,7 +79,7 @@ class ServerExtensionPointLoggerTest {
     private RecordingAppender appender;
 
     private static SocketConfiguration udp(int port) {
-        return new SocketConfiguration("udp", TransportType.UDP, port, 1);
+        return new SocketConfiguration("udp", SocketConfigurationType.UDP, port, 1);
     }
 
     @BeforeEach

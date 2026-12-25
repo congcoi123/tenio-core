@@ -88,8 +88,8 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
       return;
     }
     // A convey ID alone is not sufficient to change the authenticated UDP endpoint.
-    if (!connection.isActivated() || !connection.isStagedTcp() || !connection.containsUdp()
-        || connection.getUdpConveyId() != convey
+    if (!connection.isActivated() || !ConnectionContext.hasManagedStream(connection) || !connection.hasDatagramAssociation()
+        || connection.getDatagramConveyId() != convey
         || !Objects.equals(connection.getDatagramRemoteAddress(), remote)) {
       dropped();
       return;

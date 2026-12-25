@@ -22,22 +22,21 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.transport.legacy.protocol;
+package com.tenio.core.network.codec.encoder;
 
-import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import java.nio.ByteBuffer;
 import java.util.Objects;
 import java.util.function.Function;
 
 /**
- * Encodes a queued packet using TenIO's existing TCP wire format without mutating
- * the packet retained by the outbound queue. The legacy encoder owns the exact
+ * Encodes a queued packet using TenIO's ordered-stream wire format without mutating
+ * the packet retained by the outbound queue. The underlying binary encoder owns the exact
  * header, encryption and compression ordering.
  *
  * @since 2.0.0
  */
-public final class LegacyTcpPacketEncoder implements Function<Packet, ByteBuffer> {
+public final class StreamPacketEncoder implements Function<Packet, ByteBuffer> {
 
   private final BinaryPacketEncoder encoder;
 
@@ -46,7 +45,7 @@ public final class LegacyTcpPacketEncoder implements Function<Packet, ByteBuffer
    *
    * @param encoder packet encoder for the selected wire representation
    */
-  public LegacyTcpPacketEncoder(BinaryPacketEncoder encoder) {
+  public StreamPacketEncoder(BinaryPacketEncoder encoder) {
     this.encoder = Objects.requireNonNull(encoder, "encoder");
   }
 

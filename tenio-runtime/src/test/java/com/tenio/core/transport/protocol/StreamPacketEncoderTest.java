@@ -24,7 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.protocol;
 
-import com.tenio.core.transport.legacy.protocol.LegacyTcpPacketEncoder;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -33,6 +32,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
+import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import java.nio.ByteBuffer;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Exercises legacy tcp packet encoder behavior through {@code usesLegacyEncoderOnCopyAndEnablesStreamLengthPrefix}.
  */
-class LegacyTcpPacketEncoderTest {
+class StreamPacketEncoderTest {
 
   @Test
   void usesLegacyEncoderOnCopyAndEnablesStreamLengthPrefix() {
@@ -53,7 +53,7 @@ class LegacyTcpPacketEncoderTest {
     when(binaryEncoder.encode(copy)).thenReturn(encoded);
     when(encoded.getData()).thenReturn(wireBytes);
 
-    ByteBuffer result = new LegacyTcpPacketEncoder(binaryEncoder).apply(queued);
+    ByteBuffer result = new StreamPacketEncoder(binaryEncoder).apply(queued);
 
     byte[] actual = new byte[result.remaining()];
     result.get(actual);

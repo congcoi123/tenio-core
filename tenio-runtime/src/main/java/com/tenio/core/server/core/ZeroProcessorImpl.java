@@ -311,7 +311,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                 boolean attached = attachPlayerToSession(player, session);
                 var history = connectionManager == null ? null : connectionManager.getOperationalHistory();
                 if (history != null) {
-                    history.record(session.getId(), String.valueOf(session.getTransportType()), OperationalHistory.Kind.RECONNECT, attached ? "resumed" : "attachment failed");
+                    history.record(session.getId(), String.valueOf(session.getTransportKind()), OperationalHistory.Kind.RECONNECT, attached ? "resumed" : "attachment failed");
                 }
                 if (!attached) {
                     if (recoveryClaim != null) {
@@ -605,16 +605,16 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                 if (sessionManager != null && !sessionManager.isCurrent(player, session)) {
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
                             player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.SESSION_NOT_FOUND);
-                } else if (!session.isTcp()) {
+                } else if (!session.isStream()) {
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
                             player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.INVALID_SESSION_PROTOCOL);
-                } else if (session.isStagedTcp()) {
-                    int udpConvey = datagramChannelManager.getCurrentUdpConveyId();
+                } else if (ConnectionContext.hasManagedStream(session)) {
+                    int udpConvey = datagramChannelManager.nextDatagramConveyId();
                     boolean attached;
                     synchronized (player) {
                         attached = player.getConnection().orElse(null) == session
                                 && (sessionManager == null || sessionManager.isCurrent(player, session))
-                                && connectionManager.addStagedDatagramForConnection(
+                                && connectionManager.attachAuthenticatedDatagram(
                                         (DatagramSender) request.getSender(), udpConvey,
                                         session, request.getRemoteAddress());
                     }
@@ -623,7 +623,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                             attached ? AccessDatagramChannelResult.SUCCESS
                                     : AccessDatagramChannelResult.INVALID_SESSION_PROTOCOL);
                 } else {
-                    var udpConvey = datagramChannelManager.getCurrentUdpConveyId();
+                    var udpConvey = datagramChannelManager.nextDatagramConveyId();
                     var datagramChannel = (DatagramSender) request.getSender();
                     var remoteAddress = request.getRemoteAddress();
 

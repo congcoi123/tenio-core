@@ -30,7 +30,8 @@ import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -46,12 +47,11 @@ import com.tenio.core.transport.api.DrainableStreamTransportProvider;
 import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
-import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
+import com.tenio.core.transport.configuration.LocalStreamPilotSettings;
 import com.tenio.core.transport.configuration.TransportServerConfig;
-import com.tenio.core.transport.legacy.protocol.LegacyTcpPacketEncoder;
 import com.tenio.core.transport.legacy.protocol.OutboundQueueDispatcher;
 import com.tenio.core.transport.lifecycle.StagedTransportRetirement;
-import com.tenio.core.transport.staging.StagedTcpPacketEndpoint;
+import com.tenio.core.transport.staging.StreamPacketEndpoint;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
@@ -72,13 +72,13 @@ import java.util.concurrent.atomic.LongAdder;
  * Provider-managed TCP application route using the existing session and packet lifecycle.
  * The public pilot construction remains loopback-only; the named primary listener is configured separately.
  */
-public final class LocalStagedTcp implements OutboundEndpoint {
-  private static final System.Logger LOG = System.getLogger(LocalStagedTcp.class.getName());
+public final class StreamEndpoint implements OutboundEndpoint {
+  private static final System.Logger LOG = System.getLogger(StreamEndpoint.class.getName());
   private final ConcurrentHashMap<Long, Route> routes = new ConcurrentHashMap<>();
   private final ExecutorService application = Executors.newThreadPerTaskExecutor(
       Thread.ofVirtual().name("tenio-local-staging-", 0).factory());
   private final StagedTransportRetirement retirement = new StagedTransportRetirement(application);
-  private final StagedTcpPacketEndpoint endpoint;
+  private final StreamPacketEndpoint endpoint;
   private static final int WRITE_CHUNK_BYTES = 64 * 1024;
   private final NetworkWriterStatistic writeStats;
   private static final int PRIMARY_INPUT_CHUNKS = 256;
@@ -91,37 +91,37 @@ public final class LocalStagedTcp implements OutboundEndpoint {
   private final LongAdder datagramsSent = new LongAdder();
   private final LongAdder datagramsDropped = new LongAdder();
 
-  LocalStagedTcp(LocalStagedTcpSettings settings, EventManager events, ConnectionManager sessions,
+  StreamEndpoint(LocalStreamPilotSettings settings, EventManager events, ConnectionManager sessions,
       BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats) {
     this(TransportProviders.requireDrainableStream(TransportProviders.discover(
-        LocalStagedTcp.class.getClassLoader()), "nio-tcp"),
+        StreamEndpoint.class.getClassLoader()), "nio-tcp"),
         new TransportServerConfig("127.0.0.1", settings.port(), Map.of()), settings.maxConnections(), true,
         events, sessions, decoder, encoder, readStats, writeStats);
   }
 
-  LocalStagedTcp(ConfiguredStreamListener settings, EventManager events, ConnectionManager sessions,
+  StreamEndpoint(ConfiguredStreamListener settings, EventManager events, ConnectionManager sessions,
       BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats) {
     this(settings.provider(), settings.config(), settings.maxConnections(), false,
         events, sessions, decoder, encoder, readStats, writeStats);
   }
 
-  private LocalStagedTcp(DrainableStreamTransportProvider provider, TransportServerConfig config, int maxConnections, boolean localOnly,
+  private StreamEndpoint(DrainableStreamTransportProvider provider, TransportServerConfig config, int maxConnections, boolean localOnly,
       EventManager events, ConnectionManager sessions, BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats) {
     this.writeStats = Objects.requireNonNull(writeStats);
     var handler = new StreamIngress(events);
     handler.setPacketDecoder(Objects.requireNonNull(decoder));
     handler.setNetworkReaderStatistic(readStats);
-    var framing = new LegacyTcpPacketEncoder(Objects.requireNonNull(encoder));
-    StagedTcpPacketEndpoint.ApplicationLifecycleFactory bindingFactory = connection -> {
+    var framing = new StreamPacketEncoder(Objects.requireNonNull(encoder));
+    StreamPacketEndpoint.ApplicationLifecycleFactory bindingFactory = connection -> {
           var remote = connection.remoteAddress().orElseThrow();
           if (!(remote instanceof InetSocketAddress peer)) {
-            throw new IllegalStateException("Staged TCP peer has no internet socket address");
+            throw new IllegalStateException("Stream peer has no internet socket address");
           }
-          Connection session = localOnly ? sessions.createStagedTcpConnection(connection, peer)
-              : sessions.createConfiguredTcpConnection(connection, peer, provider.id());
+          Connection session = localOnly ? sessions.createPilotStreamConnection(connection, peer)
+              : sessions.createConfiguredStreamConnection(connection, peer, provider.id());
           final Route route;
           try {
             route = new Route(session, connection, framing, encoder);
@@ -134,7 +134,7 @@ public final class LocalStagedTcp implements OutboundEndpoint {
             }
             throw failure;
           }
-          return new StagedTcpPacketEndpoint.ApplicationBinding() {
+          return new StreamPacketEndpoint.ApplicationBinding() {
             @Override
             public void onBytes(byte[] bytes) {
               ConnectionContext.require(session).addReadBytes(bytes.length);
@@ -149,16 +149,16 @@ public final class LocalStagedTcp implements OutboundEndpoint {
               closeSession(session, false);
               // A final reply or replacement can have already won Connection.close on
               // another thread. EOF is not proof that its Core callbacks have returned.
-              ConnectionContext.require(session).stagedTcpCleanup().toCompletableFuture().join();
+              ConnectionContext.require(session).streamCleanup().toCompletableFuture().join();
             }
           };
         };
-    endpoint = localOnly ? StagedTcpPacketEndpoint.withApplicationLifecycle(provider, config.port(),
-        maxConnections, LocalStagedTcpSettings.MAX_INPUT_CHUNKS, LocalStagedTcpSettings.MAX_INPUT_BYTES,
-        application, bindingFactory, LocalStagedTcp::report)
-        : StagedTcpPacketEndpoint.configured(provider, config, maxConnections,
+    endpoint = localOnly ? StreamPacketEndpoint.withApplicationLifecycle(provider, config.port(),
+        maxConnections, LocalStreamPilotSettings.MAX_INPUT_CHUNKS, LocalStreamPilotSettings.MAX_INPUT_BYTES,
+        application, bindingFactory, StreamEndpoint::report)
+        : StreamPacketEndpoint.configured(provider, config, maxConnections,
             PRIMARY_INPUT_CHUNKS, PRIMARY_INPUT_BYTES,
-            application, bindingFactory, LocalStagedTcp::report);
+            application, bindingFactory, StreamEndpoint::report);
   }
 
   CompletionStage<Void> start() {
@@ -175,12 +175,12 @@ public final class LocalStagedTcp implements OutboundEndpoint {
   }
 
   /** @return aggregate counters showing whether clients used this staged route */
-  public StagedTcpPacketEndpoint.RouteSnapshot snapshot() {
+  public StreamPacketEndpoint.RouteSnapshot snapshot() {
     return endpoint.routeSnapshot();
   }
 
   /**
-   * Observes only TCP/UDP offers handled by staged routes, not application requests, work
+   * Observes only reliable stream and datagram offers handled by owned routes, not application requests, work
    * expired after admission, or packets offered to sessions whose route is gone.
    * Counters are sampled independently of transport traffic and route counters.
    *
@@ -195,7 +195,7 @@ public final class LocalStagedTcp implements OutboundEndpoint {
   public record QueueSnapshot(long admitted, long rejectedCapacity, long rejectedPolicy,
                               long rejectedOther, long ignoredClosing) { }
 
-  /** @return aggregate local staged UDP send attempts, not end-to-end acknowledgements */
+  /** @return aggregate local datagram send attempts, not end-to-end acknowledgements */
   public DatagramSnapshot datagramSnapshot() {
     return new DatagramSnapshot(datagramsSent.sum(), datagramsDropped.sum());
   }
@@ -204,7 +204,7 @@ public final class LocalStagedTcp implements OutboundEndpoint {
   public record DatagramSnapshot(long sent, long dropped) { }
 
   /** @return staging-only traffic and callback timing, not game-tick measurements */
-  public StagedTcpPacketEndpoint.TrafficSnapshot trafficSnapshot() {
+  public StreamPacketEndpoint.TrafficSnapshot trafficSnapshot() {
     return endpoint.trafficSnapshot();
   }
 
@@ -229,7 +229,7 @@ public final class LocalStagedTcp implements OutboundEndpoint {
   @Override
   public void dispatch(OutboundDispatch response, List<Connection> recipients, DeliveryRoute path,
                        boolean markedAsLast, EventManager events) {
-    var type = path == DeliveryRoute.DATAGRAM_ONLY ? TransportType.UDP : TransportType.TCP;
+    var type = path == DeliveryRoute.DATAGRAM_ONLY ? TransportKind.DATAGRAM : TransportKind.STREAM;
     for (Connection connection : recipients) {
       if (!owns(connection, path)) {
         continue;
@@ -254,7 +254,7 @@ public final class LocalStagedTcp implements OutboundEndpoint {
 
   // The legacy encoder may produce frames bigger than a provider's bounded write window.
   // The route dispatcher waits for all chunks before progressing to the next packet.
-  static CompletionStage<Void> writePacket(StagedTcpPacketEndpoint.ApplicationConnection connection,
+  static CompletionStage<Void> writePacket(StreamPacketEndpoint.ApplicationConnection connection,
       ByteBuffer bytes) {
     ByteBuffer remaining = bytes.asReadOnlyBuffer();
     CompletionStage<Void> completion = CompletableFuture.completedFuture(null);
@@ -281,7 +281,7 @@ public final class LocalStagedTcp implements OutboundEndpoint {
     Throwable cause = primary(failure);
     if (cause != null) {
       // Do not log request content, endpoints or player identities from arbitrary exceptions.
-      LOG.log(System.Logger.Level.WARNING, "Staged TCP route failed: {0}",
+      LOG.log(System.Logger.Level.WARNING, "Stream route failed: {0}",
           cause.getClass().getSimpleName());
     }
   }
@@ -303,20 +303,20 @@ public final class LocalStagedTcp implements OutboundEndpoint {
    */
   private final class Route {
     private final Connection session;
-    private final StagedTcpPacketEndpoint.ApplicationConnection connection;
+    private final StreamPacketEndpoint.ApplicationConnection connection;
     private final OutboundQueue queue;
     private final OutboundQueueDispatcher dispatcher;
     private boolean scheduled;
     private boolean closed;
     private boolean finalQueued;
 
-    Route(Connection session, StagedTcpPacketEndpoint.ApplicationConnection connection,
-        LegacyTcpPacketEncoder framing, BinaryPacketEncoder encoder) {
+    Route(Connection session, StreamPacketEndpoint.ApplicationConnection connection,
+        StreamPacketEncoder framing, BinaryPacketEncoder encoder) {
       this.session = session;
       this.connection = connection;
       queue = ConnectionContext.require(session).fetchOutboundQueue();
       dispatcher = OutboundQueueDispatcher.withPacketWriterAndFinalPacketClose(queue, packet -> {
-        if (packet.isUdp()) {
+        if (packet.isDatagram()) {
           sendOneDatagram(packet, encoder);
           return CompletableFuture.completedFuture(null);
         }
@@ -339,7 +339,7 @@ public final class LocalStagedTcp implements OutboundEndpoint {
         copy.hasLengthPrefixed(false);
         var encoded = encoder.encode(copy).getData();
         synchronized (this) {
-          if (!closed && session.isActivated() && session.containsUdp()
+          if (!closed && session.isActivated() && session.hasDatagramAssociation()
               && encoded != null && encoded.length > 0
               && sendDatagram(encoded)) {
             datagramsSent.increment();
@@ -350,7 +350,7 @@ public final class LocalStagedTcp implements OutboundEndpoint {
           }
         }
       } catch (IOException | RuntimeException failure) {
-        // A datagram failure must not close or corrupt the reliable TCP stream.
+        // A datagram failure must not close or corrupt the reliable stream.
       }
       datagramsDropped.increment();
       ConnectionContext.require(session).addDroppedPackets(1);
@@ -360,7 +360,7 @@ public final class LocalStagedTcp implements OutboundEndpoint {
       var sender = ConnectionContext.require(session).fetchDatagramChannel();
       var peer = session.getDatagramRemoteAddress();
       return sender != null && sender.isAvailable()
-          && DatagramAssociationPolicy.matchesPeer(session.getSocketRemoteAddress(), peer)
+          && DatagramAssociationPolicy.matchesPeer(session.getReliableRemoteAddress(), peer)
           && sender.send(ByteBuffer.wrap(encoded), peer) == encoded.length;
     }
 

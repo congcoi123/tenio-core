@@ -24,11 +24,28 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.connection.implement;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.InboundQueueFullException;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -70,23 +87,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doCallRealMethod;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 
 /**
  * Exercises slow queue warning logging behavior through {@code captureWarnings}, {@code restoreLogging}, {@code
@@ -395,7 +395,7 @@ class SlowQueueWarningLoggingTest {
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         writer.setNetworkWriterStatistic(stats);
         var udp = PacketImpl.newInstance();
-        udp.setTransportType(TransportType.UDP);
+        udp.setTransportKind(TransportKind.DATAGRAM);
         for (int i = 0; i < 10; i++) {
             enqueue(writer, session, udp);
         }
@@ -430,7 +430,7 @@ class SlowQueueWarningLoggingTest {
                     DeliveryOptions.replaceable("state", Duration.ZERO),
                     DeliveryOptions.bestEffort(Duration.ZERO)}) {
                 var udp = PacketImpl.newInstance();
-                udp.setTransportType(TransportType.UDP);
+                udp.setTransportKind(TransportKind.DATAGRAM);
                 udp.setData(new byte[]{1, 2});
                 udp.setDeliveryOptions(options);
                 enqueue(writer, session, udp);
@@ -457,7 +457,7 @@ class SlowQueueWarningLoggingTest {
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         writer.setNetworkWriterStatistic(stats);
         var tcp = PacketImpl.newInstance();
-        tcp.setTransportType(TransportType.TCP);
+        tcp.setTransportKind(TransportKind.STREAM);
         for (int i = 0; i < 10; i++) {
             enqueue(writer, session, tcp);
         }
@@ -472,7 +472,7 @@ class SlowQueueWarningLoggingTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void aCustomPolicyControlsRejectionVisibilityForEveryTransport(boolean silent) throws Exception {
-        for (var transport : new TransportType[]{TransportType.TCP, TransportType.UDP, TransportType.WEB_SOCKET}) {
+        for (var transport : new TransportKind[]{TransportKind.STREAM, TransportKind.DATAGRAM, TransportKind.MESSAGE}) {
             appender.events.clear();
             var session = spy(ConnectionImpl.newInstance());
             when(session.isActivated()).thenReturn(true);
@@ -487,7 +487,7 @@ class SlowQueueWarningLoggingTest {
             var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
             writer.setNetworkWriterStatistic(stats);
             var packet = PacketImpl.newInstance();
-            packet.setTransportType(transport);
+            packet.setTransportKind(transport);
             for (int i = 0; i < 10; i++) {
                 enqueue(writer, session, packet);
             }

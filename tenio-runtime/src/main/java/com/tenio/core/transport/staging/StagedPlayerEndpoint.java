@@ -42,7 +42,7 @@ import java.util.function.Consumer;
  */
 public final class StagedPlayerEndpoint {
     private final StagedPlayerDirectory directory;
-    private final StagedTcpPacketEndpoint endpoint;
+    private final StreamPacketEndpoint endpoint;
 
     /**
      * Bounds for an isolated staging run. Constructing settings never opens a listener.
@@ -85,17 +85,17 @@ public final class StagedPlayerEndpoint {
          * @param player application session handle for approved association and fenced player writes
          * @return the application's byte and close handling
          */
-        StagedTcpPacketEndpoint.ApplicationBinding open(
-                StagedTcpPacketEndpoint.ApplicationConnection connection,
+        StreamPacketEndpoint.ApplicationBinding open(
+                StreamPacketEndpoint.ApplicationConnection connection,
                 StagedPlayerDirectory.Attachment player);
     }
 
     private StagedPlayerEndpoint(DrainableStreamTransportProvider provider, Settings settings,
             Executor executor, ApplicationFactory factory,
-            Consumer<Throwable> errors, StagedTcpPacketEndpoint.DrainPolicy drainPolicy) {
+            Consumer<Throwable> errors, StreamPacketEndpoint.DrainPolicy drainPolicy) {
         Objects.requireNonNull(factory, "staged applicationFactory");
         directory = new StagedPlayerDirectory(Math.max(1024, settings.maxConnections()));
-        endpoint = StagedTcpPacketEndpoint.withApplicationLifecycle(provider, settings.port(),
+        endpoint = StreamPacketEndpoint.withApplicationLifecycle(provider, settings.port(),
                 settings.maxConnections(), settings.maxChunks(), settings.maxBytes(), executor,
                 connection -> bind(connection, factory), errors, drainPolicy);
     }
@@ -114,7 +114,7 @@ public final class StagedPlayerEndpoint {
             Settings settings, Executor executor,
             ApplicationFactory factory, Consumer<Throwable> errors) {
         return createIfEnabled(provider, settings, executor, factory, errors,
-                StagedTcpPacketEndpoint.DrainPolicy.defaults());
+                StreamPacketEndpoint.DrainPolicy.defaults());
     }
 
     /**
@@ -131,24 +131,24 @@ public final class StagedPlayerEndpoint {
     public static Optional<StagedPlayerEndpoint> createIfEnabled(DrainableStreamTransportProvider provider,
             Settings settings, Executor executor,
             ApplicationFactory factory, Consumer<Throwable> errors,
-            StagedTcpPacketEndpoint.DrainPolicy drainPolicy) {
+            StreamPacketEndpoint.DrainPolicy drainPolicy) {
         Objects.requireNonNull(settings, "settings");
         return settings.enabled()
                 ? Optional.of(new StagedPlayerEndpoint(provider, settings, executor, factory, errors, drainPolicy))
                 : Optional.empty();
     }
 
-    private StagedTcpPacketEndpoint.ApplicationBinding bind(
-            StagedTcpPacketEndpoint.ApplicationConnection connection, ApplicationFactory factory) {
+    private StreamPacketEndpoint.ApplicationBinding bind(
+            StreamPacketEndpoint.ApplicationConnection connection, ApplicationFactory factory) {
         var player = directory.attach(connection.id(), connection);
-        final StagedTcpPacketEndpoint.ApplicationBinding application;
+        final StreamPacketEndpoint.ApplicationBinding application;
         try {
             application = Objects.requireNonNull(factory.open(connection, player), "application binding");
         } catch (RuntimeException | Error failure) {
             player.retire();
             throw failure;
         }
-        return new StagedTcpPacketEndpoint.ApplicationBinding() {
+        return new StreamPacketEndpoint.ApplicationBinding() {
             @Override
             public void onBytes(byte[] bytes) {
                 if (player.acceptsInput()) {
@@ -206,7 +206,7 @@ public final class StagedPlayerEndpoint {
      *
      * @return aggregate route counters for this endpoint
      */
-    public StagedTcpPacketEndpoint.RouteSnapshot routeSnapshot() {
+    public StreamPacketEndpoint.RouteSnapshot routeSnapshot() {
         return endpoint.routeSnapshot();
     }
 

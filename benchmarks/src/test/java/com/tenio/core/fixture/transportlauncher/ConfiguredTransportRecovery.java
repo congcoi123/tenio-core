@@ -90,7 +90,7 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
       throw new IllegalStateException("Recovery snapshot lost the original session");
     }
     DataCollection reply;
-    if (session.isWebSocket()) {
+    if (session.isMessage()) {
       var webReply = DataUtility.newMsgMap().putString("proof", "recover-resumed")
           .putString("token", result.token()).putString("identity", player.getIdentity())
           .putString("logical", marker).putString("physical", physical);

@@ -25,10 +25,9 @@ THE SOFTWARE.
 package com.tenio.core.network.entity.outbound.packet;
 
 import com.tenio.common.data.DataType;
-import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
-
+import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import java.util.Collection;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -39,7 +38,7 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <p>Key features:
  * <ul>
- *   <li>Multiple transport type support (TCP, UDP)</li>
+ *   <li>Stream, Message and Datagram framing kinds</li>
  *   <li>Transport-based queue admission</li>
  *   <li>Connection association</li>
  *   <li>Deep copy capabilities</li>
@@ -51,7 +50,7 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * @see OutboundQueue
  * @see OutboundQueuePolicy
- * @see TransportType
+ * @see TransportKind
  * @see Connection
  */
 public interface Packet {
@@ -99,18 +98,18 @@ public interface Packet {
     void setDataType(DataType dataType);
 
     /**
-     * Retrieves the transportation type of packet.
+     * Returns the resolved framing kind of a queued packet.
      *
-     * @return the {@link TransportType} using by the packet
+     * @return the {@link TransportKind} using by the packet
      */
-    TransportType getTransportType();
+    TransportKind getTransportKind();
 
     /**
-     * Sets transportation type of the packet.
+     * Sets the framing kind selected by the owning endpoint, not the wire header.
      *
-     * @param transportType the {@link TransportType} using by the packet
+     * @param transportKind the {@link TransportKind} using by the packet
      */
-    void setTransportType(TransportType transportType);
+    void setTransportKind(TransportKind transportKind);
 
     /**
      * Determines whether the packet data is encrypted.
@@ -176,20 +175,20 @@ public interface Packet {
     int getOriginalSize();
 
     /**
-     * Determines whether the packet's transportation type is TCP.
+     * Reports whether this packet uses ordered stream framing.
      *
-     * @return {@code true} if the packet's transportation type is TCP, otherwise
+     * @return {@code true} if the framing kind is STREAM, otherwise
      * {@code false}
      */
-    boolean isTcp();
+    boolean isStream();
 
     /**
-     * Determines whether the packet's transportation type is UDP.
+     * Reports whether this packet uses datagram delivery.
      *
-     * @return {@code true} if the packet's transportation type is UDP, otherwise
+     * @return {@code true} if the framing kind is DATAGRAM, otherwise
      * {@code false}
      */
-    boolean isUdp();
+    boolean isDatagram();
 
     /**
      * Retrieves the rest of sending binaries from the packet's data.

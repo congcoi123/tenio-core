@@ -24,8 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.staging;
 
-import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -34,9 +32,11 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -45,7 +45,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.HashSet;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -85,7 +84,7 @@ class StagedPlayerEndpointTest {
         // The fixture approves the same account out of band. Socket bytes are never identity.
         player.associate(APPROVED_FIXTURE_PLAYER);
         attached.add(player);
-        return new StagedTcpPacketEndpoint.ApplicationBinding() {
+        return new StreamPacketEndpoint.ApplicationBinding() {
           @Override public void onBytes(byte[] data) {
             passedToApp.incrementAndGet();
             player.write(ByteBuffer.wrap(data));
@@ -162,12 +161,12 @@ class StagedPlayerEndpointTest {
   void timedStopDoesNotCancelTheRealApplicationCleanup() throws Exception {
     var entered = new CountDownLatch(1);
     var release = new CountDownLatch(1);
-    var observer = new LinkedBlockingQueue<StagedTcpPacketEndpoint.ApplicationConnection>();
+    var observer = new LinkedBlockingQueue<StreamPacketEndpoint.ApplicationConnection>();
     try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
       var staged = StagedPlayerEndpoint.createIfEnabled(new NioTcpStreamTransportProvider(),
               settings(), executor, (connection, player) -> {
         observer.add(connection);
-        return new StagedTcpPacketEndpoint.ApplicationBinding() {
+        return new StreamPacketEndpoint.ApplicationBinding() {
           @Override public void onBytes(byte[] data) { }
 
           @Override public void onClosed(Throwable cause) {
@@ -210,13 +209,13 @@ class StagedPlayerEndpointTest {
   void applicationCleanupFailureIsVisibleAndDoesNotLeakCapacity() throws Exception {
     var cleanupFailure = new AssertionError("synthetic application cleanup failure");
     var errors = new LinkedBlockingQueue<Throwable>();
-    var handles = new LinkedBlockingQueue<StagedTcpPacketEndpoint.ApplicationConnection>();
+    var handles = new LinkedBlockingQueue<StreamPacketEndpoint.ApplicationConnection>();
     try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
       var staged = StagedPlayerEndpoint.createIfEnabled(new NioTcpStreamTransportProvider(),
               settings(), executor, (connection, player) -> {
         player.associate(APPROVED_FIXTURE_PLAYER);
         handles.add(connection);
-        return new StagedTcpPacketEndpoint.ApplicationBinding() {
+        return new StreamPacketEndpoint.ApplicationBinding() {
           @Override public void onBytes(byte[] bytes) { }
           @Override public void onClosed(Throwable cause) { throw cleanupFailure; }
         };
@@ -243,7 +242,7 @@ class StagedPlayerEndpointTest {
 
   @Test
   void repeatedLoopbackCyclesDoNotRetainOldOwnershipOrConnectionSlots() throws Exception {
-    var connections = new LinkedBlockingQueue<StagedTcpPacketEndpoint.ApplicationConnection>();
+    var connections = new LinkedBlockingQueue<StreamPacketEndpoint.ApplicationConnection>();
     var failures = new LinkedBlockingQueue<Throwable>();
     var generations = new HashSet<Long>();
     try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {

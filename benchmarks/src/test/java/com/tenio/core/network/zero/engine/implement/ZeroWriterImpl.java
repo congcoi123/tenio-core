@@ -24,14 +24,14 @@ THE SOFTWARE.
 
 package com.tenio.core.network.zero.engine.implement;
 
-import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
-import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.engine.ZeroWriter;
 import com.tenio.core.network.zero.engine.manager.ConnectionTicketsQueueManager;
@@ -39,12 +39,10 @@ import com.tenio.core.network.zero.engine.writer.WriterHandler;
 import com.tenio.core.network.zero.engine.writer.implement.DatagramWriterHandler;
 import com.tenio.core.network.zero.engine.writer.implement.SocketWriterHandler;
 import com.tenio.core.transport.channel.LegacyWritableRetryScheduler;
-
-import java.nio.channels.SelectionKey;
-import java.util.concurrent.TimeUnit;
-
 import java.io.IOException;
+import java.nio.channels.SelectionKey;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -148,9 +146,9 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
         }
 
         try {
-            if (packet.isTcp()) {
+            if (packet.isStream()) {
                 socketWriterHandler.send(outboundQueue, session, packet);
-            } else if (packet.isUdp()) {
+            } else if (packet.isDatagram()) {
                 datagramWriterHandler.send(outboundQueue, session, packet);
             }
         } catch (RuntimeException | Error failure) {

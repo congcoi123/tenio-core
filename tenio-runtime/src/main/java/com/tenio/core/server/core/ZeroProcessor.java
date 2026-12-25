@@ -27,7 +27,7 @@ package com.tenio.core.server.core;
 import com.tenio.core.command.client.ClientCommandManager;
 import com.tenio.core.command.client.ClientCommandPolicy;
 import com.tenio.core.entity.manager.PlayerManager;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.inbound.policy.RequestPolicy;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -45,9 +45,9 @@ public interface ZeroProcessor extends Processor {
     /**
      * Subscribes all events on the server.
      *
-     * @param supportSocketConnection sets to {@code true} if the {@link TransportType#TCP}
-     *                                or {@link TransportType#WEB_SOCKET} is supported, otherwise returns {@code false}
-     * @param supportDatagramChannel  sets to {@code true} if the {@link TransportType#UDP}
+     * @param supportSocketConnection sets to {@code true} if a reliable {@link TransportKind#STREAM}
+     *                                or {@link TransportKind#MESSAGE} path is supported, otherwise returns {@code false}
+     * @param supportDatagramChannel  sets to {@code true} if the {@link TransportKind#DATAGRAM}
      *                                is supported, otherwise returns {@code false}
      */
     void subscribe(boolean supportSocketConnection, boolean supportDatagramChannel);

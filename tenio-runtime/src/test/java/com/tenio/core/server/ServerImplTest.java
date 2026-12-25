@@ -29,8 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
@@ -46,18 +46,18 @@ import com.tenio.core.bootstrap.BootstrapHandler;
 import com.tenio.core.bootstrap.configuration.ConfigurationHandler;
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.configuration.define.ServerEvent;
-import com.tenio.core.network.LocalStagedTcp;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.NetworkImpl;
+import com.tenio.core.network.StreamEndpoint;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.scheduler.ScheduledJobs;
 import com.tenio.core.scheduler.job.MaintenanceJob;
 import com.tenio.core.server.core.ZeroProcessor;
-import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
+import com.tenio.core.transport.configuration.LocalStreamPilotSettings;
 import com.tenio.core.transport.configuration.TcpTransportSelection;
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
@@ -371,7 +371,7 @@ class ServerImplTest {
   void rawMessageFixtureRejectsConflictingPort() {
     var configuration = rawMessageFixtureConfiguration();
     when(configuration.get(CoreConfigurationType.NETWORK_HTTP))
-        .thenReturn(new SocketConfiguration("http", TransportType.HTTP, 19005, 1));
+        .thenReturn(new SocketConfiguration("http", SocketConfigurationType.HTTP, 19005, 1));
     assertThrows(IllegalArgumentException.class, () -> ServerImpl.configuredMessageSettings(configuration));
   }
 
@@ -379,7 +379,7 @@ class ServerImplTest {
   private static Configuration rawMessageFixtureConfiguration() {
     var configuration = mock(Configuration.class);
     when(configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET))
-        .thenReturn(new SocketConfiguration("websocket", TransportType.WEB_SOCKET, 19005, 1));
+        .thenReturn(new SocketConfiguration("websocket", SocketConfigurationType.WEB_SOCKET, 19005, 1));
     when(configuration.getString(CoreConfigurationType.SERVER_ADDRESS)).thenReturn("127.0.0.1");
     when(configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_PRODUCER)).thenReturn(2);
     when(configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_CONSUMER)).thenReturn(3);
@@ -395,9 +395,9 @@ class ServerImplTest {
     when(configuration.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION))
         .thenReturn("nio-with-local-staged:19005:32");
     when(configuration.get(CoreConfigurationType.NETWORK_TCP))
-        .thenReturn(new SocketConfiguration("tcp", TransportType.TCP, 19003, 1));
+        .thenReturn(new SocketConfiguration("tcp", SocketConfigurationType.TCP, 19003, 1));
     when(configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET))
-        .thenReturn(new SocketConfiguration("websocket", TransportType.WEB_SOCKET, 19005, 1));
+        .thenReturn(new SocketConfiguration("websocket", SocketConfigurationType.WEB_SOCKET, 19005, 1));
     var network = mock(Network.class);
     var processor = mock(ZeroProcessor.class);
     replaceField(server, "network", network);
@@ -416,7 +416,7 @@ class ServerImplTest {
         .thenReturn("local-staged-replacement:19005:32");
     when(configuration.getString(CoreConfigurationType.SERVER_ADDRESS)).thenReturn("0.0.0.0");
     when(configuration.get(CoreConfigurationType.NETWORK_TCP))
-        .thenReturn(new SocketConfiguration("tcp", TransportType.TCP, 19005, 1));
+        .thenReturn(new SocketConfiguration("tcp", SocketConfigurationType.TCP, 19005, 1));
     var network = mock(Network.class);
     var processor = mock(ZeroProcessor.class);
     replaceField(server, "network", network);
@@ -432,18 +432,18 @@ class ServerImplTest {
   void replacementOwnsExactConfiguredListenerAndFencesManualPilot() throws Exception {
     var server = newIsolatedServer();
     var network = mock(Network.class);
-    var route = mock(LocalStagedTcp.class);
-    var settings = new LocalStagedTcpSettings(19005, 32);
-    when(network.openLocalStagedTcp(settings)).thenReturn(route);
+    var route = mock(StreamEndpoint.class);
+    var settings = new LocalStreamPilotSettings(19005, 32);
+    when(network.openLocalStreamPilot(settings)).thenReturn(route);
     when(route.localAddress()).thenReturn(Optional.of(new InetSocketAddress("127.0.0.1", 19005)));
     replaceField(server, "network", network);
 
     server.startConfiguredTcpTransport(
         TcpTransportSelection.parse("local-staged-replacement:19005:32"));
-    assertTrue(assertThrows(IllegalStateException.class, () -> server.openLocalStagedTcp(0))
+    assertTrue(assertThrows(IllegalStateException.class, () -> server.openLocalStreamPilot(0))
         .getMessage().contains("owns the only staged listener"));
-    verify(network).openLocalStagedTcp(settings);
-    verify(network, never()).openLocalStagedTcp(LocalStagedTcpSettings.defaults(0));
+    verify(network).openLocalStreamPilot(settings);
+    verify(network, never()).openLocalStreamPilot(LocalStreamPilotSettings.defaults(0));
     verify(network, never()).shutdown();
   }
 
@@ -460,15 +460,15 @@ class ServerImplTest {
   void configuredCompanionUsesExactValidatedSettings() throws Exception {
     var server = newIsolatedServer();
     var network = mock(Network.class);
-    var route = mock(LocalStagedTcp.class);
-    var settings = new LocalStagedTcpSettings(19005, 32);
-    when(network.openLocalStagedTcp(settings)).thenReturn(route);
+    var route = mock(StreamEndpoint.class);
+    var settings = new LocalStreamPilotSettings(19005, 32);
+    when(network.openLocalStreamPilot(settings)).thenReturn(route);
     when(route.localAddress()).thenReturn(Optional.of(new InetSocketAddress("127.0.0.1", 19005)));
     replaceField(server, "network", network);
 
     server.startConfiguredTcpTransport(
         TcpTransportSelection.parse("nio-with-local-staged:19005:32"));
-    verify(network).openLocalStagedTcp(settings);
+    verify(network).openLocalStreamPilot(settings);
     verify(network, never()).shutdown();
   }
 
@@ -477,28 +477,28 @@ class ServerImplTest {
     var server = newIsolatedServer();
     var network = mock(Network.class);
     var processor = mock(ZeroProcessor.class);
-    var settings = new LocalStagedTcpSettings(19005, 32);
+    var settings = new LocalStreamPilotSettings(19005, 32);
     var bindFailure = new IllegalStateException("test bind failure");
-    when(network.openLocalStagedTcp(settings)).thenThrow(bindFailure);
+    when(network.openLocalStreamPilot(settings)).thenThrow(bindFailure);
     replaceField(server, "network", network);
     replaceField(server, "zeroProcessor", processor);
 
     assertSame(bindFailure, assertThrows(IllegalStateException.class,
         () -> server.startConfiguredTcpTransport(
             TcpTransportSelection.parse("nio-with-local-staged:19005:32"))));
-    verify(network).openLocalStagedTcp(settings);
+    verify(network).openLocalStreamPilot(settings);
     verify(network).shutdown();
     verify(processor).shutdown();
-    assertThrows(IllegalStateException.class, () -> server.openLocalStagedTcp(settings));
+    assertThrows(IllegalStateException.class, () -> server.openLocalStreamPilot(settings));
   }
 
   @Test
   void configuredCompanionRejectsAnUnexpectedListenerAddress() throws Exception {
     var server = newIsolatedServer();
     var network = mock(Network.class);
-    var route = mock(LocalStagedTcp.class);
-    var settings = new LocalStagedTcpSettings(19005, 32);
-    when(network.openLocalStagedTcp(settings)).thenReturn(route);
+    var route = mock(StreamEndpoint.class);
+    var settings = new LocalStreamPilotSettings(19005, 32);
+    when(network.openLocalStreamPilot(settings)).thenReturn(route);
     when(route.localAddress()).thenReturn(Optional.of(new InetSocketAddress("0.0.0.0", 19005)));
     replaceField(server, "network", network);
     replaceField(server, "zeroProcessor", mock(ZeroProcessor.class));
@@ -535,7 +535,7 @@ class ServerImplTest {
         client.getOutputStream().write(42);
         assertEquals(42, accepted.getInputStream().read());
       }
-      assertThrows(IllegalStateException.class, () -> server.openLocalStagedTcp(0));
+      assertThrows(IllegalStateException.class, () -> server.openLocalStreamPilot(0));
     } finally {
       server.shutdown();
     }

@@ -34,10 +34,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
+
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.utility.SocketUtility;
 import com.tenio.core.network.zero.engine.listener.ZeroReaderListener;
@@ -91,7 +92,7 @@ class AcceptorHandlerTest {
     readerListener = mock(ZeroReaderListener.class);
     ioHandler = mock(SocketIoHandler.class);
     handler = new AcceptorHandler("0.0.0.0", connectionFilter, readerListener,
-        new SocketConfiguration("tcp", TransportType.TCP, 0, 1), ioHandler);
+        new SocketConfiguration("tcp", SocketConfigurationType.TCP, 0, 1), ioHandler);
   }
 
   @AfterEach

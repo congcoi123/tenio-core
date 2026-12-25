@@ -132,7 +132,7 @@ public class ZeroProcessorImplTest {
         .thenReturn(true);
     when(session.getName())
         .thenReturn(PLAYER_IDENTITY);
-    when(session.isTcp())
+    when(session.isStream())
         .thenReturn(true);
     when(player.getConnection())
         .thenReturn(Optional.of(session));
@@ -283,8 +283,8 @@ public class ZeroProcessorImplTest {
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
     when(player.getConnection()).thenReturn(Optional.of(session));
-    when(session.isTcp()).thenReturn(true);
-    when(datagramChannelManager.getCurrentUdpConveyId()).thenReturn(1);
+    when(session.isStream()).thenReturn(true);
+    when(datagramChannelManager.nextDatagramConveyId()).thenReturn(1);
 
     Request request = DatagramRequest.newInstance()
             .setEvent(ServerEvent.DATAGRAM_CHANNEL_REQUEST_ACCESS)
@@ -306,15 +306,15 @@ public class ZeroProcessorImplTest {
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
     when(player.getConnection()).thenReturn(Optional.of(session));
-    when(session.isTcp()).thenReturn(true);
-    when(session.isStagedTcp()).thenReturn(true);
-    when(datagramChannelManager.getCurrentUdpConveyId()).thenReturn(5);
-    when(sessionManager.addStagedDatagramForConnection(datagramChannel, 5, session, REMOTE_ADDRESS))
+    when(session.isStream()).thenReturn(true);
+    when(ConnectionContext.require(session).hasManagedStream()).thenReturn(true);
+    when(datagramChannelManager.nextDatagramConveyId()).thenReturn(5);
+    when(sessionManager.attachAuthenticatedDatagram(datagramChannel, 5, session, REMOTE_ADDRESS))
         .thenReturn(true);
     processor.processRequest(DatagramRequest.newInstance()
         .setEvent(ServerEvent.DATAGRAM_CHANNEL_REQUEST_ACCESS)
         .setSender(datagramChannel).setRemoteAddress(REMOTE_ADDRESS).setMessage(message));
-    verify(sessionManager).addStagedDatagramForConnection(datagramChannel, 5, session, REMOTE_ADDRESS);
+    verify(sessionManager).attachAuthenticatedDatagram(datagramChannel, 5, session, REMOTE_ADDRESS);
     verify(sessionManager, never()).addDatagramForConnection(datagramChannel, 5, session);
     verify(eventManager).emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT),
         eq(player), eq(5), eq(AccessDatagramChannelResult.SUCCESS));
@@ -326,10 +326,10 @@ public class ZeroProcessorImplTest {
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
     when(player.getConnection()).thenReturn(Optional.of(session));
-    when(session.isTcp()).thenReturn(true);
-    when(session.isStagedTcp()).thenReturn(true);
-    when(datagramChannelManager.getCurrentUdpConveyId()).thenReturn(5);
-    when(sessionManager.addStagedDatagramForConnection(datagramChannel, 5, session, REMOTE_ADDRESS))
+    when(session.isStream()).thenReturn(true);
+    when(ConnectionContext.require(session).hasManagedStream()).thenReturn(true);
+    when(datagramChannelManager.nextDatagramConveyId()).thenReturn(5);
+    when(sessionManager.attachAuthenticatedDatagram(datagramChannel, 5, session, REMOTE_ADDRESS))
         .thenReturn(false);
     processor.processRequest(DatagramRequest.newInstance()
         .setEvent(ServerEvent.DATAGRAM_CHANNEL_REQUEST_ACCESS)
@@ -524,7 +524,7 @@ public class ZeroProcessorImplTest {
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
     when(player.getConnection()).thenReturn(Optional.of(session));
-    when(session.isTcp()).thenReturn(false);
+    when(session.isStream()).thenReturn(false);
     Request request = DatagramRequest.newInstance()
         .setEvent(ServerEvent.DATAGRAM_CHANNEL_REQUEST_ACCESS)
         .setSender(datagramChannel)

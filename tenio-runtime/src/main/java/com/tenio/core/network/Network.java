@@ -24,28 +24,28 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
+import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
+import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.configuration.SocketConfiguration;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
-import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.security.filter.DefaultConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
-import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
-import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.service.Service;
-import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
-import com.tenio.core.transport.configuration.ConfiguredStreamListener;
-import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
-import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.channel.DatagramChannel;
 import com.tenio.core.transport.channel.ReliableMessageChannel;
 import com.tenio.core.transport.channel.ReliableStream;
+import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
+import com.tenio.core.transport.configuration.ConfiguredMessageListener;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
+import com.tenio.core.transport.configuration.LocalStreamPilotSettings;
 import jakarta.servlet.http.HttpServlet;
 import java.nio.ByteBuffer;
 import java.util.Map;
@@ -129,7 +129,7 @@ public interface Network extends Service {
    * @param port staging port (zero requests a free loopback port)
    * @return the bound pilot, owned by this network lifecycle
    */
-  default LocalStagedTcp openLocalStagedTcp(int port) {
+  default StreamEndpoint openLocalStreamPilot(int port) {
     throw new UnsupportedOperationException("Staged TCP is not available");
   }
 
@@ -140,7 +140,7 @@ public interface Network extends Service {
    * @param settings validated staging settings; ordinary routes and filters are unchanged
    * @return the bound pilot owned by the active lifecycle
    */
-  default LocalStagedTcp openLocalStagedTcp(LocalStagedTcpSettings settings) {
+  default StreamEndpoint openLocalStreamPilot(LocalStreamPilotSettings settings) {
     throw new UnsupportedOperationException("Configurable staged TCP is not available");
   }
 
@@ -169,7 +169,7 @@ public interface Network extends Service {
    * @param settings validated primary TCP configuration
    * @return the provider-managed listener, owned by this network lifecycle
    */
-  default LocalStagedTcp openConfiguredStream(ConfiguredStreamListener settings) {
+  default StreamEndpoint openConfiguredStream(ConfiguredStreamListener settings) {
     throw new UnsupportedOperationException("Configured stream is not available");
   }
 

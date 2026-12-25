@@ -24,10 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.network.zero.engine.writer.implement;
 
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
-import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
-
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,30 +41,31 @@ import com.tenio.common.data.DataUtility;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.engine.manager.ConnectionTicketsQueueManager;
+import com.tenio.core.transport.channel.DatagramSender;
+import com.tenio.core.transport.nio.NioDatagramSender;
+import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import com.tenio.core.transport.staging.LocalStagingPilot;
 import com.tenio.core.transport.staging.StagedPlayerEndpoint;
-import com.tenio.core.transport.staging.StagedTcpPacketEndpoint;
-
+import com.tenio.core.transport.staging.StreamPacketEndpoint;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetSocketAddress;
 import java.nio.channels.DatagramChannel;
-import com.tenio.core.transport.channel.DatagramSender;
-import com.tenio.core.transport.nio.NioDatagramSender;
 import java.util.Arrays;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -109,7 +106,7 @@ class DatagramWriterHandlerTest {
       var stats = NetworkWriterStatistic.newInstance();
       handler.setNetworkWriterStatistic(stats);
       var plan = new LocalStagingPilot.Plan(new StagedPlayerEndpoint.Settings(
-          true, 0, 1, 16, 64 * 1024), StagedTcpPacketEndpoint.DrainPolicy.defaults());
+          true, 0, 1, 16, 64 * 1024), StreamPacketEndpoint.DrainPolicy.defaults());
       var pilot = new LocalStagingPilot(new NioTcpStreamTransportProvider(), plan, application,
           (connection, player) -> bytes -> { }, ignored -> { });
 

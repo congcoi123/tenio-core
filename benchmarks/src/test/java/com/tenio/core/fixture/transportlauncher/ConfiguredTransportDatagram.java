@@ -77,7 +77,7 @@ public final class ConfiguredTransportDatagram
       return;
     }
     DataCollection response;
-    if (session.isWebSocket()) {
+    if (session.isMessage()) {
       var web = DataUtility.newMsgMap().putString("result", result.name());
       web.putInteger("convey", udpConv);
       response = web;

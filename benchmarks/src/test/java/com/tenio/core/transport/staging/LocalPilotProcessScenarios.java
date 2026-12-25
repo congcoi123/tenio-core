@@ -75,7 +75,7 @@ public final class LocalPilotProcessScenarios {
          var control = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
       var plan = new LocalStagingPilot.Plan(
           new StagedPlayerEndpoint.Settings(true, port, 4, 16, 64 * 1024),
-          StagedTcpPacketEndpoint.DrainPolicy.defaults());
+          StreamPacketEndpoint.DrainPolicy.defaults());
       var pilot = new LocalStagingPilot(new NioTcpStreamTransportProvider(), plan, app, (connection, player) -> {
         player.associate("local-fixture-" + identities.incrementAndGet());
         return input -> {

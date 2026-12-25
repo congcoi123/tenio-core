@@ -25,7 +25,6 @@ THE SOFTWARE.
 package com.tenio.core.transport.staging;
 
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
-
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.ByteBuffer;
@@ -53,7 +52,7 @@ final class LocalPilotRecoveryScenarios {
     try (var app = Executors.newFixedThreadPool(3);
          var clients = Executors.newVirtualThreadPerTaskExecutor()) {
       var plan = new LocalStagingPilot.Plan(new StagedPlayerEndpoint.Settings(
-          true, 0, PEERS, 24, 64 * 1024), StagedTcpPacketEndpoint.DrainPolicy.defaults());
+          true, 0, PEERS, 24, 64 * 1024), StreamPacketEndpoint.DrainPolicy.defaults());
       var pilot = new LocalStagingPilot(new NioTcpStreamTransportProvider(), plan, app, (connection, player) -> {
         player.associate("fixture-" + nextIdentity.incrementAndGet());
         return input -> player.write(ByteBuffer.wrap(input));

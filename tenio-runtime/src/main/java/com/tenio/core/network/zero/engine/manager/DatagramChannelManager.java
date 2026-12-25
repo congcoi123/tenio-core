@@ -65,7 +65,7 @@ public class DatagramChannelManager implements Manager {
    * @return an {@code integer} value of a UDP Convey ID
    * @since 0.6.0
    */
-  public int getCurrentUdpConveyId() {
+  public int nextDatagramConveyId() {
     return udpConveyIdGenerator.getAndIncrement();
   }
 

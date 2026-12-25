@@ -49,6 +49,7 @@ import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
@@ -60,7 +61,7 @@ import com.tenio.core.server.core.ZeroProcessorImpl;
 import com.tenio.core.server.session.PlayerLifecycleManager;
 import com.tenio.core.session.internal.PlayerIncarnation;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
-import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
+import com.tenio.core.transport.configuration.LocalStreamPilotSettings;
 import com.tenio.core.transport.nio.NioDatagramSender;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -83,19 +84,19 @@ import org.junit.jupiter.api.Test;
  * {@code stagedTcpUsesCoreLoginCommandReconnectAndFinalReply}, {@code
  * stagedUdpAssociationIsFixedToLiveAuthenticatedPhysicalSession} and related scenarios.
  */
-class LocalStagedTcpConnectionTest {
+class StreamEndpointConnectionTest {
   private static final String PLAYER = "approved-local-fixture";
   private static final int TIMEOUT = 6;
 
   @Test
   void stagedWritesRejectedByCloseDoNotHideRealFailures() {
-    assertNull(LocalStagedTcp.outboundWarningCause(
+    assertNull(StreamEndpoint.outboundWarningCause(
         new CompletionException(new CompletionException(new WriteAfterCloseException()))));
     var failure = new IOException("fixture write failure");
-    assertSame(failure, LocalStagedTcp.outboundWarningCause(new CompletionException(failure)));
+    assertSame(failure, StreamEndpoint.outboundWarningCause(new CompletionException(failure)));
     var unexpected = new IllegalStateException("fixture unexpected state");
     assertSame(unexpected,
-        LocalStagedTcp.outboundWarningCause(new CompletionException(unexpected)));
+        StreamEndpoint.outboundWarningCause(new CompletionException(unexpected)));
   }
 
   @Test
@@ -195,24 +196,25 @@ class LocalStagedTcpConnectionTest {
     processor.initialize();
     processor.subscribe(true, false);
     events.subscribe();
-    assertThrows(IllegalStateException.class, () -> network.openLocalStagedTcp(0));
+    assertThrows(IllegalStateException.class, () -> network.openLocalStreamPilot(0));
     network.initialize();
     processor.start();
     processor.activate();
     network.activate();
     try {
-      var staged = network.openLocalStagedTcp(0);
+      var staged = network.openLocalStreamPilot(0);
       assertTrue(staged.localAddress().orElseThrow().getAddress().isLoopbackAddress());
-      assertThrows(IllegalStateException.class, () -> network.openLocalStagedTcp(0));
+      assertThrows(IllegalStateException.class, () -> network.openLocalStreamPilot(0));
       try (var first = connect(staged.localAddress().orElseThrow())) {
         first.getOutputStream().write(encode(login));
         Connection original = loggedIn.poll(TIMEOUT, TimeUnit.SECONDS);
         assertNotNull(original);
         assertSame(original, manager.getConnectionById(original.getId()));
         PlayerIncarnation originalLogical = PlayerOwnership.incarnationOf(player).orElseThrow();
-        assertTrue(original.isStagedTcp());
-        assertTrue(original.isTcp());
-        assertFalse(original.containsUdp());
+        assertTrue(ConnectionContext.hasManagedStream(original));
+        assertEquals(TransportKind.STREAM, original.getTransportKind());
+        assertTrue(original.isStream());
+        assertFalse(original.hasDatagramAssociation());
         assertEquals("staged-tcp", manager.getConnectionBinding(original.getId()).orElseThrow()
             .clientConnection().orElseThrow().providerId());
         first.getOutputStream().write(encode(normal));
@@ -245,7 +247,7 @@ class LocalStagedTcpConnectionTest {
           assertTrue(enteredClose.await(TIMEOUT, TimeUnit.SECONDS));
           var draining = staged.stop().toCompletableFuture();
           try {
-            assertThrows(IllegalStateException.class, () -> network.openLocalStagedTcp(0));
+            assertThrows(IllegalStateException.class, () -> network.openLocalStreamPilot(0));
             assertThrows(TimeoutException.class, () -> draining.get(75, TimeUnit.MILLISECONDS),
                 "Socket EOF must not complete stop while Core cleanup is in progress");
           } finally {
@@ -309,28 +311,28 @@ class LocalStagedTcpConnectionTest {
       udp.configureBlocking(false);
       var sender = new NioDatagramSender(udp);
       var peer = new InetSocketAddress("127.0.0.1", 20001);
-      var route = network.openLocalStagedTcp(0);
+      var route = network.openLocalStreamPilot(0);
       Connection session;
       try (var client = connect(route.localAddress().orElseThrow())) {
         client.getOutputStream().write(encode(DataUtility.newZeroMap().putString("name", "udp")));
         session = observed.poll(TIMEOUT, TimeUnit.SECONDS);
         assertNotNull(session);
-        assertFalse(manager.addStagedDatagramForConnection(sender, 31, session, peer));
+        assertFalse(manager.attachAuthenticatedDatagram(sender, 31, session, peer));
         assertTrue(ConnectionContext.require(session).associatePlayer(mock(PlayerOwnership.class)));
-        assertFalse(manager.addStagedDatagramForConnection(
+        assertFalse(manager.attachAuthenticatedDatagram(
             sender, 31, session, new InetSocketAddress("127.0.0.2", 20001)));
         assertThrows(IllegalArgumentException.class,
             () -> manager.addDatagramForConnection(sender, 31, session));
-        assertTrue(manager.addStagedDatagramForConnection(sender, 31, session, peer));
+        assertTrue(manager.attachAuthenticatedDatagram(sender, 31, session, peer));
         assertSame(session, manager.getConnectionByDatagram(31));
         assertEquals(peer, session.getDatagramRemoteAddress());
-        assertFalse(manager.addStagedDatagramForConnection(sender, 32, session, peer));
+        assertFalse(manager.attachAuthenticatedDatagram(sender, 32, session, peer));
         assertNull(manager.getConnectionByDatagram(32));
         client.shutdownOutput();
       }
       awaitSessions(network, 0);
       assertNull(manager.getConnectionByDatagram(31));
-      assertFalse(manager.addStagedDatagramForConnection(sender, 33, session, peer));
+      assertFalse(manager.attachAuthenticatedDatagram(sender, 33, session, peer));
       route.stop().toCompletableFuture().get(TIMEOUT, TimeUnit.SECONDS);
       assertTrue(udp.isOpen());
     } finally {
@@ -360,7 +362,7 @@ class LocalStagedTcpConnectionTest {
     network.initialize();
     network.activate();
     try {
-      var staged = network.openLocalStagedTcp(0);
+      var staged = network.openLocalStreamPilot(0);
       try (var rejected = connect(staged.localAddress().orElseThrow())) {
         assertEquals(-1, rejected.getInputStream().read());
       }
@@ -394,7 +396,7 @@ class LocalStagedTcpConnectionTest {
     network.initialize();
     network.activate();
     try {
-      var staged = network.openLocalStagedTcp(new LocalStagedTcpSettings(0, 1));
+      var staged = network.openLocalStreamPilot(new LocalStreamPilotSettings(0, 1));
       assertTrue(staged.localAddress().orElseThrow().getAddress().isLoopbackAddress());
       try (var first = connect(staged.localAddress().orElseThrow())) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT);
@@ -426,16 +428,16 @@ class LocalStagedTcpConnectionTest {
     Network network = NetworkImpl.newInstance(events);
     prepareLocalPilotNetwork(network, events);
     try {
-      var first = network.openLocalStagedTcp(0);
+      var first = network.openLocalStreamPilot(0);
       var address = first.localAddress().orElseThrow();
       try (var peer = connect(address)) {
         awaitSessions(network, 1);
-        assertThrows(IllegalStateException.class, () -> network.openLocalStagedTcp(0));
+        assertThrows(IllegalStateException.class, () -> network.openLocalStreamPilot(0));
         first.stop().toCompletableFuture().get(TIMEOUT, TimeUnit.SECONDS);
         assertEquals(-1, peer.getInputStream().read());
       }
       assertEquals(0, network.getConnectionManager().getSnapshotConnectionCount());
-      var replacement = network.openLocalStagedTcp(new LocalStagedTcpSettings(0, 2));
+      var replacement = network.openLocalStreamPilot(new LocalStreamPilotSettings(0, 2));
       var replacementAddress = replacement.localAddress().orElseThrow();
       assertTrue(replacementAddress.getAddress().isLoopbackAddress());
       assertEquals(0L, replacement.snapshot().admitted());
@@ -452,7 +454,7 @@ class LocalStagedTcpConnectionTest {
     } finally {
       network.shutdown();
     }
-    assertThrows(IllegalStateException.class, () -> network.openLocalStagedTcp(0));
+    assertThrows(IllegalStateException.class, () -> network.openLocalStreamPilot(0));
   }
 
   @Test
@@ -463,7 +465,7 @@ class LocalStagedTcpConnectionTest {
     try (var occupied = new ServerSocket()) {
       occupied.bind(new InetSocketAddress("127.0.0.1", 0));
       int port = occupied.getLocalPort();
-      assertThrows(IllegalStateException.class, () -> network.openLocalStagedTcp(port));
+      assertThrows(IllegalStateException.class, () -> network.openLocalStreamPilot(port));
       // No automatic fallback and no effect on the socket owned by the operator.
       assertTrue(occupied.isBound());
       assertFalse(occupied.isClosed());
@@ -475,7 +477,7 @@ class LocalStagedTcpConnectionTest {
           assertEquals(91, accepted.getInputStream().read());
         }
       }
-      var replacement = network.openLocalStagedTcp(0);
+      var replacement = network.openLocalStreamPilot(0);
       assertTrue(replacement.localAddress().orElseThrow().getAddress().isLoopbackAddress());
       assertNotEquals(port, replacement.localAddress().orElseThrow().getPort());
       replacement.stop().toCompletableFuture().get(TIMEOUT, TimeUnit.SECONDS);

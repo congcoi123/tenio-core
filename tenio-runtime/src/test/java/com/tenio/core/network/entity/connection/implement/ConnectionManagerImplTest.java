@@ -43,7 +43,7 @@ import static org.mockito.Mockito.when;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.RefusedConnectionAddressException;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -57,7 +57,7 @@ import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.ConnectionId;
 import com.tenio.core.transport.channel.DatagramSender;
 import com.tenio.core.transport.session.ConnectionBinding;
-import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
+import com.tenio.core.transport.staging.StreamPacketEndpoint.ApplicationConnection;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.channels.SelectionKey;
@@ -139,7 +139,7 @@ class ConnectionManagerImplTest {
   @DisplayName("Test addDatagramForSession throws when session is not TCP")
   void testAddDatagramForSessionThrowsWhenNotTcp() {
     Connection session = mock(ConnectionContext.class);
-    when(session.isTcp()).thenReturn(false);
+    when(session.isStream()).thenReturn(false);
     assertThrows(IllegalArgumentException.class,
         () -> sessionManager.addDatagramForConnection(null, 1, session));
   }
@@ -199,7 +199,7 @@ class ConnectionManagerImplTest {
   @DisplayName("Test removeSession with UNKNOWN transport type does not throw")
   void testRemoveSessionWithUnknownTransport() {
     Connection session = mock(ConnectionContext.class);
-    when(session.getTransportType()).thenReturn(TransportType.UNKNOWN);
+    when(session.getTransportKind()).thenReturn(TransportKind.UNKNOWN);
     when(session.getId()).thenReturn(99L);
     sessionManager.removeConnection(session);
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
@@ -209,8 +209,8 @@ class ConnectionManagerImplTest {
   @DisplayName("Test removeSession with TCP transport removes from physical connection index")
   void testRemoveSessionWithTcpTransport() {
     Connection session = mock(ConnectionContext.class);
-    when(session.getTransportType()).thenReturn(TransportType.TCP);
-    when(session.containsUdp()).thenReturn(false);
+    when(session.getTransportKind()).thenReturn(TransportKind.STREAM);
+    when(session.hasDatagramAssociation()).thenReturn(false);
     when(session.getId()).thenReturn(1L);
     sessionManager.removeConnection(session);
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
@@ -220,9 +220,9 @@ class ConnectionManagerImplTest {
   @DisplayName("Test removeSession with TCP+UDP transport removes UDP datagram entry")
   void testRemoveSessionWithTcpAndUdpTransport() {
     Connection session = mock(ConnectionContext.class);
-    when(session.getTransportType()).thenReturn(TransportType.TCP);
-    when(session.containsUdp()).thenReturn(true);
-    when(session.getUdpConveyId()).thenReturn(5);
+    when(session.getTransportKind()).thenReturn(TransportKind.STREAM);
+    when(session.hasDatagramAssociation()).thenReturn(true);
+    when(session.getDatagramConveyId()).thenReturn(5);
     when(session.getId()).thenReturn(2L);
     sessionManager.removeConnection(session);
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
@@ -232,7 +232,7 @@ class ConnectionManagerImplTest {
   @DisplayName("Test removeSession with WEB_SOCKET transport removes from connection index")
   void testRemoveSessionWithWebSocketTransport() {
     Connection session = mock(ConnectionContext.class);
-    when(session.getTransportType()).thenReturn(TransportType.WEB_SOCKET);
+    when(session.getTransportKind()).thenReturn(TransportKind.MESSAGE);
     when(session.getId()).thenReturn(3L);
     sessionManager.removeConnection(session);
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
@@ -242,7 +242,7 @@ class ConnectionManagerImplTest {
   @DisplayName("Test addDatagramForSession happy path when session is TCP")
   void testAddDatagramForSessionWhenTcp() {
     Connection session = mock(ConnectionContext.class);
-    when(session.isTcp()).thenReturn(true);
+    when(session.isStream()).thenReturn(true);
     sessionManager.addDatagramForConnection(null, 42, session);
     assertEquals(session, sessionManager.getConnectionByDatagram(42));
   }
@@ -256,7 +256,7 @@ class ConnectionManagerImplTest {
 
     assertNotNull(session);
     assertTrue(session.isActivated());
-    assertEquals(TransportType.WEB_SOCKET, session.getTransportType());
+    assertEquals(TransportKind.MESSAGE, session.getTransportKind());
     assertEquals(1, sessionManager.getSnapshotConnectionCount());
     assertEquals(session, sessionManager.getConnectionById(session.getId()));
   }
@@ -306,7 +306,7 @@ class ConnectionManagerImplTest {
     doThrow(refusal).when(filter).validateAndAddAddress("127.0.0.1");
 
     assertSame(refusal, assertThrows(RefusedConnectionAddressException.class,
-        () -> manager.createConfiguredTcpConnection(route, address, "external-stream")));
+        () -> manager.createConfiguredStreamConnection(route, address, "external-stream")));
     var captured = ArgumentCaptor.forClass(ClientConnection.class);
     verify(events).emit(eq(ServerEvent.CONNECTION_REFUSED), captured.capture(), eq(refusal));
     var peer = captured.getValue();
@@ -366,7 +366,7 @@ class ConnectionManagerImplTest {
 
     assertNotNull(session);
     assertTrue(session.isActivated());
-    assertEquals(TransportType.TCP, session.getTransportType());
+    assertEquals(TransportKind.STREAM, session.getTransportKind());
     assertEquals(1, sessionManager.getSnapshotConnectionCount());
     assertEquals(session, HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel));
   }
@@ -457,6 +457,27 @@ class ConnectionManagerImplTest {
     assertTrue(sessionRegistry.unbind("websocket-player", physical.getId(),
         owner.generation()));
     assertTrue(sessionRegistry.close("websocket-player"));
+  }
+
+  /** The old physical owner cannot retire a reused exact datagram identifier. */
+  @Test
+  void staleRemovalDoesNotRemoveReplacementDatagramAssociation() {
+    var old = mock(ConnectionContext.class);
+    var replacement = mock(ConnectionContext.class);
+    when(old.isStream()).thenReturn(true);
+    when(replacement.isStream()).thenReturn(true);
+    when(old.hasDatagramAssociation()).thenReturn(true);
+    when(replacement.hasDatagramAssociation()).thenReturn(true);
+    when(old.getDatagramConveyId()).thenReturn(41);
+    when(replacement.getDatagramConveyId()).thenReturn(41);
+    var sender = mock(DatagramSender.class);
+    sessionManager.addDatagramForConnection(sender, 41, old);
+    sessionManager.addDatagramForConnection(sender, 41, replacement);
+
+    sessionManager.removeConnection(old);
+
+    assertSame(replacement, sessionManager.getConnectionByDatagram(41));
+    verify(old).configureDatagramChannel(null, Connection.EMPTY_DATAGRAM_CONVEY_ID);
   }
 
 }

@@ -41,11 +41,11 @@ public final class TcpTransportSelection {
     private static final Pattern PRIMARY = Pattern.compile("nio-primary:([1-9][0-9]{0,4})");
     private static final Pattern STAGED = Pattern.compile(
             "(nio-with-local-staged|local-staged-replacement):([1-9][0-9]{0,4}):([1-9][0-9]?)");
-    private final LocalStagedTcpSettings localStaged;
+    private final LocalStreamPilotSettings localStaged;
     private final boolean replacement;
     private final int primaryCapacity;
 
-    private TcpTransportSelection(LocalStagedTcpSettings localStaged, boolean replacement, int primaryCapacity) {
+    private TcpTransportSelection(LocalStreamPilotSettings localStaged, boolean replacement, int primaryCapacity) {
         this.localStaged = localStaged;
         this.replacement = replacement;
         this.primaryCapacity = primaryCapacity;
@@ -78,7 +78,7 @@ public final class TcpTransportSelection {
         }
         int port = Integer.parseInt(match.group(2));
         int limit = Integer.parseInt(match.group(3));
-        return new TcpTransportSelection(new LocalStagedTcpSettings(port, limit),
+        return new TcpTransportSelection(new LocalStreamPilotSettings(port, limit),
                 "local-staged-replacement".equals(match.group(1)), 0);
     }
 
@@ -252,7 +252,7 @@ public final class TcpTransportSelection {
      *
      * @return empty when no local listener is selected
      */
-    public Optional<LocalStagedTcpSettings> localStaged() {
+    public Optional<LocalStreamPilotSettings> localStaged() {
         return Optional.ofNullable(localStaged);
     }
 }

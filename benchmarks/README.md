@@ -114,7 +114,7 @@ exact seven built JARs and checks their class origins and eleven standalone
 cases using [PackagedStandaloneGate](src/test/java/com/tenio/core/PackagedStandaloneGate.java).
 The standard regression suite also tests exact outbound endpoint ownership,
 ambiguous-owner rejection, stale generation fencing and capability-based
-response selection. These are correctness tests, not extra quick-scenario counts.
+response selection. The packet queue verifies that identical replacement keys cannot coalesce across STREAM, MESSAGE and DATAGRAM kinds. The packaged gate checks that retired protocol metadata and active Stream class names have no compatibility aliases. These are correctness tests, not extra quick-scenario counts.
 The retired Zero native socket adapter and selector registration are retained exclusively in test sources. Its test-only index uses the current connection manager’s physical IDs; both historical and current routes use the same StreamIngress framing. The packaged gate rejects the historical socket context, handler and utility and concrete native I/O references in runtime. This is a correctness comparison, not a paired throughput claim.
 
 A successful runtime benchmark from source is not proof of packaged artifact

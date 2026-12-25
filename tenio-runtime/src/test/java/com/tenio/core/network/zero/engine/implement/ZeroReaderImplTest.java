@@ -40,7 +40,7 @@ import static org.mockito.Mockito.when;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.zero.engine.ZeroReader;
@@ -114,7 +114,7 @@ class ZeroReaderImplTest {
   @Test
   @DisplayName("getNumberOfExtraWorkers returns 2 after UDP config is set (configuration.example.xml)")
   void testGetNumberOfExtraWorkersReturnsOneWithUdpConfig() {
-    reader.setUdpChannelConfiguration(new SocketConfiguration("udp", TransportType.UDP, 8081, 4));
+    reader.setUdpChannelConfiguration(new SocketConfiguration("udp", SocketConfigurationType.UDP, 8081, 4));
     assertEquals(2, ((AbstractZeroEngine) reader).getNumberOfExtraWorkers());
   }
 
@@ -127,7 +127,7 @@ class ZeroReaderImplTest {
   @Test
   @DisplayName("setUdpChannelConfiguration does not throw")
   void testSetUdpChannelConfigurationDoesNotThrow() {
-    SocketConfiguration config = new SocketConfiguration("udp", TransportType.UDP, 9000, 2);
+    SocketConfiguration config = new SocketConfiguration("udp", SocketConfigurationType.UDP, 9000, 2);
     assertDoesNotThrow(() -> reader.setUdpChannelConfiguration(config));
   }
 
@@ -153,7 +153,7 @@ class ZeroReaderImplTest {
   @DisplayName("onInitialized with UDP config creates datagramReaderHandler; onShutdown closes it")
   void testOnInitializedWithUdpConfigCreatesDatagramHandler() throws Exception {
     reader.setServerAddress("127.0.0.1");
-    reader.setUdpChannelConfiguration(new SocketConfiguration("udp", TransportType.UDP, 0, 1));
+    reader.setUdpChannelConfiguration(new SocketConfiguration("udp", SocketConfigurationType.UDP, 0, 1));
     SocketIoHandler socketIoHandler = mock(SocketIoHandler.class);
     when(socketIoHandler.getPacketDecoder()).thenReturn(mock(BinaryPacketDecoder.class));
     reader.setSocketIoHandler(socketIoHandler);
@@ -234,7 +234,7 @@ class ZeroReaderImplTest {
     socketReadersField.set(reader, new ArrayList<>());
 
     // Set UDP config so getNumberOfExtraWorkers() = 1 (required by run())
-    reader.setUdpChannelConfiguration(new SocketConfiguration("udp", TransportType.UDP, 0, 1));
+    reader.setUdpChannelConfiguration(new SocketConfiguration("udp", SocketConfigurationType.UDP, 0, 1));
 
     // Inject mock DatagramReaderHandler that interrupts the thread when running() is called
     DatagramReaderHandler mockDatagram = mock(DatagramReaderHandler.class);

@@ -33,7 +33,7 @@ package com.tenio.core.transport.configuration;
  *
  * @since 2.0.0
  */
-public record LocalStagedTcpSettings(int port, int maxConnections) {
+public record LocalStreamPilotSettings(int port, int maxConnections) {
     /** Conservative default used by the existing one-argument open API. */
     public static final int DEFAULT_CONNECTIONS = 8;
     /** Hard upper bound for a single explicitly selected local pilot. */
@@ -46,10 +46,10 @@ public record LocalStagedTcpSettings(int port, int maxConnections) {
     private static final long MAX_ACCOUNTED_TRANSPORT_BYTES = 48L * 1024 * 1024;
 
     /** Validates settings before constructing the listener or its executor. */
-    public LocalStagedTcpSettings {
+    public LocalStreamPilotSettings {
         if (port < 0 || port > 65_535 || maxConnections < 1 || maxConnections > MAX_CONNECTIONS
                 || accountedBytes(maxConnections) > MAX_ACCOUNTED_TRANSPORT_BYTES) {
-            throw new IllegalArgumentException("Invalid local staged TCP bounds");
+            throw new IllegalArgumentException("Invalid local stream pilot bounds");
         }
     }
 
@@ -59,8 +59,8 @@ public record LocalStagedTcpSettings(int port, int maxConnections) {
      * @param port loopback port
      * @return default settings for the requested port
      */
-    public static LocalStagedTcpSettings defaults(int port) {
-        return new LocalStagedTcpSettings(port, DEFAULT_CONNECTIONS);
+    public static LocalStreamPilotSettings defaults(int port) {
+        return new LocalStreamPilotSettings(port, DEFAULT_CONNECTIONS);
     }
 
     /**

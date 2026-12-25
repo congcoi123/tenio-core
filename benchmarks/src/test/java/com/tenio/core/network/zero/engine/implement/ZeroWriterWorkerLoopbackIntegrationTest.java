@@ -100,7 +100,7 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
         when(outboundQueue.isSnapshotEmpty()).thenReturn(false);
         when(outboundQueue.peek()).thenReturn(packet);
         when(packet.getRecipients()).thenReturn(List.of(session));
-        when(packet.isTcp()).thenReturn(true);
+        when(packet.isStream()).thenReturn(true);
         when(packet.isFragmented()).thenAnswer(invocation -> remainder.get() != null);
         when(packet.getFragmentBuffer()).thenAnswer(invocation -> remainder.get());
         Mockito.doAnswer(invocation -> {

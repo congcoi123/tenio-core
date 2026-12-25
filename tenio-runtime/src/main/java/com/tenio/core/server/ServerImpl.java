@@ -55,9 +55,9 @@ import com.tenio.core.entity.manager.implement.RoomManagerImpl;
 import com.tenio.core.entity.replication.StateReplication;
 import com.tenio.core.entity.replication.implement.DefaultStateReplication;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.LocalStagedTcp;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.NetworkImpl;
+import com.tenio.core.network.StreamEndpoint;
 import com.tenio.core.network.codec.compression.BinaryPacketCompressor;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
@@ -94,7 +94,7 @@ import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
-import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
+import com.tenio.core.transport.configuration.LocalStreamPilotSettings;
 import com.tenio.core.transport.configuration.TcpTransportSelection;
 import com.tenio.core.transport.configuration.TransportServerConfig;
 import java.awt.GraphicsEnvironment;
@@ -541,7 +541,7 @@ public final class ServerImpl extends SystemLogger implements Server {
                 replacementTcpSelected = true;
             }
             // Configured startup owns this endpoint; the manual API is fenced in replacement mode.
-            var route = network.openLocalStagedTcp(settings);
+            var route = network.openLocalStreamPilot(settings);
             var address = route.localAddress().orElseThrow();
             if (!address.getAddress().isLoopbackAddress()
                     || address.getPort() != settings.port()) {
@@ -753,12 +753,12 @@ public final class ServerImpl extends SystemLogger implements Server {
     }
 
     @Override
-    public LocalStagedTcp openLocalStagedTcp(int port) {
-        return openLocalStagedTcp(LocalStagedTcpSettings.defaults(port));
+    public StreamEndpoint openLocalStreamPilot(int port) {
+        return openLocalStreamPilot(LocalStreamPilotSettings.defaults(port));
     }
 
     @Override
-    public LocalStagedTcp openLocalStagedTcp(LocalStagedTcpSettings settings) {
+    public StreamEndpoint openLocalStreamPilot(LocalStreamPilotSettings settings) {
         if (stopping.get()) {
             throw new IllegalStateException("Core is stopping");
         }
@@ -766,7 +766,7 @@ public final class ServerImpl extends SystemLogger implements Server {
             throw new IllegalStateException(
                     "Configured local TCP replacement owns the only staged listener");
         }
-        return network.openLocalStagedTcp(settings);
+        return network.openLocalStreamPilot(settings);
     }
 
     @Override

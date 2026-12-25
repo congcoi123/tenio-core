@@ -29,13 +29,13 @@ import com.tenio.common.utility.XmlUtility;
 import com.tenio.core.bootstrap.injector.ProfileSelection;
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.define.TransportType;
-import com.tenio.core.transport.configuration.TcpTransportSelection;
-import com.tenio.core.transport.configuration.ConfiguredStreamListener;
+import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
-import java.util.Optional;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
+import com.tenio.core.transport.configuration.TcpTransportSelection;
 import java.util.HashMap;
+import java.util.Optional;
 import org.w3c.dom.Node;
 
 /**
@@ -54,7 +54,7 @@ import org.w3c.dom.Node;
  *
  * @see CommonConfiguration
  * @see SocketConfiguration
- * @see TransportType
+ * @see SocketConfigurationType
  * @see CoreConfigurationType
  */
 public abstract class CoreConfiguration extends CommonConfiguration {
@@ -172,18 +172,18 @@ public abstract class CoreConfiguration extends CommonConfiguration {
               : 1; // The default value should be 1
       var socketConfiguration = new SocketConfiguration(
               dataNode.getAttributes().getNamedItem("name").getTextContent(),
-              TransportType.getByValue(dataNode.getAttributes().getNamedItem("type").getTextContent()),
+              SocketConfigurationType.getByValue(dataNode.getAttributes().getNamedItem("type").getTextContent()),
               Integer.parseInt(dataNode.getTextContent()),
               cacheSize
       );
 
-      if (socketConfiguration.type() == TransportType.TCP) {
+      if (socketConfiguration.type() == SocketConfigurationType.TCP) {
         push(CoreConfigurationType.NETWORK_TCP, socketConfiguration);
-      } else if (socketConfiguration.type() == TransportType.WEB_SOCKET) {
+      } else if (socketConfiguration.type() == SocketConfigurationType.WEB_SOCKET) {
         push(CoreConfigurationType.NETWORK_WEBSOCKET, socketConfiguration);
-      } else if (socketConfiguration.type() == TransportType.UDP) {
+      } else if (socketConfiguration.type() == SocketConfigurationType.UDP) {
         push(CoreConfigurationType.NETWORK_UDP, socketConfiguration);
-      } else if (socketConfiguration.type() == TransportType.HTTP) {
+      } else if (socketConfiguration.type() == SocketConfigurationType.HTTP) {
         push(CoreConfigurationType.NETWORK_HTTP, socketConfiguration);
       }
     }

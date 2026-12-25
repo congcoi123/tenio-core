@@ -47,7 +47,7 @@ import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.network.codec.packet.PacketReadState;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection.AssociatedState;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
@@ -60,7 +60,7 @@ import com.tenio.core.network.zero.fixture.HistoricalConnectionContext;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.nio.NioDatagramSender;
-import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
+import com.tenio.core.transport.staging.StreamPacketEndpoint.ApplicationConnection;
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.nio.channels.DatagramChannel;
@@ -93,7 +93,7 @@ class ConnectionImplTest {
     Connection actualNewInstanceResult = ConnectionImpl.newInstance();
     assertFalse(actualNewInstanceResult.isAssociatedToPlayer(Connection.AssociatedState.DONE));
     assertFalse(actualNewInstanceResult.isActivated());
-    assertEquals(TransportType.UNKNOWN, actualNewInstanceResult.getTransportType());
+    assertEquals(TransportKind.UNKNOWN, actualNewInstanceResult.getTransportKind());
     assertNull(ConnectionContext.require(actualNewInstanceResult).fetchOutboundQueue());
   }
 
@@ -259,31 +259,31 @@ class ConnectionImplTest {
   }
 
   @Test
-  @DisplayName("Test getTransportType returns UNKNOWN by default")
-  void testGetTransportTypeDefault() {
+  @DisplayName("Test getTransportKind returns UNKNOWN by default")
+  void testGetTransportKindDefault() {
     Connection session = ConnectionImpl.newInstance();
-    assertEquals(TransportType.UNKNOWN, session.getTransportType());
+    assertEquals(TransportKind.UNKNOWN, session.getTransportKind());
   }
 
   @Test
-  @DisplayName("Test isTcp returns false when transport type is UNKNOWN")
+  @DisplayName("Test isStream returns false when transport type is UNKNOWN")
   void testIsTcpDefaultFalse() {
     Connection session = ConnectionImpl.newInstance();
-    assertFalse(session.isTcp());
+    assertFalse(session.isStream());
   }
 
   @Test
-  @DisplayName("Test isWebSocket returns false when transport type is UNKNOWN")
+  @DisplayName("Test isMessage returns false when transport type is UNKNOWN")
   void testIsWebSocketDefaultFalse() {
     Connection session = ConnectionImpl.newInstance();
-    assertFalse(session.isWebSocket());
+    assertFalse(session.isMessage());
   }
 
   @Test
-  @DisplayName("Test containsUdp returns false by default")
+  @DisplayName("Test hasDatagramAssociation returns false by default")
   void testContainsUdpDefaultFalse() {
     Connection session = ConnectionImpl.newInstance();
-    assertFalse(session.containsUdp());
+    assertFalse(session.hasDatagramAssociation());
   }
 
   @Test
@@ -291,16 +291,16 @@ class ConnectionImplTest {
   void testConfigureDatagramChannelWithNullClearsUdp() {
     Connection session = ConnectionImpl.newInstance();
     ConnectionContext.require(session).configureDatagramChannel(null, 0);
-    assertFalse(session.containsUdp());
-    assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, session.getUdpConveyId());
+    assertFalse(session.hasDatagramAssociation());
+    assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, session.getDatagramConveyId());
     assertNull(ConnectionContext.require(session).fetchDatagramChannel());
   }
 
   @Test
-  @DisplayName("Test getUdpConveyId returns EMPTY_DATAGRAM_CONVEY_ID by default")
+  @DisplayName("Test getDatagramConveyId returns EMPTY_DATAGRAM_CONVEY_ID by default")
   void testGetUdpConveyIdDefault() {
     Connection session = ConnectionImpl.newInstance();
-    assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, session.getUdpConveyId());
+    assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, session.getDatagramConveyId());
   }
 
   @Test
@@ -558,10 +558,10 @@ class ConnectionImplTest {
   }
 
   @Test
-  @DisplayName("Test getSocketRemoteAddress is null for new session")
+  @DisplayName("Test getReliableRemoteAddress is null for new session")
   void testGetSocketRemoteAddressNullByDefault() {
     Connection session = ConnectionImpl.newInstance();
-    assertNull(session.getSocketRemoteAddress());
+    assertNull(session.getReliableRemoteAddress());
   }
 
   @Test
@@ -685,18 +685,18 @@ class ConnectionImplTest {
   }
 
   @Test
-  @DisplayName("Test configureDatagramChannel with non-null channel sets hasUdp true")
+  @DisplayName("Test configureDatagramChannel with non-null channel sets datagramAssociated true")
   void testConfigureDatagramChannelWithNonNullSetsHasUdp() throws Exception {
     Connection session = ConnectionImpl.newInstance();
     DatagramChannel dc = DatagramChannel.open();
     dc.configureBlocking(false);
     dc.bind(new InetSocketAddress("127.0.0.1", 0));
     ConnectionContext.require(session).configureDatagramChannel(new NioDatagramSender(dc), 7);
-    assertTrue(session.containsUdp());
+    assertTrue(session.hasDatagramAssociation());
     assertFalse(session.hasDatagramRoute());
     ConnectionContext.require(session).setDatagramRemoteAddress(new InetSocketAddress("127.0.0.1", 9999));
     assertTrue(session.hasDatagramRoute());
-    assertEquals(7, session.getUdpConveyId());
+    assertEquals(7, session.getDatagramConveyId());
     assertNotNull(ConnectionContext.require(session).fetchDatagramChannel());
     dc.close();
     assertFalse(session.hasDatagramRoute());
@@ -739,11 +739,11 @@ class ConnectionImplTest {
     ConnectionContext.require(session).configureMessageConnection(channel,
         (InetSocketAddress) channel.remoteAddress().orElseThrow());
 
-    assertEquals(TransportType.WEB_SOCKET, session.getTransportType());
-    assertTrue(session.isWebSocket());
+    assertEquals(TransportKind.MESSAGE, session.getTransportKind());
+    assertTrue(session.isMessage());
     assertTrue(session.hasReliableRoute());
     assertEquals(channel, ConnectionContext.require(session).fetchMessageConnection());
-    assertNotNull(session.getSocketRemoteAddress());
+    assertNotNull(session.getReliableRemoteAddress());
   }
 
   @Test
@@ -778,7 +778,7 @@ class ConnectionImplTest {
     Connection connection = ConnectionImpl.newInstance();
     assertThrows(IllegalArgumentException.class, () -> ConnectionContext.require(connection)
         .configureMessageConnection(provider, new InetSocketAddress("127.0.0.1", 9090)));
-    assertEquals(TransportType.UNKNOWN, connection.getTransportType());
+    assertEquals(TransportKind.UNKNOWN, connection.getTransportKind());
     assertNull(ConnectionContext.require(connection).fetchMessageConnection());
   }
 
@@ -799,7 +799,7 @@ class ConnectionImplTest {
 
   @Test
   @DisplayName("configureSocketChannel with real channel sets TCP transport and remote address")
-  void testConfigureSocketChannelSetsTransportTypeTcp() throws Exception {
+  void testConfigureSocketChannelSetsTransportKindTcp() throws Exception {
     ServerSocketChannel server = ServerSocketChannel.open();
     server.bind(new InetSocketAddress("127.0.0.1", 0));
     int port = ((InetSocketAddress) server.getLocalAddress()).getPort();
@@ -812,10 +812,10 @@ class ConnectionImplTest {
 
     assertDoesNotThrow(() -> HistoricalConnectionContext.require(session).configureSocketChannel(serverSide, selectionKey));
 
-    assertEquals(TransportType.TCP, session.getTransportType());
-    assertTrue(session.isTcp());
+    assertEquals(TransportKind.STREAM, session.getTransportKind());
+    assertTrue(session.isStream());
     assertTrue(session.hasReliableRoute());
-    assertNotNull(session.getSocketRemoteAddress());
+    assertNotNull(session.getReliableRemoteAddress());
     assertNotNull(ConnectionContext.require(session).getPacketReadState());
 
     client.close();
@@ -906,7 +906,7 @@ class ConnectionImplTest {
   }
 
   @Test
-  @DisplayName("toString with non-null socketRemoteAddress and datagramRemoteAddress covers non-null branches")
+  @DisplayName("toString with non-null reliableRemoteAddress and datagramRemoteAddress covers non-null branches")
   void testToStringWithNonNullAddresses() throws Exception {
     ServerSocketChannel server = ServerSocketChannel.open();
     server.bind(new InetSocketAddress("127.0.0.1", 0));
@@ -1073,7 +1073,7 @@ class ConnectionImplTest {
   void configuredStreamClosesExactRouteOnlyOnce() throws Exception {
     var route = mock(ApplicationConnection.class);
     when(route.closeAsync()).thenReturn(CompletableFuture.completedFuture(null));
-    var connection = ConnectionImpl.newProviderTcp(route, new InetSocketAddress("127.0.0.1", 9090), false);
+    var connection = ConnectionImpl.newProviderStream(route, new InetSocketAddress("127.0.0.1", 9090), false);
     var context = ConnectionContext.require(connection);
     var manager = mock(ConnectionManager.class);
     context.configureConnectionManager(manager);
@@ -1085,7 +1085,7 @@ class ConnectionImplTest {
     connection.close();
 
     verify(route, times(1)).closeAsync();
-    assertTrue(context.stagedTcpCleanup().toCompletableFuture().isDone());
+    assertTrue(context.streamCleanup().toCompletableFuture().isDone());
     assertFalse(connection.isActivated());
   }
 

@@ -24,7 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network.zero.fixture;
 
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.utility.SocketUtility;
@@ -52,7 +52,7 @@ public final class HistoricalConnection extends ConnectionImpl implements Histor
 
     @Override
     public void configureSocketChannel(SocketChannel socket, SelectionKey selectionKey) {
-        if (getTransportType() != TransportType.UNKNOWN) {
+        if (getTransportKind() != TransportKind.UNKNOWN) {
             throw new IllegalCallerException("A transport is already configured");
         }
         if (socket == null) {

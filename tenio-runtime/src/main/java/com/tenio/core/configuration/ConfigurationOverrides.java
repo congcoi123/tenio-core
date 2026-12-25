@@ -26,10 +26,7 @@ package com.tenio.core.configuration;
 
 import com.tenio.common.utility.XmlUtility;
 import com.tenio.core.configuration.define.CoreConfigurationType;
-import com.tenio.core.network.define.TransportType;
-import org.w3c.dom.Element;
-
-import javax.xml.xpath.XPathExpressionException;
+import com.tenio.core.network.configuration.SocketConfigurationType;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -37,6 +34,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.xml.xpath.XPathExpressionException;
+import org.w3c.dom.Element;
 
 /**
  * Applies launcher overrides to the same XML used by bootstrap and runtime configuration.
@@ -60,7 +59,7 @@ final class ConfigurationOverrides {
         }
         var fieldPaths = new HashMap<String, String>();
         overrides.keySet().forEach(key -> fieldPaths.put(key, ""));
-        var sockets = new EnumMap<TransportType, Map<String, String>>(TransportType.class);
+        var sockets = new EnumMap<SocketConfigurationType, Map<String, String>>(SocketConfigurationType.class);
         for (var entry : overrides.entrySet()) {
             var key = entry.getKey();
             var value = entry.getValue();
@@ -153,7 +152,7 @@ final class ConfigurationOverrides {
         return element;
     }
 
-    private static void collectSocketOverride(Map<TransportType, Map<String, String>> sockets,
+    private static void collectSocketOverride(Map<SocketConfigurationType, Map<String, String>> sockets,
                                               String key, String value) {
         var parts = key.split("[.]", -1);
         if (parts.length != 3 || !SOCKET_FIELDS.contains(parts[2])) {
@@ -163,22 +162,22 @@ final class ConfigurationOverrides {
         sockets.computeIfAbsent(transport, ignored -> new HashMap<>()).put(parts[2], value);
     }
 
-    private static void applySockets(Element server, Map<TransportType, Map<String, String>> overrides, Map<String, String> fieldPaths)
+    private static void applySockets(Element server, Map<SocketConfigurationType, Map<String, String>> overrides, Map<String, String> fieldPaths)
             throws XPathExpressionException {
-        var existing = new EnumMap<TransportType, List<Element>>(TransportType.class);
+        var existing = new EnumMap<SocketConfigurationType, List<Element>>(SocketConfigurationType.class);
         var nodes = XmlUtility.getNodeList(server, "Network/Sockets/Port");
         for (int i = 0; i < nodes.getLength(); i++) {
             var port = (Element) nodes.item(i);
-            var type = TransportType.getByValue(port.getAttribute("type"));
-            if (type != null && type != TransportType.UNKNOWN) {
+            var type = SocketConfigurationType.getByValue(port.getAttribute("type"));
+            if (type != null && type != SocketConfigurationType.UNKNOWN) {
                 existing.computeIfAbsent(type, ignored -> new ArrayList<>()).add(port);
             }
         }
 
-        var types = EnumSet.noneOf(TransportType.class);
+        var types = EnumSet.noneOf(SocketConfigurationType.class);
         types.addAll(existing.keySet());
         types.addAll(overrides.keySet());
-        var targets = EnumSet.noneOf(TransportType.class);
+        var targets = EnumSet.noneOf(SocketConfigurationType.class);
         for (var type : types) {
             var fields = overrides.getOrDefault(type, Map.of());
             if (socketEnabled(type, fields) && !targets.add(socketType(type, fields))) {
@@ -239,7 +238,7 @@ final class ConfigurationOverrides {
         }
     }
 
-    private static boolean socketEnabled(TransportType type, Map<String, String> fields) {
+    private static boolean socketEnabled(SocketConfigurationType type, Map<String, String> fields) {
         return switch (fields.getOrDefault("enabled", "true")) {
             case "true" -> true;
             case "false" -> false;
@@ -247,14 +246,14 @@ final class ConfigurationOverrides {
         };
     }
 
-    private static TransportType socketType(TransportType type, Map<String, String> fields) {
+    private static SocketConfigurationType socketType(SocketConfigurationType type, Map<String, String> fields) {
         return transport(fields.getOrDefault("type", type.getValue()),
                 "socket." + type.getValue() + ".type");
     }
 
-    private static TransportType transport(String value, String key) {
-        var type = TransportType.getByValue(value);
-        if (type == null || type == TransportType.UNKNOWN) {
+    private static SocketConfigurationType transport(String value, String key) {
+        var type = SocketConfigurationType.getByValue(value);
+        if (type == null || type == SocketConfigurationType.UNKNOWN) {
             throw invalid(key, "expected tcp, udp, websocket or http");
         }
         return type;

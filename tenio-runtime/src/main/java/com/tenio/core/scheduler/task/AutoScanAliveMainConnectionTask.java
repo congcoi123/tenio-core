@@ -30,12 +30,11 @@ import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.network.entity.connection.Connection;
-
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Monitors keepalive activity on authenticated main connections, currently primary TCP sessions.
+ * Monitors keepalive activity on authenticated main connections, currently primary stream connections.
  * Closes sessions that stop receiving client bytes; this is not a heartbeat-packet-only timer.
  * All inbound TCP traffic counts, including application heartbeats. Outbound snapshots,
  * UDP traffic, auxiliary WebSocket traffic and gameplay inactivity do not renew this deadline.
@@ -71,8 +70,8 @@ public final class AutoScanAliveMainConnectionTask extends SystemLogger {
     }
 
     /**
-     * Scans current primary TCP sessions without removing retained logical players.
-     * Replaced, inactive and non-TCP sessions are skipped; one failed close cannot prevent
+     * Scans current primary stream connections without removing retained logical players.
+     * Replaced, inactive and non-stream connections are skipped; one failed close cannot prevent
      * another player from being checked. A future read timestamp is treated as recent activity.
      * A zero timeout makes this method a no-op.
      *
@@ -86,7 +85,7 @@ public final class AutoScanAliveMainConnectionTask extends SystemLogger {
         for (Player player : playerManager.getSnapshotPlayersList()) {
             try {
                 Connection session = player.getConnection().orElse(null);
-                if (session != null && session.isTcp() && session.isActivated()
+                if (session != null && session.isStream() && session.isActivated()
                         && player.getConnection().orElse(null) == session
                         && currentTimeMillis - session.getLastReliableReadTime() >= receiveTimeoutMillis) {
                     session.close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);

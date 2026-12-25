@@ -289,10 +289,10 @@ public final class DatagramReaderHandler extends SystemLogger {
             // The effects:
             // - Keeps the NAT mapping alive (prevents expiry).
             // - Server can update the client’s SocketAddress if the NAT changes the port dynamically.
-            if (session.isStagedTcp()) {
+            if (ConnectionContext.hasManagedStream(session)) {
               // A local staged association is fixed to its authenticated UDP endpoint.
               // Never let an unauthenticated convey ID update that endpoint.
-              if (!session.containsUdp() || session.getUdpConveyId() != udpConvey
+              if (!session.hasDatagramAssociation() || session.getDatagramConveyId() != udpConvey
                   || !Objects.equals(session.getDatagramRemoteAddress(), info.remoteAddress)) {
                 networkReaderStatistic.updateReadDroppedPackets(1);
                 continue;

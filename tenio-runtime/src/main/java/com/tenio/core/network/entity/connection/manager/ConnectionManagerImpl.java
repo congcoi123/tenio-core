@@ -40,7 +40,7 @@ import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.DefaultClientConnection;
 import com.tenio.core.transport.channel.DatagramSender;
 import com.tenio.core.transport.session.ConnectionBinding;
-import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
+import com.tenio.core.transport.staging.StreamPacketEndpoint.ApplicationConnection;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
@@ -116,55 +116,55 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public Connection createStagedTcpConnection(ApplicationConnection route, InetSocketAddress remote) {
-    return createProviderTcp(route, remote, true, "staged-tcp");
+  public Connection createPilotStreamConnection(ApplicationConnection route, InetSocketAddress remote) {
+    return createProviderStream(route, remote, true, "staged-tcp");
   }
 
   @Override
-  public Connection createConfiguredTcpConnection(ApplicationConnection route, InetSocketAddress remote,
+  public Connection createConfiguredStreamConnection(ApplicationConnection route, InetSocketAddress remote,
       String providerId) {
-    return createProviderTcp(route, remote, false, providerId);
+    return createProviderStream(route, remote, false, providerId);
   }
 
-  private Connection createProviderTcp(ApplicationConnection route, InetSocketAddress remote, boolean localOnly,
+  private Connection createProviderStream(ApplicationConnection route, InetSocketAddress remote, boolean localOnly,
       String providerId) {
     if (connectionFilter == null || remote == null || remote.getAddress() == null
         || (localOnly && !remote.getAddress().isLoopbackAddress())) {
-      throw new IllegalArgumentException("Provider TCP requires an active filter and permitted peer");
+      throw new IllegalArgumentException("Provider stream requires an active filter and permitted peer");
     }
     String address = remote.getAddress().getHostAddress();
-    var session = ConnectionImpl.newProviderTcp(route, remote, localOnly);
-    var provider = new DefaultClientConnection(providerId, new StagedConnectionAdapter(route, remote));
+    var session = ConnectionImpl.newProviderStream(route, remote, localOnly);
+    var provider = new DefaultClientConnection(providerId, new StreamConnectionAdapter(route, remote));
     validateAddress(provider, address);
     return registerAdmittedConnection(session, provider);
   }
 
   @Override
-  public void addDatagramForConnection(DatagramSender datagramChannel, int udpConvey, Connection session) {
-    if (session.isStagedTcp()) {
-      throw new IllegalArgumentException("Use authenticated staged UDP association");
+  public void addDatagramForConnection(DatagramSender datagramChannel, int datagramConvey, Connection session) {
+    if (ConnectionContext.hasManagedStream(session)) {
+      throw new IllegalArgumentException("Use authenticated managed datagram association");
     }
-    if (!session.isTcp()) {
+    if (!session.isStream()) {
       throw new IllegalArgumentException(
-          String.format("Unable to add UDP channel into a non-TCP session: %s", session));
+          String.format("Unable to attach a datagram sender to a non-stream connection: %s", session));
     }
     lock.writeLock().lock();
     try {
-      ConnectionContext.require(session).configureDatagramChannel(datagramChannel, udpConvey);
-      sessionByDatagrams.put(udpConvey, session);
+      ConnectionContext.require(session).configureDatagramChannel(datagramChannel, datagramConvey);
+      sessionByDatagrams.put(datagramConvey, session);
     } finally {
       lock.writeLock().unlock();
     }
   }
 
   @Override
-  public boolean addStagedDatagramForConnection(DatagramSender datagramChannel, int udpConvey,
+  public boolean attachAuthenticatedDatagram(DatagramSender datagramChannel, int datagramConvey,
       Connection session, SocketAddress remote) {
-    if (session == null || !session.isStagedTcp() || datagramChannel == null
+    if (session == null || !ConnectionContext.hasManagedStream(session) || datagramChannel == null
         || !datagramChannel.isAvailable()
-        || udpConvey < 0 || !DatagramAssociationPolicy.matchesPeer(session.getSocketRemoteAddress(), remote)
-        || (ConnectionContext.require(session).isLocalStagingTcp()
-            && !DatagramAssociationPolicy.matchesLoopbackPeer(session.getSocketRemoteAddress(), remote))) {
+        || datagramConvey < 0 || !DatagramAssociationPolicy.matchesPeer(session.getReliableRemoteAddress(), remote)
+        || (ConnectionContext.require(session).isLocalStreamPilot()
+            && !DatagramAssociationPolicy.matchesLoopbackPeer(session.getReliableRemoteAddress(), remote))) {
       return false;
     }
     lock.writeLock().lock();
@@ -172,17 +172,17 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
       // Serialize attachment with removal, and reject reattachment and convey collisions.
       if (sessionByIds.get(session.getId()) != session || !session.isActivated()
           || !session.isAssociatedToPlayer(Connection.AssociatedState.DONE)
-          || sessionByDatagrams.containsKey(udpConvey)
-          || (session.containsUdp() && ConnectionContext.require(session).isLocalStagingTcp())) {
+          || sessionByDatagrams.containsKey(datagramConvey)
+          || (session.hasDatagramAssociation() && ConnectionContext.require(session).isLocalStreamPilot())) {
         return false;
       }
-      if (session.containsUdp()) {
-        // A primary NIO peer may authenticate a new UDP port. The old convey is retired.
-        sessionByDatagrams.remove(session.getUdpConveyId(), session);
+      if (session.hasDatagramAssociation()) {
+        // A managed peer may authenticate a new datagram port. The old convey is retired.
+        sessionByDatagrams.remove(session.getDatagramConveyId(), session);
       }
       ConnectionContext.require(session).setDatagramRemoteAddress(remote);
-      ConnectionContext.require(session).configureDatagramChannel(datagramChannel, udpConvey);
-      sessionByDatagrams.put(udpConvey, session);
+      ConnectionContext.require(session).configureDatagramChannel(datagramChannel, datagramConvey);
+      sessionByDatagrams.put(datagramConvey, session);
       return true;
     } finally {
       lock.writeLock().unlock();
@@ -190,10 +190,10 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public Connection getConnectionByDatagram(int udpConvey) {
+  public Connection getConnectionByDatagram(int datagramConvey) {
     lock.readLock().lock();
     try {
-      return sessionByDatagrams.get(udpConvey);
+      return sessionByDatagrams.get(datagramConvey);
     } finally {
       lock.readLock().unlock();
     }
@@ -239,7 +239,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
    */
   Connection registerAdmittedConnection(Connection connection, ClientConnection provider) {
     if (connection == null || provider == null || connection.isActivated()
-        || !(connection.getSocketRemoteAddress() instanceof InetSocketAddress remote)
+        || !(connection.getReliableRemoteAddress() instanceof InetSocketAddress remote)
         || remote.getAddress() == null) {
       throw new IllegalArgumentException("Fresh admitted connection and resolved peer required");
     }
@@ -326,15 +326,9 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     }
     lock.writeLock().lock();
     try {
-      switch (session.getTransportType()) {
-        case TCP -> {
-          if (session.containsUdp()) {
-            sessionByDatagrams.remove(session.getUdpConveyId());
-            ConnectionContext.require(session).configureDatagramChannel(null, Connection.EMPTY_DATAGRAM_CONVEY_ID);
-          }
-        }
-        default -> {
-        }
+      if (session.hasDatagramAssociation()) {
+        sessionByDatagrams.remove(session.getDatagramConveyId(), session);
+        ConnectionContext.require(session).configureDatagramChannel(null, Connection.EMPTY_DATAGRAM_CONVEY_ID);
       }
       sessionByIds.remove(session.getId());
       updateSnapshot();
@@ -444,7 +438,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     } finally {
       lock.writeLock().unlock();
     }
-    if (physicalConnection.isStagedTcp()) {
+    if (ConnectionContext.hasManagedStream(physicalConnection)) {
       // The public facade observes the exact same physical retirement stage.
       binding.clientConnection().ifPresent(ClientConnection::closeAsync);
     }
@@ -460,7 +454,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     var operationalHistory = history;
     boolean diagnostics = monitoring;
     if (diagnostics || operationalHistory != null) {
-      outboundQueue.enableMonitoring(diagnostics, operationalHistory, session.getId(), String.valueOf(session.getTransportType()));
+      outboundQueue.enableMonitoring(diagnostics, operationalHistory, session.getId(), String.valueOf(session.getTransportKind()));
     }
     outboundQueue.configureMaxSize(outboundQueueSize);
     outboundQueue.configureOutboundQueuePolicy(outboundQueuePolicy);

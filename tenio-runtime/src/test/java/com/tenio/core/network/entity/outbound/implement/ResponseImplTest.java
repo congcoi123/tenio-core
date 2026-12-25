@@ -31,8 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -235,9 +235,9 @@ class ResponseImplTest {
         response.route(DeliveryRoute.PREFER_DATAGRAM).setRecipientConnection(connection);
         assertEquals(List.of(connection), response.getRecipientReliableConnections());
         assertNull(response.getRecipientDatagramConnections());
-        verify(connection, never()).isTcp();
-        verify(connection, never()).isWebSocket();
-        verify(connection, never()).containsUdp();
+        verify(connection, never()).isStream();
+        verify(connection, never()).isMessage();
+        verify(connection, never()).hasDatagramAssociation();
     }
 
     @Test

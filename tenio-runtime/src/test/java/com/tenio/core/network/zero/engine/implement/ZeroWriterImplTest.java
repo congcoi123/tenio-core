@@ -24,6 +24,16 @@ THE SOFTWARE.
 
 package com.tenio.core.network.zero.engine.implement;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
@@ -46,16 +56,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
-
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 /**
  * Exercises zero writer impl behavior through {@code testNewInstanceCreatesWithNameWriter}, {@code
@@ -314,7 +314,7 @@ class ZeroWriterImplTest {
         when(queue.isSnapshotEmpty()).thenReturn(false);
         when(session.isActivated()).thenReturn(true);
         when(queue.peek()).thenReturn(packet);
-        when(packet.isTcp()).thenReturn(true);
+        when(packet.isStream()).thenReturn(true);
 
         assertDoesNotThrow(() -> m.invoke(writer, session, socketHandler, mock(WriterHandler.class)));
 
@@ -333,8 +333,8 @@ class ZeroWriterImplTest {
         when(queue.isSnapshotEmpty()).thenReturn(false);
         when(session.isActivated()).thenReturn(true);
         when(queue.peek()).thenReturn(packet);
-        when(packet.isTcp()).thenReturn(false);
-        when(packet.isUdp()).thenReturn(true);
+        when(packet.isStream()).thenReturn(false);
+        when(packet.isDatagram()).thenReturn(true);
 
         assertDoesNotThrow(() -> m.invoke(writer, session, mock(WriterHandler.class), datagramHandler));
 
@@ -488,7 +488,7 @@ class ZeroWriterImplTest {
         when(session.isActivated()).thenReturn(true);
         when(queue.isSnapshotEmpty()).thenReturn(false);
         when(queue.peek()).thenReturn(packet);
-        when(packet.isTcp()).thenReturn(true);
+        when(packet.isStream()).thenReturn(true);
         when(packet.isMarkedAsLast()).thenReturn(true);
         Mockito.doThrow(new IllegalStateException("write failed"))
                 .when(socketHandler).send(queue, session, packet);

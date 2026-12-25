@@ -31,22 +31,22 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import com.tenio.core.network.zero.engine.ZeroAcceptor;
-import com.tenio.core.network.zero.engine.ZeroReader;
-import com.tenio.core.network.zero.engine.ZeroWriter;
-import java.lang.reflect.Field;
 
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.outbound.packet.Packet;
+import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
+import com.tenio.core.network.zero.engine.ZeroAcceptor;
+import com.tenio.core.network.zero.engine.ZeroReader;
+import com.tenio.core.network.zero.engine.ZeroWriter;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
+import java.lang.reflect.Field;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -129,8 +129,8 @@ class ZeroSocketImplTest {
       socket.setNetworkReaderStatistic(mock(NetworkReaderStatistic.class));
       socket.setNetworkWriterStatistic(mock(NetworkWriterStatistic.class));
       socket.setSocketConfigurations(
-          new SocketConfiguration("tcp", TransportType.TCP, 9090, 8),
-          new SocketConfiguration("udp", TransportType.UDP, 9091, 4));
+          new SocketConfiguration("tcp", SocketConfigurationType.TCP, 9090, 8),
+          new SocketConfiguration("udp", SocketConfigurationType.UDP, 9091, 4));
       socket.setPacketEncoder(mock(BinaryPacketEncoder.class));
       socket.setPacketDecoder(mock(BinaryPacketDecoder.class));
       socket.setDatagramPacketPolicy(mock(DatagramPacketPolicy.class));
@@ -158,7 +158,7 @@ class ZeroSocketImplTest {
 
   @Test
   void legacySocketRejectsIndependentUdpConfiguration() {
-    var udp = new SocketConfiguration("udp", TransportType.UDP, 19006, 1);
+    var udp = new SocketConfiguration("udp", SocketConfigurationType.UDP, 19006, 1);
     assertThrows(IllegalArgumentException.class, () -> socket.setSocketConfigurations(null, udp));
   }
 

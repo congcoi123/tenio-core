@@ -53,11 +53,12 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-/** An explicit, localhost-only staging listener. Not selected by the live runtime.
+/** Bounded Stream admission and ordered packet processing for current configured listeners.
+ * Supports explicit loopback pilots without selecting one implicitly.
  *
  * @since 2.0.0
  */
-public final class StagedTcpPacketEndpoint {
+public final class StreamPacketEndpoint {
     private final Object lock = new Object();
     private final StagedTrafficStatistics traffic = new StagedTrafficStatistics();
     private final Set<Slot> slots = new HashSet<>();
@@ -154,7 +155,7 @@ public final class StagedTcpPacketEndpoint {
      * Creates the endpoint. The executor remains owned by the caller.
      *
      * @param provider explicitly selected provider supporting bounded stream drain
-     * @param port loopback TCP port, zero for an ephemeral port
+     * @param port loopback stream port, zero for an ephemeral port
      * @param maxConnections maximum accepted simultaneous routes
      * @param maxChunks per-route input chunk budget
      * @param maxBytes per-route input byte budget
@@ -162,7 +163,7 @@ public final class StagedTcpPacketEndpoint {
      * @param applicationFactory creates a receiver for each physical connection
      * @param errorObserver reports listener and route failures; must not block
      */
-    public StagedTcpPacketEndpoint(DrainableStreamTransportProvider provider, int port,
+    public StreamPacketEndpoint(DrainableStreamTransportProvider provider, int port,
             int maxConnections, int maxChunks, int maxBytes,
             Executor applicationExecutor, ApplicationFactory applicationFactory,
             Consumer<Throwable> errorObserver) {
@@ -174,7 +175,7 @@ public final class StagedTcpPacketEndpoint {
      * Creates a staging endpoint that delivers physical connection cleanup callbacks.
      *
      * @param provider explicitly selected provider supporting bounded stream drain
-     * @param port loopback TCP port, zero for an ephemeral port
+     * @param port loopback stream port, zero for an ephemeral port
      * @param maxConnections maximum accepted simultaneous routes
      * @param maxChunks per-route input chunk budget
      * @param maxBytes per-route input byte budget
@@ -183,7 +184,7 @@ public final class StagedTcpPacketEndpoint {
      * @param errorObserver reports listener and route failures; must not block
      * @return the explicit localhost staging endpoint
      */
-    public static StagedTcpPacketEndpoint withApplicationLifecycle(DrainableStreamTransportProvider provider,
+    public static StreamPacketEndpoint withApplicationLifecycle(DrainableStreamTransportProvider provider,
             int port, int maxConnections,
             int maxChunks, int maxBytes, Executor applicationExecutor,
             ApplicationLifecycleFactory applicationFactory, Consumer<Throwable> errorObserver) {
@@ -195,7 +196,7 @@ public final class StagedTcpPacketEndpoint {
      * Creates the staged listener with a selected socket-drain limit.
      *
      * @param provider explicitly selected provider supporting bounded stream drain
-     * @param port loopback TCP port (zero selects an ephemeral port)
+     * @param port loopback stream port (zero selects an ephemeral port)
      * @param maxConnections maximum accepted routes
      * @param maxChunks input chunk limit per route
      * @param maxBytes input byte limit per route
@@ -205,12 +206,12 @@ public final class StagedTcpPacketEndpoint {
      * @param drainPolicy socket drain limit; application cleanup is not cancelled
      * @return the explicit localhost staging endpoint
      */
-    public static StagedTcpPacketEndpoint withApplicationLifecycle(DrainableStreamTransportProvider provider,
+    public static StreamPacketEndpoint withApplicationLifecycle(DrainableStreamTransportProvider provider,
             int port, int maxConnections,
             int maxChunks, int maxBytes, Executor applicationExecutor,
             ApplicationLifecycleFactory applicationFactory, Consumer<Throwable> errorObserver,
             DrainPolicy drainPolicy) {
-        return new StagedTcpPacketEndpoint(provider, port, maxConnections, maxChunks, maxBytes,
+        return new StreamPacketEndpoint(provider, port, maxConnections, maxChunks, maxBytes,
                 applicationExecutor, applicationFactory, errorObserver, drainPolicy);
     }
 
@@ -227,11 +228,11 @@ public final class StagedTcpPacketEndpoint {
      * @param errorObserver bounded failure observer
      * @return configured primary endpoint, not started yet
      */
-    public static StagedTcpPacketEndpoint configured(DrainableStreamTransportProvider provider,
+    public static StreamPacketEndpoint configured(DrainableStreamTransportProvider provider,
             TransportServerConfig config, int maxConnections, int maxChunks, int maxBytes,
             Executor applicationExecutor, ApplicationLifecycleFactory applicationFactory,
             Consumer<Throwable> errorObserver) {
-        return new StagedTcpPacketEndpoint(provider, config, false, maxConnections, maxChunks, maxBytes,
+        return new StreamPacketEndpoint(provider, config, false, maxConnections, maxChunks, maxBytes,
                 applicationExecutor, applicationFactory, errorObserver, DrainPolicy.defaults());
     }
 
@@ -269,7 +270,7 @@ public final class StagedTcpPacketEndpoint {
         };
     }
 
-    private StagedTcpPacketEndpoint(DrainableStreamTransportProvider provider, int port,
+    private StreamPacketEndpoint(DrainableStreamTransportProvider provider, int port,
             int maxConnections, int maxChunks, int maxBytes,
             Executor applicationExecutor, ApplicationLifecycleFactory applicationFactory,
             Consumer<Throwable> errorObserver,
@@ -278,7 +279,7 @@ public final class StagedTcpPacketEndpoint {
                 maxChunks, maxBytes, applicationExecutor, applicationFactory, errorObserver, drainPolicy);
     }
 
-    private StagedTcpPacketEndpoint(DrainableStreamTransportProvider provider, TransportServerConfig config,
+    private StreamPacketEndpoint(DrainableStreamTransportProvider provider, TransportServerConfig config,
             boolean loopbackOnly, int maxConnections, int maxChunks, int maxBytes,
             Executor applicationExecutor, ApplicationLifecycleFactory applicationFactory,
             Consumer<Throwable> errorObserver, DrainPolicy drainPolicy) {
@@ -286,7 +287,7 @@ public final class StagedTcpPacketEndpoint {
         this.loopbackOnly = loopbackOnly;
         requestedEndpoint = new InetSocketAddress(config.bindAddress(), config.port());
         if (requestedEndpoint.isUnresolved() || (!loopbackOnly && config.port() == 0)) {
-            throw new IllegalArgumentException("Invalid configured TCP bind address or port");
+            throw new IllegalArgumentException("Invalid configured stream bind address or port");
         }
         if (maxConnections < 1 || maxChunks < 1 || maxBytes < 1) {
             throw new IllegalArgumentException("Positive connection and input limits are required");
@@ -328,7 +329,7 @@ public final class StagedTcpPacketEndpoint {
             if (localAddress().isPresent()) {
                 return CompletableFuture.completedStage(null);
             }
-            var failure = new IllegalStateException("TCP provider did not bind the exact requested endpoint");
+            var failure = new IllegalStateException("Stream provider did not bind the exact requested endpoint");
             return server.stop().handle((done, stopFailure) -> {
                 if (stopFailure != null && primary(stopFailure) != failure) {
                     failure.addSuppressed(primary(stopFailure));

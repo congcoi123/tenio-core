@@ -29,14 +29,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
-import com.tenio.core.network.zero.engine.acceptor.AcceptorHandler;
-import org.mockito.MockedConstruction;
 
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.zero.engine.ZeroAcceptor;
+import com.tenio.core.network.zero.engine.acceptor.AcceptorHandler;
 import com.tenio.core.network.zero.engine.listener.ZeroReaderListener;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
 import java.lang.reflect.Field;
@@ -47,6 +46,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedConstruction;
 
 /**
  * Exercises zero acceptor impl behavior through {@code testNewInstanceCreatesWithNameAcceptor}, {@code
@@ -84,7 +84,7 @@ class ZeroAcceptorImplTest {
   @Test
   @DisplayName("setSocketConfiguration does not throw")
   void testSetSocketConfigurationDoesNotThrow() {
-    SocketConfiguration config = new SocketConfiguration("tcp", TransportType.TCP, 8080, 4);
+    SocketConfiguration config = new SocketConfiguration("tcp", SocketConfigurationType.TCP, 8080, 4);
     assertDoesNotThrow(() -> acceptor.setSocketConfiguration(config));
   }
 
@@ -123,7 +123,7 @@ class ZeroAcceptorImplTest {
   void testOnRunningCatchesThrowableFromRunning() throws Exception {
     acceptor.setConnectionFilter(mock(ConnectionFilter.class));
     acceptor.setServerAddress("127.0.0.1");
-    acceptor.setSocketConfiguration(new SocketConfiguration("tcp", TransportType.TCP, 0, 1));
+    acceptor.setSocketConfiguration(new SocketConfiguration("tcp", SocketConfigurationType.TCP, 0, 1));
     acceptor.setZeroReaderListener(mock(ZeroReaderListener.class));
     acceptor.setSocketIoHandler(mock(SocketIoHandler.class));
     acceptor.activate();
@@ -155,7 +155,7 @@ class ZeroAcceptorImplTest {
   void testOnRunningLoopsAndOnShutdownClosesHandlers() throws Exception {
     acceptor.setConnectionFilter(mock(ConnectionFilter.class));
     acceptor.setServerAddress("127.0.0.1");
-    acceptor.setSocketConfiguration(new SocketConfiguration("tcp", TransportType.TCP, 0, 1));
+    acceptor.setSocketConfiguration(new SocketConfiguration("tcp", SocketConfigurationType.TCP, 0, 1));
     acceptor.setZeroReaderListener(mock(ZeroReaderListener.class));
     acceptor.setSocketIoHandler(mock(SocketIoHandler.class));
     acceptor.activate();

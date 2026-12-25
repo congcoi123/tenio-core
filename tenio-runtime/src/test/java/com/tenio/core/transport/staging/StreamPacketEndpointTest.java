@@ -24,22 +24,21 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.staging;
 
-import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
-
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.util.concurrent.CompletionStage;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -52,7 +51,7 @@ import org.junit.jupiter.api.Test;
  * stopClosesTheListenerAndWaitsForAcceptedApplicationWork}, {@code failedApplicationRouteClosesAndReturnsItsCapacity}
  * and related scenarios.
  */
-class StagedTcpPacketEndpointTest {
+class StreamPacketEndpointTest {
   private static final int TIMEOUT = 4;
 
   @Test
@@ -60,7 +59,7 @@ class StagedTcpPacketEndpointTest {
     try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
       var errors = new LinkedBlockingQueue<Throwable>();
       var opened = new AtomicInteger();
-      var endpoint = new StagedTcpPacketEndpoint(new NioTcpStreamTransportProvider(), 0, 1, 8, 1024, executor,
+      var endpoint = new StreamPacketEndpoint(new NioTcpStreamTransportProvider(), 0, 1, 8, 1024, executor,
           (id, replies) -> {
             opened.incrementAndGet();
             return data -> replies.write(ByteBuffer.wrap(data));
@@ -100,7 +99,7 @@ class StagedTcpPacketEndpointTest {
     var entered = new CountDownLatch(1);
     var release = new CountDownLatch(1);
     try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-      var endpoint = new StagedTcpPacketEndpoint(new NioTcpStreamTransportProvider(), 0, 1, 8, 1024, executor,
+      var endpoint = new StreamPacketEndpoint(new NioTcpStreamTransportProvider(), 0, 1, 8, 1024, executor,
           (id, replies) -> data -> {
             entered.countDown();
             try {
@@ -136,7 +135,7 @@ class StagedTcpPacketEndpointTest {
     var original = new IllegalStateException("synthetic application failure");
     var errors = new LinkedBlockingQueue<Throwable>();
     try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-      var endpoint = new StagedTcpPacketEndpoint(new NioTcpStreamTransportProvider(), 0, 1, 8, 1024, executor,
+      var endpoint = new StreamPacketEndpoint(new NioTcpStreamTransportProvider(), 0, 1, 8, 1024, executor,
           (id, replies) -> data -> { throw original; }, errors::add);
       try {
         get(endpoint.start());
@@ -157,7 +156,7 @@ class StagedTcpPacketEndpointTest {
     var original = new IllegalStateException("synthetic startup callback failure");
     var errors = new LinkedBlockingQueue<Throwable>();
     try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-      var endpoint = new StagedTcpPacketEndpoint(new NioTcpStreamTransportProvider(), 0, 1, 8, 1024, executor,
+      var endpoint = new StreamPacketEndpoint(new NioTcpStreamTransportProvider(), 0, 1, 8, 1024, executor,
           (id, replies) -> { throw original; }, errors::add);
       try {
         get(endpoint.start());
@@ -174,14 +173,14 @@ class StagedTcpPacketEndpointTest {
 
   @Test
   void oldHandleCannotSendOnAReplacementConnection() throws Exception {
-    var handles = new LinkedBlockingQueue<StagedTcpPacketEndpoint.ApplicationConnection>();
+    var handles = new LinkedBlockingQueue<StreamPacketEndpoint.ApplicationConnection>();
     var callbacks = new AtomicInteger();
     try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-      var endpoint = StagedTcpPacketEndpoint.withApplicationLifecycle(new NioTcpStreamTransportProvider(),
+      var endpoint = StreamPacketEndpoint.withApplicationLifecycle(new NioTcpStreamTransportProvider(),
               0, 1, 8, 1024, executor,
           connection -> {
             handles.add(connection);
-            return new StagedTcpPacketEndpoint.ApplicationBinding() {
+            return new StreamPacketEndpoint.ApplicationBinding() {
               @Override public void onBytes(byte[] data) {
                 connection.write(ByteBuffer.wrap(data));
               }
@@ -193,7 +192,7 @@ class StagedTcpPacketEndpointTest {
           }, ignored -> { });
       try {
         get(endpoint.start());
-        StagedTcpPacketEndpoint.ApplicationConnection old;
+        StreamPacketEndpoint.ApplicationConnection old;
         try (var peer = connect(endpoint)) {
           old = handles.poll(TIMEOUT, TimeUnit.SECONDS);
           assertNotNull(old);
@@ -229,9 +228,9 @@ class StagedTcpPacketEndpointTest {
     var cleanupThread = new AtomicReference<String>();
     try (var executor = Executors.newThreadPerTaskExecutor(
         Thread.ofVirtual().name("staging-application-", 0).factory())) {
-      var endpoint = StagedTcpPacketEndpoint.withApplicationLifecycle(new NioTcpStreamTransportProvider(),
+      var endpoint = StreamPacketEndpoint.withApplicationLifecycle(new NioTcpStreamTransportProvider(),
               0, 1, 8, 1024, executor,
-          connection -> new StagedTcpPacketEndpoint.ApplicationBinding() {
+          connection -> new StreamPacketEndpoint.ApplicationBinding() {
             @Override public void onBytes(byte[] data) {
               connection.write(ByteBuffer.wrap(data));
             }
@@ -272,7 +271,7 @@ class StagedTcpPacketEndpointTest {
     }
   }
 
-  private static Socket connect(StagedTcpPacketEndpoint endpoint) throws Exception {
+  private static Socket connect(StreamPacketEndpoint endpoint) throws Exception {
     var peer = new Socket();
     try {
       peer.connect(endpoint.localAddress().orElseThrow(), TIMEOUT * 1000);
@@ -284,7 +283,7 @@ class StagedTcpPacketEndpointTest {
     }
   }
 
-  private static void awaitRetired(StagedTcpPacketEndpoint endpoint) throws InterruptedException {
+  private static void awaitRetired(StreamPacketEndpoint endpoint) throws InterruptedException {
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT);
     while (endpoint.activeRoutes() != 0 && System.nanoTime() < deadline) {
       Thread.sleep(5);

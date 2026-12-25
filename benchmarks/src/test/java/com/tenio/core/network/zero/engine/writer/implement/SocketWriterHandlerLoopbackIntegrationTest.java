@@ -303,8 +303,8 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
         when(queue.isSnapshotEmpty()).thenReturn(false);
         when(queue.peek()).thenReturn(packet);
-        when(packet.isTcp()).thenReturn(true);
-        when(packet.isUdp()).thenReturn(false);
+        when(packet.isStream()).thenReturn(true);
+        when(packet.isDatagram()).thenReturn(false);
         when(packet.isMarkedAsLast()).thenReturn(true);
         when(packet.isFragmented()).thenAnswer(invocation -> remainder.get() != null);
         when(packet.getFragmentBuffer()).thenAnswer(invocation -> remainder.get());

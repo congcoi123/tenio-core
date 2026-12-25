@@ -38,7 +38,6 @@ import com.tenio.core.transport.channel.StreamId;
 import com.tenio.core.transport.channel.StreamListener;
 import com.tenio.core.transport.channel.StreamManager;
 import com.tenio.core.transport.configuration.TransportServerConfig;
-
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
@@ -151,14 +150,14 @@ final class StagingProviderBoundaryScenarios {
 
     static void dispatchesAndDrainsThroughOnlySpi() throws Exception {
         var provider = new FakeProvider(STREAMS, loopback(PORT));
-        var handle = new AtomicReference<StagedTcpPacketEndpoint.ApplicationConnection>();
+        var handle = new AtomicReference<StreamPacketEndpoint.ApplicationConnection>();
         var input = new AtomicReference<byte[]>();
         var cleanups = new AtomicInteger();
         var errors = new ArrayList<Throwable>();
-        var endpoint = StagedTcpPacketEndpoint.withApplicationLifecycle(provider, PORT, 1, 8, 1024,
+        var endpoint = StreamPacketEndpoint.withApplicationLifecycle(provider, PORT, 1, 8, 1024,
                 Runnable::run, connection -> {
                     handle.set(connection);
-                    return new StagedTcpPacketEndpoint.ApplicationBinding() {
+                    return new StreamPacketEndpoint.ApplicationBinding() {
                         @Override
                         public void onBytes(byte[] bytes) {
                             input.set(bytes);
@@ -170,7 +169,7 @@ final class StagingProviderBoundaryScenarios {
                             cleanups.incrementAndGet();
                         }
                     };
-                }, errors::add, new StagedTcpPacketEndpoint.DrainPolicy(DRAIN));
+                }, errors::add, new StreamPacketEndpoint.DrainPolicy(DRAIN));
         try {
             get(endpoint.start());
             var connection = new FakeDrainableConnection(loopback(23456));
@@ -195,8 +194,8 @@ final class StagingProviderBoundaryScenarios {
         var provider = new FakeProvider(STREAMS, loopback(PORT));
         var cleanup = new AtomicReference<Throwable>();
         var errors = new ArrayList<Throwable>();
-        var endpoint = StagedTcpPacketEndpoint.withApplicationLifecycle(provider, PORT, 1, 8, 1024,
-                Runnable::run, connection -> new StagedTcpPacketEndpoint.ApplicationBinding() {
+        var endpoint = StreamPacketEndpoint.withApplicationLifecycle(provider, PORT, 1, 8, 1024,
+                Runnable::run, connection -> new StreamPacketEndpoint.ApplicationBinding() {
                     @Override
                     public void onBytes(byte[] bytes) {
                     }
@@ -205,7 +204,7 @@ final class StagingProviderBoundaryScenarios {
                     public void onClosed(Throwable cause) {
                         cleanup.set(cause);
                     }
-                }, errors::add, new StagedTcpPacketEndpoint.DrainPolicy(DRAIN));
+                }, errors::add, new StreamPacketEndpoint.DrainPolicy(DRAIN));
         get(endpoint.start());
         var connection = new FakeDrainableConnection(loopback(23456));
         connection.failDrain = true;
@@ -217,14 +216,14 @@ final class StagingProviderBoundaryScenarios {
                 "Application cleanup and observer see the original provider failure");
     }
 
-    private static StagedTcpPacketEndpoint create(FakeProvider provider, AtomicInteger calls,
+    private static StreamPacketEndpoint create(FakeProvider provider, AtomicInteger calls,
             List<Throwable> errors) {
-        return StagedTcpPacketEndpoint.withApplicationLifecycle(provider, PORT, 1, 8, 1024,
+        return StreamPacketEndpoint.withApplicationLifecycle(provider, PORT, 1, 8, 1024,
                 Runnable::run, connection -> {
                     calls.incrementAndGet();
                     return bytes -> {
                     };
-                }, errors::add, new StagedTcpPacketEndpoint.DrainPolicy(DRAIN));
+                }, errors::add, new StreamPacketEndpoint.DrainPolicy(DRAIN));
     }
 
     private static InetSocketAddress loopback(int port) {

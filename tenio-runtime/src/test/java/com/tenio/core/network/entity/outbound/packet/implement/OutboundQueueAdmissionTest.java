@@ -24,21 +24,20 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.outbound.packet.implement;
 
-import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
-import com.tenio.core.network.entity.outbound.packet.OutboundQueue.Admission;
-import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
-
-import java.time.Duration;
-import java.util.concurrent.atomic.AtomicInteger;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.tenio.core.network.define.TransportKind;
+import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue.Admission;
+import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * Exercises outbound queue admission behavior through {@code aCustomPolicyCanUseEverySlotForAnyTransport}, {@code
@@ -48,8 +47,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class OutboundQueueAdmissionTest {
 
     @ParameterizedTest
-    @EnumSource(value = TransportType.class, names = {"TCP", "UDP", "WEB_SOCKET"})
-    void aCustomPolicyCanUseEverySlotForAnyTransport(TransportType transport) {
+    @EnumSource(value = TransportKind.class, names = {"STREAM", "DATAGRAM", "MESSAGE"})
+    void aCustomPolicyCanUseEverySlotForAnyTransport(TransportKind transport) {
         var queue = DeliveryPolicyTest.queue(10);
         var capacityChecks = new AtomicInteger();
         queue.configureOutboundQueuePolicy((outbound, packet, capacityExceeded) -> {
@@ -60,11 +59,11 @@ class OutboundQueueAdmissionTest {
         });
         for (int i = 0; i < 10; i++) {
             var packet = DeliveryPolicyTest.packet(1, null);
-            packet.setTransportType(transport);
+            packet.setTransportKind(transport);
             assertEquals(Admission.ENQUEUED, queue.putWithDelivery(packet));
         }
         var rejected = DeliveryPolicyTest.packet(1, null);
-        rejected.setTransportType(transport);
+        rejected.setTransportKind(transport);
         assertEquals(Admission.DROPPED, queue.putWithDelivery(rejected));
         assertEquals(1, capacityChecks.get());
         assertEquals(10, queue.getSize());
@@ -75,7 +74,7 @@ class OutboundQueueAdmissionTest {
     @ParameterizedTest
     @EnumSource(Decision.class)
     void noPolicyDecisionCanBypassPacketOrByteBounds(Decision decision) {
-        for (var transport : new TransportType[]{TransportType.TCP, TransportType.UDP, TransportType.WEB_SOCKET}) {
+        for (var transport : new TransportKind[]{TransportKind.STREAM, TransportKind.DATAGRAM, TransportKind.MESSAGE}) {
             for (boolean byteBound : new boolean[]{false, true}) {
                 for (var options : new DeliveryOptions[]{null, DeliveryOptions.important(),
                         DeliveryOptions.replaceable("state", Duration.ZERO),
@@ -88,7 +87,7 @@ class OutboundQueueAdmissionTest {
                         queue.put(DeliveryPolicyTest.packet(1, null));
                     }
                     var rejected = DeliveryPolicyTest.packet(2, options);
-                    rejected.setTransportType(transport);
+                    rejected.setTransportKind(transport);
                     queue.configureOutboundQueuePolicy((outbound, packet, capacityExceeded) -> {
                         assertTrue(capacityExceeded);
                         return decision;

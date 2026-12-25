@@ -26,11 +26,10 @@ package com.tenio.core.network.entity.outbound.packet.implement;
 
 import com.tenio.common.data.DataType;
 import com.tenio.common.utility.TimeUtility;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.define.TransportKind;
+import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.connection.Connection;
-
 import java.util.Collection;
 
 /**
@@ -52,7 +51,7 @@ public final class PacketImpl implements Packet, Comparable<Packet> {
     private DataType dataType;
     private boolean encrypted;
     private boolean lengthPrefixed;
-    private TransportType transportType;
+    private TransportKind transportKind;
     private Delivery delivery;
     private int originalSize;
     private Collection<Connection> recipients;
@@ -62,7 +61,7 @@ public final class PacketImpl implements Packet, Comparable<Packet> {
     private PacketImpl() {
         id = ID_COUNTER.getAndIncrement();
         createdTime = TimeUtility.currentTimeMillis();
-        transportType = TransportType.UNKNOWN;
+        transportKind = TransportKind.UNKNOWN;
     }
 
     /**
@@ -101,13 +100,13 @@ public final class PacketImpl implements Packet, Comparable<Packet> {
     }
 
     @Override
-    public TransportType getTransportType() {
-        return transportType;
+    public TransportKind getTransportKind() {
+        return transportKind;
     }
 
     @Override
-    public void setTransportType(TransportType type) {
-        transportType = type;
+    public void setTransportKind(TransportKind type) {
+        transportKind = type;
     }
 
     @Override
@@ -151,13 +150,13 @@ public final class PacketImpl implements Packet, Comparable<Packet> {
     }
 
     @Override
-    public boolean isTcp() {
-        return transportType == TransportType.TCP;
+    public boolean isStream() {
+        return transportKind == TransportKind.STREAM;
     }
 
     @Override
-    public boolean isUdp() {
-        return transportType == TransportType.UDP;
+    public boolean isDatagram() {
+        return transportKind == TransportKind.DATAGRAM;
     }
 
     @Override
@@ -237,7 +236,7 @@ public final class PacketImpl implements Packet, Comparable<Packet> {
                 ", dataType=" + dataType +
                 ", encrypted=" + encrypted +
                 ", lengthPrefixed=" + lengthPrefixed +
-                ", transportType=" + transportType +
+                ", transportKind=" + transportKind +
                 ", delivery=" + delivery +
                 ", originalSize=" + originalSize +
                 ", recipientCount=" + (recipients == null ? 0 : recipients.size()) +
@@ -254,7 +253,7 @@ public final class PacketImpl implements Packet, Comparable<Packet> {
         packet.needsEncrypted(encrypted);
         packet.hasLengthPrefixed(lengthPrefixed);
         packet.setRecipients(recipients);
-        packet.setTransportType(transportType);
+        packet.setTransportKind(transportKind);
         packet.setMarkedAsLast(last);
         ((PacketImpl) packet).delivery = delivery;
         return packet;

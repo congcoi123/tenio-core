@@ -28,9 +28,8 @@ import com.tenio.core.admin.OperationalHistory;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
-
+import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import java.util.IdentityHashMap;
 import java.util.LinkedList;
 import java.util.Objects;
@@ -351,7 +350,7 @@ public final class OutboundQueueImpl implements OutboundQueue {
                         && previous != null
                         && previous.mode() == options.mode()
                         && options.key().equals(previous.key())
-                        && packet.getTransportType() == pending.getTransportType()) {
+                        && packet.getTransportKind() == pending.getTransportKind()) {
                     replacement = pending;
                     break;
                 }

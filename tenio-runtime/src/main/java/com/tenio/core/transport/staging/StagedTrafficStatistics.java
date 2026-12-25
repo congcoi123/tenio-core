@@ -65,8 +65,8 @@ final class StagedTrafficStatistics {
         }
     }
 
-    synchronized StagedTcpPacketEndpoint.TrafficSnapshot snapshot() {
-        return new StagedTcpPacketEndpoint.TrafficSnapshot(inputChunks, inputBytes, failedCallbacks,
+    synchronized StreamPacketEndpoint.TrafficSnapshot snapshot() {
+        return new StreamPacketEndpoint.TrafficSnapshot(inputChunks, inputBytes, failedCallbacks,
                 percentile99UpperNanos(), callbackMaxNanos, completedWrites, completedWriteBytes,
                 rejectedClosingWrites, otherFailedWrites);
     }

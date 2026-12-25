@@ -29,7 +29,7 @@ import com.tenio.core.transport.channel.ReliableStream;
 import com.tenio.core.transport.channel.StreamId;
 import com.tenio.core.transport.channel.StreamListener;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
-import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
+import com.tenio.core.transport.configuration.LocalStreamPilotSettings;
 import com.tenio.core.transport.configuration.TcpTransportSelection;
 import com.tenio.core.transport.nio.LocalDatagramDelivery;
 import com.tenio.core.transport.nio.NioDatagramServer;
@@ -174,7 +174,7 @@ public final class StagedRolloutScenarios {
       selection.validateListeners(false, 19005);
     }
     var selection = TcpTransportSelection.parse("nio-with-local-staged:19005:32");
-    require(selection.localStaged().orElseThrow().equals(new LocalStagedTcpSettings(19005, 32)),
+    require(selection.localStaged().orElseThrow().equals(new LocalStreamPilotSettings(19005, 32)),
         "explicit port and capacity");
     selection.validateListeners(true, 19001, 19002, 19003, 19004);
     require(TcpTransportSelection.parse("nio-with-local-staged:65535:64")
@@ -220,7 +220,7 @@ public final class StagedRolloutScenarios {
     var selection = TcpTransportSelection.parse("local-staged-replacement:19005:32");
     require(selection.replacesPrimaryTcp(), "replacement suppresses the primary TCP listener");
     require("local-staged-replacement".equals(selection.modeName()), "replacement diagnostic");
-    require(selection.localStaged().orElseThrow().equals(new LocalStagedTcpSettings(19005, 32)),
+    require(selection.localStaged().orElseThrow().equals(new LocalStreamPilotSettings(19005, 32)),
         "replacement uses the explicit configured TCP port and capacity");
     selection.validateReplacement("127.0.0.1", 19005, false, false, -1);
     selection.validateReplacement("127.0.0.1", 19005, false, false, 19004);
@@ -613,7 +613,7 @@ public final class StagedRolloutScenarios {
     try (var app = Executors.newFixedThreadPool(2);
          var udp = LocalDatagramDelivery.bindExclusive(port);
          var clients = Executors.newVirtualThreadPerTaskExecutor()) {
-      var endpoint = new StagedTcpPacketEndpoint(new NioTcpStreamTransportProvider(), 0, 2, 8, 1024, app,
+      var endpoint = new StreamPacketEndpoint(new NioTcpStreamTransportProvider(), 0, 2, 8, 1024, app,
           (id, replies) -> bytes -> replies.write(ByteBuffer.wrap(bytes)), errors::add);
       try {
         get(endpoint.start());
@@ -802,7 +802,7 @@ public final class StagedRolloutScenarios {
     var errors = new LinkedBlockingQueue<Throwable>();
     var starts = new AtomicInteger();
     try (var executor = Executors.newFixedThreadPool(2)) {
-      var endpoint = new StagedTcpPacketEndpoint(new NioTcpStreamTransportProvider(), 0, 2, 8, 1024, executor,
+      var endpoint = new StreamPacketEndpoint(new NioTcpStreamTransportProvider(), 0, 2, 8, 1024, executor,
           (id, replies) -> {
             if (starts.getAndIncrement() == 0) {
               entered.countDown();
@@ -845,12 +845,12 @@ public final class StagedRolloutScenarios {
     var cleaning = new CountDownLatch(1);
     var allowClean = new CountDownLatch(1);
     try (var executor = Executors.newSingleThreadExecutor()) {
-      var endpoint = StagedTcpPacketEndpoint.withApplicationLifecycle(new NioTcpStreamTransportProvider(),
+      var endpoint = StreamPacketEndpoint.withApplicationLifecycle(new NioTcpStreamTransportProvider(),
               0, 1, 8, 1024, executor,
           connection -> {
             opening.countDown();
             await(allowOpen);
-            return new StagedTcpPacketEndpoint.ApplicationBinding() {
+            return new StreamPacketEndpoint.ApplicationBinding() {
               @Override public void onBytes(byte[] bytes) { }
 
               @Override public void onClosed(Throwable cause) {
@@ -884,7 +884,7 @@ public final class StagedRolloutScenarios {
 
   static void rejectedSetupReleasesConnectionCapacity() throws Exception {
     var errors = new LinkedBlockingQueue<Throwable>();
-    var endpoint = new StagedTcpPacketEndpoint(new NioTcpStreamTransportProvider(), 0, 1, 8, 1024,
+    var endpoint = new StreamPacketEndpoint(new NioTcpStreamTransportProvider(), 0, 1, 8, 1024,
         command -> { throw new RejectedExecutionException("not accepting"); },
         (id, replies) -> { throw new AssertionError("rejected factory must not run"); },
         errors::add);
@@ -952,10 +952,10 @@ public final class StagedRolloutScenarios {
   }
 
   static void peerCloseRejectsLateWriteWithoutFailingTheRoute() throws Exception {
-    var opened = new LinkedBlockingQueue<StagedTcpPacketEndpoint.ApplicationConnection>();
+    var opened = new LinkedBlockingQueue<StreamPacketEndpoint.ApplicationConnection>();
     var errors = new LinkedBlockingQueue<Throwable>();
     try (var executor = Executors.newSingleThreadExecutor()) {
-      var endpoint = StagedTcpPacketEndpoint.withApplicationLifecycle(new NioTcpStreamTransportProvider(),
+      var endpoint = StreamPacketEndpoint.withApplicationLifecycle(new NioTcpStreamTransportProvider(),
               0, 1, 8, 1024, executor,
           connection -> {
             opened.add(connection);
@@ -963,7 +963,7 @@ public final class StagedRolloutScenarios {
           }, errors::add);
       try {
         get(endpoint.start());
-        StagedTcpPacketEndpoint.ApplicationConnection connection;
+        StreamPacketEndpoint.ApplicationConnection connection;
         try (var peer = connect(endpoint)) {
           connection = opened.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS);
           require(connection != null, "connection was accepted");
@@ -1050,27 +1050,27 @@ public final class StagedRolloutScenarios {
   }
 
   static void stagedCapacityWorkloadMeasuresTraffic() throws Exception {
-    capacityWorkload(LocalStagedTcpSettings.defaults(0), 64, "staged-capacity-workload");
+    capacityWorkload(LocalStreamPilotSettings.defaults(0), 64, "staged-capacity-workload");
   }
 
   static void stagedSettingsBoundAndExerciseLargerCapacity() throws Exception {
-    var defaults = LocalStagedTcpSettings.defaults(0);
+    var defaults = LocalStreamPilotSettings.defaults(0);
     require(defaults.maxConnections() == 8, "default remains eight");
-    var upper = new LocalStagedTcpSettings(65_535, 64);
+    var upper = new LocalStreamPilotSettings(65_535, 64);
     require(upper.accountedTransportBytes() == 64L * 592 * 1024, "buffer allowance");
     for (int[] invalid : List.of(new int[] {-1, 8}, new int[] {65_536, 8},
         new int[] {0, 0}, new int[] {0, 65}, new int[] {0, Integer.MAX_VALUE})) {
       try {
-        new LocalStagedTcpSettings(invalid[0], invalid[1]);
+        new LocalStreamPilotSettings(invalid[0], invalid[1]);
         throw new AssertionError("invalid pilot settings accepted");
       } catch (IllegalArgumentException expected) {
         // No endpoint or executor was constructed.
       }
     }
-    capacityWorkload(new LocalStagedTcpSettings(0, 16), 32, "configured-capacity-workload");
+    capacityWorkload(new LocalStreamPilotSettings(0, 16), 32, "configured-capacity-workload");
   }
 
-  private static void capacityWorkload(LocalStagedTcpSettings settings, int rounds, String label)
+  private static void capacityWorkload(LocalStreamPilotSettings settings, int rounds, String label)
       throws Exception {
     int peers = settings.maxConnections();
     int bytesPerRequest = 16;
@@ -1080,8 +1080,8 @@ public final class StagedRolloutScenarios {
     var verified = new AtomicInteger();
     try (var app = Executors.newFixedThreadPool(peers);
          var clients = Executors.newVirtualThreadPerTaskExecutor()) {
-      var endpoint = new StagedTcpPacketEndpoint(new NioTcpStreamTransportProvider(), settings.port(), peers,
-          LocalStagedTcpSettings.MAX_INPUT_CHUNKS, LocalStagedTcpSettings.MAX_INPUT_BYTES, app,
+      var endpoint = new StreamPacketEndpoint(new NioTcpStreamTransportProvider(), settings.port(), peers,
+          LocalStreamPilotSettings.MAX_INPUT_CHUNKS, LocalStreamPilotSettings.MAX_INPUT_BYTES, app,
           (id, replies) -> bytes -> replies.write(ByteBuffer.wrap(bytes)), failures::add);
       try {
         get(endpoint.start());
@@ -1166,7 +1166,7 @@ public final class StagedRolloutScenarios {
         data -> CompletableFuture.completedStage(null));
   }
 
-  private static Socket connect(StagedTcpPacketEndpoint endpoint) throws Exception {
+  private static Socket connect(StreamPacketEndpoint endpoint) throws Exception {
     var socket = new Socket();
     try {
       socket.setSoTimeout(TIMEOUT_SECONDS * 1000);

@@ -24,9 +24,15 @@ THE SOFTWARE.
 
 package com.tenio.core.configuration;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.configuration.SocketConfigurationType;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -40,12 +46,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Exercises configuration overrides behavior through {@code
@@ -111,11 +111,11 @@ class ConfigurationOverridesTest {
         var config = load(source);
 
         assertNull(config.get(CoreConfigurationType.NETWORK_TCP));
-        assertEquals(new SocketConfiguration("Demo UDP", TransportType.UDP, 20005, 2),
+        assertEquals(new SocketConfiguration("Demo UDP", SocketConfigurationType.UDP, 20005, 2),
                 config.get(CoreConfigurationType.NETWORK_UDP));
-        assertEquals(new SocketConfiguration("websocket", TransportType.WEB_SOCKET, 8041, 1),
+        assertEquals(new SocketConfiguration("websocket", SocketConfigurationType.WEB_SOCKET, 8041, 1),
                 config.get(CoreConfigurationType.NETWORK_WEBSOCKET));
-        assertEquals(new SocketConfiguration("http", TransportType.HTTP, 9090, 1),
+        assertEquals(new SocketConfiguration("http", SocketConfigurationType.HTTP, 9090, 1),
                 config.get(CoreConfigurationType.NETWORK_HTTP));
     }
 
@@ -123,7 +123,7 @@ class ConfigurationOverridesTest {
     void canReplaceTheTypeOfAnExistingSocketWithoutLosingItsOtherFields() throws Exception {
         var config = load(read("--socket.tcp.type=websocket", "--profile=default"));
 
-        assertEquals(new SocketConfiguration("tcp", TransportType.WEB_SOCKET, 8032, 1),
+        assertEquals(new SocketConfiguration("tcp", SocketConfigurationType.WEB_SOCKET, 8032, 1),
                 config.get(CoreConfigurationType.NETWORK_WEBSOCKET));
         assertNull(config.get(CoreConfigurationType.NETWORK_TCP));
     }

@@ -32,16 +32,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.transport.configuration.TransportConfigurationSchema;
 import com.tenio.core.transport.configuration.TransportConfigurationSchemas;
 import java.net.URL;
 import java.net.URLClassLoader;
-import java.util.List;
-import java.util.Set;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -74,17 +74,17 @@ class NamedTransportConfigurationTest {
     var source = source(TCP + UDP + WS, "<Service name=\"rest\" provider=\"jetty-http\" port=\"9999\"/>",
         Map.of());
     var config = load(source);
-    assertEquals(new SocketConfiguration("game-tcp", TransportType.TCP, 8032, 1),
+    assertEquals(new SocketConfiguration("game-tcp", SocketConfigurationType.TCP, 8032, 1),
         config.get(CoreConfigurationType.NETWORK_TCP));
-    assertEquals(new SocketConfiguration("game-udp", TransportType.UDP, 20004, 1),
+    assertEquals(new SocketConfiguration("game-udp", SocketConfigurationType.UDP, 20004, 1),
         config.get(CoreConfigurationType.NETWORK_UDP));
-    assertEquals(new SocketConfiguration("browser", TransportType.WEB_SOCKET, 8033, 1),
+    assertEquals(new SocketConfiguration("browser", SocketConfigurationType.WEB_SOCKET, 8033, 1),
         config.get(CoreConfigurationType.NETWORK_WEBSOCKET));
     var message = source.messageListener().orElseThrow();
     assertEquals("netty-websocket", message.provider().id());
     assertEquals("true", message.config().options().get("ssl"));
     assertEquals(source.messageListener(), config.configuredMessage());
-    assertEquals(new SocketConfiguration("rest", TransportType.HTTP, 9999, 1),
+    assertEquals(new SocketConfiguration("rest", SocketConfigurationType.HTTP, 9999, 1),
         config.get(CoreConfigurationType.NETWORK_HTTP));
     assertEquals(1, config.getInt(CoreConfigurationType.WORKER_SOCKET_READER));
     assertTrue(config.getBoolean(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_USING_SSL));

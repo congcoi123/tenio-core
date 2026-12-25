@@ -24,25 +24,24 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.outbound.packet.policy;
 
-import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
-import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
-import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
-import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.EnumSource;
-
-import java.time.Duration;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+
+import com.tenio.core.network.define.TransportKind;
+import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.entity.outbound.packet.Packet;
+import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
+import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * Exercises default outbound queue policy behavior through {@code transportDeterminesAdmissionForEveryMode}, {@code
@@ -55,12 +54,12 @@ class DefaultOutboundQueuePolicyTest {
 
     @ParameterizedTest
     @CsvSource({
-            "UDP,0,false", "UDP,74.9,false", "UDP,75,false", "UDP,89.9,false", "UDP,90,true",
-            "UDP,99.9,true", "TCP,0,false", "TCP,74.9,false", "TCP,75,false", "TCP,89.9,false",
-            "TCP,90,false", "TCP,99.9,false", "WEB_SOCKET,0,false", "WEB_SOCKET,74.9,false",
-            "WEB_SOCKET,75,false", "WEB_SOCKET,89.9,false", "WEB_SOCKET,90,false", "WEB_SOCKET,99.9,false"
+            "DATAGRAM,0,false", "DATAGRAM,74.9,false", "DATAGRAM,75,false", "DATAGRAM,89.9,false", "DATAGRAM,90,true",
+            "DATAGRAM,99.9,true", "STREAM,0,false", "STREAM,74.9,false", "STREAM,75,false", "STREAM,89.9,false",
+            "STREAM,90,false", "STREAM,99.9,false", "MESSAGE,0,false", "MESSAGE,74.9,false",
+            "MESSAGE,75,false", "MESSAGE,89.9,false", "MESSAGE,90,false", "MESSAGE,99.9,false"
     })
-    void transportDeterminesAdmissionForEveryMode(TransportType transport, float occupancy,
+    void transportDeterminesAdmissionForEveryMode(TransportKind transport, float occupancy,
                                                   boolean rejected) {
         var queue = mock(OutboundQueue.class);
         when(queue.getPercentageUsed()).thenReturn(occupancy);
@@ -68,24 +67,24 @@ class DefaultOutboundQueuePolicyTest {
                 DeliveryOptions.replaceable("position", Duration.ZERO),
                 DeliveryOptions.bestEffort(Duration.ZERO)}) {
             var packet = PacketImpl.newInstance();
-            packet.setTransportType(transport);
+            packet.setTransportKind(transport);
             packet.setDeliveryOptions(options);
             assertEquals(rejected ? Decision.REJECT_SILENTLY : Decision.ACCEPT, policy.applyPolicy(queue, packet, false));
         }
     }
 
     @ParameterizedTest
-    @EnumSource(value = TransportType.class, names = {"TCP", "UDP", "WEB_SOCKET"})
-    void hardCapacityRejectionsAreSilentOnlyForUdp(TransportType transport) {
+    @EnumSource(value = TransportKind.class, names = {"STREAM", "DATAGRAM", "MESSAGE"})
+    void hardCapacityRejectionsAreSilentOnlyForUdp(TransportKind transport) {
         var queue = mock(OutboundQueue.class);
         for (var options : new DeliveryOptions[]{null, DeliveryOptions.important(),
                 DeliveryOptions.replaceable("position", Duration.ZERO),
                 DeliveryOptions.bestEffort(Duration.ZERO)}) {
             var packet = PacketImpl.newInstance();
-            packet.setTransportType(transport);
+            packet.setTransportKind(transport);
             packet.setDeliveryOptions(options);
             assertEquals(
-                    transport == TransportType.UDP ? Decision.REJECT_SILENTLY : Decision.ACCEPT,
+                    transport == TransportKind.DATAGRAM ? Decision.REJECT_SILENTLY : Decision.ACCEPT,
                     policy.applyPolicy(queue, packet, true)
             );
         }
@@ -106,7 +105,7 @@ class DefaultOutboundQueuePolicyTest {
         var queue = mock(OutboundQueue.class);
         var packet = mock(Packet.class);
         when(queue.getPercentageUsed()).thenReturn(90.0f);
-        when(packet.isUdp()).thenReturn(true);
+        when(packet.isDatagram()).thenReturn(true);
         assertEquals(Decision.REJECT_SILENTLY, policy.applyPolicy(queue, packet, false));
         verify(packet, never()).getDeliveryOptions();
     }

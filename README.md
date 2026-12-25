@@ -89,7 +89,20 @@ service discovery; the providers own physical I/O. Response dispatch selects
 reliable or datagram delivery by the exact physical endpoint owner rather
 than TCP/WebSocket/UDP labels. No retry follows a rejected or uncertain send. Datagram authentication and routing
 remain runtime responsibilities. See the [provider configuration manual](docs/configuration-overrides.md).
-Reliable stream protocol and local staging are runtime packages rather than separate artifacts.
+Reliable stream protocol and endpoint orchestration are runtime packages rather than separate artifacts.
+The public `TransportKind` describes communication boundaries, not concrete providers:
+
+| Kind | Semantics | Example |
+| --- | --- | --- |
+| `STREAM` | Continuous, ordered reliable bytes; Core reconstructs complete packets | TCP |
+| `MESSAGE` | Discrete reliable messages; providers preserve/reassemble message boundaries | WebSocket |
+| `DATAGRAM` | Discrete unreliable packets; loss, duplication and reordering are possible | UDP or QUIC datagrams |
+
+`Connection.getTransportKind()` describes the primary path. A datagram companion
+does not create another authenticated connection. Use `hasReliableRoute()`,
+`hasDatagramRoute()` and `DeliveryRoute` for delivery, rather than a protocol name.
+Named XML still uses provider IDs, not this enum. The raw socket configuration
+slots remain internal until their migration fixture is retired.
 Player, Room, Channel and Connection contracts are in API. Decoder state, queues, admission transitions and traffic accounting are runtime internals. Native sockets and selector keys live in their transport providers, not runtime. StreamIngress handles ordered-byte framing; retired Zero native fixtures are benchmark-only.
 Player incarnation and connection association publication is framework-owned rather than
 part of the application-facing contracts. Use `api().login(...)` and `api().logout(...)`;

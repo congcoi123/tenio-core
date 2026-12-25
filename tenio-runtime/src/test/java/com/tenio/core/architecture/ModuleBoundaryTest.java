@@ -60,6 +60,10 @@ import com.tenio.core.handler.AbstractHandler;
 import com.tenio.core.handler.event.EventPlayerConnectionReplacing;
 import com.tenio.core.handler.event.EventPlayerLogin;
 import com.tenio.core.network.Network;
+import com.tenio.core.network.StreamEndpoint;
+import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
+import com.tenio.core.network.configuration.SocketConfigurationType;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
@@ -82,6 +86,7 @@ import com.tenio.core.transport.nio.NioDatagramServer;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import com.tenio.core.transport.protocol.ReliablePacketStream;
 import com.tenio.core.transport.staging.LocalStagingPilot;
+import com.tenio.core.transport.staging.StreamPacketEndpoint;
 import java.io.File;
 import java.io.IOException;
 import java.io.StringWriter;
@@ -183,6 +188,11 @@ class ModuleBoundaryTest {
         assertNotNull(DrainableTransportConnection.class.getMethod("beginDrain", Duration.class));
         assertTrue(SocketTimeoutException.class.isAssignableFrom(TransportDrainDeadlineException.class));
         for (String oldType : List.of("com.tenio.core.transport.nio.StagedTcpPacketEndpoint",
+                "com.tenio.core.transport.nio.StreamPacketEndpoint",
+                "com.tenio.core.network.define.TransportType",
+                "com.tenio.core.network.LocalStagedTcp",
+                "com.tenio.core.transport.staging.StagedTcpPacketEndpoint",
+                "com.tenio.core.transport.legacy.protocol.LegacyTcpPacketEncoder",
                 "com.tenio.core.transport.nio.StagedPlayerEndpoint", "com.tenio.core.transport.nio.LocalStagingPilot",
                 "com.tenio.core.transport.nio.StagedDrainDeadlineException",
                 "com.tenio.core.transport.session.StagedPlayerDirectory",
@@ -291,7 +301,8 @@ class ModuleBoundaryTest {
         Path datagramOrigin = Path.of(NioDatagramServer.class
                 .getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath().normalize();
         assertTrue(datagramOrigin.startsWith(modulePath("tenio-transport-nio").resolve("target")));
-        for (Class<?> internal : List.of(ReliablePacketStream.class,
+        for (Class<?> internal : List.of(StreamEndpoint.class, StreamPacketEndpoint.class,
+                StreamPacketEncoder.class, SocketConfigurationType.class, ReliablePacketStream.class,
                 LocalStagingPilot.class,
                 ConnectionContext.class)) {
             assertTrue(Path.of(internal.getProtectionDomain().getCodeSource().getLocation().toURI())
@@ -421,6 +432,14 @@ class ModuleBoundaryTest {
                 "addDroppedPackets", "configureMaxIdleTimeInSeconds", "activate", "remove")) {
             assertFalse(Arrays.stream(Connection.class.getMethods())
                     .anyMatch(candidate -> candidate.getName().equals(method)), method);
+        }
+        assertEquals(TransportKind.class, Connection.class.getMethod("getTransportKind").getReturnType());
+        assertEquals(Set.of("UNKNOWN", "STREAM", "MESSAGE", "DATAGRAM"),
+                Arrays.stream(TransportKind.values()).map(Enum::name).collect(Collectors.toSet()));
+        for (String retired : List.of("getTransportType", "isTcp", "isWebSocket", "containsUdp",
+                "isStagedTcp", "hasManagedStream", "getUdpConveyId", "getSocketRemoteAddress")) {
+            assertFalse(Arrays.stream(Connection.class.getMethods())
+                    .anyMatch(method -> method.getName().equals(retired)), retired);
         }
         assertThrows(NoSuchMethodException.class, () -> Player.class
                 .getMethod("setConnection", Connection.class));

@@ -50,6 +50,7 @@ import com.tenio.core.network.codec.compression.BinaryPacketCompressor;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
+import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
 import com.tenio.core.network.codec.packet.PacketReadState;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
@@ -67,13 +68,12 @@ import com.tenio.core.transport.channel.ReliableStream;
 import com.tenio.core.transport.channel.StreamId;
 import com.tenio.core.transport.channel.StreamListener;
 import com.tenio.core.transport.configuration.TransportServerConfig;
-import com.tenio.core.transport.legacy.protocol.LegacyTcpPacketEncoder;
 import com.tenio.core.transport.legacy.protocol.OutboundQueueDispatcher;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import com.tenio.core.transport.staging.LocalStagingPilot;
 import com.tenio.core.transport.staging.StagedPlayerDirectory;
 import com.tenio.core.transport.staging.StagedPlayerEndpoint;
-import com.tenio.core.transport.staging.StagedTcpPacketEndpoint;
+import com.tenio.core.transport.staging.StreamPacketEndpoint;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -308,7 +308,7 @@ class TenioTcpCodecParityTest {
         });
         var bridge = ReliablePacketStream.attach(stream, ingress::submit, ingress::finish);
         var dispatcher = OutboundQueueDispatcher.withFinalPacketClose(queue, bridge,
-            new LegacyTcpPacketEncoder(new BinaryPacketEncoderImpl()), ingress::finish,
+            new StreamPacketEncoder(new BinaryPacketEncoderImpl()), ingress::finish,
             bridge::closeAsync);
         peer.getOutputStream().write(encode(input));
         peer.getOutputStream().flush();
@@ -380,13 +380,13 @@ class TenioTcpCodecParityTest {
     var callbacks = new AtomicInteger();
 
     try (var application = Executors.newVirtualThreadPerTaskExecutor()) {
-      var endpoint = StagedTcpPacketEndpoint.withApplicationLifecycle(new NioTcpStreamTransportProvider(),
+      var endpoint = StreamPacketEndpoint.withApplicationLifecycle(new NioTcpStreamTransportProvider(),
               0, 1, 16, 64 * 1024,
           application, connection -> {
             route.complete(OutboundQueueDispatcher.withFinalPacketClose(queue, connection,
-                new LegacyTcpPacketEncoder(new BinaryPacketEncoderImpl()),
+                new StreamPacketEncoder(new BinaryPacketEncoderImpl()),
                 failure -> connection.closeAsync(), connection::closeAsync));
-            return new StagedTcpPacketEndpoint.ApplicationBinding() {
+            return new StreamPacketEndpoint.ApplicationBinding() {
               @Override public void onBytes(byte[] bytes) {
                 handler.sessionRead(applicationSession, bytes);
               }
@@ -443,7 +443,7 @@ class TenioTcpCodecParityTest {
             player.associate(approvedId);
             var session = new RoutingSession(true);
             accepted.add(new TestPlayerConnection(session, connection, player));
-            return new StagedTcpPacketEndpoint.ApplicationBinding() {
+            return new StreamPacketEndpoint.ApplicationBinding() {
               @Override public void onBytes(byte[] bytes) { handler.sessionRead(session, bytes); }
               @Override public void onClosed(Throwable cause) { stopped.add(player); }
             };
@@ -480,7 +480,7 @@ class TenioTcpCodecParityTest {
             queue.configureMaxSize(4);
             queue.configureOutboundQueuePolicy((ignored, packet, capacityExceeded) -> Decision.ACCEPT);
             var dispatcher = OutboundQueueDispatcher.withFinalPacketClose(queue, next.player(),
-                new LegacyTcpPacketEncoder(new BinaryPacketEncoderImpl()),
+                new StreamPacketEncoder(new BinaryPacketEncoderImpl()),
                 failure -> next.connection().closeAsync(), next.connection()::closeAsync);
             var reply = DataUtility.newZeroMap().putString("name", "final staged reply");
             Packet last = packet(reply);
@@ -521,7 +521,7 @@ class TenioTcpCodecParityTest {
 
     try (var application = Executors.newFixedThreadPool(2)) {
       var plan = new LocalStagingPilot.Plan(new StagedPlayerEndpoint.Settings(
-          true, 0, 2, 16, 64 * 1024), StagedTcpPacketEndpoint.DrainPolicy.defaults());
+          true, 0, 2, 16, 64 * 1024), StreamPacketEndpoint.DrainPolicy.defaults());
       var pilot = new LocalStagingPilot(new NioTcpStreamTransportProvider(),
               plan, application, (connection, player) -> {
         player.associate("approved-test-fixture");
@@ -530,7 +530,7 @@ class TenioTcpCodecParityTest {
         queue.configureMaxSize(4);
         queue.configureOutboundQueuePolicy((ignored, packet, capacityExceeded) -> Decision.ACCEPT);
         var dispatcher = OutboundQueueDispatcher.withFinalPacketClose(queue, player,
-            new LegacyTcpPacketEncoder(new BinaryPacketEncoderImpl()), errors::add,
+            new StreamPacketEncoder(new BinaryPacketEncoderImpl()), errors::add,
             connection::closeAsync);
         routes.add(new PilotWireRoute(session, queue, dispatcher));
         return bytes -> handler.sessionRead(session, bytes);
@@ -591,7 +591,7 @@ class TenioTcpCodecParityTest {
    * Carries {@code session}, {@code connection}, {@code player} for {@code TenioTcpCodecParityTest}.
    */
   private record TestPlayerConnection(RoutingSession session,
-      StagedTcpPacketEndpoint.ApplicationConnection connection,
+      StreamPacketEndpoint.ApplicationConnection connection,
       StagedPlayerDirectory.Attachment player) { }
 
   /**

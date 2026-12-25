@@ -35,6 +35,10 @@ import com.tenio.core.entity.internal.ConnectionOwnership;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.handler.event.EventPlayerConnectionReplacing;
 import com.tenio.core.network.Network;
+import com.tenio.core.network.StreamEndpoint;
+import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
+import com.tenio.core.network.configuration.SocketConfigurationType;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -42,6 +46,7 @@ import com.tenio.core.network.entity.outbound.ConnectionResponse;
 import com.tenio.core.network.entity.outbound.Response;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
+import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.jetty.engine.JettyHttpServer;
 import com.tenio.core.network.zero.handler.implement.StreamIngress;
 import com.tenio.core.recovery.DefaultRecoveryManager;
@@ -59,6 +64,7 @@ import com.tenio.core.transport.nio.NioDatagramListenerProvider;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import com.tenio.core.transport.protocol.ReliablePacketStream;
 import com.tenio.core.transport.staging.LocalStagingPilot;
+import com.tenio.core.transport.staging.StreamPacketEndpoint;
 import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -267,6 +273,39 @@ public final class PackagedStandaloneGate {
         OutboundDispatch.class.getMethod("getRecipientReliableConnections");
         OutboundDispatch.class.getMethod("getRecipientDatagramConnections");
 
+        Path apiJar = reactor.resolve("tenio-api/target/tenio-api-" + version + ".jar").toRealPath();
+        if (!apiJar.equals(Path.of(TransportKind.class.getProtectionDomain().getCodeSource()
+                .getLocation().toURI()).toRealPath())
+                || Connection.class.getMethod("getTransportKind").getReturnType() != TransportKind.class
+                || Packet.class.getMethod("getTransportKind").getReturnType() != TransportKind.class
+                || !Set.of(TransportKind.values()).equals(Set.of(TransportKind.UNKNOWN, TransportKind.STREAM,
+                    TransportKind.MESSAGE, TransportKind.DATAGRAM))
+                || Arrays.stream(Connection.class.getMethods()).anyMatch(method ->
+                    Set.of("getTransportType", "isTcp", "isWebSocket", "containsUdp", "isStagedTcp",
+                        "hasManagedStream", "getUdpConveyId", "getSocketRemoteAddress").contains(method.getName()))
+                || Arrays.stream(Packet.class.getMethods()).anyMatch(method ->
+                    Set.of("getTransportType", "setTransportType", "isTcp", "isUdp").contains(method.getName()))) {
+            throw new IllegalStateException("Packaged application metadata is not provider neutral");
+        }
+        for (Class<?> implementation : List.of(SocketConfigurationType.class, StreamEndpoint.class,
+                StreamPacketEncoder.class, StreamPacketEndpoint.class)) {
+            if (!runtimeJar.equals(Path.of(implementation.getProtectionDomain().getCodeSource()
+                    .getLocation().toURI()).toRealPath())) {
+                throw new IllegalStateException("Stream implementation loaded outside runtime");
+            }
+        }
+        for (String retired : List.of("com.tenio.core.network.define.TransportType",
+                "com.tenio.core.network.LocalStagedTcp",
+                "com.tenio.core.transport.staging.StagedTcpPacketEndpoint",
+                "com.tenio.core.transport.legacy.protocol.LegacyTcpPacketEncoder")) {
+            try {
+                Class.forName(retired);
+                throw new IllegalStateException("Retired metadata/stream name still packaged: " + retired);
+            } catch (ClassNotFoundException expected) {
+                // No compatibility alias is part of 2.0.
+            }
+        }
+
         var request = LauncherDiscoveryRequestBuilder.request()
                 .selectors(
                         selectMethod(ConfiguredTransportLauncherTest.class,
@@ -305,6 +344,6 @@ public final class PackagedStandaloneGate {
             throw new IllegalStateException("Packaged standalone verification did not pass all selected tests");
         }
         System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=11 playerLifecycle=merged"
-                + " deliveryRoute=capability outboundOwner=exact nativeStreamBridge=retired");
+                + " deliveryRoute=capability outboundOwner=exact nativeStreamBridge=retired transportKind=capability");
     }
 }

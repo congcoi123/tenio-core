@@ -24,7 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.Packet;
@@ -49,7 +49,7 @@ final class OutboundPackets {
    * @return the packet to offer to the owner
    */
   static Packet create(OutboundDispatch response, Collection<Connection> recipients,
-                       TransportType type, boolean markedAsLast) {
+                       TransportKind type, boolean markedAsLast) {
     var packet = PacketImpl.newInstance();
     packet.setDataType(response.getDataType());
     if (response.getDeliveryOptions() != null) {
@@ -58,7 +58,7 @@ final class OutboundPackets {
     packet.setData(response.getContent().toBinaries());
     packet.needsEncrypted(response.needsEncrypted());
     packet.setRecipients(recipients);
-    packet.setTransportType(type);
+    packet.setTransportKind(type);
     packet.setMarkedAsLast(markedAsLast);
     return packet;
   }

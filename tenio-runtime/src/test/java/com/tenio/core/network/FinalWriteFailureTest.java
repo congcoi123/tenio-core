@@ -40,7 +40,7 @@ import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
@@ -147,7 +147,7 @@ class FinalWriteFailureTest {
         var session = session();
         var queue = mock(OutboundQueue.class);
         var packet = packet(session, true);
-        packet.setTransportType(TransportType.TCP);
+        packet.setTransportKind(TransportKind.STREAM);
         when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
         when(queue.peek()).thenReturn(packet);
         var socketWriter = mock(WriterHandler.class);

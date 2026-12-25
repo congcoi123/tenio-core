@@ -24,17 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.outbound.packet.implement;
 
-import com.tenio.common.data.DataType;
-import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
-import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -43,6 +32,16 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+
+import com.tenio.common.data.DataType;
+import com.tenio.core.network.define.TransportKind;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
+import com.tenio.core.network.entity.outbound.packet.Packet;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 /**
  * Exercises packet impl behavior through {@code testNewInstance}, {@code testGetIdReturnsPositiveValue}, {@code
@@ -61,7 +60,7 @@ class PacketImplTest {
     void testNewInstance() {
         Packet actualNewInstanceResult = PacketImpl.newInstance();
         assertFalse(actualNewInstanceResult.needsEncrypted());
-        assertEquals(TransportType.UNKNOWN, actualNewInstanceResult.getTransportType());
+        assertEquals(TransportKind.UNKNOWN, actualNewInstanceResult.getTransportKind());
         assertNull(actualNewInstanceResult.getDeliveryOptions());
     }
 
@@ -100,17 +99,17 @@ class PacketImplTest {
     }
 
     @Test
-    void testSetTransportTypeTcpMakesIsTcpTrue() {
-        packet.setTransportType(TransportType.TCP);
-        assertTrue(packet.isTcp());
-        assertFalse(packet.isUdp());
+    void testSetTransportKindTcpMakesIsTcpTrue() {
+        packet.setTransportKind(TransportKind.STREAM);
+        assertTrue(packet.isStream());
+        assertFalse(packet.isDatagram());
     }
 
     @Test
-    void testSetTransportTypeUdpMakesIsUdpTrue() {
-        packet.setTransportType(TransportType.UDP);
-        assertTrue(packet.isUdp());
-        assertFalse(packet.isTcp());
+    void testSetTransportKindUdpMakesIsUdpTrue() {
+        packet.setTransportKind(TransportKind.DATAGRAM);
+        assertTrue(packet.isDatagram());
+        assertFalse(packet.isStream());
     }
 
     @Test
@@ -158,7 +157,7 @@ class PacketImplTest {
         byte[] data = {10, 20, 30};
         packet.setData(data);
         packet.setDataType(DataType.MSG_PACK);
-        packet.setTransportType(TransportType.TCP);
+        packet.setTransportKind(TransportKind.STREAM);
         packet.setDeliveryOptions(DeliveryOptions.important());
         packet.needsEncrypted(true);
         packet.hasLengthPrefixed(true);
@@ -169,7 +168,7 @@ class PacketImplTest {
         assertNotEquals(packet.getId(), copy.getId());
         assertArrayEquals(data, copy.getData());
         assertEquals(DataType.MSG_PACK, copy.getDataType());
-        assertEquals(TransportType.TCP, copy.getTransportType());
+        assertEquals(TransportKind.STREAM, copy.getTransportKind());
         assertEquals(DeliveryOptions.important(), copy.getDeliveryOptions());
         assertTrue(copy.needsEncrypted());
         assertTrue(copy.hasLengthPrefixed());

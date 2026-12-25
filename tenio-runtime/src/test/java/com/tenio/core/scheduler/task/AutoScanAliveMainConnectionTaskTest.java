@@ -45,7 +45,6 @@ import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -70,7 +69,7 @@ class AutoScanAliveMainConnectionTaskTest {
     task.setTimeoutSeconds(30);
     when(players.getSnapshotPlayersList()).thenReturn(List.of(player));
     when(player.getConnection()).thenReturn(Optional.of(session));
-    when(session.isTcp()).thenReturn(true);
+    when(session.isStream()).thenReturn(true);
     when(session.isActivated()).thenReturn(true);
     when(session.getLastReliableReadTime()).thenReturn(1000L);
   }
@@ -127,7 +126,7 @@ class AutoScanAliveMainConnectionTaskTest {
 
   @Test
   void skipsNonTcpPrimarySession() throws IOException {
-    when(session.isTcp()).thenReturn(false);
+    when(session.isStream()).thenReturn(false);
     task.scan(31000L);
     verify(session, never()).close(any(), any());
   }
@@ -153,7 +152,7 @@ class AutoScanAliveMainConnectionTaskTest {
     Player other = mock(PlayerOwnership.class);
     Connection otherSession = mock(ConnectionContext.class);
     when(other.getConnection()).thenReturn(Optional.of(otherSession));
-    when(otherSession.isTcp()).thenReturn(true);
+    when(otherSession.isStream()).thenReturn(true);
     when(otherSession.isActivated()).thenReturn(true);
     when(players.getSnapshotPlayersList()).thenReturn(List.of(player, other));
     doThrow(new IOException("failed close")).when(session).close(any(), any());

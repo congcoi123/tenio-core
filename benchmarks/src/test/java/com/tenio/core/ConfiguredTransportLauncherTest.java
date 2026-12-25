@@ -748,7 +748,7 @@ class ConfiguredTransportLauncherTest {
     try (var occupied = reserveTcp(ports.staged());
          var child = launch(ports,
              writeConfiguration("nio-with-local-staged:" + ports.staged() + ":2"))) {
-      child.expectFailure("Could not start staged loopback TCP");
+      child.expectFailure("Could not start local stream pilot");
       verifyOccupiedListener(occupied);
     }
     assertClosed(ports.tcp());
@@ -842,7 +842,7 @@ class ConfiguredTransportLauncherTest {
     try (var occupied = reserveTcp(ports.tcp());
          var child = launch(ports, null, "--socket.udp.enabled=false",
              "--tcp-transport-selection=local-staged-replacement:" + ports.tcp() + ":2")) {
-      child.expectFailure("Could not start staged loopback TCP");
+      child.expectFailure("Could not start local stream pilot");
       verifyOccupiedListener(occupied);
     }
     assertClosed(ports.websocket());
@@ -1002,7 +1002,7 @@ class ConfiguredTransportLauncherTest {
          var child = launch(ports, null, "--socket-reader=1",
              "--socket.http.port=" + ports.http(),
              "--tcp-transport-selection=local-staged-replacement:" + ports.tcp() + ":2")) {
-      child.expectFailure("Could not start staged loopback TCP");
+      child.expectFailure("Could not start local stream pilot");
       verifyOccupiedListener(occupied);
     }
     assertClosed(ports.http());

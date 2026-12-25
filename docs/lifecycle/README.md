@@ -92,6 +92,8 @@ stateDiagram-v2
     CLOSING --> [*]
 ```
 
+The primary `TransportKind` is Stream or Message for current authenticated connections; Datagram is an optional independently authenticated delivery path. Association (`hasDatagramAssociation()`) and current availability (`hasDatagramRoute()`) differ. Retirement removes the exact associated identifier without branching on protocol or removing another connection’s replacement association.
+
 Connection association status is separate from physical state. The current
 binding token is exact to the connection and incarnation. A stale close must
 not unregister a newer binding or remove its Player. Datagram companion access

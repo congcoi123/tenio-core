@@ -65,15 +65,15 @@ final class StagedDrainScenarios {
         Duration.ZERO, Duration.ofNanos(-1), Duration.ofSeconds(5).plusNanos(1),
         Duration.ofSeconds(Long.MAX_VALUE)}) {
       try {
-        new StagedTcpPacketEndpoint.DrainPolicy(invalid);
+        new StreamPacketEndpoint.DrainPolicy(invalid);
         throw new AssertionError("invalid drain duration accepted: " + invalid);
       } catch (IllegalArgumentException expected) {
         // Validated before any bind or nanosecond conversion.
       }
     }
-    require(StagedTcpPacketEndpoint.DrainPolicy.defaults().socketDrainLimit()
+    require(StreamPacketEndpoint.DrainPolicy.defaults().socketDrainLimit()
         .equals(Duration.ofSeconds(5)), "default transport budget");
-    new StagedTcpPacketEndpoint.DrainPolicy(Duration.ofNanos(1));
+    new StreamPacketEndpoint.DrainPolicy(Duration.ofNanos(1));
   }
 
   static void rawSocketDeadlineIsNotExtended() throws Exception {
@@ -150,7 +150,7 @@ final class StagedDrainScenarios {
             factoryEntered.countDown();
             await(releaseFactory);
             player.associate("approved-fixture");
-            return new StagedTcpPacketEndpoint.ApplicationBinding() {
+            return new StreamPacketEndpoint.ApplicationBinding() {
               @Override public void onBytes(byte[] data) {
                 throw new AssertionError("new input is not delivered during staging drain");
               }
@@ -161,7 +161,7 @@ final class StagedDrainScenarios {
                 await(releaseCleanup);
               }
             };
-          }, reported::add, new StagedTcpPacketEndpoint.DrainPolicy(SHORT_DRAIN)).orElseThrow();
+          }, reported::add, new StreamPacketEndpoint.DrainPolicy(SHORT_DRAIN)).orElseThrow();
       var listenerReady = false;
       try {
         get(staged.start());
@@ -202,12 +202,12 @@ final class StagedDrainScenarios {
     var factoryCalls = new AtomicInteger();
     try (var executor = Executors.newSingleThreadExecutor()) {
       executor.execute(() -> await(releaseExecutor));
-      var endpoint = StagedTcpPacketEndpoint.withApplicationLifecycle(new NioTcpStreamTransportProvider(),
+      var endpoint = StreamPacketEndpoint.withApplicationLifecycle(new NioTcpStreamTransportProvider(),
               0, 1, 8, 1024, executor,
           conn -> {
             factoryCalls.incrementAndGet();
             return data -> { };
-          }, ignored -> { }, new StagedTcpPacketEndpoint.DrainPolicy(SHORT_DRAIN));
+          }, ignored -> { }, new StreamPacketEndpoint.DrainPolicy(SHORT_DRAIN));
       try {
         get(endpoint.start());
         try (var peer = connect(endpoint.localAddress().orElseThrow())) {

@@ -75,7 +75,7 @@ public final class LocalStagingPilot {
      * @param drain socket drain limit, independent of application cleanup
      */
     public record Plan(StagedPlayerEndpoint.Settings endpoint,
-                                        StagedTcpPacketEndpoint.DrainPolicy drain) {
+                                        StreamPacketEndpoint.DrainPolicy drain) {
         /** Rejects a plan outside the pilot resource envelope before any socket opens. */
         public Plan {
             Objects.requireNonNull(endpoint, "endpoint");
@@ -94,7 +94,7 @@ public final class LocalStagingPilot {
          */
         public static Plan disabled() {
             return new Plan(StagedPlayerEndpoint.Settings.disabled(),
-                    StagedTcpPacketEndpoint.DrainPolicy.defaults());
+                    StreamPacketEndpoint.DrainPolicy.defaults());
         }
 
         /**
@@ -123,12 +123,12 @@ public final class LocalStagingPilot {
      * @param drainDeadlineRetirements routes retired because the socket drain deadline expired
      */
     public record Snapshot(State state, Optional<InetSocketAddress> address,
-                        StagedTcpPacketEndpoint.RouteSnapshot routes,
+                        StreamPacketEndpoint.RouteSnapshot routes,
                         StagedPlayerDirectory.IdentitySnapshot identities,
                         long drainDeadlineRetirements) { }
 
-    private static final StagedTcpPacketEndpoint.RouteSnapshot EMPTY_ROUTES =
-            new StagedTcpPacketEndpoint.RouteSnapshot(0, 0, 0, 0, 0, 0, 0);
+    private static final StreamPacketEndpoint.RouteSnapshot EMPTY_ROUTES =
+            new StreamPacketEndpoint.RouteSnapshot(0, 0, 0, 0, 0, 0, 0);
     private static final StagedPlayerDirectory.IdentitySnapshot EMPTY_IDENTITIES =
             new StagedPlayerDirectory.IdentitySnapshot(0, 0, 0, 0);
 

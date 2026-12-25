@@ -42,7 +42,7 @@ public class DefaultOutboundQueuePolicy implements OutboundQueuePolicy {
 
     @Override
     public Decision applyPolicy(OutboundQueue outboundQueue, Packet packet, boolean capacityExceeded) {
-        if ((capacityExceeded || outboundQueue.getPercentageUsed() >= NINETY_PERCENT_FULL) && packet.isUdp()) {
+        if ((capacityExceeded || outboundQueue.getPercentageUsed() >= NINETY_PERCENT_FULL) && packet.isDatagram()) {
             return Decision.REJECT_SILENTLY;
         }
         return Decision.ACCEPT;

@@ -119,8 +119,8 @@ FIFO order without expiry or replacement; `replaceable(key, lifetime)` can super
 unclaimed update; `bestEffort(lifetime)` allows capacity dropping and optional expiry.
 
 Congestion admission is a separate `OutboundQueuePolicy` responsibility. The default policy
-silently rejects incoming UDP at 90% or greater packet occupancy or a hard capacity bound. TCP remains
-eligible until full. Delivery mode cannot bypass these rules, provide UDP reliability, reorder
+silently rejects incoming datagrams at 90% or greater packet occupancy or a hard capacity bound. Reliable stream packets remain
+eligible until full. Delivery mode cannot bypass these rules, provide datagram reliability, reorder
 retained FIFO packets or bypass hard packet/byte bounds. Register an application policy bean to
 change admission rules. Current direct reliable Message-channel writes use writability checks rather than
 the shared outbound queue policy.
@@ -132,8 +132,8 @@ Existing mode factory methods keep their signatures; custom admission rules belo
 `OutboundQueuePolicy.applyPolicy(queue, packet, capacityExceeded)` returns a `Decision` enum:
 `ACCEPT`, `REJECT` or `REJECT_SILENTLY`. The queue computes the capacity flag from projected packet
 count and byte usage, allowing for an eligible replacement. Policies control admission and
-rejection visibility; the queue enforces hard bounds uniformly for every transport. All UDP rules
-live in `DefaultOutboundQueuePolicy`. A custom policy can admit UDP above 90% or make a rejection
+rejection visibility; the queue enforces hard bounds uniformly for every transport. All datagram rules
+live in `DefaultOutboundQueuePolicy`. A custom policy can admit datagrams above 90% or make a rejection
 visible/silent for any transport, but cannot bypass hard bounds.
 
 `put` returns `ENQUEUED`, `EXPIRED`, `DROPPED`, `POLICY_REJECTED`,
@@ -144,8 +144,7 @@ logs only visible rejections and schedules only admitted packets. `putWithDelive
 Expected outbound policy and capacity rejections never throw, regardless of transport or delivery
 mode. Enum decisions/results require no allocation. Unexpected failures retain normal error logging.
 
-The default policy silently rejects UDP at 90% occupancy or at a hard packet/byte bound. TCP and
-WebSocket capacity rejections remain visible through the standard connection's rate-limited warning
+The default policy silently rejects datagrams at 90% occupancy or at a hard packet/byte bound. Reliable stream and message capacity rejections remain visible through the standard connection's rate-limited warning
 gate. Connection/network totals are recorded even without monitor; queue diagnostics require monitor.
 BEST_EFFORT capacity rejections also update their dedicated diagnostics when monitor is enabled.
 Outbound visible capacity/policy rejections share at most one WARN per 30 seconds. Inbound full
@@ -171,7 +170,7 @@ unexpected synchronous failures still propagate.
 
 Only `monitor` enables the extra reason counters: expired updates, superseded updates and
 best-effort capacity drops. Required queued-byte admission bookkeeping is independent of diagnostics.
-TCP queues use these options. The current WebSocket path delegates to Netty directly and does not
+Stream endpoint queues use these options; coalescing cannot cross TransportKind boundaries. The current WebSocket path delegates to Netty directly and does not
 apply the application OutboundQueue policy; the options must not be relied upon for WebSocket output.
 
 ## Performance archives and native charts
