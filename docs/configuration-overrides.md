@@ -644,7 +644,10 @@ provider IDs nor legacy startup selections are accepted.
 Schema 2 rejects old `socket.*` override aliases and provider-global
 worker/buffer keys. The local staged TCP/UDP selection belongs to a separate
 experimental fixture and is not an option of the named production schema.
-Use the named provider syntax for new applications.
+Use the named provider syntax for new applications. Ordinary response routing
+uses the selected connection capability and exact owner, not the listener
+name or provider ID. Queue count settings are the connection-prefixed schema
+2 names above; the enhanced queue payload-byte bound is not an XML option.
 
 ## Deployment checklist
 

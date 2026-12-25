@@ -240,6 +240,38 @@ Datagram-only selection. Local write completion is not remote processing or
 durable acknowledgement. A failed or uncertain send must not duplicate work
 by switching paths.
 
+### Outbound path ownership
+
+```mermaid
+flowchart TD
+    A[Captured current physical Connection] --> B{DeliveryRoute}
+    B -->|Reliable| R[Reliable path]
+    B -->|Prefer Datagram| C{Datagram available?}
+    C -->|No| R
+    C -->|Yes| D[Datagram path]
+    B -->|Datagram only| E{Datagram available?}
+    E -->|No| X[Skip]
+    E -->|Yes| D
+    R --> O{Exact endpoint owner}
+    D --> O
+    O -->|None| X
+    O -->|Multiple| F[Reject ambiguous ownership]
+    O -->|One| W[Endpoint packet framing and dispatch]
+    W -->|Rejected or uncertain| N[No alternate-path retry]
+    W -->|Final reliable write| Z[Retire exact Connection]
+```
+
+Connection reports reliable-route capability and current datagram availability.
+A Datagram association alone does not establish an available sender: the peer
+address and bound, nonblocking sender must still exist. Response preparation
+chooses the path once for the captured binding. The router has no protocol-name
+switch, and the owning endpoint rechecks exact physical identity before the
+offer. The Stream endpoint owns its ordered queue and associated datagram
+send; the Message endpoint owns complete-message writes. Losing the selected
+path after preparation is not a reason to redirect or retry. At this stage
+multiple same-capability configured listeners and native multiplexing remain
+outside the implemented topology.
+
 ## Maintainers
 
 Update this guide and its diagrams in the same change as any ownership,

@@ -71,6 +71,17 @@ login transport. Select `nio-tcp` and `nio-udp` in named XML. NIO is the
 only built-in TCP/UDP engine. Historical Zero comparison classes exist solely
 in the benchmark test source tree, never the runtime JAR.
 
+### Configured TCP
+The named `nio-tcp` provider is the primary TCP candidate. It uses the configured
+address and port, bounded connections, existing TenIO framing and Player
+routing. The local pilot remains separate for verification. See the
+[configuration manual](../../docs/configuration-overrides.md).
+
+The UDP companion defaults to one exclusive datagram socket. A bounded,
+explicit multi-channel configuration requests address reuse and port reuse
+where supported. If any socket fails to bind, close the entire group instead
+of silently reverting to one socket.
+
 ## Verification
 
 Run the complete Maven reactor build from the root, including the shared runtime tests and Checkstyle.
@@ -89,14 +100,3 @@ Please check out the [changelog](../../CHANGELOG.md) for more details.
 Please check out the [checklist](../../CHECKLIST.md) and [contributing guideline](../../CONTRIBUTING.md) for more details.
 
 > Happy coding !
-
-### Configured TCP
-The named `nio-tcp` provider is the primary TCP candidate. It uses the configured
-address and port, bounded connections, existing TenIO framing and session
-routing. The local pilot remains separate for verification. See the
-[configuration manual](../../docs/configuration-overrides.md).
-
-The UDP companion defaults to one exclusive datagram socket. A bounded,
-explicit multi-channel configuration requests address reuse and port reuse
-where supported. If any socket fails to bind, close the entire group instead
-of silently reverting to one socket.

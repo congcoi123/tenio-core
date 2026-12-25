@@ -25,19 +25,25 @@ THE SOFTWARE.
 package com.tenio.core.network;
 
 import com.tenio.common.logger.SystemLogger;
+import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
+import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
+import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.transport.api.BoundMessageListener;
 import com.tenio.core.transport.api.ClientConnection;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -46,7 +52,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * @since 2.0.0
  */
-final class MessageEndpoint extends SystemLogger implements BoundMessageListener.Listener {
+final class MessageEndpoint extends SystemLogger implements BoundMessageListener.Listener, OutboundEndpoint {
 
   private final ConcurrentHashMap<ClientConnection, Connection> connections = new ConcurrentHashMap<>();
   private final ConnectionManager manager;
@@ -107,6 +113,31 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
         error(failure, "Message connection retirement failed: ", connection.getId());
       }
     }
+  }
+
+  @Override
+  public boolean owns(Connection connection, DeliveryRoute path) {
+    if (path != DeliveryRoute.RELIABLE) {
+      return false;
+    }
+    var peer = manager.getConnectionBinding(connection.getId())
+        .flatMap(binding -> binding.clientConnection()).orElse(null);
+    return peer != null && connections.get(peer) == connection;
+  }
+
+  @Override
+  public void dispatch(OutboundDispatch response, List<Connection> recipients, DeliveryRoute path,
+                       boolean markedAsLast, EventManager events) {
+    if (path != DeliveryRoute.RELIABLE) {
+      return;
+    }
+    var current = recipients.stream().filter(connection -> owns(connection, path)).toList();
+    if (current.isEmpty()) {
+      return;
+    }
+    var packet = OutboundPackets.create(response, current, TransportType.WEB_SOCKET, markedAsLast);
+    write(packet);
+    current.forEach(connection -> events.emit(ServerEvent.SESSION_WRITE_MESSAGE, connection, packet));
   }
 
   /**

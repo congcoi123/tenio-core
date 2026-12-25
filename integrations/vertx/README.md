@@ -76,9 +76,13 @@ The returned future completes when startup finishes. The adapter shuts TenIO dow
 
 TenIO XML profiles control which components register. See [TenIO profiles and host-managed beans](../../README.md#tenio-profiles-and-host-managed-beans). A component that uses a Vert.x service can compose a future and send its TenIO response from the callback. Keep event-loop callbacks short.
 
-[Example 18](https://github.com/congcoi123/tenio-examples/blob/master/docs/example18.md) uses the Vert.x event bus to compute the reply to a TenIO TCP command.
+[Published 1.x Example 18](https://github.com/congcoi123/tenio-examples/blob/master/docs/example18.md) uses the Vert.x event bus to compute the reply to a TenIO TCP command.
 
 ## Override XML configuration
+
+The external example is a published 1.x walkthrough, not verification of the
+unreleased 2.0 API. Use the current adapter and in-repository instructions for the
+candidate.
 
 See [Configuration overrides](../../docs/configuration-overrides.md#embedded-integrations) for the override settings this adapter accepts.
 

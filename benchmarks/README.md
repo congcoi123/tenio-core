@@ -99,7 +99,7 @@ The Maven test classpath runs three current-runtime suites and three historical 
 | --- | --- |
 | ConfiguredTransportLauncherTest | Child-JVM TCP, UDP, WebSocket and HTTP, primary/companion NIO, independent Stream, Message and Datagram SPI providers, unified Stream/Message address-policy refusal with capacity reuse, fragmented binary WebSocket messages with interleaved ping/pong and protocol rejection, retired selector rejection, real connections, replacement, recovery and configured listener isolation |
 | ApplicationLauncherProfilesTest | Standalone launcher profile/component selection |
-| ModuleBoundaryTest | Contract/module isolation and classpath boundaries |
+| ModuleBoundaryTest | Contract/module isolation, classpath boundaries and reliable/datagram dispatch API separation |
 | SocketReaderWriterRetryLoopbackIntegrationTest | Reader/writer and retry loopback behavior |
 | SocketWriterHandlerLoopbackIntegrationTest | Writer handler loopback behavior |
 | ZeroWriterWorkerLoopbackIntegrationTest | Historical, test-only Zero writer loopback comparison (not the packaged engine) |
@@ -110,8 +110,11 @@ fixed total test count in this public benchmark: suite membership and
 actual executed counts are recorded in the receipt. Standard `mvn test`
 continues compiling the benchmark Java sources and executing the JUnit
 regression tests. The packaged standalone gate is separate: it uses the
-exact seven built JARs and checks their class origins and ten standalone
+exact seven built JARs and checks their class origins and eleven standalone
 cases using [PackagedStandaloneGate](src/test/java/com/tenio/core/PackagedStandaloneGate.java).
+The standard regression suite also tests exact outbound endpoint ownership,
+ambiguous-owner rejection, stale generation fencing and capability-based
+response selection. These are correctness tests, not extra quick-scenario counts.
 A successful runtime benchmark from source is not proof of packaged artifact
 origin or external application acceptance.
 

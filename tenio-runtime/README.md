@@ -38,9 +38,12 @@ Game runtime, provider lifecycle, composition and aggregate verification.
 
 Direct reactor dependencies: [tenio-api](../tenio-api/README.md) · [tenio-services](../tenio-services/README.md) · [tenio-transport-spi](../tenio-transport/tenio-transport-spi/README.md) · [tenio-transport-nio](../tenio-transport/tenio-transport-nio/README.md) · [tenio-transport-websocket](../tenio-transport/tenio-transport-websocket/README.md) · [tenio-http](../tenio-http/README.md)
 
-Netty WebSocket listener and Jetty HTTP listener live in [tenio-transport-websocket](../tenio-transport/tenio-transport-websocket/README.md) and [tenio-http](../tenio-http/README.md). Runtime owns provider-neutral stream protocol and local staged admission and drain, recovery attachment and event delivery, plus internal connection context (provider-owned datagram return routes, queues, decoder state, lifecycle transitions and transport counters; remaining native stream/message handles during migration), the existing application pipeline, service lifecycle, controller discovery, Common dependency and full test suite.
+Netty WebSocket listener and Jetty HTTP listener live in [tenio-transport-websocket](../tenio-transport/tenio-transport-websocket/README.md) and [tenio-http](../tenio-http/README.md). Runtime owns provider-neutral stream protocol and local staged admission and drain, recovery attachment and event delivery, plus internal connection context (provider-owned datagram return routes, queues, decoder state, lifecycle transitions and transport counters; remaining native stream handles used by historical comparison fixtures), the existing application pipeline, service lifecycle, controller discovery, Common dependency and full test suite.
 Runtime connection ownership and the unified `EventConnectionRefused` callback use the provider facade rather than native socket or Netty channels. Rejected address-policy admissions never register an application connection; the owning endpoint closes the physical peer. Datagram companion validation remains separate. The runtime artifact does not reference Netty classes directly. Message listeners bind and activate through the SPI for both named configuration and
-internal raw fixtures. No legacy WebSocket listener or fallback is packaged. The native
+internal raw fixtures. No legacy WebSocket listener or fallback is packaged. OutboundRouter resolves
+reliable and datagram paths by exact endpoint ownership; endpoints retain
+local framing and accounting. There is no transport-label switch in the
+response builder or network writer. The native
 connection compatibility fields are still internal during migration.
 The parent POM is `tenio-core`.
 For a standalone application, depend on this runtime JAR and call

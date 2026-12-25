@@ -110,8 +110,8 @@ class LogicalResponseRoutingTest {
         response.setRecipientPlayer(player);
         response.prepareRecipients(server, false);
         assertSame(player, response.getRecipientPlayers().iterator().next());
-        assertEquals(1, response.getRecipientSocketConnections().size());
-        assertSame(first.connection(), response.getRecipientSocketConnections().iterator().next());
+        assertEquals(1, response.getRecipientReliableConnections().size());
+        assertSame(first.connection(), response.getRecipientReliableConnections().iterator().next());
         assertSame(player, response.getRecipientPlayers().iterator().next());
     }
 
@@ -124,7 +124,7 @@ class LogicalResponseRoutingTest {
         response.prepareRecipients(server, false);
         response.prepareRecipients(server, false);
         assertEquals(1, response.getRecipientPlayers().size());
-        assertEquals(1, response.getRecipientSocketConnections().size());
+        assertEquals(1, response.getRecipientReliableConnections().size());
     }
 
     @Test
@@ -136,13 +136,12 @@ class LogicalResponseRoutingTest {
         Physical replacement = register(player, SECOND_CONNECTION, false, false);
         assertTrue(sessions.attach(player, replacement.connection(), replacement.binding()));
         response.prepareRecipients(server, false);
-        assertNull(response.getRecipientSocketConnections());
-        assertNull(response.getRecipientWebSocketConnections());
+        assertNull(response.getRecipientReliableConnections());
         assertTrue(response.getRecipientPlayers().isEmpty());
         ResponseImpl fresh = response();
         fresh.setRecipientPlayer(player);
         fresh.prepareRecipients(server, false);
-        assertSame(replacement.connection(), fresh.getRecipientWebSocketConnections().iterator().next());
+        assertSame(replacement.connection(), fresh.getRecipientReliableConnections().iterator().next());
     }
 
     @Test
@@ -152,11 +151,10 @@ class LogicalResponseRoutingTest {
         ResponseImpl response = response();
         response.setRecipientPlayer(player);
         response.prepareRecipients(server, false);
-        assertEquals(1, response.getRecipientSocketConnections().size());
+        assertEquals(1, response.getRecipientReliableConnections().size());
         Physical replacement = register(player, SECOND_CONNECTION, false, false);
         assertTrue(sessions.attach(player, replacement.connection(), replacement.binding()));
-        assertNull(response.getRecipientSocketConnections());
-        assertNull(response.getRecipientWebSocketConnections());
+        assertNull(response.getRecipientReliableConnections());
     }
 
     @Test
@@ -171,7 +169,7 @@ class LogicalResponseRoutingTest {
         assertNull(response.getNonConnectionRecipientPlayers());
         response.prepareRecipients(server, false);
         assertNull(response.getNonConnectionRecipientPlayers());
-        assertNull(response.getRecipientSocketConnections());
+        assertNull(response.getRecipientReliableConnections());
     }
 
     @Test
@@ -188,7 +186,7 @@ class LogicalResponseRoutingTest {
         assertTrue(player.getIncarnationId().isEmpty());
         assertNotEquals(old.id(), successor.getIncarnationId().orElseThrow());
         response.prepareRecipients(server, false);
-        assertNull(response.getRecipientSocketConnections());
+        assertNull(response.getRecipientReliableConnections());
         assertNull(response.getNonConnectionRecipientPlayers());
     }
 
@@ -199,7 +197,7 @@ class LogicalResponseRoutingTest {
         ResponseImpl response = response();
         response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientPlayer(player);
         response.prepareRecipients(server, false);
-        assertNull(response.getRecipientWebSocketConnections());
+        assertNull(response.getRecipientReliableConnections());
         assertNull(response.getRecipientDatagramConnections());
         assertTrue(response.getRecipientPlayers().isEmpty());
     }
@@ -212,9 +210,9 @@ class LogicalResponseRoutingTest {
         response.route(DeliveryRoute.PREFER_DATAGRAM).setRecipientPlayer(player);
         response.prepareRecipients(server, false);
         assertSame(first.connection(), response.getRecipientDatagramConnections().iterator().next());
-        assertNull(response.getRecipientSocketConnections());
+        assertNull(response.getRecipientReliableConnections());
         response.route(DeliveryRoute.RELIABLE).prepareRecipients(server, false);
-        assertSame(first.connection(), response.getRecipientSocketConnections().iterator().next());
+        assertSame(first.connection(), response.getRecipientReliableConnections().iterator().next());
         assertNull(response.getRecipientDatagramConnections());
         assertThrows(NullPointerException.class, () -> response.route(null));
     }
@@ -248,7 +246,7 @@ class LogicalResponseRoutingTest {
         ResponseImpl response = response();
         response.route(DeliveryRoute.PREFER_DATAGRAM).setRecipientConnection(physical.connection());
         response.writeThenClose();
-        assertSame(physical.connection(), response.getRecipientSocketConnections().iterator().next());
+        assertSame(physical.connection(), response.getRecipientReliableConnections().iterator().next());
         assertNull(response.getRecipientDatagramConnections());
         verify(ConnectionContext.require(physical.connection())).markCloseAfterPendingWrite();
         verify(server).write(response, true);
@@ -265,7 +263,7 @@ class LogicalResponseRoutingTest {
         response.setRecipientPlayer(player);
         first.binding().retire();
         response.prepareRecipients(server, false);
-        assertNull(response.getRecipientSocketConnections());
+        assertNull(response.getRecipientReliableConnections());
         assertTrue(response.getRecipientPlayers().isEmpty());
     }
 
@@ -312,8 +310,7 @@ class LogicalResponseRoutingTest {
             }
             assertTrue(invocation.get(5, TimeUnit.SECONDS));
             reply.get().prepareRecipients(server, false);
-            assertNull(reply.get().getRecipientWebSocketConnections());
-            assertNull(reply.get().getRecipientSocketConnections());
+            assertNull(reply.get().getRecipientReliableConnections());
         } finally {
             release.countDown();
             commands.clear();
@@ -335,8 +332,7 @@ class LogicalResponseRoutingTest {
         assertFalse(AuthenticatedCommandScope.runIfCurrent(sessions, player, first.connection(), owner,
                 () -> { throw new AssertionError("stale event ran"); }));
         reply.prepareRecipients(server, false);
-        assertNull(reply.getRecipientWebSocketConnections());
-        assertNull(reply.getRecipientSocketConnections());
+        assertNull(reply.getRecipientReliableConnections());
     }
 
     private Physical register(Player owner, long id, boolean tcp, boolean udp) {
@@ -346,9 +342,8 @@ class LogicalResponseRoutingTest {
         when(connection.getName()).thenReturn(IDENTITY);
         when(connection.isActivated()).thenReturn(true);
         when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
-        when(connection.isTcp()).thenReturn(tcp);
-        when(connection.isWebSocket()).thenReturn(!tcp);
-        when(connection.containsUdp()).thenReturn(udp);
+        when(connection.hasReliableRoute()).thenReturn(true);
+        when(connection.hasDatagramRoute()).thenReturn(udp);
         when(connections.getConnectionById(id)).thenReturn(connection);
         when(connections.getConnectionBinding(id)).thenReturn(Optional.of(binding));
         PlayerOwnership.require(owner).setConnection(connection);

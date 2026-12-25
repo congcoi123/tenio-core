@@ -39,6 +39,7 @@ import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.ConnectionResponse;
 import com.tenio.core.network.entity.outbound.Response;
+import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.network.jetty.engine.JettyHttpServer;
 import com.tenio.core.recovery.DefaultRecoveryManager;
@@ -183,7 +184,8 @@ public final class PackagedStandaloneGate {
             }
         }
         for (Class<?> internal : List.of(ReliablePacketStream.class, LocalStagingPilot.class,
-                ConnectionContext.class)) {
+                ConnectionContext.class, OutboundDispatch.class,
+                Class.forName("com.tenio.core.network.OutboundRouter"))) {
             Path actual = Path.of(internal.getProtectionDomain().getCodeSource().getLocation().toURI()).toRealPath();
             if (!runtimeJar.equals(actual)) {
                 throw new IllegalStateException("Runtime package loaded outside its JAR: " + internal.getName());
@@ -237,6 +239,16 @@ public final class PackagedStandaloneGate {
             throw new IllegalStateException("Unexpected packaged Player lifecycle or route API");
         }
 
+        if (Connection.class.getMethod("hasReliableRoute").getReturnType() != boolean.class
+                || Connection.class.getMethod("hasDatagramRoute").getReturnType() != boolean.class
+                || Arrays.stream(OutboundDispatch.class.getMethods()).anyMatch(method ->
+                    Set.of("getRecipientSocketConnections", "getRecipientWebSocketConnections")
+                        .contains(method.getName()))) {
+            throw new IllegalStateException("Unexpected packaged outbound ownership API");
+        }
+        OutboundDispatch.class.getMethod("getRecipientReliableConnections");
+        OutboundDispatch.class.getMethod("getRecipientDatagramConnections");
+
         var request = LauncherDiscoveryRequestBuilder.request()
                 .selectors(
                         selectMethod(ConfiguredTransportLauncherTest.class,
@@ -274,6 +286,7 @@ public final class PackagedStandaloneGate {
             summary.printFailuresTo(new PrintWriter(System.err, true));
             throw new IllegalStateException("Packaged standalone verification did not pass all selected tests");
         }
-        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=11 playerLifecycle=merged deliveryRoute=capability");
+        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=11 playerLifecycle=merged"
+                + " deliveryRoute=capability outboundOwner=exact");
     }
 }

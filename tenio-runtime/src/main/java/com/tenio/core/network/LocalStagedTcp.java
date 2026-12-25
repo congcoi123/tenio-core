@@ -24,36 +24,40 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
-import com.tenio.core.transport.api.DrainableStreamTransportProvider;
-import com.tenio.core.transport.api.TransportProviders;
-
+import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
-import com.tenio.core.network.entity.outbound.packet.Packet;
+import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.entity.connection.manager.DatagramAssociationPolicy;
+import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
+import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.handler.implement.SocketIoHandlerImpl;
+import com.tenio.core.transport.api.DrainableStreamTransportProvider;
+import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
-import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
+import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
 import com.tenio.core.transport.configuration.TransportServerConfig;
-import java.util.Map;
-import com.tenio.core.transport.lifecycle.StagedTransportRetirement;
-import com.tenio.core.network.entity.connection.manager.DatagramAssociationPolicy;
-import com.tenio.core.transport.staging.StagedTcpPacketEndpoint;
 import com.tenio.core.transport.legacy.protocol.LegacyTcpPacketEncoder;
 import com.tenio.core.transport.legacy.protocol.OutboundQueueDispatcher;
+import com.tenio.core.transport.lifecycle.StagedTransportRetirement;
+import com.tenio.core.transport.staging.StagedTcpPacketEndpoint;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -68,7 +72,7 @@ import java.util.concurrent.atomic.LongAdder;
  * Provider-managed TCP application route using the existing session and packet lifecycle.
  * The public pilot construction remains loopback-only; the named primary listener is configured separately.
  */
-public final class LocalStagedTcp {
+public final class LocalStagedTcp implements OutboundEndpoint {
   private static final System.Logger LOG = System.getLogger(LocalStagedTcp.class.getName());
   private final ConcurrentHashMap<Long, Route> routes = new ConcurrentHashMap<>();
   private final ExecutorService application = Executors.newThreadPerTaskExecutor(
@@ -215,6 +219,25 @@ public final class LocalStagedTcp {
 
   boolean isSuccessfullyRetired() {
     return retirement.isSuccessfullyRetired();
+  }
+
+  @Override
+  public boolean owns(Connection session, DeliveryRoute path) {
+    return path != DeliveryRoute.PREFER_DATAGRAM && owns(session);
+  }
+
+  @Override
+  public void dispatch(OutboundDispatch response, List<Connection> recipients, DeliveryRoute path,
+                       boolean markedAsLast, EventManager events) {
+    var type = path == DeliveryRoute.DATAGRAM_ONLY ? TransportType.UDP : TransportType.TCP;
+    for (Connection connection : recipients) {
+      if (!owns(connection, path)) {
+        continue;
+      }
+      var packet = OutboundPackets.create(response, null, type, markedAsLast);
+      send(connection, packet);
+      events.emit(ServerEvent.SESSION_WRITE_MESSAGE, connection, packet);
+    }
   }
 
   boolean owns(Connection session) {

@@ -120,7 +120,7 @@ public final class StartupHandler implements EventServerInitialization {
 
 In IntelliJ, reload the application's Maven project and run `GameApplication.main()` with Java 21. Set the working directory to the application root. The default XML path above comes from `application.properties`, so leave **Program arguments** empty. To override it for one run, use `--tenio.config=path/to/other.xml`.
 
-Look for `[TCP SOCKET]`, `[STATE] RUNNING`, and the handler's `TenIO ready` message. Closing the Spring context shuts down TenIO. The starter supports one TenIO server lifetime per JVM, so restart the application process to launch another instance.
+Look for `[TCP TRANSPORT]`, `[STATE] RUNNING`, and the handler's `TenIO ready` message. Closing the Spring context shuts down TenIO. The starter supports one TenIO server lifetime per JVM, so restart the application process to launch another instance.
 
 ## Register a command
 
@@ -181,7 +181,7 @@ tenio.validation-packages=com.example.game,com.example.matchmaking
 
 ## Run the leaderboard example
 
-[Example 15](https://github.com/congcoi123/tenio-examples/blob/master/docs/example15.md) includes the XML configuration, an IntelliJ walkthrough, a Spring MVC API, a TenIO TCP client, and a shared transactional service backed by H2. Start `LeaderboardApplication`, run `ScoreClient` with arguments `Bob 42`, and open `http://127.0.0.1:8080/api/leaderboard` to read the score submitted over TCP.
+[Published 1.x Example 15](https://github.com/congcoi123/tenio-examples/blob/master/docs/example15.md) includes the XML configuration, an IntelliJ walkthrough, a Spring MVC API, a TenIO TCP client, and a shared transactional service backed by H2. Start `LeaderboardApplication`, run `ScoreClient` with arguments `Bob 42`, and open `http://127.0.0.1:8080/api/leaderboard` to read the score submitted over TCP.
 
 ## Troubleshooting
 
@@ -195,6 +195,10 @@ tenio.validation-packages=com.example.game,com.example.matchmaking
 | A port is already in use | Check the exact listener in the startup log. Set Spring HTTP's port in Spring properties and TenIO's listener ports in the XML. |
 
 ## Override XML configuration
+
+The external example is a published 1.x walkthrough, not verification of the
+unreleased 2.0 API. Use the current adapter and in-repository instructions for the
+candidate.
 
 See [Configuration overrides](../../docs/configuration-overrides.md#embedded-integrations) for the override settings this adapter accepts.
 

@@ -451,8 +451,8 @@ class NetworkImplTest {
   @DisplayName("Test write() with unowned TCP cannot fall back")
   void testWriteWithTcpSession() {
     Connection session = mock(ConnectionContext.class);
-    Mockito.when(session.isTcp()).thenReturn(true);
-    Mockito.when(session.containsUdp()).thenReturn(false);
+    Mockito.when(session.hasReliableRoute()).thenReturn(true);
+    Mockito.when(session.hasDatagramRoute()).thenReturn(false);
 
     DataCollection content = mock(DataCollection.class);
     Mockito.when(content.getType()).thenReturn(DataType.ZERO);
@@ -470,8 +470,12 @@ class NetworkImplTest {
   @DisplayName("Test write() with WebSocket session adds to websocket sessions")
   void testWriteWithWebSocketSession() {
     Connection session = mock(ConnectionContext.class);
-    Mockito.when(session.isTcp()).thenReturn(false);
-    Mockito.when(session.isWebSocket()).thenReturn(true);
+
+    Mockito.when(session.hasReliableRoute()).thenReturn(true);
+
+    when(messageEndpoint.owns(session, DeliveryRoute.RELIABLE)).thenReturn(true);
+    Mockito.doCallRealMethod().when(messageEndpoint).dispatch(Mockito.any(), Mockito.anyList(),
+        Mockito.any(), Mockito.anyBoolean(), Mockito.any());
 
     DataCollection content = mock(DataCollection.class);
     Mockito.when(content.getType()).thenReturn(DataType.ZERO);
@@ -483,6 +487,56 @@ class NetworkImplTest {
 
     assertDoesNotThrow(() -> service.write(response, false));
     verify(messageEndpoint).write(Mockito.any());
+  }
+
+  /**
+   * Verifies exact owner dispatch without querying the physical protocol label.
+   */
+  @Test
+  void reliableAndDatagramOwnersAreSelectedWithoutProtocolNames() {
+    var stream = mock(OutboundEndpoint.class);
+    var message = mock(OutboundEndpoint.class);
+    Connection first = mock(ConnectionContext.class);
+    Connection second = mock(ConnectionContext.class);
+    Connection stale = mock(ConnectionContext.class);
+    var response = ResponseImpl.newInstance();
+    when(stream.owns(first, DeliveryRoute.RELIABLE)).thenReturn(true);
+    when(message.owns(second, DeliveryRoute.RELIABLE)).thenReturn(true);
+    when(stream.owns(first, DeliveryRoute.DATAGRAM_ONLY)).thenReturn(true);
+
+    OutboundRouter.dispatch(response, List.of(first, second, stale, first), DeliveryRoute.RELIABLE,
+        false, List.of(stream, message), eventManager);
+    OutboundRouter.dispatch(response, List.of(first, second, stale), DeliveryRoute.DATAGRAM_ONLY,
+        false, List.of(stream, message), eventManager);
+
+    verify(stream).dispatch(response, List.of(first), DeliveryRoute.RELIABLE, false, eventManager);
+    verify(message).dispatch(response, List.of(second), DeliveryRoute.RELIABLE, false, eventManager);
+    verify(stream).dispatch(response, List.of(first), DeliveryRoute.DATAGRAM_ONLY, false, eventManager);
+    verify(message, Mockito.never()).dispatch(Mockito.any(), Mockito.anyList(),
+        Mockito.eq(DeliveryRoute.DATAGRAM_ONLY), Mockito.anyBoolean(), Mockito.any());
+    Mockito.verifyNoInteractions(first, second, stale);
+  }
+
+  /**
+   * Rejects ambiguous ownership before offering any recipient to either endpoint.
+   */
+  @Test
+  void ambiguousOutboundOwnershipIsRejectedBeforeDispatch() {
+    var owner = mock(OutboundEndpoint.class);
+    var duplicate = mock(OutboundEndpoint.class);
+    Connection first = mock(ConnectionContext.class);
+    Connection ambiguous = mock(ConnectionContext.class);
+    var response = ResponseImpl.newInstance();
+    when(owner.owns(first, DeliveryRoute.RELIABLE)).thenReturn(true);
+    when(owner.owns(ambiguous, DeliveryRoute.RELIABLE)).thenReturn(true);
+    when(duplicate.owns(ambiguous, DeliveryRoute.RELIABLE)).thenReturn(true);
+
+    assertThrows(IllegalStateException.class, () -> OutboundRouter.dispatch(response,
+        List.of(first, ambiguous), DeliveryRoute.RELIABLE, false, List.of(owner, duplicate), eventManager));
+    for (var endpoint : List.of(owner, duplicate)) {
+      verify(endpoint, Mockito.never()).dispatch(Mockito.any(), Mockito.anyList(),
+          Mockito.any(), Mockito.anyBoolean(), Mockito.any());
+    }
   }
 
   @Test
@@ -518,8 +572,8 @@ class NetworkImplTest {
     Mockito.when(content.getType()).thenReturn(DataType.ZERO);
     Mockito.when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
     Connection session = mock(ConnectionContext.class);
-    Mockito.when(session.isTcp()).thenReturn(true);
-    Mockito.when(session.containsUdp()).thenReturn(true);
+    Mockito.when(session.hasReliableRoute()).thenReturn(true);
+    Mockito.when(session.hasDatagramRoute()).thenReturn(true);
 
     ResponseImpl response = ResponseImpl.newInstance();
     response.setContent(content);
@@ -554,10 +608,10 @@ class NetworkImplTest {
         () -> service.setSocketConfigurations(mock(SocketConfiguration.class), null, null));
 
     Connection tcp = mock(ConnectionContext.class);
-    when(tcp.isTcp()).thenReturn(true);
+    when(tcp.hasReliableRoute()).thenReturn(true);
     Connection udp = mock(ConnectionContext.class);
-    when(udp.isTcp()).thenReturn(true);
-    when(udp.containsUdp()).thenReturn(true);
+    when(udp.hasReliableRoute()).thenReturn(true);
+    when(udp.hasDatagramRoute()).thenReturn(true);
     DataCollection content = mock(DataCollection.class);
     when(content.getType()).thenReturn(DataType.ZERO);
     when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
@@ -578,20 +632,21 @@ class NetworkImplTest {
     service.initialize();
     service.activate();
     Connection tcp = mock(ConnectionContext.class);
-    when(tcp.isTcp()).thenReturn(true);
+    when(tcp.hasReliableRoute()).thenReturn(true);
     Connection udp = mock(ConnectionContext.class);
-    when(udp.isTcp()).thenReturn(true);
-    when(udp.containsUdp()).thenReturn(true);
+    when(udp.hasReliableRoute()).thenReturn(true);
+    when(udp.hasDatagramRoute()).thenReturn(true);
     Connection web = mock(ConnectionContext.class);
-    when(web.isWebSocket()).thenReturn(true);
+    when(web.hasReliableRoute()).thenReturn(true);
+    when(messageEndpoint.owns(web, DeliveryRoute.RELIABLE)).thenReturn(true);
+    Mockito.doCallRealMethod().when(messageEndpoint).dispatch(Mockito.any(), Mockito.anyList(),
+        Mockito.any(), Mockito.anyBoolean(), Mockito.any());
     Connection stale = mock(ConnectionContext.class);
-    when(stale.isTcp()).thenReturn(true);
-    when(stale.isStagedTcp()).thenReturn(true);
+    when(stale.hasReliableRoute()).thenReturn(true);
     when(stale.getId()).thenReturn(999L);
     Connection staleUdp = mock(ConnectionContext.class);
-    when(staleUdp.isTcp()).thenReturn(true);
-    when(staleUdp.isStagedTcp()).thenReturn(true);
-    when(staleUdp.containsUdp()).thenReturn(true);
+    when(staleUdp.hasReliableRoute()).thenReturn(true);
+    when(staleUdp.hasDatagramRoute()).thenReturn(true);
     when(staleUdp.getId()).thenReturn(1000L);
     DataCollection content = mock(DataCollection.class);
     when(content.getType()).thenReturn(DataType.ZERO);
@@ -636,8 +691,11 @@ class NetworkImplTest {
     Mockito.when(content.getType()).thenReturn(DataType.ZERO);
     Mockito.when(content.toBinaries()).thenReturn(new byte[]{1});
     Connection session = mock(ConnectionContext.class);
-    Mockito.when(session.isTcp()).thenReturn(false);
-    Mockito.when(session.isWebSocket()).thenReturn(true);
+
+    Mockito.when(session.hasReliableRoute()).thenReturn(true);
+    when(messageEndpoint.owns(session, DeliveryRoute.RELIABLE)).thenReturn(true);
+    Mockito.doCallRealMethod().when(messageEndpoint).dispatch(Mockito.any(), Mockito.anyList(),
+        Mockito.any(), Mockito.anyBoolean(), Mockito.any());
 
     ResponseImpl response = ResponseImpl.newInstance();
     response.setContent(content);

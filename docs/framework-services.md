@@ -28,18 +28,18 @@ event. Core caches whether commands exist at startup. See the README extension/d
 | Mode | Contract |
 | --- | --- |
 | `INLINE` (default) | Existing synchronous execution on the caller. No dispatcher is created when every command is inline. |
-| `SESSION` | Shared FIFO mailbox across commands using this mode for one session. |
-| `ROOM` | Shared FIFO mailbox across commands using this mode for one room, including different players/handlers. Membership and a session are required. |
+| `SESSION` | Shared FIFO mailbox across commands using this mode for one authenticated Player incarnation. |
+| `ROOM` | Shared FIFO mailbox across commands using this mode for one room, including different players/handlers. Membership and an admitted Connection are required. |
 | `CONCURRENT` | Independent virtual-thread invocations, subject to the shared admission bound. |
 
 The shared dispatcher admits at most 1,024 queued/running invocations and 128 active workers. A
 mailbox's annotation bound includes its currently running invocation. Saturation throws
 `RejectedExecutionException`; the application can send its own busy/retry response. Rate limiting
 runs before dispatch; its accepted counter means rate-limit acceptance, not successful mailbox admission or handler completion. Accepted async requests receive a detached Zero/MessagePack input copy.
-Queued work is skipped if its original session has closed/been replaced or its room changed.
+Queued work is skipped if its original physical binding is stale or its room changed.
 Commands already running must cooperate with interruption and observe their own application state
 versions. Inline commands, event handlers, and direct Room mutations do not automatically join a
-ROOM lane. Commands lacking their required room/session context are rejected before input copying
+ROOM lane. Commands lacking their required room/connection context are rejected before input copying
 or dispatch; they do not produce ERROR stack traces. Application handler failures still propagate
 or are logged by their execution context. External completions must re-enter the application's mutation context before commit.
 
@@ -145,8 +145,8 @@ Expected outbound policy and capacity rejections never throw, regardless of tran
 mode. Enum decisions/results require no allocation. Unexpected failures retain normal error logging.
 
 The default policy silently rejects UDP at 90% occupancy or at a hard packet/byte bound. TCP and
-WebSocket capacity rejections remain visible through the standard session's rate-limited warning
-gate. Session/network totals are recorded even without monitor; queue diagnostics require monitor.
+WebSocket capacity rejections remain visible through the standard connection's rate-limited warning
+gate. Connection/network totals are recorded even without monitor; queue diagnostics require monitor.
 BEST_EFFORT capacity rejections also update their dedicated diagnostics when monitor is enabled.
 Outbound visible capacity/policy rejections share at most one WARN per 30 seconds. Inbound full
 queues use the same rate limit. Expected rejection warnings omit stack traces. Never use
@@ -155,13 +155,9 @@ replaceable/best-effort for purchases or final match results.
 Responses with no delivery metadata retain basic FIFO behavior without replacement or expiry,
 subject to the same transport admission policy, and keep the allocation-free basic queue path. The first explicitly
 annotated packet activates enhanced queue bookkeeping and a default 1 MiB serialized-payload byte
-bound. Packet count limits and existing queue policies remain effective. Customize per session:
-
-```java
-session.fetchOutboundQueue().configureDeliveryByteLimit(512 * 1024L);
-```
-
-Zero explicitly disables the byte bound. Byte counts measure payload size at admission, not exact
+bound. Packet count limits and existing queue policies remain effective. The
+byte bound is runtime-owned; there is no public Connection setter or named XML
+option for it. Configure connection packet-count limits using the XML manual. Byte counts measure payload size at admission, not exact
 TLS/framing/compression overhead. Packets must not be mutated after enqueue. Replacement removes
 one unclaimed update with the same key and transport and appends the newer one, preserving FIFO
 among retained important events. A replacement rejected by policy restores the prior packet at
@@ -306,8 +302,8 @@ WebSocket; they are not an end-to-end test of a real remote client or TLS deploy
 Start with command routing and delivery policies, then implement the client's recovery handshake.
 Use the performance profile in a test instance to inspect queue and command behavior. Room
 discovery and replicated state use application-defined client envelopes; negotiate protocol
-versions before sending those messages to older deployed clients. Example 13 in tenio-examples
-provides a runnable TCP server/client integration; TLS and remote deployment remain application
+versions before sending those messages to older deployed clients. The published [Example 13](https://github.com/congcoi123/tenio-examples#example-13-framework-services) targets Core 1.2.1, not the current Player API. Use the in-repository
+[examples](examples) for current contracts; TLS and remote deployment remain application
 integration checks.
 
 ### Player response addressing
@@ -331,4 +327,8 @@ Select delivery capability with `route(DeliveryRoute.RELIABLE)` (default),
 `DeliveryOptions`. Datagram preference permits fallback only before dispatch
 when no eligible Datagram path exists; it does not retransmit uncertain sends.
 Final connection replies always use the reliable path, and Datagram-only final
-writes are rejected.
+writes are rejected. Connection.hasReliableRoute and hasDatagramRoute report
+route availability independently of the provider label. The runtime groups
+recipients by exact owner; no owner means no send, and ambiguous owners are
+rejected before that group is dispatched. Each endpoint retains its framing,
+queue and local completion behavior.

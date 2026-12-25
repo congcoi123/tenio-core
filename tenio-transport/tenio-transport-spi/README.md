@@ -62,7 +62,7 @@ compatible factory fails startup explicitly.
 
 The configured stream pipeline accepts one active reliable, ordered,
 bidirectional single-stream provider. It does not interpret multiple
-independent streams as separate player sessions.
+independent streams as separate authenticated Players.
 
 A connectionless listener implements DatagramListenerProvider and registers
 in META-INF/services/com.tenio.core.transport.api.DatagramListenerProvider.
@@ -79,9 +79,10 @@ identifier as its schema. It validates options, binds an inactive exact endpoint
 activates acceptance explicitly and delivers complete owned message arrays and
 terminal physical connection callbacks through `BoundMessageListener.Listener`.
 It handles negotiation and fragmentation and exposes a `ReliableMessageChannel`
-with local write capacity and completion. Session admission and application
+with local write capacity and completion. Player admission and application
 packet dispatch remain runtime responsibilities; write completion is not
-remote acknowledgement.
+remote acknowledgement. Runtime selects the exact owning endpoint for resolved
+reliable or datagram delivery; a provider does not change application response routing.
 
 ## Installation
 

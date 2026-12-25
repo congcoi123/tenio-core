@@ -151,8 +151,8 @@ class ModuleBoundaryTest {
     @Test
     void publicResponseAndPhysicalDispatchContractsAreDistinct() throws Exception {
         for (String name : List.of("setRecipientConnection", "setRecipientConnections", "writeThenClose",
-                "getRecipientSocketConnections", "getRecipientDatagramConnections",
-                "getRecipientWebSocketConnections", "getNonConnectionRecipientPlayers")) {
+                "getRecipientReliableConnections", "getRecipientDatagramConnections",
+                "getRecipientSocketConnections", "getRecipientWebSocketConnections", "getNonConnectionRecipientPlayers")) {
             assertFalse(Arrays.stream(Response.class.getMethods()).anyMatch(method -> method.getName().equals(name)));
         }
         for (String name : List.of("setRecipientPlayer", "setRecipientPlayers", "setRecipientSession",
@@ -168,6 +168,11 @@ class ModuleBoundaryTest {
         assertEquals(ConnectionResponse.class,
                 ConnectionResponse.class.getMethod("setRecipientConnection", Connection.class).getReturnType());
         assertNotNull(Network.class.getMethod("write", OutboundDispatch.class, boolean.class));
+        assertNotNull(OutboundDispatch.class.getMethod("getRecipientReliableConnections"));
+        assertThrows(NoSuchMethodException.class,
+                () -> OutboundDispatch.class.getMethod("getRecipientSocketConnections"));
+        assertThrows(NoSuchMethodException.class,
+                () -> OutboundDispatch.class.getMethod("getRecipientWebSocketConnections"));
         assertThrows(NoSuchMethodException.class,
                 () -> Network.class.getMethod("write", Response.class, boolean.class));
         assertFalse(Response.class.isAssignableFrom(OutboundDispatch.class));

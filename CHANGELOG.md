@@ -5,6 +5,7 @@
 ### Architecture and API
 - Consolidate the public authenticated lifecycle into Player. Remove the separate Session contract and Session-addressed response methods; preserve exact incarnation and physical binding generation for recovery and stale-work fencing.
 - Replace protocol-named UDP response methods with `DeliveryRoute` (reliable, prefer Datagram, Datagram only), independent of queued-message delivery options. Document object lifecycles and continuity in the dedicated lifecycle guide.
+- Resolve reliable and datagram delivery through exact physical endpoint ownership. Retain endpoint framing, queue and write completion semantics; reject ambiguous ownership and skip unavailable paths without retry.
 - Unify Stream and Message address-policy rejections in `EventConnectionRefused`, exposing the actual provider-owned physical facade before player admission. Keep the datagram companion-access validation contract separate.
 - Remove native Netty channel ownership from runtime connection management and retire the WebSocket-specific refusal event. Reliable Message connections use the provider facade, including address admission, physical close and refusal reporting. Keep historical native fixtures test-only.
 - Retire the runtime-owned WebSocket bridge. All Message listeners, including internal raw fixtures, use the validated provider lifecycle and physical response route. Preserve the old bridge only in historical test sources; verify fragmentation, interleaved ping/pong, empty/text rejection and artifact absence.
@@ -20,7 +21,6 @@
 - Added named `nio-tcp` as the candidate default TCP provider, including bounded connections and authenticated UDP.
 - Grouped SPI, NIO and WebSocket under the `tenio-transport` Maven parent.
 - Expanded the API and services modules with transport-independent annotations, entity values, room discovery and replicated-state contracts; moved command dispatch, replication, discovery and operational history implementations into services.
-- Standardized Session and Connection naming.
 - Restricted association publication and transport-accounting mutations to service/runtime ownership capabilities; public Player and Connection retain read access and explicit close.
 - Replaced the Netty umbrella dependency with required WebSocket libraries and rejected deferred QUIC, HTTP/3 and WebTransport dependencies in packaged acceptance.
 - Extracted Player, Room, Channel and Connection contracts into API; moved default player/room implementations into services. Native I/O state stays in runtime.
@@ -28,9 +28,8 @@
 - Reorganized the framework into the `tenio-core` Maven parent and seven JAR modules. Applications depend on `tenio-runtime`; the parent is not an executable artifact.
 - Extracted the Netty WebSocket listener and physical connection adapter, and Jetty HTTP listener, into separate modules; existing runtime application integration remains.
 - Added cross-platform benchmark CI and full first-party MIT source headers.
-- Distinguished the authenticated `Session` from the physical `Connection`, with runtime-owned binding generations and transport-independent recovery.
-- Separated logical `Response` and physical `ConnectionResponse` addressing. Stale input and delayed output cannot act on a replacement connection.
-- Separated session services, transport contracts and NIO provider into dedicated modules; stream protocol and staging orchestration are runtime packages.
+- Separated Player-addressed `Response` and physical `ConnectionResponse` addressing. Stale input and delayed output cannot act on a replacement connection.
+- Separated Player lifecycle services, transport contracts and NIO provider into dedicated modules; stream protocol and staging orchestration are runtime packages.
 - Retained the connection-replacing event for physical final-response delivery, separate from successful connection resumption.
 
 ### Networking and lifecycle

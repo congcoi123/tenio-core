@@ -386,6 +386,17 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
+    public boolean hasReliableRoute() {
+        return stagedTcpConnection != null || messageConnection != null || socketChannel != null;
+    }
+
+    @Override
+    public boolean hasDatagramRoute() {
+        var sender = datagramChannel;
+        return hasUdp && datagramRemoteAddress != null && sender != null && sender.isAvailable();
+    }
+
+    @Override
     public void attachReliableStreamRegistration(ReliableStreamRegistration registration) {
         if (this.reliableStreamRegistration != null) {
             throw new IllegalStateException("Reliable stream registration already attached");

@@ -127,6 +127,26 @@ public interface Connection {
     boolean containsUdp();
 
     /**
+     * Reports whether this physical connection has a reliable delivery path.
+     * A stream or a message channel can provide the path; this does not
+     * guarantee current queue capacity or remote receipt.
+     *
+     * @return whether reliable delivery is configured for this connection
+     * @since 2.0.0
+     */
+    boolean hasReliableRoute();
+
+    /**
+     * Reports whether an authenticated datagram return path is currently available.
+     * This observation is advisory: retirement or congestion may invalidate the
+     * path before a send. No automatic retry follows an uncertain send.
+     *
+     * @return whether the datagram route is available for selection
+     * @since 2.0.0
+     */
+    boolean hasDatagramRoute();
+
+    /**
      * Retrieves the remote address associating to the client side whenever the server receives
      * message from him.
      *

@@ -685,11 +685,17 @@ class ConnectionImplTest {
   void testConfigureDatagramChannelWithNonNullSetsHasUdp() throws Exception {
     Connection session = ConnectionImpl.newInstance();
     DatagramChannel dc = DatagramChannel.open();
+    dc.configureBlocking(false);
+    dc.bind(new InetSocketAddress("127.0.0.1", 0));
     ConnectionContext.require(session).configureDatagramChannel(new NioDatagramSender(dc), 7);
     assertTrue(session.containsUdp());
+    assertFalse(session.hasDatagramRoute());
+    ConnectionContext.require(session).setDatagramRemoteAddress(new InetSocketAddress("127.0.0.1", 9999));
+    assertTrue(session.hasDatagramRoute());
     assertEquals(7, session.getUdpConveyId());
     assertNotNull(ConnectionContext.require(session).fetchDatagramChannel());
     dc.close();
+    assertFalse(session.hasDatagramRoute());
     // Clear it back
     ConnectionContext.require(session).configureDatagramChannel(null, 0);
   }
@@ -731,6 +737,7 @@ class ConnectionImplTest {
 
     assertEquals(TransportType.WEB_SOCKET, session.getTransportType());
     assertTrue(session.isWebSocket());
+    assertTrue(session.hasReliableRoute());
     assertEquals(channel, ConnectionContext.require(session).fetchMessageConnection());
     assertNotNull(session.getSocketRemoteAddress());
   }
@@ -803,6 +810,7 @@ class ConnectionImplTest {
 
     assertEquals(TransportType.TCP, session.getTransportType());
     assertTrue(session.isTcp());
+    assertTrue(session.hasReliableRoute());
     assertNotNull(session.getSocketRemoteAddress());
     assertNotNull(ConnectionContext.require(session).getPacketReadState());
 

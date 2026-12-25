@@ -185,8 +185,8 @@ class FinalWriteFailureTest {
     void responseFailureClosesAllMarkedRecipientsAndPreservesTheOriginalFailure() throws Exception {
         var tcp = session();
         var ws = session();
-        when(tcp.isTcp()).thenReturn(true);
-        when(ws.isWebSocket()).thenReturn(true);
+        when(tcp.hasReliableRoute()).thenReturn(true);
+        when(ws.hasReliableRoute()).thenReturn(true);
         var response = ResponseImpl.newInstance().setRecipientConnections(List.of(tcp, ws));
         var server = mock(Server.class);
         var failure = new IllegalArgumentException("serialization failure");

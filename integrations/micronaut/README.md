@@ -102,9 +102,13 @@ public final class ReadyCommand extends AbstractClientCommandHandler<Player, Dat
 }
 ```
 
-Add a `ClientCommandPolicy` singleton annotated with TenIO's `@Component` to route incoming messages to the command. The standalone SDK client in [Example 16](https://github.com/congcoi123/tenio-examples/blob/master/docs/example16.md) demonstrates login, routing and a reply produced by an injected Micronaut service.
+Add a `ClientCommandPolicy` singleton annotated with TenIO's `@Component` to route incoming messages to the command. The standalone SDK client in [Published 1.x Example 16](https://github.com/congcoi123/tenio-examples/blob/master/docs/example16.md) demonstrates login, routing and a reply produced by an injected Micronaut service.
 
 ## Override XML configuration
+
+The external example is a published 1.x walkthrough, not verification of the
+unreleased 2.0 API. Use the current adapter and in-repository instructions for the
+candidate.
 
 See [Configuration overrides](../../docs/configuration-overrides.md#embedded-integrations) for the override settings this adapter accepts.
 

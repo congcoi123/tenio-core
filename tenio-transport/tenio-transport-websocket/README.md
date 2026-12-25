@@ -38,7 +38,8 @@ Netty WebSocket listener and physical connection adapter.
 
 Direct reactor dependencies: [tenio-transport-spi](../tenio-transport-spi/README.md)
 
-Declares the specific Netty Common, Buffer, Transport, Handler and HTTP codec dependencies rather than netty-all. QUIC, HTTP/3 and WebTransport are intentionally outside 2.0.0. All WebSocket listeners are provided by `NettyMessageListenerProvider` through the reliable message SPI. This module owns TLS, handshake validation, frame reassembly, control frames, physical writes and physical retirement. Runtime supplies the application packet codec, admission and session dispatch. The shared integration tests run through the runtime reactor. Binary payloads are reassembled before delivery; empty binary payloads close with 1002, text closes with 1003, and ping/pong remains transport-owned. The retired runtime-owned bridge is retained only in benchmark test sources.
+Declares the specific Netty Common, Buffer, Transport, Handler and HTTP codec dependencies rather than netty-all. QUIC, HTTP/3 and WebTransport are intentionally outside 2.0.0. All WebSocket listeners are provided by `NettyMessageListenerProvider` through the reliable message SPI. This module owns TLS, handshake validation, frame reassembly, control frames, physical writes and physical retirement. Runtime routes reliable responses to
+the exact admitted message endpoint without a WebSocket-specific application route. Runtime supplies the application packet codec, admission and Player command dispatch. The shared integration tests run through the runtime reactor. Binary payloads are reassembled before delivery; empty binary payloads close with 1002, text closes with 1003, and ping/pong remains transport-owned. The retired runtime-owned bridge is retained only in benchmark test sources.
 
 ## Named configuration
 

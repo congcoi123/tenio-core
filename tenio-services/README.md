@@ -38,7 +38,7 @@ Default player and room entities, bounded recovery and replay, internal player i
 generation fencing, command admission and dispatch, replicated state and room
 discovery implementations, operational and performance history.
 
-Depends on [tenio-api](../tenio-api/README.md) and TenIO Common for shared messages, logging and the player clock. Runtime wires the services. Room
+Depends on [tenio-api](../tenio-api/README.md) and TenIO Common for shared messages, logging and the player clock. Runtime wires the services. Services do not select transports or perform native I/O. Room
 implementations use the public membership contract rather than a runtime manager.
 The recovery implementation owns tokens, expiry and replay retention; runtime
 coordinates attachment and event delivery. The internal PlayerOwnership and

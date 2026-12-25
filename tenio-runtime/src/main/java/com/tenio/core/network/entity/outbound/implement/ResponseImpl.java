@@ -75,9 +75,8 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
     private DataCollection content;
     private Collection<Player> players;
     private Collection<Player> nonSessionPlayers;
-    private Collection<Connection> socketSessions;
-    private Collection<Connection> datagramSessions;
-    private Collection<Connection> webSocketSessions;
+    private Collection<Connection> reliableConnections;
+    private Collection<Connection> datagramConnections;
     private final List<Connection> explicitConnections = new ArrayList<>();
     private final List<Address> addresses = new ArrayList<>();
     private final Map<PlayerIncarnation, Address> logicalAddresses = new IdentityHashMap<>();
@@ -162,18 +161,13 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
     }
 
     @Override
-    public Collection<Connection> getRecipientSocketConnections() {
-        return currentConnections(socketSessions);
+    public Collection<Connection> getRecipientReliableConnections() {
+        return currentConnections(reliableConnections);
     }
 
     @Override
     public Collection<Connection> getRecipientDatagramConnections() {
-        return currentConnections(datagramSessions);
-    }
-
-    @Override
-    public Collection<Connection> getRecipientWebSocketConnections() {
-        return currentConnections(webSocketSessions);
+        return currentConnections(datagramConnections);
     }
 
     @Override
@@ -268,13 +262,11 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
     public void writeThenClose() {
         Server server = ServerImpl.getInstance();
         prepareRecipients(server, true);
-        markRecipientsForCloseAfterPendingWrite(socketSessions);
-        markRecipientsForCloseAfterPendingWrite(webSocketSessions);
+        markRecipientsForCloseAfterPendingWrite(reliableConnections);
         try {
             server.write(this, true);
         } catch (RuntimeException | Error failure) {
-            closeAfterFailedFinalWrite(socketSessions, failure);
-            closeAfterFailedFinalWrite(webSocketSessions, failure);
+            closeAfterFailedFinalWrite(reliableConnections, failure);
             throw failure;
         }
     }
@@ -293,9 +285,8 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
         if (markedAsLast && (!addresses.isEmpty() || deliveryRoute == DeliveryRoute.DATAGRAM_ONLY)) {
             throw new IllegalStateException("Final writes require explicit reliable connection recipients");
         }
-        socketSessions = null;
-        datagramSessions = null;
-        webSocketSessions = null;
+        reliableConnections = null;
+        datagramConnections = null;
         nonSessionPlayers = null;
         players = addresses.isEmpty() ? null : new ArrayList<>();
         resolvedOwners.clear();
@@ -382,28 +373,18 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
     }
 
     private boolean checksAndAddsConnection(Connection connection, boolean markedAsLast) {
-        if (connection.isTcp()) {
-            if (!markedAsLast && deliveryRoute != DeliveryRoute.RELIABLE && connection.containsUdp()) {
-                if (datagramSessions == null) {
-                    datagramSessions = new ArrayList<>();
-                }
-                datagramSessions.add(connection);
-                return true;
+        if (!markedAsLast && deliveryRoute != DeliveryRoute.RELIABLE && connection.hasDatagramRoute()) {
+            if (datagramConnections == null) {
+                datagramConnections = new ArrayList<>();
             }
-            if (deliveryRoute == DeliveryRoute.DATAGRAM_ONLY) {
-                return false;
-            }
-            if (socketSessions == null) {
-                socketSessions = new ArrayList<>();
-            }
-            socketSessions.add(connection);
+            datagramConnections.add(connection);
             return true;
         }
-        if (connection.isWebSocket() && deliveryRoute != DeliveryRoute.DATAGRAM_ONLY) {
-            if (webSocketSessions == null) {
-                webSocketSessions = new ArrayList<>();
+        if (deliveryRoute != DeliveryRoute.DATAGRAM_ONLY && connection.hasReliableRoute()) {
+            if (reliableConnections == null) {
+                reliableConnections = new ArrayList<>();
             }
-            webSocketSessions.add(connection);
+            reliableConnections.add(connection);
             return true;
         }
         return false;

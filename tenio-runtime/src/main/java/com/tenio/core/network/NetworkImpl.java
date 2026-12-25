@@ -32,13 +32,10 @@ import com.tenio.core.manager.AbstractManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.connection.manager.ConnectionManagerImpl;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
-import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
+import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.jetty.JettyHttp;
 import com.tenio.core.network.security.filter.ConnectionFilter;
@@ -46,18 +43,18 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.network.zero.handler.implement.DatagramIoHandlerImpl;
-import com.tenio.core.transport.configuration.ConfiguredStreamListener;
-import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
 import com.tenio.core.transport.api.BoundDatagramListener;
 import com.tenio.core.transport.api.BoundMessageListener;
-import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
+import com.tenio.core.transport.configuration.ConfiguredMessageListener;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
+import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
 import com.tenio.core.transport.configuration.TransportServerConfig;
-import java.net.InetSocketAddress;
 import jakarta.servlet.http.HttpServlet;
 import java.io.IOException;
-import java.util.Collection;
+import java.net.InetSocketAddress;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -572,67 +569,23 @@ public final class NetworkImpl extends AbstractManager implements Network {
       }
     }
 
-    var socketSessions = response.getRecipientSocketConnections();
-    if (socketSessions != null) {
-      for (Connection session : socketSessions) {
-        sendProviderPacket(response, markedAsLast, session, TransportType.TCP);
-      }
-    }
-
-    var datagramSessions = response.getRecipientDatagramConnections();
-    if (datagramSessions != null) {
-      for (Connection session : datagramSessions) {
-        sendProviderPacket(response, false, session, TransportType.UDP);
-      }
-    }
-
-    var webSocketSessions = response.getRecipientWebSocketConnections();
-    if (webSocketSessions != null) {
-      var packet = createPacket(response, webSocketSessions, TransportType.WEB_SOCKET);
-      packet.setMarkedAsLast(markedAsLast);
-      var endpoint = messageEndpoint;
-      if (endpoint != null) {
-        endpoint.write(packet);
-      } else {
-        return;
-      }
-      webSocketSessions.forEach(
-          session -> eventManager.emit(ServerEvent.SESSION_WRITE_MESSAGE, session, packet));
-    }
-  }
-
-  private void sendProviderPacket(OutboundDispatch response, boolean markedAsLast,
-      Connection session, TransportType type) {
-    if (!session.isStagedTcp()) {
-      return;
-    }
+    List<OutboundEndpoint> endpoints = new ArrayList<>();
     var primary = configuredTcp;
     var pilot = stagedTcp;
-    var target = primary != null && primary.owns(session) ? primary
-        : pilot != null && pilot.owns(session) ? pilot : null;
-    if (target == null) {
-      // A stale physical route must never be redirected to a different connection.
-      return;
+    var messages = messageEndpoint;
+    if (primary != null) {
+      endpoints.add(primary);
     }
-    var packet = createPacket(response, List.of(session), type);
-    packet.setRecipients(null);
-    packet.setMarkedAsLast(markedAsLast);
-    target.send(session, packet);
-    eventManager.emit(ServerEvent.SESSION_WRITE_MESSAGE, session, packet);
+    if (pilot != null) {
+      endpoints.add(pilot);
+    }
+    if (messages != null) {
+      endpoints.add(messages);
+    }
+    OutboundRouter.dispatch(response, response.getRecipientReliableConnections(), DeliveryRoute.RELIABLE,
+        markedAsLast, endpoints, eventManager);
+    OutboundRouter.dispatch(response, response.getRecipientDatagramConnections(), DeliveryRoute.DATAGRAM_ONLY,
+        false, endpoints, eventManager);
   }
 
-  private Packet createPacket(OutboundDispatch response, Collection<Connection> recipients,
-                              TransportType transportType) {
-    var packet = PacketImpl.newInstance();
-    packet.setDataType(response.getDataType());
-    if (response.getDeliveryOptions() != null) {
-      packet.setDeliveryOptions(response.getDeliveryOptions());
-    }
-    packet.setData(response.getContent().toBinaries());
-    packet.needsEncrypted(response.needsEncrypted());
-    packet.setRecipients(recipients);
-    packet.setTransportType(transportType);
-
-    return packet;
-  }
 }

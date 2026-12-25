@@ -88,9 +88,13 @@ Use concrete singleton handlers. Keep CDI interceptors on services injected into
 
 This integration was verified with the Quarkus Arc extension and a packaged JVM application. Native images, live reload, and additional Quarkus extensions have separate compatibility requirements. In an application using Quarkus networking extensions, check the resolved Netty versions against the TenIO Core version.
 
-[Example 17](https://github.com/congcoi123/tenio-examples/blob/master/docs/example17.md) contains a runnable JVM application and a TCP walkthrough.
+[Published 1.x Example 17](https://github.com/congcoi123/tenio-examples/blob/master/docs/example17.md) contains a runnable JVM application and a TCP walkthrough.
 
 ## Override XML configuration
+
+The external example is a published 1.x walkthrough, not verification of the
+unreleased 2.0 API. Use the current adapter and in-repository instructions for the
+candidate.
 
 See [Configuration overrides](../../docs/configuration-overrides.md#embedded-integrations) for the override settings this adapter accepts.
 

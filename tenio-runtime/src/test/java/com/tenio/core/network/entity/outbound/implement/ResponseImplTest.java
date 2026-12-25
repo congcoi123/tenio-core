@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -100,9 +101,8 @@ class ResponseImplTest {
     @Test
     void testDefaultRecipientCollectionsAreNull() {
         assertNull(response.getRecipientPlayers());
-        assertNull(response.getRecipientSocketConnections());
+        assertNull(response.getRecipientReliableConnections());
         assertNull(response.getRecipientDatagramConnections());
-        assertNull(response.getRecipientWebSocketConnections());
         assertNull(response.getNonConnectionRecipientPlayers());
     }
 
@@ -150,95 +150,108 @@ class ResponseImplTest {
     }
 
     @Test
-    void testSetRecipientSessionTcpGoesToSocketSessions() {
+    void testSetRecipientStreamGoesToReliableConnections() {
         Connection session = mock(ConnectionContext.class);
-        when(session.isTcp()).thenReturn(true);
-        when(session.containsUdp()).thenReturn(false);
+        when(session.hasReliableRoute()).thenReturn(true);
+        when(session.hasDatagramRoute()).thenReturn(false);
 
         response.setRecipientConnection(session);
 
-        assertNotNull(response.getRecipientSocketConnections());
-        assertTrue(response.getRecipientSocketConnections().contains(session));
+        assertNotNull(response.getRecipientReliableConnections());
+        assertTrue(response.getRecipientReliableConnections().contains(session));
         assertNull(response.getRecipientDatagramConnections());
     }
 
     @Test
     void testSetRecipientSessionTcpWithUdpAndPrioritizedUdpGoesToDatagramSessions() {
         Connection session = mock(ConnectionContext.class);
-        when(session.isTcp()).thenReturn(true);
-        when(session.containsUdp()).thenReturn(true);
+        when(session.hasReliableRoute()).thenReturn(true);
+        when(session.hasDatagramRoute()).thenReturn(true);
 
         response.route(DeliveryRoute.PREFER_DATAGRAM).setRecipientConnection(session);
 
         assertNotNull(response.getRecipientDatagramConnections());
         assertTrue(response.getRecipientDatagramConnections().contains(session));
-        assertNull(response.getRecipientSocketConnections());
+        assertNull(response.getRecipientReliableConnections());
     }
 
     @Test
     void testSetRecipientSessionTcpWithUdpAndOnlyUdpGoesToDatagramSessions() {
         Connection session = mock(ConnectionContext.class);
-        when(session.isTcp()).thenReturn(true);
-        when(session.containsUdp()).thenReturn(true);
+        when(session.hasReliableRoute()).thenReturn(true);
+        when(session.hasDatagramRoute()).thenReturn(true);
 
         response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(session);
 
         assertNotNull(response.getRecipientDatagramConnections());
         assertTrue(response.getRecipientDatagramConnections().contains(session));
-        assertNull(response.getRecipientSocketConnections());
+        assertNull(response.getRecipientReliableConnections());
     }
 
     @Test
     void testSetRecipientSessionWithoutUdpIsIgnoredWhenOnlyUdp() {
         Connection session = mock(ConnectionContext.class);
-        when(session.isTcp()).thenReturn(true);
-        when(session.containsUdp()).thenReturn(false);
+        when(session.hasReliableRoute()).thenReturn(true);
+        when(session.hasDatagramRoute()).thenReturn(false);
 
         response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(session);
 
-        assertNull(response.getRecipientSocketConnections());
+        assertNull(response.getRecipientReliableConnections());
         assertNull(response.getRecipientDatagramConnections());
-        assertNull(response.getRecipientWebSocketConnections());
     }
 
     @Test
     void testSetRecipientWebSocketIsIgnoredWhenOnlyUdp() {
         Connection session = mock(ConnectionContext.class);
-        when(session.isTcp()).thenReturn(false);
-        when(session.isWebSocket()).thenReturn(true);
+
+        when(session.hasReliableRoute()).thenReturn(true);
 
         response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(session);
 
-        assertNull(response.getRecipientSocketConnections());
+        assertNull(response.getRecipientReliableConnections());
         assertNull(response.getRecipientDatagramConnections());
-        assertNull(response.getRecipientWebSocketConnections());
     }
 
     @Test
-    void testSetRecipientSessionWebSocketGoesToWebSocketSessions() {
+    void testSetRecipientMessageGoesToReliableConnections() {
         Connection session = mock(ConnectionContext.class);
-        when(session.isTcp()).thenReturn(false);
-        when(session.isWebSocket()).thenReturn(true);
+
+        when(session.hasReliableRoute()).thenReturn(true);
 
         response.setRecipientConnection(session);
 
-        assertNotNull(response.getRecipientWebSocketConnections());
-        assertTrue(response.getRecipientWebSocketConnections().contains(session));
-        assertNull(response.getRecipientSocketConnections());
+        assertNotNull(response.getRecipientReliableConnections());
+        assertTrue(response.getRecipientReliableConnections().contains(session));
+        assertNull(response.getRecipientDatagramConnections());
+    }
+
+    /**
+     * A preferred datagram can fall back before dispatch on either reliable framing.
+     */
+    @Test
+    void preferredDatagramFallsBackWithoutConsultingProtocol() {
+        Connection connection = mock(ConnectionContext.class);
+        when(connection.hasReliableRoute()).thenReturn(true);
+        response.route(DeliveryRoute.PREFER_DATAGRAM).setRecipientConnection(connection);
+        assertEquals(List.of(connection), response.getRecipientReliableConnections());
+        assertNull(response.getRecipientDatagramConnections());
+        verify(connection, never()).isTcp();
+        verify(connection, never()).isWebSocket();
+        verify(connection, never()).containsUdp();
     }
 
     @Test
     void testSetRecipientSessionsAddsMultiple() {
         Connection s1 = mock(ConnectionContext.class);
         Connection s2 = mock(ConnectionContext.class);
-        when(s1.isTcp()).thenReturn(true);
-        when(s1.containsUdp()).thenReturn(false);
-        when(s2.isTcp()).thenReturn(true);
-        when(s2.containsUdp()).thenReturn(false);
+        when(s1.hasReliableRoute()).thenReturn(true);
+        when(s1.hasDatagramRoute()).thenReturn(false);
+        when(s2.hasReliableRoute()).thenReturn(true);
+        when(s2.hasDatagramRoute()).thenReturn(false);
 
         response.setRecipientConnections(List.of(s1, s2));
 
-        assertEquals(2, response.getRecipientSocketConnections().size());
+        assertEquals(2, response.getRecipientReliableConnections().size());
     }
 
     @Test
@@ -265,7 +278,7 @@ class ResponseImplTest {
         when(player.getConnection()).thenReturn(Optional.of(connection));
         response.setRecipientPlayer(player);
         response.prepareRecipients(mockServer, false);
-        assertNull(response.getRecipientSocketConnections());
+        assertNull(response.getRecipientReliableConnections());
         assertTrue(response.getRecipientPlayers().isEmpty());
         assertNull(response.getNonConnectionRecipientPlayers());
     }
@@ -287,7 +300,7 @@ class ResponseImplTest {
         response.prepareRecipients(mockServer, false);
         assertTrue(response.getRecipientPlayers().isEmpty());
         assertNull(response.getNonConnectionRecipientPlayers());
-        assertNull(response.getRecipientSocketConnections());
+        assertNull(response.getRecipientReliableConnections());
         assertNull(response.getRecipientDatagramConnections());
     }
 
@@ -298,7 +311,7 @@ class ResponseImplTest {
         Connection lateConnection = mock(ConnectionContext.class);
         when(player.getConnection()).thenReturn(Optional.of(lateConnection));
         response.prepareRecipients(mockServer, false);
-        assertNull(response.getRecipientSocketConnections());
+        assertNull(response.getRecipientReliableConnections());
         assertNull(response.getRecipientDatagramConnections());
         assertNull(response.getNonConnectionRecipientPlayers());
     }

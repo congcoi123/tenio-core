@@ -41,7 +41,7 @@ It is a Maven POM, not a game runtime JAR.
 - [NIO](tenio-transport-nio/README.md)
 - [WebSocket](tenio-transport-websocket/README.md)
 
-Staging orchestration and stream protocol live in [runtime](../tenio-runtime/README.md).
+Stream protocol, application admission and outbound owner routing live in [runtime](../tenio-runtime/README.md). Physical provider I/O remains in its transport module.
 
 ## Verification
 

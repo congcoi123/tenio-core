@@ -33,7 +33,7 @@
   <a href="#configuration-overrides">Configuration overrides</a> ·
   <a href="#framework-integrations">Framework integrations</a> ·
   <a href="#java-client-sdk">Java Client SDK</a> ·
-  <a href="https://github.com/congcoi123/tenio-examples#readme">Examples</a> ·
+  <a href="https://github.com/congcoi123/tenio-examples#readme">Published 1.x examples</a> ·
   <a href="https://javadoc.io/doc/io.github.congcoi123/tenio-core">Previous release API reference</a>
 </p>
 
@@ -67,7 +67,9 @@ Supported transports are TCP, UDP, WebSocket and HTTP. Named XML uses `nio-tcp`,
 single-stream, reliable Message, or compatible Datagram provider can be installed as a separate SPI JAR. All Message listeners use the same provider
 lifecycle and response route; WebSocket negotiation and framing stay in its module. Optional server-to-server
 TenIO Cluster is planned for 2.0.0, with explicit configuration and event-handler
-registration; it is not implemented in the current reactor. QUIC, WebTransport
+registration; public contracts and events will belong to tenio-api, with the
+implementation in optional tenio-cluster. It is not implemented in the current
+reactor. QUIC, WebTransport
 and KCP are planned for 2.1.0.
 
 | Module | Responsibility |
@@ -83,18 +85,22 @@ and KCP are planned for 2.1.0.
 
 Runtime retains the existing application handshake, codec, controller and service-lifecycle adapters.
 Named Stream, Message and Datagram listener factories are resolved through SPI
-service discovery; the providers own physical I/O. Datagram authentication and routing
+service discovery; the providers own physical I/O. Response dispatch selects
+reliable or datagram delivery by the exact physical endpoint owner rather
+than TCP/WebSocket/UDP labels. No retry follows a rejected or uncertain send. Datagram authentication and routing
 remain runtime responsibilities. See the [provider configuration manual](docs/configuration-overrides.md).
 Reliable stream protocol and local staging are runtime packages rather than separate artifacts.
 Player, Room, Channel and Connection contracts are in API; native channels, decoder
 state, queues, admission transitions and traffic accounting are runtime internals.
-Player/session and connection association publication is framework-owned rather than
+Player incarnation and connection association publication is framework-owned rather than
 part of the application-facing contracts. Use `api().login(...)` and `api().logout(...)`;
 custom players should extend `DefaultPlayer` or implement the service ownership
 capability with equivalent atomic behavior. Default player and room implementations
 and recovery authority are in services. ServerApi, room settings and their default
 policies, responses, provider-neutral events and recovery contracts are in API.
-Native socket, WebSocket refusal and packet dispatch callbacks remain runtime-owned.
+Address-policy refusal uses one provider-facade event. The refusal and packet
+write event interfaces still live in runtime because their parameters depend on
+SPI or runtime packet types; other application-facing events live in API.
 Room discovery uses the public summary contract.
 
 Build and test all modules from the repository root with Java 21 and Maven.
@@ -264,17 +270,17 @@ The optional `name` and `description` appear in the startup command list. The
 
 Dispatch via `ClientCommandManager.invoke` so the limit applies before the handler executes.
 A rejected invocation skips the handler. The `limits` command shows per-code counters
-in the monitor window. Session inbound and outbound queue protections still apply.
+in the monitor window. Connection inbound and outbound queue protections still apply.
 
 For custom request routing, register a rule with `manager.getLimits().configure(code, rate, burst)`
-during startup and call `allow(code, playerIdentity)` or `allowSession(code, sessionId)` before dispatch.
-Register pre-login rules before the network starts so the server can release session-scoped buckets
+during startup and call `allow(code, playerIdentity)` or `allowConnection(code, connectionId)` before dispatch.
+Register pre-login rules before the network starts so the server can release connection-scoped buckets
 when connections close.
 
 ## Sessions and recovery
 
 TenIO supports token-based session recovery with authoritative snapshots, bounded event replay,
-or a snapshot followed by replay. A successful recovery attaches the new TCP/WebSocket connection,
+or a snapshot followed by replay. A successful recovery attaches a new reliable Stream or Message connection,
 rotates the token and fences the replaced connection before gameplay resumes.
 
 Register a `RecoveryPolicy` bean to define the application's recovery handshake and snapshot.
@@ -296,14 +302,14 @@ token lifetime, ordering and failure handling.
 
 ### Slow queue warnings
 
-`slow-consuming-warning-session-request-threshold` controls inbound backlog warnings;
-`slow-consuming-warning-session-response-threshold` controls outbound backlog warnings.
+`slow-consuming-warning-connection-request-threshold` controls inbound backlog warnings;
+`slow-consuming-warning-connection-response-threshold` controls outbound backlog warnings.
 A non-positive value disables that direction's warnings. These settings are independent of
 `monitor` and take effect only when the relevant logger permits WARN messages.
 
-The standard session warns when an enqueue attempt first observes a backlog at or above the
+The standard connection warns when an enqueue attempt first observes a backlog at or above the
 threshold. During sustained congestion, reminders are limited to one per 30 seconds for each
-session and direction. A later enqueue observation below the threshold rearms the next warning.
+connection and direction. A later enqueue observation below the threshold rearms the next warning.
 The inbound observation occurs before admission. Outbound backlog is checked after successful
 admission; rejected packets do not trigger slow-queue warnings.
 Warnings describe backlog rather than measuring client speed directly, and do not change queue
@@ -312,8 +318,8 @@ capacity, drop policies or message processing. No warning timer or scheduled tas
 Full-queue rejections have separate WARN messages: `[Inbound Queue Full]` and
 `[Outbound Queue Full]`. Visible outbound policy rejections use `[Outbound Queue Policy]`.
 The default outbound policy makes UDP rejections silent; TCP/WebSocket rejections remain visible.
-The standard session logs the first visible rejection immediately and limits reminders to one per
-30 seconds for each session and direction, even when slow-queue thresholds are disabled. Outbound
+The standard connection logs the first visible rejection immediately and limits reminders to one per
+30 seconds for each connection and direction, even when slow-queue thresholds are disabled. Outbound
 capacity and policy warnings share that budget. Expected outbound rejections use enum results,
 without exceptions or stack traces. Warning state is allocated lazily on the first WARN-enabled
 visible rejection. Netty's non-writable WebSocket channel check uses the same outbound warning
@@ -383,8 +389,8 @@ response().setContent(position).setRecipientPlayer(player)
 `DeliveryOptions` contains only mode, replacement key and queued lifetime. Modes describe what
 happens to queued messages; `OutboundQueuePolicy` independently decides whether to admit a packet.
 The first packet with delivery options activates a default 1 MiB queued-payload byte bound.
-Configure `session.fetchOutboundQueue().configureDeliveryByteLimit(bytes)` before publishing the
-session to change it; zero disables the byte bound. TTL begins when packet delivery options are
+The byte bound is currently runtime-owned, not a public Connection setter or
+named XML option. The packet-count bounds are configurable in named XML. TTL begins when packet delivery options are
 assigned during writing, including serialization/encoding time. Configuring `Response.delivery(...)`
 earlier does not start that deadline. `ConnectionResponse.writeThenClose()` closes TCP/WebSocket recipients even if
 its final packet is rejected or writing fails.
@@ -433,7 +439,7 @@ to it and preserves the result. Both basic and enhanced delivery use the same ad
 
 Expected policy and hard-capacity rejections never throw, for any transport or delivery mode.
 The default policy silently rejects UDP at 90% occupancy or a hard packet/byte bound; TCP capacity
-rejections remain visible. Session/network counters stay active; per-queue diagnostics remain
+rejections remain visible. Connection/network counters stay active; per-queue diagnostics remain
 monitor-gated. Unexpected failures retain their existing error logging. Responses without options
 retain basic FIFO behavior with no expiry or replacement and allocate neither delivery options
 nor enhanced queue bookkeeping.
@@ -569,10 +575,10 @@ leaves the server running.
 | `help [all]` | Show inspection commands and preview up to 50 registered system commands. Add `all` for the full table. |
 | `stats` | Refresh the Statistics tab. |
 | `performance [minutes]` | Show retained performance samples. Requires `performance`; defaults to the last 60 minutes. |
-| `session <id>`, `room <id> [all]` | Inspect one session or room. Session details include inbound full rejections and outbound queue drops by reason. |
+| `session <id>`, `room <id> [all]` | Inspect one physical Connection or Room. Connection details include inbound full rejections and outbound queue drops by reason. |
 | `network pressure [all]` | Show queues at least 80% full and totals for both directions. Add `all` for the full table. |
 | `limits [all]` | Show accepted and rejected requests for rate-limited client commands. |
-| `history [id] [all]` | Show recent operational events, optionally for a single session. Requires `history`. |
+| `history [id] [all]` | Show recent operational events, optionally for a single physical connection ID. Requires `history`. |
 | `clear` | Clear the monitor's console output. |
 | `info player [all]`, `info room [all]` | Preview ten players or rooms, or open the full table. |
 | `unban <ip-address>` | Remove an address from the active connection ban list. |
@@ -650,7 +656,7 @@ The WebSocket listener is started only when its port is configured.
 | Control frames | Ping receives a pong with the same payload; close receives a close reply. These frames do not create player sessions. |
 | Extensions | WebSocket compression extensions are not negotiated. TenIO packet compression is separate and must match the application codec. |
 | Application lifecycle | The first binary packet requests a connection; subsequent packets use the normal logged-in session processing. Ping frames do not replace an application heartbeat for idle-player checks. |
-| Delivery options | Direct WebSocket writes do not use the TCP outbound queue's replacement, expiry or priority semantics. |
+| Delivery options | Direct WebSocket writes do not use the TCP outbound queue's replacement or expiry semantics. |
 
 For WSS, set the WebSocket provider's `ssl` property to `true`, point `-Dkeystore.file.path` to a JKS
 keystore containing the server certificate and private key, and supply its password through
@@ -675,13 +681,15 @@ Add the SDK dependency to your **client application's** `pom.xml`:
 </dependency>
 ```
 
-Maven downloads it from [Maven Central](https://central.sonatype.com/artifact/io.github.congcoi123/tenio-client/1.0.0); no custom repository or local SDK build is required. The client does not need Core or Engine as runtime dependencies.
+Maven downloads it from [Maven Central](https://central.sonatype.com/artifact/io.github.congcoi123/tenio-client/1.0.0); no custom repository or local SDK build is required. The client does not need Core or Engine as runtime dependencies. Published external
+examples target earlier framework versions; verify the SDK against this candidate
+through application acceptance before claiming 2.0 compatibility.
 
 See the [SDK README](https://github.com/congcoi123/tenio-java-client-sdk#readme) for connection setup, listener registration and event pumping. [Example 14](https://github.com/congcoi123/tenio-examples#example-14-standalone-java-client-sdk) demonstrates server/client integration.
 
 ## Framework integrations
 
-Run TenIO inside the application framework you already use. The adapters connect the host's startup and shutdown lifecycle to TenIO. The version tables describe the previously published 1.3.0 integrations. The source adapters use the runtime module; validation of applications built on the new module structure remains pending.
+Run TenIO inside the application framework you already use. The adapters connect the host's startup and shutdown lifecycle to TenIO. The version tables describe the previously published 1.3.0 integrations. The source adapters use the runtime module; validation of applications built on the new module structure remains pending. External Examples walkthroughs target published 1.x code; the in-repository integration manuals and examples describe the candidate.
 
 ### Spring Boot
 
@@ -730,8 +738,9 @@ Run TenIO inside the application framework you already use. The adapters connect
 - [Server initialization example](./docs/examples/ApplicationFeatures.java): room discovery and replicated state setup.
 - [Room command example](./docs/examples/ReadyCommand.java): ordered room mutation and state snapshots.
 - [Recovery policy example](./docs/examples/SnapshotRecovery.java): application handshake and recovery delivery.
-- [Runnable server/client example](https://github.com/congcoi123/tenio-examples#example-13-framework-services):
-  a TCP walkthrough of the framework services and client protocol.
+- [Published 1.2.1 server/client walkthrough](https://github.com/congcoi123/tenio-examples#example-13-framework-services):
+  historical framework services and client protocol example, not a runnable 2.0 example.
+  Use the candidate-matched examples above for the current API.
 - [Validation](./docs/validation.md): regression coverage, integration checks and benchmark scope.
 - [Benchmarks and headless workloads](benchmarks/README.md): reproducible pressure tests,
   workload commands, and measured results.

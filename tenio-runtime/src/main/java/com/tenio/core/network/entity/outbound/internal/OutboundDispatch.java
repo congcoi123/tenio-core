@@ -72,25 +72,17 @@ public interface OutboundDispatch {
     Collection<Player> getNonConnectionRecipientPlayers();
 
     /**
-     * Retrieves the still-current TCP recipient group.
-     *
-     * @return TCP connections, or null when empty
+     * Retrieves the still-current reliable recipient group, independent of framing.
+     * @return reliable connections, or null when empty
      */
-    Collection<Connection> getRecipientSocketConnections();
+    Collection<Connection> getRecipientReliableConnections();
 
     /**
-     * Retrieves the still-current UDP recipient group.
+     * Retrieves the still-current datagram recipient group.
      *
      * @return datagram-associated connections, or null when empty
      */
     Collection<Connection> getRecipientDatagramConnections();
-
-    /**
-     * Retrieves the still-current WebSocket recipient group.
-     *
-     * @return WebSocket connections, or null when empty
-     */
-    Collection<Connection> getRecipientWebSocketConnections();
 
     /**
      * Determines whether the packet needs application encryption.
