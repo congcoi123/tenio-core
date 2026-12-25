@@ -30,8 +30,6 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.Connection;
-import org.junit.jupiter.api.Test;
-
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -40,7 +38,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -209,7 +210,7 @@ class RecoveryManagerTest {
             assertFalse(ready.isDone());
             manager.complete(claim);
             manager.finish(claim);
-            assertTrue(ready.get(5, java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(ready.get(5, TimeUnit.SECONDS));
         }
     }
 
@@ -234,7 +235,7 @@ class RecoveryManagerTest {
 
     @Test
     void playerCallbacksNeverExecuteUnderTheRecoveryMonitor() {
-        var reference = new java.util.concurrent.atomic.AtomicReference<RecoveryManager>();
+        var reference = new AtomicReference<RecoveryManager>();
         Player p = mock(Player.class);
         when(p.getIdentity()).thenAnswer(
                         call -> {

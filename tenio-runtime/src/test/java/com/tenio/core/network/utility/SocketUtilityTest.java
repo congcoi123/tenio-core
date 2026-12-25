@@ -38,6 +38,7 @@ import io.netty.channel.Channel;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
+import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
@@ -59,7 +60,7 @@ class SocketUtilityTest {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
     when(socketChannel.isOpen()).thenReturn(true);
-    when(socketChannel.socket()).thenReturn(mock(java.net.Socket.class));
+    when(socketChannel.socket()).thenReturn(mock(Socket.class));
     doNothing().when(socketChannel).close();
     SocketUtility.closeSocket(socketChannel, selectionKey);
     verify(selectionKey).cancel();

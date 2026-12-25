@@ -41,6 +41,7 @@ import com.tenio.core.network.security.ssl.WebSocketSslContext;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelPipeline;
+import io.netty.channel.socket.SocketChannel;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLEngine;
 import org.junit.jupiter.api.DisplayName;
@@ -97,8 +98,8 @@ class NettyWsInitializerTest {
         mock(WebSocketSslContext.class),
         false);
 
-    io.netty.channel.socket.SocketChannel channel =
-        mock(io.netty.channel.socket.SocketChannel.class);
+    SocketChannel channel =
+        mock(SocketChannel.class);
     ChannelPipeline pipeline = mock(ChannelPipeline.class);
     when(channel.pipeline()).thenReturn(pipeline);
     when(pipeline.addLast(anyString(), any(ChannelHandler.class))).thenReturn(pipeline);
@@ -126,8 +127,8 @@ class NettyWsInitializerTest {
         wsSslContext,
         true);
 
-    io.netty.channel.socket.SocketChannel channel =
-        mock(io.netty.channel.socket.SocketChannel.class);
+    SocketChannel channel =
+        mock(SocketChannel.class);
     ChannelPipeline pipeline = mock(ChannelPipeline.class);
     when(channel.pipeline()).thenReturn(pipeline);
     when(pipeline.addLast(anyString(), any(ChannelHandler.class))).thenReturn(pipeline);

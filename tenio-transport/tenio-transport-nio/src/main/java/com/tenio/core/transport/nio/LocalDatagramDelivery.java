@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.transport.nio;
 
 import java.io.IOException;
+import java.net.Inet6Address;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.net.StandardProtocolFamily;
@@ -96,7 +97,7 @@ public final class LocalDatagramDelivery {
                 throw new IOException("Unexpected UDP preflight address");
             }
         }
-        var family = endpoint.getAddress() instanceof java.net.Inet6Address
+        var family = endpoint.getAddress() instanceof Inet6Address
                 ? StandardProtocolFamily.INET6 : StandardProtocolFamily.INET;
         var channels = new ArrayList<DatagramChannel>(count);
         try {
@@ -153,7 +154,7 @@ public final class LocalDatagramDelivery {
         if (endpoint.isUnresolved() || port < 1 || port > 65_535) {
             throw new IllegalArgumentException("Invalid configured UDP endpoint");
         }
-        var family = endpoint.getAddress() instanceof java.net.Inet6Address
+        var family = endpoint.getAddress() instanceof Inet6Address
                 ? StandardProtocolFamily.INET6 : StandardProtocolFamily.INET;
         var channel = DatagramChannel.open(family);
         try {

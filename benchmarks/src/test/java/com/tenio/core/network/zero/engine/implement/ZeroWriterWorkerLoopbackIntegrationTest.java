@@ -36,25 +36,28 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
-import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.engine.manager.ConnectionTicketsQueueManager;
 import com.tenio.core.transport.channel.LegacyWritableRetryScheduler;
 import java.net.InetSocketAddress;
+import java.net.StandardSocketOptions;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 /**
  * Exercises zero writer worker loopback integration behavior through {@code
@@ -75,7 +78,7 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
       client.connect((InetSocketAddress) listener.getLocalAddress());
       try (SocketChannel server = listener.accept()) {
         server.configureBlocking(false);
-        server.setOption(java.net.StandardSocketOptions.SO_SNDBUF, 1024);
+        server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
 
         Connection session = mock(ConnectionContext.class);
@@ -99,11 +102,11 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
         when(packet.isTcp()).thenReturn(true);
         when(packet.isFragmented()).thenAnswer(invocation -> remainder.get() != null);
         when(packet.getFragmentBuffer()).thenAnswer(invocation -> remainder.get());
-        org.mockito.Mockito.doAnswer(invocation -> {
+        Mockito.doAnswer(invocation -> {
           remainder.set(invocation.getArgument(0));
           return null;
         }).when(packet).setFragmentBuffer(any(byte[].class));
-        org.mockito.Mockito.doAnswer(invocation -> {
+        Mockito.doAnswer(invocation -> {
           remainder.set(null);
           return null;
         }).when(packet).setFragmentBuffer(null);
@@ -212,8 +215,8 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
       try (SocketChannel server = listener.accept()) {
         server.configureBlocking(false);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
-        var callbackEntered = new java.util.concurrent.CountDownLatch(1);
-        var releaseCallback = new java.util.concurrent.CountDownLatch(1);
+        var callbackEntered = new CountDownLatch(1);
+        var releaseCallback = new CountDownLatch(1);
         Connection session = mock(ConnectionContext.class);
         when(session.getId()).thenAnswer(invocation -> {
           callbackEntered.countDown();
@@ -264,8 +267,8 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
       listener.bind(new InetSocketAddress("127.0.0.1", 0));
       var channels = new ArrayList<SocketChannel>();
       var keys = new ArrayList<SelectionKey>();
-      var callbackEntered = new java.util.concurrent.CountDownLatch(3);
-      var releaseCallbacks = new java.util.concurrent.CountDownLatch(1);
+      var callbackEntered = new CountDownLatch(3);
+      var releaseCallbacks = new CountDownLatch(1);
       try {
         for (int i = 0; i < 3; i++) {
           SocketChannel client = SocketChannel.open();

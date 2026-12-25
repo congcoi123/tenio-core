@@ -44,6 +44,7 @@ import java.net.Socket;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionException;
@@ -369,7 +370,7 @@ class NioTcpTransportProviderTest {
   @Test
   void repeatedAcceptAndCloseCyclesUseDistinctIdsAndDoNotLeakCallbacks() throws Exception {
     try (Fixture fixture = new Fixture()) {
-      var ids = new java.util.HashSet<>();
+      var ids = new HashSet<>();
       for (int i = 0; i < 24; i++) {
         try (Socket peer = fixture.connect()) {
           var connection = fixture.take();

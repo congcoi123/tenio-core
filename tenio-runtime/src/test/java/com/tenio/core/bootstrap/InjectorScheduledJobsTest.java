@@ -28,9 +28,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tenio.core.bootstrap.injector.Injector;
+import com.tenio.core.configuration.constant.CoreConstant;
 import com.tenio.core.fixture.injector.scheduled.ScheduledFixture;
+import com.tenio.core.scheduler.job.MaintenanceJob;
+import com.tenio.core.scheduler.job.MetricReportJob;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -63,8 +67,8 @@ class InjectorScheduledJobsTest {
   void worldDiscoversMaintenanceWithoutEnablingMetrics() throws Exception {
     var injector = new Injector();
     injector.setProfiles(Set.of("world"));
-    injector.scanPackages(null, com.tenio.core.configuration.constant.CoreConstant.DEFAULT_SCHEDULER_PACKAGE);
-    org.junit.jupiter.api.Assertions.assertNotNull(injector.getBean(com.tenio.core.scheduler.job.MaintenanceJob.class));
-    org.junit.jupiter.api.Assertions.assertNull(injector.getBean(com.tenio.core.scheduler.job.MetricReportJob.class));
+    injector.scanPackages(null, CoreConstant.DEFAULT_SCHEDULER_PACKAGE);
+    Assertions.assertNotNull(injector.getBean(MaintenanceJob.class));
+    Assertions.assertNull(injector.getBean(MetricReportJob.class));
   }
 }

@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.tenio.core.api.ServerApi;
 import com.tenio.core.entity.Room;
+import com.tenio.core.entity.RoomState;
 import com.tenio.core.entity.define.mode.RoomRemoveMode;
 import com.tenio.core.entity.manager.RoomManager;
 import com.tenio.core.server.ServerImpl;
@@ -73,7 +74,7 @@ class AutoRemoveRoomTaskTest {
     Room room = Mockito.mock(Room.class);
     Mockito.when(room.getRoomRemoveMode()).thenReturn(RoomRemoveMode.WHEN_EMPTY);
     Mockito.when(room.isSnapshotEmpty()).thenReturn(true);
-    com.tenio.core.entity.RoomState state = Mockito.mock(com.tenio.core.entity.RoomState.class);
+    RoomState state = Mockito.mock(RoomState.class);
     Mockito.when(room.getState()).thenReturn(state);
     Mockito.when(state.isIdle()).thenReturn(true);
     Mockito.when(room.getId()).thenReturn(1L);

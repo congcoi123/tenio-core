@@ -24,11 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.staging;
 
-import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
-
-import com.tenio.core.transport.nio.LocalDatagramDelivery;
-import com.tenio.core.transport.nio.NioDatagramServer;
-
 import com.tenio.core.transport.api.ConnectionId;
 import com.tenio.core.transport.channel.ReliableStream;
 import com.tenio.core.transport.channel.StreamId;
@@ -36,6 +31,9 @@ import com.tenio.core.transport.channel.StreamListener;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
 import com.tenio.core.transport.configuration.TcpTransportSelection;
+import com.tenio.core.transport.nio.LocalDatagramDelivery;
+import com.tenio.core.transport.nio.NioDatagramServer;
+import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import com.tenio.core.transport.protocol.OrderedReliablePacketWriter;
 import com.tenio.core.transport.protocol.StagedPacketRoute;
 import java.io.IOException;
@@ -44,6 +42,9 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.SocketAddress;
+import java.net.SocketTimeoutException;
+import java.net.StandardSocketOptions;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 import java.util.ArrayList;
@@ -52,6 +53,7 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -363,13 +365,13 @@ public final class StagedRolloutScenarios {
       require(channel.getLocalAddress().equals(new InetSocketAddress(loopback, port)),
           "exclusive UDP owns the exact configured endpoint");
       require(!channel.isBlocking(), "independent UDP remains nonblocking");
-      require(!channel.getOption(java.net.StandardSocketOptions.SO_REUSEADDR),
+      require(!channel.getOption(StandardSocketOptions.SO_REUSEADDR),
           "private UDP does not share addresses");
       byte[] proof = {12, 34, 56};
       sender.send(new DatagramPacket(proof, proof.length, new InetSocketAddress(loopback, port)));
       var received = ByteBuffer.allocate(16);
       long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-      java.net.SocketAddress address = null;
+      SocketAddress address = null;
       do {
         address = channel.receive(received);
         if (address != null) {
@@ -433,7 +435,7 @@ public final class StagedRolloutScenarios {
       throws Exception {
     var received = new AtomicInteger();
     var dropped = new CountDownLatch(1);
-    var failures = new java.util.concurrent.ConcurrentLinkedQueue<Exception>();
+    var failures = new ConcurrentLinkedQueue<Exception>();
     var listener = new NioDatagramServer.Listener() {
       @Override
       public void received(int bytes) {
@@ -446,7 +448,7 @@ public final class StagedRolloutScenarios {
       }
 
       @Override
-      public void packet(DatagramChannel channel, java.net.SocketAddress remote, byte[] bytes) {
+      public void packet(DatagramChannel channel, SocketAddress remote, byte[] bytes) {
         try {
           if (!LocalDatagramDelivery.sendAuthenticated(channel, remote, remote, ByteBuffer.wrap(bytes))) {
             failures.add(new IOException("UDP echo not accepted"));
@@ -471,7 +473,7 @@ public final class StagedRolloutScenarios {
       try {
         sender.receive(new DatagramPacket(new byte[16], 16));
         throw new AssertionError("UDP provider dispatched before activation");
-      } catch (java.net.SocketTimeoutException expected) {
+      } catch (SocketTimeoutException expected) {
         // Bound but inactive is not a ready listener.
       }
       require(received.get() == 0, "inactive receiver did not consume the packet");
@@ -511,7 +513,7 @@ public final class StagedRolloutScenarios {
     var dropped = new CountDownLatch(1);
     var observed = new AtomicInteger();
     var delivered = new AtomicInteger();
-    var failures = new java.util.concurrent.ConcurrentLinkedQueue<Exception>();
+    var failures = new ConcurrentLinkedQueue<Exception>();
     var listener = new NioDatagramServer.Listener() {
       @Override
       public void received(int bytes) {
@@ -524,7 +526,7 @@ public final class StagedRolloutScenarios {
       }
 
       @Override
-      public void packet(DatagramChannel channel, java.net.SocketAddress remote, byte[] bytes) {
+      public void packet(DatagramChannel channel, SocketAddress remote, byte[] bytes) {
         entered.countDown();
         try {
           release.await();

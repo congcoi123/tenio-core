@@ -26,6 +26,7 @@ package com.tenio.core.scheduler.task;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -58,7 +59,7 @@ class SystemMonitoringTaskTest {
   void testSampleEmitsSystemMonitoring() {
     task.sample();
     Mockito.verify(eventManager).emit(
-        Mockito.eq(com.tenio.core.configuration.define.ServerEvent.SYSTEM_MONITORING),
+        Mockito.eq(ServerEvent.SYSTEM_MONITORING),
         Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()
     );
   }

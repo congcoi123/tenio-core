@@ -26,16 +26,38 @@ package com.tenio.core;
 
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectMethod;
 
+import com.tenio.core.api.ServerApi;
 import com.tenio.core.api.session.Session;
+import com.tenio.core.entity.Player;
+import com.tenio.core.entity.Room;
+import com.tenio.core.entity.implement.DefaultPlayer;
+import com.tenio.core.entity.implement.DefaultRoom;
+import com.tenio.core.entity.internal.ConnectionOwnership;
+import com.tenio.core.entity.internal.PlayerOwnership;
+import com.tenio.core.handler.event.EventPlayerConnectionReplacing;
 import com.tenio.core.network.Network;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.outbound.Response;
+import com.tenio.core.network.jetty.engine.JettyHttpServer;
+import com.tenio.core.recovery.DefaultRecoveryManager;
+import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.session.internal.SessionRegistry;
+import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.api.TransportProvider;
+import com.tenio.core.transport.api.TransportProviders;
+import com.tenio.core.transport.configuration.TransportConfigurationSchemas;
+import com.tenio.core.transport.netty.NettyWebSocketServer;
+import com.tenio.core.transport.nio.NioDatagramListenerProvider;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import com.tenio.core.transport.protocol.ReliablePacketStream;
 import com.tenio.core.transport.staging.LocalStagingPilot;
 import java.io.PrintWriter;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.jar.JarFile;
 import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder;
 import org.junit.platform.launcher.core.LauncherFactory;
 import org.junit.platform.launcher.listeners.SummaryGeneratingListener;
@@ -70,8 +92,8 @@ public final class PackagedStandaloneGate {
                 "tenio-services", SessionRegistry.class,
                 "tenio-transport-spi", TransportProvider.class,
                 "tenio-transport-nio", NioTcpStreamTransportProvider.class,
-                "tenio-transport-websocket", com.tenio.core.transport.netty.NettyWebSocketServer.class,
-                "tenio-http", com.tenio.core.network.jetty.engine.JettyHttpServer.class,
+                "tenio-transport-websocket", NettyWebSocketServer.class,
+                "tenio-http", JettyHttpServer.class,
                 "tenio-runtime", Network.class);
         for (var entry : origins.entrySet()) {
             Path module = entry.getKey().startsWith("tenio-transport-")
@@ -85,18 +107,18 @@ public final class PackagedStandaloneGate {
             }
         }
 
-        var factories = com.tenio.core.transport.api.TransportProviders.discover(
+        var factories = TransportProviders.discover(
                 PackagedStandaloneGate.class.getClassLoader());
-        var nio = com.tenio.core.transport.api.TransportProviders.requireDrainableStream(factories, "nio-tcp");
+        var nio = TransportProviders.requireDrainableStream(factories, "nio-tcp");
         if (factories.providers().size() != 1
                 || !nio.getClass().equals(NioTcpStreamTransportProvider.class)) {
             throw new IllegalStateException("Packaged Core stream provider discovery failed");
         }
-        var datagrams = com.tenio.core.transport.api.DatagramListenerProviders.discover(
+        var datagrams = DatagramListenerProviders.discover(
                 PackagedStandaloneGate.class.getClassLoader());
-        if (!datagrams.keySet().equals(java.util.Set.of("nio-udp"))
+        if (!datagrams.keySet().equals(Set.of("nio-udp"))
                 || datagrams.get("nio-udp").getClass()
-                    != com.tenio.core.transport.nio.NioDatagramListenerProvider.class) {
+                    != NioDatagramListenerProvider.class) {
             throw new IllegalStateException("Packaged Core datagram provider discovery failed");
         }
         Path nioJar = reactor.resolve("tenio-transport/tenio-transport-nio/target")
@@ -106,7 +128,7 @@ public final class PackagedStandaloneGate {
         if (!nioJar.equals(datagramOrigin)) {
             throw new IllegalStateException("Datagram provider loaded outside its module JAR");
         }
-        var schemas = com.tenio.core.transport.configuration.TransportConfigurationSchemas.discover(
+        var schemas = TransportConfigurationSchemas.discover(
                 PackagedStandaloneGate.class.getClassLoader());
         var schemaModules = Map.of("nio-tcp", "tenio-transport-nio", "nio-udp", "tenio-transport-nio",
                 "netty-websocket", "tenio-transport-websocket");
@@ -124,8 +146,8 @@ public final class PackagedStandaloneGate {
         }
 
         Path runtimeJar = reactor.resolve("tenio-runtime/target/tenio-runtime-" + version + ".jar").toRealPath();
-        try (var jar = new java.util.jar.JarFile(runtimeJar.toFile())) {
-            for (String engine : java.util.List.of("ZeroSocket", "ZeroSocketImpl",
+        try (var jar = new JarFile(runtimeJar.toFile())) {
+            for (String engine : List.of("ZeroSocket", "ZeroSocketImpl",
                     "engine/ZeroAcceptor", "engine/ZeroReader", "engine/ZeroWriter", "engine/ZeroEngine",
                     "engine/acceptor/AcceptorHandler", "engine/implement/AbstractZeroEngine",
                     "engine/implement/ZeroAcceptorImpl", "engine/implement/ZeroReaderImpl",
@@ -139,26 +161,26 @@ public final class PackagedStandaloneGate {
                 }
             }
         }
-        for (Class<?> internal : java.util.List.of(ReliablePacketStream.class, LocalStagingPilot.class,
-                com.tenio.core.network.entity.connection.internal.ConnectionContext.class)) {
+        for (Class<?> internal : List.of(ReliablePacketStream.class, LocalStagingPilot.class,
+                ConnectionContext.class)) {
             Path actual = Path.of(internal.getProtectionDomain().getCodeSource().getLocation().toURI()).toRealPath();
             if (!runtimeJar.equals(actual)) {
                 throw new IllegalStateException("Runtime package loaded outside its JAR: " + internal.getName());
             }
         }
         var entityOrigins = Map.ofEntries(
-                Map.entry(com.tenio.core.entity.Player.class, "tenio-api"),
-                Map.entry(com.tenio.core.entity.Room.class, "tenio-api"),
-                Map.entry(com.tenio.core.network.entity.connection.Connection.class, "tenio-api"),
-                Map.entry(com.tenio.core.api.ServerApi.class, "tenio-api"),
-                Map.entry(com.tenio.core.network.entity.outbound.Response.class, "tenio-api"),
-                Map.entry(com.tenio.core.handler.event.EventPlayerConnectionReplacing.class, "tenio-api"),
-                Map.entry(com.tenio.core.recovery.RecoveryManager.class, "tenio-api"),
-                Map.entry(com.tenio.core.recovery.DefaultRecoveryManager.class, "tenio-services"),
-                Map.entry(com.tenio.core.entity.implement.DefaultPlayer.class, "tenio-services"),
-                Map.entry(com.tenio.core.entity.implement.DefaultRoom.class, "tenio-services"),
-                Map.entry(com.tenio.core.entity.internal.PlayerOwnership.class, "tenio-services"),
-                Map.entry(com.tenio.core.entity.internal.ConnectionOwnership.class, "tenio-services"));
+                Map.entry(Player.class, "tenio-api"),
+                Map.entry(Room.class, "tenio-api"),
+                Map.entry(Connection.class, "tenio-api"),
+                Map.entry(ServerApi.class, "tenio-api"),
+                Map.entry(Response.class, "tenio-api"),
+                Map.entry(EventPlayerConnectionReplacing.class, "tenio-api"),
+                Map.entry(RecoveryManager.class, "tenio-api"),
+                Map.entry(DefaultRecoveryManager.class, "tenio-services"),
+                Map.entry(DefaultPlayer.class, "tenio-services"),
+                Map.entry(DefaultRoom.class, "tenio-services"),
+                Map.entry(PlayerOwnership.class, "tenio-services"),
+                Map.entry(ConnectionOwnership.class, "tenio-services"));
         for (var entry : entityOrigins.entrySet()) {
             Path expected = reactor.resolve(entry.getValue() + "/target/" + entry.getValue()
                     + "-" + version + ".jar").toRealPath();

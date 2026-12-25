@@ -29,6 +29,7 @@ import java.nio.channels.SelectionKey;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.BooleanSupplier;
 
 /**
  * Generation-fenced callback registry for legacy TCP writable readiness.
@@ -159,7 +160,7 @@ public final class LegacyWritableReadinessRegistry {
             return generation;
         }
 
-        private synchronized boolean dispatch(java.util.function.BooleanSupplier stillCurrent) {
+        private synchronized boolean dispatch(BooleanSupplier stillCurrent) {
             if (!active || !stillCurrent.getAsBoolean()) {
                 return false;
             }

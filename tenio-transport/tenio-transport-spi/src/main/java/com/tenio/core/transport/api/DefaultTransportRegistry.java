@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.transport.api;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -70,6 +71,6 @@ public final class DefaultTransportRegistry implements TransportRegistry {
     @Override
     public Collection<TransportProvider> providers() {
         var ordered = new TreeMap<>(providers);
-        return java.util.List.copyOf(ordered.values());
+        return List.copyOf(ordered.values());
     }
 }

@@ -42,12 +42,13 @@ import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
+import com.tenio.core.network.codec.packet.PacketReadState;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
-
 import java.io.IOException;
+import java.net.Socket;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 import org.junit.jupiter.api.BeforeEach;
@@ -253,7 +254,7 @@ class SocketIoHandlerImplTest {
   void testSessionReadDelegatesToPacketFramer() {
     Connection session = mock(ConnectionContext.class);
     when(ConnectionContext.require(session).getPacketReadState()).thenReturn(
-        com.tenio.core.network.codec.packet.PacketReadState.WAIT_NEW_PACKET);
+        PacketReadState.WAIT_NEW_PACKET);
 
     assertDoesNotThrow(() -> handler.sessionRead(session, new byte[]{(byte) 0x80, 0x00, 0x00}));
     verify(ConnectionContext.require(session)).setLastReliableReadTime(anyLong());
@@ -267,7 +268,7 @@ class SocketIoHandlerImplTest {
     Connection session = mock(ConnectionContext.class);
     when(sessionManager.getConnectionBySocket(socketChannel)).thenReturn(session);
     when(session.isActivated()).thenReturn(true);
-    doThrow(new java.io.IOException("close failed")).when(session).close(any(), any());
+    doThrow(new IOException("close failed")).when(session).close(any(), any());
 
     assertDoesNotThrow(() ->
         handler.channelInactive(socketChannel, selectionKey,
@@ -278,7 +279,7 @@ class SocketIoHandlerImplTest {
   @DisplayName("sessionException when session.close() throws IOException does not propagate")
   void testSessionExceptionWithIOExceptionDoesNotPropagate() throws Exception {
     Connection session = mock(ConnectionContext.class);
-    doThrow(new java.io.IOException("close error")).when(session).close();
+    doThrow(new IOException("close error")).when(session).close();
 
     assertDoesNotThrow(() -> handler.sessionException(session, new RuntimeException("err")));
   }
@@ -288,7 +289,7 @@ class SocketIoHandlerImplTest {
   void testChannelInactiveWithNoSessionCloseSocketIOException() throws Exception {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
-    java.net.Socket mockSocket = mock(java.net.Socket.class);
+    Socket mockSocket = mock(Socket.class);
     when(sessionManager.getConnectionBySocket(socketChannel)).thenReturn(null);
     when(socketChannel.isOpen()).thenReturn(true);
     when(socketChannel.socket()).thenReturn(mockSocket);

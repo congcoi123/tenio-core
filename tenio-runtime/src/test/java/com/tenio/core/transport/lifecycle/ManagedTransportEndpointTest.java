@@ -39,6 +39,7 @@ import com.tenio.core.transport.api.TransportServer;
 import com.tenio.core.transport.capability.TransportCapabilities;
 import com.tenio.core.transport.configuration.TransportServerConfig;
 import java.io.IOException;
+import java.net.BindException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.channels.ServerSocketChannel;
@@ -319,7 +320,7 @@ class ManagedTransportEndpointTest {
       var endpoint = new ManagedTransportEndpoint(
           registry(input -> socketServer(candidate, input)), "fixture", config, LISTENER);
 
-      assertInstanceOf(java.net.BindException.class, failure(endpoint.start()));
+      assertInstanceOf(BindException.class, failure(endpoint.start()));
       endpoint.stop().toCompletableFuture().join();
 
       assertFalse(candidate.isOpen());

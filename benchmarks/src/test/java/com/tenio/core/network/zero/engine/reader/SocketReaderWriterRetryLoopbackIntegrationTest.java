@@ -37,11 +37,11 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
-import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.engine.implement.ZeroWriterImpl;
@@ -59,6 +59,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 /**
  * Exercises socket reader writer retry loopback integration behavior through {@code
@@ -108,11 +109,11 @@ class SocketReaderWriterRetryLoopbackIntegrationTest {
         when(outboundQueue.peek()).thenAnswer(invocation -> completed.get() ? null : packet);
         when(outboundQueue.isSnapshotEmpty()).thenAnswer(invocation -> completed.get());
         when(outboundQueue.put(packet)).thenReturn(OutboundQueue.Admission.ENQUEUED);
-        org.mockito.Mockito.doAnswer(invocation -> {
+        Mockito.doAnswer(invocation -> {
           completed.set(true);
           return packet;
         }).when(outboundQueue).take();
-        org.mockito.Mockito.doAnswer(invocation -> {
+        Mockito.doAnswer(invocation -> {
           completed.set(true);
           return null;
         }).when(outboundQueue).clear();
@@ -120,11 +121,11 @@ class SocketReaderWriterRetryLoopbackIntegrationTest {
         when(packet.isTcp()).thenReturn(true);
         when(packet.isFragmented()).thenAnswer(invocation -> remainder.get() != null);
         when(packet.getFragmentBuffer()).thenAnswer(invocation -> remainder.get());
-        org.mockito.Mockito.doAnswer(invocation -> {
+        Mockito.doAnswer(invocation -> {
           remainder.set(invocation.getArgument(0));
           return null;
         }).when(packet).setFragmentBuffer(any(byte[].class));
-        org.mockito.Mockito.doAnswer(invocation -> {
+        Mockito.doAnswer(invocation -> {
           remainder.set(null);
           return null;
         }).when(packet).setFragmentBuffer(null);

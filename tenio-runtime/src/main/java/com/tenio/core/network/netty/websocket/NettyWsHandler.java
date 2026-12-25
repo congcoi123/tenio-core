@@ -24,15 +24,12 @@ THE SOFTWARE.
 
 package com.tenio.core.network.netty.websocket;
 
-import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.network.MessageIngress;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.exception.RefusedConnectionAddressException;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -61,8 +58,7 @@ public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
   private final EventManager eventManager;
   private final ConnectionManager sessionManager;
   private final ConnectionFilter connectionFilter;
-  private final BinaryPacketDecoder binaryPacketDecoder;
-  private final NetworkReaderStatistic networkReaderStatistic;
+  private final MessageIngress messageIngress;
   private final NettyWsHandlerPrivateLogger logger;
   private final NettyClientConnectionBridge connectionBridge = new NettyClientConnectionBridge();
 
@@ -72,8 +68,7 @@ public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
     this.eventManager = eventManager;
     this.sessionManager = sessionManager;
     this.connectionFilter = connectionFilter;
-    this.binaryPacketDecoder = binaryPacketDecoder;
-    this.networkReaderStatistic = networkReaderStatistic;
+    messageIngress = new MessageIngress(eventManager, binaryPacketDecoder, networkReaderStatistic);
     logger = new NettyWsHandlerPrivateLogger();
   }
 
@@ -179,46 +174,7 @@ public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
         session = sessionManager.createWebSocketConnection(ctx.channel());
       }
 
-      if (!session.isActivated()) {
-        if (logger.isDebugEnabled()) {
-          logger.debug("READ WEBSOCKET CHANNEL", "Session is inactivated: ", session.toString());
-        }
-        return;
-      }
-
-      if (session.isAssociatedToPlayer(Connection.AssociatedState.DOING)) {
-        if (logger.isDebugEnabled()) {
-          logger.debug("READ WEBSOCKET CHANNEL",
-              "Session is associating to a player, rejects message: ", session.toString());
-        }
-        return;
-      }
-
-      ConnectionContext.require(session).addReadBytes(binaries.length);
-      if (binaries.length > 0) {
-        ConnectionContext.require(session).setLastReliableReadTime(TimeUtility.currentTimeMillis());
-      }
-      networkReaderStatistic.updateReadBytes(binaries.length);
-      networkReaderStatistic.updateReadPackets(1);
-
-      var message = binaryPacketDecoder.decode(binaries);
-      if (message == null) {
-        return;
-      }
-
-      if (session.isAssociatedToPlayer(Connection.AssociatedState.NONE)) {
-        // Reserve before the asynchronous event; a second pre-admission frame
-        // must not compete with the first connection request.
-        if (ConnectionContext.require(session).tryQueueInitialConnectionRequest()) {
-          eventManager.emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, message);
-        }
-      } else if (session.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
-        try {
-          ConnectionContext.require(session).enqueueInbound(message);
-        } catch (InboundQueueFullException exception) {
-          networkReaderStatistic.updateReadDroppedPackets(1);
-        }
-      }
+      messageIngress.receive(session, binaries);
     } finally {
       ReferenceCountUtil.release(raw);
     }

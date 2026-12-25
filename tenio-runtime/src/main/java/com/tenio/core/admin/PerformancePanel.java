@@ -24,11 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.admin;
 
-import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Graphics;
@@ -37,9 +32,15 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 
 /**
  * Local-only, explicit range queries. Archive I/O never runs on the Swing event thread.
@@ -143,7 +144,7 @@ final class PerformancePanel extends JPanel {
         double maximum = Math.max(1, points.stream().mapToDouble(this::value).max().orElse(1));
         long start = points.getFirst().timestamp(),
                 span = Math.max(1, points.getLast().timestamp() - start);
-        g.drawString(String.format(java.util.Locale.ROOT, "%,.1f", maximum), 5, top + 5);
+        g.drawString(String.format(Locale.ROOT, "%,.1f", maximum), 5, top + 5);
         g.drawString("0", left - 20, bottom);
         g.drawString((String) metric.getSelectedItem(), left, 16);
         var time = DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault());

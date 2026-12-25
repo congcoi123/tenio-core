@@ -43,12 +43,13 @@ import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.RemovedNonExistentPlayerException;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 
 /**
  * Exercises player manager impl behavior through {@code testNewInstance}, {@code
@@ -118,7 +119,7 @@ class PlayerManagerImplTest {
   @DisplayName("Test createPlayerWithSession binds an active fresh session after registering player")
   void testCreatePlayerWithSession() {
     Connection session = mock(ConnectionContext.class);
-    when(ConnectionContext.require(session).associatePlayer(org.mockito.ArgumentMatchers.any(Player.class))).thenReturn(true);
+    when(ConnectionContext.require(session).associatePlayer(ArgumentMatchers.any(Player.class))).thenReturn(true);
 
     Player player = playerManager.createPlayerWithConnection("dave", session);
 
@@ -240,7 +241,7 @@ class PlayerManagerImplTest {
     PlayerManager roomPlayerManager = PlayerManagerImpl.newInstance(EventManager.newInstance());
     roomPlayerManager.addPlayer(player);
     PlayerOwnership.require(player).setConnection(null);
-    java.lang.reflect.Field field = DefaultPlayer.class.getDeclaredField("disconnectedTime");
+    Field field = DefaultPlayer.class.getDeclaredField("disconnectedTime");
     field.setAccessible(true);
     field.set(player, System.currentTimeMillis() - 2000L);
 

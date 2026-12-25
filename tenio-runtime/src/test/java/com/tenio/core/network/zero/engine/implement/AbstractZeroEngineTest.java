@@ -35,6 +35,8 @@ import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.zero.handler.DatagramIoHandler;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -210,10 +212,10 @@ class AbstractZeroEngineTest {
     engineWithExtra.setThreadPoolSize(2); // must be > extra workers (1)
     engineWithExtra.initialize();
 
-    java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+    CountDownLatch latch = new CountDownLatch(1);
     assertDoesNotThrow(() -> engineWithExtra.run(latch::countDown, "extra"));
 
-    latch.await(2, java.util.concurrent.TimeUnit.SECONDS);
+    latch.await(2, TimeUnit.SECONDS);
     engineWithExtra.shutdown();
   }
 

@@ -29,19 +29,22 @@ import com.tenio.common.data.zero.ZeroMap;
 import com.tenio.common.data.zero.utility.ZeroUtility;
 import com.tenio.core.bootstrap.annotation.ClientCommand;
 import com.tenio.core.entity.Player;
+import com.tenio.core.entity.Room;
 import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.internal.PlayerOwnership;
-import com.tenio.core.server.session.SessionManager;
-import com.tenio.core.transport.session.ConnectionBinding;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import org.junit.jupiter.api.Test;
-
+import com.tenio.core.server.session.SessionManager;
+import com.tenio.core.transport.session.ConnectionBinding;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -142,7 +145,7 @@ class CommandExecutionTest {
                 Thread.onSpinWait();
             }
             assertEquals(0, commands.outstandingCommands());
-            assertEquals(java.util.List.of("first", "new"), handler.executed);
+            assertEquals(List.of("first", "new"), handler.executed);
         } finally {
             handler.release.countDown();
             commands.clear();
@@ -153,7 +156,7 @@ class CommandExecutionTest {
     void staleGenerationIsRejectedEvenOnTheSamePhysicalConnection() {
         var commands = new ClientCommandManager();
         var sessions = new SessionManager();
-        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var calls = new AtomicInteger();
         Player player = DefaultPlayer.newInstance("alice");
         Connection connection = connect(player, 21L);
         var physical = new ConnectionBinding();
@@ -195,7 +198,7 @@ class CommandExecutionTest {
         final CountDownLatch entered = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
         final CountDownLatch newEntered = new CountDownLatch(1);
-        final java.util.List<String> executed = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final List<String> executed = new CopyOnWriteArrayList<>();
 
         @Override
         public void execute(Player player, DataCollection message) {
@@ -232,7 +235,7 @@ class CommandExecutionTest {
         var manager = new ClientCommandManager();
         var first = new RoomOrdered();
         var second = new RoomOrdered();
-        var room = mock(com.tenio.core.entity.Room.class);
+        var room = mock(Room.class);
         when(room.getId()).thenReturn(88L);
         Player a = mock(PlayerOwnership.class);
         Player b = mock(PlayerOwnership.class);

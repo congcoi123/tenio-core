@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network.jetty.engine;
 
 import jakarta.servlet.http.HttpServlet;
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.channels.ServerSocketChannel;
 import java.util.Map;
@@ -111,7 +112,7 @@ public final class JettyHttpServer {
    * @return whether the started server owns that endpoint
    * @throws java.io.IOException if the local address cannot be inspected
    */
-  public boolean isLocalStarted(int port) throws java.io.IOException {
+  public boolean isLocalStarted(int port) throws IOException {
     return connector.getTransport() instanceof ServerSocketChannel channel
         && new InetSocketAddress(LOCAL_HOST, port).equals(channel.getLocalAddress())
         && connector.getLocalPort() == port && server.isStarted();

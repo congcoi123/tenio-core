@@ -34,17 +34,16 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
-import com.tenio.core.network.utility.SocketUtility;
-import java.io.IOException;
-import org.mockito.MockedStatic;
-
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.security.filter.ConnectionFilter;
+import com.tenio.core.network.utility.SocketUtility;
 import com.tenio.core.network.zero.engine.listener.ZeroReaderListener;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
+import com.tenio.core.transport.channel.ReliableStreamRegistration;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.nio.channels.ClosedChannelException;
@@ -52,10 +51,12 @@ import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
+import java.util.function.BiConsumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 
 /**
  * Exercises acceptor handler behavior through {@code testConstructorCreatesHandlerSuccessfully}, {@code
@@ -182,8 +183,8 @@ class AcceptorHandlerTest {
   @DisplayName("running invokes onSuccess callback which triggers channelActive on ioHandler")
   void testRunningInvokesOnSuccessCallbackTriggeringChannelActive() throws Exception {
     doAnswer(inv -> {
-      java.util.function.BiConsumer<SelectionKey, com.tenio.core.transport.channel.ReliableStreamRegistration> onSuccess = inv.getArgument(1);
-      onSuccess.accept(mock(SelectionKey.class), mock(com.tenio.core.transport.channel.ReliableStreamRegistration.class));
+      BiConsumer<SelectionKey, ReliableStreamRegistration> onSuccess = inv.getArgument(1);
+      onSuccess.accept(mock(SelectionKey.class), mock(ReliableStreamRegistration.class));
       return null;
     }).when(readerListener).acceptClientSocketChannel(any(), any(), any());
 

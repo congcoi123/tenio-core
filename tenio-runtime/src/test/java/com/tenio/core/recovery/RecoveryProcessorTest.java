@@ -27,6 +27,7 @@ package com.tenio.core.recovery;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.zero.utility.ZeroUtility;
 import com.tenio.core.api.ServerApi;
+import com.tenio.core.api.session.Session;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
@@ -34,22 +35,22 @@ import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.inbound.implement.ConnectionRequest;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
-import com.tenio.core.server.session.SessionManager;
-import com.tenio.core.transport.session.ConnectionBinding;
+import com.tenio.core.network.entity.inbound.implement.ConnectionRequest;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
 import com.tenio.core.server.core.ZeroProcessorImpl;
-import com.tenio.core.api.session.Session;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
-
+import com.tenio.core.server.session.SessionManager;
+import com.tenio.core.transport.session.ConnectionBinding;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentMatchers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -82,12 +83,12 @@ class RecoveryProcessorTest {
         var api = mock(ServerApi.class);
         var player = RecoveryManagerTest.player("alice");
         Connection session = mock(ConnectionContext.class);
-        var playerConnection = new java.util.concurrent.atomic.AtomicReference<Connection>();
-        var playerSession = new java.util.concurrent.atomic.AtomicReference<Session>();
+        var playerConnection = new AtomicReference<Connection>();
+        var playerSession = new AtomicReference<Session>();
         when(player.getConnection()).thenAnswer(call -> Optional.ofNullable(playerConnection.get()));
         when(player.getSession()).thenAnswer(call -> Optional.ofNullable(playerSession.get()));
-        when(PlayerOwnership.require(player).compareAndSetSession(org.mockito.ArgumentMatchers.nullable(Session.class),
-                org.mockito.ArgumentMatchers.nullable(Session.class))).thenAnswer(call ->
+        when(PlayerOwnership.require(player).compareAndSetSession(ArgumentMatchers.nullable(Session.class),
+                ArgumentMatchers.nullable(Session.class))).thenAnswer(call ->
                 playerSession.compareAndSet(call.getArgument(0), call.getArgument(1)));
         when(session.isActivated()).thenReturn(true);
         when(session.getTransportType()).thenReturn(transport);

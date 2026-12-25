@@ -39,6 +39,7 @@ import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -266,7 +267,7 @@ public final class NioTcpTransportServer implements TransportServer {
 
     private static int parseBacklog(TransportServerConfig config) {
         for (String name : config.options().keySet()) {
-            if (!java.util.Set.of("backlog", "acceptor-buffer-size", "reader-buffer-size",
+            if (!Set.of("backlog", "acceptor-buffer-size", "reader-buffer-size",
                     "writer-buffer-size").contains(name)) {
                 throw new IllegalArgumentException("Unsupported NIO TCP option: " + name);
             }

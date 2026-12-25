@@ -31,10 +31,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
+import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.zero.engine.implement.ZeroWriterImpl;
@@ -186,8 +188,8 @@ class SocketReaderRetryLifecycleIntegrationTest {
 
           // This is the concrete session close path, not reader EOF/shutdown cleanup.
           concreteSession.close(
-              com.tenio.core.entity.define.mode.ConnectionDisconnectMode.SERVER_DOWN,
-              com.tenio.core.entity.define.mode.PlayerDisconnectMode.CONNECTION_LOST);
+              ConnectionDisconnectMode.SERVER_DOWN,
+              PlayerDisconnectMode.CONNECTION_LOST);
 
           assertEquals(LegacyWritableRetryScheduler.SignalResult.STALE,
               writer.signalWritableRetry(key.get(), 1));
@@ -276,8 +278,8 @@ class SocketReaderRetryLifecycleIntegrationTest {
         var close = new FutureTask<Void>(() -> {
           closeStarted.countDown();
           session.close(
-              com.tenio.core.entity.define.mode.ConnectionDisconnectMode.SERVER_DOWN,
-              com.tenio.core.entity.define.mode.PlayerDisconnectMode.CONNECTION_LOST);
+              ConnectionDisconnectMode.SERVER_DOWN,
+              PlayerDisconnectMode.CONNECTION_LOST);
           return null;
         });
         Thread.ofVirtual().name("phase50-retry-worker").start(dispatch);

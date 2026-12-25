@@ -34,6 +34,7 @@ import com.tenio.core.transport.channel.ReliableStream;
 import java.nio.ByteBuffer;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 
 /**
  * Exercises reliable stream packet writer behavior through {@code
@@ -45,7 +46,7 @@ class ReliableStreamPacketWriterTest {
   void delegatesReadOnlyViewAndPreservesCallerBufferState() {
     ReliableStream stream = mock(ReliableStream.class);
     CompletableFuture<Void> completion = new CompletableFuture<>();
-    when(stream.write(org.mockito.ArgumentMatchers.any())).thenReturn(completion);
+    when(stream.write(ArgumentMatchers.any())).thenReturn(completion);
     ReliableStreamPacketWriter writer = new ReliableStreamPacketWriter(stream);
     ByteBuffer source = ByteBuffer.wrap(new byte[] {10, 20, 30, 40});
     source.position(1);
@@ -57,7 +58,7 @@ class ReliableStreamPacketWriterTest {
     assertEquals(3, source.limit());
     assertNotNull(result);
     assertEquals(completion, result);
-    verify(stream).write(org.mockito.ArgumentMatchers.argThat(buffer ->
+    verify(stream).write(ArgumentMatchers.argThat(buffer ->
         buffer.isReadOnly() && buffer.position() == 1 && buffer.limit() == 3));
   }
 }

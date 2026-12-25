@@ -40,14 +40,15 @@ import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
-
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelFuture;
 import java.io.IOException;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -218,8 +219,8 @@ class NettyWebSocketImplTest {
     Packet packetCopy = mock(Packet.class);
     Packet encodedPacket = mock(Packet.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    io.netty.channel.Channel channel = mock(io.netty.channel.Channel.class);
-    io.netty.channel.ChannelFuture future = mock(io.netty.channel.ChannelFuture.class);
+    Channel channel = mock(Channel.class);
+    ChannelFuture future = mock(ChannelFuture.class);
     when(packet.getRecipients()).thenReturn(List.of(session));
     when(packet.isMarkedAsLast()).thenReturn(true);
     when(packet.deepCopy()).thenReturn(packetCopy);
@@ -262,7 +263,7 @@ class NettyWebSocketImplTest {
     Packet encodedPacket = mock(Packet.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
     NetworkWriterStatistic writerStatistic = mock(NetworkWriterStatistic.class);
-    io.netty.channel.Channel nettyChannel = mock(io.netty.channel.Channel.class);
+    Channel nettyChannel = mock(Channel.class);
 
     when(packet.getRecipients()).thenReturn(List.of(session));
     when(packet.isMarkedAsLast()).thenReturn(false);
@@ -275,7 +276,7 @@ class NettyWebSocketImplTest {
     when(ConnectionContext.require(session).fetchWebSocketChannel()).thenReturn(nettyChannel);
     when(nettyChannel.isWritable()).thenReturn(true);
     when(nettyChannel.writeAndFlush(any())).thenReturn(
-        mock(io.netty.channel.ChannelFuture.class));
+        mock(ChannelFuture.class));
 
     webSocket.setPacketEncoder(encoder);
     webSocket.setNetworkWriterStatistic(writerStatistic);
@@ -312,8 +313,8 @@ class NettyWebSocketImplTest {
     Packet packetCopy = mock(Packet.class);
     Packet encodedPacket = mock(Packet.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    io.netty.channel.Channel channel = mock(io.netty.channel.Channel.class);
-    io.netty.channel.ChannelFuture future = mock(io.netty.channel.ChannelFuture.class);
+    Channel channel = mock(Channel.class);
+    ChannelFuture future = mock(ChannelFuture.class);
     when(packet.getRecipients()).thenReturn(List.of(session));
     when(packet.isMarkedAsLast()).thenReturn(true);
     when(packet.deepCopy()).thenReturn(packetCopy);

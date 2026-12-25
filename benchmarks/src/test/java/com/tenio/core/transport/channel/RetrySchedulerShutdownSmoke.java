@@ -34,6 +34,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Dependency-free concurrency smoke checks for the retry scheduler shutdown boundary. */
 public final class RetrySchedulerShutdownSmoke {
@@ -187,8 +188,8 @@ public final class RetrySchedulerShutdownSmoke {
         Future<Boolean> dispatch = executor.submit(scheduler::dispatchOne);
         require(callbackEntered.await(5, TimeUnit.SECONDS), "retirement callback did not enter");
         CountDownLatch retirementStarted = new CountDownLatch(1);
-        java.util.concurrent.atomic.AtomicReference<Thread> retirementThread =
-            new java.util.concurrent.atomic.AtomicReference<>();
+        AtomicReference<Thread> retirementThread =
+            new AtomicReference<>();
         Future<Boolean> retirement = executor.submit(() -> {
           retirementThread.set(Thread.currentThread());
           retirementStarted.countDown();
@@ -205,7 +206,7 @@ public final class RetrySchedulerShutdownSmoke {
     }
   }
 
-  private static void awaitBlocked(java.util.concurrent.atomic.AtomicReference<Thread> threadRef,
+  private static void awaitBlocked(AtomicReference<Thread> threadRef,
                                    String message) throws InterruptedException {
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
     while (System.nanoTime() < deadline) {

@@ -24,8 +24,11 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.staging;
 
+import com.tenio.core.api.session.Session;
+import com.tenio.core.session.internal.SessionRegistry;
+import com.tenio.core.transport.api.TransportProvider;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
-
+import com.tenio.core.transport.protocol.ReliablePacketStream;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -39,6 +42,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -183,13 +188,13 @@ public final class LocalPilotProcessScenarios {
       try {
         // A separate child must use the exact reactor outputs, not a stale local Maven JAR.
         // Portable verification still works when every type shares one output directory.
-        var classpathEntries = new java.util.LinkedHashSet<String>();
-        for (Class<?> type : java.util.List.of(LocalPilotProcessScenarios.class,
+        var classpathEntries = new LinkedHashSet<String>();
+        for (Class<?> type : List.of(LocalPilotProcessScenarios.class,
             LocalStagingPilot.class, NioTcpStreamTransportProvider.class,
-            com.tenio.core.api.session.Session.class,
-            com.tenio.core.session.internal.SessionRegistry.class,
-            com.tenio.core.transport.api.TransportProvider.class,
-            com.tenio.core.transport.protocol.ReliablePacketStream.class)) {
+            Session.class,
+            SessionRegistry.class,
+            TransportProvider.class,
+            ReliablePacketStream.class)) {
           classpathEntries.add(Path.of(type.getProtectionDomain().getCodeSource()
               .getLocation().toURI()).toString());
         }

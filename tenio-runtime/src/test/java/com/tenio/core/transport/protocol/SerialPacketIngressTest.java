@@ -34,6 +34,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -93,7 +94,7 @@ class SerialPacketIngressTest {
   void activeCallbackCountsAgainstBudgetAndFailureWaitsForIt() throws Exception {
     var entered = new CountDownLatch(1);
     var release = new CountDownLatch(1);
-    var seen = new java.util.concurrent.ConcurrentLinkedQueue<Integer>();
+    var seen = new ConcurrentLinkedQueue<Integer>();
     try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
       var ingress = new SerialPacketIngress(executor, bytes -> {
         seen.add((int) bytes[0]);

@@ -42,40 +42,81 @@ import com.tenio.core.service.Service;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
+import com.tenio.core.transport.channel.DatagramChannel;
+import com.tenio.core.transport.channel.ReliableMessageChannel;
+import com.tenio.core.transport.channel.ReliableStream;
 import jakarta.servlet.http.HttpServlet;
 import java.nio.ByteBuffer;
 import java.util.Map;
 
 /**
- * Defines the core network service functionality for the game server.
- * This interface provides comprehensive network management capabilities including
- * HTTP, WebSocket, TCP, and UDP protocol support.
+ * Coordinates the network lifecycle, admission, packet dispatch, response delivery,
+ * connection ownership and traffic accounting for the runtime.
  *
- * <p>Key features:
- * <ul>
- *   <li>Multiprotocol support (HTTP, WebSocket, TCP, UDP)</li>
- *   <li>Connection filtering and security</li>
- *   <li>Configurable worker thread pools</li>
- *   <li>Buffer size management</li>
- *   <li>SSL/TLS support for WebSocket</li>
- *   <li>Network statistics tracking</li>
- *   <li>Outbound queue management</li>
- * </ul>
+ * <h2>Transport delivery semantics</h2>
  *
- * <p>Configuration categories:
- * <ul>
- *   <li>HTTP Service: Web server configuration and servlet mapping</li>
- *   <li>WebSocket Service: Real-time communication settings</li>
- *   <li>Socket Service: TCP/UDP connection management</li>
- *   <li>Security: Connection filtering and SSL/TLS</li>
- * </ul>
+ * <p>Stream, message and datagram describe how data is delivered, not protocol names.
+ * Select a delivery path from the capabilities and channels exposed by the provider,
+ * not by inspecting the provider's implementation class.
  *
- * <p>Note: This service is responsible for managing all network-related
- * operations and should be properly configured before starting the server.
+ * <h3>Stream</h3>
+ * <p>A reliable ordered sequence of bytes without application packet boundaries.
+ * For example, TCP provides a byte stream; a future QUIC connection may provide
+ * multiple independent streams. A read may contain a partial packet, several
+ * packets, or a mixture of both. The runtime therefore applies packet framing,
+ * incrementally decodes complete packets, bounds unfinished ingress, and serializes
+ * writes that share a stream. The stream provider owns the physical I/O and
+ * its ordered delivery; a completed local write does not prove that the remote
+ * application processed the packet. Ordering is per stream, not across independent
+ * streams or other delivery paths.
+ *
+ * <h3>Message</h3>
+ * <p>A discrete payload whose boundaries are preserved by the transport.
+ * For example, WebSocket delivers messages rather than arbitrary socket reads:
+ * fragmentation of a message is reassembled before delivery to the application
+ * boundary. For a reliable ordered message channel, messages arrive in send order
+ * while the channel remains usable. The provider delivers a complete message and
+ * the runtime validates its size, decodes its contents and dispatches the request.
+ * Do not apply a byte-stream length prefix merely to recover boundaries that the
+ * message provider already supplies. Preserve message order, bound pending
+ * delivery, and treat local write completion separately from remote processing.
+ *
+ * <h3>Datagram</h3>
+ * <p>A discrete, unreliable packet that preserves its boundary but may be lost,
+ * duplicated or reordered. Examples include UDP and future QUIC datagrams.
+ * The provider reports a complete datagram or a drop; the runtime must never
+ * decode a truncated payload as a complete packet. Validate size, peer and current
+ * connection ownership before dispatch. A datagram send is a bounded local
+ * attempt, not an acknowledgement, reliability guarantee or promise of delivery.
+ * Datagrams are useful for time-sensitive state updates that tolerate loss and
+ * reordering. Commands requiring reliable delivery should use a suitable reliable
+ * channel, unless the application explicitly implements its own recovery policy.
+ * Do not silently retry or reroute datagrams through a reliable transport.
+ *
+ * <h2>Ownership and routing</h2>
+ * <p>A connection owns the available physical channels; a session owns the
+ * authenticated application state. Neither a stream nor a message nor a datagram
+ * creates a new session merely by existing. A transport may support multiple
+ * delivery semantics on one connection. Cross-channel order is not guaranteed,
+ * and application acknowledgement, authentication, session recovery and queue
+ * policy remain runtime responsibilities. HTTP servlet services have a separate
+ * request/response lifecycle and are not an ordinary player delivery channel.
+ *
+ * <p>Providers own bind addresses, protocol negotiation, physical reads and writes,
+ * encryption and transport cleanup. The runtime owns configuration selection,
+ * admission, connection association, application packet handling, bounded queues,
+ * delivery policy, statistics, and orderly shutdown coordination. The current
+ * runtime supports a primary reliable stream, a reliable message route through
+ * the WebSocket adapter, and an authenticated connectionless datagram companion.
+ * Multiplexed channels and native datagrams on a single future connection must
+ * be selected and verified explicitly; they are not implied by these definitions.
  *
  * @see NetworkImpl
  * @see ConnectionManager
- * @see ConnectionFilter
+ * @see ReliableStream
+ * @see ReliableMessageChannel
+ * @see DatagramChannel
+ * @see com.tenio.core.transport.channel.DatagramSender
  * @see OutboundQueue
  * @since 0.3.0
  */

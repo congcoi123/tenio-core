@@ -37,12 +37,13 @@ import static org.mockito.Mockito.when;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.engine.manager.ConnectionTicketsQueueManager;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
@@ -100,7 +101,7 @@ class SocketWriterHandlerTest {
   @Test
   @DisplayName("send with closed socket channel skips writing and clears queue")
   void testSendWithClosedSocketChannelClearsQueue() {
-    var closedChannel = mock(java.nio.channels.SocketChannel.class);
+    var closedChannel = mock(SocketChannel.class);
     Connection session = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
@@ -219,7 +220,7 @@ class SocketWriterHandlerTest {
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.isFragmented()).thenReturn(false);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
-    when(channel.write(any(ByteBuffer.class))).thenThrow(new java.io.IOException("write error"));
+    when(channel.write(any(ByteBuffer.class))).thenThrow(new IOException("write error"));
     when(session.isActivated()).thenReturn(false);
 
     assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
@@ -314,7 +315,7 @@ class SocketWriterHandlerTest {
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.isFragmented()).thenReturn(false);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
-    when(channel.write(any(ByteBuffer.class))).thenThrow(new java.io.IOException("write error"));
+    when(channel.write(any(ByteBuffer.class))).thenThrow(new IOException("write error"));
     when(session.isActivated()).thenReturn(true);
 
     assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
@@ -371,9 +372,9 @@ class SocketWriterHandlerTest {
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.isFragmented()).thenReturn(false);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
-    when(channel.write(any(ByteBuffer.class))).thenThrow(new java.io.IOException("write error"));
+    when(channel.write(any(ByteBuffer.class))).thenThrow(new IOException("write error"));
     when(session.isActivated()).thenReturn(true);
-    doThrow(new java.io.IOException("close error")).when(session)
+    doThrow(new IOException("close error")).when(session)
         .close(ConnectionDisconnectMode.LOST_IN_WRITTEN, PlayerDisconnectMode.CONNECTION_LOST);
 
     assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
@@ -422,7 +423,7 @@ class SocketWriterHandlerTest {
 
     when(ConnectionContext.require(session).fetchSocketChannel()).thenReturn(null);
     when(session.isActivated()).thenReturn(true);
-    doThrow(new java.io.IOException("close failed")).when(session)
+    doThrow(new IOException("close failed")).when(session)
         .close(ConnectionDisconnectMode.LOST_IN_WRITTEN, PlayerDisconnectMode.CONNECTION_LOST);
 
     assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
@@ -455,7 +456,7 @@ class SocketWriterHandlerTest {
     when(selectionKey.interestOps()).thenReturn(SelectionKey.OP_READ);
     when(packet.isMarkedAsLast()).thenReturn(true);
     when(session.isActivated()).thenReturn(true);
-    doThrow(new java.io.IOException("close failed")).when(session)
+    doThrow(new IOException("close failed")).when(session)
         .close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
 
     assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));

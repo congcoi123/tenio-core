@@ -35,12 +35,13 @@ import static org.mockito.Mockito.mock;
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.network.entity.inbound.Request;
+import com.tenio.core.transport.channel.DatagramSender;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import com.tenio.core.transport.channel.DatagramSender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 /**
  * Exercises datagram request behavior through {@code testNewInstanceCreatesNonNull}, {@code
@@ -90,7 +91,7 @@ class DatagramRequestTest {
   @Test
   @DisplayName("setSender stores the DatagramChannel and getSender returns it")
   void testSetAndGetSender() throws Exception {
-    DatagramSender channel = org.mockito.Mockito.mock(DatagramSender.class);
+    DatagramSender channel = Mockito.mock(DatagramSender.class);
     request.setSender(channel);
     assertEquals(channel, request.getSender());
   }

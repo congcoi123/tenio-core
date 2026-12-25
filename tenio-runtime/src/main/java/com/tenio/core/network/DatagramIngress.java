@@ -37,8 +37,15 @@ import java.net.SocketAddress;
 import java.util.Objects;
 
 /**
- * Connects independent UDP transport callbacks to the existing Core packet policy,
- * authenticated connection registry, statistics and request queue.
+ * Dispatches complete connectionless datagrams from a provider-owned listener.
+ * Datagrams preserve packet boundaries but offer no ordering or delivery
+ * guarantee. Unknown associations go through the application access validation
+ * event; known associations must match the current authenticated connection
+ * and observed remote peer before entering the request queue.
+ * Oversized or capacity-rejected packets are accounted for as drops rather
+ * than treated as truncated messages.
+ *
+ * @see Network
  *
  * @since 2.0.0
  */

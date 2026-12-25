@@ -35,15 +35,16 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.utility.SocketUtility;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.network.zero.handler.DatagramIoHandler;
+import com.tenio.core.transport.nio.NioDatagramSender;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.net.StandardSocketOptions;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
-import com.tenio.core.transport.nio.NioDatagramSender;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
+import java.util.Objects;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -292,7 +293,7 @@ public final class DatagramReaderHandler extends SystemLogger {
               // A local staged association is fixed to its authenticated UDP endpoint.
               // Never let an unauthenticated convey ID update that endpoint.
               if (!session.containsUdp() || session.getUdpConveyId() != udpConvey
-                  || !java.util.Objects.equals(session.getDatagramRemoteAddress(), info.remoteAddress)) {
+                  || !Objects.equals(session.getDatagramRemoteAddress(), info.remoteAddress)) {
                 networkReaderStatistic.updateReadDroppedPackets(1);
                 continue;
               }

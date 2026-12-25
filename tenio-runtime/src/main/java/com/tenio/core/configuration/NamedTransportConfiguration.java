@@ -24,26 +24,28 @@ THE SOFTWARE.
 
 package com.tenio.core.configuration;
 
+import com.tenio.core.transport.api.DatagramListenerProvider;
+import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.api.DrainableStreamTransportProvider;
 import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.api.TransportRegistry;
-import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
-import com.tenio.core.transport.api.DatagramListenerProvider;
-import com.tenio.core.transport.api.DatagramListenerProviders;
-import com.tenio.core.transport.configuration.TransportServerConfig;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.TcpTransportSelection;
 import com.tenio.core.transport.configuration.TransportConfigurationSchema;
 import com.tenio.core.transport.configuration.TransportConfigurationSchemas;
+import com.tenio.core.transport.configuration.TransportServerConfig;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.ServiceConfigurationError;
+import java.util.Set;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
@@ -173,7 +175,7 @@ final class NamedTransportConfiguration {
     }
     integer("Server.version-code", sharedServer.get("version-code"), 0);
     String profile = sharedServer.get("profile");
-    if (!profile.isBlank() && java.util.Arrays.stream(profile.split(","))
+    if (!profile.isBlank() && Arrays.stream(profile.split(","))
         .noneMatch(value -> !value.isBlank())) {
       throw invalid("Server.profile", "use comma-separated names or an empty profile");
     }
@@ -215,7 +217,7 @@ final class NamedTransportConfiguration {
         String runtime = QUEUE_RUNTIME_KEYS.get(key);
         node.setAttribute("name", runtime);
         if (overrides.remove(key) != null) {
-          paths.put(key, "/PROP_" + runtime.replace('-', '_').toUpperCase(java.util.Locale.ROOT));
+          paths.put(key, "/PROP_" + runtime.replace('-', '_').toUpperCase(Locale.ROOT));
         }
       }
     }
@@ -460,7 +462,7 @@ final class NamedTransportConfiguration {
     String prefix = key.endsWith("-reader") || key.endsWith("-writer")
         || key.endsWith("-producer") || key.endsWith("-consumer")
         ? "WORKER_" : "NETWORK_PROP_";
-    return "/" + prefix + key.replace('-', '_').toUpperCase(java.util.Locale.ROOT);
+    return "/" + prefix + key.replace('-', '_').toUpperCase(Locale.ROOT);
   }
 
   /**

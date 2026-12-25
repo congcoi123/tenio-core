@@ -24,14 +24,14 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.connection.implement;
 
-import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -116,7 +116,7 @@ class SlowQueueWarningTest {
     private int warningsFromConcurrentCalls(SlowQueueWarning gate) throws Exception {
         var start = new CountDownLatch(1);
         var ready = new CountDownLatch(32);
-        var results = new ArrayList<java.util.concurrent.Future<Boolean>>();
+        var results = new ArrayList<Future<Boolean>>();
         try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
             for (int i = 0; i < 32; i++) {
                 results.add(workers.submit(

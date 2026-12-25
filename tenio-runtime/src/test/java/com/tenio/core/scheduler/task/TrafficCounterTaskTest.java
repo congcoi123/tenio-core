@@ -26,6 +26,7 @@ package com.tenio.core.scheduler.task;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
@@ -81,7 +82,7 @@ class TrafficCounterTaskTest {
   void testSampleEmitsBandwidthInfo() {
     task.sample();
     Mockito.verify(eventManager).emit(
-        Mockito.eq(com.tenio.core.configuration.define.ServerEvent.FETCHED_BANDWIDTH_INFO),
+        Mockito.eq(ServerEvent.FETCHED_BANDWIDTH_INFO),
         Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(),
         Mockito.any()
     );

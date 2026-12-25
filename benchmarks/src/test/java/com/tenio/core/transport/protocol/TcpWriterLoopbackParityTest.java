@@ -39,6 +39,7 @@ import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -213,9 +214,9 @@ class TcpWriterLoopbackParityTest {
           }
           view.limit(oldLimit);
         }
-        return java.util.concurrent.CompletableFuture.completedFuture(null);
+        return CompletableFuture.completedFuture(null);
       } catch (Exception failure) {
-        return java.util.concurrent.CompletableFuture.failedFuture(failure);
+        return CompletableFuture.failedFuture(failure);
       }
     }
 
@@ -223,9 +224,9 @@ class TcpWriterLoopbackParityTest {
     public CompletionStage<Void> closeAsync() {
       try {
         channel.shutdownOutput();
-        return java.util.concurrent.CompletableFuture.completedFuture(null);
+        return CompletableFuture.completedFuture(null);
       } catch (Exception failure) {
-        return java.util.concurrent.CompletableFuture.failedFuture(failure);
+        return CompletableFuture.failedFuture(failure);
       }
     }
   }

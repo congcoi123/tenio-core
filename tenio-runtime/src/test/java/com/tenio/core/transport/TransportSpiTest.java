@@ -31,8 +31,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tenio.core.transport.api.DefaultTransportRegistry;
 import com.tenio.core.transport.api.TransportProvider;
+import com.tenio.core.transport.api.TransportServer;
 import com.tenio.core.transport.capability.TransportCapabilities;
 import com.tenio.core.transport.configuration.TransportServerConfig;
+import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -80,7 +82,7 @@ class TransportSpiTest {
 
   @Test
   void serverConfigurationIsDefensivelyCopied() {
-    var options = new java.util.HashMap<String, String>();
+    var options = new HashMap<String, String>();
     options.put("backlog", "128");
     var config = new TransportServerConfig("127.0.0.1", 9000, options);
     options.put("backlog", "256");
@@ -115,7 +117,7 @@ class TransportSpiTest {
       }
 
       @Override
-      public com.tenio.core.transport.api.TransportServer createServer(
+      public TransportServer createServer(
           TransportServerConfig config) {
         throw new UnsupportedOperationException("Test provider does not create servers");
       }

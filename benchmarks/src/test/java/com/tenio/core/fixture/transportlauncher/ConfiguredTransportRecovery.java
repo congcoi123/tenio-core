@@ -26,15 +26,16 @@ package com.tenio.core.fixture.transportlauncher;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataUtility;
-import com.tenio.common.data.zero.ZeroMap;
 import com.tenio.common.data.msgpack.element.MsgPackMap;
+import com.tenio.common.data.zero.ZeroMap;
 import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.entity.Player;
-import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.recovery.RecoveryPolicy;
 import com.tenio.core.server.ServerImpl;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 /** Opt-in test-only recovery authority; tokens never leave the disposable loopback fixture. */
@@ -84,7 +85,7 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
     }
     String marker = map.getString("logical");
     String physical = Long.toString(binding.physicalConnectionId());
-    if (!java.util.Objects.equals(marker, binding.session().attributes().get(LOGICAL_MARKER))) {
+    if (!Objects.equals(marker, binding.session().attributes().get(LOGICAL_MARKER))) {
       throw new IllegalStateException("Recovery snapshot lost the original session");
     }
     DataCollection reply;

@@ -186,7 +186,7 @@ class HttpUtilityTest {
   void testGetBodyTextIOException() throws Exception {
     HttpServletRequest request = Mockito.mock(HttpServletRequest.class);
     Mockito.when(request.getMethod()).thenReturn("POST");
-    Mockito.when(request.getReader()).thenThrow(new java.io.IOException("read error"));
+    Mockito.when(request.getReader()).thenThrow(new IOException("read error"));
     String result = HttpUtility.INSTANCE.getBodyText(request);
     assertEquals("", result);
   }
@@ -195,7 +195,7 @@ class HttpUtilityTest {
   @DisplayName("Test sendResponseJson when getWriter throws IOException does not propagate")
   void testSendResponseJsonWriterIOException() throws Exception {
     HttpServletResponse response = Mockito.mock(HttpServletResponse.class);
-    Mockito.when(response.getWriter()).thenThrow(new java.io.IOException("write error"));
+    Mockito.when(response.getWriter()).thenThrow(new IOException("write error"));
     // Should not throw - exception is caught internally
     HttpUtility.INSTANCE.sendResponseJson(response, 200, "payload");
   }

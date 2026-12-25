@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.protocol;
 
+import java.util.Arrays;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.transport.legacy.protocol.OutboundQueueDispatcher;
 
@@ -223,7 +224,7 @@ class TenioTcpCodecParityTest {
     assertEquals(1, outputB.size());
     assertEquals("plain", ((MsgPackMap) outputB.getFirst()).getString("name"));
 
-    byte[] remainderAndNext = join(java.util.Arrays.copyOfRange(compressed, 2, compressed.length),
+    byte[] remainderAndNext = join(Arrays.copyOfRange(compressed, 2, compressed.length),
         plain);
     routeA.deliver(remainderAndNext, 0, remainderAndNext.length);
     assertEquals(2, outputA.size());

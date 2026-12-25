@@ -50,6 +50,7 @@ import com.tenio.core.network.zero.engine.reader.SocketReaderHandler;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.network.zero.handler.DatagramIoHandler;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
+import com.tenio.core.transport.nio.LocalDatagramDelivery;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
@@ -59,6 +60,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BiConsumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -100,7 +102,7 @@ class ZeroReaderImplTest {
   @Test
   void independentUdpTopologyRejectsOutOfRangeReadersBeforeBinding() {
     assertThrows(IllegalArgumentException.class,
-        () -> com.tenio.core.transport.nio.LocalDatagramDelivery.configuredChannelCount(17, 1));
+        () -> LocalDatagramDelivery.configuredChannelCount(17, 1));
   }
 
   @Test
@@ -310,7 +312,7 @@ class ZeroReaderImplTest {
 
     ZeroReaderListener readerListener = (ZeroReaderListener) reader;
     for (int i = 0; i < 4; i++) {
-      readerListener.acceptClientSocketChannel(mock(SocketChannel.class), mock(java.util.function.BiConsumer.class), mock(Runnable.class));
+      readerListener.acceptClientSocketChannel(mock(SocketChannel.class), mock(BiConsumer.class), mock(Runnable.class));
     }
 
     verify(handler, times(4)).registerClientSocketChannel(any(), any(), any());
@@ -335,7 +337,7 @@ class ZeroReaderImplTest {
     SocketChannel channel = SocketChannel.open();
     try {
       ZeroReaderListener readerListener = (ZeroReaderListener) reader;
-      assertDoesNotThrow(() -> readerListener.acceptClientSocketChannel(channel, mock(java.util.function.BiConsumer.class),
+      assertDoesNotThrow(() -> readerListener.acceptClientSocketChannel(channel, mock(BiConsumer.class),
           mock(Runnable.class)));
     } finally {
       channel.close();

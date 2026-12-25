@@ -24,6 +24,8 @@ THE SOFTWARE.
 
 package com.tenio.core.network.zero.engine.writer.implement;
 
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -267,7 +269,7 @@ class DatagramWriterHandlerTest {
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
     ConnectionTicketsQueueManager queueManager = mock(ConnectionTicketsQueueManager.class);
-    java.util.concurrent.BlockingQueue<Connection> ticketsQueue = new java.util.concurrent.LinkedBlockingQueue<>();
+    BlockingQueue<Connection> ticketsQueue = new LinkedBlockingQueue<>();
 
     handler.setPacketEncoder(encoder);
     handler.setSessionTicketsQueueManager(queueManager);

@@ -131,7 +131,7 @@ public final class Bootstrapper extends SystemLogger {
      * @param packages   extra packages to scan
      * @throws Exception when discovery, construction or injection fails
      */
-    public void runWithProfiles(Class<?> entryClass, java.util.Set<String> names, String... packages) throws Exception {
+    public void runWithProfiles(Class<?> entryClass, Set<String> names, String... packages) throws Exception {
         profileSelection = new ProfileSelection(names);
         injector.setProfiles(profileSelection.activeProfiles());
         runSelected(entryClass, packages);

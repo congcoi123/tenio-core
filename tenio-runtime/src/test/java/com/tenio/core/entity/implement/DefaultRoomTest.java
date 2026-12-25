@@ -46,11 +46,12 @@ import com.tenio.core.entity.setting.strategy.RoomCredentialValidatedStrategy;
 import com.tenio.core.entity.setting.strategy.RoomPlayerSlotGeneratedStrategy;
 import com.tenio.core.exception.PlayerJoinedRoomException;
 import com.tenio.core.exception.SwitchedPlayerRoleInRoomException;
+import java.util.Iterator;
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.Iterator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 /**
  * Exercises default room behavior through {@code testNewInstance}, {@code testSettersAndGetters}, {@code
@@ -190,11 +191,11 @@ class DefaultRoomTest {
     room.setMaxParticipants(2);
     room.setMaxSpectators(1);
     room.setCapacity(2, 1);
-    org.mockito.Mockito.when(pm.getSnapshotPlayerCount()).thenReturn(0);
+    Mockito.when(pm.getSnapshotPlayerCount()).thenReturn(0);
     assertFalse(room.isSnapshotFull());
-    org.mockito.Mockito.when(pm.getSnapshotPlayerCount()).thenReturn(3);
+    Mockito.when(pm.getSnapshotPlayerCount()).thenReturn(3);
     assertTrue(room.isSnapshotFull());
-    org.mockito.Mockito.when(pm.getSnapshotPlayerCount()).thenReturn(0);
+    Mockito.when(pm.getSnapshotPlayerCount()).thenReturn(0);
     assertTrue(room.isSnapshotEmpty());
   }
 
@@ -574,7 +575,7 @@ class DefaultRoomTest {
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
     when(pm.getSnapshotPlayersList()).thenReturn(List.of());
-    org.mockito.Mockito.doThrow(new IllegalArgumentException("slot taken"))
+    Mockito.doThrow(new IllegalArgumentException("slot taken"))
         .when(slotStrategy).tryTakeSlot(3);
     Player player = mock(Player.class);
     PlayerJoinedRoomException ex = assertThrows(PlayerJoinedRoomException.class,
@@ -615,7 +616,7 @@ class DefaultRoomTest {
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
     when(pm.getSnapshotPlayersList()).thenReturn(List.of());
-    org.mockito.Mockito.doThrow(new IllegalArgumentException("slot taken"))
+    Mockito.doThrow(new IllegalArgumentException("slot taken"))
         .when(slotStrategy).tryTakeSlot(5);
     Player player = mock(Player.class);
     when(player.getIdentity()).thenReturn("dave");

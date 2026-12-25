@@ -24,18 +24,18 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.staging;
 
-import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
-
-import com.tenio.core.transport.channel.TransportDrainDeadlineException;
-
 import com.tenio.core.transport.api.DrainableTransportConnection;
 import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.api.TransportListener;
+import com.tenio.core.transport.channel.TransportDrainDeadlineException;
 import com.tenio.core.transport.configuration.TransportServerConfig;
+import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -110,9 +110,9 @@ final class StagedDrainScenarios {
   }
 
   private static void withRawConnection(RawConnectionCheck check) throws Exception {
-    var accepted = new java.util.concurrent.CompletableFuture<DrainableTransportConnection>();
+    var accepted = new CompletableFuture<DrainableTransportConnection>();
     var server = new NioTcpStreamTransportProvider()
-        .createServer(new TransportServerConfig("127.0.0.1", 0, java.util.Map.of()));
+        .createServer(new TransportServerConfig("127.0.0.1", 0, Map.of()));
     server.setListener(new TransportListener() {
       @Override public void onConnection(TransportConnection connection) {
         accepted.complete((DrainableTransportConnection) connection);

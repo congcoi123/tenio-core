@@ -31,10 +31,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.nio.ByteBuffer;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.SocketChannel;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 
 /**
  * Exercises selector reliable stream registry behavior through {@code
@@ -51,8 +53,8 @@ class SelectorReliableStreamRegistryTest {
     when(key.isValid()).thenReturn(true);
     when(key.isWritable()).thenReturn(true);
     when(key.interestOps()).thenReturn(SelectionKey.OP_READ | SelectionKey.OP_WRITE);
-    when(channel.write(org.mockito.ArgumentMatchers.any(java.nio.ByteBuffer.class))).thenAnswer(invocation -> {
-      var buffer = (java.nio.ByteBuffer) invocation.getArgument(0);
+    when(channel.write(ArgumentMatchers.any(ByteBuffer.class))).thenAnswer(invocation -> {
+      var buffer = (ByteBuffer) invocation.getArgument(0);
       int count = buffer.remaining();
       buffer.position(buffer.limit());
       return count;

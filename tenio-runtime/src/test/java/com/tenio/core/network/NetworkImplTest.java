@@ -44,29 +44,35 @@ import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.jetty.JettyHttp;
 import com.tenio.core.network.netty.NettyWebSocket;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.transport.legacy.ServiceLegacyTransportAdapter;
+import com.tenio.core.transport.nio.LocalDatagramDelivery;
 import jakarta.servlet.http.HttpServlet;
+import java.io.IOException;
 import java.lang.reflect.Field;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mockito;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
 
 /**
  * Exercises network impl behavior through {@code testStartAndShutdown}, {@code testInitialize}, {@code
@@ -285,24 +291,24 @@ class NetworkImplTest {
   void udpOnlyConfigurationStartsNioWithoutZeroEngine() throws Exception {
     service.configurePrimaryNio(true);
     int port;
-    try (var reserve = new java.net.DatagramSocket(0, java.net.InetAddress.getByName("127.0.0.1"))) {
+    try (var reserve = new DatagramSocket(0, InetAddress.getByName("127.0.0.1"))) {
       port = reserve.getLocalPort();
     }
     var udp = new SocketConfiguration("udp", TransportType.UDP, port, 1);
     service.setSocketAcceptorServerAddress("127.0.0.1");
     service.setSocketReaderWorkers(1);
     service.setSocketReaderBufferSize(1024);
-    service.setPacketDecoder(mock(com.tenio.core.network.codec.decoder.BinaryPacketDecoder.class));
+    service.setPacketDecoder(mock(BinaryPacketDecoder.class));
     service.setDatagramPacketPolicy(mock(
-        com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy.class));
+        DatagramPacketPolicy.class));
     service.setSocketConfigurations(null, udp, null);
     service.initialize();
     try {
       service.start();
       service.activate();
 
-      assertThrows(java.io.IOException.class, () -> {
-        try (var occupied = com.tenio.core.transport.nio.LocalDatagramDelivery.bindExclusive(port)) {
+      assertThrows(IOException.class, () -> {
+        try (var occupied = LocalDatagramDelivery.bindExclusive(port)) {
           assertTrue(occupied.isOpen());
         }
       });
@@ -310,7 +316,7 @@ class NetworkImplTest {
       service.shutdown();
     }
 
-    try (var rebound = com.tenio.core.transport.nio.LocalDatagramDelivery.bindExclusive(port)) {
+    try (var rebound = LocalDatagramDelivery.bindExclusive(port)) {
       assertTrue(rebound.isOpen());
     }
   }
@@ -398,12 +404,12 @@ class NetworkImplTest {
   @DisplayName("Test write() with unowned TCP cannot fall back")
   void testWriteWithTcpSession() {
     Connection session = mock(ConnectionContext.class);
-    org.mockito.Mockito.when(session.isTcp()).thenReturn(true);
-    org.mockito.Mockito.when(session.containsUdp()).thenReturn(false);
+    Mockito.when(session.isTcp()).thenReturn(true);
+    Mockito.when(session.containsUdp()).thenReturn(false);
 
-    com.tenio.common.data.DataCollection content = mock(com.tenio.common.data.DataCollection.class);
-    org.mockito.Mockito.when(content.getType()).thenReturn(com.tenio.common.data.DataType.ZERO);
-    org.mockito.Mockito.when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
+    DataCollection content = mock(DataCollection.class);
+    Mockito.when(content.getType()).thenReturn(DataType.ZERO);
+    Mockito.when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
 
     ResponseImpl response = ResponseImpl.newInstance();
     response.setContent(content);
@@ -417,26 +423,26 @@ class NetworkImplTest {
   @DisplayName("Test write() with WebSocket session adds to websocket sessions")
   void testWriteWithWebSocketSession() {
     Connection session = mock(ConnectionContext.class);
-    org.mockito.Mockito.when(session.isTcp()).thenReturn(false);
-    org.mockito.Mockito.when(session.isWebSocket()).thenReturn(true);
+    Mockito.when(session.isTcp()).thenReturn(false);
+    Mockito.when(session.isWebSocket()).thenReturn(true);
 
-    com.tenio.common.data.DataCollection content = mock(com.tenio.common.data.DataCollection.class);
-    org.mockito.Mockito.when(content.getType()).thenReturn(com.tenio.common.data.DataType.ZERO);
-    org.mockito.Mockito.when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
+    DataCollection content = mock(DataCollection.class);
+    Mockito.when(content.getType()).thenReturn(DataType.ZERO);
+    Mockito.when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
 
     ResponseImpl response = ResponseImpl.newInstance();
     response.setContent(content);
     response.setRecipientConnection(session);
 
     assertDoesNotThrow(() -> service.write(response, false));
-    verify(nettyService).write(org.mockito.Mockito.any());
+    verify(nettyService).write(Mockito.any());
   }
 
   @Test
   @DisplayName("Test write() with no sessions does not call any service write")
   void testWriteWithNoSessions() {
-    com.tenio.common.data.DataCollection content = mock(com.tenio.common.data.DataCollection.class);
-    Mockito.when(content.getType()).thenReturn(com.tenio.common.data.DataType.ZERO);
+    DataCollection content = mock(DataCollection.class);
+    Mockito.when(content.getType()).thenReturn(DataType.ZERO);
 
     ResponseImpl response = ResponseImpl.newInstance();
     response.setContent(content);
@@ -447,8 +453,8 @@ class NetworkImplTest {
   @Test
   @DisplayName("write() with a recipient player emits SEND_MESSAGE_TO_PLAYER event")
   void testWriteWithRecipientPlayer() {
-    com.tenio.common.data.DataCollection content = mock(com.tenio.common.data.DataCollection.class);
-    Mockito.when(content.getType()).thenReturn(com.tenio.common.data.DataType.ZERO);
+    DataCollection content = mock(DataCollection.class);
+    Mockito.when(content.getType()).thenReturn(DataType.ZERO);
     Player player = mock(Player.class);
 
     ResponseImpl response = ResponseImpl.newInstance();
@@ -461,8 +467,8 @@ class NetworkImplTest {
   @Test
   @DisplayName("write() with unowned UDP cannot fall back")
   void testWriteWithDatagramSession() {
-    com.tenio.common.data.DataCollection content = mock(com.tenio.common.data.DataCollection.class);
-    Mockito.when(content.getType()).thenReturn(com.tenio.common.data.DataType.ZERO);
+    DataCollection content = mock(DataCollection.class);
+    Mockito.when(content.getType()).thenReturn(DataType.ZERO);
     Mockito.when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
     Connection session = mock(ConnectionContext.class);
     Mockito.when(session.isTcp()).thenReturn(true);
@@ -579,8 +585,8 @@ class NetworkImplTest {
   @Test
   @DisplayName("write() with markedAsLast=true sets the last flag on the packet")
   void testWriteWithMarkedAsLast() {
-    com.tenio.common.data.DataCollection content = mock(com.tenio.common.data.DataCollection.class);
-    Mockito.when(content.getType()).thenReturn(com.tenio.common.data.DataType.ZERO);
+    DataCollection content = mock(DataCollection.class);
+    Mockito.when(content.getType()).thenReturn(DataType.ZERO);
     Mockito.when(content.toBinaries()).thenReturn(new byte[]{1});
     Connection session = mock(ConnectionContext.class);
     Mockito.when(session.isTcp()).thenReturn(false);
@@ -598,7 +604,7 @@ class NetworkImplTest {
   @DisplayName("initialize() calls httpService.initialize() when httpServiceInitialized=true")
   void testInitializeCallsServicesWhenInitialized() {
     SocketConfiguration wsConfig = mock(SocketConfiguration.class);
-    service.setHttpConfiguration(1, 8080, java.util.Map.of("ping", mock(HttpServlet.class)));
+    service.setHttpConfiguration(1, 8080, Map.of("ping", mock(HttpServlet.class)));
     service.setSocketConfigurations(null, null, wsConfig);
     assertDoesNotThrow(() -> service.initialize());
     verify(jettyService).initialize();
@@ -608,8 +614,8 @@ class NetworkImplTest {
   @Test
   @DisplayName("write() with non-session recipients emits SEND_MESSAGE_TO_PLAYER")
   void testWriteWithNonSessionRecipientPlayers() throws Exception {
-    com.tenio.common.data.DataCollection content = mock(com.tenio.common.data.DataCollection.class);
-    Mockito.when(content.getType()).thenReturn(com.tenio.common.data.DataType.ZERO);
+    DataCollection content = mock(DataCollection.class);
+    Mockito.when(content.getType()).thenReturn(DataType.ZERO);
     Player player = mock(Player.class);
 
     ResponseImpl response = ResponseImpl.newInstance();
@@ -623,7 +629,7 @@ class NetworkImplTest {
     nonSessionPlayers.add(player);
     nonSessionField.set(response, nonSessionPlayers);
 
-    java.util.concurrent.atomic.AtomicInteger messageSent = new java.util.concurrent.atomic.AtomicInteger();
+    AtomicInteger messageSent = new AtomicInteger();
     AtomicBoolean messageReceived = new AtomicBoolean();
     eventManager.on(ServerEvent.SEND_MESSAGE_TO_PLAYER, params -> {
       assertEquals(player, params[0]);

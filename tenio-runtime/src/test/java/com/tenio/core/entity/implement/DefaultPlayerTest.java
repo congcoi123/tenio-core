@@ -125,7 +125,7 @@ class DefaultPlayerTest {
     assertFalse(player.isReconnectGracePeriodExpired());
 
     PlayerOwnership.require(player).setConnection(null);
-    java.lang.reflect.Field field = DefaultPlayer.class.getDeclaredField("disconnectedTime");
+    var field = DefaultPlayer.class.getDeclaredField("disconnectedTime");
     field.setAccessible(true);
     field.set(player, System.currentTimeMillis() - 2000L);
 
@@ -267,7 +267,7 @@ class DefaultPlayerTest {
     Player player = DefaultPlayer.newInstance("Test");
     AtomicReference<Field> captured = new AtomicReference<>();
     player.onUpdateListener(captured::set);
-    player.setRoleInRoom(com.tenio.core.entity.define.room.PlayerRoleInRoom.PARTICIPANT);
+    player.setRoleInRoom(PlayerRoleInRoom.PARTICIPANT);
     assertEquals(Field.ROLE_IN_ROOM, captured.get());
   }
 

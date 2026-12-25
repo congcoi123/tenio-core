@@ -35,6 +35,7 @@ import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.SocketChannel;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 /**
  * Exercises reliable stream connection lifecycle behavior through {@code
@@ -147,7 +148,7 @@ class ReliableStreamConnectionLifecycleTest {
     assertFalse(registration.retire());
     assertEquals(0, lifecycle.size());
     assertEquals(0, registry.size());
-    org.mockito.Mockito.verify(channel, org.mockito.Mockito.never()).close();
+    Mockito.verify(channel, Mockito.never()).close();
   }
 
   private static SelectorSocketChannelReliableStream stream(SocketChannel channel,

@@ -38,6 +38,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -194,7 +195,7 @@ class LegacyWritableRetrySchedulerTest {
     assertEquals(0, scheduler.registrationCount());
     assertEquals(LegacyWritableRetryScheduler.SignalResult.STALE, scheduler.signal(key, 41));
     assertFalse(scheduler.dispatchOne());
-    org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+    Assertions.assertThrows(IllegalStateException.class,
         () -> scheduler.register(validKey(), 42, callbacks::incrementAndGet));
     assertEquals(0, callbacks.get());
   }
@@ -323,7 +324,7 @@ class LegacyWritableRetrySchedulerTest {
     });
 
     assertEquals(LegacyWritableRetryScheduler.SignalResult.ENQUEUED, scheduler.signal(key, 61));
-    org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, scheduler::dispatchOne);
+    Assertions.assertThrows(IllegalStateException.class, scheduler::dispatchOne);
     assertEquals(0, scheduler.pendingCount());
     assertEquals(LegacyWritableRetryScheduler.SignalResult.ENQUEUED, scheduler.signal(key, 61));
     assertTrue(scheduler.dispatchOne());

@@ -28,14 +28,15 @@ import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
+import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.netty.NettyWebSocketImpl;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.engine.implement.ZeroWriterImpl;
@@ -47,13 +48,14 @@ import io.netty.channel.Channel;
 import io.netty.channel.DefaultChannelPromise;
 import io.netty.util.ReferenceCountUtil;
 import io.netty.util.concurrent.ImmediateEventExecutor;
+import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.nio.channels.SocketChannel;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import java.io.IOException;
-import java.nio.channels.SocketChannel;
-import java.util.List;
+import org.mockito.Mockito;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -121,7 +123,7 @@ class FinalWriteFailureTest {
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         assertSame(failure, assertThrows(IllegalStateException.class,
                 () -> writer.enqueuePacket(packet(session, finalPacket))));
-        verify(session, finalPacket ? org.mockito.Mockito.times(1) : never())
+        verify(session, finalPacket ? Mockito.times(1) : never())
                 .close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
     }
 
@@ -144,7 +146,7 @@ class FinalWriteFailureTest {
         var session = session();
         var queue = mock(OutboundQueue.class);
         var packet = packet(session, true);
-        packet.setTransportType(com.tenio.core.network.define.TransportType.TCP);
+        packet.setTransportType(TransportType.TCP);
         when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
         when(queue.peek()).thenReturn(packet);
         var socketWriter = mock(WriterHandler.class);
@@ -153,7 +155,7 @@ class FinalWriteFailureTest {
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         var method = ZeroWriterImpl.class.getDeclaredMethod("processSessionQueue", Connection.class, WriterHandler.class, WriterHandler.class);
         method.setAccessible(true);
-        var thrown = assertThrows(java.lang.reflect.InvocationTargetException.class,
+        var thrown = assertThrows(InvocationTargetException.class,
                 () -> method.invoke(writer, session, socketWriter, mock(WriterHandler.class)));
         assertSame(failure, thrown.getCause());
         verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
@@ -212,7 +214,7 @@ class FinalWriteFailureTest {
         webSocket.setNetworkWriterStatistic(statistics);
         webSocket.write(packet(session, finalPacket));
         verify(statistics).updateWrittenDroppedPacketsByFull(1);
-        verify(session, finalPacket ? org.mockito.Mockito.times(1) : never())
+        verify(session, finalPacket ? Mockito.times(1) : never())
                 .close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
     }
 
@@ -240,7 +242,7 @@ class FinalWriteFailureTest {
             webSocket.setPacketEncoder(encoder);
             assertSame(failure, assertThrows(IllegalArgumentException.class,
                     () -> webSocket.write(packet(session, finalPacket))));
-            verify(session, finalPacket ? org.mockito.Mockito.times(1) : never())
+            verify(session, finalPacket ? Mockito.times(1) : never())
                     .close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
         }
     }

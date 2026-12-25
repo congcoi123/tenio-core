@@ -40,19 +40,25 @@ import static org.mockito.Mockito.when;
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
-import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.exception.InboundQueueFullException;
+import com.tenio.core.network.codec.packet.PacketReadState;
 import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.Connection.AssociatedState;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.entity.connection.Connection.AssociatedState;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.security.filter.ConnectionFilter;
+import com.tenio.core.transport.nio.NioDatagramSender;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelFuture;
+import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
+import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
@@ -64,6 +70,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
+import org.mockito.Mockito;
 
 /**
  * Exercises connection impl behavior through {@code testNewInstance}, {@code
@@ -373,8 +381,8 @@ class ConnectionImplTest {
   @Test
   void testConcurrentTrafficAccounting() throws Exception {
     Connection session = ConnectionImpl.newInstance();
-    try (var executor = java.util.concurrent.Executors.newFixedThreadPool(4)) {
-      var futures = new java.util.ArrayList<java.util.concurrent.Future<?>>();
+    try (var executor = Executors.newFixedThreadPool(4)) {
+      var futures = new ArrayList<Future<?>>();
       for (int worker = 0; worker < 4; worker++) {
         futures.add(executor.submit(() -> {
           for (int update = 0; update < 1000; update++) {
@@ -645,8 +653,8 @@ class ConnectionImplTest {
   void testSetPacketReadState() {
     Connection session = ConnectionImpl.newInstance();
     ConnectionContext.require(session).setPacketReadState(
-        com.tenio.core.network.codec.packet.PacketReadState.WAIT_NEW_PACKET);
-    assertEquals(com.tenio.core.network.codec.packet.PacketReadState.WAIT_NEW_PACKET,
+        PacketReadState.WAIT_NEW_PACKET);
+    assertEquals(PacketReadState.WAIT_NEW_PACKET,
         ConnectionContext.require(session).getPacketReadState());
   }
 
@@ -665,7 +673,7 @@ class ConnectionImplTest {
   void testEnqueueInboundSucceedsWithUnlimitedQueue() {
     Connection session = ConnectionImpl.newInstance();
     ConnectionContext.require(session).configureMaxInboundQueueSize(0); // unlimited
-    com.tenio.common.data.DataCollection msg = mock(com.tenio.common.data.DataCollection.class);
+    DataCollection msg = mock(DataCollection.class);
     ConnectionContext.require(session).enqueueInbound(msg); // should not throw
   }
 
@@ -673,8 +681,8 @@ class ConnectionImplTest {
   @DisplayName("Test configureDatagramChannel with non-null channel sets hasUdp true")
   void testConfigureDatagramChannelWithNonNullSetsHasUdp() throws Exception {
     Connection session = ConnectionImpl.newInstance();
-    java.nio.channels.DatagramChannel dc = java.nio.channels.DatagramChannel.open();
-    ConnectionContext.require(session).configureDatagramChannel(new com.tenio.core.transport.nio.NioDatagramSender(dc), 7);
+    DatagramChannel dc = DatagramChannel.open();
+    ConnectionContext.require(session).configureDatagramChannel(new NioDatagramSender(dc), 7);
     assertTrue(session.containsUdp());
     assertEquals(7, session.getUdpConveyId());
     assertNotNull(ConnectionContext.require(session).fetchDatagramChannel());
@@ -687,7 +695,7 @@ class ConnectionImplTest {
   @DisplayName("Test setDatagramRemoteAddress stores the address")
   void testSetDatagramRemoteAddress() {
     Connection session = ConnectionImpl.newInstance();
-    java.net.InetSocketAddress addr = new java.net.InetSocketAddress("127.0.0.1", 9999);
+    InetSocketAddress addr = new InetSocketAddress("127.0.0.1", 9999);
     ConnectionContext.require(session).setDatagramRemoteAddress(addr);
     assertEquals(addr, session.getDatagramRemoteAddress());
   }
@@ -713,7 +721,7 @@ class ConnectionImplTest {
   @DisplayName("configureWebSocketChannel with non-null sets transport type to WEB_SOCKET")
   void testConfigureWebSocketChannelWithNonNull() {
     Connection session = ConnectionImpl.newInstance();
-    io.netty.channel.Channel channel = mock(io.netty.channel.Channel.class);
+    Channel channel = mock(Channel.class);
     when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 8080));
 
     ConnectionContext.require(session).configureWebSocketChannel(channel);
@@ -728,9 +736,9 @@ class ConnectionImplTest {
   @DisplayName("close from INITIALIZED state via WEB_SOCKET path notifies filter and session manager")
   void testCloseFromInitializedStateWebSocketPath() throws Exception {
     Connection session = ConnectionImpl.newInstance();
-    io.netty.channel.Channel channel = mock(io.netty.channel.Channel.class);
+    Channel channel = mock(Channel.class);
     when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 9090));
-    when(channel.close()).thenReturn(mock(io.netty.channel.ChannelFuture.class));
+    when(channel.close()).thenReturn(mock(ChannelFuture.class));
 
     ConnectionContext.require(session).configureWebSocketChannel(channel);
 
@@ -808,7 +816,7 @@ class ConnectionImplTest {
   @DisplayName("configureSocketChannel throws IllegalCallerException if transport already set")
   void testConfigureSocketChannelThrowsIfTransportAlreadySet() throws Exception {
     Connection session = ConnectionImpl.newInstance();
-    io.netty.channel.Channel wsChannel = mock(io.netty.channel.Channel.class);
+    Channel wsChannel = mock(Channel.class);
     when(wsChannel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 9090));
     ConnectionContext.require(session).configureWebSocketChannel(wsChannel);
 
@@ -830,7 +838,7 @@ class ConnectionImplTest {
     ConnectionContext.require(session).configureSocketChannel(serverSide, null);
 
     assertThrows(IllegalCallerException.class,
-        () -> ConnectionContext.require(session).configureWebSocketChannel(mock(io.netty.channel.Channel.class)));
+        () -> ConnectionContext.require(session).configureWebSocketChannel(mock(Channel.class)));
 
     client.close();
     serverSide.close();
@@ -886,7 +894,7 @@ class ConnectionImplTest {
     ConnectionContext.require(session).configureMaxInboundQueueSize(0);
     ConnectionContext.require(session).activate();
 
-    java.lang.reflect.Field inboundField = ConnectionImpl.class.getDeclaredField("inboundProcess");
+    Field inboundField = ConnectionImpl.class.getDeclaredField("inboundProcess");
     inboundField.setAccessible(true);
     Thread inboundProcess = (Thread) inboundField.get(session);
     inboundProcess.interrupt();
@@ -910,7 +918,7 @@ class ConnectionImplTest {
   @DisplayName("isOrphan returns true when session is old and not associated to player")
   void testIsOrphanReturnsTrueWhenOldAndUnassociated() throws Exception {
     Connection session = ConnectionImpl.newInstance();
-    java.lang.reflect.Field createdTimeField = ConnectionImpl.class.getDeclaredField("createdTime");
+    Field createdTimeField = ConnectionImpl.class.getDeclaredField("createdTime");
     createdTimeField.setAccessible(true);
     createdTimeField.set(session, System.currentTimeMillis() - 5000L);
     assertTrue(session.isOrphan());
@@ -921,7 +929,7 @@ class ConnectionImplTest {
   void testIsIdleReturnsTrueWhenExceedsMaxIdleTime() throws Exception {
     Connection session = ConnectionImpl.newInstance();
     ConnectionContext.require(session).configureMaxIdleTimeInSeconds(1);
-    java.lang.reflect.Field lastActivityField = ConnectionImpl.class.getDeclaredField("lastActivityTime");
+    Field lastActivityField = ConnectionImpl.class.getDeclaredField("lastActivityTime");
     lastActivityField.setAccessible(true);
     lastActivityField.set(session, System.currentTimeMillis() - 3000L);
     assertTrue(session.isIdle());
@@ -935,9 +943,9 @@ class ConnectionImplTest {
     ConnectionContext.require(session).configureConnectionManager(manager);
     ConnectionContext.require(session).configureMaxInboundQueueSize(0);
 
-    org.mockito.Mockito.doThrow(new RuntimeException("emit failed"))
-        .when(manager).emitEvent(org.mockito.ArgumentMatchers.any(),
-            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    Mockito.doThrow(new RuntimeException("emit failed"))
+        .when(manager).emitEvent(ArgumentMatchers.any(),
+            ArgumentMatchers.any(), ArgumentMatchers.any());
 
     ConnectionContext.require(session).activate();
     ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class));

@@ -47,7 +47,9 @@ import java.net.SocketAddress;
 import java.net.SocketTimeoutException;
 import java.nio.ByteBuffer;
 import java.time.Duration;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -82,7 +84,7 @@ public final class ProbeProvider implements DrainableStreamTransportProvider {
     @Override
     public TransportServer createServer(TransportServerConfig config) {
         if (!"127.0.0.1".equals(config.bindAddress()) || config.port() == 0
-                || !config.options().keySet().equals(java.util.Set.of("receive-chunk"))) {
+                || !config.options().keySet().equals(Set.of("receive-chunk"))) {
             throw new IllegalArgumentException("Probe requires exact loopback and its own option");
         }
         int chunk = Integer.parseInt(config.options().get("receive-chunk"));
@@ -140,7 +142,7 @@ public final class ProbeProvider implements DrainableStreamTransportProvider {
             if (listener != null || listenerSocket != null) {
                 throw new IllegalStateException("Listener already installed");
             }
-            listener = java.util.Objects.requireNonNull(next);
+            listener = Objects.requireNonNull(next);
         }
 
         @Override

@@ -137,7 +137,7 @@ class BinaryPacketEncoderImplTest {
     encoder.setEncryptor(encryptor);
 
     Packet packet = mock(Packet.class);
-    when(packet.getDataType()).thenReturn(com.tenio.common.data.DataType.ZERO);
+    when(packet.getDataType()).thenReturn(DataType.ZERO);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
     when(packet.needsEncrypted()).thenReturn(true);
 
@@ -152,7 +152,7 @@ class BinaryPacketEncoderImplTest {
     encoder.setEncryptor(encryptor);
 
     Packet packet = mock(Packet.class);
-    when(packet.getDataType()).thenReturn(com.tenio.common.data.DataType.ZERO);
+    when(packet.getDataType()).thenReturn(DataType.ZERO);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
     when(packet.needsEncrypted()).thenReturn(true);
 
@@ -169,7 +169,7 @@ class BinaryPacketEncoderImplTest {
     encoder.setCompressionThresholdBytes(1);
 
     Packet packet = mock(Packet.class);
-    when(packet.getDataType()).thenReturn(com.tenio.common.data.DataType.ZERO);
+    when(packet.getDataType()).thenReturn(DataType.ZERO);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
     when(packet.needsEncrypted()).thenReturn(false);
 
@@ -185,7 +185,7 @@ class BinaryPacketEncoderImplTest {
     encoder.setCompressionThresholdBytes(1);
 
     Packet packet = mock(Packet.class);
-    when(packet.getDataType()).thenReturn(com.tenio.common.data.DataType.ZERO);
+    when(packet.getDataType()).thenReturn(DataType.ZERO);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
     when(packet.needsEncrypted()).thenReturn(false);
 

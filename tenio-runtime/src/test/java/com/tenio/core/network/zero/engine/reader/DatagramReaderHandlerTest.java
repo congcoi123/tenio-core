@@ -44,6 +44,7 @@ import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.network.zero.handler.DatagramIoHandler;
+import com.tenio.core.transport.channel.DatagramSender;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -265,7 +266,7 @@ class DatagramReaderHandlerTest {
     method.invoke(readerHandler, datagramChannel, selectionKey, ByteBuffer.allocate(512));
 
     verify(ioHandler, timeout(1000)).channelException(
-        any(com.tenio.core.transport.channel.DatagramSender.class), any(Exception.class));
+        any(DatagramSender.class), any(Exception.class));
     readerHandler.shutdown();
   }
 }

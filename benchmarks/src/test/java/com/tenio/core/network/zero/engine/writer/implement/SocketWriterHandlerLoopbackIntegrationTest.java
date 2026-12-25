@@ -34,6 +34,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.atLeastOnce;
+import com.tenio.core.network.zero.engine.writer.WriterHandler;
+import java.net.StandardSocketOptions;
+import java.util.List;
+import org.mockito.Mockito;
+import org.mockito.exceptions.verification.WantedButNotInvoked;
 import org.mockito.ArgumentCaptor;
 import static org.mockito.Mockito.when;
 
@@ -82,7 +87,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
       client.connect((InetSocketAddress) listener.getLocalAddress());
       try (SocketChannel server = listener.accept()) {
         server.configureBlocking(false);
-        server.setOption(java.net.StandardSocketOptions.SO_SNDBUF, 1024);
+        server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
 
         Connection session = mock(ConnectionContext.class);
@@ -130,7 +135,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
       client.configureBlocking(false);
       try (SocketChannel server = listener.accept()) {
         server.configureBlocking(false);
-        server.setOption(java.net.StandardSocketOptions.SO_SNDBUF, 1024);
+        server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
 
         Connection session = mock(ConnectionContext.class);
@@ -140,7 +145,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         NetworkWriterStatistic statistic = mock(NetworkWriterStatistic.class);
         ConnectionTicketsQueueManager tickets = mock(ConnectionTicketsQueueManager.class);
         @SuppressWarnings("unchecked")
-        java.util.concurrent.BlockingQueue<Connection> ticketQueue = mock(java.util.concurrent.BlockingQueue.class);
+        BlockingQueue<Connection> ticketQueue = mock(BlockingQueue.class);
 
         byte[] expected = new byte[2 * 1024 * 1024];
         for (int i = 0; i < expected.length; i++) {
@@ -154,7 +159,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         when(encoder.encode(packet)).thenReturn(packet);
         when(packet.isFragmented()).thenAnswer(invocation -> remainder.get() != null);
         when(packet.getFragmentBuffer()).thenAnswer(invocation -> remainder.get());
-        org.mockito.Mockito.doAnswer(invocation -> {
+        Mockito.doAnswer(invocation -> {
           remainder.set(invocation.getArgument(0));
           return null;
         }).when(packet).setFragmentBuffer(nullable(byte[].class));
@@ -210,7 +215,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
       client.configureBlocking(false);
       try (SocketChannel server = listener.accept()) {
         server.configureBlocking(false);
-        server.setOption(java.net.StandardSocketOptions.SO_SNDBUF, 1024);
+        server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
 
         Connection session = mock(ConnectionContext.class);
@@ -227,7 +232,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         when(packet.isFragmented()).thenAnswer(invocation -> remainder.get() != null);
         when(packet.getFragmentBuffer()).thenAnswer(invocation -> remainder.get());
         when(packet.getData()).thenReturn(expected);
-        org.mockito.Mockito.doAnswer(invocation -> {
+        Mockito.doAnswer(invocation -> {
           remainder.set(invocation.getArgument(0));
           return null;
         }).when(packet).setFragmentBuffer(nullable(byte[].class));
@@ -250,7 +255,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
             verify(session).close(ConnectionDisconnectMode.LOST_IN_WRITTEN,
                 PlayerDisconnectMode.CONNECTION_LOST);
             break;
-          } catch (org.mockito.exceptions.verification.WantedButNotInvoked ignored) {
+          } catch (WantedButNotInvoked ignored) {
             Thread.yield();
           }
         }
@@ -278,7 +283,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
       client.configureBlocking(false);
       try (SocketChannel server = listener.accept()) {
         server.configureBlocking(false);
-        server.setOption(java.net.StandardSocketOptions.SO_SNDBUF, 1024);
+        server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
 
         Connection session = mock(ConnectionContext.class);
@@ -304,7 +309,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         when(packet.isFragmented()).thenAnswer(invocation -> remainder.get() != null);
         when(packet.getFragmentBuffer()).thenAnswer(invocation -> remainder.get());
         when(packet.getData()).thenReturn(expected);
-        org.mockito.Mockito.doAnswer(invocation -> {
+        Mockito.doAnswer(invocation -> {
           remainder.set(invocation.getArgument(0));
           return null;
         }).when(packet).setFragmentBuffer(nullable(byte[].class));
@@ -314,7 +319,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         writer.initialize();
         writer.setPacketEncoder(encoder);
         writer.setNetworkWriterStatistic(statistic);
-        when(packet.getRecipients()).thenReturn(java.util.List.of(session));
+        when(packet.getRecipients()).thenReturn(List.of(session));
         when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
         when(queue.put(packet)).thenReturn(OutboundQueue.Admission.ENQUEUED);
         writer.enqueuePacket(packet);
@@ -332,11 +337,11 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         handler.setSessionTicketsQueueManager(manager);
         handler.allocateBuffer(1024);
         Method process = ZeroWriterImpl.class.getDeclaredMethod("processSessionQueue",
-            Connection.class, com.tenio.core.network.zero.engine.writer.WriterHandler.class,
-            com.tenio.core.network.zero.engine.writer.WriterHandler.class);
+            Connection.class, WriterHandler.class,
+            WriterHandler.class);
         process.setAccessible(true);
 
-        var datagramHandler = mock(com.tenio.core.network.zero.engine.writer.WriterHandler.class);
+        var datagramHandler = mock(WriterHandler.class);
         process.invoke(writer, session, handler, datagramHandler);
         assertTrue(remainder.get() != null, "final packet must remain queued while partially written");
         assertTrue((key.interestOps() & SelectionKey.OP_WRITE) != 0);

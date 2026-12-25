@@ -24,13 +24,13 @@ THE SOFTWARE.
 
 package com.tenio.core.admin;
 
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Instant;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -121,7 +121,7 @@ class PerformanceHistoryTest {
     @Test
     void preventsTwoWritersFromRotatingTheSameArchive() throws Exception {
         try (var ignored = new PerformanceHistory(directory, false)) {
-            assertThrows(java.io.IOException.class, () -> new PerformanceHistory(directory, false));
+            assertThrows(IOException.class, () -> new PerformanceHistory(directory, false));
         }
     }
 }

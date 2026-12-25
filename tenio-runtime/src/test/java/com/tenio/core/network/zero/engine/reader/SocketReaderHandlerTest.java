@@ -36,6 +36,7 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -51,9 +52,11 @@ import java.nio.channels.SocketChannel;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 
 /**
  * Exercises socket reader handler behavior through {@code testConstructorCreatesHandler}, {@code
@@ -88,7 +91,7 @@ class SocketReaderHandlerTest {
   void testRegisterClientSocketChannelQueuesClosed() throws Exception {
     AtomicBoolean failedCalled = new AtomicBoolean(false);
     SocketChannel closedChannel = mock(SocketChannel.class);
-    java.util.function.BiConsumer<SelectionKey, com.tenio.core.transport.channel.ReliableStreamRegistration> onSuccess = (key, registration) -> {};
+    BiConsumer<SelectionKey, ReliableStreamRegistration> onSuccess = (key, registration) -> {};
     Runnable onFailed = () -> failedCalled.set(true);
 
     // Offer to the pending queue - will be drained on the next running() or shutdown()
@@ -277,8 +280,8 @@ class SocketReaderHandlerTest {
 
     assertTrue(registrationRef.get().isRetired(), "EOF must retire the exact registration");
     verify(ioHandler).channelInactive(any(), any(),
-        org.mockito.ArgumentMatchers.eq(
-            com.tenio.core.entity.define.mode.ConnectionDisconnectMode.LOST_IN_READ));
+        ArgumentMatchers.eq(
+            ConnectionDisconnectMode.LOST_IN_READ));
     serverChannel.close();
     h.shutdown();
   }
@@ -306,8 +309,8 @@ class SocketReaderHandlerTest {
     assertTrue(registrationRef.get().isRetired(),
         "selector shutdown must retire the exact registration handle");
     verify(socketIoHandler).channelInactive(any(), any(),
-        org.mockito.ArgumentMatchers.eq(
-            com.tenio.core.entity.define.mode.ConnectionDisconnectMode.SERVER_DOWN));
+        ArgumentMatchers.eq(
+            ConnectionDisconnectMode.SERVER_DOWN));
     clientChannel.close();
   }
   @Test

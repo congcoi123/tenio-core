@@ -30,7 +30,9 @@ import java.net.SocketAddress;
 import java.net.StandardSocketOptions;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
+import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -229,7 +231,7 @@ public final class NioDatagramServer implements BoundDatagramListener {
         }
         long remaining = deadline - System.nanoTime();
         if (remaining > 0) {
-            worker.join(java.time.Duration.ofNanos(remaining));
+            worker.join(Duration.ofNanos(remaining));
         }
         if (worker.isAlive()) {
             throw new IOException("UDP worker failed to stop: " + worker.getName());
@@ -254,7 +256,7 @@ public final class NioDatagramServer implements BoundDatagramListener {
                 for (var channel : assigned) {
                     channel.setOption(StandardSocketOptions.SO_RCVBUF, BUFFER_BYTES);
                     channel.setOption(StandardSocketOptions.SO_SNDBUF, BUFFER_BYTES);
-                    channel.register(selector, java.nio.channels.SelectionKey.OP_READ);
+                    channel.register(selector, SelectionKey.OP_READ);
                 }
             } catch (IOException | RuntimeException | Error failure) {
                 try {

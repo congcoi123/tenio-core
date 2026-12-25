@@ -24,26 +24,28 @@ THE SOFTWARE.
 
 package com.tenio.core.network.zero.engine.implement;
 
-import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
-import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.statistic.NetworkWriterStatistic;
-import com.tenio.core.network.zero.engine.ZeroWriter;
-import com.tenio.core.network.zero.engine.writer.WriterHandler;
-import com.tenio.core.network.zero.engine.manager.ConnectionTicketsQueueManager;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
+import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.entity.outbound.packet.Packet;
+import com.tenio.core.network.statistic.NetworkWriterStatistic;
+import com.tenio.core.network.zero.engine.ZeroWriter;
+import com.tenio.core.network.zero.engine.manager.ConnectionTicketsQueueManager;
+import com.tenio.core.network.zero.engine.writer.WriterHandler;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -488,11 +490,11 @@ class ZeroWriterImplTest {
         when(queue.peek()).thenReturn(packet);
         when(packet.isTcp()).thenReturn(true);
         when(packet.isMarkedAsLast()).thenReturn(true);
-        org.mockito.Mockito.doThrow(new IllegalStateException("write failed"))
+        Mockito.doThrow(new IllegalStateException("write failed"))
                 .when(socketHandler).send(queue, session, packet);
 
-        var invocation = org.junit.jupiter.api.Assertions.assertThrows(
-                java.lang.reflect.InvocationTargetException.class,
+        var invocation = Assertions.assertThrows(
+                InvocationTargetException.class,
                 () -> m.invoke(writer, session, socketHandler, mock(WriterHandler.class)));
         assertTrue(invocation.getCause() instanceof IllegalStateException);
         verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST,

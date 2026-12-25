@@ -50,6 +50,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 
 /**
  * Exercises selector socket channel reliable stream behavior through {@code
@@ -76,7 +77,7 @@ class SelectorSocketChannelReliableStreamTest {
         written.add(data.get());
       }
       return count;
-    }).when(channel).write(org.mockito.ArgumentMatchers.any(ByteBuffer.class));
+    }).when(channel).write(ArgumentMatchers.any(ByteBuffer.class));
 
     SelectorSocketChannelReliableStream stream = new SelectorSocketChannelReliableStream(
         new StreamId(7), channel, key, selector);
@@ -99,7 +100,7 @@ class SelectorSocketChannelReliableStreamTest {
     when(key.channel()).thenReturn(channel);
     when(key.isValid()).thenReturn(true);
     when(key.interestOps()).thenReturn(SelectionKey.OP_READ);
-    when(channel.write(org.mockito.ArgumentMatchers.any(ByteBuffer.class))).thenReturn(0);
+    when(channel.write(ArgumentMatchers.any(ByteBuffer.class))).thenReturn(0);
 
     SelectorSocketChannelReliableStream stream = new SelectorSocketChannelReliableStream(
         new StreamId(8), channel, key, selector);
@@ -109,7 +110,7 @@ class SelectorSocketChannelReliableStreamTest {
     assertFalse(close.toCompletableFuture().isDone());
     assertTrue(stream.write(ByteBuffer.wrap(new byte[] {10})).toCompletableFuture()
         .isCompletedExceptionally());
-    when(channel.write(org.mockito.ArgumentMatchers.any(ByteBuffer.class))).thenAnswer(invocation -> {
+    when(channel.write(ArgumentMatchers.any(ByteBuffer.class))).thenAnswer(invocation -> {
       ByteBuffer data = invocation.getArgument(0);
       int remaining = data.remaining();
       data.position(data.limit());
@@ -129,7 +130,7 @@ class SelectorSocketChannelReliableStreamTest {
     Selector selector = mock(Selector.class);
     when(key.channel()).thenReturn(channel);
     IOException failure = new IOException("synthetic write failure");
-    when(channel.write(org.mockito.ArgumentMatchers.any(ByteBuffer.class))).thenThrow(failure);
+    when(channel.write(ArgumentMatchers.any(ByteBuffer.class))).thenThrow(failure);
     SelectorSocketChannelReliableStream stream = new SelectorSocketChannelReliableStream(
         new StreamId(9), channel, key, selector);
 
@@ -154,7 +155,7 @@ class SelectorSocketChannelReliableStreamTest {
     when(key.isValid()).thenReturn(true);
     when(key.interestOps()).thenReturn(SelectionKey.OP_READ | SelectionKey.OP_WRITE);
     IOException failure = new IOException("synthetic write failure");
-    when(channel.write(org.mockito.ArgumentMatchers.any(ByteBuffer.class)))
+    when(channel.write(ArgumentMatchers.any(ByteBuffer.class)))
         .thenReturn(0, 0).thenThrow(failure).thenAnswer(invocation -> {
           ByteBuffer buffer = invocation.getArgument(0);
           int remaining = buffer.remaining();
@@ -190,7 +191,7 @@ class SelectorSocketChannelReliableStreamTest {
     when(key.channel()).thenReturn(channel);
     when(key.isValid()).thenReturn(true);
     when(key.interestOps()).thenReturn(SelectionKey.OP_READ | SelectionKey.OP_WRITE);
-    when(channel.write(org.mockito.ArgumentMatchers.any(ByteBuffer.class))).thenReturn(0)
+    when(channel.write(ArgumentMatchers.any(ByteBuffer.class))).thenReturn(0)
         .thenAnswer(invocation -> {
           ByteBuffer buffer = invocation.getArgument(0);
           int remaining = buffer.remaining();
@@ -221,7 +222,7 @@ class SelectorSocketChannelReliableStreamTest {
     when(key.channel()).thenReturn(channel);
     IOException writeFailure = new IOException("synthetic write failure");
     IOException closeFailure = new IOException("synthetic close failure");
-    when(channel.write(org.mockito.ArgumentMatchers.any(ByteBuffer.class))).thenThrow(writeFailure);
+    when(channel.write(ArgumentMatchers.any(ByteBuffer.class))).thenThrow(writeFailure);
     doThrow(closeFailure).when(channel).close();
     SelectorSocketChannelReliableStream stream = new SelectorSocketChannelReliableStream(
         new StreamId(12), channel, key, selector);

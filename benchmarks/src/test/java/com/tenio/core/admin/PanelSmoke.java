@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.admin;
 
+import java.awt.Container;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -109,7 +110,7 @@ public final class PanelSmoke {
                         panel.setSize(800, 420);
                         panel.doLayout();
                         for (var child : panel.getComponents()) {
-                            if (child instanceof java.awt.Container container) {
+                            if (child instanceof Container container) {
                                 container.doLayout();
                             }
                         }

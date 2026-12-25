@@ -67,9 +67,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 
 /**
  * Exercises server api impl behavior through {@code testAddRoomSuccess}, {@code testAddRoomInvalidName}, {@code
@@ -618,8 +620,8 @@ class ServerApiImplTest {
     when(player.getConnection()).thenReturn(Optional.of(session));
     when(session.isActivated()).thenReturn(true);
     doThrow(new IOException("close failed")).when(session).close(
-        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
-    org.junit.jupiter.api.Assertions.assertDoesNotThrow(
+        ArgumentMatchers.any(), ArgumentMatchers.any());
+    Assertions.assertDoesNotThrow(
         () -> api.logout(player, ConnectionDisconnectMode.CLIENT_REQUEST,
             PlayerDisconnectMode.CLIENT_REQUEST));
   }

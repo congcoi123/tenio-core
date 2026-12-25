@@ -220,7 +220,7 @@ class NettyWsHandlerTest {
 
     assertDoesNotThrow(() -> handler.channelRead(ctx, frame));
 
-    verify(eventManager).emit(com.tenio.core.configuration.define.ServerEvent.SESSION_REQUEST_CONNECTION, session, message);
+    verify(eventManager).emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, message);
   }
 
   @Test

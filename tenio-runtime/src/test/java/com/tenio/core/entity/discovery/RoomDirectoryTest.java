@@ -26,10 +26,12 @@ package com.tenio.core.entity.discovery;
 
 import com.tenio.core.entity.Room;
 import com.tenio.core.entity.discovery.implement.DefaultRoomDirectory;
-import org.junit.jupiter.api.Test;
-
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -244,23 +246,23 @@ class RoomDirectoryTest {
     @Test
     void refreshCannotResurrectARemovedRoom() throws Exception {
         try (var directory = new DefaultRoomDirectory(Set.of(), 5, 5);
-             var workers = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+             var workers = Executors.newVirtualThreadPerTaskExecutor()) {
             Room room = room(1);
             directory.publish(room, "group", "game", "waiting", Map.of());
-            var reading = new java.util.concurrent.CountDownLatch(1);
-            var proceed = new java.util.concurrent.CountDownLatch(1);
+            var reading = new CountDownLatch(1);
+            var proceed = new CountDownLatch(1);
             when(room.getName()).thenAnswer(
                     call -> {
                         reading.countDown();
-                        assertTrue(proceed.await(5, java.util.concurrent.TimeUnit.SECONDS));
+                        assertTrue(proceed.await(5, TimeUnit.SECONDS));
                         return "updated";
                     }
             );
             var refreshed = workers.submit(() -> directory.refresh(room));
-            assertTrue(reading.await(5, java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(reading.await(5, TimeUnit.SECONDS));
             directory.remove(1);
             proceed.countDown();
-            refreshed.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            refreshed.get(5, TimeUnit.SECONDS);
             assertEquals(0, directory.query(RoomDirectory.Query.group("group")).total());
         }
     }

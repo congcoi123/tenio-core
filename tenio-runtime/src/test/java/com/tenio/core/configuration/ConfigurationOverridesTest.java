@@ -27,16 +27,19 @@ package com.tenio.core.configuration;
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.define.TransportType;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Map;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -205,7 +208,7 @@ class ConfigurationOverridesTest {
                 + "</Properties></Network></Server>";
         var misplaced = "<Server><Properties><Property name=\"profile\">default</Property>"
                 + property + "</Properties></Server>";
-        for (String xml : java.util.List.of(duplicate, misplaced)) {
+        for (String xml : List.of(duplicate, misplaced)) {
             var file = writeXml(xml);
             assertThrows(IllegalArgumentException.class, () -> load(read(file.toString())));
         }
@@ -226,18 +229,18 @@ class ConfigurationOverridesTest {
     }
 
     private ConfigurationSource read(String... args) throws Exception {
-        boolean legacy = java.util.Arrays.stream(args).anyMatch(argument ->
+        boolean legacy = Arrays.stream(args).anyMatch(argument ->
                 argument.startsWith("--socket.") || argument.startsWith("--tcp-transport-selection="));
-        boolean explicit = java.util.Arrays.stream(args).anyMatch(argument ->
+        boolean explicit = Arrays.stream(args).anyMatch(argument ->
                 argument.startsWith("--config=") || !argument.startsWith("--"));
         if (legacy && !explicit) {
             try (var stream = getClass().getResourceAsStream("/configuration.runtime-baseline.xml")) {
                 var baseline = Files.createTempFile(directory, "runtime-baseline-", ".xml");
-                Files.copy(java.util.Objects.requireNonNull(stream), baseline,
-                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(Objects.requireNonNull(stream), baseline,
+                        StandardCopyOption.REPLACE_EXISTING);
                 var arguments = new ArrayList<String>();
                 arguments.add("--config=" + baseline);
-                arguments.addAll(java.util.List.of(args));
+                arguments.addAll(List.of(args));
                 return ConfigurationSource.readArguments(arguments.toArray(String[]::new),
                         getClass().getClassLoader());
             }

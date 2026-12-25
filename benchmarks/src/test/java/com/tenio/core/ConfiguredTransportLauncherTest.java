@@ -36,14 +36,22 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataUtility;
 import com.tenio.common.data.msgpack.element.MsgPackMap;
 import com.tenio.common.data.zero.ZeroMap;
+import com.tenio.core.api.session.Session;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportApplication;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportDatagram;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportEcho;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportRecovery;
+import com.tenio.core.network.Network;
 import com.tenio.core.network.codec.CodecUtility;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
+import com.tenio.core.network.jetty.engine.JettyHttpServer;
+import com.tenio.core.session.internal.SessionRegistry;
+import com.tenio.core.transport.api.TransportProvider;
+import com.tenio.core.transport.netty.NettyWebSocketServer;
+import com.tenio.core.transport.nio.LocalDatagramDelivery;
+import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import java.io.BufferedWriter;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -69,8 +77,12 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -80,9 +92,14 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 import java.util.regex.Pattern;
+import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -191,7 +208,7 @@ class ConfiguredTransportLauncherTest {
         "--transport.game-tcp.port=" + ports.tcp(),
         "--transport.game-udp.port=" + ports.udp(),
         "--transport.browser.port=" + ports.websocket()};
-    try (var occupied = com.tenio.core.transport.nio.LocalDatagramDelivery.bindExclusive(ports.udp());
+    try (var occupied = LocalDatagramDelivery.bindExclusive(ports.udp());
          var blocked = launch(ports, xml, true, overrides)) {
       blocked.expectFailure("Could not bind configured datagram endpoint");
       assertTrue(occupied.isOpen());
@@ -374,12 +391,12 @@ class ConfiguredTransportLauncherTest {
         .getLocation().toURI()).toAbsolutePath().normalize();
     Path source = testClasses.getParent().getParent().getParent()
         .resolve("benchmarks/src/provider-canary/java/example/tenio/canary");
-    Path spi = Path.of(com.tenio.core.transport.api.TransportProvider.class.getProtectionDomain()
+    Path spi = Path.of(TransportProvider.class.getProtectionDomain()
         .getCodeSource().getLocation().toURI()).toAbsolutePath().normalize();
     Path classes = Files.createTempDirectory(directory, "external-provider-classes-");
-    var compiler = javax.tools.ToolProvider.getSystemJavaCompiler();
+    var compiler = ToolProvider.getSystemJavaCompiler();
     assertNotNull(compiler, "JDK compiler is required for independent provider acceptance");
-    var errors = new java.io.ByteArrayOutputStream();
+    var errors = new ByteArrayOutputStream();
     int result = compiler.run(null, null, errors, "--release", "21", "-proc:none",
         "-classpath", spi.toString(), "-d", classes.toString(),
         source.resolve("ProbeProvider.java").toString(), source.resolve("ProbeSchema.java").toString(),
@@ -397,10 +414,10 @@ class ConfiguredTransportLauncherTest {
 
   private static void writeProbeJar(Path output, Path classes, boolean duplicate,
       boolean duplicateDatagram) throws IOException {
-    try (var archive = new java.util.jar.JarOutputStream(Files.newOutputStream(output));
+    try (var archive = new JarOutputStream(Files.newOutputStream(output));
          var paths = Files.walk(classes)) {
       for (Path path : paths.filter(Files::isRegularFile).sorted().toList()) {
-        archive.putNextEntry(new java.util.jar.JarEntry(classes.relativize(path).toString().replace('\\', '/')));
+        archive.putNextEntry(new JarEntry(classes.relativize(path).toString().replace('\\', '/')));
         Files.copy(path, archive);
         archive.closeEntry();
       }
@@ -408,16 +425,16 @@ class ConfiguredTransportLauncherTest {
       if (duplicate) {
         provider += "example.tenio.canary.ProbeProvider$Duplicate\n";
       }
-      archive.putNextEntry(new java.util.jar.JarEntry(
+      archive.putNextEntry(new JarEntry(
           "META-INF/services/com.tenio.core.transport.api.TransportProvider"));
       archive.write(provider.getBytes(StandardCharsets.UTF_8));
       archive.closeEntry();
-      archive.putNextEntry(new java.util.jar.JarEntry(
+      archive.putNextEntry(new JarEntry(
           "META-INF/services/com.tenio.core.transport.configuration.TransportConfigurationSchema"));
       archive.write(("example.tenio.canary.ProbeSchema\n"
           + "example.tenio.canary.ProbeDatagramSchema\n").getBytes(StandardCharsets.UTF_8));
       archive.closeEntry();
-      archive.putNextEntry(new java.util.jar.JarEntry(
+      archive.putNextEntry(new JarEntry(
           "META-INF/services/com.tenio.core.transport.api.DatagramListenerProvider"));
       String datagram = "example.tenio.canary.ProbeDatagramProvider\n";
       if (duplicateDatagram) {
@@ -429,21 +446,21 @@ class ConfiguredTransportLauncherTest {
   }
 
   private static Map<Path, String> packagedCoreHashes() throws Exception {
-    var result = new java.util.HashMap<Path, String>();
-    for (Class<?> type : List.of(com.tenio.core.api.session.Session.class,
-        com.tenio.core.session.internal.SessionRegistry.class,
-        com.tenio.core.transport.api.TransportProvider.class,
-        com.tenio.core.transport.nio.NioTcpStreamTransportProvider.class,
-        com.tenio.core.transport.netty.NettyWebSocketServer.class,
-        com.tenio.core.network.jetty.engine.JettyHttpServer.class,
-        com.tenio.core.network.Network.class)) {
+    var result = new HashMap<Path, String>();
+    for (Class<?> type : List.of(Session.class,
+        SessionRegistry.class,
+        TransportProvider.class,
+        NioTcpStreamTransportProvider.class,
+        NettyWebSocketServer.class,
+        JettyHttpServer.class,
+        Network.class)) {
       Path origin = Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()).toRealPath();
       if (Files.isRegularFile(origin)) {
-        byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(origin));
-        result.put(origin, java.util.HexFormat.of().formatHex(digest));
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(origin));
+        result.put(origin, HexFormat.of().formatHex(digest));
       }
     }
-    Path runtime = Path.of(com.tenio.core.network.Network.class.getProtectionDomain()
+    Path runtime = Path.of(Network.class.getProtectionDomain()
         .getCodeSource().getLocation().toURI()).toRealPath();
     if (Files.isRegularFile(runtime)) {
       assertEquals(7, result.size(), "Packaged acceptance must freeze all seven Core JARs");
@@ -859,7 +876,7 @@ class ConfiguredTransportLauncherTest {
                   proof -> browser.exchange(proof, false)),
               () -> repeatMixed(rounds, "http-", ignored -> exchangeHttp(http, ports.http())));
           // Use an ordinary proof for the non-enrolled TCP survivor.
-          var results = new ArrayList<java.util.concurrent.Future<Integer>>();
+          var results = new ArrayList<Future<Integer>>();
           for (var stream : streams) {
             results.add(executor.submit(() -> {
               start.await(8, TimeUnit.SECONDS);
@@ -1395,7 +1412,7 @@ class ConfiguredTransportLauncherTest {
           return bytes == null ? null : decodeWebMap(bytes);
         }
       }
-      throw new java.util.concurrent.TimeoutException("No recovery response or remote close");
+      throw new TimeoutException("No recovery response or remote close");
     }
 
     private static MsgPackMap decodeWebMap(byte[] bytes) {
@@ -1471,7 +1488,7 @@ class ConfiguredTransportLauncherTest {
   }
 
   private static void assertUdpReleased(int port) throws IOException {
-    try (var channel = com.tenio.core.transport.nio.LocalDatagramDelivery.bindExclusive(port)) {
+    try (var channel = LocalDatagramDelivery.bindExclusive(port)) {
       assertEquals(new InetSocketAddress(HOST, port), channel.getLocalAddress());
     }
   }
@@ -1504,7 +1521,7 @@ class ConfiguredTransportLauncherTest {
   private static ZeroMap readUdp(DatagramSocket udp) throws IOException {
     var packet = new DatagramPacket(new byte[4096], 4096);
     udp.receive(packet);
-    byte[] bytes = java.util.Arrays.copyOf(packet.getData(), packet.getLength());
+    byte[] bytes = Arrays.copyOf(packet.getData(), packet.getLength());
     assertFalse(CodecUtility.decodeFirstHeaderByte(bytes[0]).hasLengthPrefixed());
     return (ZeroMap) new BinaryPacketDecoderImpl().decode(bytes);
   }

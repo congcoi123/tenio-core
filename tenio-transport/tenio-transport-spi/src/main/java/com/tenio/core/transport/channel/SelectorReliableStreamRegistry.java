@@ -26,6 +26,7 @@ package com.tenio.core.transport.channel;
 
 import java.nio.channels.CancelledKeyException;
 import java.nio.channels.SelectionKey;
+import java.nio.channels.SocketChannel;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -131,7 +132,7 @@ public final class SelectorReliableStreamRegistry {
         return streams.size();
     }
 
-    private static java.nio.channels.SocketChannel streamChannel(
+    private static SocketChannel streamChannel(
             SelectorSocketChannelReliableStream stream) {
         return stream.channel();
     }

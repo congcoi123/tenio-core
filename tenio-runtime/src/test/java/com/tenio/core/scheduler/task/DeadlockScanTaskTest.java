@@ -67,7 +67,7 @@ class DeadlockScanTaskTest {
   @Test
   @DisplayName("Test checkForDeadlockedThreads via reflection does not throw when no deadlock")
   void testCheckForDeadlockedThreadsViaReflection() throws Exception {
-    java.lang.reflect.Method method =
+    Method method =
         DeadlockScanTask.class.getDeclaredMethod("checkForDeadlockedThreads");
     method.setAccessible(true);
     // In a normal test environment there are no deadlocks, so threadIds should be null/empty

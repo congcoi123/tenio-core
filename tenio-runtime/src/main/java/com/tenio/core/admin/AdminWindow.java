@@ -24,6 +24,21 @@ THE SOFTWARE.
 
 package com.tenio.core.admin;
 
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.text.NumberFormat;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
@@ -42,18 +57,6 @@ import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.WindowConstants;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableModel;
-import java.awt.BorderLayout;
-import java.awt.Dimension;
-import java.awt.Graphics;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Consumer;
 
 /**
  * Local desktop console with the operating system look and feel.
@@ -245,7 +248,7 @@ public final class AdminWindow implements AutoCloseable {
                 String[] details = text.split(" - ", 2);
                 labels.add(details[0]);
                 values.add(details.length == 2
-                        ? details[1].lines().map(String::strip).collect(java.util.stream.Collectors.joining(" | "))
+                        ? details[1].lines().map(String::strip).collect(Collectors.joining(" | "))
                         : "");
             });
         }
@@ -347,7 +350,7 @@ public final class AdminWindow implements AutoCloseable {
             int peak = Math.max(1, samples.stream().mapToInt(Integer::intValue).max().orElse(0));
             long step = Math.ceilDiv((long) peak, TARGET_TICKS);
             long maximum = Math.ceilDiv(peak, step) * step;
-            var formatter = java.text.NumberFormat.getIntegerInstance(java.util.Locale.US);
+            var formatter = NumberFormat.getIntegerInstance(Locale.US);
             var font = g.getFontMetrics();
             int left = Math.max(font.stringWidth("Players"), font.stringWidth(formatter.format(maximum))) + 16;
             int right = getWidth() - 14;

@@ -30,11 +30,11 @@ import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
+import java.time.Duration;
+import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-
-import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -199,7 +199,7 @@ class DeliveryPolicyTest {
     @Test
     void importantTcpRetainsFifoAndHardLimitsAtNinetyPercent() {
         var q = queue(10);
-        var original = new java.util.ArrayList<Packet>();
+        var original = new ArrayList<Packet>();
         for (int i = 0; i < 9; i++) {
             var entry = packet(1, null);
             original.add(entry);
@@ -217,7 +217,7 @@ class DeliveryPolicyTest {
     @Test
     void customPolicyRejectionRestoresTheOriginalOrderAndByteAccounting() {
         var q = queue(10);
-        var original = new java.util.ArrayList<Packet>();
+        var original = new ArrayList<Packet>();
         for (int i = 0; i < 9; i++) {
             var entry = packet(1, i == 1 ? DeliveryOptions.replaceable("state", Duration.ZERO) : null);
             original.add(entry);
@@ -256,7 +256,7 @@ class DeliveryPolicyTest {
     @Test
     void udpLeavesReservedHeadroomForTcpWithoutEvictingOrReorderingQueuedPackets() {
         var q = queue(100);
-        var original = new java.util.ArrayList<Packet>();
+        var original = new ArrayList<Packet>();
         for (int i = 0; i < 90; i++) {
             var entry = packet(1, null);
             entry.setTransportType(TransportType.UDP);
@@ -287,7 +287,7 @@ class DeliveryPolicyTest {
     @Test
     void rejectedUdpReplacementRestoresItsOriginalPositionAndByteAccounting() {
         var q = queue(100);
-        var original = new java.util.ArrayList<Packet>();
+        var original = new ArrayList<Packet>();
         for (int i = 0; i < 91; i++) {
             var entry = packet(1, i == 1 ? DeliveryOptions.replaceable("position", Duration.ZERO) : null);
             entry.setTransportType(i == 1 ? TransportType.UDP : TransportType.TCP);

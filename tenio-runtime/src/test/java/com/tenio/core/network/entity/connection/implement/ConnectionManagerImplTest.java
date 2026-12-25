@@ -35,19 +35,24 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static com.tenio.core.network.fixture.NettyChannelFixture.newChannel;
 
+import com.tenio.core.api.session.Session;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.connection.manager.ConnectionManagerImpl;
-import com.tenio.core.session.internal.SessionRegistry;
-import com.tenio.core.api.session.Session;
-import com.tenio.core.transport.session.ConnectionBinding;
+import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.security.filter.ConnectionFilter;
+import com.tenio.core.session.internal.SessionRegistry;
+import com.tenio.core.transport.channel.DatagramSender;
+import com.tenio.core.transport.session.ConnectionBinding;
+import io.netty.channel.Channel;
 import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.nio.channels.SelectionKey;
+import java.nio.channels.SocketChannel;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -237,7 +242,7 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("createWebSocketSession creates an activated WEB_SOCKET session")
   void testCreateWebSocketSession() {
-    io.netty.channel.Channel channel = newChannel();
+    Channel channel = newChannel();
     when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 8080));
 
     Connection session = sessionManager.createWebSocketConnection(channel);
@@ -252,7 +257,7 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("removeSessionByWebSocket removes the session and decrements count")
   void testRemoveSessionByWebSocket() {
-    io.netty.channel.Channel channel = newChannel();
+    Channel channel = newChannel();
     when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 8080));
 
     sessionManager.createWebSocketConnection(channel);
@@ -263,16 +268,16 @@ class ConnectionManagerImplTest {
     assertNull(sessionManager.getConnectionByWebSocket(channel));
   }
 
-  private java.nio.channels.SocketChannel mockSocketChannel() {
-    java.nio.channels.SocketChannel socketChannel = mock(java.nio.channels.SocketChannel.class);
-    java.net.Socket socket = mock(java.net.Socket.class);
+  private SocketChannel mockSocketChannel() {
+    SocketChannel socketChannel = mock(SocketChannel.class);
+    Socket socket = mock(Socket.class);
     when(socketChannel.socket()).thenReturn(socket);
     when(socket.getRemoteSocketAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 9090));
     return socketChannel;
   }
 
-  private java.nio.channels.SelectionKey keyFor(java.nio.channels.SocketChannel channel) {
-    var key = mock(java.nio.channels.SelectionKey.class);
+  private SelectionKey keyFor(SocketChannel channel) {
+    var key = mock(SelectionKey.class);
     when(key.channel()).thenReturn(channel);
     return key;
   }
@@ -285,14 +290,14 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("createSocketSession creates an activated TCP session")
   void testCreateSocketSession() {
-    java.nio.channels.SocketChannel socketChannel = mockSocketChannel();
+    SocketChannel socketChannel = mockSocketChannel();
     var selectionKey = keyFor(socketChannel);
 
     Connection session = sessionManager.createSocketConnection(socketChannel, selectionKey);
 
     assertNotNull(session);
     assertTrue(session.isActivated());
-    assertEquals(com.tenio.core.network.define.TransportType.TCP, session.getTransportType());
+    assertEquals(TransportType.TCP, session.getTransportType());
     assertEquals(1, sessionManager.getSnapshotConnectionCount());
     assertEquals(session, sessionManager.getConnectionBySocket(socketChannel));
   }
@@ -300,7 +305,7 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("removeSessionBySocket removes the session and decrements count")
   void testRemoveSessionBySocket() {
-    java.nio.channels.SocketChannel socketChannel = mockSocketChannel();
+    SocketChannel socketChannel = mockSocketChannel();
     var selectionKey = keyFor(socketChannel);
 
     sessionManager.createSocketConnection(socketChannel, selectionKey);
@@ -345,7 +350,7 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("TCP plus UDP removal clears the datagram route without closing the player session")
   void testTcpUdpRemovalPreservesPlayerSession() {
-    com.tenio.core.transport.channel.DatagramSender datagramChannel = mock(com.tenio.core.transport.channel.DatagramSender.class);
+    DatagramSender datagramChannel = mock(DatagramSender.class);
     Connection physical = createSocketConnection();
     sessionManager.addDatagramForConnection(datagramChannel, 73, physical);
 
@@ -367,7 +372,7 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("WebSocket removal closes only its physical placeholder, not the player session")
   void testWebSocketRemovalDoesNotClosePlayerSession() {
-    io.netty.channel.Channel channel = newChannel();
+    Channel channel = newChannel();
     when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 8081));
     Connection physical = sessionManager.createWebSocketConnection(channel);
     ConnectionBinding binding = sessionManager.getConnectionBinding(physical.getId()).orElseThrow();

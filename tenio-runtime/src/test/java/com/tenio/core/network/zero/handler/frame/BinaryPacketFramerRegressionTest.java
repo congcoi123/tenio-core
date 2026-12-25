@@ -32,14 +32,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataCollection;
+import com.tenio.common.data.DataType;
 import com.tenio.core.network.codec.CodecUtility;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.packet.PacketHeader;
-import com.tenio.common.data.DataType;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -105,7 +106,7 @@ class BinaryPacketFramerRegressionTest {
       } else {
         framer.framing(session, data);
       }
-      assertEquals(java.util.List.of(40000), lengths);
+      assertEquals(List.of(40000), lengths);
     }
   }
 }

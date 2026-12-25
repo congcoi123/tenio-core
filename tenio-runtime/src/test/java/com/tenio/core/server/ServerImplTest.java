@@ -46,7 +46,6 @@ import com.tenio.core.bootstrap.BootstrapHandler;
 import com.tenio.core.bootstrap.configuration.ConfigurationHandler;
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.configuration.define.ServerEvent;
-import com.tenio.core.scheduler.ScheduledJobs;
 import com.tenio.core.network.LocalStagedTcp;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.NetworkImpl;
@@ -55,6 +54,7 @@ import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.scheduler.ScheduledJobs;
 import com.tenio.core.scheduler.job.MaintenanceJob;
 import com.tenio.core.server.core.ZeroProcessor;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
@@ -64,6 +64,7 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -83,11 +84,11 @@ class ServerImplTest {
 
   @Test
   void commandListingMatchesTheScheduledTaskLogFormat() {
-    assertEquals("[\n<empty>\n]", ServerImpl.commandListing(java.util.List.<Short>of()));
+    assertEquals("[\n<empty>\n]", ServerImpl.commandListing(List.<Short>of()));
     assertEquals("[\n  - help\n  - info\n  - server\n]",
-        ServerImpl.commandListing(java.util.List.of("server", "help", "info")));
+        ServerImpl.commandListing(List.of("server", "help", "info")));
     assertEquals("[\n  - 1\n  - 2\n  - 10\n]",
-        ServerImpl.commandListing(java.util.List.of((short) 10, (short) 2, (short) 1)));
+        ServerImpl.commandListing(List.of((short) 10, (short) 2, (short) 1)));
   }
 
   @Test

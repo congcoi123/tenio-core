@@ -33,6 +33,7 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataType;
 import com.tenio.common.data.zero.utility.ZeroUtility;
+import com.tenio.core.network.codec.CodecUtility;
 import com.tenio.core.network.codec.compression.BinaryPacketCompressor;
 import com.tenio.core.network.codec.encryption.BinaryPacketEncryptor;
 import com.tenio.core.network.codec.packet.PacketHeader;
@@ -138,7 +139,7 @@ class BinaryPacketDecoderImplTest {
   @DisplayName("decode(byte[]) with valid zero-encoded bytes succeeds (covers line 48)")
   void testDecodeBytesArrayWithValidZeroEncodedData() {
     PacketHeader header = PacketHeader.newInstance(true, false, false, false, DataType.ZERO);
-    byte headerByte = com.tenio.core.network.codec.CodecUtility.encodeFirstHeaderByte(header);
+    byte headerByte = CodecUtility.encodeFirstHeaderByte(header);
     byte[] zeroBytes = ZeroUtility.newZeroMap().putBoolean("x", true).toBinaries();
     byte[] encoded = new byte[1 + zeroBytes.length];
     encoded[0] = headerByte;

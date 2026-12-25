@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.session;
 
+import java.util.concurrent.atomic.AtomicReference;
 import com.tenio.core.api.session.Session;
 
 import com.tenio.core.session.internal.SessionRegistry;
@@ -68,7 +69,7 @@ class SessionConcurrencyTest {
   void replacementVersusOldClose() throws Exception {
     var registry = new SessionRegistry();
     var first = registry.bind(PLAYER_ID, 1L);
-    var replacement = new java.util.concurrent.atomic.AtomicReference<SessionRegistry.Binding>();
+    var replacement = new AtomicReference<SessionRegistry.Binding>();
 
     race(() -> replacement.set(registry.bind(PLAYER_ID, 2L)),
         () -> registry.unbind(PLAYER_ID, first.physicalConnectionId(), first.generation()));
@@ -101,7 +102,7 @@ class SessionConcurrencyTest {
     var registry = new SessionRegistry();
     var initial = registry.bind(PLAYER_ID, 1L);
     assertTrue(registry.unbind(PLAYER_ID, 1L, initial.generation()));
-    var rebound = new java.util.concurrent.atomic.AtomicReference<SessionRegistry.Binding>();
+    var rebound = new AtomicReference<SessionRegistry.Binding>();
 
     race(() -> rebound.set(registry.bind(PLAYER_ID, 2L)), () -> registry.close(PLAYER_ID));
 

@@ -39,6 +39,7 @@ import com.tenio.core.exception.AddedDuplicatedClientCommandException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 /**
  * Exercises client command manager behavior through {@code testRegisterCommandAndGetHandler}, {@code
@@ -153,7 +154,7 @@ class ClientCommandManagerTest {
 
     assertEquals(2, handler.invocations);
     assertTrue(manager.limitCounts().isEmpty());
-    org.mockito.Mockito.verifyNoInteractions(player);
+    Mockito.verifyNoInteractions(player);
   }
 
   @Test
@@ -206,8 +207,8 @@ class ClientCommandManagerTest {
   void onePlayersBurstDoesNotConsumeAnotherPlayersAllowance() {
     var first = mock(Player.class);
     var second = mock(Player.class);
-    org.mockito.Mockito.when(first.getIdentity()).thenReturn("one");
-    org.mockito.Mockito.when(second.getIdentity()).thenReturn("two");
+    Mockito.when(first.getIdentity()).thenReturn("one");
+    Mockito.when(second.getIdentity()).thenReturn("two");
     var message = mock(DataCollection.class);
     var handler = stubHandler();
     manager.registerCommand((short) 1, handler);

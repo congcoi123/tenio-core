@@ -35,6 +35,7 @@ import com.tenio.core.transport.channel.StreamListener;
 import com.tenio.core.transport.channel.StreamManager;
 import com.tenio.core.transport.channel.TransportDrainDeadlineException;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
+import java.io.Closeable;
 import java.io.EOFException;
 import java.io.IOException;
 import java.net.SocketAddress;
@@ -351,7 +352,7 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
         }
     }
 
-    private static Throwable closeResource(java.io.Closeable resource, Throwable failure) {
+    private static Throwable closeResource(Closeable resource, Throwable failure) {
         try {
             resource.close();
         } catch (IOException | RuntimeException closeFailure) {

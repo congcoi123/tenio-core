@@ -142,7 +142,7 @@ class NamedTransportConfigurationTest {
     assertEquals("nio-udp", plan.provider().id());
     assertEquals(Map.of("reader-workers", "2", "cache-size", "2"), plan.config().options());
     assertEquals(source.datagramListener(), configuration.configuredDatagram());
-    for (Map<String, String> invalid : java.util.List.of(
+    for (Map<String, String> invalid : List.of(
         Map.of("transport.game-udp.property.reader-workers", "17"),
         Map.of("transport.game-udp.property.cache-size", "65"),
         Map.of("transport.game-udp.property.reader-workers", "16",
@@ -153,7 +153,7 @@ class NamedTransportConfigurationTest {
 
   @Test
   void rejectsInvalidProvidersAndConflictsWithActionableManual() {
-    for (String invalid : java.util.List.of(
+    for (String invalid : List.of(
         TCP + TCP, TCP.replace("nio-tcp", "zero-tcp"),
         TCP + TCP.replace("game-tcp", "other"),
         TCP + UDP.replace("game-tcp", "wrong"),
@@ -173,7 +173,7 @@ class NamedTransportConfigurationTest {
 
   @Test
   void rejectsWrongOverridesAndInvalidGlobalValuesBeforeLoadingConfiguration() {
-    for (Map<String, String> invalid : java.util.List.of(
+    for (Map<String, String> invalid : List.of(
         Map.of("transport.nope.port", "9"),
         Map.of("transport.game-tcp.port", "0"),
         Map.of("transport.game-tcp.property.reader-workers", "-1"),

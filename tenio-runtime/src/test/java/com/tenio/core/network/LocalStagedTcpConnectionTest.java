@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
+import com.tenio.core.transport.nio.NioDatagramSender;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -306,7 +307,7 @@ class LocalStagedTcpConnectionTest {
     try (var udp = DatagramChannel.open()) {
       udp.bind(new InetSocketAddress("127.0.0.1", 0));
       udp.configureBlocking(false);
-      var sender = new com.tenio.core.transport.nio.NioDatagramSender(udp);
+      var sender = new NioDatagramSender(udp);
       var peer = new InetSocketAddress("127.0.0.1", 20001);
       var route = network.openLocalStagedTcp(0);
       Connection session;
