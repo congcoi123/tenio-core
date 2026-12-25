@@ -24,6 +24,11 @@ THE SOFTWARE.
 
 package com.tenio.core.configuration;
 
+import com.tenio.core.transport.api.DrainableStreamTransportProvider;
+import com.tenio.core.transport.api.TransportProviders;
+import com.tenio.core.transport.api.TransportRegistry;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
+import com.tenio.core.transport.configuration.TransportServerConfig;
 import com.tenio.core.transport.configuration.TcpTransportSelection;
 import com.tenio.core.transport.configuration.TransportConfigurationSchema;
 import com.tenio.core.transport.configuration.TransportConfigurationSchemas;
@@ -33,6 +38,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.ServiceConfigurationError;
 import org.w3c.dom.Element;
@@ -53,7 +59,7 @@ final class NamedTransportConfiguration {
   // Temporary lowering into the existing startup bindings. These are not provider schemas;
   // the discoverable provider owns its accepted options, defaults and validation.
   private static final Map<String, String> STARTUP_TYPES = Map.of(
-      "nio-tcp", "tcp", "nio-udp", "udp", "netty-websocket", "websocket", "jetty-http", "http");
+      "nio-udp", "udp", "netty-websocket", "websocket", "jetty-http", "http");
   private static final Map<String, String> NIO_OPTIONS = Map.of(
       "acceptor-buffer-size", "socket-acceptor-buffer-size",
       "reader-buffer-size", "socket-reader-buffer-size",
@@ -93,9 +99,10 @@ final class NamedTransportConfiguration {
    *
    * @param paths named override keys and their existing runtime log paths
    * @param summary effective provider settings and all defaults applied
+   * @param primaryStream validated named reliable stream listener, if declared
    * @since 2.0.0
    */
-  record Result(Map<String, String> paths, String summary) {
+  record Result(Map<String, String> paths, String summary, Optional<ConfiguredStreamListener> primaryStream) {
   }
 
   /**
@@ -124,7 +131,7 @@ final class NamedTransportConfiguration {
           throw invalid(key, "declare the named provider in XML first");
         }
       }
-      return new Result(Map.of(), "");
+      return new Result(Map.of(), "", Optional.empty());
     }
     if (!"Server".equals(server.getTagName()) || network == null || transports == null
         || section(network, "Sockets", false) != null) {
@@ -209,30 +216,53 @@ final class NamedTransportConfiguration {
     }
 
     Map<String, TransportConfigurationSchema> schemas;
+    TransportRegistry factories;
     try {
       schemas = TransportConfigurationSchemas.discover(loader);
+      factories = TransportProviders.discover(loader);
     } catch (IllegalArgumentException | ServiceConfigurationError failure) {
       throw invalid("Network.Transports", "could not discover provider schemas: " + failure.getMessage());
     }
     var named = new LinkedHashMap<String, Endpoint>();
-    readEndpoints(transports, false, named, schemas);
+    readEndpoints(transports, false, named, schemas, factories);
     if (services != null) {
-      readEndpoints(services, true, named, schemas);
+      readEndpoints(services, true, named, schemas, factories);
     }
     applyOverrides(named, overrides, paths);
 
     var byProvider = new HashMap<String, Endpoint>();
     var streamPorts = new HashSet<Integer>();
     var datagramPorts = new HashSet<Integer>();
+    ConfiguredStreamListener primaryStream = null;
     for (Endpoint endpoint : named.values()) {
       endpoint.validate(address, defaults);
       if (!endpoint.enabled) {
         lines.add(endpoint.name + " (" + endpoint.provider + "): disabled");
         continue;
       }
-      if (!STARTUP_TYPES.containsKey(endpoint.provider)) {
+      if (endpoint.type() == null) {
         throw invalid(endpoint.name + ".provider",
             "schema found but no runtime lifecycle binding is installed for " + endpoint.provider);
+      }
+      if (endpoint.streamProvider != null) {
+        if (primaryStream != null) {
+          throw invalid(endpoint.name, "only one active primary reliable stream is supported");
+        }
+        if (!endpoint.options.containsKey("max-connections")) {
+          defaults.add(endpoint.name + ".max-connections=" + ConfiguredStreamListener.DEFAULT_CONNECTIONS);
+        }
+        int capacity = integer(endpoint.name + ".max-connections",
+            endpoint.options.getOrDefault("max-connections",
+                Integer.toString(ConfiguredStreamListener.DEFAULT_CONNECTIONS)), 1);
+        try {
+          var providerOptions = new LinkedHashMap<>(endpoint.options);
+          // Admission is owned by the shared runtime route, not native socket IO.
+          providerOptions.remove("max-connections");
+          primaryStream = new ConfiguredStreamListener(endpoint.streamProvider,
+              new TransportServerConfig(address, endpoint.port, providerOptions), capacity);
+        } catch (IllegalArgumentException failure) {
+          throw invalid(endpoint.name, failure.getMessage());
+        }
       }
       if (byProvider.putIfAbsent(endpoint.provider, endpoint) != null) {
         throw invalid(endpoint.name, "only one active " + endpoint.provider
@@ -309,7 +339,7 @@ final class NamedTransportConfiguration {
     }
     return new Result(Map.copyOf(paths), "Named provider configuration:\n  "
         + String.join("\n  ", lines) + (defaults.isEmpty() ? ""
-        : "\nDefaults applied:\n  " + String.join("\n  ", defaults)));
+        : "\nDefaults applied:\n  " + String.join("\n  ", defaults)), Optional.ofNullable(primaryStream));
   }
 
   private static Map<String, String> resolve(Element parent, String tag,
@@ -342,13 +372,14 @@ final class NamedTransportConfiguration {
   }
 
   private static void readEndpoints(Element parent, boolean service,
-      Map<String, Endpoint> named, Map<String, TransportConfigurationSchema> schemas) {
+      Map<String, Endpoint> named, Map<String, TransportConfigurationSchema> schemas,
+      TransportRegistry factories) {
     String tag = service ? "Service" : "Transport";
     for (Element node : children(parent)) {
       if (!tag.equals(node.getTagName())) {
         throw invalid(parent.getTagName(), "expected <" + tag + ">");
       }
-      var endpoint = new Endpoint(node, service, schemas);
+      var endpoint = new Endpoint(node, service, schemas, factories);
       if (named.putIfAbsent(endpoint.name, endpoint) != null) {
         throw invalid(endpoint.name, "duplicate endpoint name");
       }
@@ -381,7 +412,8 @@ final class NamedTransportConfiguration {
           case "nio-udp" -> "reader-workers".equals(parts[3]) ? "socket-reader" : null;
           default -> WS_OPTIONS.get(parts[3]);
         };
-        String log = endpoint.logPath().isEmpty() ? ""
+        String log = endpoint.logPath().isEmpty()
+            || (endpoint.streamProvider != null && !"nio-tcp".equals(endpoint.provider)) ? ""
             : "nio-tcp".equals(endpoint.provider) && "max-connections".equals(parts[3])
                 ? "/NETWORK_TCP_TRANSPORT_SELECTION"
                 : mapped == null ? endpoint.logPath() + "/cacheSize" : runtimeKey(mapped);
@@ -409,13 +441,15 @@ final class NamedTransportConfiguration {
     private final String provider;
     private final String dependency;
     private final TransportConfigurationSchema schema;
+    private final DrainableStreamTransportProvider streamProvider;
     private final boolean service;
     private final String bind;
     private final Map<String, String> options;
     private boolean enabled;
     private int port;
 
-    private Endpoint(Element node, boolean service, Map<String, TransportConfigurationSchema> schemas) {
+    private Endpoint(Element node, boolean service, Map<String, TransportConfigurationSchema> schemas,
+        TransportRegistry factories) {
       this.service = service;
       name = node.getAttribute("name");
       if (!name.matches("[A-Za-z0-9][A-Za-z0-9_-]*")) {
@@ -427,6 +461,12 @@ final class NamedTransportConfiguration {
         throw invalid(name + ".provider", service ? "expected jetty-http under Services"
             : "transport schema not installed; available: " + schemas.keySet().stream().sorted().toList());
       }
+      var candidate = factories.find(provider).orElse(null);
+      if (candidate != null && STARTUP_TYPES.containsKey(provider)) {
+        throw invalid(name + ".provider", "cannot replace a reserved built-in listener binding");
+      }
+      streamProvider = !service && !schema.datagramPort()
+          && candidate instanceof DrainableStreamTransportProvider drainable ? drainable : null;
       for (int i = 0; i < node.getAttributes().getLength(); i++) {
         String attribute = node.getAttributes().item(i).getNodeName();
         if (!Set.of("name", "provider", "port", "enabled", "depends-on", "bind-address")
@@ -476,7 +516,7 @@ final class NamedTransportConfiguration {
     }
 
     private String type() {
-      return STARTUP_TYPES.get(provider);
+      return streamProvider != null ? "tcp" : STARTUP_TYPES.get(provider);
     }
 
     private String logPath() {

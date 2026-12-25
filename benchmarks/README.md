@@ -97,7 +97,7 @@ The Maven test classpath runs three current-runtime suites and three historical 
 
 | Suite | Coverage |
 | --- | --- |
-| ConfiguredTransportLauncherTest | Child-JVM TCP, UDP, WebSocket and HTTP, primary/companion NIO, retired selector rejection, real connections, replacement, recovery and configured listener isolation |
+| ConfiguredTransportLauncherTest | Child-JVM TCP, UDP, WebSocket and HTTP, primary/companion NIO, external SPI provider, retired selector rejection, real connections, replacement, recovery and configured listener isolation |
 | ApplicationLauncherProfilesTest | Standalone launcher profile/component selection |
 | ModuleBoundaryTest | Contract/module isolation and classpath boundaries |
 | SocketReaderWriterRetryLoopbackIntegrationTest | Reader/writer and retry loopback behavior |
@@ -110,10 +110,28 @@ fixed total test count in this public benchmark: suite membership and
 actual executed counts are recorded in the receipt. Standard `mvn test`
 continues compiling the benchmark Java sources and executing the JUnit
 regression tests. The packaged standalone gate is separate: it uses the
-exact seven built JARs and checks their class origins and six standalone
+exact seven built JARs and checks their class origins and seven standalone
 cases using [PackagedStandaloneGate](src/test/java/com/tenio/core/PackagedStandaloneGate.java).
 A successful runtime benchmark from source is not proof of packaged artifact
 origin or external application acceptance.
+
+### External stream-provider acceptance
+
+The launcher suite independently compiles the small [probe provider sources](src/provider-canary/java/example/tenio/canary/)
+against only the JDK and transport SPI. It creates a separate JAR with schema
+and provider service registrations, then adds it to an otherwise unchanged
+launcher classpath. The unknown ID `external-stream-probe` and its own
+`receive-chunk` property must be discovered and passed to the provider.
+Two real child-JVM starts on the same loopback port perform login, session
+request/reply, orderly shutdown and rebind. Missing JAR, invalid option
+and duplicate provider identity must fail before accepting clients.
+
+The seventh packaged standalone check runs this same test against seven
+exact reactor JARs; it compares all their SHA-256 values before and after the
+external JAR is built and exercised. The fixture is independent, test-only,
+and deliberately restricted to single-stream loopback sockets. This proves
+provider extensibility for reliable byte streams, not arbitrary future
+multiplexed, datagram or message-oriented transports.
 
 ### Historical Zero engine baseline (`--runtime`)
 

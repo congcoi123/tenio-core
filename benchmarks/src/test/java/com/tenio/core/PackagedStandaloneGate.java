@@ -47,7 +47,7 @@ import org.junit.platform.launcher.listeners.SummaryGeneratingListener;
  */
 public final class PackagedStandaloneGate {
 
-    private static final long EXPECTED_TESTS = 6L;
+    private static final long EXPECTED_TESTS = 7L;
 
     private PackagedStandaloneGate() {
     }
@@ -85,6 +85,13 @@ public final class PackagedStandaloneGate {
             }
         }
 
+        var factories = com.tenio.core.transport.api.TransportProviders.discover(
+                PackagedStandaloneGate.class.getClassLoader());
+        var nio = com.tenio.core.transport.api.TransportProviders.requireDrainableStream(factories, "nio-tcp");
+        if (factories.providers().size() != 1
+                || !nio.getClass().equals(NioTcpStreamTransportProvider.class)) {
+            throw new IllegalStateException("Packaged Core stream provider discovery failed");
+        }
         var schemas = com.tenio.core.transport.configuration.TransportConfigurationSchemas.discover(
                 PackagedStandaloneGate.class.getClassLoader());
         var schemaModules = Map.of("nio-tcp", "tenio-transport-nio", "nio-udp", "tenio-transport-nio",
@@ -159,6 +166,8 @@ public final class PackagedStandaloneGate {
                                 "replacementSupportsStandaloneHttpDuringExtendedMixedTraffic"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "recoverySwitchesBetweenWebSocketAndStagedTcpWithoutLosingLogicalState"),
+                        selectMethod(ConfiguredTransportLauncherTest.class,
+                                "independentStreamProviderJarSupportsRealSessionAndRebind"),
                         selectMethod(ApplicationLauncherProfilesTest.class,
                                 "xmlSelectionExcludesComponentsForOtherProfiles"))
                 .build();
@@ -174,6 +183,6 @@ public final class PackagedStandaloneGate {
             summary.printFailuresTo(new PrintWriter(System.err, true));
             throw new IllegalStateException("Packaged standalone verification did not pass all selected tests");
         }
-        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=6");
+        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=7");
     }
 }

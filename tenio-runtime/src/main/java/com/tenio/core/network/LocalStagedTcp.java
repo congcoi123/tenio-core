@@ -24,7 +24,8 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
-import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
+import com.tenio.core.transport.api.DrainableStreamTransportProvider;
+import com.tenio.core.transport.api.TransportProviders;
 
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
@@ -41,7 +42,7 @@ import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.handler.implement.SocketIoHandlerImpl;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
-import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.TransportServerConfig;
 import java.util.Map;
 import com.tenio.core.transport.lifecycle.StagedTransportRetirement;
@@ -89,18 +90,20 @@ public final class LocalStagedTcp {
   LocalStagedTcp(LocalStagedTcpSettings settings, EventManager events, ConnectionManager sessions,
       BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats) {
-    this(new TransportServerConfig("127.0.0.1", settings.port(), Map.of()), settings.maxConnections(), true,
+    this(TransportProviders.requireDrainableStream(TransportProviders.discover(
+        LocalStagedTcp.class.getClassLoader()), "nio-tcp"),
+        new TransportServerConfig("127.0.0.1", settings.port(), Map.of()), settings.maxConnections(), true,
         events, sessions, decoder, encoder, readStats, writeStats);
   }
 
-  LocalStagedTcp(ConfiguredNioTcpSettings settings, EventManager events, ConnectionManager sessions,
+  LocalStagedTcp(ConfiguredStreamListener settings, EventManager events, ConnectionManager sessions,
       BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats) {
-    this(settings.transportConfig(), settings.maxConnections(), false,
+    this(settings.provider(), settings.config(), settings.maxConnections(), false,
         events, sessions, decoder, encoder, readStats, writeStats);
   }
 
-  private LocalStagedTcp(TransportServerConfig config, int maxConnections, boolean localOnly,
+  private LocalStagedTcp(DrainableStreamTransportProvider provider, TransportServerConfig config, int maxConnections, boolean localOnly,
       EventManager events, ConnectionManager sessions, BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats) {
     this.writeStats = Objects.requireNonNull(writeStats);
@@ -114,7 +117,7 @@ public final class LocalStagedTcp {
             throw new IllegalStateException("Staged TCP peer has no internet socket address");
           }
           Connection session = localOnly ? sessions.createStagedTcpConnection(connection, peer)
-              : sessions.createConfiguredTcpConnection(connection, peer);
+              : sessions.createConfiguredTcpConnection(connection, peer, provider.id());
           final Route route;
           try {
             route = new Route(session, connection, framing, encoder);
@@ -146,7 +149,6 @@ public final class LocalStagedTcp {
             }
           };
         };
-    var provider = new NioTcpStreamTransportProvider();
     endpoint = localOnly ? StagedTcpPacketEndpoint.withApplicationLifecycle(provider, config.port(),
         maxConnections, LocalStagedTcpSettings.MAX_INPUT_CHUNKS, LocalStagedTcpSettings.MAX_INPUT_BYTES,
         application, bindingFactory, LocalStagedTcp::report)

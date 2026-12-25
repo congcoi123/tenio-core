@@ -50,9 +50,20 @@ provider requirement. Discovery through `TransportConfigurationSchemas`
 rejects duplicate IDs. Schema implementations must be side-effect free: no
 network binding at configuration time and no secrets in public option values.
 
-Schema discovery is not transport activation. The existing runtime startup
-bridge still lowers the built-in NIO and WebSocket declarations; an enabled
-external schema without a runtime lifecycle binding fails startup explicitly.
+Schema discovery is not transport activation. A single-stream provider also
+implements `DrainableStreamTransportProvider` and registers its factory
+in `META-INF/services/com.tenio.core.transport.api.TransportProvider`.
+The factory ID must match the schema ID. The shared runtime listener owns
+admission, framing, authenticated connections, queued replies and cleanup.
+The public, normalized `max-connections` setting bounds admitted routes
+and is not forwarded as a native socket option. Unknown provider options
+are forwarded unchanged after normalization. An enabled schema without a
+compatible factory fails startup explicitly.
+
+The configured stream pipeline accepts one active reliable, ordered,
+bidirectional single-stream provider. It does not interpret multiple
+independent streams as separate player sessions. Datagram and WebSocket/
+message-provider lifecycle generalization is separate from this boundary.
 
 ## Installation
 

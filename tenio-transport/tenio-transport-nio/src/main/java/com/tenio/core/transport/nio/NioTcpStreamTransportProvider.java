@@ -30,9 +30,8 @@ import com.tenio.core.transport.configuration.TransportServerConfig;
 import java.util.Objects;
 
 /**
- * Explicit opt-in single-stream TCP provider for compatibility work.
- * It supplies the bounded-drain capability explicitly to staging composition.
- * It is not selected by the legacy runtime.
+ * NIO TCP provider for a single reliable byte stream, discovered by the runtime.
+ * It supplies an explicit bounded-drain capability for listener composition.
  *
  * @since 2.0.0
  */
@@ -46,7 +45,7 @@ public final class NioTcpStreamTransportProvider implements DrainableStreamTrans
 
     @Override
     public String id() {
-        return "nio-tcp-stream";
+        return "nio-tcp";
     }
 
     @Override

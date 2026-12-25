@@ -89,6 +89,8 @@ import com.tenio.core.server.core.ZeroProcessorImpl;
 import com.tenio.core.server.setting.ConfigurationAssessment;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
 import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
+import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.nio.LocalDatagramDelivery;
 import com.tenio.core.transport.configuration.TcpTransportSelection;
 
@@ -128,6 +130,7 @@ public final class ServerImpl extends SystemLogger implements Server {
     private ClientCommandManager clientCommandManager;
     private SystemCommandManager systemCommandManager;
     private Configuration configuration;
+    private ConfiguredStreamListener configuredPrimaryListener;
     private volatile boolean replacementTcpSelected;
     private AdminWindow adminWindow;
     private long startedTime;
@@ -202,10 +205,16 @@ public final class ServerImpl extends SystemLogger implements Server {
         } else if (configuration instanceof CoreConfiguration core) {
             core.loadPrepared(source.path(), source);
         } else {
-            if (source.hasOverrides()) {
-                throw new IllegalArgumentException("TenIO overrides require a configuration extending CoreConfiguration");
+            if (source.hasOverrides() || source.primaryStream().isPresent()) {
+                throw new IllegalArgumentException("TenIO overrides and named stream plans require CoreConfiguration");
             }
             configuration.load(source.path());
+        }
+
+        if (source != null && source.primaryStream().isPresent()
+                && (!(configuration instanceof CoreConfiguration core)
+                    || !core.configuredStream().equals(source.primaryStream()))) {
+            throw new IllegalArgumentException("The prepared stream provider plan was not loaded");
         }
 
         // verify profile
@@ -218,6 +227,10 @@ public final class ServerImpl extends SystemLogger implements Server {
 
         var transportSelection = resolveTcpTransportSelection(configuration);
         replacementTcpSelected = transportSelection.replacesPrimaryTcp();
+        configuredPrimaryListener = null;
+        if (!replacementTcpSelected && configuration.get(CoreConfigurationType.NETWORK_TCP) != null) {
+            configuredPrimaryListener = configuredStreamSettings(configuration, transportSelection);
+        }
 
         // Put the current configurations to the logger
         if (isInfoEnabled()) {
@@ -356,7 +369,9 @@ public final class ServerImpl extends SystemLogger implements Server {
         }
         if (selection.usesConfiguredNio() || (configuration.get(CoreConfigurationType.NETWORK_TCP) != null
                 && !selection.replacesPrimaryTcp())) {
-            configuredNioSettings(configuration, selection);
+            if (!(configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan())) {
+                configuredNioSettings(configuration, selection);
+            }
         }
         return selection;
     }
@@ -387,14 +402,39 @@ public final class ServerImpl extends SystemLogger implements Server {
                 configuration.getInt(CoreConfigurationType.NETWORK_PROP_SOCKET_WRITER_BUFFER_SIZE));
     }
 
+    private static ConfiguredStreamListener configuredStreamSettings(Configuration configuration,
+            TcpTransportSelection selection) {
+        if (configuration instanceof CoreConfiguration core && core.configuredStream().isPresent()) {
+            var listener = core.configuredStream().orElseThrow();
+            var socket = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_TCP);
+            var ws = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET);
+            var http = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_HTTP);
+            if (socket == null || socket.port() != listener.config().port()
+                    || (ws != null && ws.port() == socket.port())
+                    || (http != null && http.port() == socket.port())
+                    || !configuration.getString(CoreConfigurationType.SERVER_ADDRESS)
+                            .equals(listener.config().bindAddress())) {
+                throw new IllegalArgumentException("Prepared stream configuration changed before startup");
+            }
+            return listener;
+        }
+        if (configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan()) {
+            throw new IllegalArgumentException("Named stream listener has no resolved provider binding");
+        }
+        // Old unversioned test configuration selects the explicit NIO default.
+        var raw = configuredNioSettings(configuration, selection);
+        var registry = TransportProviders.discover(configuration.getClass().getClassLoader());
+        return new ConfiguredStreamListener(TransportProviders.requireDrainableStream(registry, "nio-tcp"),
+                raw.transportConfig(), raw.maxConnections());
+    }
+
     private static int portOf(SocketConfiguration socket) {
         return socket == null ? 0 : socket.port();
     }
 
     void startConfiguredTcpTransport(TcpTransportSelection selection) {
         var settings = selection.localStaged().orElse(null);
-        boolean primaryConfigured = configuration != null
-                && configuration.get(CoreConfigurationType.NETWORK_TCP) != null && !selection.replacesPrimaryTcp();
+        boolean primaryConfigured = configuredPrimaryListener != null && !selection.replacesPrimaryTcp();
         if (settings == null && !primaryConfigured) {
             return;
         }
@@ -403,15 +443,16 @@ public final class ServerImpl extends SystemLogger implements Server {
                 throw new IllegalStateException("Core is stopping");
             }
             if (primaryConfigured) {
-                var primary = configuredNioSettings(configuration, selection);
-                var route = network.openConfiguredNioTcp(primary);
+                var primary = configuredPrimaryListener;
+                var route = network.openConfiguredStream(primary);
                 var bound = route.localAddress().orElseThrow();
-                if (bound.getPort() != primary.port() || stopping.get()) {
-                    throw new IllegalStateException("Configured NIO TCP listener did not become ready");
+                if (bound.getPort() != primary.config().port() || stopping.get()) {
+                    throw new IllegalStateException("Configured stream listener did not become ready");
                 }
                 if (isInfoEnabled()) {
                     info("TCP TRANSPORT", selection.modeName() + " " + bound
-                            + " maxConnections=" + primary.maxConnections());
+                            + " maxConnections=" + primary.maxConnections()
+                            + " provider=" + primary.provider().id());
                 }
                 if (settings == null) {
                     return;
@@ -531,12 +572,11 @@ public final class ServerImpl extends SystemLogger implements Server {
         }
 
         if (tcpSocketConfiguration != null && !transportSelection.replacesPrimaryTcp()) {
-            configuredNioSettings(configuration, transportSelection);
             network.configurePrimaryNio(true);
         }
         network.setSocketAcceptorServerAddress(serverAddress);
 
-        // TCP is opened separately through NIO; UDP and WebSocket are configured here.
+        // A selected stream is opened separately; UDP and WebSocket still use their current bindings.
         network.setSocketConfigurations(null, udpChannelConfiguration, webSocketConfiguration);
 
         if (udpChannelConfiguration != null) {

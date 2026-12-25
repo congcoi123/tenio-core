@@ -51,7 +51,9 @@ public final class ConfiguredTransportEcho
       throw new IllegalStateException("Unexpected fixture admission result " + result);
     }
     String route = session.isStagedTcp()
-        ? (ConnectionContext.require(session).isLocalStagingTcp() ? "staged-tcp" : "nio-tcp")
+        ? (ConnectionContext.require(session).isLocalStagingTcp() ? "staged-tcp"
+            : ServerImpl.getInstance().getConnectionManager().getConnectionBinding(session.getId())
+                .orElseThrow().clientConnection().orElseThrow().providerId())
         : session.isWebSocket() ? "websocket" : "unexpected";
     DataCollection reply;
     if (message instanceof ZeroMap zero) {

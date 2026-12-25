@@ -72,6 +72,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Callable;
@@ -223,6 +224,137 @@ class ConfiguredTransportLauncherTest {
     assertClosed(ports.tcp());
     assertClosed(ports.websocket());
     assertUdpReleased(ports.udp());
+  }
+
+  /**
+   * Builds a provider JAR using only the public transport SPI and JDK, then runs the
+   * same application launcher with an unknown provider ID and setting. The packaged
+   * invocation also checks the immutable framework artifacts before and after the test.
+   *
+   * @throws Exception if compilation, admission, real session traffic, shutdown or a rejection fails
+   */
+  @Test
+  void independentStreamProviderJarSupportsRealSessionAndRebind() throws Exception {
+    var before = packagedCoreHashes();
+    var jars = buildExternalProbeJars();
+    var ports = Ports.allocate();
+    Path xml = Files.writeString(directory.resolve("external-provider.xml"), """
+        <Server schemaVersion="2">
+          <Properties><Property name="profile">default</Property></Properties>
+          <Network>
+            <Transports>
+              <Transport name="probe" provider="external-stream-probe" port="8032"/>
+            </Transports>
+            <Properties><Property name="packet-compression-threshold-bytes">0</Property></Properties>
+          </Network>
+        </Server>
+        """);
+    String port = "--transport.probe.port=" + ports.tcp();
+    String chunk = "--transport.probe.property.receive-chunk=37";
+    for (int attempt = 0; attempt < 2; attempt++) {
+      try (var child = launch(ports, xml, true, List.of(jars.provider()), port, chunk)) {
+        child.awaitLine("EXTERNAL_PROBE_RECEIVE_CHUNK=37");
+        child.awaitLine(READY + "nio-default");
+        try (var tcp = connect(ports.tcp())) {
+          exchangeTcp(tcp, "udp-auth-" + UUID.randomUUID(), "external-stream-probe");
+          exchangeTcpData(tcp, "tcp-data-external-provider-" + attempt);
+          child.stop();
+          assertPeerClosed(tcp);
+        }
+      }
+      assertClosed(ports.tcp());
+    }
+    try (var absent = launch(ports, xml, true, List.of(), port)) {
+      absent.expectFailure("transport schema not installed");
+    }
+    assertClosed(ports.tcp());
+    try (var invalid = launch(ports, xml, true, List.of(jars.provider()), port,
+        "--transport.probe.property.receive-chunk=0")) {
+      invalid.expectFailure("expected an integer from 1 to 8192");
+    }
+    assertClosed(ports.tcp());
+    try (var duplicate = launch(ports, xml, true, List.of(jars.duplicate()), port)) {
+      duplicate.expectFailure("A transport provider is already registered: external-stream-probe");
+    }
+    assertClosed(ports.tcp());
+    assertEquals(before, packagedCoreHashes(), "Provider acceptance must not modify the packaged host");
+  }
+
+  /**
+   * The original provider JAR and a variant with a deliberately conflicting service entry.
+   *
+   * @param provider valid external provider
+   * @param duplicate duplicate-service negative control
+   * @since 2.0.0
+   */
+  private record ProbeJars(Path provider, Path duplicate) { }
+
+  private ProbeJars buildExternalProbeJars() throws Exception {
+    Path testClasses = Path.of(getClass().getProtectionDomain().getCodeSource()
+        .getLocation().toURI()).toAbsolutePath().normalize();
+    Path source = testClasses.getParent().getParent().getParent()
+        .resolve("benchmarks/src/provider-canary/java/example/tenio/canary");
+    Path spi = Path.of(com.tenio.core.transport.api.TransportProvider.class.getProtectionDomain()
+        .getCodeSource().getLocation().toURI()).toAbsolutePath().normalize();
+    Path classes = Files.createTempDirectory(directory, "external-provider-classes-");
+    var compiler = javax.tools.ToolProvider.getSystemJavaCompiler();
+    assertNotNull(compiler, "JDK compiler is required for independent provider acceptance");
+    var errors = new java.io.ByteArrayOutputStream();
+    int result = compiler.run(null, null, errors, "--release", "21", "-proc:none",
+        "-classpath", spi.toString(), "-d", classes.toString(),
+        source.resolve("ProbeProvider.java").toString(), source.resolve("ProbeSchema.java").toString());
+    assertEquals(0, result, errors.toString(StandardCharsets.UTF_8));
+    Path provider = directory.resolve("external-stream-probe.jar");
+    Path duplicate = directory.resolve("external-stream-duplicate.jar");
+    writeProbeJar(provider, classes, false);
+    writeProbeJar(duplicate, classes, true);
+    return new ProbeJars(provider, duplicate);
+  }
+
+  private static void writeProbeJar(Path output, Path classes, boolean duplicate) throws IOException {
+    try (var archive = new java.util.jar.JarOutputStream(Files.newOutputStream(output));
+         var paths = Files.walk(classes)) {
+      for (Path path : paths.filter(Files::isRegularFile).sorted().toList()) {
+        archive.putNextEntry(new java.util.jar.JarEntry(classes.relativize(path).toString().replace('\\', '/')));
+        Files.copy(path, archive);
+        archive.closeEntry();
+      }
+      String provider = "example.tenio.canary.ProbeProvider\n";
+      if (duplicate) {
+        provider += "example.tenio.canary.ProbeProvider$Duplicate\n";
+      }
+      archive.putNextEntry(new java.util.jar.JarEntry(
+          "META-INF/services/com.tenio.core.transport.api.TransportProvider"));
+      archive.write(provider.getBytes(StandardCharsets.UTF_8));
+      archive.closeEntry();
+      archive.putNextEntry(new java.util.jar.JarEntry(
+          "META-INF/services/com.tenio.core.transport.configuration.TransportConfigurationSchema"));
+      archive.write("example.tenio.canary.ProbeSchema\n".getBytes(StandardCharsets.UTF_8));
+      archive.closeEntry();
+    }
+  }
+
+  private static Map<Path, String> packagedCoreHashes() throws Exception {
+    var result = new java.util.HashMap<Path, String>();
+    for (Class<?> type : List.of(com.tenio.core.api.session.Session.class,
+        com.tenio.core.session.internal.SessionRegistry.class,
+        com.tenio.core.transport.api.TransportProvider.class,
+        com.tenio.core.transport.nio.NioTcpStreamTransportProvider.class,
+        com.tenio.core.transport.netty.NettyWebSocketServer.class,
+        com.tenio.core.network.jetty.engine.JettyHttpServer.class,
+        com.tenio.core.network.Network.class)) {
+      Path origin = Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()).toRealPath();
+      if (Files.isRegularFile(origin)) {
+        byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(origin));
+        result.put(origin, java.util.HexFormat.of().formatHex(digest));
+      }
+    }
+    Path runtime = Path.of(com.tenio.core.network.Network.class.getProtectionDomain()
+        .getCodeSource().getLocation().toURI()).toRealPath();
+    if (Files.isRegularFile(runtime)) {
+      assertEquals(7, result.size(), "Packaged acceptance must freeze all seven Core JARs");
+    }
+    return Map.copyOf(result);
   }
 
   /**
@@ -1425,6 +1557,11 @@ class ConfiguredTransportLauncherTest {
   }
 
   private Child launch(Ports ports, Path xml, boolean named, String... extras) throws Exception {
+    return launch(ports, xml, named, List.of(), extras);
+  }
+
+  private Child launch(Ports ports, Path xml, boolean named, List<Path> externalJars,
+                       String... extras) throws Exception {
     Path runDirectory = Files.createTempDirectory(directory, "launcher-run-");
     Path classes = runDirectory.resolve("fixture-classes");
     // Prevent intentionally invalid bootstrap test components from entering real scanning.
@@ -1453,6 +1590,7 @@ class ConfiguredTransportLauncherTest {
         System.getProperty("java.class.path"));
     List<String> classpath = new ArrayList<>();
     classpath.add(classes.toAbsolutePath().toString());
+    externalJars.forEach(path -> classpath.add(path.toAbsolutePath().toString()));
     for (String entry : original.split(Pattern.quote(File.pathSeparator))) {
       Path path = Path.of(entry).toAbsolutePath().normalize();
       if (!path.equals(testClasses)) {

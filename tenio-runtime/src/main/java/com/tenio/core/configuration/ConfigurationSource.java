@@ -28,6 +28,7 @@ import com.tenio.common.utility.XmlUtility;
 import com.tenio.core.bootstrap.injector.ProfileSelection;
 import com.tenio.core.configuration.constant.CoreConstant;
 import com.tenio.core.configuration.define.CoreConfigurationType;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import org.w3c.dom.Document;
 
 import javax.xml.xpath.XPathExpressionException;
@@ -36,6 +37,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -48,6 +50,7 @@ public final class ConfigurationSource {
     private final String path;
     private final Map<String, String> overrideFieldPaths;
     private final boolean namedProviders;
+    private final Optional<ConfiguredStreamListener> primaryStream;
 
     private ConfigurationSource(Document document, String description, String path,
                                 Map<String, String> overrides, ClassLoader loader) throws XPathExpressionException {
@@ -56,6 +59,7 @@ public final class ConfigurationSource {
         var remaining = new LinkedHashMap<>(overrides);
         var providers = NamedTransportConfiguration.prepare(document.getDocumentElement(), remaining, loader);
         namedProviders = !providers.summary().isEmpty();
+        primaryStream = providers.primaryStream();
         this.description = !namedProviders ? description
                 : description + "\n" + providers.summary();
         var fieldPaths = new LinkedHashMap<>(providers.paths());
@@ -182,6 +186,16 @@ public final class ConfigurationSource {
      */
     public String formatStartupLog(String configuration) {
         return hasOverrides() ? ConfigurationLog.format(configuration, overrideFieldPaths) : configuration;
+    }
+
+    /**
+     * Returns the named primary stream listener resolved before bootstrap.
+     *
+     * @return provider-owned listener plan, or empty for configurations without one
+     * @since 2.0.0
+     */
+    public Optional<ConfiguredStreamListener> primaryStream() {
+        return primaryStream;
     }
 
     boolean hasNamedProviders() {

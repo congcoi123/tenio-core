@@ -31,6 +31,8 @@ import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.define.TransportType;
 import com.tenio.core.transport.configuration.TcpTransportSelection;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
+import java.util.Optional;
 import java.util.HashMap;
 import org.w3c.dom.Node;
 
@@ -56,6 +58,28 @@ import org.w3c.dom.Node;
 public abstract class CoreConfiguration extends CommonConfiguration {
 
   private ConfigurationSource startupSource;
+  private Optional<ConfiguredStreamListener> configuredStream = Optional.empty();
+  private boolean namedTransportPlan;
+
+  /**
+   * Returns the validated named primary stream listener carried from configuration parsing.
+   *
+   * @return the listener plan, or empty for configurations without a named stream
+   * @since 2.0.0
+   */
+  public final Optional<ConfiguredStreamListener> configuredStream() {
+    return configuredStream;
+  }
+
+  /**
+   * Reports whether the loaded XML declared named transports rather than a raw fixture.
+   *
+   * @return true for a named provider plan
+   * @since 2.0.0
+   */
+  public final boolean hasNamedTransportPlan() {
+    return namedTransportPlan;
+  }
 
   /** Applies the prepared XML through the application's normal load override. */
   public final void loadPrepared(String file, ConfigurationSource source) throws Exception {
@@ -172,6 +196,8 @@ public abstract class CoreConfiguration extends CommonConfiguration {
     }
 
     extend(extProperties);
+    configuredStream = source.primaryStream();
+    namedTransportPlan = source.hasNamedProviders();
   }
 
   private void loadTcpTransportSelection(Node root) throws Exception {

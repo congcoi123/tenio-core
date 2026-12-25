@@ -203,9 +203,16 @@ a datagram socket.
 The NIO and WebSocket modules register `TransportConfigurationSchema` service
 implementations. Their options, defaults and companion constraints are
 validated before opening listeners. A missing or duplicate schema fails with
-the configuration manual. An enabled schema without a runtime lifecycle
-binding is also rejected, rather than silently selecting another transport.
-Disabled external schemas may be validated without starting a listener.
+the configuration manual. An enabled schema without a compatible factory or runtime lifecycle
+binding is rejected, rather than silently selecting another transport.
+A compatible `DrainableStreamTransportProvider` registered in a separate
+JAR can supply the one active reliable bidirectional single-stream listener
+using its own provider ID and options. Native datagrams and independent
+additional streams are not accepted by this single-stream adapter. The generic `max-connections`
+admission limit defaults to 2048 when not declared; it is bounded from
+1 to 65535 and is owned by runtime, not passed to the socket factory.
+The existing NIO UDP companion still requires `nio-tcp`. Disabled external
+schemas may be validated without starting a listener.
 HTTP remains a separate service. Provider options are public non-secret
 settings; credentials belong in the application's secure configuration.
 

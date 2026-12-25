@@ -40,7 +40,7 @@ import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.service.Service;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
-import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import jakarta.servlet.http.HttpServlet;
 import java.nio.ByteBuffer;
 import java.util.Map;
@@ -108,12 +108,12 @@ public interface Network extends Service {
   default void configurePrimaryNio(boolean configured) { }
 
   /**
-   * Opens the exact configured primary TCP endpoint using the active session pipeline.
+   * Opens the exact configured primary stream endpoint using the active session pipeline.
    * @param settings validated primary TCP configuration
    * @return the provider-managed listener, owned by this network lifecycle
    */
-  default LocalStagedTcp openConfiguredNioTcp(ConfiguredNioTcpSettings settings) {
-    throw new UnsupportedOperationException("Configured NIO TCP is not available");
+  default LocalStagedTcp openConfiguredStream(ConfiguredStreamListener settings) {
+    throw new UnsupportedOperationException("Configured stream is not available");
   }
 
   /**

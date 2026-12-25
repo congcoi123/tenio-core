@@ -53,6 +53,8 @@ mvn.cmd -pl tenio-transport-nio -am package
 `NioTcpConfigurationSchema` and `NioUdpConfigurationSchema` own NIO option
 defaults, bounds and authenticated companion validation. They are discovered
 from this module's service registration before listener initialization.
+The `NioTcpStreamTransportProvider` factory registers the canonical
+`nio-tcp` ID through the transport SPI.
 
 ## UDP lifecycle
 
@@ -64,7 +66,7 @@ are dropped rather than decoded as truncated frames. Every bound socket
 is closed on shutdown or failed registration. Runtime owns authentication,
 packet policy, associations and command dispatch; UDP is not an independent
 login transport. Select `nio-tcp` and `nio-udp` in named XML. NIO is the
-only packaged TCP/UDP engine. Historical Zero comparison classes exist solely
+only built-in TCP/UDP engine. Historical Zero comparison classes exist solely
 in the benchmark test source tree, never the runtime JAR.
 
 ## Verification

@@ -28,7 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -36,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.api.TransportListener;
+import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.channel.ReliableStream;
 import com.tenio.core.transport.channel.StreamListener;
 import com.tenio.core.transport.configuration.TransportServerConfig;
@@ -74,8 +74,10 @@ class NioTcpStreamTransportProviderTest {
 
   @Test
   void optInProviderAdvertisesOneRealBidirectionalStream() throws Exception {
-    assertEquals("nio-tcp-stream", PROVIDER.id());
-    assertNotEquals(new NioTcpTransportProvider().id(), PROVIDER.id());
+    assertEquals("nio-tcp", PROVIDER.id());
+    var registry = TransportProviders.discover(getClass().getClassLoader());
+    assertInstanceOf(NioTcpStreamTransportProvider.class,
+        TransportProviders.requireDrainableStream(registry, PROVIDER.id()));
     try (Fixture fixture = new Fixture()) {
       var caps = fixture.connection.capabilities();
       assertEquals(PROVIDER.capabilities(), caps);

@@ -48,7 +48,7 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.network.zero.handler.implement.DatagramIoHandlerImpl;
-import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
 import com.tenio.core.transport.legacy.LegacyTransportAdapter;
 import com.tenio.core.transport.legacy.ServiceLegacyTransportAdapter;
@@ -209,10 +209,10 @@ public final class NetworkImpl extends AbstractManager implements Network {
   }
 
   @Override
-  public synchronized LocalStagedTcp openConfiguredNioTcp(ConfiguredNioTcpSettings settings) {
+  public synchronized LocalStagedTcp openConfiguredStream(ConfiguredStreamListener settings) {
     if (!stagingReady || stagingShutdown || stagedEncoder == null || stagedDecoder == null
         || configuredTcp != null) {
-      throw new IllegalStateException("Configured NIO TCP cannot start in the current network lifecycle");
+      throw new IllegalStateException("Configured stream cannot start in the current network lifecycle");
     }
     if (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
         || !eventManager.hasSubscriber(ServerEvent.SESSION_WILL_BE_CLOSED)) {
@@ -222,7 +222,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
     var candidate = new LocalStagedTcp(settings, eventManager, sessionManager, stagedDecoder,
         stagedEncoder, networkReaderStatistic, networkWriterStatistic);
     configuredTcp = candidate;
-    return awaitTcpStart(candidate, "configured NIO TCP");
+    return awaitTcpStart(candidate, "configured stream " + settings.provider().id());
   }
 
   private LocalStagedTcp awaitTcpStart(LocalStagedTcp candidate, String description) {

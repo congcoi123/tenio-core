@@ -157,15 +157,17 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
 
   @Override
   public Connection createStagedTcpConnection(ApplicationConnection route, InetSocketAddress remote) {
-    return createProviderTcp(route, remote, true);
+    return createProviderTcp(route, remote, true, "staged-tcp");
   }
 
   @Override
-  public Connection createConfiguredTcpConnection(ApplicationConnection route, InetSocketAddress remote) {
-    return createProviderTcp(route, remote, false);
+  public Connection createConfiguredTcpConnection(ApplicationConnection route, InetSocketAddress remote,
+      String providerId) {
+    return createProviderTcp(route, remote, false, providerId);
   }
 
-  private Connection createProviderTcp(ApplicationConnection route, InetSocketAddress remote, boolean localOnly) {
+  private Connection createProviderTcp(ApplicationConnection route, InetSocketAddress remote, boolean localOnly,
+      String providerId) {
     if (connectionFilter == null || remote == null || remote.getAddress() == null
         || (localOnly && !remote.getAddress().isLoopbackAddress())) {
       throw new IllegalArgumentException("Provider TCP requires an active filter and permitted peer");
@@ -177,7 +179,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     try {
       configureSession(session);
       registerConnectionBinding(session, new DefaultClientConnection(
-          localOnly ? "staged-tcp" : "nio-tcp-stream", new StagedConnectionAdapter(route, remote)));
+          providerId, new StagedConnectionAdapter(route, remote)));
       lock.writeLock().lock();
       try {
         sessionByIds.put(session.getId(), session);
