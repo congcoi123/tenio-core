@@ -27,7 +27,8 @@ package com.tenio.core.fixture.transportlauncher;
 import com.tenio.core.ApplicationLauncher;
 import com.tenio.core.bootstrap.Bootstrapper;
 import com.tenio.core.bootstrap.annotation.Bootstrap;
-import com.tenio.core.configuration.define.CoreConfigurationType;
+import com.tenio.core.configuration.CoreConfiguration;
+import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
 import com.tenio.core.server.Server;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -50,8 +51,12 @@ public final class ConfiguredTransportApplication {
         ConfiguredTransportApplication.class, args, new Bootstrapper());
     try (var control = new BufferedReader(
         new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
-      System.out.println("CONFIGURED_TRANSPORT_READY selection=" + server.getConfiguration()
-          .getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
+      var configuration = server.getConfiguration();
+      String ready = configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan()
+          ? core.configuredStream().map(plan -> "named-stream:" + plan.provider().id()
+              + ":" + plan.maxConnections()).orElse("named:no-stream")
+          : configuration.getString(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION);
+      System.out.println("CONFIGURED_TRANSPORT_READY selection=" + ready);
       while (true) {
         String line = control.readLine();
         if ("STOP".equals(line)) {

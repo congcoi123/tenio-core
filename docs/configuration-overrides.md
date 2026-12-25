@@ -205,7 +205,7 @@ implementations. Their options, defaults and companion constraints are
 validated before opening listeners. A missing or duplicate schema fails with
 the configuration manual. An enabled schema without a compatible factory or runtime lifecycle
 binding is rejected, rather than silently selecting another transport.
-Named listener provider IDs are distinct from the application TransportKind (Stream, Message, Datagram). The internal raw socket mapping still parses the existing tcp, udp, websocket and http slots; this is not a game connection or packet type.
+Named listener provider IDs are distinct from the application TransportKind (Stream, Message, Datagram). Named startup consumes its exact prepared provider plan and does not synthesize or accept a raw `tcp-transport-selection` setting. The provider summary reports normalized max-connections and other options. Provider-specific options are carried only in the validated plan; no socket or WebSocket worker, buffer or TLS settings are generated in the shared runtime configuration. Scope-specific overrides are listed explicitly by their named endpoint keys. Only the temporary single-listener identity slots remain until named multi-listener startup is implemented. Historical scalar keys are isolated in the runtime fixture parser, not the SPI or application API.
 
 A compatible `DrainableStreamTransportProvider` registered in a separate
 JAR can supply the one active reliable bidirectional single-stream listener
@@ -219,8 +219,7 @@ options, common bind address, exact port and receive limit; the provider validat
 before startup and must report the actual bound address. The current runtime
 supports one enabled connectionless companion with an active primary stream.
 The built-in NIO UDP companion still requires nio-tcp by schema, and its
-receive limit follows the stream's reader-buffer-size. Other datagram providers
-may declare their own option and companion rules. Disabled external schemas
+receive limit follows the stream's reader-buffer-size, as determined by the NIO UDP schema. Other datagram providers must implement their own `datagramReceiveLimit` rule and may declare their own option and companion rules. Runtime never interprets the companion's provider-specific buffer name. Disabled external schemas
 may be validated without starting a listener.
 A reliable message provider registers `MessageListenerProvider` with its named
 schema ID. The runtime validates and binds one active reliable message listener
@@ -606,8 +605,7 @@ configuration prints the effective provider names, addresses/ports, enabled
 state, worker allocation and option values. `Defaults applied` lists omitted
 settings resolved by the parser. The effective runtime log labels overridden
 fields with `[overridden]` where those fields have runtime log paths; the
-provider summary also shows disabled endpoints. Some internal labels still
-use earlier enum names while the XML interface uses connection-owned names.
+provider summary also shows disabled endpoints and the derived effective datagram receive limit in bytes. Connection queue names are identical in the XML and runtime configuration (`PROP_MAX_CONNECTION_REQUEST_QUEUE_SIZE`, `PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE` and their warning thresholds). Historical session-prefixed queue names are rejected. Provider options are not represented by artificial global scalar values.
 
 For an invalid named provider configuration, startup fails with the offending
 field, the allowed value or range and a reference to this manual and the full

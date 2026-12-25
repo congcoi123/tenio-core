@@ -139,7 +139,21 @@ class ConfiguredTransportLauncherTest {
         "--transport.game-tcp.port=" + ports.tcp(),
         "--transport.game-udp.port=" + ports.udp(),
         "--transport.browser.port=" + ports.websocket())) {
-      child.awaitLine(READY + "nio-primary:2048");
+      child.awaitLine(READY + "named-stream:nio-tcp:2048");
+      String configLog = child.log();
+      for (String queueSetting : List.of("PROP_MAX_CONNECTION_REQUEST_QUEUE_SIZE",
+          "PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE",
+          "PROP_SLOW_CONSUMING_WARNING_CONNECTION_REQUEST_THRESHOLD",
+          "PROP_SLOW_CONSUMING_WARNING_CONNECTION_RESPONSE_THRESHOLD")) {
+        assertTrue(configLog.contains(queueSetting),
+            () -> "Named startup did not report " + queueSetting + "\n" + configLog);
+      }
+      for (String retired : List.of("PROP_MAX_SESSION_REQUEST_QUEUE_SIZE", "WORKER_SOCKET_READER",
+          "WORKER_SOCKET_WRITER", "WORKER_WEBSOCKET_PRODUCER", "WORKER_WEBSOCKET_CONSUMER",
+          "NETWORK_PROP_SOCKET_READER_BUFFER_SIZE", "NETWORK_PROP_WEBSOCKET_USING_SSL",
+          "NETWORK_TCP_TRANSPORT_SELECTION")) {
+        assertFalse(configLog.contains(retired), "Named startup reported raw setting: " + retired);
+      }
       exchangeWebSocket(ports.websocket(), "browser-default", true);
       verifyRejectedWebSocketPayload(ports.websocket(), false, 1002);
       verifyRejectedWebSocketPayload(ports.websocket(), true, 1003);
@@ -148,6 +162,64 @@ class ConfiguredTransportLauncherTest {
     }
     assertClosed(ports.tcp());
     assertClosed(ports.websocket());
+    assertUdpReleased(ports.udp());
+  }
+
+  /**
+   * A named Stream bind collision must not disturb the existing owner or
+   * leak the Message, Datagram and HTTP endpoints started earlier in the attempt.
+   */
+  @Test
+  void namedStreamBindCollisionRollsBackOtherEndpoints() throws Exception {
+    var ports = Ports.allocate();
+    Path xml = Files.writeString(directory.resolve("named-bind-rollback.xml"), """
+        <Server schemaVersion="2">
+          <Properties>
+            <Property name="profile">default</Property>
+            <Property name="server-address">127.0.0.1</Property>
+          </Properties>
+          <Network>
+            <Transports>
+              <Transport name="game" provider="nio-tcp" port="8032"/>
+              <Transport name="companion" provider="nio-udp" port="20004" depends-on="game"/>
+              <Transport name="browser" provider="netty-websocket" port="8033"/>
+            </Transports>
+          </Network>
+          <Services><Service name="rest" provider="jetty-http" port="9999"/></Services>
+        </Server>
+        """);
+    String[] overrides = {
+        "--transport.game.port=" + ports.tcp(),
+        "--transport.companion.port=" + ports.udp(),
+        "--transport.browser.port=" + ports.websocket(),
+        "--service.rest.port=" + ports.http()
+    };
+    try (var occupied = reserveTcp(ports.tcp());
+         var blocked = launch(ports, xml, true, overrides)) {
+      blocked.expectFailure("Could not start configured stream nio-tcp");
+      // Initiate closure from the client so the owner port can be rebound immediately.
+      occupied.setSoTimeout(IO_TIMEOUT);
+      try (var client = connect(occupied.getLocalPort()); var accepted = occupied.accept()) {
+        accepted.setSoTimeout(IO_TIMEOUT);
+        client.getOutputStream().write(42);
+        assertEquals(42, accepted.getInputStream().read());
+        client.shutdownOutput();
+        assertEquals(-1, accepted.getInputStream().read());
+      }
+      assertClosed(ports.websocket());
+      assertClosed(ports.http());
+      assertUdpReleased(ports.udp());
+    }
+    try (var child = launch(ports, xml, true, overrides);
+         var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build()) {
+      child.awaitLine(READY + "named-stream:nio-tcp:2048");
+      exchangeHttp(http, ports.http());
+      exchangeWebSocket(ports.websocket(), "named-rebind");
+      verifyAuthenticatedUdpThroughSelectedTcp(child, ports, "nio-tcp", "named-rebind");
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+    assertClosed(ports.http());
     assertUdpReleased(ports.udp());
   }
 
@@ -171,7 +243,7 @@ class ConfiguredTransportLauncherTest {
         """);
     try (var child = launch(ports, xml, true, "--max-connections-per-ip=1",
         "--transport.game.port=" + ports.tcp(), "--transport.browser.port=" + ports.websocket())) {
-      child.awaitLine(READY + "nio-primary:2048");
+      child.awaitLine(READY + "named-stream:nio-tcp:2048");
       try (var survivor = connect(ports.tcp())) {
         exchangeTcp(survivor, "refusal-survivor", "nio-tcp");
         try (var rejected = connect(ports.tcp())) {
@@ -262,7 +334,7 @@ class ConfiguredTransportLauncherTest {
         "--transport.game-tcp.port=" + ports.tcp(),
         "--transport.game-udp.port=" + ports.udp(),
         "--transport.browser.port=" + ports.websocket())) {
-      child.awaitLine(READY + "nio-primary:128");
+      child.awaitLine(READY + "named-stream:nio-tcp:128");
       exchangeWebSocket(ports.websocket(), "browser-primary");
       verifyUnknownUdpRejected(child, ports.udp());
       verifyAuthenticatedUdpThroughSelectedTcp(child, ports, "nio-tcp", "primary");
@@ -304,7 +376,7 @@ class ConfiguredTransportLauncherTest {
       assertTrue(occupied.isOpen());
     }
     try (var child = launch(ports, xml, true, overrides)) {
-      child.awaitLine(READY + "nio-primary:2048");
+      child.awaitLine(READY + "named-stream:nio-tcp:2048");
       String firstIdentity = "udp-auth-" + UUID.randomUUID();
       String secondIdentity = "udp-auth-" + UUID.randomUUID();
       try (var first = connect(ports.tcp());
@@ -361,7 +433,7 @@ class ConfiguredTransportLauncherTest {
     for (int attempt = 0; attempt < 2; attempt++) {
       try (var child = launch(ports, xml, true, List.of(jars.provider()), port, chunk)) {
         child.awaitLine("EXTERNAL_PROBE_RECEIVE_CHUNK=37");
-        child.awaitLine(READY + "nio-default");
+        child.awaitLine(READY + "named-stream:external-stream-probe:2");
         try (var tcp = connect(ports.tcp())) {
           exchangeTcp(tcp, "udp-auth-" + UUID.randomUUID(), "external-stream-probe");
           exchangeTcpData(tcp, "tcp-data-external-provider-" + attempt);
@@ -404,7 +476,7 @@ class ConfiguredTransportLauncherTest {
           <Network>
             <Transports>
               <Transport name="game" provider="nio-tcp" port="8032">
-                <Property name="reader-buffer-size">1024</Property>
+                <Property name="reader-buffer-size">4096</Property>
               </Transport>
               <Transport name="probe" provider="external-datagram-probe"
                          depends-on="game" port="8033"/>
@@ -419,7 +491,7 @@ class ConfiguredTransportLauncherTest {
     for (int attempt = 0; attempt < 2; attempt++) {
       try (var child = launch(ports, xml, true, List.of(jars.provider()), tcp, udp, ceiling)) {
         child.awaitLine("EXTERNAL_DATAGRAM_RECEIVE_CEILING=2048");
-        child.awaitLine(READY + "nio-primary:2048");
+        child.awaitLine(READY + "named-stream:nio-tcp:2048");
         verifyUnknownUdpRejected(child, ports.udp());
         String identity = "udp-auth-" + UUID.randomUUID();
         try (var connection = connect(ports.tcp());
@@ -493,7 +565,7 @@ class ConfiguredTransportLauncherTest {
     for (int attempt = 0; attempt < 2; attempt++) {
       try (var child = launch(ports, xml, true, List.of(jars.provider()), port, ceiling)) {
         child.awaitLine("EXTERNAL_MESSAGE_CEILING=2048");
-        child.awaitLine(READY + "nio-default");
+        child.awaitLine(READY + "named:no-stream");
         try (var socket = connect(ports.websocket())) {
           String identity = "ws-auth-" + UUID.randomUUID();
           String proof = "ws-data-external-" + attempt;
@@ -1234,7 +1306,7 @@ class ConfiguredTransportLauncherTest {
         """);
     try (var child = launch(ports, xml, true, "--profile=default,recovery-fixture",
         "--transport.game.port=" + ports.tcp(), "--transport.browser.port=" + ports.websocket())) {
-      child.awaitLine(READY + "nio-primary:2048");
+      child.awaitLine(READY + "named-stream:nio-tcp:2048");
       try (var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
            var first = new MixedWebPeer(http, ports.websocket(), false)) {
         String identity = "ws-auth-recovery-" + UUID.randomUUID();
@@ -2002,14 +2074,17 @@ class ConfiguredTransportLauncherTest {
         Files.copy(bytes, target);
       }
     }
-    Files.writeString(classes.resolve("log4j2.xml"), """
+    // Named startup assertions inspect the real effective configuration at INFO.
+    // Keep historical raw fixture output restricted to errors.
+    Path loggingConfiguration = classes.resolve("log4j2.xml");
+    Files.writeString(loggingConfiguration, """
         <Configuration status="off">
           <Appenders><Console name="Probe" target="SYSTEM_OUT">
             <PatternLayout pattern="%m%n%throwable"/>
           </Console></Appenders>
-          <Loggers><Root level="error"><AppenderRef ref="Probe"/></Root></Loggers>
+          <Loggers><Root level="FIXTURE_LOG_LEVEL"><AppenderRef ref="Probe"/></Root></Loggers>
         </Configuration>
-        """);
+        """.replace("FIXTURE_LOG_LEVEL", named ? "info" : "error"));
     Path testClasses = Path.of(getClass().getProtectionDomain().getCodeSource()
         .getLocation().toURI()).toAbsolutePath().normalize();
     String original = System.getProperty("surefire.test.class.path",
@@ -2023,7 +2098,8 @@ class ConfiguredTransportLauncherTest {
         classpath.add(path.toString());
       }
     }
-    var arguments = new ArrayList<>(List.of("-Djava.awt.headless=true", "-cp",
+    var arguments = new ArrayList<>(List.of("-Djava.awt.headless=true",
+        "-Dlog4j.configurationFile=" + loggingConfiguration.toUri(), "-cp",
         String.join(File.pathSeparator, classpath), ConfiguredTransportApplication.class.getName(),
         "--profile=default", "--server-address=" + HOST,
         "--packet-compression-threshold-bytes=0"));

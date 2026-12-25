@@ -78,4 +78,20 @@ public interface TransportConfigurationSchema {
     default void validatePeer(Map<String, String> options, Map<String, String> peerOptions) {
         // Independent endpoints have no companion constraint.
     }
+
+    /**
+     * Resolves the maximum complete datagram payload accepted by this endpoint before it binds.
+     * A datagram schema must implement this rule using its own normalized options and, when
+     * applicable, the explicitly selected companion's normalized options. Non-datagram schemas
+     * are never asked for a datagram receive limit.
+     *
+     * @param options this provider's immutable canonical options
+     * @param peerOptions immutable canonical options of the selected companion, or empty if absent
+     * @return positive maximum payload size in bytes
+     * @throws IllegalArgumentException if no datagram receive limit is defined or the options are invalid
+     * @since 2.0.0
+     */
+    default int datagramReceiveLimit(Map<String, String> options, Map<String, String> peerOptions) {
+        throw new IllegalArgumentException("Datagram provider schema must define its receive limit");
+    }
 }

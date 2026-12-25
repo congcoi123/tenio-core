@@ -46,12 +46,15 @@ stateDiagram-v2
 ```
 
 Validate named listener configuration, provider availability, addresses and
-options before activation. Providers own physical I/O. Stream, Message and
+options before activation. Named startup uses only its resolved plans, and a Stream bind failure aborts startup and releases the other owned endpoints without disturbing the current port owner. No application Server method can open a migration pilot. Providers own physical I/O. Stream, Message and
 Datagram capabilities are not additional authenticated Players. A provider can
 bind inactive and activate only when framework setup permits it. The current
 2.0 candidate supports one configured listener per supported capability; multiple
 same-capability listeners and multiplexed/native Datagram combinations are not
 claimed by the current gate.
+
+
+Named configuration carries provider worker, buffer and TLS options directly in each validated listener plan. Datagram receive sizing belongs to the provider schema; connection queues use canonical shared configuration keys. The raw fixture scalar settings do not participate in named startup.
 
 On shutdown, stop dispatch, emit server teardown, stop maintenance and recovery
 services, close network listeners and physical resources, retire processor work,

@@ -69,10 +69,16 @@ public final class NioUdpConfigurationSchema implements TransportConfigurationSc
         LocalDatagramDelivery.configuredChannelCount(
                 Integer.parseInt(options.get("reader-workers")),
                 Integer.parseInt(options.get("cache-size")));
+        datagramReceiveLimit(options, peerOptions);
+    }
+
+    @Override
+    public int datagramReceiveLimit(Map<String, String> options, Map<String, String> peerOptions) {
         int payloadBytes = Integer.parseInt(peerOptions.get("reader-buffer-size"));
         if (payloadBytes > LocalDatagramDelivery.MAX_PAYLOAD_BYTES) {
             throw new IllegalArgumentException("configured NIO UDP requires reader-buffer-size <= "
                     + LocalDatagramDelivery.MAX_PAYLOAD_BYTES);
         }
+        return payloadBytes;
     }
 }

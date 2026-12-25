@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
+import com.tenio.core.configuration.legacy.LocalStreamPilotSettings;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.configuration.SocketConfiguration;
@@ -45,7 +46,6 @@ import com.tenio.core.transport.channel.ReliableStream;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
-import com.tenio.core.transport.configuration.LocalStreamPilotSettings;
 import jakarta.servlet.http.HttpServlet;
 import java.nio.ByteBuffer;
 import java.util.Map;
@@ -252,43 +252,45 @@ public interface Network extends Service {
    * Sets the threshold for warning of slow consuming {@link Connection} inbound queue.
    *
    * @param threshold the {@code integer} value of threshold
-   * @since 0.7.0
+   * @since 2.0.0
    */
-  void setSessionSlowConsumingInboundQueueWarningThreshold(int threshold);
+  void setConnectionSlowConsumingInboundQueueWarningThreshold(int threshold);
 
   /**
    * Sets the threshold for warning of slow consuming {@link Connection} outbound queue.
    *
    * @param threshold the {@code integer} value of threshold
-   * @since 0.7.0
+   * @since 2.0.0
    */
-  void setSessionSlowConsumingOutboundQueueWarningThreshold(int threshold);
+  void setConnectionSlowConsumingOutboundQueueWarningThreshold(int threshold);
 
   /**
-   * Sets an instance of outbound queue policy the network.
+   * Sets the policy for connection-owned outbound queues before initialization.
    *
    * @param outboundQueuePolicy instance of {@link OutboundQueuePolicy}
+   * @since 2.0.0
    * @see OutboundQueue
    * @see DefaultOutboundQueuePolicy
    */
-  void setSessionOutboundQueuePolicy(OutboundQueuePolicy outboundQueuePolicy);
+  void setConnectionOutboundQueuePolicy(OutboundQueuePolicy outboundQueuePolicy);
 
   /**
    * Sets the {@link Connection} inbound queue size.
    *
    * @param queueSize the {@code integer} value of new size for the inbound queue
-   * @since 0.7.0
+   * @since 2.0.0
    */
-  void setSessionInboundQueueSize(int queueSize);
+  void setConnectionInboundQueueSize(int queueSize);
 
   /**
    * Sets the {@link Connection} outbound queue size.
    *
    * @param queueSize the new size ({@code integer} value) for the outbound queue
+   * @since 2.0.0
    * @see OutboundQueue
    * @see OutboundQueuePolicy
    */
-  void setSessionOutboundQueueSize(int queueSize);
+  void setConnectionOutboundQueueSize(int queueSize);
 
   /**
    * Sets an instance of packet encoder to encode packets for sending to clients.

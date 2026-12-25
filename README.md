@@ -101,8 +101,7 @@ The public `TransportKind` describes communication boundaries, not concrete prov
 `Connection.getTransportKind()` describes the primary path. A datagram companion
 does not create another authenticated connection. Use `hasReliableRoute()`,
 `hasDatagramRoute()` and `DeliveryRoute` for delivery, rather than a protocol name.
-Named XML still uses provider IDs, not this enum. The raw socket configuration
-slots remain internal until their migration fixture is retired.
+Named XML uses provider IDs and exact validated listener plans, not this enum or a synthetic raw TCP selector. The application Server no longer offers a manual migration pilot opener. Raw socket selection remains isolated in the temporary runtime compatibility path for historical verification until named instances replace the simultaneous companion scenarios.
 Player, Room, Channel and Connection contracts are in API. Decoder state, queues, admission transitions and traffic accounting are runtime internals. Native sockets and selector keys live in their transport providers, not runtime. StreamIngress handles ordered-byte framing; retired Zero native fixtures are benchmark-only.
 Player incarnation and connection association publication is framework-owned rather than
 part of the application-facing contracts. Use `api().login(...)` and `api().logout(...)`;
@@ -467,6 +466,9 @@ See **Queued delivery** in the [framework services guide](./docs/framework-servi
 
 ## Configuration overrides
 
+Named provider options are resolved by their own schemas; runtime does not recreate provider-global worker, buffer or TLS settings. Shared connection queues have canonical connection-prefixed keys. See the [configuration manual](docs/configuration-overrides.md).
+
+
 Pass program arguments as `--key=value` when launching TenIO. An override replaces the XML value for that run. It can also set a known shared property or application extension. Declare named transport and service endpoints in XML before overriding their settings. Keep the optional XML path as the first argument or pass `--config=path/to/server.xml`. With no path, TenIO uses its bundled configuration.
 
 ```text
@@ -763,6 +765,8 @@ Java 21+
 ## Dependencies
 - HTTP [Jetty](https://eclipse.dev/jetty)
 - Websocket [Netty](https://netty.io)
+
+
 
 ## License
 The [`TenIO`](https://github.com/congcoi123/tenio) project is currently available under the [MIT](./LICENSE) License.

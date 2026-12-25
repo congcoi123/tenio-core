@@ -34,7 +34,7 @@
 
 ## Module boundary
 
-Provider capabilities and provider IDs are SPI concepts. The application-facing TransportKind describes communication boundaries without requiring a dependency on SPI. The internal local stream pilot settings remain solely for migration verification until that fixture is retired.
+Provider capabilities and provider IDs are SPI concepts. The application-facing TransportKind describes communication boundaries without requiring a dependency on SPI. The legacy pilot and raw NIO selector/settings are not SPI types. They are scoped to the transitional runtime compatibility path; adding a provider does not require extending that selector.
 
 Transport provider contracts, capabilities, channel and configuration primitives.
 
@@ -86,6 +86,9 @@ packet dispatch remain runtime responsibilities; write completion is not
 remote acknowledgement. Runtime selects the exact owning endpoint for resolved
 reliable or datagram delivery; a provider does not change application response routing.
 
+
+A Datagram configuration schema must resolve its complete-payload receive limit with `datagramReceiveLimit` using its canonical options and the selected companion options. Runtime does not interpret provider-specific buffer names.
+
 ## Installation
 
 Build from the repository root using Java 21 and Maven. See the [installation guide](../../README.md#installation) for unreleased source coordinates.
@@ -101,6 +104,8 @@ Run the complete Maven reactor build from the root, including the shared runtime
 ```sh
 mvn clean verify checkstyle:check
 ```
+
+
 
 ## License
 The [TenIO](https://github.com/congcoi123/tenio) project is available under the [MIT](../../LICENSE) License.

@@ -110,11 +110,16 @@ fixed total test count in this public benchmark: suite membership and
 actual executed counts are recorded in the receipt. Standard `mvn test`
 continues compiling the benchmark Java sources and executing the JUnit
 regression tests. The packaged standalone gate is separate: it uses the
-exact seven built JARs and checks their class origins and eleven standalone
+exact seven built JARs and checks their class origins and twelve standalone
 cases using [PackagedStandaloneGate](src/test/java/com/tenio/core/PackagedStandaloneGate.java).
 The standard regression suite also tests exact outbound endpoint ownership,
 ambiguous-owner rejection, stale generation fencing and capability-based
 response selection. The packet queue verifies that identical replacement keys cannot coalesce across STREAM, MESSAGE and DATAGRAM kinds. The packaged gate checks that retired protocol metadata and active Stream class names have no compatibility aliases. These are correctness tests, not extra quick-scenario counts.
+
+Packaged named-startup acceptance also verifies canonical Connection queue labels and the absence of synthetic historical provider scalars. The independent Datagram canary uses a different receive limit from the peer's stream buffer, proving provider-owned sizing.
+
+The named Stream bind-collision scenario verifies existing-owner preservation, rollback of Message/Datagram/HTTP listeners and a successful exact-port rebind using real client traffic. Legacy raw selection and pilot fixture sources remain temporarily in runtime compatibility, not SPI; the portable benchmark explicitly compiles those sources for historical coverage.
+
 The retired Zero native socket adapter and selector registration are retained exclusively in test sources. Its test-only index uses the current connection manager’s physical IDs; both historical and current routes use the same StreamIngress framing. The packaged gate rejects the historical socket context, handler and utility and concrete native I/O references in runtime. This is a correctness comparison, not a paired throughput claim.
 
 A successful runtime benchmark from source is not proof of packaged artifact

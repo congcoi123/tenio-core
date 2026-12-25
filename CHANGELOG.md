@@ -11,6 +11,7 @@
 - Retire the runtime-owned WebSocket bridge. All Message listeners, including internal raw fixtures, use the validated provider lifecycle and physical response route. Preserve the old bridge only in historical test sources; verify fragmentation, interleaved ping/pong, empty/text rejection and artifact absence.
 - Discover reliable Message providers through the transport SPI; move named WebSocket TLS, frame reassembly and control frames into its provider. Process complete application messages and route final responses through the current physical connection. Add independent Message-provider and named cross-transport recovery acceptance.
 - Discover reliable single-stream listener factories via the transport SPI, retain provider settings through bootstrap and register actual provider identity on physical connections. Run an isolated external-provider JAR acceptance test.
+- Decouple named startup from the synthetic raw TCP selector and remove the public manual stream pilot opener. Move raw fixture selection/settings out of SPI; verify named bind rollback and rebind. Retain the legacy fixture path only until named listener topology supersedes its coverage.
 - Replace fixed transport metadata with provider-neutral TransportKind. Rename the active stream endpoint, framing adapter and datagram association contracts; preserve packet bytes, named provider IDs and historical test coverage. Isolate raw socket configuration slots in runtime and verify exact datagram retirement.
 - Retire native stream socket and selector ownership from the runtime, keeping StreamIngress application framing and historical Zero native fixtures in benchmark test sources. Verify no concrete provider or native socket references in the packaged runtime.
 - Discover connectionless listener factories through SPI; carry validated options to the provider and route authenticated datagrams without exposing native socket handles to Core. Test an independently compiled companion provider.
@@ -36,7 +37,8 @@
 
 ### Networking and lifecycle
 - Added named XML transport providers and a separate HTTP service section. Validates endpoint names, provider options, independent UDP topology and port conflicts; reports explicit defaults and scoped overrides.
-- Renamed connection-owned queue settings in the named XML schema and removed the obsolete allow-change-session option.
+- Unified connection-owned queue setting names across XML, runtime and configuration logging; removed old session-prefixed queue keys and obsolete allow-change-session option.
+- Eliminated synthetic provider-global worker, buffer and TLS settings from named startup; each datagram provider schema resolves its own receive limit, with historical scalar keys isolated in the raw fixture path.
 - Preserved standalone application startup with TCP, UDP, WebSocket and HTTP; retained host lifecycle adapters for Spring Boot, Micronaut, Quarkus and Vert.x.
 - Added bounded stream ingress, ordered writes, explicit cancellation and drain deadlines, admission limits and transport diagnostics.
 - Improved connection replacement, recovery fencing, shutdown ordering and cleanup after disconnect.

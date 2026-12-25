@@ -386,34 +386,34 @@ class NetworkImplTest {
   }
 
   @Test
-  @DisplayName("Test setSessionSlowConsumingInboundQueueWarningThreshold() does not throw")
+  @DisplayName("Test setConnectionSlowConsumingInboundQueueWarningThreshold() does not throw")
   void testSetSessionSlowConsumingInboundQueueWarningThreshold() {
-    assertDoesNotThrow(() -> service.setSessionSlowConsumingInboundQueueWarningThreshold(100));
+    assertDoesNotThrow(() -> service.setConnectionSlowConsumingInboundQueueWarningThreshold(100));
   }
 
   @Test
-  @DisplayName("Test setSessionSlowConsumingOutboundQueueWarningThreshold() does not throw")
+  @DisplayName("Test setConnectionSlowConsumingOutboundQueueWarningThreshold() does not throw")
   void testSetSessionSlowConsumingOutboundQueueWarningThreshold() {
-    assertDoesNotThrow(() -> service.setSessionSlowConsumingOutboundQueueWarningThreshold(100));
+    assertDoesNotThrow(() -> service.setConnectionSlowConsumingOutboundQueueWarningThreshold(100));
   }
 
   @Test
-  @DisplayName("Test setSessionOutboundQueuePolicy() does not throw")
+  @DisplayName("Test setConnectionOutboundQueuePolicy() does not throw")
   void testSetSessionOutboundQueuePolicy() {
     OutboundQueuePolicy policy = mock(OutboundQueuePolicy.class);
-    assertDoesNotThrow(() -> service.setSessionOutboundQueuePolicy(policy));
+    assertDoesNotThrow(() -> service.setConnectionOutboundQueuePolicy(policy));
   }
 
   @Test
-  @DisplayName("Test setSessionInboundQueueSize() does not throw")
+  @DisplayName("Test setConnectionInboundQueueSize() does not throw")
   void testSetSessionInboundQueueSize() {
-    assertDoesNotThrow(() -> service.setSessionInboundQueueSize(256));
+    assertDoesNotThrow(() -> service.setConnectionInboundQueueSize(256));
   }
 
   @Test
-  @DisplayName("Test setSessionOutboundQueueSize() does not throw")
+  @DisplayName("Test setConnectionOutboundQueueSize() does not throw")
   void testSetSessionOutboundQueueSize() {
-    assertDoesNotThrow(() -> service.setSessionOutboundQueueSize(256));
+    assertDoesNotThrow(() -> service.setConnectionOutboundQueueSize(256));
   }
 
   @Test

@@ -51,13 +51,13 @@
 
 		<Properties>
 			<!-- When this queue size is set to 0, then there is no restriction -->
-			<Property name="max-session-request-queue-size">100</Property>
+			<Property name="max-connection-request-queue-size">100</Property>
 			<!-- When this queue size is set to 0, then there is no restriction -->
-			<Property name="max-session-response-queue-size">100</Property>
+			<Property name="max-connection-response-queue-size">100</Property>
 			<!-- When this threshold is set to 0, then there is no warning -->
-			<Property name="slow-consuming-warning-session-request-threshold">10</Property>
+			<Property name="slow-consuming-warning-connection-request-threshold">10</Property>
 			<!-- When this threshold is set to 0, then there is no warning -->
-			<Property name="slow-consuming-warning-session-response-threshold">10</Property>
+			<Property name="slow-consuming-warning-connection-response-threshold">10</Property>
 			<!-- When the server get disconnection of one client, can be hold its
 				 player instance until timeout -->
 			<Property name="keep-player-on-disconnection">false</Property>

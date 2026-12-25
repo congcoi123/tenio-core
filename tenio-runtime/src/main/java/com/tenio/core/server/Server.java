@@ -37,14 +37,12 @@ import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.entity.manager.RoomManager;
 import com.tenio.core.entity.replication.StateReplication;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.StreamEndpoint;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.Response;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.server.session.PlayerLifecycleManager;
-import com.tenio.core.transport.configuration.LocalStreamPilotSettings;
 
 /**
  * This class manages the workflow of the current server. The instruction's orders are important,
@@ -74,28 +72,6 @@ public interface Server {
      * Shuts down the server and closes all services.
      */
     void shutdown();
-
-    /**
-     * Starts a separate localhost-only pilot after normal server initialization. It uses
-     * the existing login, recovery, command, and session lifecycle without replacing any listener.
-     *
-     * @param port staging TCP port (zero requests an ephemeral loopback port)
-     * @return a bound pilot with aggregate use and drain observations
-     */
-    default StreamEndpoint openLocalStreamPilot(int port) {
-        throw new UnsupportedOperationException("Staged TCP is not available");
-    }
-
-    /**
-     * Opens the explicitly selected bounded localhost-only TCP pilot. Only one may run;
-     * a distinct pilot may be opened after the previous successful retirement.
-     *
-     * @param settings validated staging settings; ordinary routes and filters are unchanged
-     * @return the bound pilot owned by the active lifecycle
-     */
-    default StreamEndpoint openLocalStreamPilot(LocalStreamPilotSettings settings) {
-        throw new UnsupportedOperationException("Configurable staged TCP is not available");
-    }
 
     /**
      * Returns the active TCP and WebSocket connection filter.

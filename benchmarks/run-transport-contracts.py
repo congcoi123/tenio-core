@@ -60,6 +60,8 @@ def main():
                                   "lifecycle", "nio", "session", "staging")
                      for path in main_sources("transport/" + part))
     sources += main_sources("session/internal")
+    sources += [path for path in main_sources("configuration/legacy")
+                    if path.name != "LegacyProviderConfigurationType.java"]
     sources += [protocol_source(name)
                 for name in (*WRITERS, "ReliablePacketWriter", "ReliablePacketStream",
                              "SerialPacketIngress", "StagedPacketRoute")]

@@ -28,9 +28,9 @@ import com.tenio.common.configuration.ConfigurationType;
 import com.tenio.core.configuration.CoreConfiguration;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.define.mode.RoomRemoveMode;
+import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
-import com.tenio.core.network.entity.connection.Connection;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -99,23 +99,6 @@ public enum CoreConfigurationType implements ConfigurationType {
    */
   WORKER_PROCESSOR("processor"),
   /**
-   * The number of threads using for handlers to read new messages from client sockets on the
-   * server.
-   */
-  WORKER_SOCKET_READER("socket-reader"),
-  /**
-   * The number of threads using for handlers to write new messages to client sockets on the server.
-   */
-  WORKER_SOCKET_WRITER("socket-writer"),
-  /**
-   * The number of threads using for handlers of WebSocket producers on the server.
-   */
-  WORKER_WEBSOCKET_PRODUCER("websocket-producer"),
-  /**
-   * The number of threads using for handlers of WebSocket consumers on the server.
-   */
-  WORKER_WEBSOCKET_CONSUMER("websocket-consumer"),
-  /**
    * Delay between main-connection keepalive scans, in seconds. Scheduling requires
    * both a positive interval and a positive receive timeout; zero disables it.
    *
@@ -123,32 +106,33 @@ public enum CoreConfigurationType implements ConfigurationType {
    */
   INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN("main-connection-keepalive-scan-interval"),
   /**
-   * Sets the maximum size of an inbound queue (response queue). Notes that every {@link Connection} has
+   * Sets the maximum number of pending requests in an inbound queue. Notes that every {@link Connection} has
    * its own queue, and this setting applies for all of them.
    *
-   * @since 0.7.0
+   * @since 2.0.0
    */
-  PROP_MAX_SESSION_REQUEST_QUEUE_SIZE("max-session-request-queue-size"),
+  PROP_MAX_CONNECTION_REQUEST_QUEUE_SIZE("max-connection-request-queue-size"),
   /**
-   * Sets the maximum size of an outbound queue (response queue). Notes that every {@link Connection} has
+   * Sets the maximum number of pending responses in an outbound queue. Notes that every {@link Connection} has
    * its own queue, and this setting applies for all of them.
    *
+   * @since 2.0.0
    * @see OutboundQueuePolicy
    * @see OutboundQueue.Admission
    */
-  PROP_MAX_SESSION_RESPONSE_QUEUE_SIZE("max-session-response-queue-size"),
+  PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE("max-connection-response-queue-size"),
   /**
    * Sets the threshold value to show warning when it slowly consumes the {@link Connection} inbound queue.
    *
-   * @since 0.7.0
+   * @since 2.0.0
    */
-  PROP_SLOW_CONSUMING_WARNING_SESSION_REQUEST_THRESHOLD("slow-consuming-warning-session-request-threshold"),
+  PROP_SLOW_CONSUMING_WARNING_CONNECTION_REQUEST_THRESHOLD("slow-consuming-warning-connection-request-threshold"),
   /**
    * Sets the threshold value to show warning when it slowly consumes the {@link Connection} outbound queue.
    *
-   * @since 0.7.0
+   * @since 2.0.0
    */
-  PROP_SLOW_CONSUMING_WARNING_SESSION_RESPONSE_THRESHOLD("slow-consuming-warning-session-response-threshold"),
+  PROP_SLOW_CONSUMING_WARNING_CONNECTION_RESPONSE_THRESHOLD("slow-consuming-warning-connection-response-threshold"),
   /**
    * Determines whether a disconnected connection could be held for a while or be removed
    * immediately.
@@ -163,38 +147,13 @@ public enum CoreConfigurationType implements ConfigurationType {
    */
   PROP_MAX_NUMBER_ROOMS("max-number-rooms"),
   /**
-   * Sets the detached-player reconnect grace period in seconds, live TCP silence is configured separately.
+   * Sets the detached-player reconnect grace period in seconds; live connection silence is configured separately.
    */
   PROP_MAX_PLAYER_IDLE_TIME("max-player-idle-time"),
   /**
    * Maximum main-connection silence for an authenticated player session, in seconds.
    */
   PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS("main-connection-keepalive-timeout-seconds"),
-  /**
-   * Determines whether the WebSocket connection could use SSL configuration.
-   */
-  NETWORK_PROP_WEBSOCKET_USING_SSL("websocket-using-ssl"),
-  /**
-   * Sets packet handling buffer size in bytes for the WebSocket sender.
-   */
-  NETWORK_PROP_WEBSOCKET_SENDER_BUFFER_SIZE("websocket-sender-buffer-size"),
-  /**
-   * Sets packet handling buffer size in bytes for the WebSocket receiver.
-   */
-  NETWORK_PROP_WEBSOCKET_RECEIVER_BUFFER_SIZE("websocket-receiver-buffer-size"),
-  /**
-   * Sets packet handling buffer size in bytes for the socket acceptor (Accepting new incoming
-   * client sockets).
-   */
-  NETWORK_PROP_SOCKET_ACCEPTOR_BUFFER_SIZE("socket-acceptor-buffer-size"),
-  /**
-   * Sets packet handling buffer size in bytes for the socket receiver.
-   */
-  NETWORK_PROP_SOCKET_READER_BUFFER_SIZE("socket-reader-buffer-size"),
-  /**
-   * Sets packet handling buffer size in bytes for the socket sender.
-   */
-  NETWORK_PROP_SOCKET_WRITER_BUFFER_SIZE("socket-writer-buffer-size"),
   /**
    * Sets packet compression threshold in bytes at that the packet will be compressed.
    */
@@ -203,8 +162,6 @@ public enum CoreConfigurationType implements ConfigurationType {
    * Sets maximum number of connections each IP address can have.
    */
   NETWORK_PROP_MAX_CONNECTIONS_PER_IP("max-connections-per-ip"),
-  /** NIO TCP startup selection for normal or isolated local staging endpoints. */
-  NETWORK_TCP_TRANSPORT_SELECTION("tcp-transport-selection"),
   /**
    * Socket in the server configuration.
    *

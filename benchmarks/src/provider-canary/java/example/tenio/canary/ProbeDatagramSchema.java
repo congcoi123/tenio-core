@@ -58,4 +58,10 @@ public final class ProbeDatagramSchema implements TransportConfigurationSchema {
     public Optional<String> requiredPeerProvider() {
         return Optional.of("nio-tcp");
     }
+
+    @Override
+    public int datagramReceiveLimit(Map<String, String> options, Map<String, String> peerOptions) {
+        // The probe protocol independently bounds its complete datagrams, regardless of peer buffers.
+        return 1024;
+    }
 }

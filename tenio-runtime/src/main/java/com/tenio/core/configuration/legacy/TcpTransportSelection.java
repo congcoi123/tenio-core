@@ -22,13 +22,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.transport.configuration;
+package com.tenio.core.configuration.legacy;
 
 import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * Immutable startup selection for the NIO TCP transport. Both private test modes are
+ * Raw unversioned fixture selector; named provider startup does not use this class. Both private test modes are
  * loopback-only; replacement is restricted to a dedicated local test configuration.
  *
  * @since 2.0.0
@@ -36,7 +36,7 @@ import java.util.regex.Pattern;
 public final class TcpTransportSelection {
     /** Default NIO TCP transport selection when a TCP endpoint is configured. */
     public static final String NIO_DEFAULT = "nio-default";
-    /** Internal selection lowered from the named nio-tcp endpoint. */
+    /** Historical raw primary-capacity selector retained only for migration fixtures. */
     public static final String NIO_PRIMARY = "nio-primary";
     private static final Pattern PRIMARY = Pattern.compile("nio-primary:([1-9][0-9]{0,4})");
     private static final Pattern STAGED = Pattern.compile(

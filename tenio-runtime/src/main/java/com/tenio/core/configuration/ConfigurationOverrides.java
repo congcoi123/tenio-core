@@ -26,6 +26,7 @@ package com.tenio.core.configuration;
 
 import com.tenio.common.utility.XmlUtility;
 import com.tenio.core.configuration.define.CoreConfigurationType;
+import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
 import com.tenio.core.network.configuration.SocketConfigurationType;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -86,8 +87,20 @@ final class ConfigurationOverrides {
         return fieldPaths;
     }
 
-    private static CoreConfigurationType applyScalar(Element server, String key, String value)
+    private static Enum<?> applyScalar(Element server, String key, String value)
             throws XPathExpressionException {
+        var legacy = LegacyProviderConfigurationType.getByValue(key);
+        if (legacy != null) {
+            if (!replaceNamedValues(server, SCALAR_NODES, key, value)) {
+                switch (legacy) {
+                    case WORKER_SOCKET_READER, WORKER_SOCKET_WRITER,
+                         WORKER_WEBSOCKET_PRODUCER, WORKER_WEBSOCKET_CONSUMER ->
+                            addNamedValue(section(server, "Configuration", "Workers"), "Worker", key, value);
+                    default -> addNamedValue(section(server, "Network", "Properties"), "Property", key, value);
+                }
+            }
+            return legacy;
+        }
         var type = CoreConfigurationType.getByValue(key);
         if (type == CoreConfigurationType.NETWORK_TCP || type == CoreConfigurationType.NETWORK_UDP
                 || type == CoreConfigurationType.NETWORK_WEBSOCKET
@@ -104,14 +117,9 @@ final class ConfigurationOverrides {
             case PROFILE, SERVER_NAME, SERVER_ID, SERVER_ADDRESS,
                  SERVER_VERSION_CODE, SERVER_VERSION_NAME ->
                     addNamedValue(section(server, "Properties"), "Property", key, value);
-            case WORKER_PROCESSOR, WORKER_SOCKET_READER, WORKER_SOCKET_WRITER,
-                 WORKER_WEBSOCKET_PRODUCER, WORKER_WEBSOCKET_CONSUMER ->
+            case WORKER_PROCESSOR ->
                     addNamedValue(section(server, "Configuration", "Workers"), "Worker", key, value);
-            case NETWORK_PROP_WEBSOCKET_USING_SSL, NETWORK_PROP_WEBSOCKET_SENDER_BUFFER_SIZE,
-                 NETWORK_PROP_WEBSOCKET_RECEIVER_BUFFER_SIZE, NETWORK_PROP_SOCKET_ACCEPTOR_BUFFER_SIZE,
-                 NETWORK_PROP_SOCKET_READER_BUFFER_SIZE, NETWORK_PROP_SOCKET_WRITER_BUFFER_SIZE,
-                 NETWORK_PROP_PACKET_COMPRESSION_THRESHOLD_BYTES, NETWORK_PROP_MAX_CONNECTIONS_PER_IP,
-                 NETWORK_TCP_TRANSPORT_SELECTION ->
+            case NETWORK_PROP_PACKET_COMPRESSION_THRESHOLD_BYTES, NETWORK_PROP_MAX_CONNECTIONS_PER_IP ->
                     addNamedValue(section(server, "Network", "Properties"), "Property", key, value);
             default -> addNamedValue(section(server, "Configuration", "Properties"), "Property", key, value);
         }

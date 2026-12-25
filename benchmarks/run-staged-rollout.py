@@ -157,6 +157,8 @@ def run_rollout(java, runs, invoke=subprocess.run):
             raise ValueError("Run this check on Java 21")
         sources = sorted(path for part in PARTS for path in main_sources("transport/" + part))
         sources += main_sources("session/internal")
+        sources += [path for path in main_sources("configuration/legacy")
+                    if path.name != "LegacyProviderConfigurationType.java"]
         sources += [protocol_source(name) for name in PROTOCOL]
         phase = "compile"
         with tempfile.TemporaryDirectory(prefix="tenio-staged-rollout-") as directory:

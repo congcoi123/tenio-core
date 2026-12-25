@@ -24,13 +24,13 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.staging;
 
+import com.tenio.core.configuration.legacy.LocalStreamPilotSettings;
+import com.tenio.core.configuration.legacy.TcpTransportSelection;
 import com.tenio.core.transport.api.ConnectionId;
 import com.tenio.core.transport.channel.ReliableStream;
 import com.tenio.core.transport.channel.StreamId;
 import com.tenio.core.transport.channel.StreamListener;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
-import com.tenio.core.transport.configuration.LocalStreamPilotSettings;
-import com.tenio.core.transport.configuration.TcpTransportSelection;
 import com.tenio.core.transport.nio.LocalDatagramDelivery;
 import com.tenio.core.transport.nio.NioDatagramServer;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;

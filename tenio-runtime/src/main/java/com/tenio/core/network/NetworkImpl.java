@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network;
 
 import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.configuration.legacy.LocalStreamPilotSettings;
 import com.tenio.core.entity.Player;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.ServiceRuntimeException;
@@ -49,7 +50,6 @@ import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
-import com.tenio.core.transport.configuration.LocalStreamPilotSettings;
 import com.tenio.core.transport.configuration.TransportServerConfig;
 import jakarta.servlet.http.HttpServlet;
 import java.io.IOException;
@@ -490,27 +490,27 @@ public final class NetworkImpl extends AbstractManager implements Network {
   }
 
   @Override
-  public void setSessionSlowConsumingInboundQueueWarningThreshold(int threshold) {
+  public void setConnectionSlowConsumingInboundQueueWarningThreshold(int threshold) {
     sessionManager.configureSlowConsumingInboundQueueWarningThreshold(threshold);
   }
 
   @Override
-  public void setSessionSlowConsumingOutboundQueueWarningThreshold(int threshold) {
+  public void setConnectionSlowConsumingOutboundQueueWarningThreshold(int threshold) {
     sessionManager.configureSlowConsumingOutboundQueueWarningThreshold(threshold);
   }
 
   @Override
-  public void setSessionOutboundQueuePolicy(OutboundQueuePolicy outboundQueuePolicy) {
+  public void setConnectionOutboundQueuePolicy(OutboundQueuePolicy outboundQueuePolicy) {
     sessionManager.configureOutboundQueuePolicy(outboundQueuePolicy);
   }
 
   @Override
-  public void setSessionInboundQueueSize(int queueSize) {
+  public void setConnectionInboundQueueSize(int queueSize) {
     sessionManager.configureInboundQueueSize(queueSize);
   }
 
   @Override
-  public void setSessionOutboundQueueSize(int queueSize) {
+  public void setConnectionOutboundQueueSize(int queueSize) {
     sessionManager.configureOutboundQueueSize(queueSize);
   }
 

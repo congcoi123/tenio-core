@@ -24,17 +24,17 @@ THE SOFTWARE.
 
 package com.tenio.core.configuration;
 
+import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
 import com.tenio.core.transport.api.DatagramListenerProvider;
 import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.api.DrainableStreamTransportProvider;
+import com.tenio.core.transport.api.MessageListenerProvider;
+import com.tenio.core.transport.api.MessageListenerProviders;
 import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.api.TransportRegistry;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
-import com.tenio.core.transport.api.MessageListenerProvider;
-import com.tenio.core.transport.api.MessageListenerProviders;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
-import com.tenio.core.transport.configuration.TcpTransportSelection;
 import com.tenio.core.transport.configuration.TransportConfigurationSchema;
 import com.tenio.core.transport.configuration.TransportConfigurationSchemas;
 import com.tenio.core.transport.configuration.TransportServerConfig;
@@ -44,7 +44,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.ServiceConfigurationError;
@@ -63,19 +62,7 @@ final class NamedTransportConfiguration {
   private static final String MANUAL = " See configuration.example.xml and "
       + "docs/configuration-overrides.md. Example: "
       + "<Transport name=\"tcp\" provider=\"nio-tcp\" port=\"8032\"/>.";
-  private static final Set<String> RETIRED_WORKER_OPTIONS = Set.of("socket-reader", "socket-writer");
-  // Temporary lowering into the existing startup bindings. These are not provider schemas;
-  // the discoverable provider owns its accepted options, defaults and validation.
-  private static final Map<String, String> STARTUP_TYPES = Map.of(
-      "jetty-http", "http");
-  private static final Map<String, String> NIO_OPTIONS = Map.of(
-      "acceptor-buffer-size", "socket-acceptor-buffer-size",
-      "reader-buffer-size", "socket-reader-buffer-size",
-      "writer-buffer-size", "socket-writer-buffer-size");
-  private static final Map<String, String> WS_OPTIONS = Map.of(
-      "producer-workers", "websocket-producer", "consumer-workers", "websocket-consumer",
-      "sender-buffer-size", "websocket-sender-buffer-size",
-      "receiver-buffer-size", "websocket-receiver-buffer-size", "ssl", "websocket-using-ssl");
+  private static final Map<String, String> STARTUP_TYPES = Map.of("jetty-http", "http");
   private static final Set<String> SHARED_KEYS = Set.of(
       "packet-compression-threshold-bytes", "max-connections-per-ip");
   private static final Map<String, String> SERVER_DEFAULTS = Map.of(
@@ -83,11 +70,6 @@ final class NamedTransportConfiguration {
       "server-address", "127.0.0.1", "version-code", "1", "version-name", "1.0");
   private static final Map<String, String> NETWORK_DEFAULTS = Map.of(
       "packet-compression-threshold-bytes", "10240", "max-connections-per-ip", "10");
-  private static final Map<String, String> QUEUE_RUNTIME_KEYS = Map.of(
-      "max-connection-request-queue-size", "max-session-request-queue-size",
-      "max-connection-response-queue-size", "max-session-response-queue-size",
-      "slow-consuming-warning-connection-request-threshold", "slow-consuming-warning-session-request-threshold",
-      "slow-consuming-warning-connection-response-threshold", "slow-consuming-warning-session-response-threshold");
   private static final Map<String, String> GENERAL_DEFAULTS = Map.ofEntries(
       Map.entry("max-connection-request-queue-size", "100"),
       Map.entry("max-connection-response-queue-size", "100"),
@@ -152,8 +134,7 @@ final class NamedTransportConfiguration {
     requireChildren(server, Set.of("Properties", "Network", "Services", "Configuration", "Extension"));
     requireChildren(network, Set.of("Transports", "Properties"));
     for (String key : overrides.keySet()) {
-      if (key.startsWith("socket.") || NIO_OPTIONS.containsValue(key) || RETIRED_WORKER_OPTIONS.contains(key)
-          || WS_OPTIONS.containsValue(key) || "tcp-transport-selection".equals(key)) {
+      if (key.startsWith("socket.") || LegacyProviderConfigurationType.getByValue(key) != null) {
         throw invalid(key, "use transport.<name>.property.<option> or transport.<name>.port; "
             + "staged selection is limited to the separate experimental fixture");
       }
@@ -210,19 +191,6 @@ final class NamedTransportConfiguration {
       } else {
         integer("Configuration." + entry.getKey(), entry.getValue(),
             Set.of("max-number-players", "max-number-rooms").contains(entry.getKey()) ? 1 : 0);
-      }
-    }
-
-    // The public names describe connection-owned queues. Keep the existing
-    // runtime storage keys until the internal configuration migration completes.
-    for (Element node : children(general)) {
-      String key = node.getAttribute("name");
-      if (QUEUE_RUNTIME_KEYS.containsKey(key)) {
-        String runtime = QUEUE_RUNTIME_KEYS.get(key);
-        node.setAttribute("name", runtime);
-        if (overrides.remove(key) != null) {
-          paths.put(key, "/PROP_" + runtime.replace('-', '_').toUpperCase(Locale.ROOT));
-        }
       }
     }
 
@@ -306,7 +274,7 @@ final class NamedTransportConfiguration {
         throw invalid(endpoint.name + ".port", "datagram listener ports must not conflict");
       }
       if (!endpoint.datagramPort() && !streamPorts.add(endpoint.port)) {
-        throw invalid(endpoint.name + ".port", "TCP/WebSocket/HTTP ports must not conflict");
+        throw invalid(endpoint.name + ".port", "reliable listener and HTTP service ports must not conflict");
       }
       lines.add(endpoint.name + " (" + endpoint.provider + "): "
           + ("jetty-http".equals(endpoint.provider) ? "HTTP service" : address)
@@ -332,48 +300,21 @@ final class NamedTransportConfiguration {
       if (primaryStream == null) {
         throw invalid(datagramEndpoint.name, "a connectionless companion requires an active primary stream");
       }
-      // Preserve the established companion receive limit from the selected peer, when declared.
+      // The provider defines the receive limit, including any companion-specific rule.
       var peer = named.get(datagramEndpoint.dependency);
-      String receiveLimit = peer == null ? "1024"
-          : peer.options.getOrDefault("reader-buffer-size", "1024");
       try {
+        int receiveLimit = datagramEndpoint.schema.datagramReceiveLimit(Map.copyOf(datagramEndpoint.options),
+            peer == null ? Map.of() : Map.copyOf(peer.options));
         datagramListener = new ConfiguredDatagramListener(datagramEndpoint.datagramProvider,
             new TransportServerConfig(address, datagramEndpoint.port, datagramEndpoint.options),
-            Integer.parseInt(receiveLimit));
+            receiveLimit);
+        lines.add(datagramEndpoint.name + ".effective-receive-limit=" + receiveLimit + " bytes");
       } catch (IllegalArgumentException failure) {
         throw invalid(datagramEndpoint.name, failure.getMessage());
       }
     }
-    var nioTcp = byProvider.get("nio-tcp");
-    var udp = byProvider.get("nio-udp");
-    var ws = byProvider.get("netty-websocket");
-    if (nioTcp != null && (datagramEndpoint == null || udp != null)) {
-      int readers = udp == null ? 0 : Integer.parseInt(udp.options.get("reader-workers"));
-      int channels = udp == null ? 0 : readers * Integer.parseInt(udp.options.get("cache-size"));
-      lines.add("NIO TCP: per-connection virtual I/O; independent UDP readers=" + readers
-          + ", channels=" + channels + (channels > 1 ? " (OS-dependent shared binding)" : ""));
-    }
-
-    // Lower validated provider declarations to runtime startup values. Named
-    // configurations cannot select the original Zero engine.
-    put(workers, "Worker", "socket-reader", "1");
-    put(workers, "Worker", "socket-writer", "2");
-    put(workers, "Worker", "websocket-producer", "0");
-    put(workers, "Worker", "websocket-consumer", "0");
-    for (String buffer : List.of("socket-acceptor-buffer-size", "socket-reader-buffer-size",
-        "socket-writer-buffer-size", "websocket-sender-buffer-size", "websocket-receiver-buffer-size")) {
-      put(networkProperties, "Property", buffer, "1024");
-    }
-    put(networkProperties, "Property", "websocket-using-ssl", "false");
-    if (nioTcp != null) {
-      lowerOptions(nioTcp, NIO_OPTIONS, networkProperties, workers);
-      if (udp != null) {
-        put(workers, "Worker", "socket-reader", udp.options.get("reader-workers"));
-      }
-      put(networkProperties, "Property", "tcp-transport-selection", TcpTransportSelection.NIO_PRIMARY
-          + ":" + nioTcp.options.get("max-connections"));
-    }
-    lowerOptions(ws, WS_OPTIONS, networkProperties, workers);
+    // Only the temporary endpoint identity slots remain for single-listener startup.
+    // Provider workers, buffers and TLS are carried exclusively in the validated plans.
     var sockets = section(network, "Sockets", true);
     for (Endpoint endpoint : named.values()) {
       if (endpoint.enabled) {
@@ -408,19 +349,6 @@ final class NamedTransportConfiguration {
     }
     values.forEach((key, value) -> put(parent, tag, key, value));
     return values;
-  }
-
-  private static void lowerOptions(Endpoint endpoint, Map<String, String> mapping,
-      Element network, Element workers) {
-    if (endpoint == null) {
-      return;
-    }
-    mapping.forEach((option, key) -> {
-      boolean worker = key.endsWith("-reader") || key.endsWith("-writer")
-          || key.endsWith("-producer") || key.endsWith("-consumer");
-      put(worker ? workers : network, worker ? "Worker" : "Property",
-          key, endpoint.options.get(option));
-    });
   }
 
   private static void readEndpoints(Element parent, boolean service,
@@ -460,28 +388,12 @@ final class NamedTransportConfiguration {
       } else if (parts.length == 4 && "property".equals(parts[2])
           && endpoint.allowedOptions().contains(parts[3])) {
         endpoint.options.put(parts[3], value);
-        String mapped = switch (endpoint.provider) {
-          case "nio-tcp" -> NIO_OPTIONS.get(parts[3]);
-          case "nio-udp" -> "reader-workers".equals(parts[3]) ? "socket-reader" : null;
-          default -> WS_OPTIONS.get(parts[3]);
-        };
-        String log = endpoint.logPath().isEmpty()
-            || (endpoint.streamProvider != null && !"nio-tcp".equals(endpoint.provider)) ? ""
-            : "nio-tcp".equals(endpoint.provider) && "max-connections".equals(parts[3])
-                ? "/NETWORK_TCP_TRANSPORT_SELECTION"
-                : mapped == null ? endpoint.logPath() + "/cacheSize" : runtimeKey(mapped);
-        paths.put(key, log);
+        // Provider options belong to the named plan and its effective summary only.
+        paths.put(key, "");
       } else {
         throw invalid(key, "expected port, enabled, or property.<provider-option>");
       }
     }
-  }
-
-  private static String runtimeKey(String key) {
-    String prefix = key.endsWith("-reader") || key.endsWith("-writer")
-        || key.endsWith("-producer") || key.endsWith("-consumer")
-        ? "WORKER_" : "NETWORK_PROP_";
-    return "/" + prefix + key.replace('-', '_').toUpperCase(Locale.ROOT);
   }
 
   /**

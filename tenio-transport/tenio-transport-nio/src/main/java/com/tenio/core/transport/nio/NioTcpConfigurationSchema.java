@@ -24,7 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.nio;
 
-import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.TransportConfigurationSchema;
 import com.tenio.core.transport.configuration.TransportOption;
 import java.util.Map;
@@ -37,16 +37,17 @@ import java.util.Map;
 public final class NioTcpConfigurationSchema implements TransportConfigurationSchema {
 
     private static final int DEFAULT_BUFFER = 32_768;
+    private static final int MAX_BUFFER_BYTES = 1024 * 1024;
     private static final Map<String, TransportOption> OPTIONS = Map.of(
             "max-connections", TransportOption.integer(
-                    ConfiguredNioTcpSettings.DEFAULT_CONNECTIONS, 1,
-                    ConfiguredNioTcpSettings.MAX_CONNECTIONS),
+                    ConfiguredStreamListener.DEFAULT_CONNECTIONS, 1,
+                    ConfiguredStreamListener.MAX_CONNECTIONS),
             "acceptor-buffer-size", TransportOption.integer(DEFAULT_BUFFER, 1,
-                    ConfiguredNioTcpSettings.MAX_BUFFER_BYTES),
+                    MAX_BUFFER_BYTES),
             "reader-buffer-size", TransportOption.integer(DEFAULT_BUFFER, 1,
-                    ConfiguredNioTcpSettings.MAX_BUFFER_BYTES),
+                    MAX_BUFFER_BYTES),
             "writer-buffer-size", TransportOption.integer(DEFAULT_BUFFER, 1,
-                    ConfiguredNioTcpSettings.MAX_BUFFER_BYTES));
+                    MAX_BUFFER_BYTES));
 
     /** Creates the NIO TCP schema for service discovery. */
     public NioTcpConfigurationSchema() {

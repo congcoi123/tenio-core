@@ -40,6 +40,9 @@ Direct reactor dependencies: [tenio-transport-spi](../tenio-transport-spi/README
 
 No third-party runtime dependency is declared by this module. The shared integration tests are in the runtime module.
 
+
+The NIO UDP schema resolves the complete datagram receive limit from the selected NIO stream's reader-buffer-size; old socket worker and buffer scalars are not generated in named configuration.
+
 ## Installation
 
 Build from the repository root using Java 21 and Maven. See the [installation guide](../../README.md#installation) for unreleased source coordinates.
@@ -61,7 +64,7 @@ The `NioTcpStreamTransportProvider` factory registers the canonical
 The NioDatagramListenerProvider registers nio-udp through SPI discovery.
 It binds through NioDatagramServer independently of the Zero stream engine
 and adapts each shared physical socket to a borrowed DatagramSender
-without exposing native channels to runtime. TCP likewise owns the accepted socket and selector registration; runtime receives generic provider routes and ordered bytes only.
+without exposing native channels to runtime. TCP likewise owns the accepted socket and selector registration; runtime receives generic provider routes and ordered bytes only. The NIO schema owns socket-buffer option limits and uses the generic Stream admission limit; it does not depend on raw runtime fixture settings.
 A bounded selector and dispatch queue are assigned to each configured reader.
 Binding completes before activation; oversized packets and queue overflow
 are dropped rather than decoded as truncated frames. Every bound socket
@@ -89,6 +92,8 @@ Run the complete Maven reactor build from the root, including the shared runtime
 ```sh
 mvn clean verify checkstyle:check
 ```
+
+
 
 ## License
 The [TenIO](https://github.com/congcoi123/tenio) project is available under the [MIT](../../LICENSE) License.

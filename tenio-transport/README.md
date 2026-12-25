@@ -34,7 +34,7 @@
 
 ## Module boundary
 
-Transport leaves own native I/O and channel retirement. Runtime has no direct concrete provider class or native socket/selector dependency. The shared byte framing and application connection lifecycle stay in runtime. Provider IDs identify implementations; public TransportKind describes Stream, Message and Datagram semantics independently.
+Transport leaves own native I/O and channel retirement. Runtime has no direct concrete provider class or native socket/selector dependency. The shared byte framing and application connection lifecycle stay in runtime. Provider IDs identify implementations; public TransportKind describes Stream, Message and Datagram semantics independently. Raw fixture selection, pilot settings and raw NIO configuration adapters are not SPI contracts; they are scoped to runtime compatibility.
 
 The transport parent organizes the SPI, NIO and WebSocket modules.
 It is a Maven POM, not a game runtime JAR.

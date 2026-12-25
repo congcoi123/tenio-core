@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tenio.core.configuration.define.CoreConfigurationType;
+import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.configuration.SocketConfigurationType;
 import java.nio.file.Files;
@@ -69,6 +70,9 @@ class ConfigurationOverridesTest {
             }
         }
 
+        for (var key : LegacyProviderConfigurationType.values()) {
+            args.add("--" + key.getValue() + "=override");
+        }
         var source = read(args.toArray(String[]::new));
         var configuration = load(source);
 
@@ -77,6 +81,10 @@ class ConfigurationOverridesTest {
             if (!key.getValue().endsWith("-configuration")) {
                 assertEquals("override", configuration.getString(key), key.getValue());
             }
+        }
+        for (var key : LegacyProviderConfigurationType.values()) {
+            assertEquals("override", configuration.getString(key), key.getValue());
+            assertNull(CoreConfigurationType.getByValue(key.getValue()));
         }
         assertEquals("<Server/>", Files.readString(file));
     }
@@ -188,7 +196,7 @@ class ConfigurationOverridesTest {
                 "--tcp-transport-selection=nio-with-local-staged:19005:32");
         var config = load(source);
         assertEquals("nio-with-local-staged:19005:32",
-                config.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
+                config.getString(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
         assertTrue(source.formatStartupLog(config.toString()).contains("[overridden]"));
         assertTrue(Files.readString(file).contains(">nio-default</Property>"));
     }
@@ -196,8 +204,8 @@ class ConfigurationOverridesTest {
     @Test
     void transportSelectionDefaultsToPrimaryNioWhenOmitted() throws Exception {
         var config = load(read());
-        assertEquals("nio-primary:2048", config.getString(
-                CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
+        assertNull(config.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
+        assertEquals(2048, config.configuredStream().orElseThrow().maxConnections());
     }
 
     @Test
@@ -224,8 +232,8 @@ class ConfigurationOverridesTest {
                 () -> config.loadPrepared(defaults.path(), defaults));
         config.clear();
         config.loadPrepared(defaults.path(), defaults);
-        assertEquals("nio-primary:2048", config.getString(
-                CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
+        assertNull(config.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
+        assertEquals(2048, config.configuredStream().orElseThrow().maxConnections());
     }
 
     private ConfigurationSource read(String... args) throws Exception {

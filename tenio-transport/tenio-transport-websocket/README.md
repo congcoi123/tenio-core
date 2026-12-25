@@ -47,6 +47,9 @@ the exact admitted message endpoint without a WebSocket-specific application rou
 socket buffer defaults and boolean TLS setting. The module registers the schema
 for discovery before runtime listener startup.
 
+
+Named Message provider worker, buffer and SSL options remain in the validated provider plan; they are not duplicated as global runtime settings.
+
 ## Installation
 
 Build from the repository root using Java 21 and Maven. See the [installation guide](../../README.md#installation) for unreleased source coordinates.
@@ -62,6 +65,8 @@ Run the complete Maven reactor build from the root, including the shared runtime
 ```sh
 mvn clean verify checkstyle:check
 ```
+
+
 
 ## License
 The [TenIO](https://github.com/congcoi123/tenio) project is available under the [MIT](../../LICENSE) License.

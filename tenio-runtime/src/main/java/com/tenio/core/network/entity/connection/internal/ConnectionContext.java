@@ -302,7 +302,7 @@ public interface ConnectionContext extends ConnectionOwnership {
      *
      * @return an {@code integer} greater than {@code 0} if it's being slowly consumed - the remaining elements,
      * otherwise returns {@code 0}
-     * @see CoreConfigurationType#PROP_SLOW_CONSUMING_WARNING_SESSION_RESPONSE_THRESHOLD
+     * @see CoreConfigurationType#PROP_SLOW_CONSUMING_WARNING_CONNECTION_RESPONSE_THRESHOLD
      * @since 0.7.0
      */
     int getRemainingSlowConsumingOutboundQueue();

@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tenio.core.configuration.define.CoreConfigurationType;
+import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.transport.configuration.TransportConfigurationSchema;
@@ -86,9 +87,9 @@ class NamedTransportConfigurationTest {
     assertEquals(source.messageListener(), config.configuredMessage());
     assertEquals(new SocketConfiguration("rest", SocketConfigurationType.HTTP, 9999, 1),
         config.get(CoreConfigurationType.NETWORK_HTTP));
-    assertEquals(1, config.getInt(CoreConfigurationType.WORKER_SOCKET_READER));
-    assertTrue(config.getBoolean(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_USING_SSL));
-    assertTrue(source.description().contains("independent UDP readers=1, channels=1"));
+    assertNull(config.get(LegacyProviderConfigurationType.WORKER_SOCKET_READER));
+    assertNull(config.get(LegacyProviderConfigurationType.NETWORK_PROP_WEBSOCKET_USING_SSL));
+    assertEquals("1", source.datagramListener().orElseThrow().config().options().get("reader-workers"));
     assertTrue(source.description().contains("game-udp.cache-size=1"));
     assertTrue(source.description().contains("Defaults applied"));
   }
@@ -105,9 +106,10 @@ class NamedTransportConfigurationTest {
     assertEquals(19003, ((SocketConfiguration) config.get(CoreConfigurationType.NETWORK_TCP)).port());
     assertEquals(19004, ((SocketConfiguration) config.get(CoreConfigurationType.NETWORK_WEBSOCKET)).port());
     assertNull(config.get(CoreConfigurationType.NETWORK_UDP));
-    assertEquals("nio-primary:256", config.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
-    assertEquals(256, config.getInt(CoreConfigurationType.PROP_MAX_SESSION_REQUEST_QUEUE_SIZE));
-    assertTrue(source.description().contains("independent UDP readers=0, channels=0"));
+    assertNull(config.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
+    assertEquals(256, config.configuredStream().orElseThrow().maxConnections());
+    assertEquals(256, config.getInt(CoreConfigurationType.PROP_MAX_CONNECTION_REQUEST_QUEUE_SIZE));
+    assertTrue(source.description().contains("game-udp (nio-udp): disabled"));
     assertTrue(source.formatStartupLog(config.toString()).contains("[overridden]"));
     assertTrue(Files.readString(Path.of(source.path())).contains("port=\"8032\""));
   }
@@ -116,11 +118,11 @@ class NamedTransportConfigurationTest {
   void missingUdpReaderCountDefaultsToOneAndDisabledUdpDoesNotBind() throws Exception {
     String bare = "<Transport name=\"game-tcp\" provider=\"nio-tcp\" port=\"8032\"/>";
     var withUdp = source(bare + UDP, "", Map.of());
-    assertEquals(1, load(withUdp).getInt(CoreConfigurationType.WORKER_SOCKET_READER));
+    assertNull(load(withUdp).get(LegacyProviderConfigurationType.WORKER_SOCKET_READER));
     assertTrue(withUdp.description().contains("game-udp.reader-workers=1"));
     var withoutUdp = source(bare, "", Map.of());
-    assertEquals(1, load(withoutUdp).getInt(CoreConfigurationType.WORKER_SOCKET_READER));
-    assertTrue(withoutUdp.description().contains("independent UDP readers=0, channels=0"));
+    assertNull(load(withoutUdp).get(LegacyProviderConfigurationType.WORKER_SOCKET_READER));
+    assertTrue(withoutUdp.datagramListener().isEmpty());
   }
 
   @Test
@@ -128,9 +130,14 @@ class NamedTransportConfigurationTest {
     String tcp = "<Transport name=\"game-tcp\" provider=\"nio-tcp\" port=\"8032\"/>";
     var source = source(tcp + UDP, "", Map.of("transport.game-tcp.property.max-connections", "128"));
     var configuration = load(source);
-    assertEquals("nio-primary:128", configuration.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
-    assertEquals(1, configuration.getInt(CoreConfigurationType.WORKER_SOCKET_READER));
-    assertTrue(source.description().contains("independent UDP readers=1"));
+    assertNull(configuration.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
+    assertEquals(128, configuration.configuredStream().orElseThrow().maxConnections());
+    assertTrue(source.description().contains("max-connections=128"));
+    assertTrue(source.formatStartupLog(configuration.toString())
+        .contains("transport.game-tcp.property.max-connections"));
+    assertFalse(configuration.toString().contains("NETWORK_TCP_TRANSPORT_SELECTION"));
+    assertNull(configuration.get(LegacyProviderConfigurationType.WORKER_SOCKET_READER));
+    assertEquals("1", source.datagramListener().orElseThrow().config().options().get("reader-workers"));
   }
 
   @Test
@@ -139,9 +146,9 @@ class NamedTransportConfigurationTest {
     var source = source(tcp + UDP, "", Map.of("transport.game-udp.property.reader-workers", "2",
         "transport.game-udp.property.cache-size", "2"));
     var configuration = load(source);
-    assertEquals(2, configuration.getInt(CoreConfigurationType.WORKER_SOCKET_READER));
+    assertNull(configuration.get(LegacyProviderConfigurationType.WORKER_SOCKET_READER));
     assertEquals(2, ((SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_UDP)).cacheSize());
-    assertTrue(source.description().contains("independent UDP readers=2, channels=4"));
+    assertTrue(source.description().contains("reader-workers=2"));
     var plan = source.datagramListener().orElseThrow();
     assertEquals("nio-udp", plan.provider().id());
     assertEquals(Map.of("reader-workers", "2", "cache-size", "2"), plan.config().options());
@@ -152,6 +159,58 @@ class NamedTransportConfigurationTest {
         Map.of("transport.game-udp.property.reader-workers", "16",
             "transport.game-udp.property.cache-size", "5"))) {
       assertThrows(IllegalArgumentException.class, () -> source(tcp + UDP, "", invalid));
+    }
+  }
+
+  /**
+   * Verifies named provider options never populate historical worker or buffer keys,
+   * while the canonical connection queue settings and provider-specific limits remain effective.
+   * @throws Exception if the named configuration cannot be loaded
+   */
+  @Test
+  void namedPlansOwnTheirOptionsWithoutRawWorkerOrBufferSettings() throws Exception {
+    var source = source(TCP + UDP + WS, "", Map.of(
+        "transport.game-tcp.property.reader-buffer-size", "4096",
+        "transport.game-udp.property.reader-workers", "2",
+        "transport.browser.property.consumer-workers", "3",
+        "max-connection-response-queue-size", "256"));
+    var config = load(source);
+    for (var key : List.of(LegacyProviderConfigurationType.WORKER_SOCKET_READER,
+        LegacyProviderConfigurationType.WORKER_SOCKET_WRITER, LegacyProviderConfigurationType.WORKER_WEBSOCKET_PRODUCER,
+        LegacyProviderConfigurationType.WORKER_WEBSOCKET_CONSUMER, LegacyProviderConfigurationType.NETWORK_PROP_WEBSOCKET_USING_SSL,
+        LegacyProviderConfigurationType.NETWORK_PROP_WEBSOCKET_SENDER_BUFFER_SIZE,
+        LegacyProviderConfigurationType.NETWORK_PROP_WEBSOCKET_RECEIVER_BUFFER_SIZE,
+        LegacyProviderConfigurationType.NETWORK_PROP_SOCKET_ACCEPTOR_BUFFER_SIZE,
+        LegacyProviderConfigurationType.NETWORK_PROP_SOCKET_READER_BUFFER_SIZE,
+        LegacyProviderConfigurationType.NETWORK_PROP_SOCKET_WRITER_BUFFER_SIZE,
+        LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION)) {
+      assertNull(config.get(key), key.name());
+      assertFalse(config.toString().contains(key.name()), key.name());
+    }
+    assertEquals("4096", config.configuredStream().orElseThrow().config().options().get("reader-buffer-size"));
+    assertEquals(4096, config.configuredDatagram().orElseThrow().maxPayloadBytes());
+    assertTrue(source.description().contains("game-udp.effective-receive-limit=4096 bytes"));
+    assertEquals("2", config.configuredDatagram().orElseThrow().config().options().get("reader-workers"));
+    assertEquals("3", config.configuredMessage().orElseThrow().config().options().get("consumer-workers"));
+    assertEquals(256, config.getInt(CoreConfigurationType.PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE));
+    assertTrue(config.toString().contains("PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE"));
+    assertFalse(config.toString().contains("PROP_MAX_SESSION_RESPONSE_QUEUE_SIZE"));
+    String log = source.formatStartupLog(config.toString());
+    assertTrue(log.contains("transport.game-tcp.property.reader-buffer-size"));
+    assertTrue(log.contains("transport.game-udp.property.reader-workers"));
+    assertTrue(log.contains("transport.browser.property.consumer-workers"));
+  }
+
+  /** Rejects retired queue names and raw global provider overrides instead of silently translating them. */
+  @Test
+  void namedSchemaRejectsRetiredQueueAndProviderGlobalKeys() {
+    for (String key : List.of("max-session-request-queue-size", "max-session-response-queue-size",
+        "slow-consuming-warning-session-request-threshold", "slow-consuming-warning-session-response-threshold",
+        "socket-reader", "websocket-using-ssl", "socket-reader-buffer-size")) {
+      var failure = assertThrows(IllegalArgumentException.class,
+          () -> source(TCP + UDP + WS, "", Map.of(key, "1")));
+      assertTrue(failure.getMessage().contains(key));
+      assertTrue(failure.getMessage().contains("docs/configuration-overrides.md"));
     }
   }
 
@@ -198,7 +257,8 @@ class NamedTransportConfigurationTest {
     var source = ConfigurationSource.read(null, getClass().getClassLoader(),
         Map.of("transport.tcp.port", "18532"));
     var config = load(source);
-    assertEquals("nio-primary:2048", config.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
+    assertNull(config.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
+    assertEquals(2048, config.configuredStream().orElseThrow().maxConnections());
     assertEquals(18532, ((SocketConfiguration) config.get(CoreConfigurationType.NETWORK_TCP)).port());
     assertNull(config.get(CoreConfigurationType.NETWORK_UDP));
     assertNull(config.get(CoreConfigurationType.NETWORK_WEBSOCKET));

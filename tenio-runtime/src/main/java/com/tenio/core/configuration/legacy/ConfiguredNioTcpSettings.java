@@ -22,13 +22,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.transport.configuration;
+package com.tenio.core.configuration.legacy;
 
+import com.tenio.core.transport.configuration.TransportServerConfig;
 import java.util.Map;
 import java.util.Objects;
 
 /**
- * Bounds the configured primary NIO TCP listener independently of the local test pilot.
+ * Legacy raw XML adapter for the configured stream listener. Named providers do not use this type.
  * Socket buffers are OS requests; actual buffer sizes are platform dependent.
  *
  * @param bindAddress configured game listener address

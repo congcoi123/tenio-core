@@ -44,8 +44,12 @@ import static org.mockito.Mockito.when;
 import com.tenio.common.configuration.Configuration;
 import com.tenio.core.bootstrap.BootstrapHandler;
 import com.tenio.core.bootstrap.configuration.ConfigurationHandler;
+import com.tenio.core.configuration.CoreConfiguration;
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
+import com.tenio.core.configuration.legacy.LocalStreamPilotSettings;
+import com.tenio.core.configuration.legacy.TcpTransportSelection;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.NetworkImpl;
 import com.tenio.core.network.StreamEndpoint;
@@ -57,8 +61,9 @@ import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.scheduler.ScheduledJobs;
 import com.tenio.core.scheduler.job.MaintenanceJob;
 import com.tenio.core.server.core.ZeroProcessor;
-import com.tenio.core.transport.configuration.LocalStreamPilotSettings;
-import com.tenio.core.transport.configuration.TcpTransportSelection;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
+import com.tenio.core.transport.configuration.TransportServerConfig;
+import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -332,7 +337,7 @@ class ServerImplTest {
   void invalidTransportSelectionFailsBeforeNetworkOrProcessorStartup() throws Exception {
     var server = newIsolatedServer();
     var configuration = mock(Configuration.class);
-    when(configuration.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION))
+    when(configuration.getString(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION))
         .thenReturn("automatic-failover");
     var network = mock(Network.class);
     var processor = mock(ZeroProcessor.class);
@@ -362,7 +367,7 @@ class ServerImplTest {
   @Test
   void rawMessageFixtureRejectsInvalidProviderOptions() {
     var configuration = rawMessageFixtureConfiguration();
-    when(configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_PRODUCER)).thenReturn(0);
+    when(configuration.getInt(LegacyProviderConfigurationType.WORKER_WEBSOCKET_PRODUCER)).thenReturn(0);
     assertThrows(IllegalArgumentException.class, () -> ServerImpl.configuredMessageSettings(configuration));
   }
 
@@ -381,10 +386,10 @@ class ServerImplTest {
     when(configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET))
         .thenReturn(new SocketConfiguration("websocket", SocketConfigurationType.WEB_SOCKET, 19005, 1));
     when(configuration.getString(CoreConfigurationType.SERVER_ADDRESS)).thenReturn("127.0.0.1");
-    when(configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_PRODUCER)).thenReturn(2);
-    when(configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_CONSUMER)).thenReturn(3);
-    when(configuration.getInt(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_SENDER_BUFFER_SIZE)).thenReturn(1024);
-    when(configuration.getInt(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_RECEIVER_BUFFER_SIZE)).thenReturn(2048);
+    when(configuration.getInt(LegacyProviderConfigurationType.WORKER_WEBSOCKET_PRODUCER)).thenReturn(2);
+    when(configuration.getInt(LegacyProviderConfigurationType.WORKER_WEBSOCKET_CONSUMER)).thenReturn(3);
+    when(configuration.getInt(LegacyProviderConfigurationType.NETWORK_PROP_WEBSOCKET_SENDER_BUFFER_SIZE)).thenReturn(1024);
+    when(configuration.getInt(LegacyProviderConfigurationType.NETWORK_PROP_WEBSOCKET_RECEIVER_BUFFER_SIZE)).thenReturn(2048);
     return configuration;
   }
 
@@ -392,7 +397,7 @@ class ServerImplTest {
   void conflictingConfiguredPortFailsBeforeAnyServiceStartup() throws Exception {
     var server = newIsolatedServer();
     var configuration = mock(Configuration.class);
-    when(configuration.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION))
+    when(configuration.getString(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION))
         .thenReturn("nio-with-local-staged:19005:32");
     when(configuration.get(CoreConfigurationType.NETWORK_TCP))
         .thenReturn(new SocketConfiguration("tcp", SocketConfigurationType.TCP, 19003, 1));
@@ -412,7 +417,7 @@ class ServerImplTest {
   void replacementRequiresPrivateConfigurationBeforeStartingServices() throws Exception {
     var server = newIsolatedServer();
     var configuration = mock(Configuration.class);
-    when(configuration.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION))
+    when(configuration.getString(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION))
         .thenReturn("local-staged-replacement:19005:32");
     when(configuration.getString(CoreConfigurationType.SERVER_ADDRESS)).thenReturn("0.0.0.0");
     when(configuration.get(CoreConfigurationType.NETWORK_TCP))
@@ -440,8 +445,7 @@ class ServerImplTest {
 
     server.startConfiguredTcpTransport(
         TcpTransportSelection.parse("local-staged-replacement:19005:32"));
-    assertTrue(assertThrows(IllegalStateException.class, () -> server.openLocalStreamPilot(0))
-        .getMessage().contains("owns the only staged listener"));
+    assertThrows(NoSuchMethodException.class, () -> Server.class.getMethod("openLocalStreamPilot", int.class));
     verify(network).openLocalStreamPilot(settings);
     verify(network, never()).openLocalStreamPilot(LocalStreamPilotSettings.defaults(0));
     verify(network, never()).shutdown();
@@ -489,7 +493,7 @@ class ServerImplTest {
     verify(network).openLocalStreamPilot(settings);
     verify(network).shutdown();
     verify(processor).shutdown();
-    assertThrows(IllegalStateException.class, () -> server.openLocalStreamPilot(settings));
+    verify(network, never()).openConfiguredStream(any());
   }
 
   @Test
@@ -535,7 +539,7 @@ class ServerImplTest {
         client.getOutputStream().write(42);
         assertEquals(42, accepted.getInputStream().read());
       }
-      assertThrows(IllegalStateException.class, () -> server.openLocalStreamPilot(0));
+      assertThrows(IllegalStateException.class, () -> network.openLocalStreamPilot(0));
     } finally {
       server.shutdown();
     }
@@ -585,4 +589,66 @@ class ServerImplTest {
       when(configuration.getInt(type)).thenReturn(Integer.parseInt(value));
     }
   }
+  private static ConfiguredStreamListener namedPlan() {
+    return new ConfiguredStreamListener(new NioTcpStreamTransportProvider(),
+        new TransportServerConfig("127.0.0.1", 19005, Map.of()), 32);
+  }
+
+  /** Validates the presence, binding and absence of raw selection before any listener starts. */
+  @Test
+  void namedStreamPlanRejectsMissingSlotAndInjectedRawSelection() {
+    var configuration = mock(CoreConfiguration.class);
+    var plan = namedPlan();
+    when(configuration.hasNamedTransportPlan()).thenReturn(true);
+    when(configuration.configuredStream()).thenReturn(Optional.of(plan));
+    when(configuration.getString(CoreConfigurationType.SERVER_ADDRESS)).thenReturn("127.0.0.1");
+    assertThrows(IllegalArgumentException.class, () -> ServerImpl.namedStreamSettings(configuration));
+
+    when(configuration.get(CoreConfigurationType.NETWORK_TCP))
+        .thenReturn(new SocketConfiguration("stream", SocketConfigurationType.TCP, 19005, 1));
+    assertSame(plan, ServerImpl.namedStreamSettings(configuration));
+    when(configuration.get(LegacyProviderConfigurationType.NETWORK_PROP_SOCKET_READER_BUFFER_SIZE)).thenReturn("1024");
+    assertThrows(IllegalArgumentException.class, () -> ServerImpl.namedStreamSettings(configuration));
+    when(configuration.get(LegacyProviderConfigurationType.NETWORK_PROP_SOCKET_READER_BUFFER_SIZE)).thenReturn(null);
+    when(configuration.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION))
+        .thenReturn("nio-with-local-staged:19006:32");
+    assertThrows(IllegalArgumentException.class, () -> ServerImpl.namedStreamSettings(configuration));
+  }
+
+  /** Uses only the exact prepared provider plan and not the raw pilot. */
+  @Test
+  void namedStartupOpensOnlyPreparedStream() throws Exception {
+    var server = newIsolatedServer();
+    var network = mock(Network.class);
+    var plan = namedPlan();
+    var route = mock(StreamEndpoint.class);
+    when(network.openConfiguredStream(plan)).thenReturn(route);
+    when(route.localAddress()).thenReturn(Optional.of(new InetSocketAddress("127.0.0.1", 19005)));
+    replaceField(server, "network", network);
+    replaceField(server, "configuredPrimaryListener", plan);
+    server.startNamedStream();
+    verify(network).openConfiguredStream(plan);
+    verify(network, never()).openLocalStreamPilot(any(LocalStreamPilotSettings.class));
+    verify(network, never()).shutdown();
+  }
+
+  /** Named startup must unwind every service on a failed exact bind, with no pilot fallback. */
+  @Test
+  void namedStartupBindFailureStopsWithoutFallback() throws Exception {
+    var server = newIsolatedServer();
+    var network = mock(Network.class);
+    var processor = mock(ZeroProcessor.class);
+    var plan = namedPlan();
+    var failure = new IllegalStateException("named bind failed");
+    when(network.openConfiguredStream(plan)).thenThrow(failure);
+    replaceField(server, "network", network);
+    replaceField(server, "zeroProcessor", processor);
+    replaceField(server, "configuredPrimaryListener", plan);
+    assertSame(failure, assertThrows(IllegalStateException.class, server::startNamedStream));
+    verify(network).openConfiguredStream(plan);
+    verify(network, never()).openLocalStreamPilot(any(LocalStreamPilotSettings.class));
+    verify(network).shutdown();
+    verify(processor).shutdown();
+  }
+
 }

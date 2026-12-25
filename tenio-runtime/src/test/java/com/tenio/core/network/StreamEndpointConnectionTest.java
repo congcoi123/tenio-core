@@ -42,6 +42,7 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataUtility;
 import com.tenio.core.api.ServerApi;
 import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.configuration.legacy.LocalStreamPilotSettings;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.entity.internal.PlayerOwnership;
@@ -61,7 +62,6 @@ import com.tenio.core.server.core.ZeroProcessorImpl;
 import com.tenio.core.server.session.PlayerLifecycleManager;
 import com.tenio.core.session.internal.PlayerIncarnation;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
-import com.tenio.core.transport.configuration.LocalStreamPilotSettings;
 import com.tenio.core.transport.nio.NioDatagramSender;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -105,10 +105,10 @@ class StreamEndpointConnectionTest {
     Network network = NetworkImpl.newInstance(events);
     var filter = new DefaultConnectionFilter();
     network.setConnectionFilterClass(filter, 4);
-    network.setSessionInboundQueueSize(16);
-    network.setSessionOutboundQueueSize(16);
+    network.setConnectionInboundQueueSize(16);
+    network.setConnectionOutboundQueueSize(16);
     var reject = new AtomicBoolean();
-    network.setSessionOutboundQueuePolicy((ignored, packet, full) ->
+    network.setConnectionOutboundQueuePolicy((ignored, packet, full) ->
         reject.get() ? Decision.REJECT_SILENTLY : Decision.ACCEPT);
     network.setPacketDecoder(new BinaryPacketDecoderImpl());
     network.setPacketEncoder(new BinaryPacketEncoderImpl());

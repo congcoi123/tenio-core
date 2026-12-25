@@ -25,15 +25,17 @@ THE SOFTWARE.
 package com.tenio.core.configuration;
 
 import com.tenio.common.configuration.CommonConfiguration;
+import com.tenio.common.configuration.ConfigurationType;
 import com.tenio.common.utility.XmlUtility;
 import com.tenio.core.bootstrap.injector.ProfileSelection;
 import com.tenio.core.configuration.define.CoreConfigurationType;
+import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
+import com.tenio.core.configuration.legacy.TcpTransportSelection;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
-import com.tenio.core.transport.configuration.TcpTransportSelection;
 import java.util.HashMap;
 import java.util.Optional;
 import org.w3c.dom.Node;
@@ -128,13 +130,16 @@ public abstract class CoreConfiguration extends CommonConfiguration {
     if (isInfoEnabled()) {
       info("CONFIGURATION", source.description());
     }
-    if (source.hasNamedProviders() && get(CoreConfigurationType.PROFILE) != null) {
+    if (source.hasNamedProviders() && (get(CoreConfigurationType.PROFILE) != null
+        || get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION) != null)) {
       throw new IllegalArgumentException("Clear the existing configuration before loading a new named provider plan. "
           + "See docs/configuration-overrides.md.");
     }
     Node root = source.document().getDocumentElement();
 
-    loadTcpTransportSelection(root);
+    if (!source.hasNamedProviders()) {
+      loadTcpTransportSelection(root);
+    }
 
     // Server Properties
     String configuredProfiles = null;
@@ -145,7 +150,7 @@ public abstract class CoreConfiguration extends CommonConfiguration {
       if (CoreConfigurationType.PROFILE.getValue().equals(paramName)) {
         configuredProfiles = dataNode.getTextContent();
       }
-      push(CoreConfigurationType.getByValue(paramName), dataNode.getTextContent());
+      push(configurationKey(paramName, source.hasNamedProviders()), dataNode.getTextContent());
     }
 
     // Validate the actual XML value; a reused configuration cannot retain a previous selection.
@@ -158,8 +163,8 @@ public abstract class CoreConfiguration extends CommonConfiguration {
     for (int j = 0; j < attrNetworkProperties.getLength(); j++) {
       var dataNode = attrNetworkProperties.item(j);
       var paramName = dataNode.getAttributes().getNamedItem("name").getTextContent();
-      if (!CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION.getValue().equals(paramName)) {
-        push(CoreConfigurationType.getByValue(paramName), dataNode.getTextContent());
+      if (!LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION.getValue().equals(paramName)) {
+        push(configurationKey(paramName, source.hasNamedProviders()), dataNode.getTextContent());
       }
     }
     // Network Sockets
@@ -194,7 +199,7 @@ public abstract class CoreConfiguration extends CommonConfiguration {
     for (int j = 0; j < attrConfigurationWorkers.getLength(); j++) {
       var dataNode = attrConfigurationWorkers.item(j);
       var paramName = dataNode.getAttributes().getNamedItem("name").getTextContent();
-      push(CoreConfigurationType.getByValue(paramName), dataNode.getTextContent());
+      push(configurationKey(paramName, source.hasNamedProviders()), dataNode.getTextContent());
     }
     // Configured Properties
     var attrConfigurationProperties =
@@ -202,7 +207,7 @@ public abstract class CoreConfiguration extends CommonConfiguration {
     for (int j = 0; j < attrConfigurationProperties.getLength(); j++) {
       var dataNode = attrConfigurationProperties.item(j);
       var paramName = dataNode.getAttributes().getNamedItem("name").getTextContent();
-      push(CoreConfigurationType.getByValue(paramName), dataNode.getTextContent());
+      push(configurationKey(paramName, source.hasNamedProviders()), dataNode.getTextContent());
     }
 
     // Extension Properties
@@ -223,6 +228,14 @@ public abstract class CoreConfiguration extends CommonConfiguration {
     namedTransportPlan = source.hasNamedProviders();
   }
 
+  private static ConfigurationType configurationKey(String name, boolean named) {
+    var core = CoreConfigurationType.getByValue(name);
+    if (core != null || named) {
+      return core;
+    }
+    return LegacyProviderConfigurationType.getByValue(name);
+  }
+
   private void loadTcpTransportSelection(Node root) throws Exception {
     var name = "[@name='tcp-transport-selection']";
     var network = XmlUtility.getNodeList(root, "//Server/Network/Properties/Property" + name);
@@ -238,8 +251,8 @@ public abstract class CoreConfiguration extends CommonConfiguration {
     // on a reused object instead of silently retaining a previous opt-in.
     var selected = network.getLength() == 0 ? TcpTransportSelection.NIO_DEFAULT
         : network.item(0).getTextContent();
-    push(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION, selected);
-    if (!selected.equals(getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION))) {
+    push(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION, selected);
+    if (!selected.equals(getString(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION))) {
       throw new IllegalArgumentException(
           "TCP transport selection changed; clear the existing configuration before loading");
     }

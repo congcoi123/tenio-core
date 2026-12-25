@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network;
 
 import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.configuration.legacy.LocalStreamPilotSettings;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
@@ -47,7 +48,6 @@ import com.tenio.core.transport.api.DrainableStreamTransportProvider;
 import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
-import com.tenio.core.transport.configuration.LocalStreamPilotSettings;
 import com.tenio.core.transport.configuration.TransportServerConfig;
 import com.tenio.core.transport.legacy.protocol.OutboundQueueDispatcher;
 import com.tenio.core.transport.lifecycle.StagedTransportRetirement;
@@ -69,14 +69,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.LongAdder;
 
 /**
- * Provider-managed TCP application route using the existing session and packet lifecycle.
- * The public pilot construction remains loopback-only; the named primary listener is configured separately.
+ * Provider-managed stream endpoint using the current connection and packet lifecycle.
+ * The historical raw fixture is isolated and loopback-only; named listeners use their prepared plans.
  */
 public final class StreamEndpoint implements OutboundEndpoint {
   private static final System.Logger LOG = System.getLogger(StreamEndpoint.class.getName());
   private final ConcurrentHashMap<Long, Route> routes = new ConcurrentHashMap<>();
   private final ExecutorService application = Executors.newThreadPerTaskExecutor(
-      Thread.ofVirtual().name("tenio-local-staging-", 0).factory());
+      Thread.ofVirtual().name("tenio-stream-application-", 0).factory());
   private final StagedTransportRetirement retirement = new StagedTransportRetirement(application);
   private final StreamPacketEndpoint endpoint;
   private static final int WRITE_CHUNK_BYTES = 64 * 1024;

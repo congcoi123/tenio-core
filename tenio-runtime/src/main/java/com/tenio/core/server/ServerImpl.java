@@ -44,6 +44,9 @@ import com.tenio.core.configuration.DefaultCoreConfiguration;
 import com.tenio.core.configuration.constant.CoreConstant;
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.configuration.legacy.ConfiguredNioTcpSettings;
+import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
+import com.tenio.core.configuration.legacy.TcpTransportSelection;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.manager.ChannelManager;
@@ -92,12 +95,10 @@ import com.tenio.core.transport.api.MessageListenerProviders;
 import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
-import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
-import com.tenio.core.transport.configuration.LocalStreamPilotSettings;
-import com.tenio.core.transport.configuration.TcpTransportSelection;
 import com.tenio.core.transport.configuration.TransportServerConfig;
 import java.awt.GraphicsEnvironment;
+import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Comparator;
@@ -136,7 +137,6 @@ public final class ServerImpl extends SystemLogger implements Server {
     private Configuration configuration;
     private ConfiguredStreamListener configuredPrimaryListener;
     private ConfiguredMessageListener configuredMessageListener;
-    private volatile boolean replacementTcpSelected;
     private AdminWindow adminWindow;
     private long startedTime;
     private String serverName;
@@ -259,12 +259,14 @@ public final class ServerImpl extends SystemLogger implements Server {
             throw new IllegalStateException("Configuration profiles changed after bootstrap selection");
         }
 
-        var transportSelection = resolveTcpTransportSelection(configuration);
-        replacementTcpSelected = transportSelection.replacesPrimaryTcp();
-        configuredPrimaryListener = null;
-        if (!replacementTcpSelected && configuration.get(CoreConfigurationType.NETWORK_TCP) != null) {
-            configuredPrimaryListener = configuredStreamSettings(configuration, transportSelection);
-        }
+        var namedConfiguration = configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan()
+                ? core : null;
+        var transportSelection = namedConfiguration == null ? resolveTcpTransportSelection(configuration) : null;
+        configuredPrimaryListener = namedConfiguration != null
+                ? namedStreamSettings(namedConfiguration)
+                : (!transportSelection.replacesPrimaryTcp()
+                    && configuration.get(CoreConfigurationType.NETWORK_TCP) != null
+                        ? configuredStreamSettings(configuration, transportSelection) : null);
 
         configuredMessageListener = configuredMessageSettings(configuration);
 
@@ -294,11 +296,11 @@ public final class ServerImpl extends SystemLogger implements Server {
 
         var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
         assessment.assess();
-        if ((transportSelection.localStaged().isPresent()
-                || configuration.get(CoreConfigurationType.NETWORK_TCP) != null)
+        if (((transportSelection != null && transportSelection.localStaged().isPresent())
+                || configuredPrimaryListener != null)
                 && (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
                 || !eventManager.hasSubscriber(ServerEvent.SESSION_WILL_BE_CLOSED))) {
-            throw new IllegalStateException("Local staged TCP requires Core login and close handlers");
+            throw new IllegalStateException("Stream listener requires Core login and close handlers");
         }
 
         setupCommands(bootstrapHandler.getClientCommandManager(), bootstrapHandler.getSystemCommandManager());
@@ -359,7 +361,11 @@ public final class ServerImpl extends SystemLogger implements Server {
         int totalWaitingTime = servicesTakeTime + CoreConstant.DELAY_BEFORE_SERVER_IS_READY_IN_MILLISECONDS;
         Thread.sleep(totalWaitingTime);
 
-        startConfiguredTcpTransport(transportSelection);
+        if (namedConfiguration != null) {
+            startNamedStream();
+        } else {
+            startConfiguredTcpTransport(transportSelection);
+        }
 
         if (isInfoEnabled()) {
             info(serverName, "STATE", "RUNNING");
@@ -384,9 +390,17 @@ public final class ServerImpl extends SystemLogger implements Server {
         startLifecycleThread();
     }
 
+    /**
+     * Resolves the historical unversioned fixture selector, never a named provider plan.
+     * @param configuration raw fixture configuration
+     * @return legacy selection
+     */
     static TcpTransportSelection resolveTcpTransportSelection(Configuration configuration) {
+        if (configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan()) {
+            throw new IllegalArgumentException("Named configuration cannot use a raw TCP transport selector");
+        }
         var selection = TcpTransportSelection.parse(
-                configuration.getString(CoreConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
+                configuration.getString(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
         if (selection.localStaged().isPresent()) {
             var tcp = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_TCP);
             var ws = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET);
@@ -396,8 +410,8 @@ public final class ServerImpl extends SystemLogger implements Server {
                 selection.validateReplacementListeners(
                         configuration.getString(CoreConfigurationType.SERVER_ADDRESS), portOf(tcp),
                         udp == null ? -1 : udp.port(), udp == null ? 0 : udp.cacheSize(),
-                        udp == null ? 0 : configuration.getInt(CoreConfigurationType.WORKER_SOCKET_READER),
-                        udp == null ? 0 : configuration.getInt(CoreConfigurationType.NETWORK_PROP_SOCKET_READER_BUFFER_SIZE),
+                        udp == null ? 0 : configuration.getInt(LegacyProviderConfigurationType.WORKER_SOCKET_READER),
+                        udp == null ? 0 : configuration.getInt(LegacyProviderConfigurationType.NETWORK_PROP_SOCKET_READER_BUFFER_SIZE),
                         http == null ? -1 : http.port(), ws == null ? -1 : ws.port());
             } else {
                 selection.validateListeners(tcp != null, portOf(tcp), portOf(ws), portOf(udp), portOf(http));
@@ -418,7 +432,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         var udp = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_UDP);
         var ws = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET);
         var http = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_HTTP);
-        int readBuffer = configuration.getInt(CoreConfigurationType.NETWORK_PROP_SOCKET_READER_BUFFER_SIZE);
+        int readBuffer = configuration.getInt(LegacyProviderConfigurationType.NETWORK_PROP_SOCKET_READER_BUFFER_SIZE);
         if (tcp == null || (ws != null && ws.port() == tcp.port()) || (http != null && http.port() == tcp.port())) {
             throw new IllegalArgumentException("Configured NIO requires a distinct fixed TCP stream endpoint");
         }
@@ -431,40 +445,59 @@ public final class ServerImpl extends SystemLogger implements Server {
             new ConfiguredDatagramListener(provider,
                     new TransportServerConfig(configuration.getString(CoreConfigurationType.SERVER_ADDRESS),
                             udp.port(), Map.of("reader-workers", Integer.toString(
-                                configuration.getInt(CoreConfigurationType.WORKER_SOCKET_READER)),
+                                configuration.getInt(LegacyProviderConfigurationType.WORKER_SOCKET_READER)),
                                 "cache-size", Integer.toString(udp.cacheSize()))), readBuffer);
         }
         return new ConfiguredNioTcpSettings(configuration.getString(CoreConfigurationType.SERVER_ADDRESS),
                 tcp.port(), selection.usesConfiguredNio() ? selection.primaryCapacity()
                         : ConfiguredNioTcpSettings.DEFAULT_CONNECTIONS,
-                configuration.getInt(CoreConfigurationType.NETWORK_PROP_SOCKET_ACCEPTOR_BUFFER_SIZE), readBuffer,
-                configuration.getInt(CoreConfigurationType.NETWORK_PROP_SOCKET_WRITER_BUFFER_SIZE));
+                configuration.getInt(LegacyProviderConfigurationType.NETWORK_PROP_SOCKET_ACCEPTOR_BUFFER_SIZE), readBuffer,
+                configuration.getInt(LegacyProviderConfigurationType.NETWORK_PROP_SOCKET_WRITER_BUFFER_SIZE));
     }
 
     private static ConfiguredStreamListener configuredStreamSettings(Configuration configuration,
             TcpTransportSelection selection) {
-        if (configuration instanceof CoreConfiguration core && core.configuredStream().isPresent()) {
-            var listener = core.configuredStream().orElseThrow();
-            var socket = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_TCP);
-            var ws = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET);
-            var http = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_HTTP);
-            if (socket == null || socket.port() != listener.config().port()
-                    || (ws != null && ws.port() == socket.port())
-                    || (http != null && http.port() == socket.port())
-                    || !configuration.getString(CoreConfigurationType.SERVER_ADDRESS)
-                            .equals(listener.config().bindAddress())) {
-                throw new IllegalArgumentException("Prepared stream configuration changed before startup");
-            }
-            return listener;
-        }
-        if (configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan()) {
-            throw new IllegalArgumentException("Named stream listener has no resolved provider binding");
-        }
         // Old unversioned test configuration selects the explicit NIO default.
         var raw = configuredNioSettings(configuration, selection);
         var registry = TransportProviders.discover(configuration.getClass().getClassLoader());
         return new ConfiguredStreamListener(TransportProviders.requireDrainableStream(registry, "nio-tcp"),
                 raw.transportConfig(), raw.maxConnections());
+    }
+
+    /**
+     * Obtains the exact prepared single-stream plan without interpreting legacy selector values.
+     * The diagnostic slot must agree with the plan, including when either is missing.
+     * @param configuration loaded named XML configuration
+     * @return configured listener or null when no stream is declared
+     */
+    static ConfiguredStreamListener namedStreamSettings(CoreConfiguration configuration) {
+        if (!configuration.hasNamedTransportPlan()) {
+            throw new IllegalArgumentException("Expected a named provider plan");
+        }
+        for (var key : LegacyProviderConfigurationType.values()) {
+            if (configuration.get(key) != null) {
+                throw new IllegalArgumentException("Named providers cannot use " + key.getValue() + ". "
+                        + "See docs/configuration-overrides.md.");
+            }
+        }
+        var listener = configuration.configuredStream().orElse(null);
+        var socket = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_TCP);
+        if ((listener == null) != (socket == null)) {
+            throw new IllegalArgumentException("Prepared stream configuration changed before startup");
+        }
+        if (listener == null) {
+            return null;
+        }
+        var message = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET);
+        var http = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_HTTP);
+        if (socket.port() != listener.config().port()
+                || (message != null && message.port() == socket.port())
+                || (http != null && http.port() == socket.port())
+                || !configuration.getString(CoreConfigurationType.SERVER_ADDRESS)
+                    .equals(listener.config().bindAddress())) {
+            throw new IllegalArgumentException("Prepared stream configuration changed before startup");
+        }
+        return listener;
     }
 
     /**
@@ -495,20 +528,66 @@ public final class ServerImpl extends SystemLogger implements Server {
         }
         var options = Map.of(
                 "producer-workers", Integer.toString(
-                        configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_PRODUCER)),
+                        configuration.getInt(LegacyProviderConfigurationType.WORKER_WEBSOCKET_PRODUCER)),
                 "consumer-workers", Integer.toString(
-                        configuration.getInt(CoreConfigurationType.WORKER_WEBSOCKET_CONSUMER)),
+                        configuration.getInt(LegacyProviderConfigurationType.WORKER_WEBSOCKET_CONSUMER)),
                 "sender-buffer-size", Integer.toString(
-                        configuration.getInt(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_SENDER_BUFFER_SIZE)),
+                        configuration.getInt(LegacyProviderConfigurationType.NETWORK_PROP_WEBSOCKET_SENDER_BUFFER_SIZE)),
                 "receiver-buffer-size", Integer.toString(
-                        configuration.getInt(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_RECEIVER_BUFFER_SIZE)),
-                "ssl", Boolean.toString(configuration.getBoolean(CoreConfigurationType.NETWORK_PROP_WEBSOCKET_USING_SSL)));
+                        configuration.getInt(LegacyProviderConfigurationType.NETWORK_PROP_WEBSOCKET_RECEIVER_BUFFER_SIZE)),
+                "ssl", Boolean.toString(configuration.getBoolean(LegacyProviderConfigurationType.NETWORK_PROP_WEBSOCKET_USING_SSL)));
         return new ConfiguredMessageListener(provider, new TransportServerConfig(
                 configuration.getString(CoreConfigurationType.SERVER_ADDRESS), socket.port(), options));
     }
 
     private static int portOf(SocketConfiguration socket) {
         return socket == null ? 0 : socket.port();
+    }
+
+    /**
+     * Starts only the already validated named stream plan, if present.
+     * No raw fixture selector or pilot endpoint can participate.
+     */
+    void startNamedStream() {
+        if (configuredPrimaryListener == null) {
+            return;
+        }
+        try {
+            startPrimaryStream();
+        } catch (RuntimeException failure) {
+            abortStreamStartup(failure);
+            throw failure;
+        }
+    }
+
+    private void startPrimaryStream() {
+        if (stopping.get()) {
+            throw new IllegalStateException("Core is stopping");
+        }
+        var primary = configuredPrimaryListener;
+        var route = network.openConfiguredStream(primary);
+        var bound = route.localAddress().orElseThrow();
+        var expected = new InetSocketAddress(primary.config().bindAddress(), primary.config().port());
+        if (!expected.equals(bound) || stopping.get()) {
+            throw new IllegalStateException("Configured stream listener did not become ready");
+        }
+        if (isInfoEnabled()) {
+            info("STREAM TRANSPORT", primary.provider().id() + " " + bound
+                    + " maxConnections=" + primary.maxConnections());
+        }
+    }
+
+    private void abortStreamStartup(RuntimeException failure) {
+        // No RUNNING notification or fallback after an explicitly requested bind fails.
+        if (stopping.compareAndSet(false, true)) {
+            try {
+                shutdownServices();
+            } catch (RuntimeException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            } finally {
+                stopped.countDown();
+            }
+        }
     }
 
     void startConfiguredTcpTransport(TcpTransportSelection selection) {
@@ -522,25 +601,12 @@ public final class ServerImpl extends SystemLogger implements Server {
                 throw new IllegalStateException("Core is stopping");
             }
             if (primaryConfigured) {
-                var primary = configuredPrimaryListener;
-                var route = network.openConfiguredStream(primary);
-                var bound = route.localAddress().orElseThrow();
-                if (bound.getPort() != primary.config().port() || stopping.get()) {
-                    throw new IllegalStateException("Configured stream listener did not become ready");
-                }
-                if (isInfoEnabled()) {
-                    info("TCP TRANSPORT", selection.modeName() + " " + bound
-                            + " maxConnections=" + primary.maxConnections()
-                            + " provider=" + primary.provider().id());
-                }
+                startPrimaryStream();
                 if (settings == null) {
                     return;
                 }
             }
-            if (selection.replacesPrimaryTcp()) {
-                replacementTcpSelected = true;
-            }
-            // Configured startup owns this endpoint; the manual API is fenced in replacement mode.
+            // The unversioned migration fixture owns this explicitly requested pilot.
             var route = network.openLocalStreamPilot(settings);
             var address = route.localAddress().orElseThrow();
             if (!address.getAddress().isLoopbackAddress()
@@ -555,16 +621,7 @@ public final class ServerImpl extends SystemLogger implements Server {
                         + " maxConnections=" + settings.maxConnections());
             }
         } catch (RuntimeException failure) {
-            // No RUNNING notification or fallback after an explicitly requested bind fails.
-            if (stopping.compareAndSet(false, true)) {
-                try {
-                    shutdownServices();
-                } catch (RuntimeException cleanupFailure) {
-                    failure.addSuppressed(cleanupFailure);
-                } finally {
-                    stopped.countDown();
-                }
-            }
+            abortStreamStartup(failure);
             throw failure;
         }
     }
@@ -615,9 +672,11 @@ public final class ServerImpl extends SystemLogger implements Server {
         var udpChannelConfiguration = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_UDP);
         var webSocketConfiguration = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET);
         var httpConfiguration = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_HTTP);
-        int socketReaderWorkers = configuration.getInt(CoreConfigurationType.WORKER_SOCKET_READER);
-        int socketReaderBufferSize = configuration.getInt(CoreConfigurationType.NETWORK_PROP_SOCKET_READER_BUFFER_SIZE);
-        if (transportSelection.replacesPrimaryTcp()) {
+        int socketReaderWorkers = transportSelection == null ? 0
+                : configuration.getInt(LegacyProviderConfigurationType.WORKER_SOCKET_READER);
+        int socketReaderBufferSize = transportSelection == null ? 0
+                : configuration.getInt(LegacyProviderConfigurationType.NETWORK_PROP_SOCKET_READER_BUFFER_SIZE);
+        if (transportSelection != null && transportSelection.replacesPrimaryTcp()) {
             // Validate the actual values consumed here, including host-provided configuration objects.
             transportSelection.validateReplacementListeners(serverAddress,
                     portOf(tcpSocketConfiguration),
@@ -639,7 +698,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         this.connectionFilter = connectionFilter;
 
         var servletMap = bootstrapHandler.getServletMap();
-        if (transportSelection.replacesPrimaryTcp() && httpConfiguration != null) {
+        if (transportSelection != null && transportSelection.replacesPrimaryTcp() && httpConfiguration != null) {
             network.setLocalReplacementHttpConfiguration(
                     CoreConstant.DEFAULT_NUMBER_HTTP_WORKERS, httpConfiguration.port(), servletMap);
         } else {
@@ -650,7 +709,7 @@ public final class ServerImpl extends SystemLogger implements Server {
             );
         }
 
-        if (tcpSocketConfiguration != null && !transportSelection.replacesPrimaryTcp()) {
+        if (transportSelection != null && tcpSocketConfiguration != null && !transportSelection.replacesPrimaryTcp()) {
             network.configurePrimaryNio(true);
         }
         network.setSocketAcceptorServerAddress(serverAddress);
@@ -668,18 +727,20 @@ public final class ServerImpl extends SystemLogger implements Server {
             datagramChannelManager.configureUdpPort(udpChannelConfiguration.port());
         }
 
-        network.setSocketReaderBufferSize(socketReaderBufferSize);
-        network.setSocketReaderWorkers(socketReaderWorkers);
+        if (transportSelection != null) {
+            network.setSocketReaderBufferSize(socketReaderBufferSize);
+            network.setSocketReaderWorkers(socketReaderWorkers);
+        }
 
         OutboundQueuePolicy outboundQueuePolicy = bootstrapHandler.getBeanByClazz(OutboundQueuePolicy.class);
         if (outboundQueuePolicy == null) {
             outboundQueuePolicy = new DefaultOutboundQueuePolicy();
         }
-        network.setSessionOutboundQueuePolicy(outboundQueuePolicy);
-        network.setSessionInboundQueueSize(configuration.getInt(CoreConfigurationType.PROP_MAX_SESSION_REQUEST_QUEUE_SIZE));
-        network.setSessionOutboundQueueSize(configuration.getInt(CoreConfigurationType.PROP_MAX_SESSION_RESPONSE_QUEUE_SIZE));
-        network.setSessionSlowConsumingInboundQueueWarningThreshold(configuration.getInt(CoreConfigurationType.PROP_SLOW_CONSUMING_WARNING_SESSION_REQUEST_THRESHOLD));
-        network.setSessionSlowConsumingOutboundQueueWarningThreshold(configuration.getInt(CoreConfigurationType.PROP_SLOW_CONSUMING_WARNING_SESSION_RESPONSE_THRESHOLD));
+        network.setConnectionOutboundQueuePolicy(outboundQueuePolicy);
+        network.setConnectionInboundQueueSize(configuration.getInt(CoreConfigurationType.PROP_MAX_CONNECTION_REQUEST_QUEUE_SIZE));
+        network.setConnectionOutboundQueueSize(configuration.getInt(CoreConfigurationType.PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE));
+        network.setConnectionSlowConsumingInboundQueueWarningThreshold(configuration.getInt(CoreConfigurationType.PROP_SLOW_CONSUMING_WARNING_CONNECTION_REQUEST_THRESHOLD));
+        network.setConnectionSlowConsumingOutboundQueueWarningThreshold(configuration.getInt(CoreConfigurationType.PROP_SLOW_CONSUMING_WARNING_CONNECTION_RESPONSE_THRESHOLD));
 
         DatagramPacketPolicy datagramPacketPolicy = bootstrapHandler.getBeanByClazz(DatagramPacketPolicy.class);
         if (datagramPacketPolicy == null) {
@@ -750,23 +811,6 @@ public final class ServerImpl extends SystemLogger implements Server {
         if (metrics != null) {
             metrics.configure(network.getNetworkReaderStatistic(), network.getNetworkWriterStatistic());
         }
-    }
-
-    @Override
-    public StreamEndpoint openLocalStreamPilot(int port) {
-        return openLocalStreamPilot(LocalStreamPilotSettings.defaults(port));
-    }
-
-    @Override
-    public StreamEndpoint openLocalStreamPilot(LocalStreamPilotSettings settings) {
-        if (stopping.get()) {
-            throw new IllegalStateException("Core is stopping");
-        }
-        if (replacementTcpSelected) {
-            throw new IllegalStateException(
-                    "Configured local TCP replacement owns the only staged listener");
-        }
-        return network.openLocalStreamPilot(settings);
     }
 
     @Override

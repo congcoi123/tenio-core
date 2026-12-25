@@ -27,6 +27,11 @@ package com.tenio.core;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectMethod;
 
 import com.tenio.core.api.ServerApi;
+import com.tenio.core.configuration.define.CoreConfigurationType;
+import com.tenio.core.configuration.legacy.ConfiguredNioTcpSettings;
+import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
+import com.tenio.core.configuration.legacy.LocalStreamPilotSettings;
+import com.tenio.core.configuration.legacy.TcpTransportSelection;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
 import com.tenio.core.entity.implement.DefaultPlayer;
@@ -51,6 +56,7 @@ import com.tenio.core.network.jetty.engine.JettyHttpServer;
 import com.tenio.core.network.zero.handler.implement.StreamIngress;
 import com.tenio.core.recovery.DefaultRecoveryManager;
 import com.tenio.core.recovery.RecoveryManager;
+import com.tenio.core.server.Server;
 import com.tenio.core.session.internal.PlayerIncarnation;
 import com.tenio.core.session.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.DatagramListenerProviders;
@@ -83,7 +89,7 @@ import org.junit.platform.launcher.listeners.SummaryGeneratingListener;
  */
 public final class PackagedStandaloneGate {
 
-    private static final long EXPECTED_TESTS = 11L;
+    private static final long EXPECTED_TESTS = 12L;
 
     private PackagedStandaloneGate() {
     }
@@ -306,10 +312,40 @@ public final class PackagedStandaloneGate {
             }
         }
 
+        for (Class<?> compatibility : List.of(TcpTransportSelection.class,
+                LocalStreamPilotSettings.class, ConfiguredNioTcpSettings.class)) {
+            if (!runtimeJar.equals(Path.of(compatibility.getProtectionDomain().getCodeSource()
+                    .getLocation().toURI()).toRealPath())) {
+                throw new IllegalStateException("Legacy raw selection escaped the runtime boundary");
+            }
+        }
+        if (Arrays.stream(Server.class.getMethods()).anyMatch(method ->
+                method.getName().equals("openLocalStreamPilot"))) {
+            throw new IllegalStateException("Application-facing pilot opener still exists");
+        }
+        for (String retired : List.of("com.tenio.core.transport.configuration.TcpTransportSelection",
+                "com.tenio.core.transport.configuration.LocalStreamPilotSettings",
+                "com.tenio.core.transport.configuration.ConfiguredNioTcpSettings")) {
+            try {
+                Class.forName(retired);
+                throw new IllegalStateException("Raw fixture compatibility type still in SPI: " + retired);
+            } catch (ClassNotFoundException expected) {
+                // Raw startup is scoped to runtime, not a provider extension contract.
+            }
+        }
+
+        for (var key : LegacyProviderConfigurationType.values()) {
+            if (CoreConfigurationType.getByValue(key.getValue()) != null) {
+                throw new IllegalStateException("Raw provider scalar leaked into general configuration: " + key);
+            }
+        }
+
         var request = LauncherDiscoveryRequestBuilder.request()
                 .selectors(
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "namedDefaultStartsNioTcpWebSocketAndUdp"),
+                        selectMethod(ConfiguredTransportLauncherTest.class,
+                                "namedStreamBindCollisionRollsBackOtherEndpoints"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "configuredPrimaryUsesNormalPortAndAuthenticatedUdp"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
@@ -343,7 +379,8 @@ public final class PackagedStandaloneGate {
             summary.printFailuresTo(new PrintWriter(System.err, true));
             throw new IllegalStateException("Packaged standalone verification did not pass all selected tests");
         }
-        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=11 playerLifecycle=merged"
-                + " deliveryRoute=capability outboundOwner=exact nativeStreamBridge=retired transportKind=capability");
+        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=12 playerLifecycle=merged"
+                + " deliveryRoute=capability outboundOwner=exact nativeStreamBridge=retired transportKind=capability namedStartup=independent"
+                + " providerOptions=isolated");
     }
 }
