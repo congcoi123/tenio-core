@@ -41,7 +41,7 @@ import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
-import com.tenio.core.network.zero.handler.implement.SocketIoHandlerImpl;
+import com.tenio.core.network.zero.handler.implement.StreamIngress;
 import com.tenio.core.transport.api.DrainableStreamTransportProvider;
 import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
@@ -111,7 +111,7 @@ public final class LocalStagedTcp implements OutboundEndpoint {
       EventManager events, ConnectionManager sessions, BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats) {
     this.writeStats = Objects.requireNonNull(writeStats);
-    var handler = SocketIoHandlerImpl.newInstance(events);
+    var handler = new StreamIngress(events);
     handler.setPacketDecoder(Objects.requireNonNull(decoder));
     handler.setNetworkReaderStatistic(readStats);
     var framing = new LegacyTcpPacketEncoder(Objects.requireNonNull(encoder));

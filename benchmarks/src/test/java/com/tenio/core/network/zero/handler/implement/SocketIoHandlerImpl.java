@@ -24,38 +24,29 @@ THE SOFTWARE.
 
 package com.tenio.core.network.zero.handler.implement;
 
-import com.tenio.core.transport.channel.ReliableStreamRegistration;
-import com.tenio.core.transport.api.ClientConnection;
-import com.tenio.common.data.DataCollection;
-import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.exception.RefusedConnectionAddressException;
-import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.utility.SocketUtility;
+import com.tenio.core.network.zero.fixture.HistoricalSocketConnections;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
-import com.tenio.core.network.zero.handler.frame.BinaryPacketFramer;
-import com.tenio.core.network.zero.handler.frame.PacketFramingListener;
+import com.tenio.core.transport.api.ClientConnection;
+import com.tenio.core.transport.channel.ReliableStreamRegistration;
 import java.io.IOException;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 
 /**
- * The implementation for socket IO handler.
+ * Historical Zero native socket lifecycle; framing uses the current stream ingress.
  */
-public final class SocketIoHandlerImpl extends AbstractIoHandler
-    implements SocketIoHandler, PacketFramingListener {
-
-  private final BinaryPacketFramer binaryPacketFramer;
+public final class SocketIoHandlerImpl extends StreamIngress
+    implements SocketIoHandler {
 
   private SocketIoHandlerImpl(EventManager eventManager) {
     super(eventManager);
-    binaryPacketFramer = new BinaryPacketFramer();
   }
 
   /**
@@ -69,65 +60,21 @@ public final class SocketIoHandlerImpl extends AbstractIoHandler
   }
 
   @Override
-  public void onFramedResult(Connection session, DataCollection message) {
-    if (message == null) {
-      if (isDebugEnabled()) {
-        debug("READ TCP CHANNEL", "Trying to decode a null message on session: ",
-            session.toString());
-      }
-      return;
-    }
-
-    networkReaderStatistic.updateReadPackets(1);
-
-    if (session.isAssociatedToPlayer(Connection.AssociatedState.DOING)) {
-      if (isDebugEnabled()) {
-        debug("READ TCP CHANNEL", "Session is associating to a player: ", session.toString(),
-            " Rejected message: ", message);
-      }
-      return;
-    }
-
-    if (session.isAssociatedToPlayer(Connection.AssociatedState.NONE)) {
-      // Reserve before the asynchronous event; a second pre-admission frame
-      // must not compete with the first connection request.
-      if (ConnectionContext.require(session).tryQueueInitialConnectionRequest()) {
-        eventManager.emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, message);
-      }
-    } else if (session.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
-      try {
-        ConnectionContext.require(session).enqueueInbound(message);
-      } catch (InboundQueueFullException exception) {
-        networkReaderStatistic.updateReadDroppedPackets(1);
-      }
-    }
-  }
-
-  @Override
   public void channelActive(SocketChannel socketChannel, SelectionKey selectionKey) {
-    sessionManager.createSocketConnection(socketChannel, selectionKey);
+    HistoricalSocketConnections.forManager(sessionManager).createSocketConnection(socketChannel, selectionKey);
   }
 
   @Override
   public void channelActive(SocketChannel socketChannel, SelectionKey selectionKey,
                             ReliableStreamRegistration registration) {
-    sessionManager.createSocketConnection(socketChannel, selectionKey, registration);
-  }
-
-  @Override
-  public void sessionRead(Connection session, byte[] binaries) {
-    if (binaries.length > 0) {
-      // Track TCP receipt before decoding; queued UDP messages share the session processor.
-      ConnectionContext.require(session).setLastReliableReadTime(TimeUtility.currentTimeMillis());
-    }
-    binaryPacketFramer.framing(session, binaries);
+    HistoricalSocketConnections.forManager(sessionManager).createSocketConnection(socketChannel, selectionKey, registration);
   }
 
   @Override
   public void channelInactive(SocketChannel socketChannel,
                               SelectionKey selectionKey,
                               ConnectionDisconnectMode connectionDisconnectMode) {
-    var session = sessionManager.getConnectionBySocket(socketChannel);
+    var session = HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel);
     if (session != null && session.isActivated()) {
       // if the socket is handled by its session, let the session processes
       try {
@@ -158,11 +105,6 @@ public final class SocketIoHandlerImpl extends AbstractIoHandler
   }
 
   @Override
-  public BinaryPacketDecoder getPacketDecoder() {
-    return binaryPacketFramer.getBinaryPacketDecoder();
-  }
-
-  @Override
   public void sessionException(Connection session, Exception exception) {
       try {
           session.close();
@@ -173,9 +115,4 @@ public final class SocketIoHandlerImpl extends AbstractIoHandler
       }
   }
 
-  @Override
-  public void setPacketDecoder(BinaryPacketDecoder packetDecoder) {
-    binaryPacketFramer.setBinaryPacketDecoder(packetDecoder);
-    binaryPacketFramer.setPacketFramingResult(this);
-  }
 }

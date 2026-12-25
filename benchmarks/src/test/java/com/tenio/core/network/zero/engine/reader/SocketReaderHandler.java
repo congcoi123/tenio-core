@@ -32,12 +32,13 @@ import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.zero.engine.acceptor.AcceptorHandler;
 import com.tenio.core.network.zero.engine.implement.ZeroWriterImpl;
+import com.tenio.core.network.zero.fixture.HistoricalSocketConnections;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
-import com.tenio.core.transport.channel.SelectorReliableStreamRegistry;
 import com.tenio.core.transport.channel.LegacyWritableReadinessRegistry;
-import com.tenio.core.transport.channel.SelectorSocketChannelReliableStream;
 import com.tenio.core.transport.channel.ReliableStreamConnectionLifecycle;
 import com.tenio.core.transport.channel.ReliableStreamRegistration;
+import com.tenio.core.transport.channel.SelectorReliableStreamRegistry;
+import com.tenio.core.transport.channel.SelectorSocketChannelReliableStream;
 import com.tenio.core.transport.channel.StreamId;
 import com.tenio.core.utility.ExceptionUtility;
 import java.io.IOException;
@@ -48,10 +49,10 @@ import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.SocketChannel;
 import java.util.Queue;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -302,11 +303,11 @@ public final class SocketReaderHandler extends SystemLogger {
             reliableStreamLifecycle, selectionKey, stream, generation);
         try {
           pendingSocketChannel.onSuccess().accept(selectionKey, registration);
-          Connection session = sessionManager.getConnectionBySocket(pendingSocketChannel.channel());
+          Connection session = HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(pendingSocketChannel.channel());
           if (session != null && zeroWriter != null) {
             registerLegacyWritableRetry(selectionKey, generation, session, zeroWriter);
             writableRetryGenerations.put(selectionKey, generation);
-            ConnectionContext.require(session).attachLegacyWritableRetryRetirement(
+            ConnectionContext.require(session).attachRetirementAction(
                 () -> retireLegacyWritableRetry(selectionKey, generation, zeroWriter));
           }
         } catch (RuntimeException exception) {
@@ -354,7 +355,7 @@ public final class SocketReaderHandler extends SystemLogger {
   private void readTcpData(SocketChannel socketChannel, SelectionKey selectionKey,
                            ByteBuffer readerBuffer) {
     // retrieves session by its socket channel
-    var session = sessionManager.getConnectionBySocket(socketChannel);
+    var session = HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel);
 
     if (session == null) {
       if (isDebugEnabled()) {

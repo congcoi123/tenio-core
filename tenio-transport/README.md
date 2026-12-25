@@ -34,6 +34,8 @@
 
 ## Module boundary
 
+Transport leaves own native I/O and channel retirement. Runtime has no direct concrete provider class or native socket/selector dependency. The shared byte framing and application connection lifecycle stay in runtime.
+
 The transport parent organizes the SPI, NIO and WebSocket modules.
 It is a Maven POM, not a game runtime JAR.
 

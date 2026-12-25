@@ -115,6 +115,8 @@ cases using [PackagedStandaloneGate](src/test/java/com/tenio/core/PackagedStanda
 The standard regression suite also tests exact outbound endpoint ownership,
 ambiguous-owner rejection, stale generation fencing and capability-based
 response selection. These are correctness tests, not extra quick-scenario counts.
+The retired Zero native socket adapter and selector registration are retained exclusively in test sources. Its test-only index uses the current connection manager’s physical IDs; both historical and current routes use the same StreamIngress framing. The packaged gate rejects the historical socket context, handler and utility and concrete native I/O references in runtime. This is a correctness comparison, not a paired throughput claim.
+
 A successful runtime benchmark from source is not proof of packaged artifact
 origin or external application acceptance.
 

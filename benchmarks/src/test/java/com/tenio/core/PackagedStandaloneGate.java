@@ -37,11 +37,13 @@ import com.tenio.core.handler.event.EventPlayerConnectionReplacing;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.ConnectionResponse;
 import com.tenio.core.network.entity.outbound.Response;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.network.jetty.engine.JettyHttpServer;
+import com.tenio.core.network.zero.handler.implement.StreamIngress;
 import com.tenio.core.recovery.DefaultRecoveryManager;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.session.internal.PlayerIncarnation;
@@ -159,6 +161,16 @@ public final class PackagedStandaloneGate {
         }
 
         Path runtimeJar = reactor.resolve("tenio-runtime/target/tenio-runtime-" + version + ".jar").toRealPath();
+        if (!runtimeJar.equals(Path.of(StreamIngress.class.getProtectionDomain().getCodeSource()
+                .getLocation().toURI()).toRealPath())
+                || Arrays.stream(ConnectionContext.class.getMethods()).anyMatch(method ->
+                    Set.of("configureSocketChannel", "fetchSocketChannel", "fectchSocketSelectionKey",
+                        "attachReliableStreamRegistration").contains(method.getName()))
+                || Arrays.stream(ConnectionManager.class.getMethods()).anyMatch(method ->
+                    Set.of("createSocketConnection", "getConnectionBySocket", "removeConnectionBySocket")
+                        .contains(method.getName()))) {
+            throw new IllegalStateException("Native stream bridge still reachable from packaged runtime");
+        }
         try (var jar = new JarFile(runtimeJar.toFile())) {
             if (jar.stream().anyMatch(entry -> (entry.getName().startsWith("com/tenio/core/network/netty/")
                     || entry.getName().startsWith("com/tenio/core/handler/event/EventSocketConnectionRefused")
@@ -169,6 +181,11 @@ public final class PackagedStandaloneGate {
                     && entry.getName().endsWith(".class"))) {
                 throw new IllegalStateException("Retired message bridge still packaged");
             }
+            if (jar.getJarEntry("com/tenio/core/network/utility/SocketUtility.class") != null
+                    || jar.stream().anyMatch(entry -> entry.getName()
+                        .startsWith("com/tenio/core/network/zero/fixture/"))) {
+                throw new IllegalStateException("Historical native socket fixture still packaged");
+            }
             for (String engine : List.of("ZeroSocket", "ZeroSocketImpl",
                     "engine/ZeroAcceptor", "engine/ZeroReader", "engine/ZeroWriter", "engine/ZeroEngine",
                     "engine/acceptor/AcceptorHandler", "engine/implement/AbstractZeroEngine",
@@ -177,7 +194,8 @@ public final class PackagedStandaloneGate {
                     "engine/manager/ConnectionTicketsQueueManager", "engine/reader/SocketReaderHandler",
                     "engine/reader/DatagramReaderHandler", "engine/writer/WriterHandler",
                     "engine/writer/implement/AbstractWriterHandler", "engine/writer/implement/SocketWriterHandler",
-                    "engine/writer/implement/DatagramWriterHandler")) {
+                    "engine/writer/implement/DatagramWriterHandler", "handler/SocketIoHandler",
+                    "handler/implement/SocketIoHandlerImpl")) {
                 if (jar.getJarEntry("com/tenio/core/network/zero/" + engine + ".class") != null) {
                     throw new IllegalStateException("Retired socket engine still packaged: " + engine);
                 }
@@ -287,6 +305,6 @@ public final class PackagedStandaloneGate {
             throw new IllegalStateException("Packaged standalone verification did not pass all selected tests");
         }
         System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=11 playerLifecycle=merged"
-                + " deliveryRoute=capability outboundOwner=exact");
+                + " deliveryRoute=capability outboundOwner=exact nativeStreamBridge=retired");
     }
 }

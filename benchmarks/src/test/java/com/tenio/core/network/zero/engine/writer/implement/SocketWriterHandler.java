@@ -26,10 +26,11 @@ package com.tenio.core.network.zero.engine.writer.implement;
 
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
-import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.entity.outbound.packet.Packet;
+import com.tenio.core.network.zero.fixture.HistoricalConnectionContext;
 import com.tenio.core.utility.ExceptionUtility;
 import java.io.IOException;
 import java.nio.channels.SelectionKey;
@@ -53,7 +54,7 @@ public final class SocketWriterHandler extends AbstractWriterHandler {
 
   @Override
   public void send(OutboundQueue outboundQueue, Connection session, Packet packet) {
-    var channel = ConnectionContext.require(session).fetchSocketChannel();
+    var channel = HistoricalConnectionContext.socketOf(session);
 
     // this channel can be deactivated by some reasons, no need to throw an exception here
     if (channel == null || !channel.isOpen() || !channel.isConnected()) {
@@ -120,7 +121,7 @@ public final class SocketWriterHandler extends AbstractWriterHandler {
     // but it's up to the channel, so it's possible to get left unsent bytes
     try {
       realWrittenBytes = channel.write(getBuffer());
-      var selectionKey = ConnectionContext.require(session).fectchSocketSelectionKey();
+      var selectionKey = HistoricalConnectionContext.keyOf(session);
       int currentOps = selectionKey.interestOps();
       // in this case, the channel is not interested in writing, so we are asking for it
       if (getBuffer().hasRemaining()) {

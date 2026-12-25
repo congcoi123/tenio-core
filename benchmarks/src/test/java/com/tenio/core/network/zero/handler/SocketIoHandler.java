@@ -24,11 +24,11 @@ THE SOFTWARE.
 
 package com.tenio.core.network.zero.handler;
 
-import com.tenio.core.transport.channel.ReliableStreamRegistration;
-import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.transport.api.ClientConnection;
+import com.tenio.core.transport.channel.ReliableStreamRegistration;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 

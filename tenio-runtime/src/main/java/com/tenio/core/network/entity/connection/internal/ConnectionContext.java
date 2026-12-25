@@ -24,9 +24,9 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.connection.internal;
 
-import com.tenio.core.entity.Player;
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.CoreConfigurationType;
+import com.tenio.core.entity.Player;
 import com.tenio.core.entity.internal.ConnectionOwnership;
 import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.network.codec.packet.PacketReadState;
@@ -36,14 +36,10 @@ import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import com.tenio.core.transport.channel.ReliableStreamRegistration;
 import com.tenio.core.transport.api.ClientConnection;
-
-import java.net.SocketAddress;
-import java.net.InetSocketAddress;
 import com.tenio.core.transport.channel.DatagramSender;
-import java.nio.channels.SelectionKey;
-import java.nio.channels.SocketChannel;
+import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
@@ -313,49 +309,13 @@ public interface ConnectionContext extends ConnectionOwnership {
      */
     boolean pollOutboundQueueFullWarning();
 
-    /**
-     * Attaches the exact selector registration token for idempotent local retirement.
-     *
-     * @param registration the selector registration to retire
-     */
-    default void attachReliableStreamRegistration(ReliableStreamRegistration registration) {
-        // Optional registration for providers without this capability.
-    }
-
-    /** Attaches an idempotent cleanup action for connection-owned legacy writable retry state.
+    /** Attaches an idempotent cleanup action for connection-owned resource state.
      * Implementations should run the previous action when replacing a registration.
-     * @param retirement exact-generation retry retirement action
+     * @param retirement exact-generation retirement action
      */
-    default void attachLegacyWritableRetryRetirement(Runnable retirement) {
+    default void attachRetirementAction(Runnable retirement) {
         // Optional registration for providers without this capability.
     }
-
-    /**
-     * Sets a socket (TCP) channel, which is using to communicate via TCP protocol.
-     *
-     * @param socketChannel an instance of {@link SocketChannel}
-     * @param selectionKey  an instance of {@link SelectionKey}, selected for a socket channel by a selector
-     * @throws IllegalArgumentException when an invalid value is used
-     * @throws IllegalCallerException   when an invalid transportation type is declared
-     */
-    void configureSocketChannel(SocketChannel socketChannel, SelectionKey selectionKey)
-            throws IllegalArgumentException, IllegalCallerException;
-
-    /**
-     * Retrieves a socket (TCP) channel, which is using to communicate via TCP protocol.
-     *
-     * @return an instance of {@link SocketChannel}
-     */
-    SocketChannel fetchSocketChannel();
-
-    /**
-     * Retrieves a selection key which is associating to its socket channel.
-     *
-     * @return an instance of {@link SelectionKey}
-     * @see #fetchSocketChannel()
-     * @since 0.6.7
-     */
-    SelectionKey fectchSocketSelectionKey();
 
     /**
      * Observes cleanup of staged transport state after the physical connection closes.

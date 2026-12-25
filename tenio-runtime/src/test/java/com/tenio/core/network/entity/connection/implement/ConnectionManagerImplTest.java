@@ -50,6 +50,7 @@ import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.connection.manager.ConnectionManagerImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.security.filter.ConnectionFilter;
+import com.tenio.core.network.zero.fixture.HistoricalSocketConnections;
 import com.tenio.core.session.internal.PlayerIncarnation;
 import com.tenio.core.session.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.ClientConnection;
@@ -119,7 +120,7 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("Test getSessionBySocket returns null for unknown socket")
   void testGetSessionBySocketReturnsNullForUnknown() {
-    assertNull(sessionManager.getConnectionBySocket(null));
+    assertNull(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(null));
   }
 
   @Test
@@ -205,12 +206,11 @@ class ConnectionManagerImplTest {
   }
 
   @Test
-  @DisplayName("Test removeSession with TCP transport removes from socket map")
+  @DisplayName("Test removeSession with TCP transport removes from physical connection index")
   void testRemoveSessionWithTcpTransport() {
     Connection session = mock(ConnectionContext.class);
     when(session.getTransportType()).thenReturn(TransportType.TCP);
     when(session.containsUdp()).thenReturn(false);
-    when(ConnectionContext.require(session).fetchSocketChannel()).thenReturn(null);
     when(session.getId()).thenReturn(1L);
     sessionManager.removeConnection(session);
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
@@ -223,7 +223,6 @@ class ConnectionManagerImplTest {
     when(session.getTransportType()).thenReturn(TransportType.TCP);
     when(session.containsUdp()).thenReturn(true);
     when(session.getUdpConveyId()).thenReturn(5);
-    when(ConnectionContext.require(session).fetchSocketChannel()).thenReturn(null);
     when(session.getId()).thenReturn(2L);
     sessionManager.removeConnection(session);
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
@@ -354,7 +353,7 @@ class ConnectionManagerImplTest {
 
   private Connection createSocketConnection() {
     var socket = mockSocketChannel();
-    return sessionManager.createSocketConnection(socket, keyFor(socket));
+    return HistoricalSocketConnections.forManager(sessionManager).createSocketConnection(socket, keyFor(socket));
   }
 
   @Test
@@ -363,13 +362,13 @@ class ConnectionManagerImplTest {
     SocketChannel socketChannel = mockSocketChannel();
     var selectionKey = keyFor(socketChannel);
 
-    Connection session = sessionManager.createSocketConnection(socketChannel, selectionKey);
+    Connection session = HistoricalSocketConnections.forManager(sessionManager).createSocketConnection(socketChannel, selectionKey);
 
     assertNotNull(session);
     assertTrue(session.isActivated());
     assertEquals(TransportType.TCP, session.getTransportType());
     assertEquals(1, sessionManager.getSnapshotConnectionCount());
-    assertEquals(session, sessionManager.getConnectionBySocket(socketChannel));
+    assertEquals(session, HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel));
   }
 
   @Test
@@ -378,12 +377,12 @@ class ConnectionManagerImplTest {
     SocketChannel socketChannel = mockSocketChannel();
     var selectionKey = keyFor(socketChannel);
 
-    sessionManager.createSocketConnection(socketChannel, selectionKey);
+    HistoricalSocketConnections.forManager(sessionManager).createSocketConnection(socketChannel, selectionKey);
     assertEquals(1, sessionManager.getSnapshotConnectionCount());
 
-    sessionManager.removeConnectionBySocket(socketChannel);
+    HistoricalSocketConnections.forManager(sessionManager).removeConnectionBySocket(socketChannel);
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
-    assertNull(sessionManager.getConnectionBySocket(socketChannel));
+    assertNull(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel));
   }
 
   @Test

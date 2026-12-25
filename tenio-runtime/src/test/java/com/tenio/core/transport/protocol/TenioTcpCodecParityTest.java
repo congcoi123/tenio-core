@@ -24,19 +24,13 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.protocol;
 
-import java.util.Arrays;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.transport.legacy.protocol.OutboundQueueDispatcher;
-
-import com.tenio.core.transport.legacy.protocol.LegacyTcpPacketEncoder;
-
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
@@ -57,26 +51,29 @@ import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
 import com.tenio.core.network.codec.packet.PacketReadState;
+import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
-import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.zero.handler.frame.BinaryPacketFramer;
-import com.tenio.core.network.zero.handler.implement.SocketIoHandlerImpl;
+import com.tenio.core.network.zero.handler.implement.StreamIngress;
 import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.api.TransportListener;
 import com.tenio.core.transport.channel.ReliableStream;
 import com.tenio.core.transport.channel.StreamId;
 import com.tenio.core.transport.channel.StreamListener;
 import com.tenio.core.transport.configuration.TransportServerConfig;
-import com.tenio.core.transport.staging.LocalStagingPilot;
+import com.tenio.core.transport.legacy.protocol.LegacyTcpPacketEncoder;
+import com.tenio.core.transport.legacy.protocol.OutboundQueueDispatcher;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
-import com.tenio.core.transport.staging.StagedTcpPacketEndpoint;
-import com.tenio.core.transport.staging.StagedPlayerEndpoint;
+import com.tenio.core.transport.staging.LocalStagingPilot;
 import com.tenio.core.transport.staging.StagedPlayerDirectory;
+import com.tenio.core.transport.staging.StagedPlayerEndpoint;
+import com.tenio.core.transport.staging.StagedTcpPacketEndpoint;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -85,13 +82,14 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -279,7 +277,7 @@ class TenioTcpCodecParityTest {
         any(DataCollection.class));
 
     var stats = NetworkReaderStatistic.newInstance();
-    var handler = SocketIoHandlerImpl.newInstance(events);
+    var handler = new StreamIngress(events);
     handler.setPacketDecoder(new BinaryPacketDecoderImpl());
     handler.setNetworkReaderStatistic(stats);
 
@@ -351,7 +349,7 @@ class TenioTcpCodecParityTest {
         any(DataCollection.class));
 
     var stats = NetworkReaderStatistic.newInstance();
-    var handler = SocketIoHandlerImpl.newInstance(events);
+    var handler = new StreamIngress(events);
     handler.setPacketDecoder(new BinaryPacketDecoderImpl());
     handler.setNetworkReaderStatistic(stats);
 
@@ -370,7 +368,7 @@ class TenioTcpCodecParityTest {
   void stagedEndpointUsesTheRealHandlerQueueAndApplicationCleanup() throws Exception {
     var applicationSession = new RoutingSession(true);
     var events = mock(EventManager.class);
-    var handler = SocketIoHandlerImpl.newInstance(events);
+    var handler = new StreamIngress(events);
     handler.setPacketDecoder(new BinaryPacketDecoderImpl());
     handler.setNetworkReaderStatistic(NetworkReaderStatistic.newInstance());
 
@@ -429,7 +427,7 @@ class TenioTcpCodecParityTest {
   @Test
   void stagedPlayerReplacementUsesRealCodecAndFinalQueueWithoutLeakingToOldPeer()
       throws Exception {
-    var handler = SocketIoHandlerImpl.newInstance(mock(EventManager.class));
+    var handler = new StreamIngress(mock(EventManager.class));
     handler.setPacketDecoder(new BinaryPacketDecoderImpl());
     handler.setNetworkReaderStatistic(NetworkReaderStatistic.newInstance());
     var accepted = new LinkedBlockingQueue<TestPlayerConnection>();
@@ -509,7 +507,7 @@ class TenioTcpCodecParityTest {
   void pilotDeliversActualTenioFramesAndDrainsFinalResponse(boolean zeroRequest) throws Exception {
     var events = mock(EventManager.class);
     var stats = NetworkReaderStatistic.newInstance();
-    var handler = SocketIoHandlerImpl.newInstance(events);
+    var handler = new StreamIngress(events);
     handler.setPacketDecoder(new BinaryPacketDecoderImpl());
     handler.setNetworkReaderStatistic(stats);
     var routes = new LinkedBlockingQueue<PilotWireRoute>();

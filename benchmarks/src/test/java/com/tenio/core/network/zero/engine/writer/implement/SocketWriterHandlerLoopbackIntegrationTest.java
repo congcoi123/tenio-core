@@ -24,50 +24,51 @@ THE SOFTWARE.
 
 package com.tenio.core.network.zero.engine.writer.implement;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.atLeastOnce;
-import com.tenio.core.network.zero.engine.writer.WriterHandler;
-import java.net.StandardSocketOptions;
-import java.util.List;
-import org.mockito.Mockito;
-import org.mockito.exceptions.verification.WantedButNotInvoked;
-import org.mockito.ArgumentCaptor;
 import static org.mockito.Mockito.when;
 
-import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
-import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.statistic.NetworkWriterStatistic;
-import com.tenio.core.network.zero.engine.manager.ConnectionTicketsQueueManager;
-import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.zero.engine.implement.ZeroWriterImpl;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.entity.outbound.packet.Packet;
+import com.tenio.core.network.statistic.NetworkWriterStatistic;
+import com.tenio.core.network.zero.engine.implement.ZeroWriterImpl;
+import com.tenio.core.network.zero.engine.manager.ConnectionTicketsQueueManager;
+import com.tenio.core.network.zero.engine.writer.WriterHandler;
+import com.tenio.core.network.zero.fixture.HistoricalConnectionContext;
+import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.TimeUnit;
 import java.net.InetSocketAddress;
-import java.io.ByteArrayOutputStream;
+import java.net.StandardSocketOptions;
 import java.nio.ByteBuffer;
-import java.util.concurrent.atomic.AtomicReference;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
+import org.mockito.exceptions.verification.WantedButNotInvoked;
 
 /**
  * Exercises socket writer handler loopback integration behavior through {@code
@@ -90,7 +91,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
 
-        Connection session = mock(ConnectionContext.class);
+        Connection session = mock(HistoricalConnectionContext.class);
         OutboundQueue queue = mock(OutboundQueue.class);
         Packet packet = mock(Packet.class);
         BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
@@ -99,8 +100,8 @@ class SocketWriterHandlerLoopbackIntegrationTest {
 
         byte[] payload = new byte[4 * 1024 * 1024];
         Arrays.fill(payload, (byte) 0x5a);
-        when(ConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
-        when(ConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(key);
+        when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
+        when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(key);
         when(session.isActivated()).thenReturn(true);
         when(encoder.encode(packet)).thenReturn(packet);
         when(packet.isFragmented()).thenReturn(false);
@@ -138,7 +139,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
 
-        Connection session = mock(ConnectionContext.class);
+        Connection session = mock(HistoricalConnectionContext.class);
         OutboundQueue queue = mock(OutboundQueue.class);
         Packet packet = mock(Packet.class);
         BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
@@ -152,8 +153,8 @@ class SocketWriterHandlerLoopbackIntegrationTest {
           expected[i] = (byte) (i * 31);
         }
         AtomicReference<byte[]> remainder = new AtomicReference<>();
-        when(ConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
-        when(ConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(key);
+        when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
+        when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(key);
         when(session.isActivated()).thenReturn(true);
         when(session.getId()).thenReturn(41L);
         when(encoder.encode(packet)).thenReturn(packet);
@@ -203,7 +204,6 @@ class SocketWriterHandlerLoopbackIntegrationTest {
     }
   }
 
-
   @Test
   @DisplayName("remote close during a partial write never acknowledges the incomplete packet")
   void remoteCloseDuringPartialWriteDoesNotAcknowledgePacket() throws Exception {
@@ -218,7 +218,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
 
-        Connection session = mock(ConnectionContext.class);
+        Connection session = mock(HistoricalConnectionContext.class);
         OutboundQueue queue = mock(OutboundQueue.class);
         Packet packet = mock(Packet.class);
         BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
@@ -226,8 +226,8 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         byte[] expected = new byte[4 * 1024 * 1024];
         Arrays.fill(expected, (byte) 0x6d);
         AtomicReference<byte[]> remainder = new AtomicReference<>();
-        when(ConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
-        when(ConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(key);
+        when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
+        when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(key);
         when(session.isActivated()).thenReturn(true);
         when(packet.isFragmented()).thenAnswer(invocation -> remainder.get() != null);
         when(packet.getFragmentBuffer()).thenAnswer(invocation -> remainder.get());
@@ -286,7 +286,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
 
-        Connection session = mock(ConnectionContext.class);
+        Connection session = mock(HistoricalConnectionContext.class);
         OutboundQueue queue = mock(OutboundQueue.class);
         Packet packet = mock(Packet.class);
         BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
@@ -296,8 +296,8 @@ class SocketWriterHandlerLoopbackIntegrationTest {
           expected[i] = (byte) (i * 13 + 7);
         }
         AtomicReference<byte[]> remainder = new AtomicReference<>();
-        when(ConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
-        when(ConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(key);
+        when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
+        when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(key);
         when(session.isActivated()).thenReturn(true);
         when(session.getId()).thenReturn(73L);
         when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);

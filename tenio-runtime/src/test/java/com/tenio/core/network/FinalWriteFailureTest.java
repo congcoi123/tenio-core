@@ -24,6 +24,18 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
@@ -42,6 +54,7 @@ import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.engine.implement.ZeroWriterImpl;
 import com.tenio.core.network.zero.engine.writer.WriterHandler;
 import com.tenio.core.network.zero.engine.writer.implement.SocketWriterHandler;
+import com.tenio.core.network.zero.fixture.HistoricalConnectionContext;
 import com.tenio.core.server.Server;
 import com.tenio.core.server.ServerImpl;
 import io.netty.channel.Channel;
@@ -57,18 +70,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.any;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 /**
  * Exercises final write failure behavior through {@code rejectedFinalPacketsCloseAtPacketAndByteBounds}, {@code
  * unexpectedAdmissionFailureClosesOnlyFinalWritesAndStillPropagates}, {@code admittedFinalPacketWaitsForTheWriter}
@@ -77,7 +78,7 @@ import static org.mockito.Mockito.when;
 class FinalWriteFailureTest {
 
     private Connection session() {
-        Connection session = mock(ConnectionContext.class);
+        Connection session = mock(HistoricalConnectionContext.class);
         when(session.isActivated()).thenReturn(true);
         return session;
     }
@@ -167,7 +168,7 @@ class FinalWriteFailureTest {
         var channel = mock(SocketChannel.class);
         when(channel.isOpen()).thenReturn(true);
         when(channel.isConnected()).thenReturn(true);
-        when(ConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
+        when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
         var packet = packet(session, true);
         packet.setData(new byte[0]);
         var encoder = mock(BinaryPacketEncoder.class);

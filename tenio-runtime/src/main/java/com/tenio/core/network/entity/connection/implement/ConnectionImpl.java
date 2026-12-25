@@ -24,9 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.connection.implement;
 
-import com.tenio.core.entity.internal.PlayerOwnership;
-import com.tenio.core.transport.channel.ReliableStreamRegistration;
-import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.logger.AbstractLogger;
 import com.tenio.common.utility.TimeUtility;
@@ -35,25 +32,23 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.network.codec.packet.PacketReadState;
 import com.tenio.core.network.codec.packet.PendingPacket;
 import com.tenio.core.network.codec.packet.ProcessedPacket;
 import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import com.tenio.core.network.utility.SocketUtility;
-
+import com.tenio.core.transport.api.ClientConnection;
+import com.tenio.core.transport.channel.DatagramSender;
+import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import com.tenio.core.transport.channel.DatagramSender;
-import java.nio.channels.SelectionKey;
-import java.nio.channels.SocketChannel;
-import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -95,13 +90,10 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private final AtomicLong droppedPackets;
     private volatile String name;
     private ConnectionManager sessionManager;
-    private SocketChannel socketChannel;
     private ApplicationConnection stagedTcpConnection;
     private boolean localStagingTcp;
     private CompletableFuture<Void> stagedTcpCleanup;
-    private SelectionKey socketSelectionKey;
-    private volatile ReliableStreamRegistration reliableStreamRegistration;
-    private final AtomicReference<Runnable> legacyWritableRetryRetirement = new AtomicReference<>();
+    private final AtomicReference<Runnable> retirementAction = new AtomicReference<>();
     private DatagramSender datagramChannel;
     private ClientConnection messageConnection;
     private ConnectionFilter connectionFilter;
@@ -387,7 +379,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
 
     @Override
     public boolean hasReliableRoute() {
-        return stagedTcpConnection != null || messageConnection != null || socketChannel != null;
+        return stagedTcpConnection != null || messageConnection != null;
     }
 
     @Override
@@ -397,58 +389,29 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public void attachReliableStreamRegistration(ReliableStreamRegistration registration) {
-        if (this.reliableStreamRegistration != null) {
-            throw new IllegalStateException("Reliable stream registration already attached");
-        }
-        this.reliableStreamRegistration = registration;
-    }
-
-    @Override
-    public void attachLegacyWritableRetryRetirement(Runnable retirement) {
+    public void attachRetirementAction(Runnable retirement) {
         if (retirement == null) {
-            throw new IllegalArgumentException("Retry retirement action cannot be null");
+            throw new IllegalArgumentException("Retirement action cannot be null");
         }
-        synchronized (legacyWritableRetryRetirement) {
+        synchronized (retirementAction) {
             if (atomicState.get() == State.TERMINATED) {
                 retirement.run();
                 return;
             }
-            Runnable previous = legacyWritableRetryRetirement.getAndSet(retirement);
+            Runnable previous = retirementAction.getAndSet(retirement);
             if (previous != null) {
                 previous.run();
             }
         }
     }
 
-    private void retireLegacyWritableRetry() {
-        synchronized (legacyWritableRetryRetirement) {
-            Runnable retirement = legacyWritableRetryRetirement.getAndSet(null);
+    private void retireConnectionResources() {
+        synchronized (retirementAction) {
+            Runnable retirement = retirementAction.getAndSet(null);
             if (retirement != null) {
                 retirement.run();
             }
         }
-    }
-
-    @Override
-    public void configureSocketChannel(SocketChannel socketChannel, SelectionKey selectionKey)
-            throws IllegalArgumentException, IllegalCallerException {
-        if (getTransportType() != TransportType.UNKNOWN) {
-            throw new IllegalCallerException(
-                    String.format("Unable to add another connection type, the current connection is: %s",
-                            getTransportType().toString()));
-        }
-
-        if (socketChannel == null) {
-            throw new IllegalArgumentException("Null value is unacceptable");
-        }
-
-        transportType = TransportType.TCP;
-        createPacketSocketHandler();
-        this.socketChannel = socketChannel;
-        this.socketSelectionKey = selectionKey;
-
-        socketRemoteAddress = (InetSocketAddress) this.socketChannel.socket().getRemoteSocketAddress();
     }
 
     /**
@@ -479,10 +442,39 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
         session.localStagingTcp = localOnly;
         session.stagedTcpConnection = connection;
         session.stagedTcpCleanup = new CompletableFuture<>();
-        session.socketRemoteAddress = remote;
-        session.transportType = TransportType.TCP;
-        session.createPacketSocketHandler();
+        session.configureStreamTransport(remote);
         return session;
+    }
+
+    /**
+     * Initializes framing and peer metadata for an unconfigured reliable stream.
+     * Physical channel ownership and close remain with the endpoint.
+     *
+     * @param remote observed, resolved peer address
+     * @throws IllegalCallerException if a transport is already configured
+     * @throws IllegalArgumentException if the peer is absent
+     */
+    protected final void configureStreamTransport(InetSocketAddress remote) {
+        if (getTransportType() != TransportType.UNKNOWN) {
+            throw new IllegalCallerException("A reliable transport is already configured");
+        }
+        if (remote == null || remote.getAddress() == null) {
+            throw new IllegalArgumentException("A resolved peer is required");
+        }
+        transportType = TransportType.TCP;
+        socketRemoteAddress = remote;
+        createPacketSocketHandler();
+    }
+
+    /**
+     * Requests physical stream retirement without waiting for the endpoint callback.
+     *
+     * @throws IOException if a transport fails synchronously during retirement
+     */
+    protected void closeStreamTransport() throws IOException {
+        if (stagedTcpConnection != null) {
+            stagedTcpConnection.closeAsync();
+        }
     }
 
     /**
@@ -516,16 +508,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     @Override
     public boolean isWebSocket() {
         return getTransportType() == TransportType.WEB_SOCKET;
-    }
-
-    @Override
-    public SocketChannel fetchSocketChannel() {
-        return socketChannel;
-    }
-
-    @Override
-    public SelectionKey fectchSocketSelectionKey() {
-        return socketSelectionKey;
     }
 
     @Override
@@ -797,21 +779,12 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
             outboundQueue.clear();
         }
 
-        // Retry state belongs to the session lifetime, not only the reader EOF path.
-        retireLegacyWritableRetry();
+        // Retire connection-owned resources before closing the endpoint.
+        retireConnectionResources();
 
         switch (transportType) {
             case TCP:
-                ReliableStreamRegistration registration = reliableStreamRegistration;
-                if (registration != null) {
-                    registration.retire();
-                }
-                if (stagedTcpConnection != null) {
-                    // Never await the route here: its retirement calls back into Connection.close.
-                    stagedTcpConnection.closeAsync();
-                } else {
-                    SocketUtility.closeSocket(socketChannel, socketSelectionKey);
-                }
+                closeStreamTransport();
                 break;
 
             case WEB_SOCKET:

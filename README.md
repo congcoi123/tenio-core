@@ -90,8 +90,7 @@ reliable or datagram delivery by the exact physical endpoint owner rather
 than TCP/WebSocket/UDP labels. No retry follows a rejected or uncertain send. Datagram authentication and routing
 remain runtime responsibilities. See the [provider configuration manual](docs/configuration-overrides.md).
 Reliable stream protocol and local staging are runtime packages rather than separate artifacts.
-Player, Room, Channel and Connection contracts are in API; native channels, decoder
-state, queues, admission transitions and traffic accounting are runtime internals.
+Player, Room, Channel and Connection contracts are in API. Decoder state, queues, admission transitions and traffic accounting are runtime internals. Native sockets and selector keys live in their transport providers, not runtime. StreamIngress handles ordered-byte framing; retired Zero native fixtures are benchmark-only.
 Player incarnation and connection association publication is framework-owned rather than
 part of the application-facing contracts. Use `api().login(...)` and `api().logout(...)`;
 custom players should extend `DefaultPlayer` or implement the service ownership

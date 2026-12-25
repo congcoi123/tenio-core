@@ -31,20 +31,16 @@ import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.manager.Manager;
 import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.channel.DatagramSender;
-import com.tenio.core.transport.channel.ReliableStreamRegistration;
 import com.tenio.core.transport.session.ConnectionBinding;
 import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import java.nio.channels.SelectionKey;
-import java.nio.channels.SocketChannel;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
@@ -85,15 +81,6 @@ public interface ConnectionManager extends Manager {
   void computeConnections(Consumer<Iterator<Connection>> onComputed);
 
   /**
-   * Creates a new socket (TCP) session and adds it to the management list.
-   *
-   * @param socketChannel the {@link SocketChannel}
-   * @param selectionKey  the {@link SelectionKey}, selected for the socket channel by a selector
-   * @return a new instance of {@link Connection}
-   */
-  Connection createSocketConnection(SocketChannel socketChannel, SelectionKey selectionKey);
-
-  /**
    * Registers a loopback route as a normal Core session, with the staged transport as its owner.
    *
    * @param route physical connection accepted by the staging endpoint
@@ -116,22 +103,6 @@ public interface ConnectionManager extends Manager {
     throw new UnsupportedOperationException("Configured stream sessions are not available");
   }
 
-  /** Creates a TCP session and transfers ownership of its selector registration token. */
-  default Connection createSocketConnection(SocketChannel socketChannel, SelectionKey selectionKey,
-                                      ReliableStreamRegistration registration) {
-    Connection session = createSocketConnection(socketChannel, selectionKey);
-    ConnectionContext.require(session).attachReliableStreamRegistration(registration);
-    return session;
-  }
-
-  /**
-   * Removes a socket (TCP) session from the management list.
-   *
-   * @param socketChannel the {@link SocketChannel}
-   * @throws NullPointerException if the removing session could not be found
-   */
-  void removeConnectionBySocket(SocketChannel socketChannel) throws NullPointerException;
-
   /**
    * Associates one local UDP endpoint with the current authenticated staged TCP session.
    * The default is disabled for session managers without this capability.
@@ -146,14 +117,6 @@ public interface ConnectionManager extends Manager {
       Connection session, SocketAddress remote) {
     return false;
   }
-
-  /**
-   * Retrieves a socket (TCP) session from the management list.
-   *
-   * @param socketChannel the {@link SocketChannel} associating to the session
-   * @return a corresponding {@link Connection} instance, otherwise {@code null}
-   */
-  Connection getConnectionBySocket(SocketChannel socketChannel);
 
   /**
    * Admits a fresh physical reliable message connection through the address filter.
@@ -200,7 +163,6 @@ public interface ConnectionManager extends Manager {
    * @since 2.0.0
    */
   Optional<ConnectionBinding> getConnectionBinding(long connectionId);
-
 
   /**
    * Sets an instance for the connection filter.

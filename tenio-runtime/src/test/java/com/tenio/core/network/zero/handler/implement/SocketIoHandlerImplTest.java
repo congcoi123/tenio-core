@@ -36,7 +36,6 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.ServerEvent;
-import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
@@ -48,6 +47,8 @@ import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
+import com.tenio.core.network.zero.fixture.HistoricalSocketConnections;
+import com.tenio.core.transport.api.ClientConnection;
 import java.io.IOException;
 import java.net.Socket;
 import java.nio.channels.SelectionKey;
@@ -71,7 +72,7 @@ class SocketIoHandlerImplTest {
   @BeforeEach
   void setUp() {
     eventManager = mock(EventManager.class);
-    sessionManager = mock(ConnectionManager.class);
+    sessionManager = mock(HistoricalSocketConnections.Manager.class);
     readerStatistic = mock(NetworkReaderStatistic.class);
     handler = (SocketIoHandlerImpl) SocketIoHandlerImpl.newInstance(eventManager);
     handler.setConnectionManager(sessionManager);
@@ -101,7 +102,7 @@ class SocketIoHandlerImplTest {
 
     handler.channelActive(socketChannel, selectionKey);
 
-    verify(sessionManager).createSocketConnection(socketChannel, selectionKey);
+    verify(HistoricalSocketConnections.forManager(sessionManager)).createSocketConnection(socketChannel, selectionKey);
   }
 
   @Test
@@ -199,7 +200,7 @@ class SocketIoHandlerImplTest {
   void testChannelInactiveWithNoSessionClosesSocket() {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
-    when(sessionManager.getConnectionBySocket(socketChannel)).thenReturn(null);
+    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel)).thenReturn(null);
 
     assertDoesNotThrow(() ->
         handler.channelInactive(socketChannel, selectionKey, ConnectionDisconnectMode.SERVER_DOWN));
@@ -211,7 +212,7 @@ class SocketIoHandlerImplTest {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
     Connection session = mock(ConnectionContext.class);
-    when(sessionManager.getConnectionBySocket(socketChannel)).thenReturn(session);
+    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel)).thenReturn(session);
     when(session.isActivated()).thenReturn(false);
 
     assertDoesNotThrow(() ->
@@ -224,7 +225,7 @@ class SocketIoHandlerImplTest {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
     Connection session = mock(ConnectionContext.class);
-    when(sessionManager.getConnectionBySocket(socketChannel)).thenReturn(session);
+    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel)).thenReturn(session);
     when(session.isActivated()).thenReturn(true);
 
     assertDoesNotThrow(() ->
@@ -267,7 +268,7 @@ class SocketIoHandlerImplTest {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
     Connection session = mock(ConnectionContext.class);
-    when(sessionManager.getConnectionBySocket(socketChannel)).thenReturn(session);
+    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel)).thenReturn(session);
     when(session.isActivated()).thenReturn(true);
     doThrow(new IOException("close failed")).when(session).close(any(), any());
 
@@ -291,7 +292,7 @@ class SocketIoHandlerImplTest {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
     Socket mockSocket = mock(Socket.class);
-    when(sessionManager.getConnectionBySocket(socketChannel)).thenReturn(null);
+    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel)).thenReturn(null);
     when(socketChannel.isOpen()).thenReturn(true);
     when(socketChannel.socket()).thenReturn(mockSocket);
     doThrow(new IOException("shutdown failed")).when(mockSocket).shutdownInput();

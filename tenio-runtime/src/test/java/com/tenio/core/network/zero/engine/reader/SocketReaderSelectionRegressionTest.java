@@ -24,19 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.network.zero.engine.reader;
 
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
-import com.tenio.core.network.statistic.NetworkReaderStatistic;
-import com.tenio.core.network.zero.handler.SocketIoHandler;
-import org.junit.jupiter.api.Test;
-
-import java.net.InetSocketAddress;
-import java.nio.ByteBuffer;
-import java.nio.channels.ServerSocketChannel;
-import java.nio.channels.SocketChannel;
-import java.time.Duration;
-
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -44,6 +31,19 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.statistic.NetworkReaderStatistic;
+import com.tenio.core.network.zero.fixture.HistoricalSocketConnections;
+import com.tenio.core.network.zero.handler.SocketIoHandler;
+import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.channels.ServerSocketChannel;
+import java.nio.channels.SocketChannel;
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
 
 /**
  * Exercises socket reader selection regression behavior through {@code
@@ -53,7 +53,7 @@ class SocketReaderSelectionRegressionTest {
 
     @Test
     void drainsAlreadyReadableBytesWithoutNeedingAnotherClientWrite() throws Exception {
-        var sessions = mock(ConnectionManager.class);
+        var sessions = mock(HistoricalSocketConnections.Manager.class);
         var io = mock(SocketIoHandler.class);
         // Force one TCP write to require several reader iterations without relying on OS timing.
         var reader = new SocketReaderHandler(ByteBuffer.allocate(1), sessions, mock(NetworkReaderStatistic.class), io);
@@ -63,7 +63,7 @@ class SocketReaderSelectionRegressionTest {
                  var server = listener.accept()) {
                 server.configureBlocking(false);
                 Connection session = mock(ConnectionContext.class);
-                when(sessions.getConnectionBySocket(server)).thenReturn(session);
+                when(HistoricalSocketConnections.forManager(sessions).getConnectionBySocket(server)).thenReturn(session);
                 when(session.isActivated()).thenReturn(true);
                 reader.registerClientSocketChannel(server, (key, registration) -> {}, () -> {});
                 reader.running();

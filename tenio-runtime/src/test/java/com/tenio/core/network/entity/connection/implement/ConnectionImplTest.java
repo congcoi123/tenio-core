@@ -25,7 +25,6 @@ THE SOFTWARE.
 package com.tenio.core.network.entity.connection.implement;
 
 import static com.tenio.core.network.fixture.MessageConnectionFixture.newMessageConnection;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -36,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -48,17 +48,19 @@ import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.network.codec.packet.PacketReadState;
 import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.Connection.AssociatedState;
+import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import com.tenio.core.transport.nio.NioDatagramSender;
+import com.tenio.core.network.zero.fixture.HistoricalConnection;
+import com.tenio.core.network.zero.fixture.HistoricalConnectionContext;
 import com.tenio.core.transport.api.ClientConnection;
-import java.util.Optional;
 import com.tenio.core.transport.api.TransportConnection;
+import com.tenio.core.transport.nio.NioDatagramSender;
+import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.nio.channels.DatagramChannel;
@@ -66,6 +68,8 @@ import java.nio.channels.SelectionKey;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.util.ArrayList;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -540,9 +544,9 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test configureSocketChannel with null throws IllegalArgumentException")
   void testConfigureSocketChannelNullThrows() {
-    Connection session = ConnectionImpl.newInstance();
+    Connection session = HistoricalConnection.newInstance();
     assertThrows(IllegalArgumentException.class,
-        () -> ConnectionContext.require(session).configureSocketChannel(null, null));
+        () -> HistoricalConnectionContext.require(session).configureSocketChannel(null, null));
   }
 
   @Test
@@ -563,8 +567,8 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test fetchSocketChannel is null for new session")
   void testFetchSocketChannelNullByDefault() {
-    Connection session = ConnectionImpl.newInstance();
-    assertNull(ConnectionContext.require(session).fetchSocketChannel());
+    Connection session = HistoricalConnection.newInstance();
+    assertNull(HistoricalConnectionContext.require(session).fetchSocketChannel());
   }
 
   @Test
@@ -627,12 +631,12 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test configureSocketChannel duplicate transport throws IllegalCallerException")
   void testConfigureSocketChannelDuplicateTransportThrows() throws Exception {
-    Connection session = ConnectionImpl.newInstance();
+    Connection session = HistoricalConnection.newInstance();
     // First configure as TCP would need a real socket channel, so instead verify
     // the IllegalArgumentException for null check happens before transport check
     // (because the null check is after the transport check, we test directly with mock)
     assertThrows(IllegalArgumentException.class,
-        () -> ConnectionContext.require(session).configureSocketChannel(null, null));
+        () -> HistoricalConnectionContext.require(session).configureSocketChannel(null, null));
   }
 
   @Test
@@ -647,8 +651,8 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test fectchSocketSelectionKey returns null for new session")
   void testFetchSocketSelectionKeyNullByDefault() {
-    Connection session = ConnectionImpl.newInstance();
-    assertNull(ConnectionContext.require(session).fectchSocketSelectionKey());
+    Connection session = HistoricalConnection.newInstance();
+    assertNull(HistoricalConnectionContext.require(session).fectchSocketSelectionKey());
   }
 
   @Test
@@ -803,10 +807,10 @@ class ConnectionImplTest {
     SocketChannel serverSide = server.accept();
     server.close();
 
-    Connection session = ConnectionImpl.newInstance();
+    Connection session = HistoricalConnection.newInstance();
     SelectionKey selectionKey = mock(SelectionKey.class);
 
-    assertDoesNotThrow(() -> ConnectionContext.require(session).configureSocketChannel(serverSide, selectionKey));
+    assertDoesNotThrow(() -> HistoricalConnectionContext.require(session).configureSocketChannel(serverSide, selectionKey));
 
     assertEquals(TransportType.TCP, session.getTransportType());
     assertTrue(session.isTcp());
@@ -828,9 +832,9 @@ class ConnectionImplTest {
     SocketChannel serverSide = server.accept();
     server.close();
 
-    Connection session = ConnectionImpl.newInstance();
+    Connection session = HistoricalConnection.newInstance();
     SelectionKey selectionKey = mock(SelectionKey.class);
-    ConnectionContext.require(session).configureSocketChannel(serverSide, selectionKey);
+    HistoricalConnectionContext.require(session).configureSocketChannel(serverSide, selectionKey);
 
     ConnectionFilter filter = mock(ConnectionFilter.class);
     ConnectionContext.require(session).configureConnectionFilter(filter);
@@ -854,13 +858,13 @@ class ConnectionImplTest {
   @Test
   @DisplayName("configureSocketChannel throws IllegalCallerException if transport already set")
   void testConfigureSocketChannelThrowsIfTransportAlreadySet() throws Exception {
-    Connection session = ConnectionImpl.newInstance();
+    Connection session = HistoricalConnection.newInstance();
     ClientConnection wsChannel = newMessageConnection(9090);
     ConnectionContext.require(session).configureMessageConnection(wsChannel,
         (InetSocketAddress) wsChannel.remoteAddress().orElseThrow());
 
     assertThrows(IllegalCallerException.class,
-        () -> ConnectionContext.require(session).configureSocketChannel(mock(SocketChannel.class), null));
+        () -> HistoricalConnectionContext.require(session).configureSocketChannel(mock(SocketChannel.class), null));
   }
 
   @Test
@@ -873,8 +877,8 @@ class ConnectionImplTest {
     SocketChannel serverSide = server.accept();
     server.close();
 
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).configureSocketChannel(serverSide, null);
+    Connection session = HistoricalConnection.newInstance();
+    HistoricalConnectionContext.require(session).configureSocketChannel(serverSide, null);
 
     assertThrows(IllegalCallerException.class,
         () -> ConnectionContext.require(session).configureMessageConnection(null, null));
@@ -911,8 +915,8 @@ class ConnectionImplTest {
     SocketChannel serverSide = server.accept();
     server.close();
 
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).configureSocketChannel(serverSide, mock(SelectionKey.class));
+    Connection session = HistoricalConnection.newInstance();
+    HistoricalConnectionContext.require(session).configureSocketChannel(serverSide, mock(SelectionKey.class));
     ConnectionContext.require(session).setDatagramRemoteAddress(new InetSocketAddress("127.0.0.1", 9999));
     OutboundQueue queue = mock(OutboundQueue.class);
     when(queue.getSnapshotSize()).thenReturn(0);
@@ -1028,7 +1032,7 @@ class ConnectionImplTest {
     ConnectionManager sessionManager = mock(ConnectionManager.class);
     ConnectionContext.require(session).configureConnectionManager(sessionManager);
     AtomicInteger retirements = new AtomicInteger();
-    ConnectionContext.require(session).attachLegacyWritableRetryRetirement(retirements::incrementAndGet);
+    ConnectionContext.require(session).attachRetirementAction(retirements::incrementAndGet);
 
     session.close(ConnectionDisconnectMode.SERVER_DOWN, PlayerDisconnectMode.CONNECTION_LOST);
     session.close(ConnectionDisconnectMode.SERVER_DOWN, PlayerDisconnectMode.CONNECTION_LOST);
@@ -1043,8 +1047,8 @@ class ConnectionImplTest {
     AtomicInteger firstRetirements = new AtomicInteger();
     AtomicInteger secondRetirements = new AtomicInteger();
 
-    ConnectionContext.require(session).attachLegacyWritableRetryRetirement(firstRetirements::incrementAndGet);
-    ConnectionContext.require(session).attachLegacyWritableRetryRetirement(secondRetirements::incrementAndGet);
+    ConnectionContext.require(session).attachRetirementAction(firstRetirements::incrementAndGet);
+    ConnectionContext.require(session).attachRetirementAction(secondRetirements::incrementAndGet);
 
     assertEquals(1, firstRetirements.get());
     assertEquals(0, secondRetirements.get());
@@ -1059,9 +1063,30 @@ class ConnectionImplTest {
     session.close(ConnectionDisconnectMode.SERVER_DOWN, PlayerDisconnectMode.CONNECTION_LOST);
 
     AtomicInteger retirements = new AtomicInteger();
-    ConnectionContext.require(session).attachLegacyWritableRetryRetirement(retirements::incrementAndGet);
+    ConnectionContext.require(session).attachRetirementAction(retirements::incrementAndGet);
 
     assertEquals(1, retirements.get());
+  }
+
+  /** Verifies that the current provider owns closure and that cleanup is observable. */
+  @Test
+  void configuredStreamClosesExactRouteOnlyOnce() throws Exception {
+    var route = mock(ApplicationConnection.class);
+    when(route.closeAsync()).thenReturn(CompletableFuture.completedFuture(null));
+    var connection = ConnectionImpl.newProviderTcp(route, new InetSocketAddress("127.0.0.1", 9090), false);
+    var context = ConnectionContext.require(connection);
+    var manager = mock(ConnectionManager.class);
+    context.configureConnectionManager(manager);
+    context.configureOutboundQueue(mock(OutboundQueue.class));
+    context.activate();
+
+    assertTrue(connection.hasReliableRoute());
+    connection.close();
+    connection.close();
+
+    verify(route, times(1)).closeAsync();
+    assertTrue(context.stagedTcpCleanup().toCompletableFuture().isDone());
+    assertFalse(connection.isActivated());
   }
 
 }

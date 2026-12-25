@@ -62,6 +62,9 @@ for 2.1. They are not current implemented transports.
 
 ## Connection lifecycle
 
+The runtime registers the exact provider facade after successful address admission. The StreamIngress component receives ordered bytes for the current Connection and retains only framing and application admission logic. The physical socket, selector key and native retirement belong to the transport provider, not the runtime Connection or connection manager. The historical Zero engine maintains its own native index and closure logic exclusively in test sources.
+
+
 ```mermaid
 stateDiagram-v2
     [*] --> INITIALIZED

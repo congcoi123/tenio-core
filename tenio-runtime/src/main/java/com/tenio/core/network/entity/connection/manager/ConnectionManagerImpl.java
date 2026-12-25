@@ -24,38 +24,34 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.connection.manager;
 
-import com.tenio.core.transport.channel.ReliableStreamRegistration;
 import com.tenio.core.admin.OperationalHistory;
 import com.tenio.core.configuration.define.ServerEvent;
-import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.manager.AbstractManager;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import com.tenio.core.transport.nio.NioTcpTransportConnection;
+import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.DefaultClientConnection;
+import com.tenio.core.transport.channel.DatagramSender;
 import com.tenio.core.transport.session.ConnectionBinding;
 import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
-import com.tenio.core.transport.api.ClientConnection;
 import java.io.IOException;
 import java.net.InetSocketAddress;
-import java.util.Optional;
 import java.net.SocketAddress;
-import com.tenio.core.transport.channel.DatagramSender;
-import java.nio.channels.SelectionKey;
-import java.nio.channels.SocketChannel;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
+import java.util.Optional;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 
 /**
@@ -68,7 +64,6 @@ import java.util.function.LongConsumer;
 public final class ConnectionManagerImpl extends AbstractManager implements ConnectionManager {
 
   private final Map<Long, Connection> sessionByIds;
-  private final Map<SocketChannel, Connection> sessionBySockets;
   private final Map<Integer, Connection> sessionByDatagrams;
   private final ReentrantReadWriteLock lock;
   private final Map<Long, ConnectionBinding> bindingsByConnectionId;
@@ -88,7 +83,6 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   private ConnectionManagerImpl(EventManager eventManager) {
     super(eventManager);
     sessionByIds = new HashMap<>();
-    sessionBySockets = new HashMap<>();
     sessionByDatagrams = new HashMap<>();
     lock = new ReentrantReadWriteLock();
     bindingsByConnectionId = new HashMap<>();
@@ -122,34 +116,6 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public Connection createSocketConnection(SocketChannel socketChannel, SelectionKey selectionKey) {
-    return createSocketConnection(socketChannel, selectionKey, null);
-  }
-
-  @Override
-  public Connection createSocketConnection(SocketChannel socketChannel, SelectionKey selectionKey,
-                                     ReliableStreamRegistration registration) {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).configureSocketChannel(socketChannel, selectionKey);
-    if (registration != null) {
-      ConnectionContext.require(session).attachReliableStreamRegistration(registration);
-    }
-    configureSession(session);
-    registerConnectionBinding(session, new DefaultClientConnection(
-        "nio-tcp", new NioTcpTransportConnection(socketChannel, selectionKey)));
-    lock.writeLock().lock();
-    try {
-      sessionByIds.put(session.getId(), session);
-      sessionBySockets.put(ConnectionContext.require(session).fetchSocketChannel(), session);
-      updateSnapshot();
-      ConnectionContext.require(session).activate();
-    } finally {
-      lock.writeLock().unlock();
-    }
-    return session;
-  }
-
-  @Override
   public Connection createStagedTcpConnection(ApplicationConnection route, InetSocketAddress remote) {
     return createProviderTcp(route, remote, true, "staged-tcp");
   }
@@ -170,49 +136,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     var session = ConnectionImpl.newProviderTcp(route, remote, localOnly);
     var provider = new DefaultClientConnection(providerId, new StagedConnectionAdapter(route, remote));
     validateAddress(provider, address);
-    boolean registered = false;
-    try {
-      configureSession(session);
-      registerConnectionBinding(session, provider);
-      lock.writeLock().lock();
-      try {
-        sessionByIds.put(session.getId(), session);
-        registered = true;
-        updateSnapshot();
-        ConnectionContext.require(session).activate();
-      } finally {
-        lock.writeLock().unlock();
-      }
-      return session;
-    } catch (RuntimeException | Error failure) {
-      if (registered) {
-        try {
-          session.close();
-        } catch (IOException | RuntimeException cleanup) {
-          failure.addSuppressed(cleanup);
-        }
-      } else {
-        retireConnectionBinding(session);
-        connectionFilter.removeAddress(address);
-      }
-      throw failure;
-    }
-  }
-
-  @Override
-  public void removeConnectionBySocket(SocketChannel socketChannel) {
-    Connection session = getConnectionBySocket(socketChannel);
-    removeConnection(session);
-  }
-
-  @Override
-  public Connection getConnectionBySocket(SocketChannel socketChannel) {
-    lock.readLock().lock();
-    try {
-      return sessionBySockets.get(socketChannel);
-    } finally {
-      lock.readLock().unlock();
-    }
+    return registerAdmittedConnection(session, provider);
   }
 
   @Override
@@ -300,6 +224,26 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     String address = remote.getAddress().getHostAddress();
     var connection = ConnectionImpl.newProviderMessage(provider, remote);
     validateAddress(provider, address);
+    return registerAdmittedConnection(connection, provider);
+  }
+
+  /**
+   * Publishes an already admitted physical connection with its exact provider facade.
+   * The endpoint must reserve address-policy capacity before calling this method.
+   * On failure registration and its address reservation are rolled back.
+   *
+   * @param connection configured, inactive physical connection
+   * @param provider its exact physical provider facade
+   * @return the activated runtime connection
+   * @since 2.0.0
+   */
+  Connection registerAdmittedConnection(Connection connection, ClientConnection provider) {
+    if (connection == null || provider == null || connection.isActivated()
+        || !(connection.getSocketRemoteAddress() instanceof InetSocketAddress remote)
+        || remote.getAddress() == null) {
+      throw new IllegalArgumentException("Fresh admitted connection and resolved peer required");
+    }
+    String address = remote.getAddress().getHostAddress();
     boolean registered = false;
     try {
       configureSession(connection);
@@ -323,7 +267,9 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
         }
       } else {
         retireConnectionBinding(connection);
-        connectionFilter.removeAddress(address);
+        if (connectionFilter != null) {
+          connectionFilter.removeAddress(address);
+        }
       }
       throw failure;
     }
@@ -385,9 +331,6 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
           if (session.containsUdp()) {
             sessionByDatagrams.remove(session.getUdpConveyId());
             ConnectionContext.require(session).configureDatagramChannel(null, Connection.EMPTY_DATAGRAM_CONVEY_ID);
-          }
-          if (!session.isStagedTcp()) {
-            sessionBySockets.remove(ConnectionContext.require(session).fetchSocketChannel());
           }
         }
         default -> {

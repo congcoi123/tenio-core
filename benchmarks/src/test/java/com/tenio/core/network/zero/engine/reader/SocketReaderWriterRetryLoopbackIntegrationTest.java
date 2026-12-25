@@ -45,6 +45,8 @@ import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.engine.implement.ZeroWriterImpl;
+import com.tenio.core.network.zero.fixture.HistoricalConnectionContext;
+import com.tenio.core.network.zero.fixture.HistoricalSocketConnections;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
 import java.net.InetSocketAddress;
 import java.net.StandardSocketOptions;
@@ -83,8 +85,8 @@ class SocketReaderWriterRetryLoopbackIntegrationTest {
         server.configureBlocking(false);
         server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
 
-        Connection session = mock(ConnectionContext.class);
-        ConnectionManager sessionManager = mock(ConnectionManager.class);
+        Connection session = mock(HistoricalConnectionContext.class);
+        ConnectionManager sessionManager = mock(HistoricalSocketConnections.Manager.class);
         SocketIoHandler socketIoHandler = mock(SocketIoHandler.class);
         NetworkReaderStatistic readerStatistic = mock(NetworkReaderStatistic.class);
         NetworkWriterStatistic writerStatistic = mock(NetworkWriterStatistic.class);
@@ -103,9 +105,9 @@ class SocketReaderWriterRetryLoopbackIntegrationTest {
         when(session.getId()).thenReturn(0L);
         when(session.isActivated()).thenReturn(true);
         when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(outboundQueue);
-        when(ConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
-        when(ConnectionContext.require(session).fectchSocketSelectionKey()).thenAnswer(invocation -> keyRef.get());
-        when(sessionManager.getConnectionBySocket(server)).thenReturn(session);
+        when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
+        when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenAnswer(invocation -> keyRef.get());
+        when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(server)).thenReturn(session);
         when(outboundQueue.peek()).thenAnswer(invocation -> completed.get() ? null : packet);
         when(outboundQueue.isSnapshotEmpty()).thenAnswer(invocation -> completed.get());
         when(outboundQueue.put(packet)).thenReturn(OutboundQueue.Admission.ENQUEUED);

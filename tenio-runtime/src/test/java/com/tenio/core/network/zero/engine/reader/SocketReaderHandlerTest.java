@@ -41,6 +41,7 @@ import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
+import com.tenio.core.network.zero.fixture.HistoricalSocketConnections;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
 import com.tenio.core.transport.channel.ReliableStreamRegistration;
 import java.io.IOException;
@@ -73,7 +74,7 @@ class SocketReaderHandlerTest {
     socketIoHandler = mock(SocketIoHandler.class);
     handler = new SocketReaderHandler(
         ByteBuffer.allocate(512),
-        mock(ConnectionManager.class),
+        mock(HistoricalSocketConnections.Manager.class),
         mock(NetworkReaderStatistic.class),
         socketIoHandler
     );
@@ -133,7 +134,7 @@ class SocketReaderHandlerTest {
   @Test
   @DisplayName("running() reads TCP data and delegates to socketIoHandler.sessionRead")
   void testRunningReadsTcpDataAndDelegatesToSessionRead() throws Exception {
-    ConnectionManager sessionManager = mock(ConnectionManager.class);
+    ConnectionManager sessionManager = mock(HistoricalSocketConnections.Manager.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     SocketIoHandler ioHandler = mock(SocketIoHandler.class);
     SocketReaderHandler h = new SocketReaderHandler(
@@ -149,7 +150,7 @@ class SocketReaderHandlerTest {
     serverChannel.configureBlocking(false);
 
     Connection session = mock(ConnectionContext.class);
-    when(sessionManager.getConnectionBySocket(serverChannel)).thenReturn(session);
+    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(serverChannel)).thenReturn(session);
     when(session.isActivated()).thenReturn(true);
 
     h.registerClientSocketChannel(serverChannel, (key, registration) -> {}, () -> {});
@@ -184,7 +185,7 @@ class SocketReaderHandlerTest {
   @Test
   @DisplayName("running() with null session for a readable channel returns without calling sessionRead")
   void testRunningReadsTcpDataWithNullSessionDoesNotCallSessionRead() throws Exception {
-    ConnectionManager sessionManager = mock(ConnectionManager.class);
+    ConnectionManager sessionManager = mock(HistoricalSocketConnections.Manager.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     SocketIoHandler ioHandler = mock(SocketIoHandler.class);
     SocketReaderHandler h = new SocketReaderHandler(
@@ -199,7 +200,7 @@ class SocketReaderHandlerTest {
     serverSocketChannel.close();
     serverChannel.configureBlocking(false);
 
-    when(sessionManager.getConnectionBySocket(serverChannel)).thenReturn(null);
+    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(serverChannel)).thenReturn(null);
 
     h.registerClientSocketChannel(serverChannel, (key, registration) -> {}, () -> {});
     h.running(); // registers channel
@@ -216,7 +217,7 @@ class SocketReaderHandlerTest {
   @Test
   @DisplayName("running() with inactive session for a readable channel returns early")
   void testRunningReadsTcpDataWithInactiveSessionReturnsEarly() throws Exception {
-    ConnectionManager sessionManager = mock(ConnectionManager.class);
+    ConnectionManager sessionManager = mock(HistoricalSocketConnections.Manager.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     SocketIoHandler ioHandler = mock(SocketIoHandler.class);
     SocketReaderHandler h = new SocketReaderHandler(
@@ -232,7 +233,7 @@ class SocketReaderHandlerTest {
     serverChannel.configureBlocking(false);
 
     Connection session = mock(ConnectionContext.class);
-    when(sessionManager.getConnectionBySocket(serverChannel)).thenReturn(session);
+    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(serverChannel)).thenReturn(session);
     when(session.isActivated()).thenReturn(false);
 
     h.registerClientSocketChannel(serverChannel, (key, registration) -> {}, () -> {});
@@ -250,7 +251,7 @@ class SocketReaderHandlerTest {
   @Test
   @DisplayName("running() when client closes triggers byteCount==-1 path calling channelInactive")
   void testRunningDetectsClientCloseAndCallsChannelInactive() throws Exception {
-    ConnectionManager sessionManager = mock(ConnectionManager.class);
+    ConnectionManager sessionManager = mock(HistoricalSocketConnections.Manager.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     SocketIoHandler ioHandler = mock(SocketIoHandler.class);
     SocketReaderHandler h = new SocketReaderHandler(
@@ -266,7 +267,7 @@ class SocketReaderHandlerTest {
     serverChannel.configureBlocking(false);
 
     Connection session = mock(ConnectionContext.class);
-    when(sessionManager.getConnectionBySocket(serverChannel)).thenReturn(session);
+    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(serverChannel)).thenReturn(session);
     when(session.isActivated()).thenReturn(true);
 
     AtomicReference<ReliableStreamRegistration>
@@ -316,7 +317,7 @@ class SocketReaderHandlerTest {
   @Test
   @DisplayName("repeated loopback connect and disconnect retires every registration")
   void testRepeatedLoopbackConnectionsRetireRegistrations() throws Exception {
-    ConnectionManager sessionManager = mock(ConnectionManager.class);
+    ConnectionManager sessionManager = mock(HistoricalSocketConnections.Manager.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     SocketIoHandler ioHandler = mock(SocketIoHandler.class);
     SocketReaderHandler h = new SocketReaderHandler(
@@ -333,7 +334,7 @@ class SocketReaderHandlerTest {
             accepted.configureBlocking(false);
             Connection session = mock(ConnectionContext.class);
             when(session.isActivated()).thenReturn(true);
-            when(sessionManager.getConnectionBySocket(accepted)).thenReturn(session);
+            when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(accepted)).thenReturn(session);
             AtomicReference<ReliableStreamRegistration>
                 registrationRef = new AtomicReference<>();
             h.registerClientSocketChannel(accepted,
