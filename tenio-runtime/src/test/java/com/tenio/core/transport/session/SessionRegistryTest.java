@@ -24,16 +24,15 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.session;
 
-import com.tenio.core.api.session.Session;
-
-import com.tenio.core.session.internal.SessionRegistry;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.tenio.core.session.internal.PlayerIncarnation;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -47,12 +46,13 @@ class SessionRegistryTest {
   @Test
   @DisplayName("Keeps logical identity stable when a physical connection is replaced")
   void keepsLogicalIdentityAcrossReplacement() {
-    var registry = new SessionRegistry();
+    var registry = new PlayerIncarnationRegistry();
     var first = registry.bind("player-1", 10L);
     var second = registry.bind("player-1", 11L);
 
     assertSame(first.session(), second.session());
-    assertEquals("player:player-1", second.session().id());
+    assertEquals(first.session().id(), second.session().id());
+    assertTrue(second.session().id().startsWith("player:player-1:"));
     assertEquals(11L, registry.currentBinding("player-1").orElseThrow().physicalConnectionId());
     assertTrue(second.generation() > first.generation());
   }
@@ -60,7 +60,7 @@ class SessionRegistryTest {
   @Test
   @DisplayName("An old connection cannot detach its replacement")
   void staleDisconnectCannotDetachReplacement() {
-    var registry = new SessionRegistry();
+    var registry = new PlayerIncarnationRegistry();
     var first = registry.bind("player-1", 10L);
     var second = registry.bind("player-1", 11L);
 
@@ -73,7 +73,7 @@ class SessionRegistryTest {
   @Test
   @DisplayName("A detached session can be rebound without changing identity")
   void detachedSessionCanBeRebound() {
-    var registry = new SessionRegistry();
+    var registry = new PlayerIncarnationRegistry();
     var first = registry.bind("player-1", 10L);
     assertTrue(registry.unbind("player-1", 10L, first.generation()));
     var replacement = registry.bind("player-1", 12L);
@@ -85,67 +85,67 @@ class SessionRegistryTest {
   @Test
   @DisplayName("Recovery transitions are explicit and can be aborted")
   void recoveryStateTransitionsAreFencedByRegistryLifecycle() {
-    var registry = new SessionRegistry();
+    var registry = new PlayerIncarnationRegistry();
     var binding = registry.bind("player-1", 10L);
     var session = binding.session();
 
     var firstClaim = registry.claimRecovery("player-1").orElseThrow();
-    assertEquals(Session.State.RECOVERING, session.state());
+    assertEquals(PlayerIncarnation.State.RECOVERING, session.state());
     assertTrue(registry.claimRecovery("player-1").isEmpty());
     assertTrue(registry.abortRecovery(firstClaim));
-    assertEquals(Session.State.ACTIVE, session.state());
+    assertEquals(PlayerIncarnation.State.ACTIVE, session.state());
     var secondClaim = registry.claimRecovery("player-1").orElseThrow();
     assertTrue(registry.finishRecovery(secondClaim));
-    assertEquals(Session.State.ACTIVE, session.state());
+    assertEquals(PlayerIncarnation.State.ACTIVE, session.state());
   }
 
   @Test
   @DisplayName("Physical replacement preserves an in-flight logical recovery")
   void replacementPreservesRecoveryState() {
-    var registry = new SessionRegistry();
+    var registry = new PlayerIncarnationRegistry();
     var first = registry.bind("player-1", 10L);
     var claim = registry.claimRecovery("player-1").orElseThrow();
 
     var replacement = registry.bind("player-1", 11L);
 
     assertSame(first.session(), replacement.session());
-    assertEquals(Session.State.RECOVERING, replacement.session().state());
+    assertEquals(PlayerIncarnation.State.RECOVERING, replacement.session().state());
     assertTrue(registry.finishRecovery(claim));
-    assertEquals(Session.State.ACTIVE, replacement.session().state());
+    assertEquals(PlayerIncarnation.State.ACTIVE, replacement.session().state());
     assertFalse(registry.unbind("player-1", first.physicalConnectionId(), first.generation()));
   }
 
   @Test
   @DisplayName("Permanent close prevents a late recovery completion")
   void closeFencesLateRecoveryCompletion() {
-    var registry = new SessionRegistry();
+    var registry = new PlayerIncarnationRegistry();
     var binding = registry.bind("player-1", 10L);
 
     var claim = registry.claimRecovery("player-1").orElseThrow();
     assertTrue(registry.unbind("player-1", 10L, binding.generation()));
     assertTrue(registry.close("player-1"));
     assertFalse(registry.finishRecovery(claim));
-    assertEquals(Session.State.CLOSED, binding.session().state());
+    assertEquals(PlayerIncarnation.State.CLOSED, binding.session().state());
   }
 
   @Test
   @DisplayName("A permanently closed session is recreated on a later bind")
   void closedSessionIsNotReused() {
-    var registry = new SessionRegistry();
+    var registry = new PlayerIncarnationRegistry();
     var first = registry.bind("player-1", 10L);
     assertTrue(registry.unbind("player-1", 10L, first.generation()));
     assertTrue(registry.close("player-1"));
     var replacement = registry.bind("player-1", 12L);
 
     assertNotSame(first.session(), replacement.session());
-    assertEquals(Session.State.CLOSED, first.session().state());
-    assertEquals(Session.State.ACTIVE, replacement.session().state());
+    assertEquals(PlayerIncarnation.State.CLOSED, first.session().state());
+    assertEquals(PlayerIncarnation.State.ACTIVE, replacement.session().state());
   }
 
   @Test
   @DisplayName("A stale recovery claim cannot complete a later session incarnation")
   void staleRecoveryClaimCannotCompleteRecreatedSession() {
-    var registry = new SessionRegistry();
+    var registry = new PlayerIncarnationRegistry();
     var firstPhysical = registry.bind("player-1", 10L);
     var oldClaim = registry.claimRecovery("player-1").orElseThrow();
 
@@ -156,16 +156,17 @@ class SessionRegistryTest {
     var newClaim = registry.claimRecovery("player-1").orElseThrow();
 
     assertNotSame(oldClaim.session(), newClaim.session());
+    assertNotEquals(oldClaim.session().id(), newClaim.session().id());
     assertFalse(registry.finishRecovery(oldClaim));
-    assertEquals(Session.State.RECOVERING, replacement.session().state());
+    assertEquals(PlayerIncarnation.State.RECOVERING, replacement.session().state());
     assertTrue(registry.finishRecovery(newClaim));
-    assertEquals(Session.State.ACTIVE, replacement.session().state());
+    assertEquals(PlayerIncarnation.State.ACTIVE, replacement.session().state());
   }
 
   @Test
   @DisplayName("A recovery claim remains valid across physical replacement")
   void recoveryClaimSurvivesPhysicalReplacement() {
-    var registry = new SessionRegistry();
+    var registry = new PlayerIncarnationRegistry();
     var first = registry.bind("player-1", 10L);
     var claim = registry.claimRecovery("player-1").orElseThrow();
 
@@ -173,20 +174,20 @@ class SessionRegistryTest {
 
     assertSame(first.session(), replacement.session());
     assertTrue(registry.finishRecovery(claim));
-    assertEquals(Session.State.ACTIVE, replacement.session().state());
+    assertEquals(PlayerIncarnation.State.ACTIVE, replacement.session().state());
   }
 
   @Test
   @DisplayName("A superseded recovery claim cannot finish a newer recovery attempt")
   void supersededRecoveryClaimCannotFinishNewerAttempt() {
-    var registry = new SessionRegistry();
+    var registry = new PlayerIncarnationRegistry();
     registry.bind("player-1", 10L);
     var firstClaim = registry.claimRecovery("player-1").orElseThrow();
     assertTrue(registry.finishRecovery(firstClaim));
 
     var secondClaim = registry.claimRecovery("player-1").orElseThrow();
     assertFalse(registry.abortRecovery(firstClaim));
-    assertEquals(Session.State.RECOVERING, secondClaim.session().state());
+    assertEquals(PlayerIncarnation.State.RECOVERING, secondClaim.session().state());
     assertTrue(registry.finishRecovery(secondClaim));
   }
 }

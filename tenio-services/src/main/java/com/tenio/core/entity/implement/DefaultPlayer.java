@@ -24,15 +24,15 @@ THE SOFTWARE.
 
 package com.tenio.core.entity.implement;
 
-import com.tenio.core.entity.internal.ConnectionOwnership;
 import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.PlayerState;
 import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.room.PlayerRoleInRoom;
+import com.tenio.core.entity.internal.ConnectionOwnership;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.api.session.Session;
+import com.tenio.core.session.internal.PlayerIncarnation;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -52,7 +52,7 @@ public class DefaultPlayer implements PlayerOwnership {
 
   private volatile Room currentRoom;
   private volatile Connection connection;
-  private final AtomicReference<Session> session = new AtomicReference<>();
+  private final AtomicReference<PlayerIncarnation> incarnation = new AtomicReference<>();
 
   private volatile long lastLoginTime;
   private volatile long lastJoinedRoomTime;
@@ -219,13 +219,18 @@ public class DefaultPlayer implements PlayerOwnership {
   }
 
   @Override
-  public Optional<Session> getSession() {
-    return Optional.ofNullable(session.get());
+  public Optional<PlayerIncarnation> getIncarnation() {
+    return Optional.ofNullable(incarnation.get());
   }
 
   @Override
-  public boolean compareAndSetSession(Session expected, Session replacement) {
-    return session.compareAndSet(expected, replacement);
+  public Optional<String> getIncarnationId() {
+    return getIncarnation().map(PlayerIncarnation::id);
+  }
+
+  @Override
+  public boolean compareAndSetIncarnation(PlayerIncarnation expected, PlayerIncarnation replacement) {
+    return incarnation.compareAndSet(expected, replacement);
   }
 
   @Override

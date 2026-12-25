@@ -31,16 +31,18 @@ import com.tenio.common.data.zero.ZeroMap;
 import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
+import com.tenio.core.entity.internal.PlayerOwnership;
+import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.handler.event.EventConnectionEstablishedResult;
 import com.tenio.core.handler.event.EventConnectionRefused;
-import com.tenio.core.exception.RefusedConnectionAddressException;
-import com.tenio.core.transport.api.ClientConnection;
-import java.net.InetSocketAddress;
 import com.tenio.core.handler.event.EventReceivedMessageFromPlayer;
-import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
+import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.server.ServerImpl;
+import com.tenio.core.transport.api.ClientConnection;
+import java.net.InetSocketAddress;
 import java.util.UUID;
 
 /** Responds to an actual connection request, identifying the physical Core session route. */
@@ -127,7 +129,7 @@ public final class ConfiguredTransportEcho
         }
       }
       ServerImpl.getInstance().write(ResponseImpl.newInstance()
-          .setContent(reply).setRecipientSession(player.getSession().orElseThrow()), false);
+          .setContent(reply).setRecipientPlayer(player), false);
       return;
     }
     if (!(message instanceof ZeroMap zero)) {
@@ -144,19 +146,19 @@ public final class ConfiguredTransportEcho
     }
     var response = ResponseImpl.newInstance().setContent(reply);
     if (proof.startsWith("udp-data-")) {
-      response.onlyUdp();
+      response.route(DeliveryRoute.DATAGRAM_ONLY);
     } else if (!proof.startsWith("tcp-data-")) {
       throw new IllegalArgumentException("Unexpected fixture message");
     }
-    ServerImpl.getInstance().write(response.setRecipientSession(player.getSession().orElseThrow()), false);
+    ServerImpl.getInstance().write(response.setRecipientPlayer(player), false);
   }
   private static void verifyInitialOwner(String identity, Connection connection) {
     var server = ServerImpl.getInstance();
     var player = server.getPlayerManager().getPlayerByIdentity(identity);
-    var logical = player.getSession().orElseThrow();
-    var initial = server.getSessionManager().currentBinding(identity).orElseThrow();
+    var logical = PlayerOwnership.incarnationOf(player).orElseThrow();
+    var initial = server.getPlayerLifecycleManager().currentBinding(identity).orElseThrow();
     if (initial.session() != logical || initial.physicalConnectionId() != connection.getId()
-        || server.getSessionManager().find(identity).orElseThrow() != logical) {
+        || server.getPlayerLifecycleManager().find(identity).orElseThrow() != logical) {
       throw new IllegalStateException("Authenticated login has inconsistent logical ownership");
     }
   }
@@ -165,9 +167,9 @@ public final class ConfiguredTransportEcho
     var server = ServerImpl.getInstance();
     var player = server.getPlayerManager().getPlayerByIdentity(identity);
     player.setProperty(ConfiguredTransportRecovery.SCORE, 0);
-    var binding = server.getSessionManager().currentBinding(identity).orElseThrow();
+    var binding = server.getPlayerLifecycleManager().currentBinding(identity).orElseThrow();
     if (binding.physicalConnectionId() != session.getId()
-        || player.getSession().orElseThrow() != binding.session()) {
+        || PlayerOwnership.incarnationOf(player).orElseThrow() != binding.session()) {
       throw new IllegalStateException("Enrollment has no current physical owner");
     }
     String logical = UUID.randomUUID().toString();

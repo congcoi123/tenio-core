@@ -7,7 +7,7 @@
 <h1 align="center">TenIO Services</h1>
 
 <p align="center">
-  Session recovery, entity implementations and framework services.
+  Player recovery, entity implementations and framework services.
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@
 
 ## Module boundary
 
-Default player and room entities, bounded recovery and replay, session registry,
+Default player and room entities, bounded recovery and replay, internal player incarnation registry,
 generation fencing, command admission and dispatch, replicated state and room
 discovery implementations, operational and performance history.
 

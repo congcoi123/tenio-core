@@ -310,17 +310,25 @@ versions before sending those messages to older deployed clients. Example 13 in 
 provides a runnable TCP server/client integration; TLS and remote deployment remain application
 integration checks.
 
-### Logical response addressing
+### Player response addressing
 
-For ordinary authenticated gameplay, `response().setRecipientPlayer(player)` addresses the
-player's session, and `response().setRecipientSession(session)` addresses it directly.
-Both capture the current physical ownership generation. A delayed response does not follow a
+For ordinary authenticated gameplay, `response().setRecipientPlayer(player)` captures
+the exact authenticated incarnation and current physical binding generation. A delayed response does not follow a
 replacement socket, and a detached target is not automatically queued for replay. Use the existing
 recovery policy for replay when needed. Use `connectionResponse().setRecipientConnection(connection)` for
 pre-authentication, recovery handshakes, and reliable final writes. The logical Response interface
 no longer exposes connection targeting, physical recipient groups or final close. The
 ConnectionResponse interface does not expose logical targets. Both runtime views retain the
 explicit generation and mixed-target validation. An authenticated command/event's synchronous reply to its own
-session remains fenced to the original connection even if the command is still running during
+Player remains fenced to the original connection even if the command is still running during
 reconnection. Capture an address before handing work to an independent asynchronous task if it
-must remain tied to that generation.
+must remain tied to that generation. The public Player API exposes an opaque
+incarnation ID; application metadata belongs in Player properties, not a second
+public Session object. See [lifecycle](lifecycle/README.md).
+
+Select delivery capability with `route(DeliveryRoute.RELIABLE)` (default),
+`PREFER_DATAGRAM`, or `DATAGRAM_ONLY`. This is independent of queued-message
+`DeliveryOptions`. Datagram preference permits fallback only before dispatch
+when no eligible Datagram path exists; it does not retransmit uncertain sends.
+Final connection replies always use the reliable path, and Datagram-only final
+writes are rejected.

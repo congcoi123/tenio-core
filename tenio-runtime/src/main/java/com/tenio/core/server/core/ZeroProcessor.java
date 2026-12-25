@@ -28,14 +28,14 @@ import com.tenio.core.command.client.ClientCommandManager;
 import com.tenio.core.command.client.ClientCommandPolicy;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.inbound.policy.RequestPolicy;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
-import com.tenio.core.server.session.SessionManager;
+import com.tenio.core.network.entity.inbound.policy.RequestPolicy;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.processor.Processor;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.recovery.RecoveryPolicy;
+import com.tenio.core.server.session.PlayerLifecycleManager;
 
 /**
  * The internal processor service, the heart of the server.
@@ -91,7 +91,7 @@ public interface ZeroProcessor extends Processor {
      * @param sessionManager the server-owned session authority
      * @since 2.0.0
      */
-    void setSessionManager(SessionManager sessionManager);
+    void setPlayerLifecycleManager(PlayerLifecycleManager sessionManager);
 
     /**
      * Sets a player manager for the server which is used to manage all players.

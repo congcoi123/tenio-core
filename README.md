@@ -39,18 +39,20 @@
 
 TenIO Core is an open-source Java networking runtime for real-time multiplayer games, with integrations for Spring Boot, Micronaut, Quarkus, and Vert.x.
 
-Run it as a standalone game server or embed it in an existing Java application. TenIO provides TCP, UDP, WebSocket, and HTTP transports, plus sessions, rooms, command routing, and scheduling.
+Run it as a standalone game server or embed it in an existing Java application. TenIO provides TCP, UDP, WebSocket, and HTTP transports, plus authenticated players, rooms, command routing, and scheduling.
 
-### Session and connection model
+### Player and connection model
 
-A logical `com.tenio.core.api.session.Session` represents the authenticated
-player independently of a physical
-`com.tenio.core.network.entity.connection.Connection`. The runtime manages
-session ownership, recovery and current connection binding; applications can
-read the state and update session metadata. Use `response()` for authenticated
-gameplay addressed to a player or session, and `connectionResponse()`
-for a particular physical connection. Delayed responses are generation-fenced
-to prevent delivery to a replacement connection.
+`Player` is the authenticated application participant and the only public
+authenticated lifecycle object. It retains an internal incarnation identifier
+across recovery and a replaceable, optional physical `Connection`.
+A new login after permanent removal receives a new incarnation.
+
+Use `response().setRecipientPlayer(player)` for application messages, and
+`connectionResponse()` for a particular physical connection. Delayed responses
+are generation-fenced; they cannot follow a replacement connection or a new
+login with the same identity. See the [object lifecycle guide](docs/lifecycle/README.md)
+for individual diagrams, state transitions and cleanup guarantees.
 
 ## Module architecture
 
@@ -70,8 +72,8 @@ and KCP are planned for 2.1.0.
 
 | Module | Responsibility |
 | --- | --- |
-| [tenio-api](tenio-api/README.md) | Server operations, Player, Room, Channel, Session, Connection, responses, events and service contracts |
-| [tenio-services](tenio-services/README.md) | Default player/room entities, session registry, recovery, commands, replication, discovery and history |
+| [tenio-api](tenio-api/README.md) | Server operations, Player, Room, Channel, Connection, responses, events and service contracts |
+| [tenio-services](tenio-services/README.md) | Default player/room entities, player incarnation registry, recovery, commands, replication, discovery and history |
 | [tenio-transport](tenio-transport/README.md) | Parent POM organizing transport modules (not a JAR) |
 | [tenio-transport-spi](tenio-transport/tenio-transport-spi/README.md) | Provider, channel and capability contracts |
 | [tenio-transport-nio](tenio-transport/tenio-transport-nio/README.md) | NIO TCP provider and independent bounded UDP listener |
@@ -355,6 +357,13 @@ revision conflicts, visibility and resynchronization.
 
 ## Response delivery
 
+Use `Response.route(DeliveryRoute)` to select a delivery capability independently
+of queue behavior. The default `RELIABLE` uses the current reliable path;
+`PREFER_DATAGRAM` chooses an available authenticated Datagram path or falls back
+before dispatch; `DATAGRAM_ONLY` skips recipients lacking an available Datagram
+path. Failed or ambiguous sends do not retry on a different path. Explicit final
+connection replies remain reliable and reject Datagram-only selection.
+
 Use `Response.delivery(...)` to select how queued updates handle replacement, expiry and overflow.
 Responses without delivery options retain their configured queue policy and FIFO behavior.
 
@@ -366,6 +375,7 @@ Responses without delivery options retain their configured queue policy and FIFO
 
 ```java
 response().setContent(position).setRecipientPlayer(player)
+    .route(DeliveryRoute.PREFER_DATAGRAM)
     .delivery(DeliveryOptions.replaceable("position:" + entityId, Duration.ofMillis(150)))
     .write();
 ```

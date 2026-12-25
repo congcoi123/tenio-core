@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.connection.implement;
 
+import static com.tenio.core.network.fixture.MessageConnectionFixture.newMessageConnection;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -31,22 +32,17 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.never;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static com.tenio.core.network.fixture.MessageConnectionFixture.newMessageConnection;
 
-import com.tenio.core.api.session.Session;
 import com.tenio.core.configuration.define.ServerEvent;
-import com.tenio.core.exception.RefusedConnectionAddressException;
-import com.tenio.core.transport.api.ConnectionId;
-import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
-import org.mockito.ArgumentCaptor;
 import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
@@ -54,10 +50,13 @@ import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.connection.manager.ConnectionManagerImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import com.tenio.core.session.internal.SessionRegistry;
+import com.tenio.core.session.internal.PlayerIncarnation;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry;
+import com.tenio.core.transport.api.ClientConnection;
+import com.tenio.core.transport.api.ConnectionId;
 import com.tenio.core.transport.channel.DatagramSender;
 import com.tenio.core.transport.session.ConnectionBinding;
-import com.tenio.core.transport.api.ClientConnection;
+import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.channels.SelectionKey;
@@ -66,6 +65,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 /**
  * Exercises connection manager impl behavior through {@code testNewInstance}, {@code
@@ -75,12 +75,12 @@ import org.junit.jupiter.api.Test;
 class ConnectionManagerImplTest {
 
   private ConnectionManager sessionManager;
-  private SessionRegistry sessionRegistry;
+  private PlayerIncarnationRegistry sessionRegistry;
 
   @BeforeEach
   void setUp() {
     sessionManager = ConnectionManagerImpl.newInstance(EventManager.newInstance());
-    sessionRegistry = new SessionRegistry();
+    sessionRegistry = new PlayerIncarnationRegistry();
     sessionManager.configureConnectionFilter(mock(ConnectionFilter.class));
   }
 
@@ -394,11 +394,11 @@ class ConnectionManagerImplTest {
 
     ConnectionBinding oldBinding = sessionManager.getConnectionBinding(oldPhysical.getId()).orElseThrow();
     ConnectionBinding newBinding = sessionManager.getConnectionBinding(newPhysical.getId()).orElseThrow();
-    SessionRegistry.Binding oldOwner =
+    PlayerIncarnationRegistry.Binding oldOwner =
         sessionRegistry.bind("transport-player", oldPhysical.getId());
     assertTrue(oldBinding.associate(oldOwner));
 
-    SessionRegistry.Binding newOwner =
+    PlayerIncarnationRegistry.Binding newOwner =
         sessionRegistry.bind("transport-player", newPhysical.getId());
     assertTrue(newBinding.associate(newOwner));
     assertSame(oldOwner.session(), newOwner.session());
@@ -411,7 +411,7 @@ class ConnectionManagerImplTest {
 
     assertSame(newOwner.session(), sessionRegistry.find("transport-player").orElseThrow());
     assertSame(newOwner.session(), newBinding.session().orElseThrow());
-    assertEquals(Session.State.ACTIVE, newOwner.session().state());
+    assertEquals(PlayerIncarnation.State.ACTIVE, newOwner.session().state());
     assertTrue(sessionRegistry.unbind("transport-player", newPhysical.getId(),
         newOwner.generation()));
     assertTrue(sessionRegistry.close("transport-player"));
@@ -425,14 +425,14 @@ class ConnectionManagerImplTest {
     sessionManager.addDatagramForConnection(datagramChannel, 73, physical);
 
     ConnectionBinding binding = sessionManager.getConnectionBinding(physical.getId()).orElseThrow();
-    SessionRegistry.Binding owner =
+    PlayerIncarnationRegistry.Binding owner =
         sessionRegistry.bind("tcp-udp-player", physical.getId());
     assertTrue(binding.associate(owner));
 
     sessionManager.removeConnection(physical);
 
     assertNull(sessionManager.getConnectionByDatagram(73));
-    assertEquals(Session.State.ACTIVE, owner.session().state());
+    assertEquals(PlayerIncarnation.State.ACTIVE, owner.session().state());
     assertSame(owner.session(), sessionRegistry.find("tcp-udp-player").orElseThrow());
     assertTrue(sessionRegistry.unbind("tcp-udp-player", physical.getId(),
         owner.generation()));
@@ -445,13 +445,13 @@ class ConnectionManagerImplTest {
     ClientConnection channel = newMessageConnection(8081);
     Connection physical = sessionManager.createMessageConnection(channel);
     ConnectionBinding binding = sessionManager.getConnectionBinding(physical.getId()).orElseThrow();
-    SessionRegistry.Binding owner =
+    PlayerIncarnationRegistry.Binding owner =
         sessionRegistry.bind("websocket-player", physical.getId());
     assertTrue(binding.associate(owner));
 
     sessionManager.removeConnection(physical);
 
-    assertEquals(Session.State.ACTIVE, owner.session().state());
+    assertEquals(PlayerIncarnation.State.ACTIVE, owner.session().state());
     assertSame(owner.session(), sessionRegistry.find("websocket-player").orElseThrow());
     assertTrue(binding.session().isEmpty());
     assertFalse(binding.associate(owner));

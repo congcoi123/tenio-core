@@ -38,12 +38,12 @@ import com.tenio.core.entity.manager.RoomManager;
 import com.tenio.core.entity.replication.StateReplication;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.LocalStagedTcp;
-import com.tenio.core.network.entity.outbound.Response;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
-import com.tenio.core.server.session.SessionManager;
+import com.tenio.core.network.entity.outbound.Response;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
 import com.tenio.core.recovery.RecoveryManager;
+import com.tenio.core.server.session.PlayerLifecycleManager;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
 
 /**
@@ -211,12 +211,12 @@ public interface Server {
     ConnectionManager getConnectionManager();
 
     /**
-     * Returns the runtime authority for authenticated sessions.
+     * Returns the internal runtime authority for authenticated player incarnations.
      *
-     * @return the session manager
+     * @return the player lifecycle manager
      * @since 2.0.0
      */
-    SessionManager getSessionManager();
+    PlayerLifecycleManager getPlayerLifecycleManager();
 
     /**
      * @return optional persistent performance recorder, or null when disabled

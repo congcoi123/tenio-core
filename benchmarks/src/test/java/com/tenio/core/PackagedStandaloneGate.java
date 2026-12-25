@@ -27,7 +27,6 @@ package com.tenio.core;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectMethod;
 
 import com.tenio.core.api.ServerApi;
-import com.tenio.core.api.session.Session;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
 import com.tenio.core.entity.implement.DefaultPlayer;
@@ -38,24 +37,28 @@ import com.tenio.core.handler.event.EventPlayerConnectionReplacing;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.outbound.ConnectionResponse;
 import com.tenio.core.network.entity.outbound.Response;
+import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.network.jetty.engine.JettyHttpServer;
 import com.tenio.core.recovery.DefaultRecoveryManager;
 import com.tenio.core.recovery.RecoveryManager;
-import com.tenio.core.session.internal.SessionRegistry;
+import com.tenio.core.session.internal.PlayerIncarnation;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.api.MessageListenerProviders;
 import com.tenio.core.transport.api.TransportProvider;
 import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.configuration.TransportConfigurationSchemas;
-import com.tenio.core.transport.netty.NettyWebSocketServer;
 import com.tenio.core.transport.netty.NettyMessageListenerProvider;
+import com.tenio.core.transport.netty.NettyWebSocketServer;
 import com.tenio.core.transport.nio.NioDatagramListenerProvider;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import com.tenio.core.transport.protocol.ReliablePacketStream;
 import com.tenio.core.transport.staging.LocalStagingPilot;
 import java.io.PrintWriter;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -90,8 +93,8 @@ public final class PackagedStandaloneGate {
         Path reactor = Path.of(args[0]).toAbsolutePath().normalize();
         String version = args[1];
         var origins = Map.of(
-                "tenio-api", Session.class,
-                "tenio-services", SessionRegistry.class,
+                "tenio-api", Player.class,
+                "tenio-services", PlayerIncarnationRegistry.class,
                 "tenio-transport-spi", TransportProvider.class,
                 "tenio-transport-nio", NioTcpStreamTransportProvider.class,
                 "tenio-transport-websocket", NettyWebSocketServer.class,
@@ -208,6 +211,32 @@ public final class PackagedStandaloneGate {
                 throw new IllegalStateException("Wrong packaged entity origin: " + entry.getKey().getName());
             }
         }
+        for (String retired : List.of("com.tenio.core.api.session.Session",
+                "com.tenio.core.server.session.SessionManager",
+                "com.tenio.core.session.internal.SessionRegistry",
+                "com.tenio.core.session.internal.DefaultSession")) {
+            try {
+                Class.forName(retired);
+                throw new IllegalStateException("Retired lifecycle type: " + retired);
+            } catch (ClassNotFoundException expected) {
+                // The old public lifecycle and implementation types are absent.
+            }
+        }
+        if (Arrays.stream(Player.class.getMethods()).anyMatch(method ->
+                Set.of("getSession", "getIncarnation", "compareAndSetIncarnation").contains(method.getName()))
+                || Arrays.stream(Response.class.getMethods()).anyMatch(method ->
+                Set.of("setRecipientSession", "setRecipientSessions", "getRecipientSessions",
+                        "prioritizedUdp", "onlyUdp").contains(method.getName()))
+                || Arrays.stream(ConnectionResponse.class.getMethods()).anyMatch(method ->
+                Set.of("prioritizedUdp", "onlyUdp").contains(method.getName()))
+                || Response.class.getMethod("route", DeliveryRoute.class).getReturnType() != Response.class
+                || ConnectionResponse.class.getMethod("route", DeliveryRoute.class).getReturnType()
+                    != ConnectionResponse.class
+                || PlayerIncarnation.class.getProtectionDomain().getCodeSource().getLocation()
+                    .equals(Player.class.getProtectionDomain().getCodeSource().getLocation())) {
+            throw new IllegalStateException("Unexpected packaged Player lifecycle or route API");
+        }
+
         var request = LauncherDiscoveryRequestBuilder.request()
                 .selectors(
                         selectMethod(ConfiguredTransportLauncherTest.class,
@@ -245,6 +274,6 @@ public final class PackagedStandaloneGate {
             summary.printFailuresTo(new PrintWriter(System.err, true));
             throw new IllegalStateException("Packaged standalone verification did not pass all selected tests");
         }
-        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=11");
+        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=11 playerLifecycle=merged deliveryRoute=capability");
     }
 }

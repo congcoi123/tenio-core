@@ -28,12 +28,11 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.session.internal.PlayerIncarnation;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry.Binding;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry.RecoveryBinding;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.session.ConnectionBinding;
-import com.tenio.core.session.internal.SessionRegistry;
-import com.tenio.core.session.internal.SessionRegistry.Binding;
-import com.tenio.core.session.internal.SessionRegistry.RecoveryBinding;
-import com.tenio.core.api.session.Session;
-
 import java.util.Objects;
 import java.util.Optional;
 
@@ -47,14 +46,14 @@ import java.util.Optional;
  *
  * @since 2.0.0
  */
-public final class SessionManager {
+public final class PlayerLifecycleManager {
 
-    private final SessionRegistry registry = new SessionRegistry();
+    private final PlayerIncarnationRegistry registry = new PlayerIncarnationRegistry();
 
     /**
      * Creates an empty runtime session manager.
      */
-    public SessionManager() {
+    public PlayerLifecycleManager() {
         // Sessions are created only after the application approves login.
     }
 
@@ -68,18 +67,18 @@ public final class SessionManager {
      * @throws IllegalStateException if ownership cannot be published, or the identity already exists
      * @throws NullPointerException if the player is null
      */
-    public Session login(Player player, Connection connection, ConnectionBinding physical) {
+    public PlayerIncarnation login(Player player, Connection connection, ConnectionBinding physical) {
         Objects.requireNonNull(player, "player");
         PlayerOwnership ownership = PlayerOwnership.require(player);
         synchronized (player) {
-            if (player.getSession().isPresent() || (connection != null && !eligible(player, connection, physical))
+            if (PlayerOwnership.incarnationOf(player).isPresent() || (connection != null && !eligible(player, connection, physical))
                     || (connection == null && (physical != null || player.getConnection().isPresent()))) {
                 throw new IllegalStateException("Login has no eligible initial owner or is already authenticated");
             }
-            Session logical = registry.open(player.getIdentity());
+            PlayerIncarnation logical = registry.open(player.getIdentity());
             boolean published = false;
             try {
-                if (!ownership.compareAndSetSession(null, logical)) {
+                if (!ownership.compareAndSetIncarnation(null, logical)) {
                     throw new IllegalStateException("Player session was already published");
                 }
                 if (connection != null && !attach(player, connection, physical)) {
@@ -90,7 +89,7 @@ public final class SessionManager {
             } finally {
                 if (!published) {
                     registry.close(player.getIdentity(), logical);
-                    ownership.compareAndSetSession(logical, null);
+                    ownership.compareAndSetIncarnation(logical, null);
                 }
             }
         }
@@ -110,7 +109,7 @@ public final class SessionManager {
             if (!eligible(player, connection, physical)) {
                 return false;
             }
-            Session logical = player.getSession().orElse(null);
+            PlayerIncarnation logical = PlayerOwnership.incarnationOf(player).orElse(null);
             if (logical == null) {
                 return false;
             }
@@ -121,7 +120,7 @@ public final class SessionManager {
             boolean attached = false;
             try {
                 attached = physical.associate(binding) && eligible(player, connection, physical)
-                        && player.getSession().orElse(null) == logical
+                        && PlayerOwnership.incarnationOf(player).orElse(null) == logical
                         && physical.playerAssociation().orElse(null) == binding;
                 return attached;
             } finally {
@@ -167,7 +166,7 @@ public final class SessionManager {
      */
     public boolean detach(Player player, Connection connection) {
         synchronized (player) {
-            Session logical = player.getSession().orElse(null);
+            PlayerIncarnation logical = PlayerOwnership.incarnationOf(player).orElse(null);
             return logical != null && currentBinding(player.getIdentity())
                     .filter(binding -> binding.session() == logical
                             && binding.physicalConnectionId() == connection.getId())
@@ -184,7 +183,7 @@ public final class SessionManager {
      * @return whether the exact player and connection are still current
      */
     public boolean isCurrent(Player player, Connection connection) {
-        Session logical = player.getSession().orElse(null);
+        PlayerIncarnation logical = PlayerOwnership.incarnationOf(player).orElse(null);
         return logical != null && player.getConnection().orElse(null) == connection
                 && registry.currentBinding(player.getIdentity())
                 .filter(binding -> binding.session() == logical && binding.physicalConnectionId() == connection.getId())
@@ -199,7 +198,7 @@ public final class SessionManager {
      * @return the frozen owner token, or empty when detached or no longer retained
      * @since 2.0.0
      */
-    public Optional<Binding> capture(Session session) {
+    public Optional<Binding> capture(PlayerIncarnation session) {
         Objects.requireNonNull(session, "session");
         return session.playerId().flatMap(registry::currentBinding)
                 .filter(binding -> binding.session() == session);
@@ -212,7 +211,7 @@ public final class SessionManager {
      * @return whether the same incarnation remains registered
      * @since 2.0.0
      */
-    public boolean isRetained(Session session) {
+    public boolean isRetained(PlayerIncarnation session) {
         Objects.requireNonNull(session, "session");
         return session.playerId().flatMap(registry::find).orElse(null) == session;
     }
@@ -228,7 +227,7 @@ public final class SessionManager {
      * @since 2.0.0
      */
     public boolean isCurrent(Player player, Connection connection, Binding expected) {
-        return expected != null && player.getSession().orElse(null) == expected.session()
+        return expected != null && PlayerOwnership.incarnationOf(player).orElse(null) == expected.session()
                 && player.getConnection().orElse(null) == connection
                 && connection.getId() == expected.physicalConnectionId()
                 && connection.isActivated() && connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)
@@ -270,7 +269,7 @@ public final class SessionManager {
      * @param playerId the approved player identity
      * @return the session, if retained
      */
-    public Optional<Session> find(String playerId) {
+    public Optional<PlayerIncarnation> find(String playerId) {
         return registry.find(playerId);
     }
 
@@ -292,7 +291,7 @@ public final class SessionManager {
      */
     public Optional<RecoveryBinding> claimRecovery(Player player) {
         synchronized (player) {
-            return player.getSession().flatMap(session -> registry.claimRecovery(player.getIdentity(), session));
+            return PlayerOwnership.incarnationOf(player).flatMap(session -> registry.claimRecovery(player.getIdentity(), session));
         }
     }
 
@@ -324,7 +323,7 @@ public final class SessionManager {
      */
     public boolean close(Player player) {
         synchronized (player) {
-            Session logical = player.getSession().orElse(null);
+            PlayerIncarnation logical = PlayerOwnership.incarnationOf(player).orElse(null);
             if (logical == null) {
                 return false;
             }
@@ -332,15 +331,31 @@ public final class SessionManager {
             if (!registry.close(player.getIdentity(), logical)) {
                 return false;
             }
-            ownership.compareAndSetSession(logical, null);
+            ownership.compareAndSetIncarnation(logical, null);
             return true;
         }
     }
 
     /**
-     * Terminates remaining sessions after physical connection and processor shutdown.
+     * Retires remaining incarnations after physical connection and processor shutdown.
+     * Clears only closed incarnation references from the final registered Player snapshot.
+     * Admission and recovery must be stopped before invoking this operation.
+     *
+     * @param players the final registered-player snapshot
+     * @since 2.0.0
      */
-    public void shutdown() {
+    public void shutdown(Iterable<Player> players) {
+        Objects.requireNonNull(players, "players");
         registry.shutdown();
+        for (Player player : players) {
+            synchronized (player) {
+                if (player instanceof PlayerOwnership ownership) {
+                    var incarnation = ownership.getIncarnation().orElse(null);
+                    if (incarnation != null && incarnation.state() == PlayerIncarnation.State.CLOSED) {
+                        ownership.compareAndSetIncarnation(incarnation, null);
+                    }
+                }
+            }
+        }
     }
 }

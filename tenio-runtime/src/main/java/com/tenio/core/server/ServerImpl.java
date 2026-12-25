@@ -65,6 +65,7 @@ import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
 import com.tenio.core.network.codec.encryption.BinaryPacketEncryptor;
 import com.tenio.core.network.configuration.SocketConfiguration;
+import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.inbound.policy.RequestPolicy;
 import com.tenio.core.network.entity.outbound.Response;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
@@ -82,28 +83,26 @@ import com.tenio.core.scheduler.ScheduledJobs;
 import com.tenio.core.scheduler.job.MaintenanceJob;
 import com.tenio.core.scheduler.job.MetricReportJob;
 import com.tenio.core.scheduler.job.PerformanceJob;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
-import com.tenio.core.server.session.SessionManager;
 import com.tenio.core.server.core.ZeroProcessor;
 import com.tenio.core.server.core.ZeroProcessorImpl;
+import com.tenio.core.server.session.PlayerLifecycleManager;
 import com.tenio.core.server.setting.ConfigurationAssessment;
-import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
-import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
-import com.tenio.core.transport.configuration.ConfiguredStreamListener;
-import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.api.MessageListenerProviders;
-import com.tenio.core.transport.configuration.ConfiguredMessageListener;
+import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
-import com.tenio.core.transport.configuration.TransportServerConfig;
-import java.util.Map;
+import com.tenio.core.transport.configuration.ConfiguredMessageListener;
+import com.tenio.core.transport.configuration.ConfiguredNioTcpSettings;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
+import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
 import com.tenio.core.transport.configuration.TcpTransportSelection;
-
+import com.tenio.core.transport.configuration.TransportServerConfig;
 import java.awt.GraphicsEnvironment;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -118,7 +117,7 @@ public final class ServerImpl extends SystemLogger implements Server {
     private final EventManager eventManager;
     private final RoomManager roomManager;
     private final PlayerManager playerManager;
-    private final SessionManager sessions = new SessionManager();
+    private final PlayerLifecycleManager sessions = new PlayerLifecycleManager();
     private final ChannelManager channelManager;
     private final DatagramChannelManager datagramChannelManager;
     private final ZeroProcessor zeroProcessor;
@@ -732,7 +731,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         }
         zeroProcessor.setMaxNumberPlayers(configuration.getInt(CoreConfigurationType.PROP_MAX_NUMBER_PLAYERS));
         zeroProcessor.setConnectionManager(network.getConnectionManager());
-        zeroProcessor.setSessionManager(sessions);
+        zeroProcessor.setPlayerLifecycleManager(sessions);
         zeroProcessor.setPlayerManager(playerManager);
         zeroProcessor.setThreadPoolSize(configuration.getInt(CoreConfigurationType.WORKER_PROCESSOR));
         zeroProcessor.setKeepPlayerOnDisconnection(configuration.getBoolean(CoreConfigurationType.PROP_KEEP_PLAYER_ON_DISCONNECTION));
@@ -843,7 +842,7 @@ public final class ServerImpl extends SystemLogger implements Server {
             sessionManager.getOperationalHistory().close();
         }
         zeroProcessor.shutdown();
-        sessions.shutdown();
+        sessions.shutdown(playerManager.getSnapshotPlayersList());
         if (clientCommandManager != null) {
             clientCommandManager.clear();
         }
@@ -941,7 +940,7 @@ public final class ServerImpl extends SystemLogger implements Server {
     }
 
     @Override
-    public SessionManager getSessionManager() {
+    public PlayerLifecycleManager getPlayerLifecycleManager() {
         return sessions;
     }
 

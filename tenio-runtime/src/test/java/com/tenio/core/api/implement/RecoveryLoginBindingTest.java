@@ -37,9 +37,9 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
-import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
@@ -48,7 +48,7 @@ import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.server.Server;
-import com.tenio.core.server.session.SessionManager;
+import com.tenio.core.server.session.PlayerLifecycleManager;
 import com.tenio.core.transport.session.ConnectionBinding;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,7 +67,7 @@ class RecoveryLoginBindingTest {
   private final ConnectionManager sessions = mock(ConnectionManager.class);
   private final Player player = DefaultPlayer.newInstance("alice");
   private final Connection session = mock(ConnectionContext.class);
-  private final SessionManager registry = new SessionManager();
+  private final PlayerLifecycleManager registry = new PlayerLifecycleManager();
   private final ConnectionBinding physical = new ConnectionBinding();
 
   @BeforeEach
@@ -75,7 +75,7 @@ class RecoveryLoginBindingTest {
     when(server.getPlayerManager()).thenReturn(players);
     when(server.getEventManager()).thenReturn(events);
     when(server.getConnectionManager()).thenReturn(sessions);
-    when(server.getSessionManager()).thenReturn(registry);
+    when(server.getPlayerLifecycleManager()).thenReturn(registry);
     var recovery = mock(RecoveryManager.class);
     when(server.getRecoveryManager()).thenReturn(recovery);
     when(players.createPlayerWithConnection("alice", session)).thenReturn(player);
@@ -95,7 +95,7 @@ class RecoveryLoginBindingTest {
       var bound = registry.currentBinding("alice").orElseThrow();
       assertEquals(7L, bound.physicalConnectionId());
       assertSame(bound.session(), association.session());
-      assertSame(bound.session(), player.getSession().orElseThrow());
+      assertSame(bound.session(), PlayerOwnership.incarnationOf(player).orElseThrow());
       assertEquals(bound.generation(), association.generation());
       return null;
     }).when(events).emit(ServerEvent.PLAYER_LOGIN, player);
@@ -119,7 +119,7 @@ class RecoveryLoginBindingTest {
         () -> ServerApiImpl.newInstance(server).login("alice", session));
     assertFalse(registry.currentBinding("alice").isPresent());
     assertFalse(physical.playerAssociation().isPresent());
-    assertTrue(player.getSession().isEmpty());
+    assertTrue(PlayerOwnership.incarnationOf(player).isEmpty());
     assertTrue(registry.find("alice").isEmpty());
     verify(events, never()).emit(ServerEvent.PLAYER_LOGIN, player);
     verify(session).close(ConnectionDisconnectMode.REFUSED_CONNECTION,
@@ -130,8 +130,8 @@ class RecoveryLoginBindingTest {
   void ordinaryLoginWithoutRecoveryHasTheSameLogicalOwner() {
     when(server.getRecoveryManager()).thenReturn(null);
     ServerApiImpl.newInstance(server).login("alice", session);
-    assertSame(player.getSession().orElseThrow(), registry.find("alice").orElseThrow());
-    assertSame(player.getSession().orElseThrow(), physical.session().orElseThrow());
+    assertSame(PlayerOwnership.incarnationOf(player).orElseThrow(), registry.find("alice").orElseThrow());
+    assertSame(PlayerOwnership.incarnationOf(player).orElseThrow(), physical.session().orElseThrow());
     verify(events).emit(ServerEvent.PLAYER_LOGIN, player);
   }
 
@@ -140,8 +140,10 @@ class RecoveryLoginBindingTest {
     Player bot = DefaultPlayer.newInstance("bot");
     when(players.createPlayer("bot")).thenReturn(bot);
     ServerApiImpl.newInstance(server).login("bot");
-    assertSame(bot.getSession().orElseThrow(), registry.find("bot").orElseThrow());
+    assertSame(PlayerOwnership.incarnationOf(bot).orElseThrow(), registry.find("bot").orElseThrow());
     assertTrue(registry.currentBinding("bot").isEmpty());
+    assertEquals(registry.find("bot").orElseThrow().id(), bot.getIncarnationId().orElseThrow());
+    assertFalse(bot.isReconnectGracePeriodExpired());
     verify(events).emit(ServerEvent.PLAYER_LOGIN, bot);
   }
 }

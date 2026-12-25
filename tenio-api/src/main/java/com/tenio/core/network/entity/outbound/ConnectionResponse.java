@@ -27,7 +27,7 @@ package com.tenio.core.network.entity.outbound;
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
-
+import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import java.util.Collection;
 
 /**
@@ -66,18 +66,15 @@ public interface ConnectionResponse {
     ConnectionResponse setRecipientConnections(Collection<Connection> connections);
 
     /**
-     * Prefers an available UDP association for non-final messages.
+     * Selects a delivery capability independently of outbound queue behavior.
+     * The default is reliable delivery; unavailable datagrams fall back only
+     * when the selected route permits it. No send is retried on another path.
      *
+     * @param route the non-null delivery route
      * @return this builder
+     * @since 2.0.0
      */
-    ConnectionResponse prioritizedUdp();
-
-    /**
-     * Restricts non-final delivery to UDP; does not fall back to reliable channels.
-     *
-     * @return this builder
-     */
-    ConnectionResponse onlyUdp();
+    ConnectionResponse route(DeliveryRoute route);
 
     /**
      * Requests supported application packet encryption.
@@ -101,10 +98,10 @@ public interface ConnectionResponse {
 
     /**
      * Writes a final reply and closes the explicitly addressed reliable connections.
-     * UDP-only delivery is not permitted. If the last packet cannot be admitted or written,
+     * Datagram-only delivery is not permitted. If the last packet cannot be admitted or written,
      * the recipients close without waiting for that unsent packet.
      *
-     * @throws IllegalStateException if the builder specifies UDP-only or logical targets
+     * @throws IllegalStateException if the builder specifies Datagram-only or player targets
      */
     void writeThenClose();
 }

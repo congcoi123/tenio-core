@@ -49,12 +49,11 @@ import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.CreatedRoomException;
 import com.tenio.core.exception.PlayerJoinedRoomException;
 import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
 import com.tenio.core.server.Server;
-import com.tenio.core.server.session.SessionManager;
-
+import com.tenio.core.server.session.PlayerLifecycleManager;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -102,7 +101,7 @@ class ServerApiTest {
 
   @BeforeEach
   void initialization() {
-    Mockito.lenient().when(server.getSessionManager()).thenReturn(Mockito.mock(SessionManager.class));
+    Mockito.lenient().when(server.getPlayerLifecycleManager()).thenReturn(Mockito.mock(PlayerLifecycleManager.class));
     serverApi = ServerApiImpl.newInstance(server);
   }
 

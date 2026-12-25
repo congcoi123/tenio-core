@@ -26,7 +26,6 @@ package com.tenio.core.entity;
 
 import com.tenio.core.entity.define.room.PlayerRoleInRoom;
 import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.api.session.Session;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -71,7 +70,7 @@ import java.util.function.Consumer;
  * as they may be accessed from multiple threads concurrently. The interface
  * provides atomic operations for state changes and property management.
  *
- * <p>Player lifecycle is managed by the server; session identity is independent
+ * <p>Player lifecycle is managed by the server; the authenticated incarnation is independent
  * of the current connection.
  *
 
@@ -224,12 +223,12 @@ public interface Player {
   Optional<Connection> getConnection();
 
   /**
-   * Returns the same authenticated session throughout retained reconnects.
+   * Returns the authenticated incarnation identifier, stable through recovery.
    *
-   * @return the session, or empty before login or after permanent logout
+   * @return the incarnation identifier, or empty before login or after permanent logout
    * @since 2.0.0
    */
-  Optional<Session> getSession();
+  Optional<String> getIncarnationId();
 
   /**
    * Determines whether the player is in a room.

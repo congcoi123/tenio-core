@@ -24,8 +24,8 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.staging;
 
-import com.tenio.core.api.session.Session;
-import com.tenio.core.session.internal.SessionRegistry;
+import com.tenio.core.session.internal.PlayerIncarnation;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.TransportProvider;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import com.tenio.core.transport.protocol.ReliablePacketStream;
@@ -191,8 +191,8 @@ public final class LocalPilotProcessScenarios {
         var classpathEntries = new LinkedHashSet<String>();
         for (Class<?> type : List.of(LocalPilotProcessScenarios.class,
             LocalStagingPilot.class, NioTcpStreamTransportProvider.class,
-            Session.class,
-            SessionRegistry.class,
+            PlayerIncarnation.class,
+            PlayerIncarnationRegistry.class,
             TransportProvider.class,
             ReliablePacketStream.class)) {
           classpathEntries.add(Path.of(type.getProtectionDomain().getCodeSource()

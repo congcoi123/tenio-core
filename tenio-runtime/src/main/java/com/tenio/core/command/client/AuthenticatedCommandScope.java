@@ -26,16 +26,14 @@ package com.tenio.core.command.client;
 
 import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.server.session.SessionManager;
-import com.tenio.core.session.internal.SessionRegistry.Binding;
-import com.tenio.core.api.session.Session;
-
+import com.tenio.core.server.session.PlayerLifecycleManager;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry.Binding;
 import java.util.Objects;
 import java.util.Optional;
 
 /**
  * Captured authenticated command ownership for synchronous response construction on the executing
- * thread. A response to the same player/session may not follow an intervening replacement.
+ * thread. A response to the same player may not follow an intervening replacement.
  *
  * <p>Scopes are not inherited by independently scheduled tasks; those tasks must capture their
  * response address before crossing the asynchronous boundary or intentionally address a fresh
@@ -69,18 +67,6 @@ public final class AuthenticatedCommandScope {
     }
 
     /**
-     * Retrieves the original authenticated generation when addressing the same session.
-     *
-     * @param session the response target
-     * @return the command's original ownership token, if it belongs to that incarnation
-     */
-    public static Optional<Binding> forSession(Session session) {
-        Context context = CURRENT.get();
-        return context != null && context.binding().session() == session
-                ? Optional.of(context.binding()) : Optional.empty();
-    }
-
-    /**
      * Runs a synchronous authenticated event callback only for the actual captured sender.
      * Responses addressed within this invocation are fenced to that sender's generation.
      *
@@ -92,7 +78,7 @@ public final class AuthenticatedCommandScope {
      * @return whether the invocation ran
      * @since 2.0.0
      */
-    public static boolean runIfCurrent(SessionManager manager, Player player, Connection connection,
+    public static boolean runIfCurrent(PlayerLifecycleManager manager, Player player, Connection connection,
             Binding binding, Runnable invocation) {
         Objects.requireNonNull(invocation, "invocation");
         if (!manager.isCurrent(player, connection, binding)) {

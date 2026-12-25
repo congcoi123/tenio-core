@@ -59,7 +59,7 @@ import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
 import com.tenio.core.server.Server;
-import com.tenio.core.server.session.SessionManager;
+import com.tenio.core.server.session.PlayerLifecycleManager;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.Iterator;
@@ -91,7 +91,7 @@ class ServerApiImplTest {
   @BeforeEach
   void setUp() {
     server = mock(Server.class);
-    when(server.getSessionManager()).thenReturn(mock(SessionManager.class));
+    when(server.getPlayerLifecycleManager()).thenReturn(mock(PlayerLifecycleManager.class));
     playerManager = mock(PlayerManager.class);
     roomManager = mock(RoomManager.class);
     channelManager = mock(ChannelManager.class);

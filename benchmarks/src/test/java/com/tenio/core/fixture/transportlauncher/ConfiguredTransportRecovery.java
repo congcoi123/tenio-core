@@ -30,6 +30,7 @@ import com.tenio.common.data.msgpack.element.MsgPackMap;
 import com.tenio.common.data.zero.ZeroMap;
 import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.entity.Player;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.recovery.RecoveryManager;
@@ -59,7 +60,7 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
 
   @Override
   public Snapshot snapshot(Player player, long sequence) {
-    var logical = ServerImpl.getInstance().getSessionManager()
+    var logical = ServerImpl.getInstance().getPlayerLifecycleManager()
         .find(player.getIdentity()).orElseThrow();
     return new Snapshot(sequence, DataUtility.newZeroMap()
         .putInteger("score", (Integer) player.getProperty(SCORE))
@@ -77,10 +78,10 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
   public void resumed(Player player, Connection session, RecoveryManager.Result result) {
     var snapshot = result.snapshot();
     var map = (ZeroMap) DataUtility.binariesToCollection(snapshot.type(), snapshot.bytes());
-    var binding = ServerImpl.getInstance().getSessionManager()
+    var binding = ServerImpl.getInstance().getPlayerLifecycleManager()
         .currentBinding(player.getIdentity()).orElseThrow();
     if (binding.physicalConnectionId() != session.getId()
-        || player.getSession().orElseThrow() != binding.session()) {
+        || PlayerOwnership.incarnationOf(player).orElseThrow() != binding.session()) {
       throw new IllegalStateException("Recovery reply has no current physical owner");
     }
     String marker = map.getString("logical");

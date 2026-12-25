@@ -24,8 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
-import com.tenio.core.transport.nio.NioDatagramSender;
-import com.tenio.core.entity.internal.PlayerOwnership;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -46,22 +44,24 @@ import com.tenio.core.api.ServerApi;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
+import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.server.session.SessionManager;
-import com.tenio.core.api.session.Session;
 import com.tenio.core.network.security.filter.DefaultConnectionFilter;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
 import com.tenio.core.server.core.ZeroProcessorImpl;
+import com.tenio.core.server.session.PlayerLifecycleManager;
+import com.tenio.core.session.internal.PlayerIncarnation;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
 import com.tenio.core.transport.configuration.LocalStagedTcpSettings;
+import com.tenio.core.transport.nio.NioDatagramSender;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -115,10 +115,10 @@ class LocalStagedTcpConnectionTest {
     var players = mock(PlayerManager.class);
     Player player = mock(PlayerOwnership.class);
     var current = new AtomicReference<Connection>();
-    var logical = new SessionManager();
-    var logicalReference = new AtomicReference<Session>();
-    when(player.getSession()).thenAnswer(ignored -> Optional.ofNullable(logicalReference.get()));
-    when(PlayerOwnership.require(player).compareAndSetSession(nullable(Session.class), nullable(Session.class)))
+    var logical = new PlayerLifecycleManager();
+    var logicalReference = new AtomicReference<PlayerIncarnation>();
+    when(PlayerOwnership.require(player).getIncarnation()).thenAnswer(ignored -> Optional.ofNullable(logicalReference.get()));
+    when(PlayerOwnership.require(player).compareAndSetIncarnation(nullable(PlayerIncarnation.class), nullable(PlayerIncarnation.class)))
         .thenAnswer(call -> logicalReference.compareAndSet(call.getArgument(0), call.getArgument(1)));
     when(player.getIdentity()).thenReturn(PLAYER);
     when(player.getConnection()).thenAnswer(ignored -> Optional.ofNullable(current.get()));
@@ -131,7 +131,7 @@ class LocalStagedTcpConnectionTest {
         DatagramChannelManager.newInstance());
     processor.setPlayerManager(players);
     processor.setConnectionManager(manager);
-    processor.setSessionManager(logical);
+    processor.setPlayerLifecycleManager(logical);
     processor.setMaxNumberPlayers(4);
     processor.setKeepPlayerOnDisconnection(false);
     processor.setThreadPoolSize(1);
@@ -209,7 +209,7 @@ class LocalStagedTcpConnectionTest {
         Connection original = loggedIn.poll(TIMEOUT, TimeUnit.SECONDS);
         assertNotNull(original);
         assertSame(original, manager.getConnectionById(original.getId()));
-        Session originalLogical = player.getSession().orElseThrow();
+        PlayerIncarnation originalLogical = PlayerOwnership.incarnationOf(player).orElseThrow();
         assertTrue(original.isStagedTcp());
         assertTrue(original.isTcp());
         assertFalse(original.containsUdp());
@@ -224,7 +224,7 @@ class LocalStagedTcpConnectionTest {
           assertNotNull(next);
           assertNotEquals(original.getId(), next.getId());
           assertSame(next, current.get());
-          assertSame(originalLogical, player.getSession().orElseThrow());
+          assertSame(originalLogical, PlayerOwnership.incarnationOf(player).orElseThrow());
           assertEquals(next.getId(), logical.currentBinding(PLAYER)
               .orElseThrow().physicalConnectionId());
           assertEquals(-1, first.getInputStream().read());
@@ -259,7 +259,7 @@ class LocalStagedTcpConnectionTest {
       assertEquals(0, manager.getSnapshotConnectionCount());
       assertTrue(logical.currentBinding(PLAYER).isEmpty());
       assertTrue(logical.find(PLAYER).isEmpty());
-      assertTrue(player.getSession().isEmpty());
+      assertTrue(PlayerOwnership.incarnationOf(player).isEmpty());
       assertEquals(1L, network.getNetworkWriterStatistic().getWrittenPackets());
       var traffic = staged.trafficSnapshot();
       assertEquals(encode(login).length + encode(reconnect).length + 2L * encode(normal).length,

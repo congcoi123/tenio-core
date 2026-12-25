@@ -24,13 +24,12 @@ THE SOFTWARE.
 
 package com.tenio.core.server.core;
 
-import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.admin.OperationalHistory;
 import com.tenio.core.api.ServerApi;
-import com.tenio.core.command.client.ClientCommandManager;
 import com.tenio.core.command.client.AuthenticatedCommandScope;
+import com.tenio.core.command.client.ClientCommandManager;
 import com.tenio.core.command.client.ClientCommandPolicy;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
@@ -39,27 +38,27 @@ import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerLeaveRoomMode;
 import com.tenio.core.entity.define.result.AccessDatagramChannelResult;
 import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.entity.inbound.Request;
-import com.tenio.core.network.entity.inbound.implement.DatagramRequest;
-import com.tenio.core.network.entity.inbound.implement.ConnectionRequest;
-import com.tenio.core.network.entity.inbound.policy.RequestPolicy;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.entity.inbound.Request;
+import com.tenio.core.network.entity.inbound.implement.ConnectionRequest;
+import com.tenio.core.network.entity.inbound.implement.DatagramRequest;
+import com.tenio.core.network.entity.inbound.policy.RequestPolicy;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
 import com.tenio.core.processor.AbstractProcessor;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.recovery.RecoveryPolicy;
-import com.tenio.core.server.session.SessionManager;
-import com.tenio.core.session.internal.SessionRegistry.RecoveryBinding;
-
+import com.tenio.core.server.session.PlayerLifecycleManager;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry.RecoveryBinding;
+import com.tenio.core.transport.channel.DatagramSender;
 import java.io.IOException;
 import java.net.SocketAddress;
-import com.tenio.core.transport.channel.DatagramSender;
 import java.util.Optional;
 import java.util.concurrent.RejectedExecutionException;
 
@@ -73,7 +72,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
     private final ServerApi serverApi;
     private final DatagramChannelManager datagramChannelManager;
     private ConnectionManager connectionManager;
-    private SessionManager sessionManager;
+    private PlayerLifecycleManager sessionManager;
     private PlayerManager playerManager;
     private RequestPolicy requestPolicy;
     private int maxNumberPlayers;
@@ -528,7 +527,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
             if (sessionManager == null) {
                 eventManager.emit(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER, player, message);
             } else {
-                var expected = player.getSession().flatMap(sessionManager::capture).orElse(null);
+                var expected = PlayerOwnership.incarnationOf(player).flatMap(sessionManager::capture).orElse(null);
                 AuthenticatedCommandScope.runIfCurrent(sessionManager, player, session, expected,
                         () -> eventManager.emit(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER, player, message));
             }
@@ -537,7 +536,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
 
     private void routeClientCommand(Player player, Connection connection, DataCollection message) {
         // Capture the ownership of the actual sender, never a later player-side connection.
-        var logical = player.getSession().orElse(null);
+        var logical = PlayerOwnership.incarnationOf(player).orElse(null);
         var owner = sessionManager == null || logical == null ? null
                 : sessionManager.capture(logical).orElse(null);
         if (sessionManager != null && !sessionManager.isCurrent(player, connection, owner)) {
@@ -674,7 +673,7 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
     }
 
     @Override
-    public void setSessionManager(SessionManager sessionManager) {
+    public void setPlayerLifecycleManager(PlayerLifecycleManager sessionManager) {
         this.sessionManager = sessionManager;
     }
 

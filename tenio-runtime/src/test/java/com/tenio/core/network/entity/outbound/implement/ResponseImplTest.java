@@ -24,24 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.outbound.implement;
 
-import com.tenio.common.data.DataCollection;
-import com.tenio.common.data.DataType;
-import com.tenio.core.entity.Player;
-import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.server.Server;
-import com.tenio.core.server.ServerImpl;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -52,6 +34,24 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import com.tenio.common.data.DataCollection;
+import com.tenio.common.data.DataType;
+import com.tenio.core.entity.Player;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
+import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
+import com.tenio.core.server.Server;
+import com.tenio.core.server.ServerImpl;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 
 /**
  * Exercises response impl behavior through {@code testNewInstance}, {@code testNewInstanceCreatesNonNull}, {@code
@@ -168,7 +168,7 @@ class ResponseImplTest {
         when(session.isTcp()).thenReturn(true);
         when(session.containsUdp()).thenReturn(true);
 
-        response.prioritizedUdp().setRecipientConnection(session);
+        response.route(DeliveryRoute.PREFER_DATAGRAM).setRecipientConnection(session);
 
         assertNotNull(response.getRecipientDatagramConnections());
         assertTrue(response.getRecipientDatagramConnections().contains(session));
@@ -181,7 +181,7 @@ class ResponseImplTest {
         when(session.isTcp()).thenReturn(true);
         when(session.containsUdp()).thenReturn(true);
 
-        response.onlyUdp().setRecipientConnection(session);
+        response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(session);
 
         assertNotNull(response.getRecipientDatagramConnections());
         assertTrue(response.getRecipientDatagramConnections().contains(session));
@@ -194,7 +194,7 @@ class ResponseImplTest {
         when(session.isTcp()).thenReturn(true);
         when(session.containsUdp()).thenReturn(false);
 
-        response.onlyUdp().setRecipientConnection(session);
+        response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(session);
 
         assertNull(response.getRecipientSocketConnections());
         assertNull(response.getRecipientDatagramConnections());
@@ -207,7 +207,7 @@ class ResponseImplTest {
         when(session.isTcp()).thenReturn(false);
         when(session.isWebSocket()).thenReturn(true);
 
-        response.onlyUdp().setRecipientConnection(session);
+        response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(session);
 
         assertNull(response.getRecipientSocketConnections());
         assertNull(response.getRecipientDatagramConnections());
@@ -283,7 +283,7 @@ class ResponseImplTest {
     @Test
     void unassociatedPlayerIsIgnoredWhenOnlyUdp() {
         Player player = mock(Player.class);
-        response.onlyUdp().setRecipientPlayer(player);
+        response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientPlayer(player);
         response.prepareRecipients(mockServer, false);
         assertTrue(response.getRecipientPlayers().isEmpty());
         assertNull(response.getNonConnectionRecipientPlayers());

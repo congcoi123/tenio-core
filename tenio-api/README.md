@@ -34,7 +34,7 @@
 
 ## Module boundary
 
-ServerApi, Player, Room, Channel, Session and Connection contracts, room settings,
+ServerApi, Player, Room, Channel and Connection contracts, room settings,
 membership and default slot/credential policies, responses, provider-neutral event
 callbacks, recovery policy/results, annotations, replication and room discovery.
 Uses the JDK and TenIO Common for shared data messages and room-builder logging.
@@ -42,7 +42,8 @@ No runtime or transport-provider dependency.
 
 Connection exposes provider-neutral metadata and explicit close, not native
 handles, decoder state, mutable queues, association publication or transport
-accounting. Player exposes its current Session and Connection without setters.
+accounting. Player exposes its authenticated incarnation ID and optional Connection without ownership setters.
+Ordinary responses address Player; control replies address Connection. See the [lifecycle guide](../docs/lifecycle/README.md).
 Use server operations for login, logout and recovery. Native refusal and packet
 callbacks stay in runtime.
 

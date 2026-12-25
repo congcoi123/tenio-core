@@ -24,34 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.recovery;
 
-import com.tenio.common.data.DataCollection;
-import com.tenio.common.data.zero.utility.ZeroUtility;
-import com.tenio.core.api.ServerApi;
-import com.tenio.core.api.session.Session;
-import com.tenio.core.configuration.define.ServerEvent;
-import com.tenio.core.entity.Player;
-import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
-import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
-import com.tenio.core.entity.internal.PlayerOwnership;
-import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.define.TransportType;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.entity.connection.manager.ConnectionManager;
-import com.tenio.core.network.entity.inbound.implement.ConnectionRequest;
-import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
-import com.tenio.core.server.core.ZeroProcessorImpl;
-import com.tenio.core.server.session.SessionManager;
-import com.tenio.core.transport.session.ConnectionBinding;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
-import org.mockito.ArgumentMatchers;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -66,6 +38,34 @@ import static org.mockito.Mockito.same;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+
+import com.tenio.common.data.DataCollection;
+import com.tenio.common.data.zero.utility.ZeroUtility;
+import com.tenio.core.api.ServerApi;
+import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.entity.Player;
+import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
+import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.entity.internal.PlayerOwnership;
+import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.network.define.TransportType;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.entity.inbound.implement.ConnectionRequest;
+import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
+import com.tenio.core.server.core.ZeroProcessorImpl;
+import com.tenio.core.server.session.PlayerLifecycleManager;
+import com.tenio.core.session.internal.PlayerIncarnation;
+import com.tenio.core.transport.session.ConnectionBinding;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentMatchers;
 
 /**
  * Exercises recovery processor behavior through {@code tcpAndWebSocketUseTheSameValidatedRecoveryAndEventOrder},
@@ -84,11 +84,11 @@ class RecoveryProcessorTest {
         var player = RecoveryManagerTest.player("alice");
         Connection session = mock(ConnectionContext.class);
         var playerConnection = new AtomicReference<Connection>();
-        var playerSession = new AtomicReference<Session>();
+        var playerSession = new AtomicReference<PlayerIncarnation>();
         when(player.getConnection()).thenAnswer(call -> Optional.ofNullable(playerConnection.get()));
-        when(player.getSession()).thenAnswer(call -> Optional.ofNullable(playerSession.get()));
-        when(PlayerOwnership.require(player).compareAndSetSession(ArgumentMatchers.nullable(Session.class),
-                ArgumentMatchers.nullable(Session.class))).thenAnswer(call ->
+        when(PlayerOwnership.require(player).getIncarnation()).thenAnswer(call -> Optional.ofNullable(playerSession.get()));
+        when(PlayerOwnership.require(player).compareAndSetIncarnation(ArgumentMatchers.nullable(PlayerIncarnation.class),
+                ArgumentMatchers.nullable(PlayerIncarnation.class))).thenAnswer(call ->
                 playerSession.compareAndSet(call.getArgument(0), call.getArgument(1)));
         when(session.isActivated()).thenReturn(true);
         when(session.getTransportType()).thenReturn(transport);
@@ -127,10 +127,10 @@ class RecoveryProcessorTest {
             var processor = ZeroProcessorImpl.newInstance(events, api, mock(DatagramChannelManager.class));
             var connections = mock(ConnectionManager.class);
             when(connections.getConnectionBinding(2L)).thenReturn(Optional.of(new ConnectionBinding()));
-            var sessions = new SessionManager();
+            var sessions = new PlayerLifecycleManager();
             var prior = sessions.login(player, null, null);
             processor.setConnectionManager(connections);
-            processor.setSessionManager(sessions);
+            processor.setPlayerLifecycleManager(sessions);
             processor.configureRecovery(manager, policy);
             doAnswer(call -> {
                         order.add("resumed");
@@ -147,9 +147,9 @@ class RecoveryProcessorTest {
             assertFalse(manager.isRecovering(player));
             var current = sessions.currentBinding(player.getIdentity()).orElseThrow();
             assertSame(prior, current.session());
-            assertSame(prior, player.getSession().orElseThrow());
+            assertSame(prior, PlayerOwnership.incarnationOf(player).orElseThrow());
             assertEquals(2L, current.physicalConnectionId());
-            assertEquals(Session.State.ACTIVE, current.session().state());
+            assertEquals(PlayerIncarnation.State.ACTIVE, current.session().state());
             verify(events, never()).emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), any(), any());
         }
     }

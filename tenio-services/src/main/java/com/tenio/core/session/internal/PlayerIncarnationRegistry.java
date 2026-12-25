@@ -24,7 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.session.internal;
 
-import com.tenio.core.api.session.Session;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -36,7 +35,7 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * @since 2.0.0
  */
-public final class SessionRegistry {
+public final class PlayerIncarnationRegistry {
 
     private final ConcurrentHashMap<String, Entry> entries = new ConcurrentHashMap<>();
     private final AtomicLong generations = new AtomicLong();
@@ -44,7 +43,7 @@ public final class SessionRegistry {
     /**
      * Creates an empty registry for sessions and physical owner generations.
      */
-    public SessionRegistry() {
+    public PlayerIncarnationRegistry() {
         // The registry starts without sessions.
     }
 
@@ -59,12 +58,12 @@ public final class SessionRegistry {
      * @throws NullPointerException if the identity is null
      * @since 2.0.0
      */
-    public Session open(String playerId) {
+    public PlayerIncarnation open(String playerId) {
         String key = requireText(playerId, "playerId");
         long generation = generations.incrementAndGet();
-        DefaultSession session = new DefaultSession("player:" + key + ":" + generation);
+        DefaultPlayerIncarnation session = new DefaultPlayerIncarnation("player:" + key + ":" + generation);
         session.associate(key);
-        session.transition(Session.State.CREATED, Session.State.ACTIVE);
+        session.transition(PlayerIncarnation.State.CREATED, PlayerIncarnation.State.ACTIVE);
         Entry entry = new Entry(session, -1, generation, 0);
         if (entries.putIfAbsent(key, entry) != null) {
             throw new IllegalStateException("Player already has a retained session: " + key);
@@ -84,7 +83,7 @@ public final class SessionRegistry {
      * @throws IllegalArgumentException if the identity is blank or the connection identifier is negative
      * @since 2.0.0
      */
-    public Optional<Binding> bindExisting(String playerId, Session expected, long physicalConnectionId) {
+    public Optional<Binding> bindExisting(String playerId, PlayerIncarnation expected, long physicalConnectionId) {
         String key = requireText(playerId, "playerId");
         Objects.requireNonNull(expected, "expected");
         if (physicalConnectionId < 0) {
@@ -92,9 +91,9 @@ public final class SessionRegistry {
         }
         Binding[] result = {null};
         entries.computeIfPresent(key, (ignored, current) -> {
-            Session.State state = current.session().state();
+            PlayerIncarnation.State state = current.session().state();
             if (current.session() != expected
-                    || (state != Session.State.ACTIVE && state != Session.State.RECOVERING)) {
+                    || (state != PlayerIncarnation.State.ACTIVE && state != PlayerIncarnation.State.RECOVERING)) {
                 return current;
             }
             long generation = generations.incrementAndGet();
@@ -120,17 +119,17 @@ public final class SessionRegistry {
         String key = requireText(playerId, "playerId");
         Entry entry = entries.compute(key, (ignored, current) -> {
             long generation = generations.incrementAndGet();
-            DefaultSession logical = current == null
-                    ? new DefaultSession("player:" + key) : current.session();
-            if (logical.state() == Session.State.CLOSED
-                    || logical.state() == Session.State.CLOSING) {
-                logical = new DefaultSession("player:" + key + ":" + generation);
+            DefaultPlayerIncarnation logical = current == null
+                    ? new DefaultPlayerIncarnation("player:" + key + ":" + generation) : current.session();
+            if (logical.state() == PlayerIncarnation.State.CLOSED
+                    || logical.state() == PlayerIncarnation.State.CLOSING) {
+                logical = new DefaultPlayerIncarnation("player:" + key + ":" + generation);
             }
             if (logical.playerId().isEmpty() && !logical.associate(key)) {
                 throw new IllegalStateException("Unable to associate logical player session");
             }
-            if (logical.state() == Session.State.CREATED) {
-                logical.transition(Session.State.CREATED, Session.State.ACTIVE);
+            if (logical.state() == PlayerIncarnation.State.CREATED) {
+                logical.transition(PlayerIncarnation.State.CREATED, PlayerIncarnation.State.ACTIVE);
             }
             logical.touch();
             return new Entry(logical, physicalConnectionId, generation,
@@ -186,7 +185,7 @@ public final class SessionRegistry {
      * @throws IllegalArgumentException if the identity is blank
      * @since 2.0.0
      */
-    public boolean close(String playerId, Session expected) {
+    public boolean close(String playerId, PlayerIncarnation expected) {
         String key = requireText(playerId, "playerId");
         Objects.requireNonNull(expected, "expected");
         Entry entry = entries.get(key);
@@ -211,13 +210,13 @@ public final class SessionRegistry {
         });
     }
 
-    private static void closeState(DefaultSession session) {
+    private static void closeState(DefaultPlayerIncarnation session) {
         while (true) {
-            Session.State state = session.state();
-            if (state == Session.State.CLOSED) {
+            PlayerIncarnation.State state = session.state();
+            if (state == PlayerIncarnation.State.CLOSED) {
                 return;
             }
-            Session.State next = state == Session.State.CLOSING ? Session.State.CLOSED : Session.State.CLOSING;
+            PlayerIncarnation.State next = state == PlayerIncarnation.State.CLOSING ? PlayerIncarnation.State.CLOSED : PlayerIncarnation.State.CLOSING;
             session.transition(state, next);
         }
     }
@@ -247,13 +246,13 @@ public final class SessionRegistry {
      * @throws IllegalArgumentException if the identity is blank
      * @since 2.0.0
      */
-    public Optional<RecoveryBinding> claimRecovery(String playerId, Session expected) {
+    public Optional<RecoveryBinding> claimRecovery(String playerId, PlayerIncarnation expected) {
         String key = requireText(playerId, "playerId");
         Objects.requireNonNull(expected, "expected");
         RecoveryBinding[] result = {null};
         entries.computeIfPresent(key, (ignored, current) -> {
             if (current.session() == expected
-                    && current.session().transition(Session.State.ACTIVE, Session.State.RECOVERING)) {
+                    && current.session().transition(PlayerIncarnation.State.ACTIVE, PlayerIncarnation.State.RECOVERING)) {
                 long nextRecoveryGeneration = current.recoveryGeneration() + 1;
                 result[0] = new RecoveryBinding(key, current.session(), nextRecoveryGeneration);
                 return new Entry(current.session(), current.physicalConnectionId(), current.generation(),
@@ -272,7 +271,7 @@ public final class SessionRegistry {
      * @throws NullPointerException if the claim is null
      */
     public boolean finishRecovery(RecoveryBinding claim) {
-        return transitionRecovery(claim, Session.State.ACTIVE);
+        return transitionRecovery(claim, PlayerIncarnation.State.ACTIVE);
     }
 
     /**
@@ -283,16 +282,16 @@ public final class SessionRegistry {
      * @throws NullPointerException if the claim is null
      */
     public boolean abortRecovery(RecoveryBinding claim) {
-        return transitionRecovery(claim, Session.State.ACTIVE);
+        return transitionRecovery(claim, PlayerIncarnation.State.ACTIVE);
     }
 
-    private boolean transitionRecovery(RecoveryBinding claim, Session.State next) {
+    private boolean transitionRecovery(RecoveryBinding claim, PlayerIncarnation.State next) {
         Objects.requireNonNull(claim, "claim");
         boolean[] changed = {false};
         entries.computeIfPresent(claim.playerId(), (ignored, current) -> {
             if (current.session() == claim.session()
                     && current.recoveryGeneration() == claim.recoveryGeneration()) {
-                changed[0] = current.session().transition(Session.State.RECOVERING, next);
+                changed[0] = current.session().transition(PlayerIncarnation.State.RECOVERING, next);
             }
             return current;
         });
@@ -307,9 +306,9 @@ public final class SessionRegistry {
      * @throws IllegalArgumentException if the identity is blank
      * @throws NullPointerException if the identity is null
      */
-    public Optional<Session> find(String playerId) {
+    public Optional<PlayerIncarnation> find(String playerId) {
         Entry entry = entries.get(requireText(playerId, "playerId"));
-        return Optional.ofNullable(entry).map(value -> (Session) value.session());
+        return Optional.ofNullable(entry).map(value -> (PlayerIncarnation) value.session());
     }
 
     /**
@@ -354,7 +353,7 @@ public final class SessionRegistry {
     /**
      * Mutable registry entry for a session and its physical and recovery generations.
      */
-    private record Entry(DefaultSession session, long physicalConnectionId, long generation, long recoveryGeneration) {
+    private record Entry(DefaultPlayerIncarnation session, long physicalConnectionId, long generation, long recoveryGeneration) {
     }
 
     /**
@@ -365,7 +364,7 @@ public final class SessionRegistry {
      * @param recoveryGeneration the positive recovery claim generation
      * @since 2.0.0
      */
-    public record RecoveryBinding(String playerId, Session session, long recoveryGeneration) {
+    public record RecoveryBinding(String playerId, PlayerIncarnation session, long recoveryGeneration) {
         /**
          * Validates the recovery claim token.
          *
@@ -389,7 +388,7 @@ public final class SessionRegistry {
      * @param generation the ownership generation
      * @since 2.0.0
      */
-    public record Binding(Session session, long physicalConnectionId, long generation) {
+    public record Binding(PlayerIncarnation session, long physicalConnectionId, long generation) {
         /**
          * Validates the ownership token.
          *

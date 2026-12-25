@@ -24,7 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.session.internal;
 
-import com.tenio.core.api.session.Session;
 
 import java.time.Instant;
 import java.util.Map;
@@ -41,7 +40,7 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * @since 2.0.0
  */
-final class DefaultSession implements Session {
+final class DefaultPlayerIncarnation implements PlayerIncarnation {
 
     private final String id;
     private final AtomicReference<State> state = new AtomicReference<>(State.CREATED);
@@ -56,7 +55,7 @@ final class DefaultSession implements Session {
      * @throws IllegalArgumentException if the identifier is blank
      * @throws NullPointerException if the identifier is null
      */
-    DefaultSession(String id) {
+    DefaultPlayerIncarnation(String id) {
         this.id = requireText(id, "id");
     }
 

@@ -54,7 +54,6 @@ import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.server.Server;
 import com.tenio.core.transport.session.ConnectionBinding;
-
 import java.io.IOException;
 import java.util.Iterator;
 import java.util.List;
@@ -111,7 +110,7 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
             var connections = server.getConnectionManager();
             ConnectionBinding physical = connection == null || connections == null ? null
                     : connections.getConnectionBinding(connection.getId()).orElse(null);
-            server.getSessionManager().login(player, connection, physical);
+            server.getPlayerLifecycleManager().login(player, connection, physical);
         } catch (RuntimeException failure) {
             // Refuse the connection outside the player monitor. The close callback may need it.
             if (connection != null) {
@@ -126,7 +125,7 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
             // login with the same identity or a replacement connection.
             synchronized (player) {
                 if (getPlayerManager().getPlayerByIdentity(player.getIdentity()) == player
-                        && player.getSession().isEmpty()
+                        && PlayerOwnership.incarnationOf(player).isEmpty()
                         && (player.getConnection().isEmpty() || player.getConnection().orElse(null) == connection)) {
                     try {
                         getPlayerManager().removePlayerByIdentity(player.getIdentity());
@@ -170,13 +169,13 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
                 if (current != null && current != session) {
                     return;
                 }
-                var logical = server.getSessionManager();
+                var logical = server.getPlayerLifecycleManager();
                 // The synchronous close normally detached this owner already. Handle an inactive
                 // captured connection without ever detaching a different generation.
                 if (logical != null && session != null) {
                     logical.detach(player, session);
                 }
-                if (logical != null && player.getSession().isPresent()
+                if (logical != null && PlayerOwnership.incarnationOf(player).isPresent()
                         && logical.currentBinding(player.getIdentity()).isPresent()) {
                     return;
                 }
@@ -193,7 +192,7 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
                     leaveRoom(player, PlayerLeaveRoomMode.LOG_OUT);
                 }
                 getEventManager().emit(ServerEvent.DISCONNECT_PLAYER, player, playerDisconnectMode);
-                if (logical != null && player.getSession().isPresent() && !logical.close(player)) {
+                if (logical != null && PlayerOwnership.incarnationOf(player).isPresent() && !logical.close(player)) {
                     return;
                 }
                 getPlayerManager().removePlayerByIdentity(player.getIdentity());

@@ -47,6 +47,8 @@ For a standalone application, depend on this runtime JAR and call
 `ApplicationLauncher.run(MyServer.class, args)` from your main class. See the
 [root installation guide](../README.md#standalone-java-application).
 
+The [lifecycle guide](../docs/lifecycle/README.md) defines Player, Connection, recovery, room and channel ownership, including generation-fenced responses.
+
 ## Installation
 
 Build from the repository root using Java 21 and Maven. See the [installation guide](../README.md#installation) for unreleased source coordinates.

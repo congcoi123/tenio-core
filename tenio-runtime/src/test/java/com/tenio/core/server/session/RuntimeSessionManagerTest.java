@@ -39,9 +39,9 @@ import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.session.internal.PlayerIncarnation;
 import com.tenio.core.transport.session.ConnectionBinding;
-import com.tenio.core.api.session.Session;
-
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -54,14 +54,14 @@ class RuntimeSessionManagerTest {
     private static final String PLAYER = "runtime-player";
     private static final long FIRST_CONNECTION = 11L;
     private static final long SECOND_CONNECTION = 12L;
-    private final SessionManager sessions = new SessionManager();
+    private final PlayerLifecycleManager sessions = new PlayerLifecycleManager();
     private final Player player = DefaultPlayer.newInstance(PLAYER);
 
     @Test
     void preAuthenticationDoesNotCreateASession() {
         var physical = new ConnectionBinding();
         assertTrue(physical.session().isEmpty());
-        assertTrue(player.getSession().isEmpty());
+        assertTrue(PlayerOwnership.incarnationOf(player).isEmpty());
         assertTrue(sessions.find(PLAYER).isEmpty());
     }
 
@@ -70,8 +70,8 @@ class RuntimeSessionManagerTest {
         var physical = new ConnectionBinding();
         var connection = attachPhysical(player, FIRST_CONNECTION);
         var logical = sessions.login(player, connection, physical);
-        assertEquals(Session.State.ACTIVE, logical.state());
-        assertSame(logical, player.getSession().orElseThrow());
+        assertEquals(PlayerIncarnation.State.ACTIVE, logical.state());
+        assertSame(logical, PlayerOwnership.incarnationOf(player).orElseThrow());
         assertSame(logical, sessions.find(PLAYER).orElseThrow());
         assertSame(logical, physical.session().orElseThrow());
         assertTrue(sessions.isCurrent(player, connection));
@@ -87,7 +87,7 @@ class RuntimeSessionManagerTest {
         assertTrue(sessions.detach(first.getId(), firstBinding));
         firstBinding.retire();
         PlayerOwnership.require(player).setConnection(null);
-        assertSame(logical, player.getSession().orElseThrow());
+        assertSame(logical, PlayerOwnership.incarnationOf(player).orElseThrow());
         assertTrue(sessions.currentBinding(PLAYER).isEmpty());
         var second = attachPhysical(player, SECOND_CONNECTION);
         var secondBinding = new ConnectionBinding();
@@ -102,7 +102,7 @@ class RuntimeSessionManagerTest {
     void stalePhysicalCloseCannotDetachAnActiveReplacement() {
         var first = attachPhysical(player, FIRST_CONNECTION);
         var firstBinding = new ConnectionBinding();
-        Session logical = sessions.login(player, first, firstBinding);
+        PlayerIncarnation logical = sessions.login(player, first, firstBinding);
         var firstToken = firstBinding.playerAssociation().orElseThrow();
         var second = attachPhysical(player, SECOND_CONNECTION);
         var secondBinding = new ConnectionBinding();
@@ -116,13 +116,13 @@ class RuntimeSessionManagerTest {
 
     @Test
     void newLoginCannotAdoptClosedLogicalIncarnation() {
-        Session old = sessions.login(player, null, null);
+        PlayerIncarnation old = sessions.login(player, null, null);
         var oldClaim = sessions.claimRecovery(player).orElseThrow();
         assertTrue(sessions.close(player));
-        assertEquals(Session.State.CLOSED, old.state());
-        assertTrue(player.getSession().isEmpty());
+        assertEquals(PlayerIncarnation.State.CLOSED, old.state());
+        assertTrue(PlayerOwnership.incarnationOf(player).isEmpty());
         Player successor = DefaultPlayer.newInstance(PLAYER);
-        Session next = sessions.login(successor, null, null);
+        PlayerIncarnation next = sessions.login(successor, null, null);
         assertNotSame(old, next);
         assertNotEquals(old.id(), next.id());
         assertFalse(sessions.finishRecovery(oldClaim));
@@ -132,10 +132,10 @@ class RuntimeSessionManagerTest {
 
     @Test
     void duplicateIdentityDoesNotReplaceCurrentSession() {
-        Session logical = sessions.login(player, null, null);
+        PlayerIncarnation logical = sessions.login(player, null, null);
         Player duplicate = DefaultPlayer.newInstance(PLAYER);
         assertThrows(IllegalStateException.class, () -> sessions.login(duplicate, null, null));
-        assertTrue(duplicate.getSession().isEmpty());
+        assertTrue(PlayerOwnership.incarnationOf(duplicate).isEmpty());
         assertSame(logical, sessions.find(PLAYER).orElseThrow());
     }
 
@@ -145,7 +145,7 @@ class RuntimeSessionManagerTest {
         var binding = new ConnectionBinding();
         binding.retire();
         assertThrows(IllegalStateException.class, () -> sessions.login(player, connection, binding));
-        assertTrue(player.getSession().isEmpty());
+        assertTrue(PlayerOwnership.incarnationOf(player).isEmpty());
         assertTrue(sessions.currentBinding(PLAYER).isEmpty());
         assertTrue(sessions.find(PLAYER).isEmpty());
     }
@@ -161,7 +161,7 @@ class RuntimeSessionManagerTest {
         assertThrows(IllegalStateException.class, () -> sessions.login(player, connection, binding));
         assertTrue(binding.session().isEmpty());
         assertTrue(sessions.find(PLAYER).isEmpty());
-        assertTrue(player.getSession().isEmpty());
+        assertTrue(PlayerOwnership.incarnationOf(player).isEmpty());
     }
 
     @Test
@@ -176,16 +176,18 @@ class RuntimeSessionManagerTest {
         assertTrue(sessions.attach(player, second, new ConnectionBinding()));
         assertTrue(sessions.finishRecovery(claim));
         assertFalse(sessions.abortRecovery(claim));
-        assertSame(logical, player.getSession().orElseThrow());
-        assertEquals(Session.State.ACTIVE, logical.state());
+        assertSame(logical, PlayerOwnership.incarnationOf(player).orElseThrow());
+        assertEquals(PlayerIncarnation.State.ACTIVE, logical.state());
     }
 
     @Test
     void runtimeShutdownClosesRetainedSessions() {
-        Session logical = sessions.login(player, null, null);
-        sessions.shutdown();
-        assertEquals(Session.State.CLOSED, logical.state());
+        PlayerIncarnation logical = sessions.login(player, null, null);
+        sessions.shutdown(List.of(player));
+        assertEquals(PlayerIncarnation.State.CLOSED, logical.state());
         assertTrue(sessions.find(PLAYER).isEmpty());
+        assertTrue(player.getIncarnationId().isEmpty());
+        assertTrue(PlayerOwnership.incarnationOf(player).isEmpty());
     }
 
     private static Connection attachPhysical(Player player, long connectionId) {

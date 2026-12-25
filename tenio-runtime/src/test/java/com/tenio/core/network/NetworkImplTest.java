@@ -47,6 +47,7 @@ import com.tenio.core.network.define.TransportType;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
+import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.jetty.JettyHttp;
@@ -159,7 +160,7 @@ class NetworkImplTest {
   }
 
   @Test
-  @DisplayName("Test getSessionManager() returns non-null")
+  @DisplayName("Test getPlayerLifecycleManager() returns non-null")
   void testGetSessionManager() {
     assertNotNull(service.getConnectionManager());
   }
@@ -522,7 +523,7 @@ class NetworkImplTest {
 
     ResponseImpl response = ResponseImpl.newInstance();
     response.setContent(content);
-    response.prioritizedUdp();
+    response.route(DeliveryRoute.PREFER_DATAGRAM);
     response.setRecipientConnection(session);
 
     assertDoesNotThrow(() -> service.write(response, false));
@@ -560,7 +561,7 @@ class NetworkImplTest {
     DataCollection content = mock(DataCollection.class);
     when(content.getType()).thenReturn(DataType.ZERO);
     when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
-    service.write(ResponseImpl.newInstance().setContent(content).prioritizedUdp()
+    service.write(ResponseImpl.newInstance().setContent(content).route(DeliveryRoute.PREFER_DATAGRAM)
         .setRecipientConnections(List.of(tcp, udp)), false);
     verify(messageEndpoint, Mockito.never()).write(Mockito.any());
 
@@ -617,7 +618,7 @@ class NetworkImplTest {
   private void verifyWebSocketOnly(DataCollection content, byte[] bytes, Connection web,
                                    List<Connection> recipients) {
     Mockito.clearInvocations(messageEndpoint);
-    service.write(ResponseImpl.newInstance().setContent(content).prioritizedUdp()
+    service.write(ResponseImpl.newInstance().setContent(content).route(DeliveryRoute.PREFER_DATAGRAM)
         .setRecipientConnections(recipients), false);
     var websocket = ArgumentCaptor.forClass(Packet.class);
     verify(messageEndpoint).write(websocket.capture());

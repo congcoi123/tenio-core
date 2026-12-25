@@ -24,24 +24,25 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.outbound.implement;
 
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataType;
-import com.tenio.core.entity.Player;
 import com.tenio.core.command.client.AuthenticatedCommandScope;
+import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.ConnectionResponse;
 import com.tenio.core.network.entity.outbound.Response;
+import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
+import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.server.Server;
 import com.tenio.core.server.ServerImpl;
-import com.tenio.core.server.session.SessionManager;
-import com.tenio.core.session.internal.SessionRegistry.Binding;
-import com.tenio.core.api.session.Session;
-
+import com.tenio.core.server.session.PlayerLifecycleManager;
+import com.tenio.core.session.internal.PlayerIncarnation;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry.Binding;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -62,13 +63,13 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
     /**
      * Captures a response recipient together with the logical address and owning manager.
      */
-    private record Address(Player player, Session logical, Binding owner) {
+    private record Address(Player player, PlayerIncarnation logical, Binding owner) {
     }
 
     /**
      * Carries a resolved player and current owner for dispatch validation.
      */
-    private record Resolved(Player player, Binding owner, SessionManager manager) {
+    private record Resolved(Player player, Binding owner, PlayerLifecycleManager manager) {
     }
 
     private DataCollection content;
@@ -79,14 +80,13 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
     private Collection<Connection> webSocketSessions;
     private final List<Connection> explicitConnections = new ArrayList<>();
     private final List<Address> addresses = new ArrayList<>();
-    private final Map<Session, Address> logicalAddresses = new IdentityHashMap<>();
+    private final Map<PlayerIncarnation, Address> logicalAddresses = new IdentityHashMap<>();
     private final Map<Player, Address> unassociatedAddresses = new IdentityHashMap<>();
     private final Map<Connection, Resolved> resolvedOwners = new IdentityHashMap<>();
     private final Map<Player, Address> preparedOffline = new IdentityHashMap<>();
-    private SessionManager preparedManager;
+    private PlayerLifecycleManager preparedManager;
     private DeliveryOptions deliveryOptions;
-    private boolean prioritizedUdp;
-    private boolean onlyUdp;
+    private DeliveryRoute deliveryRoute = DeliveryRoute.RELIABLE;
     private boolean encrypted;
 
     private ResponseImpl() {
@@ -186,8 +186,8 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
     public ResponseImpl setRecipientPlayer(Player player) {
         Objects.requireNonNull(player, "player");
         requireLogicalMode();
-        Session logical = AuthenticatedCommandScope.forPlayer(player).map(Binding::session)
-                .orElseGet(() -> player.getSession().orElse(null));
+        PlayerIncarnation logical = AuthenticatedCommandScope.forPlayer(player).map(Binding::session)
+                .orElseGet(() -> PlayerOwnership.incarnationOf(player).orElse(null));
         if (logical == null) {
             if (!unassociatedAddresses.containsKey(player)) {
                 Address address = new Address(player, null, null);
@@ -195,7 +195,7 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
                 addresses.add(address);
             }
         } else {
-            addressSession(player, logical);
+            addressIncarnation(player, logical);
         }
         if (players == null) {
             players = new ArrayList<>();
@@ -206,37 +206,18 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
         return this;
     }
 
-    @Override
-    public Collection<Session> getRecipientSessions() {
-        return addresses.stream().map(Address::logical).filter(Objects::nonNull).toList();
-    }
-
-    @Override
-    public ResponseImpl setRecipientSession(Session session) {
-        Objects.requireNonNull(session, "session");
-        requireLogicalMode();
-        addressSession(null, session);
-        return this;
-    }
-
-    @Override
-    public ResponseImpl setRecipientSessions(Collection<Session> sessions) {
-        sessions.forEach(this::setRecipientSession);
-        return this;
-    }
-
     private void requireLogicalMode() {
         if (!explicitConnections.isEmpty()) {
             throw new IllegalStateException("Logical and explicit physical recipients cannot be mixed");
         }
     }
 
-    private void addressSession(Player player, Session session) {
+    private void addressIncarnation(Player player, PlayerIncarnation session) {
         if (logicalAddresses.containsKey(session)) {
             return;
         }
-        Binding owner = AuthenticatedCommandScope.forSession(session).orElseGet(
-                () -> ServerImpl.getInstance().getSessionManager().capture(session).orElse(null));
+        Binding owner = AuthenticatedCommandScope.forPlayer(player).orElseGet(
+                () -> ServerImpl.getInstance().getPlayerLifecycleManager().capture(session).orElse(null));
         Address address = new Address(player, session, owner);
         logicalAddresses.put(session, address);
         addresses.add(address);
@@ -262,14 +243,8 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
     }
 
     @Override
-    public ResponseImpl prioritizedUdp() {
-        prioritizedUdp = true;
-        return this;
-    }
-
-    @Override
-    public ResponseImpl onlyUdp() {
-        onlyUdp = true;
+    public ResponseImpl route(DeliveryRoute route) {
+        deliveryRoute = Objects.requireNonNull(route, "route");
         return this;
     }
 
@@ -315,7 +290,7 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
      * @since 2.0.0
      */
     public void prepareRecipients(Server server, boolean markedAsLast) {
-        if (markedAsLast && (!addresses.isEmpty() || onlyUdp)) {
+        if (markedAsLast && (!addresses.isEmpty() || deliveryRoute == DeliveryRoute.DATAGRAM_ONLY)) {
             throw new IllegalStateException("Final writes require explicit reliable connection recipients");
         }
         socketSessions = null;
@@ -332,13 +307,13 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
             }
             return;
         }
-        SessionManager manager = server.getSessionManager();
+        PlayerLifecycleManager manager = server.getPlayerLifecycleManager();
         preparedManager = manager;
         for (Address address : addresses) {
-            Session logical = address.logical();
+            PlayerIncarnation logical = address.logical();
             if (logical == null) {
                 Player player = address.player();
-                if (!onlyUdp && player.getSession().isEmpty() && player.getConnection().isEmpty()) {
+                if (deliveryRoute != DeliveryRoute.DATAGRAM_ONLY && PlayerOwnership.incarnationOf(player).isEmpty() && player.getConnection().isEmpty()) {
                     addUnconnectedPlayer(player, address);
                 }
                 continue;
@@ -346,16 +321,15 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
             if (!manager.isRetained(logical)) {
                 continue;
             }
-            String identity = logical.playerId().orElse(null);
-            Player player = identity == null ? null : server.getPlayerManager().getPlayerByIdentity(identity);
-            if (player == null || player.getSession().orElse(null) != logical
-                    || (address.player() != null && address.player() != player)) {
+            Player player = address.player();
+            if (server.getPlayerManager().getPlayerByIdentity(player.getIdentity()) != player
+                    || PlayerOwnership.incarnationOf(player).orElse(null) != logical) {
                 continue;
             }
             if (address.owner() == null) {
                 // Offline targets never follow an intervening reconnect. Server-side notification
                 // remains available only while the same player is still detached.
-                if (!onlyUdp && manager.capture(logical).isEmpty() && player.getConnection().isEmpty()) {
+                if (deliveryRoute != DeliveryRoute.DATAGRAM_ONLY && manager.capture(logical).isEmpty() && player.getConnection().isEmpty()) {
                     addUnconnectedPlayer(player, address);
                 }
                 continue;
@@ -370,8 +344,8 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
         }
     }
 
-    private static boolean isStillDetached(Player player, Session logical, SessionManager manager) {
-        if (player.getConnection().isPresent() || player.getSession().orElse(null) != logical) {
+    private static boolean isStillDetached(Player player, PlayerIncarnation logical, PlayerLifecycleManager manager) {
+        if (player.getConnection().isPresent() || PlayerOwnership.incarnationOf(player).orElse(null) != logical) {
             return false;
         }
         return logical == null || (manager.isRetained(logical) && manager.capture(logical).isEmpty());
@@ -409,14 +383,14 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
 
     private boolean checksAndAddsConnection(Connection connection, boolean markedAsLast) {
         if (connection.isTcp()) {
-            if (!markedAsLast && (prioritizedUdp || onlyUdp) && connection.containsUdp()) {
+            if (!markedAsLast && deliveryRoute != DeliveryRoute.RELIABLE && connection.containsUdp()) {
                 if (datagramSessions == null) {
                     datagramSessions = new ArrayList<>();
                 }
                 datagramSessions.add(connection);
                 return true;
             }
-            if (onlyUdp) {
+            if (deliveryRoute == DeliveryRoute.DATAGRAM_ONLY) {
                 return false;
             }
             if (socketSessions == null) {
@@ -425,7 +399,7 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
             socketSessions.add(connection);
             return true;
         }
-        if (connection.isWebSocket() && !onlyUdp) {
+        if (connection.isWebSocket() && deliveryRoute != DeliveryRoute.DATAGRAM_ONLY) {
             if (webSocketSessions == null) {
                 webSocketSessions = new ArrayList<>();
             }
@@ -462,7 +436,6 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
     public String toString() {
         return "Response{" + "contentType=" + (content == null ? null : content.getClass().getName())
                 + ", logicalTargets=" + addresses.size() + ", explicitConnections=" + explicitConnections.size()
-                + ", deliveryOptions=" + deliveryOptions + ", prioritizedUdp=" + prioritizedUdp
-                + ", onlyUdp=" + onlyUdp + ", encrypted=" + encrypted + '}';
+                + ", deliveryOptions=" + deliveryOptions + ", deliveryRoute=" + deliveryRoute + ", encrypted=" + encrypted + '}';
     }
 }

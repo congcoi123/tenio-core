@@ -418,8 +418,8 @@ With retention enabled, configure the application retry and resumed event
 handlers (`EventPlayerConnectionRetry`, `EventPlayerConnectionResumed`).
 Retaining a player is not unconditional permission to resume: the
 application's authentication/recovery policy still controls reattachment.
-A Session represents the authenticated identity, a Connection the replaceable
-transport endpoint, and a Player the application participant. The grace period
+A Player represents the authenticated participant and owns its internal incarnation;
+Connection represents the replaceable physical endpoint. See the [lifecycle guide](lifecycle/README.md). The grace period
 is not a live TCP receive timer. Normal scheduled cleanup is periodic, so
 cleanup need not take place at the exact second indicated by the timeout.
 The repository's full example explicitly sets retention to true; the bundled

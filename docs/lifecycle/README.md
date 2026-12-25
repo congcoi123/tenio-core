@@ -1,0 +1,253 @@
+# TenIO 2.0 object lifecycle
+
+This guide describes the framework's ownership and cleanup contracts. Application
+state (gameplay, persistence and authentication credentials) remains the
+application's responsibility. The release version is not changed by this guide.
+
+## Ownership overview
+
+```mermaid
+flowchart TD
+    S[Server] --> L[Named transport listeners]
+    L --> C[Physical Connections]
+    S --> P[Registered Players]
+    P --> I[Internal Player incarnation]
+    I -. current binding: 0 or 1 .-> C
+    C -. optional authenticated Datagram path .-> D[Datagram sender/address]
+    S --> R[Rooms]
+    S --> H[Channels]
+    P -. zero or one membership .-> R
+    P -. zero or more subscriptions .-> H
+    S --> F[Framework services]
+```
+
+- A Player is the public authenticated participant. Identity is application-defined;
+  an incarnation identifies one admitted lifetime. There is no separate public
+  Session object. The opaque `Player.getIncarnationId()` is optional before login
+  and after permanent close; it is not an authentication token or a durable cross-process ID.
+- A Connection is physical and replaceable. It may have no Player before authentication.
+- Rooms and Channels reference Players but do not own authentication or physical I/O.
+- Internal binding generation is separate from identity and incarnation. Both are
+  needed to fence old commands, responses and close callbacks.
+
+## Server and provider lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Configuration
+    Configuration --> Failed: invalid or unavailable provider
+    Configuration --> BoundInactive: validated configuration and bind
+    BoundInactive --> Running: handlers and services ready; activate
+    BoundInactive --> Failed: startup failure; release partial resources
+    Running --> Stopping: shutdown requested
+    Stopping --> Stopped: stop dispatch and retire resources
+    Failed --> [*]
+    Stopped --> [*]
+```
+
+Validate named listener configuration, provider availability, addresses and
+options before activation. Providers own physical I/O. Stream, Message and
+Datagram capabilities are not additional authenticated Players. A provider can
+bind inactive and activate only when framework setup permits it. The current
+2.0 candidate supports one configured listener per supported capability; multiple
+same-capability listeners and multiplexed/native Datagram combinations are not
+claimed by the current gate.
+
+On shutdown, stop dispatch, emit server teardown, stop maintenance and recovery
+services, close network listeners and physical resources, retire processor work,
+then close remaining incarnation records and clear those closed references from the final Player snapshot. Standalone operation does not require
+TenIO Cluster. Cluster is planned for 2.0 and requires explicit configuration and
+the corresponding event implementation; QUIC, WebTransport and KCP are planned
+for 2.1. They are not current implemented transports.
+
+## Connection lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> INITIALIZED
+    INITIALIZED --> ACTIVATED
+    INITIALIZED --> TERMINATED: rejected or failed admission
+    ACTIVATED --> TERMINATED: closed
+    TERMINATED --> [*]
+```
+
+The runtime Connection state is INITIALIZED, ACTIVATED or TERMINATED. The
+provider-side physical facade independently tracks OPEN, CLOSING and CLOSED.
+Admission is distinct from authentication; a WebSocket upgrade precedes the
+first complete binary message that initiates framework admission. An address
+policy refusal emits EventConnectionRefused; it is not an upgrade veto or a
+universal counter for login rejection, malformed frames or capacity failures.
+
+```mermaid
+stateDiagram-v2
+    [*] --> NONE
+    NONE --> DOING: authentication initiated
+    DOING --> DONE: binding published
+    NONE --> CLOSING: close
+    DOING --> CLOSING: close or rejection
+    DONE --> CLOSING: close or replacement
+    CLOSING --> [*]
+```
+
+Connection association status is separate from physical state. The current
+binding token is exact to the connection and incarnation. A stale close must
+not unregister a newer binding or remove its Player. Datagram companion access
+is authenticated separately and does not create another Player. The provider
+owns physical close; queues, address accounting and runtime connection indexes
+are released by their corresponding runtime cleanup paths.
+
+## Player and authenticated incarnation
+
+```mermaid
+stateDiagram-v2
+    [*] --> Unpublished
+    Unpublished --> Active: approved login and publication
+    Unpublished --> Removed: failed publication
+    Active --> Detached: eligible connection loss
+    Detached --> Recovering: validated recovery claim
+    Recovering --> Active: successful rebind
+    Active --> Active: authorized replacement
+    Recovering --> Detached: claim aborted while retained
+    Detached --> Removing: grace expires or logout
+    Active --> Removing: permanent logout, kick, ban, idle cleanup
+    Recovering --> Removing: terminal recovery failure or logout
+    Removing --> Removed: cleanup and unregister
+    Removed --> [*]
+```
+
+The states above describe Player behavior, not an enum that replaces the
+application-defined PlayerState. The internal incarnation state uses CREATED,
+ACTIVE, RECOVERING, CLOSING and CLOSED; a detached incarnation may remain ACTIVE.
+A server-side login creates a registered Player and incarnation without a physical
+owner. It does not start a reconnect timer merely because there is no connection.
+
+Login publishes incarnation and binding before EventPlayerLogin. Publication
+failure must not retain an incomplete incarnation or accidentally remove a
+different Player with the same identity. Application properties belong to
+Player; the internal incarnation is not a second public entity.
+
+Permanent logout revokes recovery, detaches the captured owner, removes room and
+channel membership, replication and discovery records, emits disconnection as
+appropriate, closes the exact incarnation, and removes/cleans Player. Cleanup
+must not affect newer ownership. A fresh login may have the same canonical
+identity, but it does not inherit the previous incarnation or old queued work.
+
+## Recovery lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Enrolled: issue after login
+    Enrolled --> Window: eligible disconnect
+    Window --> Claimed: validate token and cursor
+    Claimed --> Enrolled: attach, restore state, rotate token
+    Claimed --> Revoked: terminal failure
+    Window --> Expired: grace deadline
+    Enrolled --> Revoked: logout or shutdown
+    Window --> Revoked: explicit permanent removal
+    Expired --> [*]
+    Revoked --> [*]
+```
+
+Only Players enrolled by RecoveryManager.issue use the policy grace period
+(default 30 seconds). Unenrolled Players use keep-player-on-disconnection
+(default false). If retained, max-player-idle-time defaults to 180 seconds;
+zero disables that idle timeout. Cleanup is periodic and may occur after the
+exact deadline. Idle maintenance can end a recovery window earlier; configure
+its timeout accordingly. An invalid or expired presented token must not silently
+become ordinary login. Explicit logout, kick, ban and shutdown do not start a
+recovery window.
+
+| Scenario | Player | Incarnation | Binding | Command lane |
+| --- | --- | --- | --- | --- |
+| New authenticated login | New | New | New if networked | New |
+| Server-side login | New | New | None | New |
+| Eligible disconnect | Retained | Same | Detached | Same |
+| Successful recovery / switch | Same | Same | New generation | Same |
+| Permanent logout | Removed | Closed | Detached | Retired work fenced |
+| Fresh login, same identity | New | New | New if networked | New |
+
+## Room and membership lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Registered: createRoom or addRoom
+    Registered --> Occupied: join participant or spectator
+    Occupied --> Occupied: join, leave, switch roles
+    Occupied --> Registered: last player leaves
+    Registered --> Removing: explicit removal or eligible empty cleanup
+    Occupied --> Removing: explicit removal
+    Removing --> Removed: leave remaining members; release discovery and replication
+    Removed --> [*]
+```
+
+Room state is application-defined. A Player belongs to at most one Room;
+join validates membership, capacity, credentials and role. Leave clears
+membership and participant slot, and clears the owner if the owner leaves.
+RoomRemoveMode.WHEN_EMPTY permits periodic removal only when the room is empty
+and its non-null state reports idle. NEVER_REMOVE disables automatic removal
+but does not veto explicit removal. Removing a Room does not log out Players.
+Eligible disconnection retains memberships until permanent removal.
+
+## Channel and subscription lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Registered: unique channel ID
+    Registered --> Registered: subscribe, broadcast, unsubscribe
+    Registered --> Removing: removeChannel
+    Removing --> Removed: unregister and clear subscribers
+    Removed --> [*]
+```
+
+A Player may subscribe to many Channels. Channel creation emits the created
+event; removal unregisters the Channel, emits its removal event, and removes
+subscribers. Eligible recovery retains subscriptions. Permanent Player removal
+unsubscribes from all Channels. Channel removal does not destroy Players.
+
+## Response and command ownership
+
+```mermaid
+sequenceDiagram
+    participant App
+    participant P as Player incarnation
+    participant C1 as Original Connection
+    participant C2 as Replacement Connection
+    App->>P: Address Player and capture binding generation
+    C1-->>P: Disconnect
+    C2->>P: Valid recovery; bind new generation
+    App->>P: Dispatch previously addressed response
+    P-->>App: Stale generation; do not retarget
+    App->>P: Address fresh application response
+    P->>C2: Dispatch to captured current generation
+```
+
+Use ordinary Player-addressed Response for authenticated application messages.
+Use ConnectionResponse for pre-authentication, recovery handshake, replacement
+notification and final physical replies. The two target modes must not mix.
+Old synchronous command/event callbacks keep their admitted generation even
+when they construct a response after replacement. Independently scheduled work
+does not inherit that scope; it must capture a response before crossing the
+async boundary, or intentionally address a fresh current Player. Detached
+responses do not automatically become replayable network messages; use recovery
+policy explicitly. Server-side notification without a Connection is not a send.
+
+DeliveryRoute chooses RELIABLE (default), PREFER_DATAGRAM, or DATAGRAM_ONLY,
+independently of DeliveryOptions' queue mode, replacement key and expiry.
+Reliable allows current Stream or Message. Datagram preference falls back only
+before dispatch if no eligible path is available; Datagram only skips absent
+paths. Final ConnectionResponse writes use reliable delivery and reject
+Datagram-only selection. Local write completion is not remote processing or
+durable acknowledgement. A failed or uncertain send must not duplicate work
+by switching paths.
+
+## Maintainers
+
+Update this guide and its diagrams in the same change as any ownership,
+admission, cleanup, state transition or response-routing change. The source of
+truth is the current Player/Connection contracts, PlayerOwnership,
+PlayerLifecycleManager, PlayerIncarnationRegistry, ConnectionBinding,
+ServerApiImpl, ZeroProcessorImpl, DefaultPlayer, DefaultRoom, ChannelManagerImpl,
+recovery policy/manager, and the provider lifecycle contracts. Preserve runtime
+race tests, same-identity fresh-login fencing, stale command/reply checks,
+server-side login and cross-transport packaged acceptance. Keep proposed
+features separate from implemented guarantees.

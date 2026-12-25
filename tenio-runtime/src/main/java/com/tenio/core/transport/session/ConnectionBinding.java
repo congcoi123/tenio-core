@@ -24,11 +24,10 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.session;
 
+import com.tenio.core.session.internal.PlayerIncarnation;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.ClientConnection;
-import com.tenio.core.api.session.Session;
-import com.tenio.core.session.internal.SessionRegistry;
 import com.tenio.core.transport.api.TransportConnection;
-
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -42,7 +41,7 @@ public final class ConnectionBinding {
 
     private boolean retired;
     private long lastAssociatedGeneration;
-    private final AtomicReference<SessionRegistry.Binding> playerAssociation = new AtomicReference<>();
+    private final AtomicReference<PlayerIncarnationRegistry.Binding> playerAssociation = new AtomicReference<>();
     private final AtomicReference<Snapshot> current = new AtomicReference<>(new Snapshot(null, 0));
 
     /**
@@ -59,8 +58,8 @@ public final class ConnectionBinding {
      * @return the associated session or empty before authentication or after retirement
      * @since 2.0.0
      */
-    public Optional<Session> session() {
-        return playerAssociation().map(SessionRegistry.Binding::session);
+    public Optional<PlayerIncarnation> session() {
+        return playerAssociation().map(PlayerIncarnationRegistry.Binding::session);
     }
 
     /**
@@ -70,12 +69,12 @@ public final class ConnectionBinding {
      * @return whether the token was installed or was already current
      * @throws NullPointerException if the association is null
      */
-    public synchronized boolean associate(SessionRegistry.Binding association) {
+    public synchronized boolean associate(PlayerIncarnationRegistry.Binding association) {
         Objects.requireNonNull(association, "association");
         if (retired) {
             return false;
         }
-        SessionRegistry.Binding previous = playerAssociation.get();
+        PlayerIncarnationRegistry.Binding previous = playerAssociation.get();
         if (previous == association) {
             return true;
         }
@@ -93,7 +92,7 @@ public final class ConnectionBinding {
      *
      * @return the association token when present
      */
-    public Optional<SessionRegistry.Binding> playerAssociation() {
+    public Optional<PlayerIncarnationRegistry.Binding> playerAssociation() {
         return Optional.ofNullable(playerAssociation.get());
     }
 
@@ -104,7 +103,7 @@ public final class ConnectionBinding {
      * @return whether this token was still current and cleared
      * @throws NullPointerException if the token is null
      */
-    public synchronized boolean clearAssociation(SessionRegistry.Binding expected) {
+    public synchronized boolean clearAssociation(PlayerIncarnationRegistry.Binding expected) {
         return playerAssociation.compareAndSet(Objects.requireNonNull(expected, "expected"), null);
     }
 

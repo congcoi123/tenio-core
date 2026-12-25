@@ -156,7 +156,6 @@ def run_rollout(java, runs, invoke=subprocess.run):
         if not re.search(r'version "21(?:[.+"-])', version.stdout + version.stderr):
             raise ValueError("Run this check on Java 21")
         sources = sorted(path for part in PARTS for path in main_sources("transport/" + part))
-        sources += main_sources("api/session")
         sources += main_sources("session/internal")
         sources += [protocol_source(name) for name in PROTOCOL]
         phase = "compile"

@@ -24,10 +24,11 @@ THE SOFTWARE.
 
 package com.tenio.core.entity.internal;
 
-import com.tenio.core.api.session.Session;
 import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.session.internal.PlayerIncarnation;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Internal player binding capability. The framework publishes the session reference
@@ -56,6 +57,25 @@ public interface PlayerOwnership extends Player {
   }
 
   /**
+   * Retrieves the framework-owned incarnation without exposing it through Player.
+   *
+   * @return the retained incarnation, or empty outside authenticated lifecycle
+   * @since 2.0.0
+   */
+  Optional<PlayerIncarnation> getIncarnation();
+
+  /**
+   * Reads the current incarnation from a framework player, if available.
+   *
+   * @param player the player being inspected
+   * @return the exact incarnation, or empty for a metadata-only player
+   * @since 2.0.0
+   */
+  static Optional<PlayerIncarnation> incarnationOf(Player player) {
+    return player instanceof PlayerOwnership ownership ? ownership.getIncarnation() : Optional.empty();
+  }
+
+  /**
    * Publishes or clears the exact session reference. Intended for runtime ownership
    * management, not for authenticating a player or changing a physical connection.
    *
@@ -64,7 +84,7 @@ public interface PlayerOwnership extends Player {
    * @return whether the expected reference was replaced
    * @since 2.0.0
    */
-  boolean compareAndSetSession(Session expected, Session replacement);
+  boolean compareAndSetIncarnation(PlayerIncarnation expected, PlayerIncarnation replacement);
 
   /**
    * Associates a connection with the player.

@@ -24,36 +24,36 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.connection.manager;
 
-import com.tenio.core.transport.channel.ReliableStreamRegistration;
 import com.tenio.core.admin.OperationalHistory;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.manager.Manager;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
+import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
+import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.transport.api.ClientConnection;
+import com.tenio.core.transport.channel.DatagramSender;
+import com.tenio.core.transport.channel.ReliableStreamRegistration;
 import com.tenio.core.transport.session.ConnectionBinding;
 import com.tenio.core.transport.staging.StagedTcpPacketEndpoint.ApplicationConnection;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import java.util.Optional;
-import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
-import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
-import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.security.filter.ConnectionFilter;
-import com.tenio.core.transport.channel.DatagramSender;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 
 /**
  * Manages physical connections and their transport-specific indexes. Sessions are
- * owned by the runtime SessionManager independently of this manager.
+ * owned by the runtime PlayerLifecycleManager independently of this manager.
  *
  * @since 2.0.0
  */

@@ -36,7 +36,7 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataUtility;
 import com.tenio.common.data.msgpack.element.MsgPackMap;
 import com.tenio.common.data.zero.ZeroMap;
-import com.tenio.core.api.session.Session;
+import com.tenio.core.entity.Player;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportApplication;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportDatagram;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportEcho;
@@ -47,7 +47,7 @@ import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.jetty.engine.JettyHttpServer;
-import com.tenio.core.session.internal.SessionRegistry;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.TransportProvider;
 import com.tenio.core.transport.netty.NettyWebSocketServer;
 import com.tenio.core.transport.nio.LocalDatagramDelivery;
@@ -622,8 +622,8 @@ class ConfiguredTransportLauncherTest {
 
   private static Map<Path, String> packagedCoreHashes() throws Exception {
     var result = new HashMap<Path, String>();
-    for (Class<?> type : List.of(Session.class,
-        SessionRegistry.class,
+    for (Class<?> type : List.of(Player.class,
+        PlayerIncarnationRegistry.class,
         TransportProvider.class,
         NioTcpStreamTransportProvider.class,
         NettyWebSocketServer.class,

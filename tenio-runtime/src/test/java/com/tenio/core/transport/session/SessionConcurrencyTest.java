@@ -24,21 +24,19 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.session;
 
-import java.util.concurrent.atomic.AtomicReference;
-import com.tenio.core.api.session.Session;
-
-import com.tenio.core.session.internal.SessionRegistry;
-
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.tenio.core.session.internal.PlayerIncarnation;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -52,7 +50,7 @@ class SessionConcurrencyTest {
   @Test
   @DisplayName("Association racing stale cleanup never clears the replacement association")
   void associationVersusClose() throws Exception {
-    var registry = new SessionRegistry();
+    var registry = new PlayerIncarnationRegistry();
     var oldAssociation = registry.bind(PLAYER_ID, 1L);
     var newAssociation = registry.bind(PLAYER_ID, 2L);
     var physical = new ConnectionBinding();
@@ -67,9 +65,9 @@ class SessionConcurrencyTest {
   @Test
   @DisplayName("Replacement racing old disconnect preserves the replacement generation")
   void replacementVersusOldClose() throws Exception {
-    var registry = new SessionRegistry();
+    var registry = new PlayerIncarnationRegistry();
     var first = registry.bind(PLAYER_ID, 1L);
-    var replacement = new AtomicReference<SessionRegistry.Binding>();
+    var replacement = new AtomicReference<PlayerIncarnationRegistry.Binding>();
 
     race(() -> replacement.set(registry.bind(PLAYER_ID, 2L)),
         () -> registry.unbind(PLAYER_ID, first.physicalConnectionId(), first.generation()));
@@ -84,7 +82,7 @@ class SessionConcurrencyTest {
   @Test
   @DisplayName("Recovery completion racing permanent close cannot resurrect a closed session")
   void recoveryVersusClose() throws Exception {
-    var registry = new SessionRegistry();
+    var registry = new PlayerIncarnationRegistry();
     var physical = registry.bind(PLAYER_ID, 1L);
     var claim = registry.claimRecovery(PLAYER_ID).orElseThrow();
     assertTrue(registry.unbind(PLAYER_ID, 1L, physical.generation()));
@@ -92,17 +90,17 @@ class SessionConcurrencyTest {
     race(() -> registry.finishRecovery(claim), () -> registry.close(PLAYER_ID));
 
     assertTrue(registry.find(PLAYER_ID).isEmpty());
-    assertTrue(physical.session().state() == Session.State.CLOSED);
+    assertTrue(physical.session().state() == PlayerIncarnation.State.CLOSED);
     assertFalse(registry.finishRecovery(claim));
   }
 
   @Test
   @DisplayName("Logout racing rebind leaves either a live new binding or a completed logout")
   void logoutVersusRebind() throws Exception {
-    var registry = new SessionRegistry();
+    var registry = new PlayerIncarnationRegistry();
     var initial = registry.bind(PLAYER_ID, 1L);
     assertTrue(registry.unbind(PLAYER_ID, 1L, initial.generation()));
-    var rebound = new AtomicReference<SessionRegistry.Binding>();
+    var rebound = new AtomicReference<PlayerIncarnationRegistry.Binding>();
 
     race(() -> rebound.set(registry.bind(PLAYER_ID, 2L)), () -> registry.close(PLAYER_ID));
 
@@ -110,9 +108,9 @@ class SessionConcurrencyTest {
     if (current.isPresent()) {
       assertNotNull(rebound.get());
       assertSame(rebound.get().session(), current.orElseThrow().session());
-      assertTrue(current.orElseThrow().session().state() == Session.State.ACTIVE);
+      assertTrue(current.orElseThrow().session().state() == PlayerIncarnation.State.ACTIVE);
     } else {
-      assertTrue(initial.session().state() == Session.State.CLOSED);
+      assertTrue(initial.session().state() == PlayerIncarnation.State.CLOSED);
     }
   }
 

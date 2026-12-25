@@ -30,11 +30,11 @@ import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.bootstrap.annotation.ClientCommand;
 import com.tenio.core.bootstrap.injector.ComponentAnnotations;
 import com.tenio.core.entity.Player;
-import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.server.session.SessionManager;
-import com.tenio.core.session.internal.SessionRegistry.Binding;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.exception.AddedDuplicatedClientCommandException;
-
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.server.session.PlayerLifecycleManager;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry.Binding;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -70,7 +70,7 @@ public final class ClientCommandManager extends SystemLogger {
     /**
      * Binds an authenticated invocation to the captured connection and logical generation.
      */
-    private record InvocationOwner(SessionManager manager, Connection connection, Binding binding) {
+    private record InvocationOwner(PlayerLifecycleManager manager, Connection connection, Binding binding) {
         boolean current(Player player) {
             return manager.isCurrent(player, connection, binding);
         }
@@ -281,7 +281,7 @@ public final class ClientCommandManager extends SystemLogger {
      * @param binding the exact authenticated ownership generation captured on admission
      * @since 2.0.0
      */
-    public void invokeAuthenticated(Short code, Player player, DataCollection message, SessionManager manager,
+    public void invokeAuthenticated(Short code, Player player, DataCollection message, PlayerLifecycleManager manager,
             Connection connection, Binding binding) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(manager, "manager");
@@ -358,7 +358,7 @@ public final class ClientCommandManager extends SystemLogger {
             }
             return;
         }
-        Object logicalLane = owner == null ? (player == null ? null : player.getSession().orElse(null))
+        Object logicalLane = owner == null ? (player == null ? null : PlayerOwnership.incarnationOf(player).orElse(null))
                 : owner.binding().session();
         Object key = switch (mode) {
             case SESSION -> new Lane(mode, logicalLane == null ? session.getId() : logicalLane);

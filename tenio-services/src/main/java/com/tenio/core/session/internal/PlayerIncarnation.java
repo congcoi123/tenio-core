@@ -22,28 +22,28 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.api.session;
+package com.tenio.core.session.internal;
 
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 
 /**
- * Transport-independent session identity, lifecycle and application metadata.
+ * Internal authenticated Player incarnation, used to fence ownership and recovery.
  *
- * <p>The identity is stable across physical connection replacement while this session is retained.
- * It does not expose a socket, provider-specific channel or raw network queue. The runtime alone
+ * <p>The identifier is stable across physical connection replacement while the Player is retained.
+ * It does not expose a socket, provider-specific channel or raw network queue. This is internal state, not a separate public lifecycle. The runtime alone
  * mutates lifecycle, player association and activity timestamps. Pre-authentication
- * connections do not own a session; the runtime session manager publishes it on login.
+ * connections have no incarnation; the runtime publishes one on login.
  *
  * @since 2.0.0
  */
-public interface Session {
+public interface PlayerIncarnation {
 
     /**
-     * Retrieves the stable session identifier.
+     * Retrieves the stable incarnation identifier.
      *
-     * @return the identifier of this session incarnation
+     * @return the identifier of this player incarnation
      */
     String id();
 
@@ -62,7 +62,7 @@ public interface Session {
     Optional<String> playerId();
 
     /**
-     * Retrieves the session's application metadata as an immutable snapshot.
+     * Retrieves internal incarnation metadata as an immutable snapshot.
      *
      * @return metadata at the time of the call
      */
@@ -95,7 +95,7 @@ public interface Session {
     Instant lastActivity();
 
     /**
-     * Logical lifecycle states, distinct from physical connection state.
+     * Incarnation lifecycle states, distinct from physical connection state.
      *
      * @since 2.0.0
      */

@@ -33,8 +33,8 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.server.Server;
-import com.tenio.core.server.session.SessionManager;
-import com.tenio.core.api.session.Session;
+import com.tenio.core.server.session.PlayerLifecycleManager;
+import com.tenio.core.session.internal.PlayerIncarnation;
 import java.lang.reflect.ParameterizedType;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
@@ -42,23 +42,25 @@ import org.junit.jupiter.api.Test;
 /** Checks the new names and role boundary at the start of the 2.0 migration. */
 class SessionConnectionApiTest {
   @Test
-  void sessionAndConnectionHaveDistinctPublicTypes() throws Exception {
-    assertNotEquals(Session.class, Connection.class);
+  void playerAndConnectionHaveDistinctPublicTypes() throws Exception {
+    assertNotEquals(Player.class, Connection.class);
     var logical = (ParameterizedType) Player.class
-        .getMethod("getSession").getGenericReturnType();
+        .getMethod("getIncarnationId").getGenericReturnType();
+    assertThrows(NoSuchMethodException.class, () -> Player.class.getMethod("getSession"));
+    assertThrows(NoSuchMethodException.class, () -> Player.class.getMethod("getIncarnation"));
     var physical = (ParameterizedType) Player.class
         .getMethod("getConnection").getGenericReturnType();
-    assertEquals(Session.class, logical.getActualTypeArguments()[0]);
+    assertEquals(String.class, logical.getActualTypeArguments()[0]);
     assertEquals(Connection.class, physical.getActualTypeArguments()[0]);
     assertEquals(ConnectionManager.class, Server.class.getMethod("getConnectionManager")
         .getReturnType());
-    assertEquals(SessionManager.class, Server.class.getMethod("getSessionManager").getReturnType());
+    assertEquals(PlayerLifecycleManager.class, Server.class.getMethod("getPlayerLifecycleManager").getReturnType());
     assertThrows(NoSuchMethodException.class, () -> ConnectionManager.class.getMethod("getPlayerSession", String.class));
   }
 
   @Test
-  void sessionDoesNotExposeRawNetworkChannelTypes() {
-    assertFalse(Arrays.stream(Session.class.getMethods()).anyMatch(method ->
+  void incarnationDoesNotExposeRawNetworkChannelTypes() {
+    assertFalse(Arrays.stream(PlayerIncarnation.class.getMethods()).anyMatch(method ->
         networkType(method.getReturnType())
             || Arrays.stream(method.getParameterTypes()).anyMatch(SessionConnectionApiTest::networkType)));
   }
@@ -66,9 +68,11 @@ class SessionConnectionApiTest {
   @Test
   void oldPhysicalAndLogicalTypeNamesAreNotCompatibilityAliases() {
     for (String name : new String[] {
+        "com.tenio.core.api.session.Session",
         "com.tenio.core.network.entity.session.Session",
         "com.tenio.core.network.entity.session.implement.SessionImpl",
         "com.tenio.core.network.entity.session.manager.SessionManager",
+        "com.tenio.core.server.session.SessionManager",
         "com.tenio.core.transport.session.PlayerSession",
         "com.tenio.core.transport.session.DefaultPlayerSession",
         "com.tenio.core.transport.session.SessionBinding"}) {

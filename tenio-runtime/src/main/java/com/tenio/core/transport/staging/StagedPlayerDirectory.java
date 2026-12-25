@@ -24,7 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.staging;
 
-import com.tenio.core.session.internal.SessionRegistry;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.ConnectionId;
 import com.tenio.core.transport.protocol.ReliablePacketWriter;
 import java.nio.ByteBuffer;
@@ -45,7 +45,7 @@ import java.util.concurrent.RejectedExecutionException;
  */
 public final class StagedPlayerDirectory {
     private final Object lock = new Object();
-    private final SessionRegistry logical = new SessionRegistry();
+    private final PlayerIncarnationRegistry logical = new PlayerIncarnationRegistry();
     private final Map<ConnectionId, Attachment> attached = new HashMap<>();
     private final Map<Long, Attachment> byPhysicalId = new HashMap<>();
     private final LinkedHashSet<String> dormant = new LinkedHashSet<>();
@@ -167,7 +167,7 @@ public final class StagedPlayerDirectory {
         return normalized;
     }
 
-    private SessionRegistry.Binding bindBounded(String key, long physicalId) {
+    private PlayerIncarnationRegistry.Binding bindBounded(String key, long physicalId) {
         boolean replacing = logical.currentBinding(key).isPresent();
         boolean resuming = dormant.contains(key);
         if (!replacing && !resuming && activeIdentities + dormant.size() >= maxIdentities) {
@@ -192,7 +192,7 @@ public final class StagedPlayerDirectory {
         return next;
     }
 
-    private static Owner ownerOf(Attachment attachment, SessionRegistry.Binding binding) {
+    private static Owner ownerOf(Attachment attachment, PlayerIncarnationRegistry.Binding binding) {
         return new Owner(attachment.connectionId, binding.generation(), binding.session().id());
     }
 
@@ -211,7 +211,7 @@ public final class StagedPlayerDirectory {
         private final long physicalId;
         private final ReliablePacketWriter writer;
         private String playerId;
-        private SessionRegistry.Binding binding;
+        private PlayerIncarnationRegistry.Binding binding;
         private boolean closed;
 
         private Attachment(ConnectionId connectionId, long physicalId, ReliablePacketWriter writer) {

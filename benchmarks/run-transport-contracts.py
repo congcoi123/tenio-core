@@ -59,7 +59,6 @@ def main():
     sources = sorted(path for part in ("api", "capability", "channel", "configuration",
                                   "lifecycle", "nio", "session", "staging")
                      for path in main_sources("transport/" + part))
-    sources += main_sources("api/session")
     sources += main_sources("session/internal")
     sources += [protocol_source(name)
                 for name in (*WRITERS, "ReliablePacketWriter", "ReliablePacketStream",

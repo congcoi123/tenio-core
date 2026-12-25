@@ -34,7 +34,6 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataType;
 import com.tenio.core.admin.PerformanceHistory;
 import com.tenio.core.api.ServerApi;
-import com.tenio.core.api.session.Session;
 import com.tenio.core.bootstrap.annotation.ClientCommand;
 import com.tenio.core.command.client.CommandDispatcher;
 import com.tenio.core.command.client.ExecutionMode;
@@ -71,8 +70,9 @@ import com.tenio.core.network.jetty.engine.JettyHttpServer;
 import com.tenio.core.recovery.DefaultRecoveryManager;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.recovery.RecoveryPolicy;
-import com.tenio.core.server.session.SessionManager;
-import com.tenio.core.session.internal.SessionRegistry;
+import com.tenio.core.server.session.PlayerLifecycleManager;
+import com.tenio.core.session.internal.PlayerIncarnation;
+import com.tenio.core.session.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.DrainableStreamTransportProvider;
 import com.tenio.core.transport.api.DrainableTransportConnection;
 import com.tenio.core.transport.channel.DatagramSender;
@@ -136,11 +136,11 @@ class ModuleBoundaryTest {
     @Test
     void sessionExposesMetadataButNotOwnershipMutation() throws Exception {
         for (String name : List.of("associate", "transition", "touch")) {
-            assertFalse(Arrays.stream(Session.class.getMethods()).anyMatch(method -> method.getName().equals(name)));
+            assertFalse(Arrays.stream(PlayerIncarnation.class.getMethods()).anyMatch(method -> method.getName().equals(name)));
         }
-        assertNotNull(Session.class.getMethod("putAttribute", String.class, String.class));
-        assertNotNull(Session.class.getMethod("removeAttribute", String.class));
-        assertFalse(Modifier.isPublic(Class.forName("com.tenio.core.session.internal.DefaultSession").getModifiers()));
+        assertNotNull(PlayerIncarnation.class.getMethod("putAttribute", String.class, String.class));
+        assertNotNull(PlayerIncarnation.class.getMethod("removeAttribute", String.class));
+        assertFalse(Modifier.isPublic(Class.forName("com.tenio.core.session.internal.DefaultPlayerIncarnation").getModifiers()));
         assertThrows(ClassNotFoundException.class, () -> Class.forName("com.tenio.core.transport.session.Session"));
         assertThrows(ClassNotFoundException.class,
                 () -> Class.forName("com.tenio.core.transport.session.DefaultSession"));
@@ -160,7 +160,11 @@ class ModuleBoundaryTest {
             assertFalse(Arrays.stream(ConnectionResponse.class.getMethods())
                     .anyMatch(method -> method.getName().equals(name)));
         }
-        assertEquals(Response.class, Response.class.getMethod("setRecipientSession", Session.class).getReturnType());
+        assertEquals(Response.class, Response.class.getMethod("setRecipientPlayer", Player.class).getReturnType());
+        for (String removed : List.of("setRecipientSession", "setRecipientSessions", "getRecipientSessions",
+                "prioritizedUdp", "onlyUdp")) {
+            assertFalse(Arrays.stream(Response.class.getMethods()).anyMatch(method -> method.getName().equals(removed)));
+        }
         assertEquals(ConnectionResponse.class,
                 ConnectionResponse.class.getMethod("setRecipientConnection", Connection.class).getReturnType());
         assertNotNull(Network.class.getMethod("write", OutboundDispatch.class, boolean.class));
@@ -266,8 +270,8 @@ class ModuleBoundaryTest {
     @Test
     void classesLoadFromSeparateReactorOutputs() throws Exception {
         var moduleTypes = Map.of(
-                "tenio-api", Session.class,
-                "tenio-services", SessionRegistry.class,
+                "tenio-api", Player.class,
+                "tenio-services", PlayerIncarnationRegistry.class,
                 "tenio-transport-spi", DrainableTransportConnection.class,
                 "tenio-transport-nio", NioTcpStreamTransportProvider.class,
                 "tenio-transport-websocket", NettyWebSocketServer.class,
@@ -416,7 +420,7 @@ class ModuleBoundaryTest {
         assertThrows(NoSuchMethodException.class, () -> Player.class
                 .getMethod("setConnection", Connection.class));
         assertThrows(NoSuchMethodException.class, () -> Player.class
-                .getMethod("compareAndSetSession", Session.class, Session.class));
+                .getMethod("compareAndSetIncarnation", PlayerIncarnation.class, PlayerIncarnation.class));
         assertNotNull(Room.class.getMethod("configureMembership",
                 RoomMembership.class));
         assertTrue(RoomMembership.class.isAssignableFrom(
@@ -443,7 +447,7 @@ class ModuleBoundaryTest {
         Mockito.when(metadataPlayer.getIdentity()).thenReturn("metadata-only");
         assertThrows(IllegalArgumentException.class, () -> context.associatePlayer(metadataPlayer));
         assertTrue(connection.isAssociatedToPlayer(Connection.AssociatedState.NONE));
-        var manager = new SessionManager();
+        var manager = new PlayerLifecycleManager();
         assertThrows(IllegalArgumentException.class, () -> manager.login(metadataPlayer, null, null));
         assertTrue(manager.find("metadata-only").isEmpty());
         var player = new DefaultPlayer("managed");
@@ -455,7 +459,7 @@ class ModuleBoundaryTest {
         assertTrue(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE));
         assertTrue(PlayerOwnership.require(player) == player);
         assertTrue(ConnectionOwnership.require(connection) == connection);
-        manager.shutdown();
+        manager.shutdown(List.of(player));
     }
 
     /**

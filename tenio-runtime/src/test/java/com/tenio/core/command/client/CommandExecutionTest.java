@@ -24,6 +24,15 @@ THE SOFTWARE.
 
 package com.tenio.core.command.client;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.zero.ZeroMap;
 import com.tenio.common.data.zero.utility.ZeroUtility;
@@ -34,7 +43,7 @@ import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.server.session.SessionManager;
+import com.tenio.core.server.session.PlayerLifecycleManager;
 import com.tenio.core.transport.session.ConnectionBinding;
 import java.util.List;
 import java.util.Optional;
@@ -45,15 +54,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 /**
  * Exercises command execution behavior through {@code detachesQueuedInputAndPreservesSessionOrder}, {@code
@@ -119,7 +119,7 @@ class CommandExecutionTest {
     @Test
     void authenticatedReplacementUsesTheSameLogicalLaneAndDropsOldQueuedWork() throws Exception {
         var commands = new ClientCommandManager();
-        var sessions = new SessionManager();
+        var sessions = new PlayerLifecycleManager();
         var handler = new LogicalOrdered();
         Player player = DefaultPlayer.newInstance("alice");
         Connection first = connect(player, 11L);
@@ -155,7 +155,7 @@ class CommandExecutionTest {
     @Test
     void staleGenerationIsRejectedEvenOnTheSamePhysicalConnection() {
         var commands = new ClientCommandManager();
-        var sessions = new SessionManager();
+        var sessions = new PlayerLifecycleManager();
         var calls = new AtomicInteger();
         Player player = DefaultPlayer.newInstance("alice");
         Connection connection = connect(player, 21L);

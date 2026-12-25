@@ -28,12 +28,11 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataType;
 import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
-import com.tenio.core.api.session.Session;
-
+import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import java.util.Collection;
 
 /**
- * Application-facing outbound message addressed to players or sessions.
+ * Application-facing outbound message addressed to players.
  * Connection-specific control replies use a separate builder.
  * @since 2.0.0
  */
@@ -82,7 +81,7 @@ public interface Response {
     Response setRecipientPlayers(Collection<Player> players);
 
     /**
-     * Addresses a player by its current session and captured physical generation.
+     * Addresses a player by its current incarnation and captured physical generation.
      * A later reconnect does not redirect this response.
      *
      * @param player a recipient {@link Player}
@@ -91,51 +90,15 @@ public interface Response {
     Response setRecipientPlayer(Player player);
 
     /**
-     * Returns the distinct session targets captured for this response.
+     * Selects a delivery capability independently of outbound queue behavior.
+     * The default is reliable delivery; unavailable datagrams fall back only
+     * when the selected route permits it. No send is retried on another path.
      *
-     * @return session targets, or an empty collection if none were addressed
+     * @param route the non-null delivery route
+     * @return this builder
      * @since 2.0.0
      */
-    Collection<Session> getRecipientSessions();
-
-    /**
-     * Addresses a session at its current ownership generation. Detached and superseded
-     * targets are not automatically delivered to a later connection. Do not mix logical and
-     * explicit physical recipients in the same response.
-     *
-     * @param session the exact authenticated session
-     * @return this response
-     * @since 2.0.0
-     */
-    Response setRecipientSession(Session session);
-
-    /**
-     * Addresses multiple sessions individually, capturing each current generation.
-     *
-     * @param sessions the authenticated sessions
-     * @return this response
-     * @since 2.0.0
-     */
-    Response setRecipientSessions(Collection<Session> sessions);
-
-    /**
-     * Prefers the Datagram channel when available, otherwise uses the recipient's main transport.
-     * This selects a transport; it does not change congestion admission or queue ordering.
-     * WebSocket recipients continue to use WebSocket.
-     *
-     * @return the pointer of response
-     */
-    Response prioritizedUdp();
-
-    /**
-     * Sends packets only through the Datagram channel.
-     * <p>
-     * Recipients without an available Datagram channel are ignored. This method does not fall
-     * back to TCP or WebSocket.
-     *
-     * @return the pointer of response
-     */
-    Response onlyUdp();
+    Response route(DeliveryRoute route);
 
     /**
      * Allows the sending content to be encrypted.
