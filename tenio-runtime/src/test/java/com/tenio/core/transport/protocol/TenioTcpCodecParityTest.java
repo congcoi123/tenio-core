@@ -60,8 +60,8 @@ import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
-import com.tenio.core.network.zero.handler.frame.BinaryPacketFramer;
-import com.tenio.core.network.zero.handler.implement.StreamIngress;
+import com.tenio.core.network.ingress.frame.BinaryPacketFramer;
+import com.tenio.core.network.ingress.implement.StreamIngress;
 import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.api.TransportListener;
 import com.tenio.core.transport.channel.ReliableStream;
@@ -267,7 +267,7 @@ class TenioTcpCodecParityTest {
   @ValueSource(booleans = {false, true})
   void legacyHandlerRoutesMessagesAndRealOutboundQueueWritesInOrder(boolean associated)
       throws Exception {
-    var events = mock(EventManager.class);
+    var events = routingEvents();
     var session = new RoutingSession(associated);
     var loginRequests = new LinkedBlockingQueue<DataCollection>();
     doAnswer(call -> {
@@ -339,7 +339,7 @@ class TenioTcpCodecParityTest {
 
   @Test
   void coalescedEarlyMessageCannotCompeteWithFirstLoginBeforeAssociation() {
-    var events = mock(EventManager.class);
+    var events = routingEvents();
     var session = new RoutingSession(false);
     var loginRequests = new LinkedBlockingQueue<DataCollection>();
     doAnswer(call -> {
@@ -367,7 +367,7 @@ class TenioTcpCodecParityTest {
   @Test
   void stagedEndpointUsesTheRealHandlerQueueAndApplicationCleanup() throws Exception {
     var applicationSession = new RoutingSession(true);
-    var events = mock(EventManager.class);
+    var events = routingEvents();
     var handler = new StreamIngress(events);
     handler.setPacketDecoder(new BinaryPacketDecoderImpl());
     handler.setNetworkReaderStatistic(NetworkReaderStatistic.newInstance());
@@ -427,7 +427,7 @@ class TenioTcpCodecParityTest {
   @Test
   void stagedPlayerReplacementUsesRealCodecAndFinalQueueWithoutLeakingToOldPeer()
       throws Exception {
-    var handler = new StreamIngress(mock(EventManager.class));
+    var handler = new StreamIngress(routingEvents());
     handler.setPacketDecoder(new BinaryPacketDecoderImpl());
     handler.setNetworkReaderStatistic(NetworkReaderStatistic.newInstance());
     var accepted = new LinkedBlockingQueue<TestPlayerConnection>();
@@ -505,7 +505,7 @@ class TenioTcpCodecParityTest {
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void pilotDeliversActualTenioFramesAndDrainsFinalResponse(boolean zeroRequest) throws Exception {
-    var events = mock(EventManager.class);
+    var events = routingEvents();
     var stats = NetworkReaderStatistic.newInstance();
     var handler = new StreamIngress(events);
     handler.setPacketDecoder(new BinaryPacketDecoderImpl());
@@ -683,9 +683,20 @@ class TenioTcpCodecParityTest {
     }
   }
 
+  private static EventManager routingEvents() {
+    var events = mock(EventManager.class);
+    doAnswer(call -> {
+      RoutingSession session = call.getArgument(1);
+      session.inbound.add(call.getArgument(2));
+      return true;
+    }).when(events).emit(eq(ServerEvent.SESSION_READ_MESSAGE), any(RoutingSession.class),
+        any(DataCollection.class));
+    return events;
+  }
+
   /**
    * Test routing session used by {@code TenioTcpCodecParityTest}, with {@code isAssociatedToPlayer}, {@code
-   * enqueueInbound} operations.
+   * observed request delivery} operations.
    */
   private static final class RoutingSession extends ConnectionImpl {
     private final AssociatedState state;
@@ -700,9 +711,7 @@ class TenioTcpCodecParityTest {
       return state == expected;
     }
 
-    @Override public void enqueueInbound(DataCollection message) {
-      inbound.add(message);
-    }
+
   }
 
   // A test-selected compressor exercises the existing extension point, not a production default.

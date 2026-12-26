@@ -156,6 +156,7 @@ public final class ServerInspection {
                 var execution = commands.executionStatistics();
                 if (execution != null) {
                     rows.add("Commands executing or queued", execution.outstanding());
+                    rows.add("Application execution rejections", commands.rejectedCommands());
                     rows.add("Command execution failures", execution.failures());
                     rows.add("Command execution p95 upper bound (µs)", execution.p95UpperBoundNanos() / 1000);
                     rows.add("Command execution maximum (µs)", execution.maximumNanos() / 1000);
@@ -275,12 +276,6 @@ public final class ServerInspection {
     }
 
     private static void addQueueDetails(Rows rows, Connection session) {
-        var inbound = session.inboundQueueStatistics();
-        rows.add("Inbound depth", inbound == null ? "unavailable" : inbound.depth());
-        rows.add("Inbound capacity", inbound == null ? "unavailable"
-                : inbound.capacity() <= 0 ? "unlimited" : inbound.capacity());
-        rows.add("Inbound messages rejected (queue full)", inbound == null ? "unavailable" : inbound.fullRejections());
-
         var queue = ConnectionContext.require(session).fetchOutboundQueue();
         if (queue != null) {
             var delivery = queue.deliveryStatistics();
@@ -304,16 +299,8 @@ public final class ServerInspection {
     }
 
     private static void addNetworkPressure(Rows rows, List<Connection> sessions, int rowLimit) {
-        int inboundCount = 0;
         int outboundCount = 0;
         for (Connection session : sessions) {
-            var inbound = session.inboundQueueStatistics();
-            if (inbound != null && underPressure(inbound.depth(), inbound.capacity())) {
-                inboundCount++;
-                if (rows.size() < rowLimit) {
-                    rows.add("Session " + session.getId() + " inbound", inbound.depth() + "/" + inbound.capacity());
-                }
-            }
             var queue = ConnectionContext.require(session).fetchOutboundQueue();
             if (queue != null) {
                 var outbound = queue.statistics();
@@ -326,9 +313,8 @@ public final class ServerInspection {
                 }
             }
         }
-        rows.add("Matching queues", shown(rows.size(), (long) inboundCount + outboundCount,
+        rows.add("Matching queues", shown(rows.size(), (long) outboundCount,
                 "matching queue rows", "network pressure all"));
-        rows.add("Sessions under inbound pressure", inboundCount);
         rows.add("Sessions under outbound pressure", outboundCount);
     }
 

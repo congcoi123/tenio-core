@@ -24,27 +24,21 @@ THE SOFTWARE.
 
 package com.tenio.core.network.jetty;
 
-import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.manager.AbstractManager;
 import com.tenio.core.network.jetty.engine.JettyHttpServer;
 import com.tenio.core.service.Service;
 import jakarta.servlet.http.HttpServlet;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * This class provides methods for creating HTTP service.
  */
-public final class JettyHttp extends AbstractManager implements Service, Runnable {
+public final class JettyHttp extends AbstractManager implements Service {
 
-  private static final String LOCAL_HOST = "127.0.0.1";
+  private String bindAddress = "127.0.0.1";
   private JettyHttpServer server;
-  private boolean localReplacement;
-  private ExecutorService executorService;
   private int threadPoolSize;
   private int port;
   private Map<String, HttpServlet> servletMap;
@@ -68,27 +62,14 @@ public final class JettyHttp extends AbstractManager implements Service, Runnabl
   }
 
   private void setup() {
-    server = new JettyHttpServer(getName(), threadPoolSize, port, servletMap, localReplacement);
+    server = new JettyHttpServer(getName(), threadPoolSize, port, servletMap, bindAddress);
   }
-
-  @Override
-  public void run() {
-    try {
-      server.start();
-      server.join();
-    } catch (Throwable cause) {
-      if (isErrorEnabled()) {
-        error(cause);
-      }
-    }
-  }
-
 
   @Override
   public void initialize() {
-    if (localReplacement && (port < 1 || port > 65_535 || servletMap == null)) {
+    if (port < 1 || port > 65_535 || servletMap == null) {
       throw new IllegalArgumentException(
-          "Private replacement HTTP requires a fixed port and servlets");
+          "HTTP requires a fixed port and servlets");
     }
     setup();
     initialized = true;
@@ -96,24 +77,7 @@ public final class JettyHttp extends AbstractManager implements Service, Runnabl
 
   @Override
   public void start() {
-    if (!initialized) {
-      return;
-    }
-
-    if (localReplacement) {
-      // Synchronous activation below owns the actual startup result.
-      return;
-    }
-    var threadFactory =
-        new ThreadFactoryBuilder().setDaemon(true).setNameFormat("jetty-http-management-%d").build();
-    executorService = Executors.newSingleThreadExecutor(threadFactory);
-    if (isInfoEnabled()) {
-      info("START ENGINE", buildgen(getName(), " (", 1, ")"));
-      info("Http Info",
-          buildgen("Started at port: ", port, ", Endpoints: ", servletMap.keySet().toString()));
-    }
-
-
+    // Jetty starts synchronously at activation so bind failures reach the launcher.
   }
 
   @Override
@@ -128,34 +92,12 @@ public final class JettyHttp extends AbstractManager implements Service, Runnabl
 
     try {
       server.stop();
-      if (executorService != null) {
-        executorService.shutdown();
-        if (!executorService.awaitTermination(10, TimeUnit.SECONDS)) {
-          executorService.shutdownNow();
-          if (!executorService.awaitTermination(10, TimeUnit.SECONDS) && isErrorEnabled()) {
-            error("Jetty HTTP management executor did not terminate cleanly");
-          }
-        }
-      }
-      if (isInfoEnabled()) {
-        info("STOPPED ENGINE", buildgen(getName(), " (", 1, ")"));
-      }
-    } catch (InterruptedException exception) {
-      if (executorService != null) {
-        executorService.shutdownNow();
-      }
-      Thread.currentThread().interrupt();
-      if (isErrorEnabled()) {
-        error(exception);
-      }
     } catch (Exception exception) {
       if (isErrorEnabled()) {
         error(exception);
       }
     } finally {
-      if (localReplacement) {
-        server.closeConnector();
-      }
+      server.closeConnector();
     }
   }
 
@@ -165,24 +107,16 @@ public final class JettyHttp extends AbstractManager implements Service, Runnabl
       return;
     }
 
-    if (localReplacement) {
-      activateLocalReplacement();
-    } else {
-      executorService.execute(this);
-    }
-  }
-
-  private void activateLocalReplacement() {
     try {
       if (stopping.get()) {
-        throw new IllegalStateException("Private HTTP is stopping");
+        throw new IllegalStateException("HTTP is stopping");
       }
       server.start();
-      if (stopping.get() || !server.isLocalStarted(port)) {
-        throw new IllegalStateException("Private HTTP bound an unexpected endpoint");
+      if (stopping.get() || !server.isStartedAt(port)) {
+        throw new IllegalStateException("HTTP bound an unexpected endpoint");
       }
       if (isInfoEnabled()) {
-        info("HTTP", "Started private HTTP at " + LOCAL_HOST + ":" + port);
+        info("HTTP", "Started HTTP at " + bindAddress + ":" + port);
       }
     } catch (Exception failure) {
       try {
@@ -192,19 +126,26 @@ public final class JettyHttp extends AbstractManager implements Service, Runnabl
       } finally {
         server.closeConnector();
       }
-      throw new IllegalStateException("Could not start private replacement HTTP", failure);
+      throw new IllegalStateException("Could not start configured HTTP", failure);
     }
   }
 
   /**
-   * Selects loopback-only, synchronous HTTP startup for the explicit replacement mode.
-   * Legacy callers retain the existing asynchronous management service.
+   * Selects the server bind address before initialization.
+   *
+   * @param address nonblank server address
+   * @throws IllegalStateException when the connector has already been prepared
+   * @throws IllegalArgumentException when the address is absent
+   * @since 2.0.0
    */
-  public void requireLocalReplacement() {
+  public void setBindAddress(String address) {
     if (initialized) {
-      throw new IllegalStateException("Select private HTTP before initialization");
+      throw new IllegalStateException("Select the HTTP address before initialization");
     }
-    localReplacement = true;
+    if (address == null || address.isBlank()) {
+      throw new IllegalArgumentException("HTTP bind address required");
+    }
+    bindAddress = address;
   }
 
   @Override

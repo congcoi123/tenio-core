@@ -142,9 +142,7 @@ class ConnectionManagerImplTest {
   @DisplayName("Test addDatagramForSession throws when session is not TCP")
   void testAddDatagramForSessionThrowsWhenNotTcp() {
     Connection session = mock(ConnectionContext.class);
-    when(session.isStream()).thenReturn(false);
-    assertThrows(IllegalArgumentException.class,
-        () -> sessionManager.addDatagramForConnection(null, 1, session));
+    assertFalse(sessionManager.attachAuthenticatedDatagram(null, 1, session, null));
   }
 
   @Test
@@ -162,11 +160,6 @@ class ConnectionManagerImplTest {
     sessionManager.configureOutboundQueuePolicy(policy);
   }
 
-  @Test
-  @DisplayName("Test configureInboundQueueSize does not throw")
-  void testConfigureInboundQueueSize() {
-    sessionManager.configureInboundQueueSize(128);
-  }
 
   @Test
   @DisplayName("Test configureOutboundQueueSize does not throw")
@@ -174,11 +167,6 @@ class ConnectionManagerImplTest {
     sessionManager.configureOutboundQueueSize(256);
   }
 
-  @Test
-  @DisplayName("Test configureSlowConsumingInboundQueueWarningThreshold does not throw")
-  void testConfigureSlowConsumingInboundQueueWarningThreshold() {
-    sessionManager.configureSlowConsumingInboundQueueWarningThreshold(50);
-  }
 
   @Test
   @DisplayName("Test configureSlowConsumingOutboundQueueWarningThreshold does not throw")
@@ -244,9 +232,7 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("Test addDatagramForSession happy path when session is TCP")
   void testAddDatagramForSessionWhenTcp() {
-    Connection session = mock(ConnectionContext.class);
-    when(session.isStream()).thenReturn(true);
-    sessionManager.addDatagramForConnection(null, 42, session);
+    var session = pairedStream(42);
     assertEquals(session, sessionManager.getConnectionByDatagram(42));
   }
 
@@ -309,7 +295,8 @@ class ConnectionManagerImplTest {
     doThrow(refusal).when(filter).validateAndAddAddress("127.0.0.1");
 
     assertSame(refusal, assertThrows(RefusedConnectionAddressException.class,
-        () -> manager.createConfiguredStreamConnection(route, address, "external-stream")));
+        () -> manager.createNamedStreamConnection(route, address, "external-stream",
+            new DatagramAssociationScope("external", 0))));
     var captured = ArgumentCaptor.forClass(ClientConnection.class);
     verify(events).emit(eq(ServerEvent.CONNECTION_REFUSED), captured.capture(), eq(refusal));
     var peer = captured.getValue();
@@ -422,9 +409,7 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("TCP plus UDP removal clears the datagram route without closing the player session")
   void testTcpUdpRemovalPreservesPlayerSession() {
-    DatagramSender datagramChannel = mock(DatagramSender.class);
-    Connection physical = createSocketConnection();
-    sessionManager.addDatagramForConnection(datagramChannel, 73, physical);
+    var physical = pairedStream(73);
 
     ConnectionBinding binding = sessionManager.getConnectionBinding(physical.getId()).orElseThrow();
     PlayerIncarnationRegistry.Binding owner =
@@ -462,23 +447,32 @@ class ConnectionManagerImplTest {
     assertTrue(sessionRegistry.close("websocket-player"));
   }
 
+  private Connection pairedStream(int convey) {
+    var scope = new DatagramAssociationScope("game", 19002);
+    scope.activate();
+    var route = mock(ApplicationConnection.class);
+    when(route.id()).thenReturn(new ConnectionId("stream-" + convey));
+    var sender = mock(DatagramSender.class);
+    when(sender.isAvailable()).thenReturn(true);
+    var peer = new InetSocketAddress("127.0.0.1", 19001);
+    var connection = sessionManager.createNamedStreamConnection(route, peer, "nio-tcp", scope);
+    assertTrue(ConnectionContext.require(connection).associatePlayer(mock(PlayerOwnership.class)));
+    assertTrue(sessionManager.attachAuthenticatedDatagram(scope.sender(sender), convey, connection, peer));
+    return connection;
+  }
+
   /** The old physical owner cannot retire a reused exact datagram identifier. */
   @Test
   void staleRemovalDoesNotRemoveReplacementDatagramAssociation() {
     var old = mock(ConnectionContext.class);
-    var replacement = mock(ConnectionContext.class);
-    when(old.isStream()).thenReturn(true);
-    when(replacement.isStream()).thenReturn(true);
+    var replacement = pairedStream(41);
+    when(old.getId()).thenReturn(replacement.getId());
     when(old.hasDatagramAssociation()).thenReturn(true);
-    when(replacement.hasDatagramAssociation()).thenReturn(true);
     when(old.getDatagramConveyId()).thenReturn(41);
-    when(replacement.getDatagramConveyId()).thenReturn(41);
-    var sender = mock(DatagramSender.class);
-    sessionManager.addDatagramForConnection(sender, 41, old);
-    sessionManager.addDatagramForConnection(sender, 41, replacement);
 
     sessionManager.removeConnection(old);
 
+    assertSame(replacement, sessionManager.getConnectionById(replacement.getId()));
     assertSame(replacement, sessionManager.getConnectionByDatagram(41));
     verify(old).configureDatagramChannel(null, Connection.EMPTY_DATAGRAM_CONVEY_ID);
   }

@@ -46,18 +46,16 @@ stateDiagram-v2
 ```
 
 Validate named listener configuration, provider availability, addresses and
-options before activation. Named startup uses only its resolved plans, and a Stream bind failure aborts startup and releases the other owned endpoints without disturbing the current port owner. No application Server method can open a migration pilot. Providers own physical I/O. Stream, Message and
+options before activation. Named startup uses only its resolved plans, and a Stream bind failure aborts startup and releases the other owned endpoints without disturbing the current port owner. HTTP verifies its configured address and port before readiness. Providers own physical I/O. Stream, Message and
 Datagram capabilities are not additional authenticated Players. A provider can
 bind inactive and activate only when framework setup permits it. The current
-2.0 candidate supports multiple independently named Stream listeners and at most
-one Message listener, one Datagram companion and one HTTP service. Each Stream
-listener binds its own port and owns its physical routes and admission capacity.
-An enabled Datagram companion must name one enabled compatible Stream listener;
-other Stream listeners may operate without it. The runtime binds companion
-availability to the exact Stream scope created for this server lifecycle.
-Multiplexed streams and native Datagram combinations are not yet supported.
-See the [transport relationship guide](../transports/README.md) for the
-configuration dependency, peer authentication and delivery semantics.
+2.0 candidate supports independently named Stream, Message and Datagram listener
+instances and one HTTP service. Each reliable listener has an exact provider
+owner and distinct reliable port. Datagram listeners have their own distinct
+bound endpoint and a validated OR set of eligible named Streams. The topology
+gate opens only after all requested binds succeed; rollback withdraws companion
+availability and closes partial listeners. The current Player owns at most one
+primary reliable Connection and optional authenticated companion.
 
 ```mermaid
 flowchart TD
@@ -72,18 +70,32 @@ flowchart TD
 
 The Stream provider may physically accept a socket during bind; the closed
 topology gate rejects that peer before a runtime Connection or application
-route is created. Message and Datagram keep their separate current activation
-lifecycle. The gate does not imply a cross-provider distributed transaction.
+route is created. Message admission joins the shared topology gate; Datagram scopes are bound, then activated and withdrawn during rollback. The gate does not imply a cross-provider distributed transaction.
 
 
-Named configuration carries provider worker, buffer and TLS options directly in each validated listener plan. Datagram receive sizing belongs to the provider schema; connection queues use canonical shared configuration keys. The raw fixture scalar settings do not participate in named startup.
+Named configuration carries provider worker, buffer and TLS options directly in each validated listener plan. Datagram receive sizing belongs to the provider schema; application admission and outbound delivery use separate shared configuration keys. Player registration checks capacity under the same lock as publication. Retained players continue to occupy their registration until removal.
 
-On shutdown, stop dispatch, emit server teardown, stop maintenance and recovery
-services, close network listeners and physical resources, retire processor work,
+On shutdown, stop dispatch, emit server teardown, close admission with a bounded wait, stop maintenance and recovery
+services, close network listeners and physical resources,
 then close remaining incarnation records and clear those closed references from the final Player snapshot. Standalone operation does not require
 TenIO Cluster. Cluster is planned for 2.0 and requires explicit configuration and
 the corresponding event implementation; QUIC, WebTransport and KCP are planned
 for 2.1. They are not current implemented transports.
+
+## Application execution lifecycle
+
+    Decoded input
+      |-- Initial login / companion auth -> bounded virtual admission -> lifecycle / recovery
+      +-- Authenticated -> shared Player incarnation lane -> exact generation check
+                  |-- Event mode -> EventReceivedMessageFromPlayer
+                  +-- Command mode -> annotated handler
+                  (Capacity exceeded -> close reliable sender or count Datagram drop)
+
+Connection has no decoded request queue or permanent application consumer.
+The common execution service preserves Player ordering, with Room or concurrent
+lanes for opted-in commands, and refuses admission when bounds are reached.
+A stale generation cannot retarget its work to the replacement. Event mode and
+automatic commands are alternative routes: do not invoke both for one input.
 
 ## Connection lifecycle
 
@@ -308,7 +320,7 @@ Update this guide and its diagrams in the same change as any ownership,
 admission, cleanup, state transition or response-routing change. The source of
 truth is the current Player/Connection contracts, PlayerOwnership,
 PlayerLifecycleManager, PlayerIncarnationRegistry, ConnectionBinding,
-ServerApiImpl, ZeroProcessorImpl, DefaultPlayer, DefaultRoom, ChannelManagerImpl,
+ServerApiImpl, ConnectionLifecycleImpl, DefaultPlayer, DefaultRoom, ChannelManagerImpl,
 recovery policy/manager, and the provider lifecycle contracts. Preserve runtime
 race tests, same-identity fresh-login fencing, stale command/reply checks,
 server-side login and cross-transport packaged acceptance. Keep proposed

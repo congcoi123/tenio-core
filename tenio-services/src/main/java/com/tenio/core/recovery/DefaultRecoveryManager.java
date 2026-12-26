@@ -333,6 +333,8 @@ public final class DefaultRecoveryManager implements RecoveryManager {
     }
 
     /**
+     * Checks for an active recovery claim.
+     *
      * @return whether a token claim is currently attaching/delivering this player's state
      */
     @Override

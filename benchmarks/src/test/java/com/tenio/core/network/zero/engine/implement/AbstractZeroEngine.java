@@ -31,7 +31,7 @@ import com.tenio.core.exception.ServiceRuntimeException;
 import com.tenio.core.manager.AbstractManager;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.zero.engine.ZeroEngine;
-import com.tenio.core.network.zero.handler.DatagramIoHandler;
+import com.tenio.core.network.ingress.DatagramIoHandler;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
 
 import java.util.concurrent.ExecutorService;

@@ -28,12 +28,13 @@ import com.tenio.core.transport.channel.DatagramSender;
 import java.io.IOException;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
+import java.util.List;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Runtime-only identity of one bound named Stream listener and its optional Datagram companion.
+ * Runtime-only identity of one bound Datagram companion and its eligible named Streams.
  * A scope is compared by object identity, never by provider ID, listener name or numerical port.
  * Rebinding the same configuration in a fresh lifecycle creates a distinct identity.
  *
@@ -41,7 +42,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class DatagramAssociationScope {
 
-  private final String streamName;
+  private final List<String> streamNames;
   private final int port;
   private final AtomicReference<State> state = new AtomicReference<>(State.CREATED);
 
@@ -59,16 +60,31 @@ public final class DatagramAssociationScope {
    * @param port companion port, or zero when no Datagram companion is configured
    */
   public DatagramAssociationScope(String streamName, int port) {
-    if (streamName == null || streamName.isBlank() || port < 0 || port > 65_535) {
+    this(List.of(streamName), port);
+  }
+
+  /**
+   * Creates the scope for all explicitly eligible Streams of one bound companion.
+   * @param streamNames exact configured Stream names
+   * @param port companion port
+   */
+  public DatagramAssociationScope(List<String> streamNames, int port) {
+    this.streamNames = List.copyOf(streamNames);
+    if (this.streamNames.isEmpty() || this.streamNames.stream().anyMatch(String::isBlank)
+        || this.streamNames.stream().distinct().count() != this.streamNames.size()
+        || port < 0 || port > 65_535 || (port == 0 && this.streamNames.size() != 1)) {
       throw new IllegalArgumentException("Invalid named Stream companion scope");
     }
-    this.streamName = streamName;
     this.port = port;
   }
 
-  /** @return exact configured Stream name for lifecycle validation */
-  public String streamName() {
-    return streamName;
+  /**
+   * Lists the Stream listeners eligible for this association.
+   *
+   * @return exact configured eligible Stream names for lifecycle validation
+   */
+  public List<String> streamNames() {
+    return streamNames;
   }
 
   /**
@@ -97,7 +113,11 @@ public final class DatagramAssociationScope {
     return isAvailable() ? OptionalInt.of(port) : OptionalInt.empty();
   }
 
-  /** @return true only while the paired Datagram listener is active */
+  /**
+   * Checks the paired Datagram listener lifecycle.
+   *
+   * @return true only while the paired Datagram listener is active
+   */
   public boolean isAvailable() {
     return state.get() == State.ACTIVE;
   }
@@ -117,25 +137,15 @@ public final class DatagramAssociationScope {
 
   /**
    * Checks that an observed sender belongs to the exact Stream companion scope.
-   * The null scope is reserved exclusively for temporary historical raw fixtures.
-   * @param scope physical Connection's immutable listener identity, or null for raw fixtures
+   * @param scope physical Connection's immutable listener identity
    * @param sender the actual return route from the receive callback
-   * @return true only for the same active named scope or an unscoped historical pair
+   * @return true only for the same active named scope
    */
   public static boolean matches(DatagramAssociationScope scope, DatagramSender sender) {
     if (sender instanceof ScopedSender scoped) {
       return scoped.scope == scope && scoped.isAvailable();
     }
-    return scope == null && sender != null;
-  }
-
-  /**
-   * Distinguishes named listener-owned routes from historical raw fixture senders.
-   * @param sender observed return route
-   * @return true only for a named scoped sender
-   */
-  public static boolean isScoped(DatagramSender sender) {
-    return sender instanceof ScopedSender;
+    return false;
   }
 
   /**

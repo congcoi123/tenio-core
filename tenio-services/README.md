@@ -71,3 +71,5 @@ Please check out the [changelog](../CHANGELOG.md) for more details.
 Please check out the [checklist](../CHECKLIST.md) and [contributing guideline](../CONTRIBUTING.md) for more details.
 
 > Happy coding !
+
+BoundedAdmission starts on-demand virtual authentication tasks without a waiting request queue. CommandDispatcher provides a shared bounded Player/Room execution layer; provider callbacks do not own decoded-message queues.

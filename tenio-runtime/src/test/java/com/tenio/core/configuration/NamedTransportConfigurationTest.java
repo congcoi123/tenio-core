@@ -24,6 +24,9 @@ THE SOFTWARE.
 
 package com.tenio.core.configuration;
 
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import java.util.HashMap;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -32,9 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tenio.core.configuration.define.CoreConfigurationType;
-import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
-import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.transport.configuration.TransportConfigurationSchema;
 import com.tenio.core.transport.configuration.TransportConfigurationSchemas;
 import java.net.URL;
@@ -76,21 +76,21 @@ class NamedTransportConfigurationTest {
     var source = source(TCP + UDP + WS, "<Service name=\"rest\" provider=\"jetty-http\" port=\"9999\"/>",
         Map.of());
     var config = load(source);
-    assertNull(config.get(CoreConfigurationType.NETWORK_TCP));
+    assertFalse(config.toString().contains("NETWORK_TCP"));
     assertEquals(8032, config.configuredStreams().get("game-tcp").config().port());
-    assertEquals(new SocketConfiguration("game-udp", SocketConfigurationType.UDP, 20004, 1),
-        config.get(CoreConfigurationType.NETWORK_UDP));
-    assertEquals(new SocketConfiguration("browser", SocketConfigurationType.WEB_SOCKET, 8033, 1),
-        config.get(CoreConfigurationType.NETWORK_WEBSOCKET));
-    var message = source.messageListener().orElseThrow();
+    assertFalse(config.toString().contains("NETWORK_UDP"));
+    assertFalse(config.toString().contains("NETWORK_WEBSOCKET"));
+    assertEquals(20004, config.configuredDatagrams().get("game-udp").settings().config().port());
+    assertEquals(8033, config.configuredMessages().get("browser").config().port());
+    var message = source.messageListeners().get("browser");
     assertEquals("netty-websocket", message.provider().id());
     assertEquals("true", message.config().options().get("ssl"));
-    assertEquals(source.messageListener(), config.configuredMessage());
-    assertEquals(new SocketConfiguration("rest", SocketConfigurationType.HTTP, 9999, 1),
+    assertEquals(source.messageListeners(), config.configuredMessages());
+    assertEquals(new HttpServiceConfiguration("rest", 9999),
         config.get(CoreConfigurationType.NETWORK_HTTP));
-    assertNull(config.get(LegacyProviderConfigurationType.WORKER_SOCKET_READER));
-    assertNull(config.get(LegacyProviderConfigurationType.NETWORK_PROP_WEBSOCKET_USING_SSL));
-    assertEquals("1", source.datagramListener().orElseThrow().settings().config()
+    assertFalse(config.toString().contains("WORKER_SOCKET_READER"));
+    assertFalse(config.toString().contains("NETWORK_PROP_WEBSOCKET_USING_SSL"));
+    assertEquals("1", source.datagramListeners().get("game-udp").settings().config()
         .options().get("reader-workers"));
     assertTrue(source.description().contains("game-udp.cache-size=1"));
     assertTrue(source.description().contains("Defaults applied"));
@@ -103,14 +103,14 @@ class NamedTransportConfigurationTest {
         "transport.game-tcp.property.max-connections", "256",
         "transport.game-udp.enabled", "false",
         "transport.browser.port", "19004",
-        "max-connection-request-queue-size", "256"));
+        "max-pending-player-commands", "256"));
     var config = load(source);
     assertEquals(19003, config.configuredStreams().get("game-tcp").config().port());
-    assertEquals(19004, ((SocketConfiguration) config.get(CoreConfigurationType.NETWORK_WEBSOCKET)).port());
-    assertNull(config.get(CoreConfigurationType.NETWORK_UDP));
-    assertNull(config.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
+    assertEquals(19004, config.configuredMessages().get("browser").config().port());
+    assertFalse(config.toString().contains("NETWORK_UDP"));
+    assertFalse(config.toString().contains("NETWORK_TCP_TRANSPORT_SELECTION"));
     assertEquals(256, config.configuredStreams().get("game-tcp").maxConnections());
-    assertEquals(256, config.getInt(CoreConfigurationType.PROP_MAX_CONNECTION_REQUEST_QUEUE_SIZE));
+    assertEquals(256, config.getInt(CoreConfigurationType.PROP_MAX_PENDING_PLAYER_COMMANDS));
     assertTrue(source.description().contains("game-udp (nio-udp): disabled"));
     assertTrue(source.formatStartupLog(config.toString()).contains("[overridden]"));
     assertTrue(Files.readString(Path.of(source.path())).contains("port=\"8032\""));
@@ -120,11 +120,11 @@ class NamedTransportConfigurationTest {
   void missingUdpReaderCountDefaultsToOneAndDisabledUdpDoesNotBind() throws Exception {
     String bare = "<Transport name=\"game-tcp\" provider=\"nio-tcp\" port=\"8032\"/>";
     var withUdp = source(bare + UDP, "", Map.of());
-    assertNull(load(withUdp).get(LegacyProviderConfigurationType.WORKER_SOCKET_READER));
+    assertFalse(load(withUdp).toString().contains("WORKER_SOCKET_READER"));
     assertTrue(withUdp.description().contains("game-udp.reader-workers=1"));
     var withoutUdp = source(bare, "", Map.of());
-    assertNull(load(withoutUdp).get(LegacyProviderConfigurationType.WORKER_SOCKET_READER));
-    assertTrue(withoutUdp.datagramListener().isEmpty());
+    assertFalse(load(withoutUdp).toString().contains("WORKER_SOCKET_READER"));
+    assertTrue(withoutUdp.datagramListeners().isEmpty());
   }
 
   @Test
@@ -132,14 +132,14 @@ class NamedTransportConfigurationTest {
     String tcp = "<Transport name=\"game-tcp\" provider=\"nio-tcp\" port=\"8032\"/>";
     var source = source(tcp + UDP, "", Map.of("transport.game-tcp.property.max-connections", "128"));
     var configuration = load(source);
-    assertNull(configuration.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
+    assertFalse(configuration.toString().contains("NETWORK_TCP_TRANSPORT_SELECTION"));
     assertEquals(128, configuration.configuredStreams().get("game-tcp").maxConnections());
     assertTrue(source.description().contains("max-connections=128"));
     assertTrue(source.formatStartupLog(configuration.toString())
         .contains("transport.game-tcp.property.max-connections"));
     assertFalse(configuration.toString().contains("NETWORK_TCP_TRANSPORT_SELECTION"));
-    assertNull(configuration.get(LegacyProviderConfigurationType.WORKER_SOCKET_READER));
-    assertEquals("1", source.datagramListener().orElseThrow().settings().config()
+    assertFalse(configuration.toString().contains("WORKER_SOCKET_READER"));
+    assertEquals("1", source.datagramListeners().get("game-udp").settings().config()
         .options().get("reader-workers"));
   }
 
@@ -149,16 +149,16 @@ class NamedTransportConfigurationTest {
     var source = source(tcp + UDP, "", Map.of("transport.game-udp.property.reader-workers", "2",
         "transport.game-udp.property.cache-size", "2"));
     var configuration = load(source);
-    assertNull(configuration.get(LegacyProviderConfigurationType.WORKER_SOCKET_READER));
-    assertEquals(2, ((SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_UDP)).cacheSize());
+    assertFalse(configuration.toString().contains("WORKER_SOCKET_READER"));
+    assertEquals("2", configuration.configuredDatagrams().get("game-udp").settings().config().options().get("cache-size"));
     assertTrue(source.description().contains("reader-workers=2"));
-    var plan = source.datagramListener().orElseThrow();
+    var plan = source.datagramListeners().get("game-udp");
     assertEquals("game-udp", plan.name());
-    assertEquals("game-tcp", plan.streamName());
+    assertEquals(List.of("game-tcp"), plan.streamNames());
     assertEquals("nio-udp", plan.settings().provider().id());
     assertEquals(Map.of("reader-workers", "2", "cache-size", "2"),
         plan.settings().config().options());
-    assertEquals(source.datagramListener(), configuration.configuredDatagram());
+    assertEquals(source.datagramListeners(), configuration.configuredDatagrams());
     for (Map<String, String> invalid : List.of(
         Map.of("transport.game-udp.property.reader-workers", "17"),
         Map.of("transport.game-udp.property.cache-size", "65"),
@@ -181,25 +181,26 @@ class NamedTransportConfigurationTest {
         "transport.browser.property.consumer-workers", "3",
         "max-connection-response-queue-size", "256"));
     var config = load(source);
-    for (var key : List.of(LegacyProviderConfigurationType.WORKER_SOCKET_READER,
-        LegacyProviderConfigurationType.WORKER_SOCKET_WRITER, LegacyProviderConfigurationType.WORKER_WEBSOCKET_PRODUCER,
-        LegacyProviderConfigurationType.WORKER_WEBSOCKET_CONSUMER, LegacyProviderConfigurationType.NETWORK_PROP_WEBSOCKET_USING_SSL,
-        LegacyProviderConfigurationType.NETWORK_PROP_WEBSOCKET_SENDER_BUFFER_SIZE,
-        LegacyProviderConfigurationType.NETWORK_PROP_WEBSOCKET_RECEIVER_BUFFER_SIZE,
-        LegacyProviderConfigurationType.NETWORK_PROP_SOCKET_ACCEPTOR_BUFFER_SIZE,
-        LegacyProviderConfigurationType.NETWORK_PROP_SOCKET_READER_BUFFER_SIZE,
-        LegacyProviderConfigurationType.NETWORK_PROP_SOCKET_WRITER_BUFFER_SIZE,
-        LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION)) {
-      assertNull(config.get(key), key.name());
-      assertFalse(config.toString().contains(key.name()), key.name());
+    for (var key : List.of("socket-reader",
+        "socket-writer",
+        "websocket-producer",
+        "websocket-consumer",
+        "websocket-using-ssl",
+        "websocket-sender-buffer-size",
+        "websocket-receiver-buffer-size",
+        "socket-acceptor-buffer-size",
+        "socket-reader-buffer-size",
+        "socket-writer-buffer-size",
+        "tcp-transport-selection")) {
+      assertNull(CoreConfigurationType.getByValue(key));
     }
     assertEquals("4096",
         config.configuredStreams().get("game-tcp").config().options().get("reader-buffer-size"));
-    assertEquals(4096, config.configuredDatagram().orElseThrow().settings().maxPayloadBytes());
+    assertEquals(4096, config.configuredDatagrams().get("game-udp").settings().maxPayloadBytes());
     assertTrue(source.description().contains("game-udp.effective-receive-limit=4096 bytes"));
-    assertEquals("2", config.configuredDatagram().orElseThrow().settings().config()
+    assertEquals("2", config.configuredDatagrams().get("game-udp").settings().config()
         .options().get("reader-workers"));
-    assertEquals("3", config.configuredMessage().orElseThrow().config().options().get("consumer-workers"));
+    assertEquals("3", config.configuredMessages().get("browser").config().options().get("consumer-workers"));
     assertEquals(256, config.getInt(CoreConfigurationType.PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE));
     assertTrue(config.toString().contains("PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE"));
     assertFalse(config.toString().contains("PROP_MAX_SESSION_RESPONSE_QUEUE_SIZE"));
@@ -240,7 +241,7 @@ class NamedTransportConfigurationTest {
     assertSame(plans.get("game-tcp").provider(), plans.get("secondary").provider());
     assertEquals(source.streamListeners(), plans);
     assertThrows(UnsupportedOperationException.class, () -> plans.clear());
-    assertNull(config.get(CoreConfigurationType.NETWORK_TCP));
+    assertFalse(config.toString().contains("NETWORK_TCP"));
     assertTrue(source.description().contains("secondary (nio-tcp): 127.0.0.1:19005"));
     assertTrue(source.formatStartupLog(config.toString()).contains("transport.secondary.port"));
     var disabled = load(source(TCP + secondary, "",
@@ -260,9 +261,9 @@ class NamedTransportConfigurationTest {
         "transport.game-tcp.property.reader-buffer-size", "1024",
         "transport.secondary.property.reader-buffer-size", "4096"));
     var configuration = load(source);
-    var plan = configuration.configuredDatagram().orElseThrow();
+    var plan = configuration.configuredDatagrams().get("game-udp");
     assertEquals("game-udp", plan.name());
-    assertEquals("secondary", plan.streamName());
+    assertEquals(List.of("secondary"), plan.streamNames());
     assertEquals(4096, plan.settings().maxPayloadBytes());
     assertEquals(List.of("game-tcp", "secondary"),
         List.copyOf(configuration.configuredStreams().keySet()));
@@ -270,6 +271,32 @@ class NamedTransportConfigurationTest {
     assertTrue(source.description().contains("game-udp.effective-receive-limit=4096 bytes"));
     assertThrows(IllegalArgumentException.class, () -> source(TCP + secondary + companion,
         "", Map.of("transport.secondary.enabled", "false")));
+  }
+
+  /** Shared OR eligibility uses the strictest peer receive limit and unique companion ownership. */
+  @Test
+  void supportsSeveralNamedDatagramsAndMessagesWithSharedStreamDependencies() throws Exception {
+    String secondary = TCP.replace("game-tcp", "secondary").replace("8032", "8035");
+    String third = TCP.replace("game-tcp", "third").replace("8032", "8036");
+    String shared = UDP.replace("depends-on=\"game-tcp\"", "depends-on=\"game-tcp, secondary\"");
+    String separate = UDP.replace("game-udp", "other-motion").replace("20004", "20005")
+        .replace("depends-on=\"game-tcp\"", "depends-on=\"third\"");
+    String secondWeb = WS.replace("browser", "other-web").replace("8033", "8034");
+    var config = load(source(TCP + secondary + third + shared + separate + WS + secondWeb,
+        "", Map.of("transport.game-tcp.property.reader-buffer-size", "1024",
+            "transport.secondary.property.reader-buffer-size", "4096")));
+    assertEquals(Set.of("game-udp", "other-motion"), config.configuredDatagrams().keySet());
+    assertEquals(Set.of("browser", "other-web"), config.configuredMessages().keySet());
+    assertEquals(List.of("game-tcp", "secondary"),
+        config.configuredDatagrams().get("game-udp").streamNames());
+    assertEquals(1024, config.configuredDatagrams().get("game-udp").settings().maxPayloadBytes());
+    assertEquals(List.of("third"), config.configuredDatagrams().get("other-motion").streamNames());
+    assertThrows(IllegalArgumentException.class, () -> source(TCP + secondary + shared
+        + separate.replace("depends-on=\"third\"", "depends-on=\"secondary\""), "", Map.of()));
+    assertThrows(IllegalArgumentException.class, () -> source(TCP + secondary + shared, "",
+        Map.of("transport.secondary.enabled", "false")));
+    assertThrows(IllegalArgumentException.class, () -> source(TCP + secondary
+        + shared.replace("game-tcp, secondary", "game-tcp, game-tcp"), "", Map.of()));
   }
 
   /** Rejects a Datagram dependency on a missing or non-Stream endpoint. */
@@ -316,8 +343,11 @@ class NamedTransportConfigurationTest {
         Map.of("socket.tcp.port", "1"),
         Map.of("max-connections-per-ip", "-1"),
         Map.of("processor", "0"),
+        Map.of("max-concurrent-admissions", "0"),
+        Map.of("max-pending-player-commands", "0"),
+        Map.of("max-connection-request-queue-size", "100"),
         Map.of("unknown-setting", "1"),
-        Map.of("max-connection-request-queue-size", "-1"))) {
+        Map.of("max-pending-player-commands", "-1"))) {
       var failure = assertThrows(IllegalArgumentException.class,
           () -> source(TCP + UDP, "", invalid));
       assertTrue(failure.getMessage().contains("configuration.example.xml"));
@@ -327,15 +357,15 @@ class NamedTransportConfigurationTest {
   @Test
   void bundledDefaultUsesNamedTransportAndLeavesOtherListenersDisabled() throws Exception {
     var source = ConfigurationSource.read(null, getClass().getClassLoader(),
-        Map.of("transport.tcp.port", "18532"));
+        Map.of("transport.game.port", "18532"));
     var config = load(source);
-    assertNull(config.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
-    assertEquals(2048, config.configuredStreams().get("tcp").maxConnections());
-    assertEquals(18532, config.configuredStreams().get("tcp").config().port());
-    assertNull(config.get(CoreConfigurationType.NETWORK_TCP));
-    assertNull(config.get(CoreConfigurationType.NETWORK_UDP));
-    assertNull(config.get(CoreConfigurationType.NETWORK_WEBSOCKET));
-    assertNull(config.get(CoreConfigurationType.NETWORK_HTTP));
+    assertFalse(config.toString().contains("NETWORK_TCP_TRANSPORT_SELECTION"));
+    assertEquals(2048, config.configuredStreams().get("game").maxConnections());
+    assertEquals(18532, config.configuredStreams().get("game").config().port());
+    assertFalse(config.toString().contains("NETWORK_TCP"));
+    assertFalse(config.toString().contains("NETWORK_UDP"));
+    assertFalse(config.toString().contains("NETWORK_WEBSOCKET"));
+    assertFalse(config.toString().contains("NETWORK_HTTP"));
     assertFalse(source.description().contains("nio-udp"));
   }
 
@@ -400,6 +430,46 @@ class NamedTransportConfigurationTest {
           () -> ConfigurationSource.read(xml.toString(), loader, Map.of("transport.probe.enabled", "true")));
       assertTrue(unbound.getMessage().contains("no runtime lifecycle binding"));
     }
+  }
+
+  /** Tests every former fixed listener and provider override against a valid base plan. */
+  @ParameterizedTest
+  @ValueSource(strings = {"socket.tcp.port", "socket.udp.port", "socket.websocket.port", "socket.http.port",
+      "socket-reader", "socket-writer", "websocket-producer", "websocket-consumer", "websocket-using-ssl",
+      "websocket-sender-buffer-size", "websocket-receiver-buffer-size", "socket-acceptor-buffer-size",
+      "socket-reader-buffer-size", "socket-writer-buffer-size", "tcp-transport-selection"})
+  void retiredOverridesFailBeforeBinding(String key) {
+    var failure = assertThrows(IllegalArgumentException.class, () -> source(TCP, "", Map.of(key, "1")));
+    assertTrue(failure.getMessage().contains(key));
+  }
+
+  /** A raw socket declaration cannot select a provider, even without schemaVersion. */
+  @Test
+  void rejectsUnversionedSocketStartup() throws Exception {
+    var path = Files.writeString(directory.resolve("raw.xml"), """
+        <Server><Properties><Property name="profile">default</Property></Properties>
+          <Network><Sockets><Port name="game" type="tcp">8032</Port></Sockets></Network>
+        </Server>
+        """);
+    var failure = assertThrows(IllegalArgumentException.class,
+        () -> ConfigurationSource.read(path.toString(), getClass().getClassLoader()));
+    assertTrue(failure.getMessage().contains("Network/Transports"));
+  }
+
+  /** The Message plan keeps normalized worker, TLS and buffer options through startup. */
+  @Test
+  void messageSettingsAreValidatedBeforeBinding() throws Exception {
+    var options = Map.of("producer-workers", "2", "consumer-workers", "3",
+        "sender-buffer-size", "1024", "receiver-buffer-size", "2048", "ssl", "false");
+    var overrides = new HashMap<String, String>();
+    options.forEach((key, value) -> overrides.put("transport.browser.property." + key, value));
+    var plan = load(source(TCP + WS, "", overrides)).configuredMessages().get("browser");
+    assertEquals("netty-websocket", plan.provider().id());
+    assertEquals("127.0.0.1", plan.config().bindAddress());
+    assertEquals(8033, plan.config().port());
+    assertEquals(options, plan.config().options());
+    overrides.put("transport.browser.property.producer-workers", "0");
+    assertThrows(IllegalArgumentException.class, () -> source(TCP + WS, "", overrides));
   }
 
   private ConfigurationSource source(String transports, String services,

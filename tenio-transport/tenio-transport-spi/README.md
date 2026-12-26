@@ -34,7 +34,7 @@
 
 ## Module boundary
 
-Provider capabilities and provider IDs are SPI concepts. The application-facing TransportKind describes communication boundaries without requiring a dependency on SPI. The legacy pilot and raw NIO selector/settings are not SPI types. They are scoped to the transitional runtime compatibility path; adding a provider does not require extending that selector.
+Provider capabilities and provider IDs are SPI concepts. The application-facing TransportKind describes communication boundaries without requiring a dependency on SPI. Each provider supplies its schema and lifecycle binding through SPI discovery.
 
 Transport provider contracts, capabilities, channel and configuration primitives.
 
@@ -76,7 +76,7 @@ reports its actual address and starts dispatch only upon activation. The
 BoundDatagramListener.Listener callbacks receive complete packets and a
 borrowed DatagramSender route, not a native socket. The runtime validates
 association and ownership; the provider is responsible for physical send,
-receive and cleanup. Currently one connectionless companion is supported. Runtime scopes it to its exact named Stream dependency and retains the actual provider-owned return route. The transport SPI does not decide which Player may attach.
+receive and cleanup. Multiple connectionless companions are supported. Runtime scopes each to its exact named Stream dependencies and retains the actual provider-owned return route. The transport SPI does not decide which Player may attach.
 
 A reliable Message listener registers `MessageListenerProvider` using the same
 identifier as its schema. It validates options, binds an inactive exact endpoint,

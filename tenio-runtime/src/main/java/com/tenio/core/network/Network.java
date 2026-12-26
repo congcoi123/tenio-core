@@ -25,10 +25,8 @@ THE SOFTWARE.
 package com.tenio.core.network;
 
 import com.tenio.core.configuration.NamedDatagramPlan;
-import com.tenio.core.configuration.legacy.LocalStreamPilotSettings;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
@@ -39,7 +37,7 @@ import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.security.filter.DefaultConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
-import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
+import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
 import com.tenio.core.service.Service;
 import com.tenio.core.transport.channel.DatagramChannel;
 import com.tenio.core.transport.channel.ReliableMessageChannel;
@@ -47,7 +45,6 @@ import com.tenio.core.transport.channel.ReliableStream;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import jakarta.servlet.http.HttpServlet;
-import java.nio.ByteBuffer;
 import java.util.Map;
 
 /**
@@ -127,54 +124,19 @@ import java.util.Map;
 public interface Network extends Service {
 
   /**
-   * Opens a separate, explicit loopback staging TCP listener using the active Core sessions.
-   *
-   * @param port staging port (zero requests a free loopback port)
-   * @return the bound pilot, owned by this network lifecycle
-   */
-  default StreamEndpoint openLocalStreamPilot(int port) {
-    throw new UnsupportedOperationException("Staged TCP is not available");
-  }
-
-  /**
-   * Opens the explicitly selected bounded localhost-only TCP pilot. Only one may run;
-   * a distinct pilot may be opened after the previous successful retirement.
-   *
-   * @param settings validated staging settings; ordinary routes and filters are unchanged
-   * @return the bound pilot owned by the active lifecycle
-   */
-  default StreamEndpoint openLocalStreamPilot(LocalStreamPilotSettings settings) {
-    throw new UnsupportedOperationException("Configurable staged TCP is not available");
-  }
-
-  /**
-   * Selects independent configured UDP reading without the original TCP acceptor/writer.
-   * @param configured true when the normal TCP endpoint is provided by NIO
-   */
-  default void configurePrimaryNio(boolean configured) { }
-
-  /**
    * Selects the validated named Datagram listener and exact Stream dependency before initialization.
    * @param settings resolved named companion and provider settings
    * @since 2.0.0
    */
-  default void configureDatagramListener(NamedDatagramPlan settings) { }
+  void configureDatagramListener(NamedDatagramPlan settings);
 
   /**
-   * Selects the validated reliable message listener before initialization.
-   * @param settings resolved provider and endpoint settings
+   * Registers an independent Message listener by its exact configuration name.
+   * @param name unique listener name
+   * @param settings validated listener settings
    * @since 2.0.0
    */
-  default void configureMessageListener(ConfiguredMessageListener settings) { }
-
-  /**
-   * Opens the exact configured primary stream endpoint using the active session pipeline.
-   * @param settings validated primary TCP configuration
-   * @return the provider-managed listener, owned by this network lifecycle
-   */
-  default StreamEndpoint openConfiguredStream(ConfiguredStreamListener settings) {
-    throw new UnsupportedOperationException("Configured stream is not available");
-  }
+  void configureMessageListener(String name, ConfiguredMessageListener settings);
 
   /**
    * Binds each named Stream listener and enables application admission only when all bind.
@@ -183,32 +145,19 @@ public interface Network extends Service {
    * @param listeners the prepared provider plans indexed by unique listener name
    * @since 2.0.0
    */
-  default void openNamedStreams(Map<String, ConfiguredStreamListener> listeners) {
-    throw new UnsupportedOperationException("Named Stream topology is not available");
-  }
+  void openNamedStreams(Map<String, ConfiguredStreamListener> listeners);
 
   /**
    * Declares a collection of path configurations for the HTTP service.
    *
    * @param threadPoolSize the number of workers in HTTP service
+   * @param bindAddress    server bind address
    * @param port           the port number for the HTTP service
    * @param servletMap     a collection of {@link HttpServlet}
    * @see Map
+   * @since 2.0.0
    */
-  void setHttpConfiguration(int threadPoolSize, int port, Map<String, HttpServlet> servletMap);
-
-  /**
-   * Configures standalone HTTP for explicit local TCP replacement. The implementation
-   * must bind only IPv4 loopback and report startup failure before server readiness.
-   *
-   * @param threadPoolSize number of workers
-   * @param port distinct fixed HTTP port
-   * @param servletMap application servlet configuration
-   */
-  default void setLocalReplacementHttpConfiguration(int threadPoolSize, int port,
-      Map<String, HttpServlet> servletMap) {
-    throw new UnsupportedOperationException("Private replacement HTTP is not available");
-  }
+  void setHttpConfiguration(int threadPoolSize, String bindAddress, int port, Map<String, HttpServlet> servletMap);
 
   /**
    * Sets a connection filter.
@@ -220,39 +169,6 @@ public interface Network extends Service {
   void setConnectionFilterClass(ConnectionFilter connectionFilter, int maxConnectionsPerIp);
 
   /**
-   * Declares the server IP address.
-   *
-   * @param serverAddress the {@link String} value of server IP address
-   */
-  void setSocketAcceptorServerAddress(String serverAddress);
-
-  /**
-   * Sets the number of independent UDP reader and dispatch lanes.
-   *
-   * @param workerSize the number of reader workers for the socket ({@code integer} value)
-   */
-  void setSocketReaderWorkers(int workerSize);
-
-  /**
-   * Sets the maximum accepted UDP payload in bytes.
-   *
-   * @param bufferSize the size of {@link ByteBuffer} ({@code integer} value) for
-   *                   reading/writing binaries data
-   */
-  void setSocketReaderBufferSize(int bufferSize);
-
-  /**
-   * Declares socket configurations for the network.
-   *
-   * @param tcpSocketConfiguration  must be null; TCP is opened via the NIO provider
-   * @param udpChannelConfiguration a {@link SocketConfiguration} instance for UDP
-   * @param webSocketConfiguration  must be null; message listeners require a provider plan
-   */
-  void setSocketConfigurations(SocketConfiguration tcpSocketConfiguration,
-                               SocketConfiguration udpChannelConfiguration,
-                               SocketConfiguration webSocketConfiguration);
-
-  /**
    * Sets the maximum time in seconds which allows the session to get in IDLE state (Do not
    * perform any action, such as reading or writing data).
    *
@@ -262,13 +178,6 @@ public interface Network extends Service {
   void setSessionMaxIdleTimeInSeconds(int seconds);
 
 
-  /**
-   * Sets the threshold for warning of slow consuming {@link Connection} inbound queue.
-   *
-   * @param threshold the {@code integer} value of threshold
-   * @since 2.0.0
-   */
-  void setConnectionSlowConsumingInboundQueueWarningThreshold(int threshold);
 
   /**
    * Sets the threshold for warning of slow consuming {@link Connection} outbound queue.
@@ -288,13 +197,6 @@ public interface Network extends Service {
    */
   void setConnectionOutboundQueuePolicy(OutboundQueuePolicy outboundQueuePolicy);
 
-  /**
-   * Sets the {@link Connection} inbound queue size.
-   *
-   * @param queueSize the {@code integer} value of new size for the inbound queue
-   * @since 2.0.0
-   */
-  void setConnectionInboundQueueSize(int queueSize);
 
   /**
    * Sets the {@link Connection} outbound queue size.

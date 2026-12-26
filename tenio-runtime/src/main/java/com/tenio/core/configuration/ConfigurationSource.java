@@ -38,7 +38,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -49,11 +48,12 @@ public final class ConfigurationSource {
     private final Document document;
     private final String description;
     private final String path;
+    private final HttpServiceConfiguration httpService;
     private final Map<String, String> overrideFieldPaths;
     private final boolean namedProviders;
     private final Map<String, ConfiguredStreamListener> streamListeners;
-    private final Optional<NamedDatagramPlan> datagramListener;
-    private final Optional<ConfiguredMessageListener> messageListener;
+    private final Map<String, NamedDatagramPlan> datagramListeners;
+    private final Map<String, ConfiguredMessageListener> messageListeners;
 
     private ConfigurationSource(Document document, String description, String path,
                                 Map<String, String> overrides, ClassLoader loader) throws XPathExpressionException {
@@ -62,9 +62,10 @@ public final class ConfigurationSource {
         var remaining = new LinkedHashMap<>(overrides);
         var providers = NamedTransportConfiguration.prepare(document.getDocumentElement(), remaining, loader);
         namedProviders = !providers.summary().isEmpty();
+        httpService = providers.httpService();
         streamListeners = providers.streamListeners();
-        datagramListener = providers.datagramListener();
-        messageListener = providers.messageListener();
+        datagramListeners = providers.datagramListeners();
+        messageListeners = providers.messageListeners();
         this.description = !namedProviders ? description
                 : description + "\n" + providers.summary();
         var fieldPaths = new LinkedHashMap<>(providers.paths());
@@ -208,16 +209,16 @@ public final class ConfigurationSource {
      * @return configured listener, or empty
      * @since 2.0.0
      */
-    public Optional<NamedDatagramPlan> datagramListener() {
-        return datagramListener;
+    public Map<String, NamedDatagramPlan> datagramListeners() {
+        return datagramListeners;
     }
 
     /**
-     * Returns the validated reliable message endpoint plan.
-     * @return message plan if declared
+     * Returns validated reliable Message endpoint plans.
+     * @return Message plans by name
      */
-    public Optional<ConfiguredMessageListener> messageListener() {
-        return messageListener;
+    public Map<String, ConfiguredMessageListener> messageListeners() {
+        return messageListeners;
     }
 
     /**
@@ -227,6 +228,10 @@ public final class ConfigurationSource {
      */
     public boolean hasNamedProviders() {
         return namedProviders;
+    }
+
+    HttpServiceConfiguration httpService() {
+        return httpService;
     }
 
     Document document() {

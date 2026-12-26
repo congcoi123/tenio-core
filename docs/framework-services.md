@@ -295,7 +295,7 @@ written to sockets: applications choose their envelopes, authentication and send
 ## Validation
 
 Run `mvn clean verify checkstyle:check` at the repository root on Java 21. The suite includes
-concurrency, module-boundary and documented-example compilation tests. Integration tests exercise recovery through the common processor for TCP and
+concurrency, module-boundary and documented-example compilation tests. Integration tests exercise recovery through the common connection lifecycle service for TCP and
 WebSocket; they are not an end-to-end test of a real remote client or TLS deployment.
 
 Start with command routing and delivery policies, then implement the client's recovery handshake.

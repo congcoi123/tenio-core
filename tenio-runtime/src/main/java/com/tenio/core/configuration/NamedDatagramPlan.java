@@ -25,24 +25,27 @@ THE SOFTWARE.
 package com.tenio.core.configuration;
 
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
+import java.util.List;
 import java.util.Objects;
 
 /**
- * An enabled Datagram listener and the exact named Stream listener it accompanies.
+ * An enabled Datagram listener and the explicitly eligible named Stream listeners it accompanies.
  * Provider identities and payload sizing are retained in the validated provider settings.
  *
  * @param name unique Datagram listener name
- * @param streamName exact enabled Stream listener dependency
+ * @param streamNames immutable ordered list of eligible Stream listener dependencies
  * @param settings validated provider-owned bind and receive settings
  * @since 2.0.0
  */
-public record NamedDatagramPlan(String name, String streamName,
+public record NamedDatagramPlan(String name, List<String> streamNames,
     ConfiguredDatagramListener settings) {
 
   /** Rejects a missing dependency or incomplete provider plan before startup. */
   public NamedDatagramPlan {
-    if (name == null || name.isBlank() || streamName == null || streamName.isBlank()
-        || name.equals(streamName)) {
+    streamNames = List.copyOf(streamNames);
+    if (name == null || name.isBlank() || streamNames.isEmpty()
+        || streamNames.stream().anyMatch(peer -> peer.isBlank() || name.equals(peer))
+        || streamNames.stream().distinct().count() != streamNames.size()) {
       throw new IllegalArgumentException("Expected distinct named Datagram and Stream listeners");
     }
     Objects.requireNonNull(settings, "settings");

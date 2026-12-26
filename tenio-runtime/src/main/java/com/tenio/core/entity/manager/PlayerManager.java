@@ -66,6 +66,15 @@ import java.util.function.Consumer;
 public interface PlayerManager extends Manager, RoomMembership {
 
   /**
+   * Bounds registration under the same lock as player publication, including retained players.
+   *
+   * @param maximum positive registration limit
+   * @throws IllegalArgumentException if the limit is nonpositive
+   * @since 2.0.0
+   */
+  void configurePlayerCapacity(int maximum);
+
+  /**
    * Adds a new player in to the management list.
    *
    * @param player a created {@link Player}

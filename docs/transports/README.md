@@ -27,18 +27,19 @@ sharing a port, admission capacity or physical connection owner.
 ```mermaid
 flowchart LR
     Game["game :8032<br/>Stream listener"] --> TCP["nio-tcp provider factory"]
-    Spectate["spectator :8035<br/>Stream listener"] --> TCP
     TCP --> Stream["STREAM: ordered bytes"]
-    Browser["browser :8033<br/>Message listener"] --> WS["netty-websocket"]
+    Web["web :8033<br/>Message listener"] --> WS["netty-websocket"]
     WS --> Message["MESSAGE: complete messages"]
     Motion["motion :20004<br/>Datagram listener"] --> UDP["nio-udp"]
     UDP --> Datagram["DATAGRAM: complete unreliable packets"]
-    Motion -. "depends-on = spectator" .-> Spectate
+    Motion -. "depends-on = game" .-> Game
 ```
 
-This is a supported **named topology** in the scoped Datagram milestone: multiple
-Stream listeners, one Message listener, one Datagram companion and optional
-separate HTTP service. HTTP is not an ordinary Player route.
+This is the recommended named topology: one game Stream, one motion Datagram
+companion and one web Message listener. A separate spectator listener is optional;
+spectator permissions belong to the application, not the listener. Multiple named
+Stream, Message and Datagram listeners can share implementation IDs, with separate
+physical owners. HTTP remains an optional separate service, not a Player route.
 
 ## 2. Player and physical Connection
 
@@ -67,42 +68,50 @@ relationship*, not the individual client's peer address.
 
 ## 3. Configuration pairing
 
-Example XML inside a `Server` element:
+Recommended XML inside a `Server schemaVersion="2"` element:
 
 ```xml
 <Network>
   <Transports>
-    <Transport name="game" provider="nio-tcp" port="8032">
-      <Property name="max-connections">2048</Property>
-      <Property name="reader-buffer-size">1024</Property>
-    </Transport>
-    <Transport name="spectator" provider="nio-tcp" port="8035">
-      <Property name="max-connections">64</Property>
-      <Property name="reader-buffer-size">4096</Property>
-    </Transport>
-    <Transport name="browser" provider="netty-websocket" port="8033"/>
-    <Transport name="motion" provider="nio-udp" port="20004"
-               depends-on="spectator"/>
+    <Transport name="game" provider="nio-tcp" port="8032"/>
+    <Transport name="motion" provider="nio-udp" port="20004" depends-on="game"/>
+    <Transport name="web" provider="netty-websocket" port="8033"/>
   </Transports>
 </Network>
 ```
 
-| Connection admitted by | Companion | Reason |
-| --- | --- | --- |
-| game | None | motion depends on spectator, not game |
-| spectator | motion :20004 | Explicit matching dependency; the peer must still authenticate |
-| browser | None | Message is not a compatible Stream dependency |
+Players admitted by game can authenticate a motion association; web Players
+have reliable Message delivery without a Datagram companion. All authenticated
+Players still have at most one current primary reliable Connection.
 
-The two Stream listeners use the same factory and have different normalized
-reader sizes. The NIO Datagram schema derives the complete receive limit from
-**spectator**, so it is 4096 bytes here; the first listener's 1024-byte option
-does not participate. Independent providers may define a different receive rule.
-The provider's schema owns that rule; shared runtime does not interpret NIO
-buffer options. Unknown, disabled or incompatible dependencies fail before bind.
-A Datagram may share the same numerical port as a reliable listener, because
-they use distinct socket types. Reliable listeners and HTTP require distinct
-ports. The [manual](../configuration-overrides.md) documents exact XML defaults
-and overrides.
+For an optional second Stream listener named game2, use the same provider on a
+different port and declare `depends-on="game,game2"` on motion:
+
+```mermaid
+flowchart LR
+    G1["game :8032"] -. "OR" .-> M["motion :20004"]
+    G2["game2 :8035"] -. "OR" .-> M
+    G3["other :8036"] -. "depends-on" .-> O["other-motion :20005"]
+```
+
+The comma-separated list gives **OR** eligibility: authentication through either
+game or game2 qualifies for motion, not both. Every listed dependency must exist,
+be enabled and be compatible before binding. Duplicate names and assigning one
+Stream to two companions are rejected. Each Datagram listener retains its own
+bound identity; an association forged against a different listener is rejected,
+even from the same peer address with a known convey ID. Reconnecting on another
+eligible Stream requires authenticating the new association; the old connection
+generation remains invalid. A second association cannot replace an existing convey on the same physical connection.
+Unscoped senders and retired scopes cannot attach. Removal checks the exact physical owner before updating the registry.
+
+The shared Datagram's effective receive limit is the strictest limit returned
+by the provider schema for all eligible peers. For example, 1024 and 4096 byte
+NIO Stream reader buffers select a 1024 byte shared Datagram ceiling. A separate
+companion for only the second Stream selects 4096. Independent providers own
+their receive-limit rule; runtime does not interpret NIO-specific options.
+Reliable listeners and HTTP require distinct ports. A Datagram can use the
+same numerical port as a reliable listener but not another enabled Datagram.
+See the [configuration manual](../configuration-overrides.md).
 
 ## 4. Admission, association and cleanup
 

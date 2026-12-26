@@ -31,6 +31,7 @@ import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.utility.SocketUtility;
+import com.tenio.core.network.ingress.implement.StreamIngress;
 import com.tenio.core.network.zero.fixture.HistoricalSocketConnections;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
 import com.tenio.core.transport.api.ClientConnection;

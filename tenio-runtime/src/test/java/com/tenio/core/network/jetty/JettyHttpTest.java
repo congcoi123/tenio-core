@@ -56,7 +56,7 @@ class JettyHttpTest {
 
   @Test
   void privateHttpRequiresFixedPortBeforeInitialization() {
-    service.requireLocalReplacement();
+    service.setBindAddress("127.0.0.1");
     service.setPort(0);
     assertThrows(IllegalArgumentException.class, () -> service.initialize());
   }
@@ -65,7 +65,7 @@ class JettyHttpTest {
   void privateHttpCannotBeSelectedAfterInitialization() {
     service.initialize();
     try {
-      assertThrows(IllegalStateException.class, () -> service.requireLocalReplacement());
+      assertThrows(IllegalStateException.class, () -> service.setBindAddress("127.0.0.1"));
     } finally {
       service.shutdown();
     }

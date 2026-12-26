@@ -155,14 +155,14 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
         try {
             var session = player.getConnection().orElse(null);
 
-            // This closes the physical connection. ZeroProcessor may retain the player,
+            // This closes the physical connection. ConnectionLifecycle may retain the player,
             // depending on keepPlayerOnDisconnection.
             if (session != null && session.isActivated()) {
                 session.close(connectionDisconnectMode, playerDisconnectMode);
             }
 
             // An explicit API logout must always remove the logical player.
-            // If ZeroProcessor already removed it, this prevents duplicate cleanup.
+            // If ConnectionLifecycle already removed it, this prevents duplicate cleanup.
             synchronized (player) {
                 if (getPlayerManager().getPlayerByIdentity(player.getIdentity()) != player) {
                     return;
@@ -425,12 +425,7 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
             return OptionalInt.empty();
         }
         var scope = ConnectionContext.require(connection).namedStreamScope();
-        if (scope != null) {
-            return scope.availablePort();
-        }
-        // Only historical raw fixtures use the single unscoped port.
-        int port = server.getDatagramChannelManager().getUdpPort();
-        return port > 0 ? OptionalInt.of(port) : OptionalInt.empty();
+        return scope == null ? OptionalInt.empty() : scope.availablePort();
     }
 
     @Override

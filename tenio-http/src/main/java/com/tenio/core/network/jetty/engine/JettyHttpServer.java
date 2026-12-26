@@ -43,7 +43,6 @@ import org.eclipse.jetty.util.thread.QueuedThreadPool;
  */
 public final class JettyHttpServer {
 
-  private static final String LOCAL_HOST = "127.0.0.1";
   private final Server server;
   private final ServerConnector connector;
 
@@ -54,25 +53,21 @@ public final class JettyHttpServer {
    * @param threadPoolSize configured thread count
    * @param port configured listener port
    * @param servletMap servlet mappings relative to the root context
-   * @param localReplacement bind explicitly to loopback with bounded selector choices
+   * @param bindAddress address selected by the named server plan
    */
   public JettyHttpServer(String name, int threadPoolSize, int port,
-                         Map<String, HttpServlet> servletMap, boolean localReplacement) {
+                         Map<String, HttpServlet> servletMap, String bindAddress) {
     // Create a Jetty server
     // A fixed small selector budget does not depend on the machine's processor count.
-    var threadPool = new QueuedThreadPool(localReplacement ? Math.max(threadPoolSize, 16)
-        : threadPoolSize, 8);
+    var threadPool = new QueuedThreadPool(Math.max(threadPoolSize, 16), 8);
     threadPool.setName(name);
     threadPool.setDaemon(true);
     server = new Server(threadPool);
-    connector = localReplacement ? new ServerConnector(server, 1, 1)
-        : new ServerConnector(server);
-    if (localReplacement) {
-      connector.setHost(LOCAL_HOST);
-      connector.setReuseAddress(false);
-      connector.setReusePort(false);
-      connector.setInheritChannel(false);
-    }
+    connector = new ServerConnector(server, 1, 1);
+    connector.setHost(bindAddress);
+    connector.setReuseAddress(false);
+    connector.setReusePort(false);
+    connector.setInheritChannel(false);
     connector.setPort(port);
     server.addConnector(connector);
 
@@ -106,15 +101,15 @@ public final class JettyHttpServer {
   }
 
   /**
-   * Checks that the private listener owns exactly the configured loopback endpoint.
+   * Checks that the listener owns exactly the configured endpoint.
    *
    * @param port expected port
    * @return whether the started server owns that endpoint
    * @throws java.io.IOException if the local address cannot be inspected
    */
-  public boolean isLocalStarted(int port) throws IOException {
+  public boolean isStartedAt(int port) throws IOException {
     return connector.getTransport() instanceof ServerSocketChannel channel
-        && new InetSocketAddress(LOCAL_HOST, port).equals(channel.getLocalAddress())
+        && new InetSocketAddress(connector.getHost(), port).equals(channel.getLocalAddress())
         && connector.getLocalPort() == port && server.isStarted();
   }
 

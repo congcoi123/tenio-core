@@ -144,3 +144,7 @@ $RECYCLE.BIN/
 /ai/
 /*.patch
 /*.diff
+
+# Local Python verification caches
+__pycache__/
+*.pyc

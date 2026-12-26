@@ -24,6 +24,9 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
+import com.tenio.core.configuration.NamedDatagramPlan;
+import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
+import com.tenio.core.transport.nio.NioDatagramListenerProvider;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -42,8 +45,6 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
@@ -53,7 +54,7 @@ import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.jetty.JettyHttp;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
+import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
 import com.tenio.core.transport.api.BoundMessageListener;
 import com.tenio.core.transport.api.MessageListenerProvider;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
@@ -101,9 +102,9 @@ class NetworkImplTest {
     Field f1 = NetworkImpl.class.getDeclaredField("httpService");
     f1.setAccessible(true);
     f1.set(service, jettyService);
-    Field endpoint = NetworkImpl.class.getDeclaredField("messageEndpoint");
+    Field endpoint = NetworkImpl.class.getDeclaredField("messageEndpoints");
     endpoint.setAccessible(true);
-    endpoint.set(service, messageEndpoint);
+    endpoint.set(service, Map.of("web", messageEndpoint));
   }
 
   @Test
@@ -182,7 +183,7 @@ class NetworkImplTest {
   @DisplayName("Test setHttpConfiguration() delegates to httpService")
   void testSetHttpConfiguration() {
     HttpServlet servlet = mock(HttpServlet.class);
-    assertDoesNotThrow(() -> service.setHttpConfiguration(16, 8080,
+    assertDoesNotThrow(() -> service.setHttpConfiguration(16, "127.0.0.1", 8080,
         Collections.singletonMap("test", servlet)));
     verify(jettyService).setThreadPoolSize(16);
     verify(jettyService).setPort(8080);
@@ -191,25 +192,25 @@ class NetworkImplTest {
   @Test
   void privateHttpConfigurationSelectsStrictLifecycleBeforeInitialization() {
     var servlets = Collections.singletonMap("test", mock(HttpServlet.class));
-    service.setLocalReplacementHttpConfiguration(8, 8080, servlets);
-    verify(jettyService).requireLocalReplacement();
+    service.setHttpConfiguration(8, "127.0.0.1", 8080, servlets);
+    verify(jettyService).setBindAddress("127.0.0.1");
     verify(jettyService).setThreadPoolSize(8);
     verify(jettyService).setPort(8080);
     verify(jettyService).setServletMap(servlets);
     service.initialize();
     verify(jettyService).initialize();
     assertThrows(IllegalArgumentException.class,
-        () -> service.setLocalReplacementHttpConfiguration(8, 8081, servlets));
+        () -> service.setHttpConfiguration(8, "127.0.0.1", 8081, servlets));
   }
 
   @Test
   void privateHttpRejectsAbsentPortOrServletMapBeforeSelectingLifecycle() {
     var servlets = Collections.singletonMap("test", mock(HttpServlet.class));
     assertThrows(IllegalArgumentException.class,
-        () -> service.setLocalReplacementHttpConfiguration(8, 0, servlets));
+        () -> service.setHttpConfiguration(8, "127.0.0.1", 0, servlets));
     assertThrows(IllegalArgumentException.class,
-        () -> service.setLocalReplacementHttpConfiguration(8, 8080, null));
-    verify(jettyService, Mockito.never()).requireLocalReplacement();
+        () -> service.setHttpConfiguration(8, "127.0.0.1", 8080, null));
+    verify(jettyService, Mockito.never()).setBindAddress("127.0.0.1");
   }
 
   @Test
@@ -235,7 +236,7 @@ class NetworkImplTest {
     when(listener.localAddress()).thenReturn(new InetSocketAddress(config.bindAddress(), config.port()));
     service.setPacketEncoder(mock(BinaryPacketEncoder.class));
     service.setPacketDecoder(mock(BinaryPacketDecoder.class));
-    service.configureMessageListener(new ConfiguredMessageListener(provider, config));
+    service.configureMessageListener("web", new ConfiguredMessageListener(provider, config));
     service.initialize();
     service.start();
     verify(provider).bind(Mockito.eq(config), Mockito.any());
@@ -251,7 +252,7 @@ class NetworkImplTest {
   void messageProviderMustBeConfiguredBeforeInitialization() {
     var plan = new ConfiguredMessageListener(mock(MessageListenerProvider.class), messageConfig());
     service.initialize();
-    assertThrows(IllegalStateException.class, () -> service.configureMessageListener(plan));
+    assertThrows(IllegalStateException.class, () -> service.configureMessageListener("web", plan));
   }
 
   /** A mismatched provider endpoint is retired before startup can continue. */
@@ -264,7 +265,7 @@ class NetworkImplTest {
     when(listener.localAddress()).thenReturn(new InetSocketAddress(config.bindAddress(), 19006));
     service.setPacketEncoder(mock(BinaryPacketEncoder.class));
     service.setPacketDecoder(mock(BinaryPacketDecoder.class));
-    service.configureMessageListener(new ConfiguredMessageListener(provider, config));
+    service.configureMessageListener("web", new ConfiguredMessageListener(provider, config));
     service.initialize();
     assertThrows(IllegalStateException.class, service::start);
     verify(listener).close();
@@ -280,7 +281,7 @@ class NetworkImplTest {
     when(provider.bind(Mockito.eq(config), Mockito.any())).thenThrow(new IOException("occupied"));
     service.setPacketEncoder(mock(BinaryPacketEncoder.class));
     service.setPacketDecoder(mock(BinaryPacketDecoder.class));
-    service.configureMessageListener(new ConfiguredMessageListener(provider, config));
+    service.configureMessageListener("web", new ConfiguredMessageListener(provider, config));
     service.initialize();
     assertThrows(IllegalStateException.class, service::start);
     verify(jettyService, Mockito.never()).start();
@@ -299,54 +300,17 @@ class NetworkImplTest {
   }
 
   @Test
-  @DisplayName("Test setSocketAcceptorServerAddress() configures the active provider")
-  void testSetSocketAcceptorServerAddress() throws Exception {
-    assertDoesNotThrow(() -> service.setSocketAcceptorServerAddress("127.0.0.1"));
-    var field = NetworkImpl.class.getDeclaredField("datagramAddress");
-    field.setAccessible(true);
-    assertEquals("127.0.0.1", field.get(service));
-  }
-
-  @Test
-  @DisplayName("Test setSocketReaderWorkers() configures the active provider")
-  void testSetSocketReaderWorkers() throws Exception {
-    assertDoesNotThrow(() -> service.setSocketReaderWorkers(4));
-    var field = NetworkImpl.class.getDeclaredField("datagramReaders");
-    field.setAccessible(true);
-    assertEquals(4, field.getInt(service));
-  }
-
-  @Test
-  @DisplayName("Test setSocketReaderBufferSize() configures the active provider")
-  void testSetSocketReaderBufferSize() throws Exception {
-    assertDoesNotThrow(() -> service.setSocketReaderBufferSize(1024));
-    var field = NetworkImpl.class.getDeclaredField("datagramBufferSize");
-    field.setAccessible(true);
-    assertEquals(1024, field.getInt(service));
-  }
-
-  @Test
-  @DisplayName("Old socket configuration entry cannot open TCP")
-  void testSetSocketConfigurationsWithTcp() {
-    SocketConfiguration tcpConfig = mock(SocketConfiguration.class);
-    assertThrows(IllegalArgumentException.class, () -> service.setSocketConfigurations(tcpConfig, null, null));
-  }
-
-  @Test
   void udpOnlyConfigurationStartsNioWithoutZeroEngine() throws Exception {
-    service.configurePrimaryNio(true);
     int port;
     try (var reserve = new DatagramSocket(0, InetAddress.getByName("127.0.0.1"))) {
       port = reserve.getLocalPort();
     }
-    var udp = new SocketConfiguration("udp", SocketConfigurationType.UDP, port, 1);
-    service.setSocketAcceptorServerAddress("127.0.0.1");
-    service.setSocketReaderWorkers(1);
-    service.setSocketReaderBufferSize(1024);
     service.setPacketDecoder(mock(BinaryPacketDecoder.class));
     service.setDatagramPacketPolicy(mock(
         DatagramPacketPolicy.class));
-    service.setSocketConfigurations(null, udp, null);
+    service.configureDatagramListener(new NamedDatagramPlan("motion", List.of("game"),
+        new ConfiguredDatagramListener(new NioDatagramListenerProvider(),
+            new TransportServerConfig("127.0.0.1", port, Map.of("reader-workers", "1", "cache-size", "1")), 1024)));
     service.initialize();
     try {
       service.start();
@@ -367,29 +331,11 @@ class NetworkImplTest {
   }
 
   @Test
-  @DisplayName("Old socket configuration entry cannot open a Message listener")
-  void testSetSocketConfigurationsWithWebSocket() {
-    SocketConfiguration wsConfig = mock(SocketConfiguration.class);
-    assertThrows(IllegalArgumentException.class, () -> service.setSocketConfigurations(null, null, wsConfig));
-  }
-
-  @Test
-  @DisplayName("Test setSocketConfigurations() with null configs does not throw")
-  void testSetSocketConfigurationsWithNulls() {
-    assertDoesNotThrow(() -> service.setSocketConfigurations(null, null, null));
-  }
-
-  @Test
   @DisplayName("Test setSessionMaxIdleTimeInSeconds() does not throw")
   void testSetSessionMaxIdleTimeInSeconds() {
     assertDoesNotThrow(() -> service.setSessionMaxIdleTimeInSeconds(30));
   }
 
-  @Test
-  @DisplayName("Test setConnectionSlowConsumingInboundQueueWarningThreshold() does not throw")
-  void testSetSessionSlowConsumingInboundQueueWarningThreshold() {
-    assertDoesNotThrow(() -> service.setConnectionSlowConsumingInboundQueueWarningThreshold(100));
-  }
 
   @Test
   @DisplayName("Test setConnectionSlowConsumingOutboundQueueWarningThreshold() does not throw")
@@ -404,11 +350,6 @@ class NetworkImplTest {
     assertDoesNotThrow(() -> service.setConnectionOutboundQueuePolicy(policy));
   }
 
-  @Test
-  @DisplayName("Test setConnectionInboundQueueSize() does not throw")
-  void testSetSessionInboundQueueSize() {
-    assertDoesNotThrow(() -> service.setConnectionInboundQueueSize(256));
-  }
 
   @Test
   @DisplayName("Test setConnectionOutboundQueueSize() does not throw")
@@ -592,11 +533,8 @@ class NetworkImplTest {
     assertThrows(NoSuchFieldException.class, () -> NetworkImpl.class.getDeclaredField("socketService"));
     assertThrows(NoSuchFieldException.class, () -> NetworkImpl.class.getDeclaredField("socketTransport"));
     normal.setConnectionFilterClass(mock(ConnectionFilter.class), 10);
-    normal.configurePrimaryNio(true);
-    normal.setSocketAcceptorServerAddress("127.0.0.1");
     normal.setPacketEncoder(mock(BinaryPacketEncoder.class));
     normal.setPacketDecoder(mock(BinaryPacketDecoder.class));
-    normal.setSocketConfigurations(null, null, null);
     normal.initialize();
     assertNotNull(normal.getConnectionManager());
   }
@@ -604,9 +542,6 @@ class NetworkImplTest {
   @Test
   @DisplayName("Primary NIO refuses legacy configuration and stale legacy packet routes")
   void primaryNioCannotActivateOrWriteThroughTheLegacyEngine() {
-    service.configurePrimaryNio(true);
-    assertThrows(IllegalArgumentException.class,
-        () -> service.setSocketConfigurations(mock(SocketConfiguration.class), null, null));
 
     Connection tcp = mock(ConnectionContext.class);
     when(tcp.hasReliableRoute()).thenReturn(true);
@@ -624,7 +559,7 @@ class NetworkImplTest {
 
   @Test
   @DisplayName("Unowned TCP and UDP cannot redirect to WebSocket during pilot replacement")
-  void unownedRoutesRemainIsolatedDuringPilotReplacement() throws Exception {
+  void unownedRoutesRemainIsolatedDuringNamedStreamRetirement() throws Exception {
     service.setPacketEncoder(mock(BinaryPacketEncoder.class));
     service.setPacketDecoder(mock(BinaryPacketDecoder.class));
     eventManager.on(ServerEvent.SESSION_REQUEST_CONNECTION, args -> null);
@@ -655,16 +590,16 @@ class NetworkImplTest {
     when(content.toBinaries()).thenReturn(bytes);
     try {
       verifyWebSocketOnly(content, bytes, web, List.of(tcp, udp, web));
-      var first = service.openLocalStreamPilot(0);
+      var first = StreamEndpointConnectionTest.openStream(service, 0, 32);
       var mixed = List.of(tcp, udp, web, stale, staleUdp);
       verifyWebSocketOnly(content, bytes, web, mixed);
       first.stop().toCompletableFuture().get(6, TimeUnit.SECONDS);
       verifyWebSocketOnly(content, bytes, web, mixed);
-      var next = service.openLocalStreamPilot(0);
+      assertThrows(IllegalStateException.class, () -> StreamEndpointConnectionTest.openStream(service, 0, 32));
       first.stop().toCompletableFuture().get(6, TimeUnit.SECONDS);
       verifyWebSocketOnly(content, bytes, web, mixed);
-      assertEquals(0L, next.queueSnapshot().admitted());
-      next.stop().toCompletableFuture().get(6, TimeUnit.SECONDS);
+      assertEquals(0L, first.queueSnapshot().admitted());
+      first.stop().toCompletableFuture().get(6, TimeUnit.SECONDS);
       verifyWebSocketOnly(content, bytes, web, mixed);
     } finally {
       service.shutdown();
@@ -711,7 +646,7 @@ class NetworkImplTest {
   @Test
   @DisplayName("initialize() calls httpService.initialize() when httpServiceInitialized=true")
   void testInitializeCallsServicesWhenInitialized() {
-    service.setHttpConfiguration(1, 8080, Map.of("ping", mock(HttpServlet.class)));
+    service.setHttpConfiguration(1, "127.0.0.1", 8080, Map.of("ping", mock(HttpServlet.class)));
     assertDoesNotThrow(() -> service.initialize());
     verify(jettyService).initialize();
     Mockito.verifyNoInteractions(messageEndpoint);

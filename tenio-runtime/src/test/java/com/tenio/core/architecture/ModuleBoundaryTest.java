@@ -24,6 +24,8 @@ THE SOFTWARE.
 
 package com.tenio.core.architecture;
 
+import com.tenio.core.configuration.HttpServiceConfiguration;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -62,7 +64,6 @@ import com.tenio.core.handler.event.EventPlayerLogin;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.StreamEndpoint;
 import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
-import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
@@ -85,7 +86,6 @@ import com.tenio.core.transport.netty.NettyWebSocketServer;
 import com.tenio.core.transport.nio.NioDatagramServer;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import com.tenio.core.transport.protocol.ReliablePacketStream;
-import com.tenio.core.transport.staging.LocalStagingPilot;
 import com.tenio.core.transport.staging.StreamPacketEndpoint;
 import java.io.File;
 import java.io.IOException;
@@ -302,8 +302,7 @@ class ModuleBoundaryTest {
                 .getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath().normalize();
         assertTrue(datagramOrigin.startsWith(modulePath("tenio-transport-nio").resolve("target")));
         for (Class<?> internal : List.of(StreamEndpoint.class, StreamPacketEndpoint.class,
-                StreamPacketEncoder.class, SocketConfigurationType.class, ReliablePacketStream.class,
-                LocalStagingPilot.class,
+                StreamPacketEncoder.class, HttpServiceConfiguration.class, ReliablePacketStream.class,
                 ConnectionContext.class)) {
             assertTrue(Path.of(internal.getProtectionDomain().getCodeSource().getLocation().toURI())
                     .toAbsolutePath().normalize().startsWith(modulePath("tenio-runtime").resolve("target")));

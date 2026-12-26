@@ -26,7 +26,7 @@ package com.tenio.core.network.zero.engine;
 
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
-import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
+import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
 import com.tenio.core.network.zero.engine.ZeroWriter;
 
 /**

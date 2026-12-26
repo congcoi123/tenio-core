@@ -19,7 +19,7 @@
 	<Network>
 		<Transports>
 			<!-- NIO TCP uses a virtual I/O task per connection and bounded route capacity. -->
-			<Transport name="tcp" provider="nio-tcp" port="8032">
+			<Transport name="game" provider="nio-tcp" port="8032">
 				<Property name="max-connections">2048</Property>
 				<Property name="acceptor-buffer-size">32768</Property>
 				<Property name="reader-buffer-size">32768</Property>
@@ -34,18 +34,16 @@
 	</Network>
 
 	<Configuration>
-		<Workers>
-			<!-- Number of workers processing socket and datagram requests. -->
-			<Worker name="processor">1</Worker>
-		</Workers>
+
 
 		<Properties>
 			<!-- When this queue size is set to 0, then there is no restriction -->
-			<Property name="max-connection-request-queue-size">100</Property>
+			<Property name="max-concurrent-admissions">256</Property>
+            <Property name="max-pending-player-commands">100</Property>
 			<!-- When this queue size is set to 0, then there is no restriction -->
 			<Property name="max-connection-response-queue-size">100</Property>
 			<!-- When this threshold is set to 0, then there is no warning -->
-			<Property name="slow-consuming-warning-connection-request-threshold">10</Property>
+
 			<!-- When this threshold is set to 0, then there is no warning -->
 			<Property name="slow-consuming-warning-connection-response-threshold">10</Property>
 			<!-- When the server get disconnection of one client, can be hold its

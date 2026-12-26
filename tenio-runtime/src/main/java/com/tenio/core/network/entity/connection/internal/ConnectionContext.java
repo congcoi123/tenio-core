@@ -24,11 +24,9 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.connection.internal;
 
-import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.internal.ConnectionOwnership;
-import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.network.codec.packet.PacketReadState;
 import com.tenio.core.network.codec.packet.PendingPacket;
 import com.tenio.core.network.codec.packet.ProcessedPacket;
@@ -92,15 +90,6 @@ public interface ConnectionContext extends ConnectionOwnership {
      */
     default boolean hasManagedStream() {
         return false;
-    }
-
-    /**
-     * Identifies a managed stream connection belonging to the local pilot.
-     *
-     * @return true if this connection belongs to the local pilot
-     */
-    default boolean isLocalStreamPilot() {
-        return hasManagedStream();
     }
 
     /**
@@ -245,43 +234,6 @@ public interface ConnectionContext extends ConnectionOwnership {
      * Removes itself from management process.
      */
     void remove();
-
-    /**
-     * Enqueue a new message into the internal inbound queue.
-     *
-     * @param message an instance of {@link DataCollection}
-     * @throws InboundQueueFullException when the inbound queue is full
-     * @since 0.7.0
-     */
-    void enqueueInbound(DataCollection message) throws InboundQueueFullException;
-
-    /**
-     * Sets the inbound queue size.
-     *
-     * @param queueSize the {@code integer} value of new size for the inbound queue
-     * @since 0.7.0
-     */
-    void configureMaxInboundQueueSize(int queueSize);
-
-    /**
-     * Enables inbound queue diagnostics for this connection. Call this method before making the
-     * connection available to other threads.
-     *
-     * <p>Implementations that support diagnostics override this method. The default implementation
-     * leaves diagnostics disabled.
-     *
-     * @see #inboundQueueStatistics()
-     */
-    default void enableInboundQueueMonitoring() {
-    }
-
-    /**
-     * Sets the threshold for warning of slow consuming inbound queue.
-     *
-     * @param threshold queued message count that triggers a warning; non-positive disables warnings
-     * @since 0.7.0
-     */
-    void configureSlowConsumingInboundQueueWarningThreshold(int threshold);
 
     /**
      * Sets the threshold for warning of slow consuming outbound queue.

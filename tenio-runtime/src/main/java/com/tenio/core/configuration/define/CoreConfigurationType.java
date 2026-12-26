@@ -26,8 +26,6 @@ package com.tenio.core.configuration.define;
 
 import com.tenio.common.configuration.ConfigurationType;
 import com.tenio.core.configuration.CoreConfiguration;
-import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
-import com.tenio.core.entity.define.mode.RoomRemoveMode;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
@@ -94,10 +92,10 @@ public enum CoreConfigurationType implements ConfigurationType {
    */
   SERVER_VERSION_NAME("version-name"),
   /**
-   * The number of threads using for handlers to process connection requests from client sockets on the server.
-   * @since 0.7.3
+   * Maximum live connection and Datagram authentication tasks.
+   * @since 2.0.0
    */
-  WORKER_PROCESSOR("processor"),
+  PROP_MAX_CONCURRENT_ADMISSIONS("max-concurrent-admissions"),
   /**
    * Delay between main-connection keepalive scans, in seconds. Scheduling requires
    * both a positive interval and a positive receive timeout; zero disables it.
@@ -106,12 +104,11 @@ public enum CoreConfigurationType implements ConfigurationType {
    */
   INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN("main-connection-keepalive-scan-interval"),
   /**
-   * Sets the maximum number of pending requests in an inbound queue. Notes that every {@link Connection} has
-   * its own queue, and this setting applies for all of them.
+   * Sets the maximum outstanding messages in an authenticated Player execution lane.
    *
    * @since 2.0.0
    */
-  PROP_MAX_CONNECTION_REQUEST_QUEUE_SIZE("max-connection-request-queue-size"),
+  PROP_MAX_PENDING_PLAYER_COMMANDS("max-pending-player-commands"),
   /**
    * Sets the maximum number of pending responses in an outbound queue. Notes that every {@link Connection} has
    * its own queue, and this setting applies for all of them.
@@ -121,12 +118,6 @@ public enum CoreConfigurationType implements ConfigurationType {
    * @see OutboundQueue.Admission
    */
   PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE("max-connection-response-queue-size"),
-  /**
-   * Sets the threshold value to show warning when it slowly consumes the {@link Connection} inbound queue.
-   *
-   * @since 2.0.0
-   */
-  PROP_SLOW_CONSUMING_WARNING_CONNECTION_REQUEST_THRESHOLD("slow-consuming-warning-connection-request-threshold"),
   /**
    * Sets the threshold value to show warning when it slowly consumes the {@link Connection} outbound queue.
    *
@@ -162,24 +153,6 @@ public enum CoreConfigurationType implements ConfigurationType {
    * Sets maximum number of connections each IP address can have.
    */
   NETWORK_PROP_MAX_CONNECTIONS_PER_IP("max-connections-per-ip"),
-  /**
-   * Socket in the server configuration.
-   *
-   * @since 0.5.0
-   */
-  NETWORK_TCP("tcp-configuration"),
-  /**
-   * WebSocket in the server configuration.
-   *
-   * @since 0.5.0
-   */
-  NETWORK_WEBSOCKET("websocket-configuration"),
-  /**
-   * UDP in the server configuration.
-   *
-   * @since 0.6.0
-   */
-  NETWORK_UDP("udp-configuration"),
   /**
    * HTTP in the server configuration.
    *

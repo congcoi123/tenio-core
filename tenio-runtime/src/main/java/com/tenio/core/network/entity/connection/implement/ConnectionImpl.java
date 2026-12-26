@@ -24,7 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.connection.implement;
 
-import com.tenio.common.data.DataCollection;
+import java.util.Objects;
 import com.tenio.common.logger.AbstractLogger;
 import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.admin.OperationalHistory;
@@ -33,7 +33,6 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.internal.PlayerOwnership;
-import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.network.codec.packet.PacketReadState;
 import com.tenio.core.network.codec.packet.PendingPacket;
 import com.tenio.core.network.codec.packet.ProcessedPacket;
@@ -50,12 +49,9 @@ import com.tenio.core.transport.staging.StreamPacketEndpoint.ApplicationConnecti
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.LongSupplier;
@@ -82,9 +78,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private final AtomicReference<AssociatedState> atomicAssociatedState;
     private final AtomicBoolean initialConnectionRequestQueued = new AtomicBoolean();
     private final AtomicReference<State> atomicState;
-    private final Thread inboundProcess;
-    private final BlockingQueue<DataCollection> inboundQueue;
-    private final AtomicInteger inboundQueueCount;
     private final AtomicLong readBytes;
     private final AtomicLong writtenBytes;
     private final AtomicLong readMessages;
@@ -92,18 +85,15 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private volatile String name;
     private ConnectionManager sessionManager;
     private ApplicationConnection streamConnection;
-    private boolean localStreamPilot;
     private DatagramAssociationScope namedStreamScope;
     private CompletableFuture<Void> streamCleanup;
     private final AtomicReference<Runnable> retirementAction = new AtomicReference<>();
     private DatagramSender datagramChannel;
     private ClientConnection messageConnection;
     private ConnectionFilter connectionFilter;
-    private int maxInboundQueueSize;
-    private AtomicLong inboundFullRejections;
-    private SlowQueueWarning inboundQueueWarning;
     private SlowQueueWarning outboundQueueWarning;
     private volatile FullQueueWarnings fullQueueWarnings;
+    private final Object warningLock = new Object();
     private OutboundQueue outboundQueue;
     private ProcessedPacket processedPacket;
     private volatile PendingPacket pendingPacket;
@@ -153,9 +143,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
         setLastWriteTime(currentTime);
         setLastReliableReadTime(currentTime);
 
-        inboundQueue = new LinkedBlockingQueue<>();
-        inboundQueueCount = new AtomicInteger();
-        inboundProcess = Thread.ofVirtual().name("session-" + id).unstarted(this::processInboundQueue);
     }
 
     /**
@@ -264,53 +251,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public void enqueueInbound(DataCollection message) {
-        synchronized (inboundQueue) {
-            int remaining = inboundQueueCount.intValue();
-            var warning = inboundQueueWarning;
-            if (warning != null && isWarnEnabled()) {
-                if (warning.shouldWarn(remaining)) {
-                    warn("[Slow Consuming Inbound Queue] Remaining: ", remaining, " > ", this);
-                }
-            }
-            if (maxInboundQueueSize > 0 && remaining >= maxInboundQueueSize) {
-                if (inboundFullRejections != null) {
-                    inboundFullRejections.incrementAndGet();
-                }
-                if (isWarnEnabled() && fullQueueWarnings().inbound.shouldWarn(1)) {
-                    warn("[Inbound Queue Full] Rejected message; depth: ", remaining,
-                            ", capacity: ", maxInboundQueueSize, ", sessionId: ", id);
-                }
-                throw new InboundQueueFullException(remaining);
-            }
-            inboundQueue.add(message);
-            inboundQueueCount.incrementAndGet();
-        }
-    }
-
-    @Override
-    public void enableInboundQueueMonitoring() {
-        inboundFullRejections = new AtomicLong();
-    }
-
-    @Override
-    public InboundQueueStatistics inboundQueueStatistics() {
-        var rejections = inboundFullRejections;
-        return rejections == null ? null : new InboundQueueStatistics(
-                Math.max(0, inboundQueueCount.get()), maxInboundQueueSize, rejections.get());
-    }
-
-    @Override
-    public void configureMaxInboundQueueSize(int queueSize) {
-        maxInboundQueueSize = queueSize;
-    }
-
-    @Override
-    public void configureSlowConsumingInboundQueueWarningThreshold(int threshold) {
-        inboundQueueWarning = threshold > 0 ? new SlowQueueWarning(threshold) : null;
-    }
-
-    @Override
     public void configureSlowConsumingOutboundQueueWarningThreshold(int threshold) {
         outboundQueueWarning = threshold > 0 ? new SlowQueueWarning(threshold) : null;
     }
@@ -353,7 +293,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private FullQueueWarnings fullQueueWarnings() {
         var warnings = fullQueueWarnings;
         if (warnings == null) {
-            synchronized (inboundQueue) {
+            synchronized (warningLock) {
                 warnings = fullQueueWarnings;
                 if (warnings == null) {
                     warnings = new FullQueueWarnings();
@@ -417,46 +357,20 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     /**
-     * Configures an explicitly isolated stream pilot.
-     *
-     * @param connection the one physical staging route
-     * @param remote an address already admitted by the active connection filter
-     * @return the configured, not yet activated session
-     */
-    public static Connection newPilotStream(ApplicationConnection connection, InetSocketAddress remote) {
-        return newProviderStream(connection, remote, true);
-    }
-
-    /**
-     * Creates the runtime session for a provider-managed stream connection.
-     * @param connection fresh physical provider route
-     * @param remote transport-observed peer address
-     * @param localOnly whether this is an isolated staging listener
-     * @return configured, not yet activated runtime session
-     */
-    public static Connection newProviderStream(ApplicationConnection connection, InetSocketAddress remote,
-            boolean localOnly) {
-        return newProviderStream(connection, remote, localOnly, null);
-    }
-
-    /**
      * Creates a provider-managed Stream connection with the exact named listener scope.
      * @param connection fresh physical provider route
      * @param remote transport-observed peer address
-     * @param localOnly true for isolated historical pilot only
-     * @param scope named Stream ownership, or null for historical raw fixtures
+     * @param scope exact named Stream ownership
      * @return configured, not yet activated runtime connection
      * @since 2.0.0
      */
     public static Connection newProviderStream(ApplicationConnection connection,
-            InetSocketAddress remote, boolean localOnly, DatagramAssociationScope scope) {
-        if (connection == null || remote == null || remote.getAddress() == null
-                || (localOnly && !remote.getAddress().isLoopbackAddress())) {
+            InetSocketAddress remote, DatagramAssociationScope scope) {
+        if (connection == null || remote == null || remote.getAddress() == null) {
             throw new IllegalArgumentException("Fresh provider stream connection and permitted peer required");
         }
         var session = new ConnectionImpl();
-        session.localStreamPilot = localOnly;
-        session.namedStreamScope = scope;
+        session.namedStreamScope = Objects.requireNonNull(scope, "scope");
         session.streamConnection = connection;
         session.streamCleanup = new CompletableFuture<>();
         session.configureStreamTransport(remote);
@@ -516,10 +430,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
         return streamConnection != null;
     }
 
-    @Override
-    public boolean isLocalStreamPilot() {
-        return localStreamPilot;
-    }
 
     @Override
     public CompletionStage<Void> streamCleanup() {
@@ -732,9 +642,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
 
     @Override
     public void activate() {
-        if (transitionState(State.INITIALIZED, State.ACTIVATED)) {
-            inboundProcess.start();
-        } else {
+        if (!transitionState(State.INITIALIZED, State.ACTIVATED)) {
             if (isWarnEnabled()) {
                 warn("[Invalid States Transition] Expected State: INITIALIZED, New State: ACTIVATED, " +
                         "But The Actual State: ", atomicState.get());
@@ -791,11 +699,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
             connectionFilter.removeAddress(reliableRemoteAddress.getAddress().getHostAddress());
         }
 
-        // clear inbound queue
-        inboundProcess.interrupt();
-        inboundQueue.clear();
-        inboundQueueCount.set(0);
-
         // clear outbound queue
         if (outboundQueue != null) {
             outboundQueue.clear();
@@ -836,26 +739,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
         packetReadState = PacketReadState.WAIT_NEW_PACKET;
         processedPacket = ProcessedPacket.newInstance();
         pendingPacket = PendingPacket.newInstance();
-    }
-
-    private void processInboundQueue() {
-        while (!Thread.currentThread().isInterrupted()) {
-            if (atomicState.get() == State.ACTIVATED) {
-                try {
-                    DataCollection message = inboundQueue.take();
-                    inboundQueueCount.decrementAndGet();
-                    sessionManager.emitEvent(ServerEvent.SESSION_READ_MESSAGE, this, message);
-                } catch (InterruptedException exception) {
-                    // InterruptedException is not an error
-                    // It’s a signal to stop the thread
-                    Thread.currentThread().interrupt();
-                } catch (Throwable cause) {
-                    if (isErrorEnabled()) {
-                        error(cause);
-                    }
-                }
-            }
-        }
     }
 
     private long now() {
@@ -909,7 +792,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
                 ", state=" + atomicState.get() +
                 ", datagramAssociated=" + datagramAssociated +
                 ", associatedState=" + atomicAssociatedState.get() +
-                ", remainingInboundQueue=" + inboundQueueCount.intValue() +
                 ", remainingOutboundQueue=" +
                 (outboundQueue == null ? 0 : outboundQueue.getSnapshotSize()) +
                 '}';
@@ -920,7 +802,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
      */
     static final class FullQueueWarnings {
 
-        private final SlowQueueWarning inbound;
         private final SlowQueueWarning outbound;
 
         FullQueueWarnings() {
@@ -928,7 +809,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
         }
 
         FullQueueWarnings(LongSupplier clock) {
-            inbound = new SlowQueueWarning(1, clock);
             outbound = new SlowQueueWarning(1, clock);
         }
     }

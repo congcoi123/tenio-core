@@ -37,7 +37,7 @@ import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
+import com.tenio.core.network.datagram.DatagramChannelManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -46,6 +46,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.RejectedExecutionException;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -70,11 +71,11 @@ class ClientCommandRoutingTest {
     private final Player player = mock(PlayerOwnership.class);
     private final PlayerManager players = mock(PlayerManager.class);
     private final DataCollection message = DataUtility.newZeroMap().putShort("op", (short) 42);
-    private ZeroProcessorImpl processor;
+    private ConnectionLifecycleImpl processor;
 
     @BeforeEach
     void setUp() {
-        processor = ZeroProcessorImpl.newInstance(events, mock(ServerApi.class), mock(DatagramChannelManager.class));
+        processor = ConnectionLifecycleImpl.newInstance(events, mock(ServerApi.class), mock(DatagramChannelManager.class));
         processor.setPlayerManager(players);
         when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
         when(session.getName()).thenReturn("alice");
@@ -83,7 +84,7 @@ class ClientCommandRoutingTest {
     }
 
     private void receive() throws Exception {
-        var method = ZeroProcessorImpl.class.getDeclaredMethod("processSessionReadMessage", Connection.class, DataCollection.class);
+        var method = ConnectionLifecycleImpl.class.getDeclaredMethod("processSessionReadMessage", Connection.class, DataCollection.class);
         method.setAccessible(true);
         method.invoke(processor, session, message);
     }
@@ -175,12 +176,22 @@ class ClientCommandRoutingTest {
         verifyNoInteractions(policy, events);
     }
 
+    /**
+     * Closing the lifecycle stops the shared dispatcher and refuses further inbound work.
+     *
+     * @throws Exception if the internal admission entry point cannot be invoked
+     */
     @Test
-    void destroyedProcessorDoesNotRetainThePreviousRoutingMode() throws Exception {
+    void closedLifecycleRejectsNewInboundWorkWithoutFallback() throws Exception {
         configureCommands();
-        processor.onDestroyed();
-        receive();
-        verifyNoInteractions(policy);
-        verify(events).emit(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER, player, message);
+        processor.initialize();
+        processor.activate();
+        processor.shutdown();
+        var method = ConnectionLifecycleImpl.class.getDeclaredMethod("submitIncoming", Connection.class,
+                DataCollection.class);
+        method.setAccessible(true);
+        assertFalse((boolean) method.invoke(processor, session, message));
+        verify(commands).stopDispatching();
+        verifyNoInteractions(policy, events);
     }
 }

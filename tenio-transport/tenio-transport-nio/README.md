@@ -64,7 +64,7 @@ The `NioTcpStreamTransportProvider` factory registers the canonical
 The NioDatagramListenerProvider registers nio-udp through SPI discovery.
 It binds through NioDatagramServer independently of the Zero stream engine
 and adapts each shared physical socket to a borrowed DatagramSender
-without exposing native channels to runtime. TCP likewise owns the accepted socket and selector registration; runtime receives generic provider routes and ordered bytes only. The NIO schema owns socket-buffer option limits and uses the generic Stream admission limit; it does not depend on raw runtime fixture settings.
+without exposing native channels to runtime. TCP likewise owns the accepted socket and selector registration; runtime receives generic provider routes and ordered bytes only. The NIO schema owns socket-buffer option limits and uses the generic Stream admission limit.
 A bounded selector and dispatch queue are assigned to each configured reader.
 Binding completes before activation; oversized packets and queue overflow
 are dropped rather than decoded as truncated frames. Every bound socket
@@ -77,7 +77,7 @@ in the benchmark test source tree, never the runtime JAR.
 ### Configured TCP
 The named `nio-tcp` provider is the primary TCP candidate. It uses the configured
 address and port, bounded connections, existing TenIO framing and Player
-routing. The local pilot remains separate for verification. See the
+routing. See the
 [configuration manual](../../docs/configuration-overrides.md).
 
 The UDP companion defaults to one exclusive datagram socket. A bounded,

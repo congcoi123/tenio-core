@@ -230,6 +230,8 @@ public interface OutboundQueue {
     void configureDeliveryByteLimit(long maximumBytes);
 
     /**
+     * Reads outbound delivery diagnostics.
+     *
      * @return enhanced delivery diagnostics, or unavailable values when disabled
      */
     default DeliveryStatistics deliveryStatistics() {

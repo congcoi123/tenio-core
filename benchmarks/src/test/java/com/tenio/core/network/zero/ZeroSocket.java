@@ -32,7 +32,7 @@ import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
-import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
+import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
 import com.tenio.core.service.Service;
 import java.nio.ByteBuffer;
 

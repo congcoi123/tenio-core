@@ -24,6 +24,11 @@ THE SOFTWARE.
 
 package com.tenio.core.entity.manager.implement;
 
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -59,6 +64,33 @@ import org.mockito.ArgumentMatchers;
 class PlayerManagerImplTest {
 
   private PlayerManager playerManager;
+
+  /** Two simultaneous approvals cannot both claim the last registration. */
+  @Test
+  void finalPlayerSlotIsAtomicAndReusable() throws Exception {
+    assertThrows(IllegalArgumentException.class, () -> playerManager.configurePlayerCapacity(0));
+    playerManager.configurePlayerCapacity(1);
+    var barrier = new CyclicBarrier(2);
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      Callable<Boolean> attempt = () -> {
+        barrier.await(5, TimeUnit.SECONDS);
+        try {
+          playerManager.createPlayer(Thread.currentThread().getName() + Thread.currentThread().threadId());
+          return true;
+        } catch (IllegalStateException full) {
+          assertEquals("Player capacity exhausted", full.getMessage());
+          return false;
+        }
+      };
+      var first = executor.submit(attempt);
+      var second = executor.submit(attempt);
+      assertNotEquals(first.get(6, TimeUnit.SECONDS), second.get(6, TimeUnit.SECONDS));
+    }
+    assertEquals(1, playerManager.getSnapshotPlayerCount());
+    playerManager.removePlayerByIdentity(playerManager.getPlayersList().getFirst().getIdentity());
+    playerManager.createPlayer("reused");
+    assertEquals(1, playerManager.getPlayerCount());
+  }
 
   @BeforeEach
   void setUp() {

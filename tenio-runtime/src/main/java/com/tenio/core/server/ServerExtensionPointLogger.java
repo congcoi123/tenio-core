@@ -29,17 +29,15 @@ import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.bootstrap.BootstrapHandler;
 import com.tenio.core.command.client.ClientCommandManager;
 import com.tenio.core.command.client.ClientCommandPolicy;
-import com.tenio.core.configuration.define.CoreConfigurationType;
+import com.tenio.core.configuration.CoreConfiguration;
 import com.tenio.core.network.codec.compression.BinaryPacketCompressor;
 import com.tenio.core.network.codec.encryption.BinaryPacketEncryptor;
-import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.entity.inbound.policy.RequestPolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.security.filter.DefaultConnectionFilter;
-import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
-import com.tenio.core.network.zero.engine.reader.policy.DefaultDatagramPacketPolicy;
+import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
+import com.tenio.core.network.datagram.policy.DefaultDatagramPacketPolicy;
 import com.tenio.core.recovery.RecoveryPolicy;
 
 import java.util.ArrayList;
@@ -89,8 +87,6 @@ final class ServerExtensionPointLogger extends SystemLogger {
                             DefaultOutboundQueuePolicy.class, null),
                     describe(DatagramPacketPolicy.class, datagramPolicy,
                             DefaultDatagramPacketPolicy.class, null),
-                    describe(RequestPolicy.class, bootstrapHandler.getBeanByClazz(RequestPolicy.class),
-                            null, "no request preprocessing"),
                     describe(BinaryPacketCompressor.class,
                             bootstrapHandler.getBeanByClazz(BinaryPacketCompressor.class),
                             null, "compression disabled"),
@@ -107,11 +103,9 @@ final class ServerExtensionPointLogger extends SystemLogger {
         }
         if (isWarnEnabled()) {
             var warnings = new ArrayList<String>();
-            var udp = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_UDP);
-            if (udp != null && udp.port() > 0
+                    if (configuration instanceof CoreConfiguration core && !core.configuredDatagrams().isEmpty()
                     && (datagramPolicy == null || datagramPolicy.getClass() == DefaultDatagramPacketPolicy.class)) {
-                warnings.add("DatagramPacketPolicy: UDP port " + udp.port()
-                        + " is configured without an application override. Using DefaultDatagramPacketPolicy"
+                warnings.add("DatagramPacketPolicy: Datagram listener is configured without an application override. Using DefaultDatagramPacketPolicy"
                         + " (ZeroMap/MsgPackMap: integer 'u' and nested 'd'; ZeroArray: last integer is the convey ID)."
                         + " Check this default implementation or implement your own DatagramPacketPolicy.");
             }

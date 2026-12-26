@@ -25,19 +25,13 @@ THE SOFTWARE.
 package com.tenio.core.configuration;
 
 import com.tenio.common.configuration.CommonConfiguration;
-import com.tenio.common.configuration.ConfigurationType;
 import com.tenio.common.utility.XmlUtility;
 import com.tenio.core.bootstrap.injector.ProfileSelection;
 import com.tenio.core.configuration.define.CoreConfigurationType;
-import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
-import com.tenio.core.configuration.legacy.TcpTransportSelection;
-import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import org.w3c.dom.Node;
 
 /**
@@ -50,21 +44,19 @@ import org.w3c.dom.Node;
  *   <li>XML-based configuration loading
  *   <li>Support for custom configuration values
  *   <li>Integration with common configuration
- *   <li>Socket configuration management
+ *   <li>Named listener and HTTP service configuration
  *   <li>Transport type configuration
  * </ul>
  *
  * @see CommonConfiguration
- * @see SocketConfiguration
- * @see SocketConfigurationType
  * @see CoreConfigurationType
  */
 public abstract class CoreConfiguration extends CommonConfiguration {
 
   private ConfigurationSource startupSource;
   private Map<String, ConfiguredStreamListener> configuredStreams = Map.of();
-  private Optional<NamedDatagramPlan> configuredDatagram = Optional.empty();
-  private Optional<ConfiguredMessageListener> configuredMessage = Optional.empty();
+  private Map<String, NamedDatagramPlan> configuredDatagrams = Map.of();
+  private Map<String, ConfiguredMessageListener> configuredMessages = Map.of();
   private boolean namedTransportPlan;
 
   /**
@@ -78,24 +70,24 @@ public abstract class CoreConfiguration extends CommonConfiguration {
   }
 
   /**
-   * Returns the validated named Datagram endpoint and its exact Stream dependency.
-   * @return configured endpoint, or empty
+   * Returns validated named Datagram endpoints and their Stream dependencies.
+   * @return configured endpoints by name
    * @since 2.0.0
    */
-  public final Optional<NamedDatagramPlan> configuredDatagram() {
-    return configuredDatagram;
+  public final Map<String, NamedDatagramPlan> configuredDatagrams() {
+    return configuredDatagrams;
   }
 
   /**
-   * Returns the selected reliable message endpoint.
-   * @return message listener plan if declared
+   * Returns the named reliable Message endpoints.
+   * @return Message plans by name
    */
-  public final Optional<ConfiguredMessageListener> configuredMessage() {
-    return configuredMessage;
+  public final Map<String, ConfiguredMessageListener> configuredMessages() {
+    return configuredMessages;
   }
 
   /**
-   * Reports whether the loaded XML declared named transports rather than a raw fixture.
+   * Reports whether the named plan has been loaded.
    *
    * @return true for a named provider plan
    * @since 2.0.0
@@ -130,16 +122,12 @@ public abstract class CoreConfiguration extends CommonConfiguration {
     if (isInfoEnabled()) {
       info("CONFIGURATION", source.description());
     }
-    if (source.hasNamedProviders() && (get(CoreConfigurationType.PROFILE) != null
-        || get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION) != null)) {
+    if (get(CoreConfigurationType.PROFILE) != null) {
       throw new IllegalArgumentException("Clear the existing configuration before loading a new named provider plan. "
           + "See docs/configuration-overrides.md.");
     }
     Node root = source.document().getDocumentElement();
 
-    if (!source.hasNamedProviders()) {
-      loadTcpTransportSelection(root);
-    }
 
     // Server Properties
     String configuredProfiles = null;
@@ -150,7 +138,7 @@ public abstract class CoreConfiguration extends CommonConfiguration {
       if (CoreConfigurationType.PROFILE.getValue().equals(paramName)) {
         configuredProfiles = dataNode.getTextContent();
       }
-      push(configurationKey(paramName, source.hasNamedProviders()), dataNode.getTextContent());
+      push(CoreConfigurationType.getByValue(paramName), dataNode.getTextContent());
     }
 
     // Validate the actual XML value; a reused configuration cannot retain a previous selection.
@@ -163,51 +151,19 @@ public abstract class CoreConfiguration extends CommonConfiguration {
     for (int j = 0; j < attrNetworkProperties.getLength(); j++) {
       var dataNode = attrNetworkProperties.item(j);
       var paramName = dataNode.getAttributes().getNamedItem("name").getTextContent();
-      if (!LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION.getValue().equals(paramName)) {
-        push(configurationKey(paramName, source.hasNamedProviders()), dataNode.getTextContent());
-      }
+      push(CoreConfigurationType.getByValue(paramName), dataNode.getTextContent());
     }
-    // Network Sockets
-    var attrNetworkSockets = XmlUtility.getNodeList(root, "//Server/Network/Sockets/Port");
-    for (int j = 0; j < attrNetworkSockets.getLength(); j++) {
-      var dataNode = attrNetworkSockets.item(j);
-      var cacheSizeNode = dataNode.getAttributes().getNamedItem("cacheSize");
-      int cacheSize = cacheSizeNode != null
-              ? Integer.parseInt(cacheSizeNode.getTextContent())
-              : 1; // The default value should be 1
-      var socketConfiguration = new SocketConfiguration(
-              dataNode.getAttributes().getNamedItem("name").getTextContent(),
-              SocketConfigurationType.getByValue(dataNode.getAttributes().getNamedItem("type").getTextContent()),
-              Integer.parseInt(dataNode.getTextContent()),
-              cacheSize
-      );
-
-      if (socketConfiguration.type() == SocketConfigurationType.TCP) {
-        push(CoreConfigurationType.NETWORK_TCP, socketConfiguration);
-      } else if (socketConfiguration.type() == SocketConfigurationType.WEB_SOCKET) {
-        push(CoreConfigurationType.NETWORK_WEBSOCKET, socketConfiguration);
-      } else if (socketConfiguration.type() == SocketConfigurationType.UDP) {
-        push(CoreConfigurationType.NETWORK_UDP, socketConfiguration);
-      } else if (socketConfiguration.type() == SocketConfigurationType.HTTP) {
-        push(CoreConfigurationType.NETWORK_HTTP, socketConfiguration);
-      }
+    if (source.httpService() != null) {
+      push(CoreConfigurationType.NETWORK_HTTP, source.httpService());
     }
 
-    // Configured Workers
-    var attrConfigurationWorkers =
-        XmlUtility.getNodeList(root, "//Server/Configuration/Workers/Worker");
-    for (int j = 0; j < attrConfigurationWorkers.getLength(); j++) {
-      var dataNode = attrConfigurationWorkers.item(j);
-      var paramName = dataNode.getAttributes().getNamedItem("name").getTextContent();
-      push(configurationKey(paramName, source.hasNamedProviders()), dataNode.getTextContent());
-    }
     // Configured Properties
     var attrConfigurationProperties =
         XmlUtility.getNodeList(root, "//Server/Configuration/Properties/Property");
     for (int j = 0; j < attrConfigurationProperties.getLength(); j++) {
       var dataNode = attrConfigurationProperties.item(j);
       var paramName = dataNode.getAttributes().getNamedItem("name").getTextContent();
-      push(configurationKey(paramName, source.hasNamedProviders()), dataNode.getTextContent());
+      push(CoreConfigurationType.getByValue(paramName), dataNode.getTextContent());
     }
 
     // Extension Properties
@@ -223,38 +179,9 @@ public abstract class CoreConfiguration extends CommonConfiguration {
 
     extend(extProperties);
     configuredStreams = source.streamListeners();
-    configuredDatagram = source.datagramListener();
-    configuredMessage = source.messageListener();
+    configuredDatagrams = source.datagramListeners();
+    configuredMessages = source.messageListeners();
     namedTransportPlan = source.hasNamedProviders();
   }
 
-  private static ConfigurationType configurationKey(String name, boolean named) {
-    var core = CoreConfigurationType.getByValue(name);
-    if (core != null || named) {
-      return core;
-    }
-    return LegacyProviderConfigurationType.getByValue(name);
-  }
-
-  private void loadTcpTransportSelection(Node root) throws Exception {
-    var name = "[@name='tcp-transport-selection']";
-    var network = XmlUtility.getNodeList(root, "//Server/Network/Properties/Property" + name);
-    var all = XmlUtility.getNodeList(root, "//Server/Properties/Property" + name
-        + " | //Server/Network/Properties/Property" + name
-        + " | //Server/Configuration/Properties/Property" + name
-        + " | //Server/Configuration/Workers/Worker" + name);
-    if (network.getLength() > 1 || network.getLength() != all.getLength()) {
-      throw new IllegalArgumentException(
-          "tcp-transport-selection must occur at most once in Network/Properties");
-    }
-    // CommonConfiguration keeps the first pushed value. Reject a changed selection
-    // on a reused object instead of silently retaining a previous opt-in.
-    var selected = network.getLength() == 0 ? TcpTransportSelection.NIO_DEFAULT
-        : network.item(0).getTextContent();
-    push(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION, selected);
-    if (!selected.equals(getString(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION))) {
-      throw new IllegalArgumentException(
-          "TCP transport selection changed; clear the existing configuration before loading");
-    }
-  }
 }

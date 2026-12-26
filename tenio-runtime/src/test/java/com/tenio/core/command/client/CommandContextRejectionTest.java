@@ -33,8 +33,8 @@ import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
-import com.tenio.core.server.core.ZeroProcessorImpl;
+import com.tenio.core.network.datagram.DatagramChannelManager;
+import com.tenio.core.server.core.ConnectionLifecycleImpl;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -90,7 +90,7 @@ class CommandContextRejectionTest {
         when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
         when(session.getName()).thenReturn("alice");
         when(players.getPlayerByIdentity("alice")).thenReturn(player);
-        var processor = ZeroProcessorImpl.newInstance(events, mock(ServerApi.class), mock(DatagramChannelManager.class));
+        var processor = ConnectionLifecycleImpl.newInstance(events, mock(ServerApi.class), mock(DatagramChannelManager.class));
         processor.setPlayerManager(players);
         try {
             manager.registerCommand((short) 42, handler);
@@ -98,7 +98,7 @@ class CommandContextRejectionTest {
                 manager.enableExecutionMonitoring();
             }
             processor.configureClientCommands(manager, input -> new ClientCommandPolicy.CommandRequest((short) 42, input));
-            var receive = ZeroProcessorImpl.class.getDeclaredMethod("processSessionReadMessage", Connection.class, DataCollection.class);
+            var receive = ConnectionLifecycleImpl.class.getDeclaredMethod("processSessionReadMessage", Connection.class, DataCollection.class);
             receive.setAccessible(true);
             for (int i = 0; i < 20; i++) {
                 assertDoesNotThrow(() -> receive.invoke(processor, session, message));

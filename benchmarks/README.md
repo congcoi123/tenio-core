@@ -118,7 +118,7 @@ response selection. The packet queue verifies that identical replacement keys ca
 
 Packaged named-startup acceptance also verifies canonical Connection queue labels and the absence of synthetic historical provider scalars. The independent Datagram canary uses a different receive limit from the peer's stream buffer, proving provider-owned sizing.
 
-A multi-Stream child-JVM case verifies two named NIO endpoints, different connection caps, exact responses, second-port collision rollback, owner preservation and fresh rebind; the Stream admission test checks that pre-ready peers never spend a route slot. A scoped Datagram case uses two same-provider Stream listeners with unequal buffers, a companion naming the second, wrong listener and wrong peer rejection, larger valid packets, retirement and fresh login. The named Stream bind-collision scenario verifies existing-owner preservation, rollback of Message/Datagram/HTTP listeners and a successful exact-port rebind using real client traffic. Legacy raw selection and pilot fixture sources remain temporarily in runtime compatibility, not SPI; the portable benchmark explicitly compiles those sources for historical coverage.
+A multi-Stream child-JVM case verifies two named NIO endpoints, different connection caps, exact responses, second-port collision rollback, owner preservation and fresh rebind; the Stream admission test checks that pre-ready peers never spend a route slot. A scoped Datagram case uses two same-provider Stream listeners with unequal buffers, a companion naming the second, wrong listener and wrong peer rejection, larger valid packets, retirement and fresh login. A shared-companion topology proof exercises three named Streams, two Datagrams and two Messages, with wrong-bound Datagram rejection and exact-port teardown. The named Stream bind-collision scenario verifies existing-owner preservation, rollback of Message/Datagram/HTTP listeners and a successful exact-port rebind using real client traffic. All real launcher fixtures use named transports. HistoricalSelection and HistoricalCapacity preserve the old parser and limits for isolated benchmark comparisons only. The historical Zero implementation is excluded from all production JARs.
 
 The retired Zero native socket adapter and selector registration are retained exclusively in test sources. Its test-only index uses the current connection manager’s physical IDs; both historical and current routes use the same StreamIngress framing. The packaged gate rejects the historical socket context, handler and utility and concrete native I/O references in runtime. This is a correctness comparison, not a paired throughput claim.
 
@@ -365,3 +365,12 @@ measured results in [results](results/) and retain machine-readable evidence
 where available. Keep the root project README concise. Do not publish a
 capacity claim based only on the synthetic workload, a local development
 fixture, or evidence from a different artifact.
+
+
+The packaged acceptance now adds a controlled blocked authentication with a
+live-task cap of one (virtual admission, second connection rejected without
+queuing, slot reused), plus real Player message proofs for the event-only and
+annotated command modes. Both modes must execute two inputs in order exactly
+once on the shared virtual execution service; the other route must not run.
+Historical processor tests accompany the Zero baseline. Performance claims
+still require a comparable measured workload, not thread-count extrapolation.

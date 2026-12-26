@@ -237,6 +237,8 @@ public interface RoomManager extends Manager {
     RoomDirectory enableDiscovery(Set<String> fields, int maximumRooms, int maximumSubscriptions);
 
     /**
+     * Gets the configured room directory.
+     *
      * @return enabled directory, or null when discovery is disabled
      */
     RoomDirectory getDirectory();

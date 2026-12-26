@@ -26,14 +26,12 @@ package com.tenio.core.network;
 
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.configuration.NamedDatagramPlan;
-import com.tenio.core.configuration.legacy.LocalStreamPilotSettings;
 import com.tenio.core.entity.Player;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.ServiceRuntimeException;
 import com.tenio.core.manager.AbstractManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.connection.manager.ConnectionManagerImpl;
@@ -44,15 +42,13 @@ import com.tenio.core.network.jetty.JettyHttp;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
-import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
-import com.tenio.core.network.zero.handler.implement.DatagramIoHandlerImpl;
+import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
+import com.tenio.core.network.ingress.implement.DatagramIoHandlerImpl;
 import com.tenio.core.transport.api.BoundDatagramListener;
 import com.tenio.core.transport.api.BoundMessageListener;
-import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
-import com.tenio.core.transport.configuration.TransportServerConfig;
 import jakarta.servlet.http.HttpServlet;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -83,24 +79,18 @@ public final class NetworkImpl extends AbstractManager implements Network {
   private boolean initialized;
 
   private boolean httpServiceInitialized;
-  private boolean primaryNio;
-  private String datagramAddress;
-  private int datagramReaders = 1;
-  private int datagramBufferSize = 1024;
-  private SocketConfiguration independentUdp;
   private DatagramPacketPolicy datagramPolicy;
-  private BoundDatagramListener datagramServer;
-  private NamedDatagramPlan configuredDatagram;
-  private DatagramAssociationScope namedDatagramScope;
-  private ConfiguredMessageListener configuredMessage;
-  private BoundMessageListener messageServer;
-  private volatile MessageEndpoint messageEndpoint;
+  private final Map<String, BoundDatagramListener> datagramServers = new LinkedHashMap<>();
+  private final Map<String, NamedDatagramPlan> configuredDatagrams = new LinkedHashMap<>();
+  private final Map<String, DatagramAssociationScope> datagramScopes = new LinkedHashMap<>();
+  private final Map<String, DatagramAssociationScope> streamScopes = new LinkedHashMap<>();
+  private final Map<String, ConfiguredMessageListener> configuredMessages = new LinkedHashMap<>();
+  private final Map<String, BoundMessageListener> messageServers = new LinkedHashMap<>();
+  private volatile Map<String, MessageEndpoint> messageEndpoints = Map.of();
   private BinaryPacketEncoder stagedEncoder;
   private BinaryPacketDecoder stagedDecoder;
   private boolean stagingReady;
   private boolean stagingShutdown;
-  private volatile StreamEndpoint pilotStream;
-  private volatile StreamEndpoint configuredStream;
   private volatile Map<String, StreamEndpoint> namedStreams = Map.of();
   private final AtomicBoolean namedStreamAdmission = new AtomicBoolean();
 
@@ -143,13 +133,13 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   @Override
   public void start() {
-    startIndependentUdp();
     try {
+      startDatagramListeners();
       startConfiguredMessage();
       httpService.start();
     } catch (RuntimeException | Error failure) {
       stopConfiguredMessage();
-      stopIndependentUdp();
+      stopDatagramListeners();
       throw failure;
     }
   }
@@ -165,96 +155,46 @@ public final class NetworkImpl extends AbstractManager implements Network {
   @Override
   public synchronized void activate() {
     httpService.activate();
-    if (messageServer != null) {
-      messageServer.activate();
+    for (var entry : messageServers.entrySet()) {
+      entry.getValue().activate();
+      var plan = configuredMessages.get(entry.getKey());
       if (isInfoEnabled()) {
-        info("MESSAGE", buildgen(configuredMessage.provider().id(), " at ",
-            configuredMessage.config().bindAddress(), ":", configuredMessage.config().port()));
+        info("MESSAGE", buildgen(plan.provider().id(), " at ",
+            plan.config().bindAddress(), ":", plan.config().port(), " name=", entry.getKey()));
       }
     }
-    if (datagramServer != null) {
-      datagramServer.activate();
-      if (namedDatagramScope != null) {
-        namedDatagramScope.activate();
+    for (var entry : datagramServers.entrySet()) {
+      entry.getValue().activate();
+      var scope = datagramScopes.get(entry.getKey());
+      if (scope != null) {
+        scope.activate();
       }
     }
     stagingReady = initialized && !stagingShutdown;
   }
 
   @Override
-  public StreamEndpoint openLocalStreamPilot(int port) {
-    return openLocalStreamPilot(LocalStreamPilotSettings.defaults(port));
-  }
-
-  @Override
-  public synchronized StreamEndpoint openLocalStreamPilot(LocalStreamPilotSettings settings) {
-    if (!stagingReady || stagingShutdown || stagedEncoder == null || stagedDecoder == null
-        || !namedStreams.isEmpty()) {
-      throw new IllegalStateException("Start Core before opening a local stream pilot");
-    }
-    if (pilotStream != null && !pilotStream.isSuccessfullyRetired()) {
-      throw new IllegalStateException("Previous stream pilot has not retired successfully");
-    }
-    if (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
-        || !eventManager.hasSubscriber(ServerEvent.SESSION_WILL_BE_CLOSED)) {
-      throw new IllegalStateException("Stream pilot requires Core login and close handlers");
-    }
-    Objects.requireNonNull(settings, "settings");
-    var candidate = new StreamEndpoint(settings, eventManager, sessionManager, stagedDecoder,
-        stagedEncoder, networkReaderStatistic, networkWriterStatistic);
-    pilotStream = candidate;
-    return awaitStreamStart(candidate, "local stream pilot");
-  }
-
-  @Override
-  public void configurePrimaryNio(boolean configured) {
-    if (initialized) {
-      throw new IllegalStateException("Select primary NIO before initialization");
-    }
-    if (!configured && primaryNio) {
-      throw new IllegalStateException("Primary NIO selection cannot be switched back");
-    }
-    primaryNio = configured;
-  }
-
-  @Override
-  public synchronized StreamEndpoint openConfiguredStream(ConfiguredStreamListener settings) {
-    if (!stagingReady || stagingShutdown || stagedEncoder == null || stagedDecoder == null
-        || configuredStream != null || !namedStreams.isEmpty()) {
-      throw new IllegalStateException("Configured stream cannot start in the current network lifecycle");
-    }
-    if (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
-        || !eventManager.hasSubscriber(ServerEvent.SESSION_WILL_BE_CLOSED)) {
-      throw new IllegalStateException("Configured stream requires Core login and close handlers");
-    }
-    Objects.requireNonNull(settings, "settings");
-    var candidate = new StreamEndpoint(settings, eventManager, sessionManager, stagedDecoder,
-        stagedEncoder, networkReaderStatistic, networkWriterStatistic);
-    configuredStream = candidate;
-    return awaitStreamStart(candidate, "configured stream " + settings.provider().id());
-  }
-
-  @Override
   public synchronized void openNamedStreams(Map<String, ConfiguredStreamListener> listeners) {
     if (!stagingReady || stagingShutdown || stagedEncoder == null || stagedDecoder == null
-        || configuredStream != null || pilotStream != null || !namedStreams.isEmpty()) {
+        || namedStreamAdmission.get() || !namedStreams.isEmpty()) {
       throw new IllegalStateException(
           "Named Stream topology cannot start in the current network lifecycle");
     }
-    if (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
-        || !eventManager.hasSubscriber(ServerEvent.SESSION_WILL_BE_CLOSED)) {
+    if (!listeners.isEmpty() && (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
+        || !eventManager.hasSubscriber(ServerEvent.SESSION_WILL_BE_CLOSED))) {
       throw new IllegalStateException("Configured stream requires Core login and close handlers");
     }
     var opened = new LinkedHashMap<String, StreamEndpoint>();
     try {
-      if (namedDatagramScope != null && !listeners.containsKey(namedDatagramScope.streamName())) {
+      if (!listeners.keySet().containsAll(streamScopes.keySet())) {
         throw new IllegalStateException("Named Datagram dependency is not an active Stream");
       }
       for (var entry : listeners.entrySet()) {
         var settings = entry.getValue();
-        var scope = namedDatagramScope != null
-            && namedDatagramScope.streamName().equals(entry.getKey())
-                ? namedDatagramScope : new DatagramAssociationScope(entry.getKey(), 0);
+        var scope = streamScopes.get(entry.getKey());
+        if (scope == null) {
+          scope = new DatagramAssociationScope(entry.getKey(), 0);
+        }
         var candidate = new StreamEndpoint(settings, eventManager, sessionManager, stagedDecoder,
             stagedEncoder, networkReaderStatistic, networkWriterStatistic,
             namedStreamAdmission::get, scope);
@@ -272,9 +212,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
       namedStreamAdmission.set(true);
     } catch (RuntimeException | Error failure) {
       namedStreamAdmission.set(false);
-      if (namedDatagramScope != null) {
-        namedDatagramScope.deactivate();
-      }
+      datagramScopes.values().forEach(DatagramAssociationScope::deactivate);
       // Retain partial owners for shutdown to observe their terminal cleanup again.
       // The admission gate has never opened, so there are no application routes.
       namedStreams = Collections.unmodifiableMap(new LinkedHashMap<>(opened));
@@ -312,14 +250,10 @@ public final class NetworkImpl extends AbstractManager implements Network {
   }
 
   private void stopStreamEndpoints() {
-    StreamEndpoint primary;
-    StreamEndpoint pilot;
     Map<String, StreamEndpoint> streams;
     synchronized (this) {
       stagingReady = false;
       stagingShutdown = true;
-      primary = configuredStream;
-      pilot = pilotStream;
       namedStreamAdmission.set(false);
       streams = namedStreams;
     }
@@ -327,8 +261,6 @@ public final class NetworkImpl extends AbstractManager implements Network {
       stopStreamEndpoint(endpoint);
     }
     namedStreams = Map.of();
-    stopStreamEndpoint(primary);
-    stopStreamEndpoint(pilot);
   }
 
   private void stopStreamEndpoint(StreamEndpoint candidate) {
@@ -347,40 +279,42 @@ public final class NetworkImpl extends AbstractManager implements Network {
   }
 
   private void attemptToShutdown() {
-    if (namedDatagramScope != null) {
-      namedDatagramScope.deactivate();
-    }
+    datagramScopes.values().forEach(DatagramAssociationScope::deactivate);
     stopStreamEndpoints();
     httpService.shutdown();
     stopConfiguredMessage();
-    stopIndependentUdp();
+    stopDatagramListeners();
   }
 
   @Override
-  public void configureMessageListener(ConfiguredMessageListener settings) {
-    if (initialized) {
-      throw new IllegalStateException("Select message listener before initialization");
+  public void configureMessageListener(String name, ConfiguredMessageListener settings) {
+    if (initialized || configuredMessages.putIfAbsent(name,
+        Objects.requireNonNull(settings, "settings")) != null) {
+      throw new IllegalStateException("Select distinct message listeners before initialization");
     }
-    configuredMessage = Objects.requireNonNull(settings, "settings");
   }
 
   private void startConfiguredMessage() {
-    if (configuredMessage == null) {
-      return;
+    if (!messageServers.isEmpty()) {
+      throw new IllegalStateException("Message listeners already bound");
     }
-    if (messageServer != null) {
-      throw new IllegalStateException("Message listener already bound");
-    }
-    messageEndpoint = new MessageEndpoint(sessionManager,
-        new MessageIngress(eventManager, stagedDecoder, networkReaderStatistic),
-        stagedEncoder, networkWriterStatistic);
+    var opened = new LinkedHashMap<String, MessageEndpoint>();
     try {
-      var plan = configuredMessage;
-      messageServer = plan.provider().bind(plan.config(), messageEndpoint);
-      var expected = new InetSocketAddress(plan.config().bindAddress(), plan.config().port());
-      if (!expected.equals(messageServer.localAddress())) {
-        throw new IOException("Message provider bound an unexpected endpoint");
+      for (var entry : configuredMessages.entrySet()) {
+        var plan = entry.getValue();
+        var bridge = new MessageEndpoint(sessionManager,
+            new MessageIngress(eventManager, stagedDecoder, networkReaderStatistic),
+            stagedEncoder, networkWriterStatistic,
+            namedStreamAdmission::get);
+        opened.put(entry.getKey(), bridge);
+        var server = plan.provider().bind(plan.config(), bridge);
+        messageServers.put(entry.getKey(), server);
+        var expected = new InetSocketAddress(plan.config().bindAddress(), plan.config().port());
+        if (!expected.equals(server.localAddress())) {
+          throw new IOException("Message provider bound an unexpected endpoint: " + entry.getKey());
+        }
       }
+      messageEndpoints = Collections.unmodifiableMap(new LinkedHashMap<>(opened));
     } catch (IOException | RuntimeException failure) {
       stopConfiguredMessage();
       throw new IllegalStateException("Could not bind configured message endpoint", failure);
@@ -388,101 +322,78 @@ public final class NetworkImpl extends AbstractManager implements Network {
   }
 
   private void stopConfiguredMessage() {
-    if (messageServer == null) {
-      messageEndpoint = null;
-      return;
-    }
-    try {
-      messageServer.close();
-    } catch (IOException failure) {
-      if (isErrorEnabled()) {
-        error(failure, "Message listener retirement failed");
+    for (var server : messageServers.values()) {
+      try {
+        server.close();
+      } catch (IOException | RuntimeException failure) {
+        if (isErrorEnabled()) {
+          error(failure, "Message listener retirement failed");
+        }
       }
-    } finally {
-      messageServer = null;
-      messageEndpoint = null;
     }
+    messageServers.clear();
+    messageEndpoints = Map.of();
   }
 
   @Override
   public void configureDatagramListener(NamedDatagramPlan settings) {
-    if (initialized || configuredDatagram != null) {
-      throw new IllegalStateException("Select datagram listener once before initialization");
+    Objects.requireNonNull(settings, "settings");
+    if (initialized || configuredDatagrams.containsKey(settings.name())
+        || settings.streamNames().stream().anyMatch(streamScopes::containsKey)) {
+      throw new IllegalStateException("Select distinct Datagram companions before initialization");
     }
-    configuredDatagram = Objects.requireNonNull(settings, "settings");
-    namedDatagramScope = new DatagramAssociationScope(settings.streamName(),
+    configuredDatagrams.put(settings.name(), settings);
+    var scope = new DatagramAssociationScope(settings.streamNames(),
         settings.settings().config().port());
+    datagramScopes.put(settings.name(), scope);
+    settings.streamNames().forEach(name -> streamScopes.put(name, scope));
   }
 
-  private void startIndependentUdp() {
-    if (independentUdp == null) {
-      return;
+  private void startDatagramListeners() {
+    if (!datagramServers.isEmpty()) {
+      throw new IllegalStateException("Independent Datagram listener already bound");
     }
-    if (datagramServer != null) {
-      throw new IllegalStateException("Independent UDP listener already bound");
+    for (var entry : configuredDatagrams.entrySet()) {
+      bindDatagram(entry.getKey(), entry.getValue().settings(), datagramScopes.get(entry.getKey()));
     }
-    if (configuredDatagram == null && !primaryNio && (!"127.0.0.1".equals(datagramAddress)
-        || datagramReaders != 1 || independentUdp.cacheSize() != 1)) {
-      throw new IllegalArgumentException("UDP-only reader requires one local UDP channel and worker");
-    }
+  }
+
+  private void bindDatagram(String name, ConfiguredDatagramListener plan,
+      DatagramAssociationScope scope) {
     try {
       var handler = DatagramIoHandlerImpl.newInstance(eventManager);
       handler.setConnectionManager(sessionManager);
       handler.setNetworkReaderStatistic(networkReaderStatistic);
       var ingress = new DatagramIngress(sessionManager, stagedDecoder, datagramPolicy,
-          networkReaderStatistic, handler, namedDatagramScope);
-      var plan = configuredDatagram == null ? null : configuredDatagram.settings();
-      if (plan == null) {
-        // Raw unversioned fixtures retain the explicit default until pilot retirement.
-        var provider = DatagramListenerProviders.discover(getClass().getClassLoader()).get("nio-udp");
-        if (provider == null) {
-          throw new IllegalArgumentException("Default datagram provider not installed");
-        }
-        plan = new ConfiguredDatagramListener(provider,
-            new TransportServerConfig(datagramAddress, independentUdp.port(),
-                Map.of("reader-workers", Integer.toString(datagramReaders),
-                    "cache-size", Integer.toString(independentUdp.cacheSize()))), datagramBufferSize);
-      }
+          networkReaderStatistic, handler, scope);
       var endpoint = plan.provider().bind(plan.config(), plan.maxPayloadBytes(), ingress);
-      try {
-        var requested = new InetSocketAddress(plan.config().bindAddress(), plan.config().port());
-        if (!requested.equals(endpoint.localAddress())) {
-          throw new IllegalStateException("Datagram provider bound an unexpected address");
-        }
-      } catch (IOException | RuntimeException failure) {
-        try {
-          endpoint.close();
-        } catch (IOException | RuntimeException cleanup) {
-          failure.addSuppressed(cleanup);
-        }
-        throw failure;
+      datagramServers.put(name, endpoint);
+      var requested = new InetSocketAddress(plan.config().bindAddress(), plan.config().port());
+      if (!requested.equals(endpoint.localAddress())) {
+        throw new IllegalStateException("Datagram provider bound an unexpected address");
       }
-      datagramServer = endpoint;
       if (isInfoEnabled()) {
         info("DATAGRAM", buildgen("Opened ", plan.provider().id(), " at address: ",
             plan.config().bindAddress(), ", port: ", plan.config().port(),
-            ", channels: ", datagramServer.channelCount()));
+            ", channels: ", endpoint.channelCount(), " name=", name));
       }
     } catch (IOException | RuntimeException failure) {
-      String message = configuredDatagram != null || primaryNio
-          ? "Could not bind configured datagram endpoint" : "Could not bind exclusive local UDP";
-      throw new ServiceRuntimeException(message, failure);
+      throw new ServiceRuntimeException("Could not bind configured datagram endpoint", failure);
     }
   }
 
-  private void stopIndependentUdp() {
-    if (namedDatagramScope != null) {
-      namedDatagramScope.deactivate();
-    }
-    if (datagramServer != null) {
+  private void stopDatagramListeners() {
+    datagramScopes.values().forEach(DatagramAssociationScope::deactivate);
+    for (var server : datagramServers.values()) {
       try {
-        datagramServer.close();
-      } catch (IOException failure) {
+        server.close();
+      } catch (IOException | RuntimeException failure) {
         if (isErrorEnabled()) {
           error(failure, "Datagram shutdown did not complete successfully");
         }
       }
     }
+    datagramServers.clear();
   }
 
   @Override
@@ -506,22 +417,18 @@ public final class NetworkImpl extends AbstractManager implements Network {
   }
 
   @Override
-  public void setHttpConfiguration(int threadPoolSize, int port,
+  public void setHttpConfiguration(int threadPoolSize, String bindAddress, int port,
                                    Map<String, HttpServlet> servletMap) {
+    if (initialized || port < 0 || port > 65_535 || (port == 0) != (servletMap == null)) {
+      throw new IllegalArgumentException("Invalid HTTP service configuration");
+    }
+    if (port > 0) {
+      httpService.setBindAddress(bindAddress);
+    }
     httpService.setThreadPoolSize(threadPoolSize);
     httpService.setPort(port);
     httpService.setServletMap(servletMap);
     httpServiceInitialized = (port != 0 && servletMap != null);
-  }
-
-  @Override
-  public void setLocalReplacementHttpConfiguration(int threadPoolSize, int port,
-      Map<String, HttpServlet> servletMap) {
-    if (initialized || port < 1 || port > 65_535 || servletMap == null) {
-      throw new IllegalArgumentException("Invalid private replacement HTTP configuration");
-    }
-    httpService.requireLocalReplacement();
-    setHttpConfiguration(threadPoolSize, port, servletMap);
   }
 
   @Override
@@ -532,43 +439,8 @@ public final class NetworkImpl extends AbstractManager implements Network {
   }
 
   @Override
-  public void setSocketAcceptorServerAddress(String serverAddress) {
-    datagramAddress = serverAddress;
-  }
-
-  @Override
-  public void setSocketReaderWorkers(int workerSize) {
-    datagramReaders = workerSize;
-  }
-
-  @Override
-  public void setSocketReaderBufferSize(int bufferSize) {
-    datagramBufferSize = bufferSize;
-  }
-
-  @Override
-  public void setSocketConfigurations(SocketConfiguration tcpSocketConfiguration,
-                                      SocketConfiguration udpChannelConfiguration,
-                                      SocketConfiguration webSocketConfiguration) {
-    if (tcpSocketConfiguration != null) {
-      throw new IllegalArgumentException("Reliable stream listeners must be opened through a registered provider");
-    }
-    if (webSocketConfiguration != null) {
-      throw new IllegalArgumentException("Message listeners require a resolved provider plan");
-    }
-    if (udpChannelConfiguration != null) {
-      independentUdp = udpChannelConfiguration;
-    }
-  }
-
-  @Override
   public void setSessionMaxIdleTimeInSeconds(int seconds) {
     sessionManager.configureMaxIdleTimeInSeconds(seconds);
-  }
-
-  @Override
-  public void setConnectionSlowConsumingInboundQueueWarningThreshold(int threshold) {
-    sessionManager.configureSlowConsumingInboundQueueWarningThreshold(threshold);
   }
 
   @Override
@@ -579,11 +451,6 @@ public final class NetworkImpl extends AbstractManager implements Network {
   @Override
   public void setConnectionOutboundQueuePolicy(OutboundQueuePolicy outboundQueuePolicy) {
     sessionManager.configureOutboundQueuePolicy(outboundQueuePolicy);
-  }
-
-  @Override
-  public void setConnectionInboundQueueSize(int queueSize) {
-    sessionManager.configureInboundQueueSize(queueSize);
   }
 
   @Override
@@ -647,18 +514,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
     }
 
     List<OutboundEndpoint> endpoints = new ArrayList<>(namedStreams.values());
-    var primary = configuredStream;
-    var pilot = pilotStream;
-    var messages = messageEndpoint;
-    if (primary != null) {
-      endpoints.add(primary);
-    }
-    if (pilot != null) {
-      endpoints.add(pilot);
-    }
-    if (messages != null) {
-      endpoints.add(messages);
-    }
+    endpoints.addAll(messageEndpoints.values());
     OutboundRouter.dispatch(response, response.getRecipientReliableConnections(), DeliveryRoute.RELIABLE,
         markedAsLast, endpoints, eventManager);
     OutboundRouter.dispatch(response, response.getRecipientDatagramConnections(), DeliveryRoute.DATAGRAM_ONLY,

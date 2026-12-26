@@ -25,7 +25,6 @@ THE SOFTWARE.
 package com.tenio.core.network;
 
 import com.tenio.core.configuration.define.ServerEvent;
-import com.tenio.core.configuration.legacy.LocalStreamPilotSettings;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
@@ -44,9 +43,8 @@ import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
-import com.tenio.core.network.zero.handler.implement.StreamIngress;
+import com.tenio.core.network.ingress.implement.StreamIngress;
 import com.tenio.core.transport.api.DrainableStreamTransportProvider;
-import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.TransportServerConfig;
@@ -58,7 +56,6 @@ import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -93,21 +90,6 @@ public final class StreamEndpoint implements OutboundEndpoint {
   private final LongAdder datagramsSent = new LongAdder();
   private final LongAdder datagramsDropped = new LongAdder();
 
-  StreamEndpoint(LocalStreamPilotSettings settings, EventManager events, ConnectionManager sessions,
-      BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
-      NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats) {
-    this(TransportProviders.requireDrainableStream(TransportProviders.discover(
-        StreamEndpoint.class.getClassLoader()), "nio-tcp"),
-        new TransportServerConfig("127.0.0.1", settings.port(), Map.of()), settings.maxConnections(), true,
-        events, sessions, decoder, encoder, readStats, writeStats, () -> true, null);
-  }
-
-  StreamEndpoint(ConfiguredStreamListener settings, EventManager events, ConnectionManager sessions,
-      BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
-      NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats) {
-    this(settings, events, sessions, decoder, encoder, readStats, writeStats, () -> true, null);
-  }
-
   /**
    * Creates one named physical Stream listener without opening its shared topology admission gate.
    * @param settings exact provider configuration and route capacity
@@ -118,18 +100,18 @@ public final class StreamEndpoint implements OutboundEndpoint {
    * @param readStats network read statistics
    * @param writeStats network write statistics
    * @param admission nonblocking topology readiness predicate
-   * @param scope exact named Stream companion identity, or null for raw fixtures
+   * @param scope exact named Stream companion identity
    * @since 2.0.0
    */
   StreamEndpoint(ConfiguredStreamListener settings, EventManager events, ConnectionManager sessions,
       BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats,
       BooleanSupplier admission, DatagramAssociationScope scope) {
-    this(settings.provider(), settings.config(), settings.maxConnections(), false,
+    this(settings.provider(), settings.config(), settings.maxConnections(),
         events, sessions, decoder, encoder, readStats, writeStats, admission, scope);
   }
 
-  private StreamEndpoint(DrainableStreamTransportProvider provider, TransportServerConfig config, int maxConnections, boolean localOnly,
+  private StreamEndpoint(DrainableStreamTransportProvider provider, TransportServerConfig config, int maxConnections,
       EventManager events, ConnectionManager sessions, BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats,
       BooleanSupplier admission, DatagramAssociationScope scope) {
@@ -147,10 +129,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
           if (!(remote instanceof InetSocketAddress peer)) {
             throw new IllegalStateException("Stream peer has no internet socket address");
           }
-          Connection session = localOnly ? sessions.createPilotStreamConnection(connection, peer)
-              : scope == null
-                  ? sessions.createConfiguredStreamConnection(connection, peer, provider.id())
-                  : sessions.createNamedStreamConnection(connection, peer, provider.id(), scope);
+          Connection session = sessions.createNamedStreamConnection(connection, peer, provider.id(), scope);
           final Route route;
           try {
             route = new Route(session, connection, framing, encoder);
@@ -182,10 +161,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
             }
           };
         };
-    endpoint = localOnly ? StreamPacketEndpoint.withApplicationLifecycle(provider, config.port(),
-        maxConnections, LocalStreamPilotSettings.MAX_INPUT_CHUNKS, LocalStreamPilotSettings.MAX_INPUT_BYTES,
-        application, bindingFactory, StreamEndpoint::report)
-        : StreamPacketEndpoint.configured(provider, config, maxConnections,
+    endpoint = StreamPacketEndpoint.configured(provider, config, maxConnections,
             PRIMARY_INPUT_CHUNKS, PRIMARY_INPUT_BYTES,
             application, bindingFactory, StreamEndpoint::report, admission);
   }
@@ -203,7 +179,11 @@ public final class StreamEndpoint implements OutboundEndpoint {
     return endpoint.localAddress();
   }
 
-  /** @return aggregate counters showing whether clients used this staged route */
+  /**
+   * Summarizes use of this Stream endpoint.
+   *
+   * @return aggregate counters showing whether clients used this staged route
+   */
   public StreamPacketEndpoint.RouteSnapshot snapshot() {
     return endpoint.routeSnapshot();
   }
@@ -224,7 +204,11 @@ public final class StreamEndpoint implements OutboundEndpoint {
   public record QueueSnapshot(long admitted, long rejectedCapacity, long rejectedPolicy,
                               long rejectedOther, long ignoredClosing) { }
 
-  /** @return aggregate local datagram send attempts, not end-to-end acknowledgements */
+  /**
+   * Summarizes local Datagram send attempts.
+   *
+   * @return aggregate local datagram send attempts, not end-to-end acknowledgements
+   */
   public DatagramSnapshot datagramSnapshot() {
     return new DatagramSnapshot(datagramsSent.sum(), datagramsDropped.sum());
   }
@@ -232,7 +216,11 @@ public final class StreamEndpoint implements OutboundEndpoint {
   /** Completed local sends and locally dropped datagrams for the staged physical routes. */
   public record DatagramSnapshot(long sent, long dropped) { }
 
-  /** @return staging-only traffic and callback timing, not game-tick measurements */
+  /**
+   * Summarizes endpoint traffic and callback timing.
+   *
+   * @return staging-only traffic and callback timing, not game-tick measurements
+   */
   public StreamPacketEndpoint.TrafficSnapshot trafficSnapshot() {
     return endpoint.trafficSnapshot();
   }

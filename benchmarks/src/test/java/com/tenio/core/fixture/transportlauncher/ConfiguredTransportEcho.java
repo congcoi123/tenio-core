@@ -41,19 +41,57 @@ import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.server.ServerImpl;
-import com.tenio.core.transport.api.ClientConnection;
+import com.tenio.core.network.entity.connection.ConnectionRefusal;
 import java.net.InetSocketAddress;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /** Responds to an actual connection request, identifying the physical Core session route. */
 @Component
 public final class ConfiguredTransportEcho
     implements EventConnectionEstablishedResult<DataCollection>, EventConnectionRefused,
     EventReceivedMessageFromPlayer<Player, DataCollection> {
+  private static final CountDownLatch ADMISSION_RELEASE = new CountDownLatch(1);
+  private static final CountDownLatch GAMEPLAY_RELEASE = new CountDownLatch(1);
+
+  /** Releases a controlled admission callback in the disposable launcher fixture. */
+  static void releaseAdmission() {
+    ADMISSION_RELEASE.countDown();
+  }
+  /** Releases the controlled Player input callback from the fixture control loop. */
+  static void releaseGameplay() {
+    GAMEPLAY_RELEASE.countDown();
+  }
+
+  /**
+   * Observes a bounded real-client ordering workload without sharing a second request queue.
+   * @param player authenticated Player
+   * @param proof unique input marker
+   * @param route selected application dispatch path
+   */
+  static void serialGameplay(Player player, String proof, String route) {
+    System.out.println("CONFIGURED_GAMEPLAY " + route + " " + proof
+        + " virtual=" + Thread.currentThread().isVirtual());
+    if (proof.endsWith("-first")) {
+      try {
+        if (!GAMEPLAY_RELEASE.await(15, TimeUnit.SECONDS)) {
+          throw new IllegalStateException("Gameplay fixture release timed out");
+        }
+      } catch (InterruptedException stopped) {
+        Thread.currentThread().interrupt();
+        return;
+      }
+    }
+    ServerImpl.getInstance().write(ResponseImpl.newInstance()
+        .setContent(DataUtility.newZeroMap().putString("proof", proof).putString("dispatch", route))
+        .setRecipientPlayer(player), false);
+  }
+
   @Override
-  public void onConnectionRefused(ClientConnection connection, RefusedConnectionAddressException exception) {
+  public void onConnectionRefused(ConnectionRefusal connection, RefusedConnectionAddressException exception) {
     var address = (InetSocketAddress) connection.remoteAddress().orElseThrow();
-    if (connection.state() != ClientConnection.State.OPEN || connection.id().isBlank()
+    if (connection.connectionId().isBlank()
         || !address.getAddress().isLoopbackAddress() || exception == null) {
       throw new IllegalStateException("Invalid physical refusal evidence");
     }
@@ -68,13 +106,23 @@ public final class ConfiguredTransportEcho
       throw new IllegalStateException("Unexpected fixture admission result " + result);
     }
     String route = ConnectionContext.hasManagedStream(session)
-        ? (ConnectionContext.require(session).isLocalStreamPilot() ? "staged-tcp"
-            : ServerImpl.getInstance().getConnectionManager().getConnectionBinding(session.getId())
-                .orElseThrow().clientConnection().orElseThrow().providerId())
+        ? ServerImpl.getInstance().getConnectionManager().getConnectionBinding(session.getId())
+                .orElseThrow().clientConnection().orElseThrow().providerId()
         : session.isMessage() ? "websocket" : "unexpected";
     DataCollection reply;
     if (message instanceof ZeroMap zero) {
       String proof = zero.getString("proof");
+      if ("admission-hold".equals(proof)) {
+        System.out.println("CONFIGURED_ADMISSION_HELD virtual=" + Thread.currentThread().isVirtual());
+        try {
+          if (!ADMISSION_RELEASE.await(15, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("Admission fixture release timed out");
+          }
+        } catch (InterruptedException stopped) {
+          Thread.currentThread().interrupt();
+          return;
+        }
+      }
       if (proof.startsWith("udp-auth-")) {
         // A unique disposable fixture credential exercises real player/session association.
         ServerImpl.getInstance().getApi().login(proof, session);
@@ -138,6 +186,10 @@ public final class ConfiguredTransportEcho
       throw new IllegalArgumentException("Expected a Zero map in the UDP fixture");
     }
     String proof = zero.getString("proof");
+    if (proof.startsWith("tcp-data-serial-")) {
+      serialGameplay(player, proof, "event");
+      return;
+    }
     var session = player.getConnection().orElseThrow();
     var reply = DataUtility.newZeroMap().putString("proof", proof);
     if (proof.startsWith("tcp-data-recovery-")) {

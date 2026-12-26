@@ -27,8 +27,8 @@ package com.tenio.core.network;
 import com.tenio.common.logger.SystemLogger;
 import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.configuration.define.ServerEvent;
+import java.io.IOException;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
@@ -70,7 +70,7 @@ public final class MessageIngress extends SystemLogger {
    * Dispatches a complete nonempty binary message from an admitted connection.
    * Inactive connections and in-progress associations do not update receive accounting.
    * An initial request is reserved before emitting the event so duplicate requests cannot
-   * race admission. An established connection uses its bounded inbound queue.
+   * race admission. An established connection submits to bounded Player execution.
    *
    * @param connection current physical connection that received the message
    * @param binaries complete validated application bytes
@@ -111,11 +111,16 @@ public final class MessageIngress extends SystemLogger {
         eventManager.emit(ServerEvent.SESSION_REQUEST_CONNECTION, connection, message);
       }
     } else if (connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
-      try {
-        ConnectionContext.require(connection).enqueueInbound(message);
-      } catch (InboundQueueFullException exception) {
-        networkReaderStatistic.updateReadDroppedPackets(1);
-      }
+      if (Boolean.FALSE.equals(eventManager.emit(ServerEvent.SESSION_READ_MESSAGE, connection, message))) {
+          networkReaderStatistic.updateReadDroppedPackets(1);
+          try {
+            connection.close();
+          } catch (IOException failure) {
+            if (isErrorEnabled()) {
+              error(failure, "Reliable input execution capacity exhausted");
+            }
+          }
+        }
     }
   }
 }

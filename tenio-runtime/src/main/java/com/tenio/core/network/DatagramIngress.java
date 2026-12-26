@@ -30,8 +30,8 @@ import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
-import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
-import com.tenio.core.network.zero.handler.DatagramIoHandler;
+import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
+import com.tenio.core.network.ingress.DatagramIoHandler;
 import com.tenio.core.transport.api.BoundDatagramListener;
 import com.tenio.core.transport.channel.DatagramSender;
 import java.net.SocketAddress;
@@ -59,11 +59,6 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
   private final DatagramIoHandler handler;
   private final DatagramAssociationScope scope;
 
-  DatagramIngress(ConnectionManager connections, BinaryPacketDecoder decoder,
-      DatagramPacketPolicy policy, NetworkReaderStatistic statistics, DatagramIoHandler handler) {
-    this(connections, decoder, policy, statistics, handler, null);
-  }
-
   /**
    * Creates ingress for one bound Datagram listener with exact peer Stream ownership.
    * @param connections physical connection registry
@@ -71,12 +66,12 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
    * @param policy application datagram packet policy
    * @param statistics shared network counters
    * @param handler framework access validation and packet delivery
-   * @param scope matching named Stream scope, or null for historical raw fixtures
+   * @param scope matching named Stream scope
    */
   DatagramIngress(ConnectionManager connections, BinaryPacketDecoder decoder,
       DatagramPacketPolicy policy, NetworkReaderStatistic statistics, DatagramIoHandler handler,
       DatagramAssociationScope scope) {
-    this.scope = scope;
+    this.scope = Objects.requireNonNull(scope);
     this.connections = Objects.requireNonNull(connections);
     this.decoder = Objects.requireNonNull(decoder);
     this.policy = Objects.requireNonNull(policy);
@@ -97,7 +92,7 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
 
   @Override
   public void packet(DatagramSender channel, SocketAddress remote, byte[] bytes) {
-    if (scope != null && !scope.isAvailable()) {
+    if (!scope.isAvailable()) {
       dropped();
       return;
     }
@@ -107,7 +102,7 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
     if (connection == null) {
       // Only the existing application access-validation event may authenticate a new UDP peer.
       // Only an association request needs a tagged sender. Known packets do not allocate one.
-      var sender = scope == null ? channel : scope.sender(channel);
+      var sender = scope.sender(channel);
       handler.channelRead(sender, remote, decoded.getRight());
       return;
     }
@@ -115,7 +110,7 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
     if (!connection.isActivated() || !ConnectionContext.hasManagedStream(connection) || !connection.hasDatagramAssociation()
         || connection.getDatagramConveyId() != convey
         || scope != ConnectionContext.require(connection).namedStreamScope()
-        || (scope != null && !scope.isAvailable())
+        || (!scope.isAvailable())
         || !Objects.equals(connection.getDatagramRemoteAddress(), remote)) {
       dropped();
       return;

@@ -50,15 +50,4 @@ public final class DatagramAssociationPolicy {
                 && connection.getAddress().equals(datagram.getAddress()) && datagram.getPort() > 0;
     }
 
-    /**
-     * Restricts a local pilot association to the same loopback interface.
-     * @param connectionPeer current physical peer
-     * @param candidate observed datagram peer
-     * @return true for a matched loopback peer
-     */
-    public static boolean matchesLoopbackPeer(SocketAddress connectionPeer, SocketAddress candidate) {
-        return connectionPeer instanceof InetSocketAddress connection
-                && connection.getAddress() != null && connection.getAddress().isLoopbackAddress()
-                && matchesPeer(connectionPeer, candidate);
-    }
 }

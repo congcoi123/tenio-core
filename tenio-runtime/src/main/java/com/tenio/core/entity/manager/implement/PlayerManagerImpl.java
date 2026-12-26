@@ -50,6 +50,17 @@ public final class PlayerManagerImpl extends AbstractManager implements PlayerMa
   private volatile List<Player> snapshotPlayersList;
   private volatile int snapshotPlayerCount;
   private volatile int maxIdleTimeInSecond;
+  private int playerCapacity = Integer.MAX_VALUE;
+
+  @Override
+  public void configurePlayerCapacity(int maximum) {
+    if (maximum < 1) {
+      throw new IllegalArgumentException("Positive player capacity required");
+    }
+    synchronized (playersLock) {
+      playerCapacity = maximum;
+    }
+  }
 
   private PlayerManagerImpl(EventManager eventManager) {
     super(eventManager);
@@ -78,6 +89,9 @@ public final class PlayerManagerImpl extends AbstractManager implements PlayerMa
       if (players.containsKey(player.getIdentity())) {
         throw new AddedDuplicatedPlayerException(player);
       }
+      if (players.size() >= playerCapacity) {
+        throw new IllegalStateException("Player capacity exhausted");
+      }
       configureInitialPlayer(player);
       players.put(player.getIdentity(), player);
       snapshotPlayersList = players.values().stream().toList();
@@ -103,7 +117,11 @@ public final class PlayerManagerImpl extends AbstractManager implements PlayerMa
     Player player = DefaultPlayer.newInstance(playerName);
     addPlayer(player);
     if (!associateSession(player, session)) {
-      removePlayerByIdentity(playerName);
+      synchronized (playersLock) {
+        if (players.get(playerName) == player) {
+          removePlayerByIdentity(playerName);
+        }
+      }
       throw new IllegalStateException("Unable to associate a closing session with player: "
           + playerName);
     }

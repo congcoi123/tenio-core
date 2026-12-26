@@ -36,9 +36,8 @@ import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.entity.define.result.PlayerJoinedRoomResult;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.transport.api.ClientConnection;
+import com.tenio.core.network.entity.connection.ConnectionRefusal;
 import com.tenio.core.entity.Channel;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -224,7 +223,7 @@ class EventHandlerInterfacesTest {
   void testEventConnectionRefused() {
     EventConnectionRefused handler = (channel, exception) -> {
     };
-    handler.onConnectionRefused(Mockito.mock(ClientConnection.class),
+    handler.onConnectionRefused(new ConnectionRefusal("peer", "provider", Optional.empty()),
         Mockito.mock(RefusedConnectionAddressException.class));
   }
 }

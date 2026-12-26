@@ -28,7 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.eq;
@@ -52,9 +51,8 @@ import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
-import com.tenio.core.network.entity.inbound.implement.ConnectionRequest;
-import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
-import com.tenio.core.server.core.ZeroProcessorImpl;
+import com.tenio.core.network.datagram.DatagramChannelManager;
+import com.tenio.core.server.core.ConnectionLifecycleImpl;
 import com.tenio.core.server.session.PlayerLifecycleManager;
 import com.tenio.core.session.internal.PlayerIncarnation;
 import com.tenio.core.transport.session.ConnectionBinding;
@@ -124,7 +122,7 @@ class RecoveryProcessorTest {
                 };
         try (var manager = new DefaultRecoveryManager(policy, ignored -> {})) {
             token[0] = manager.issue(player);
-            var processor = ZeroProcessorImpl.newInstance(events, api, mock(DatagramChannelManager.class));
+            var processor = ConnectionLifecycleImpl.newInstance(events, api, mock(DatagramChannelManager.class));
             var connections = mock(ConnectionManager.class);
             when(connections.getConnectionBinding(2L)).thenReturn(Optional.of(new ConnectionBinding()));
             var sessions = new PlayerLifecycleManager();
@@ -138,11 +136,7 @@ class RecoveryProcessorTest {
                     })
                     .when(events)
                     .emit(eq(ServerEvent.PLAYER_CONNECTION_RESUMED), same(player), same(session));
-            var request = ConnectionRequest.newInstance();
-            request.setEvent(ServerEvent.SESSION_REQUEST_CONNECTION);
-            request.setSender(session);
-            request.setMessage(ZeroUtility.newZeroMap());
-            processor.processRequest(request);
+            processor.processLogin(session, ZeroUtility.newZeroMap());
             assertEquals(List.of("snapshot", "resumed"), order);
             assertFalse(manager.isRecovering(player));
             var current = sessions.currentBinding(player.getIdentity()).orElseThrow();
@@ -169,13 +163,9 @@ class RecoveryProcessorTest {
                     }
                 };
         try (var manager = new DefaultRecoveryManager(policy, ignored -> {})) {
-            var processor = ZeroProcessorImpl.newInstance(events, api, mock(DatagramChannelManager.class));
+            var processor = ConnectionLifecycleImpl.newInstance(events, api, mock(DatagramChannelManager.class));
             processor.configureRecovery(manager, policy);
-            var request = ConnectionRequest.newInstance();
-            request.setEvent(ServerEvent.SESSION_REQUEST_CONNECTION);
-            request.setSender(session);
-            request.setMessage(ZeroUtility.newZeroMap());
-            processor.processRequest(request);
+            processor.processLogin(session, ZeroUtility.newZeroMap());
             verify(session).close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
             verifyNoInteractions(events);
         }

@@ -26,6 +26,7 @@ package com.tenio.core.bootstrap.event.handler;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.ServerEvent;
@@ -44,9 +45,11 @@ import com.tenio.core.handler.event.EventConnectionRefused;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ConnectionRefusal;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.transport.api.ClientConnection;
 import java.lang.reflect.Field;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -76,9 +79,12 @@ class ConnectionEventHandlerTest {
     handler.initialize(em);
     em.subscribe();
     ClientConnection channel = mock(ClientConnection.class);
+    when(channel.id()).thenReturn("rejected-peer");
+    when(channel.providerId()).thenReturn("provider");
+    when(channel.remoteAddress()).thenReturn(Optional.empty());
     RefusedConnectionAddressException ex = new RefusedConnectionAddressException("blocked", "127.0.0.1");
     em.emit(ServerEvent.CONNECTION_REFUSED, channel, ex);
-    verify(mockEvent).onConnectionRefused(channel, ex);
+    verify(mockEvent).onConnectionRefused(new ConnectionRefusal("rejected-peer", "provider", Optional.empty()), ex);
   }
 
   @SuppressWarnings("unchecked")

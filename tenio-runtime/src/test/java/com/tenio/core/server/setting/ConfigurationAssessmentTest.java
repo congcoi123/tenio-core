@@ -24,13 +24,16 @@ THE SOFTWARE.
 
 package com.tenio.core.server.setting;
 
+import com.tenio.core.configuration.CoreConfiguration;
+import com.tenio.core.configuration.NamedDatagramPlan;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
+import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.tenio.common.configuration.Configuration;
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
@@ -49,12 +52,13 @@ import org.junit.jupiter.api.Test;
 class ConfigurationAssessmentTest {
 
   private EventManager eventManager;
-  private Configuration configuration;
+  private CoreConfiguration configuration;
 
   @BeforeEach
   void setUp() {
     eventManager = mock(EventManager.class);
-    configuration = mock(Configuration.class);
+    configuration = mock(CoreConfiguration.class);
+    when(configuration.hasNamedTransportPlan()).thenReturn(true);
   }
 
   @Test
@@ -68,8 +72,8 @@ class ConfigurationAssessmentTest {
   void testAssessPassesWhenKeepPlayerOffAndNoNetworkConfigs() {
     when(configuration.getBoolean(CoreConfigurationType.PROP_KEEP_PLAYER_ON_DISCONNECTION))
         .thenReturn(false);
-    when(configuration.get(CoreConfigurationType.NETWORK_TCP)).thenReturn(null);
-    when(configuration.get(CoreConfigurationType.NETWORK_UDP)).thenReturn(null);
+    when(configuration.configuredStreams()).thenReturn(Map.of());
+    when(configuration.configuredDatagrams()).thenReturn(Map.of());
 
     var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
     assertDoesNotThrow(assessment::assess);
@@ -96,8 +100,8 @@ class ConfigurationAssessmentTest {
     when(eventManager.hasSubscriber(ServerEvent.PLAYER_CONNECTION_RETRY))
         .thenReturn(true);
     when(eventManager.hasSubscriber(ServerEvent.PLAYER_CONNECTION_RESUMED)).thenReturn(true);
-    when(configuration.get(CoreConfigurationType.NETWORK_TCP)).thenReturn(null);
-    when(configuration.get(CoreConfigurationType.NETWORK_UDP)).thenReturn(null);
+    when(configuration.configuredStreams()).thenReturn(Map.of());
+    when(configuration.configuredDatagrams()).thenReturn(Map.of());
 
     var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
     assertDoesNotThrow(assessment::assess);
@@ -108,8 +112,8 @@ class ConfigurationAssessmentTest {
   void testAssessThrowsWhenTcpUdpWithoutDatagramSubscribers() {
     when(configuration.getBoolean(CoreConfigurationType.PROP_KEEP_PLAYER_ON_DISCONNECTION))
         .thenReturn(false);
-    when(configuration.get(CoreConfigurationType.NETWORK_TCP)).thenReturn(new Object());
-    when(configuration.get(CoreConfigurationType.NETWORK_UDP)).thenReturn(new Object());
+    when(configuration.configuredStreams()).thenReturn(Map.of("test", mock(ConfiguredStreamListener.class)));
+    when(configuration.configuredDatagrams()).thenReturn(Map.of("test", mock(NamedDatagramPlan.class)));
     when(eventManager.hasSubscriber(
         ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION)).thenReturn(false);
     when(eventManager.hasSubscriber(
@@ -124,8 +128,8 @@ class ConfigurationAssessmentTest {
   void testAssessPassesWhenTcpUdpWithDatagramSubscribersDefined() {
     when(configuration.getBoolean(CoreConfigurationType.PROP_KEEP_PLAYER_ON_DISCONNECTION))
         .thenReturn(false);
-    when(configuration.get(CoreConfigurationType.NETWORK_TCP)).thenReturn(new Object());
-    when(configuration.get(CoreConfigurationType.NETWORK_UDP)).thenReturn(new Object());
+    when(configuration.configuredStreams()).thenReturn(Map.of("test", mock(ConfiguredStreamListener.class)));
+    when(configuration.configuredDatagrams()).thenReturn(Map.of("test", mock(NamedDatagramPlan.class)));
     when(eventManager.hasSubscriber(
         ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION)).thenReturn(true);
     when(eventManager.hasSubscriber(
@@ -140,8 +144,8 @@ class ConfigurationAssessmentTest {
   void testAssessThrowsWhenUdpWithoutTcp() {
     when(configuration.getBoolean(CoreConfigurationType.PROP_KEEP_PLAYER_ON_DISCONNECTION))
         .thenReturn(false);
-    when(configuration.get(CoreConfigurationType.NETWORK_TCP)).thenReturn(null);
-    when(configuration.get(CoreConfigurationType.NETWORK_UDP)).thenReturn(new Object());
+    when(configuration.configuredStreams()).thenReturn(Map.of());
+    when(configuration.configuredDatagrams()).thenReturn(Map.of("test", mock(NamedDatagramPlan.class)));
 
     var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
     assertThrows(ConfigurationException.class, assessment::assess);
@@ -152,8 +156,8 @@ class ConfigurationAssessmentTest {
   void testAssessPassesWhenOnlyTcpConfigured() {
     when(configuration.getBoolean(CoreConfigurationType.PROP_KEEP_PLAYER_ON_DISCONNECTION))
         .thenReturn(false);
-    when(configuration.get(CoreConfigurationType.NETWORK_TCP)).thenReturn(new Object());
-    when(configuration.get(CoreConfigurationType.NETWORK_UDP)).thenReturn(null);
+    when(configuration.configuredStreams()).thenReturn(Map.of("test", mock(ConfiguredStreamListener.class)));
+    when(configuration.configuredDatagrams()).thenReturn(Map.of());
 
     var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
     assertDoesNotThrow(assessment::assess);

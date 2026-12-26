@@ -24,6 +24,15 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
+import com.tenio.core.transport.channel.DatagramSender;
+import com.tenio.core.configuration.NamedDatagramPlan;
+import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
+import com.tenio.core.transport.nio.NioDatagramListenerProvider;
+import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
+import com.tenio.core.transport.configuration.ConfiguredStreamListener;
+import com.tenio.core.transport.configuration.TransportServerConfig;
+import java.util.Map;
+import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -42,7 +51,6 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataUtility;
 import com.tenio.core.api.ServerApi;
 import com.tenio.core.configuration.define.ServerEvent;
-import com.tenio.core.configuration.legacy.LocalStreamPilotSettings;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.entity.internal.PlayerOwnership;
@@ -57,8 +65,9 @@ import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
 import com.tenio.core.network.security.filter.DefaultConnectionFilter;
-import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
-import com.tenio.core.server.core.ZeroProcessorImpl;
+import com.tenio.core.network.datagram.DatagramChannelManager;
+import com.tenio.core.network.datagram.policy.DefaultDatagramPacketPolicy;
+import com.tenio.core.server.core.ConnectionLifecycleImpl;
 import com.tenio.core.server.session.PlayerLifecycleManager;
 import com.tenio.core.session.internal.PlayerIncarnation;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
@@ -105,7 +114,6 @@ class StreamEndpointConnectionTest {
     Network network = NetworkImpl.newInstance(events);
     var filter = new DefaultConnectionFilter();
     network.setConnectionFilterClass(filter, 4);
-    network.setConnectionInboundQueueSize(16);
     network.setConnectionOutboundQueueSize(16);
     var reject = new AtomicBoolean();
     network.setConnectionOutboundQueuePolicy((ignored, packet, full) ->
@@ -128,14 +136,14 @@ class StreamEndpointConnectionTest {
       return null;
     }).when(PlayerOwnership.require(player)).setConnection(nullable(Connection.class));
     when(players.getPlayerByIdentity(PLAYER)).thenReturn(player);
-    var processor = ZeroProcessorImpl.newInstance(events, mock(ServerApi.class),
+    var processor = ConnectionLifecycleImpl.newInstance(events, mock(ServerApi.class),
         DatagramChannelManager.newInstance());
     processor.setPlayerManager(players);
     processor.setConnectionManager(manager);
     processor.setPlayerLifecycleManager(logical);
     processor.setMaxNumberPlayers(4);
     processor.setKeepPlayerOnDisconnection(false);
-    processor.setThreadPoolSize(1);
+    processor.setAdmissionCapacity(1);
     processor.setNetworkReaderStatistic(network.getNetworkReaderStatistic());
     processor.setNetworkWriterStatistic(network.getNetworkWriterStatistic());
 
@@ -196,15 +204,15 @@ class StreamEndpointConnectionTest {
     processor.initialize();
     processor.subscribe(true, false);
     events.subscribe();
-    assertThrows(IllegalStateException.class, () -> network.openLocalStreamPilot(0));
+    assertThrows(IllegalStateException.class, () -> openStream(network, 0, 32));
     network.initialize();
     processor.start();
     processor.activate();
     network.activate();
     try {
-      var staged = network.openLocalStreamPilot(0);
+      var staged = openStream(network, 0, 32);
       assertTrue(staged.localAddress().orElseThrow().getAddress().isLoopbackAddress());
-      assertThrows(IllegalStateException.class, () -> network.openLocalStreamPilot(0));
+      assertThrows(IllegalStateException.class, () -> openStream(network, 0, 32));
       try (var first = connect(staged.localAddress().orElseThrow())) {
         first.getOutputStream().write(encode(login));
         Connection original = loggedIn.poll(TIMEOUT, TimeUnit.SECONDS);
@@ -215,7 +223,7 @@ class StreamEndpointConnectionTest {
         assertEquals(TransportKind.STREAM, original.getTransportKind());
         assertTrue(original.isStream());
         assertFalse(original.hasDatagramAssociation());
-        assertEquals("staged-tcp", manager.getConnectionBinding(original.getId()).orElseThrow()
+        assertEquals("nio-tcp", manager.getConnectionBinding(original.getId()).orElseThrow()
             .clientConnection().orElseThrow().providerId());
         first.getOutputStream().write(encode(normal));
         assertArrayEquals(normal.toBinaries(), take(commands).toBinaries());
@@ -247,7 +255,7 @@ class StreamEndpointConnectionTest {
           assertTrue(enteredClose.await(TIMEOUT, TimeUnit.SECONDS));
           var draining = staged.stop().toCompletableFuture();
           try {
-            assertThrows(IllegalStateException.class, () -> network.openLocalStreamPilot(0));
+            assertThrows(IllegalStateException.class, () -> openStream(network, 0, 32));
             assertThrows(TimeoutException.class, () -> draining.get(75, TimeUnit.MILLISECONDS),
                 "Socket EOF must not complete stop while Core cleanup is in progress");
           } finally {
@@ -294,6 +302,15 @@ class StreamEndpointConnectionTest {
     network.setPacketEncoder(new BinaryPacketEncoderImpl());
     var manager = network.getConnectionManager();
     var observed = new LinkedBlockingQueue<Connection>();
+    int companionPort;
+    try (var reservation = DatagramChannel.open()) {
+      reservation.bind(new InetSocketAddress("127.0.0.1", 0));
+      companionPort = ((InetSocketAddress) reservation.getLocalAddress()).getPort();
+    }
+    network.configureDatagramListener(new NamedDatagramPlan("motion", List.of("game"),
+        new ConfiguredDatagramListener(new NioDatagramListenerProvider(),
+            new TransportServerConfig("127.0.0.1", companionPort,
+                Map.of("reader-workers", "1", "cache-size", "1")), 1024)));
     events.on(ServerEvent.SESSION_REQUEST_CONNECTION, args -> {
       observed.add((Connection) args[0]);
       return null;
@@ -304,25 +321,28 @@ class StreamEndpointConnectionTest {
     });
     events.subscribe();
     network.initialize();
+    network.setDatagramPacketPolicy(new DefaultDatagramPacketPolicy());
+    network.start();
     network.activate();
 
     try (var udp = DatagramChannel.open()) {
       udp.bind(new InetSocketAddress("127.0.0.1", 0));
       udp.configureBlocking(false);
-      var sender = new NioDatagramSender(udp);
+      var physical = new NioDatagramSender(udp);
       var peer = new InetSocketAddress("127.0.0.1", 20001);
-      var route = network.openLocalStreamPilot(0);
+      var route = openStream(network, 0, 32);
       Connection session;
+      DatagramSender sender;
       try (var client = connect(route.localAddress().orElseThrow())) {
         client.getOutputStream().write(encode(DataUtility.newZeroMap().putString("name", "udp")));
         session = observed.poll(TIMEOUT, TimeUnit.SECONDS);
         assertNotNull(session);
+        sender = ConnectionContext.require(session).namedStreamScope().sender(physical);
         assertFalse(manager.attachAuthenticatedDatagram(sender, 31, session, peer));
         assertTrue(ConnectionContext.require(session).associatePlayer(mock(PlayerOwnership.class)));
         assertFalse(manager.attachAuthenticatedDatagram(
             sender, 31, session, new InetSocketAddress("127.0.0.2", 20001)));
-        assertThrows(IllegalArgumentException.class,
-            () -> manager.addDatagramForConnection(sender, 31, session));
+        assertFalse(manager.attachAuthenticatedDatagram(physical, 31, session, peer));
         assertTrue(manager.attachAuthenticatedDatagram(sender, 31, session, peer));
         assertSame(session, manager.getConnectionByDatagram(31));
         assertEquals(peer, session.getDatagramRemoteAddress());
@@ -362,7 +382,7 @@ class StreamEndpointConnectionTest {
     network.initialize();
     network.activate();
     try {
-      var staged = network.openLocalStreamPilot(0);
+      var staged = openStream(network, 0, 32);
       try (var rejected = connect(staged.localAddress().orElseThrow())) {
         assertEquals(-1, rejected.getInputStream().read());
       }
@@ -396,7 +416,7 @@ class StreamEndpointConnectionTest {
     network.initialize();
     network.activate();
     try {
-      var staged = network.openLocalStreamPilot(new LocalStreamPilotSettings(0, 1));
+      var staged = openStream(network, 0, 1);
       assertTrue(staged.localAddress().orElseThrow().getAddress().isLoopbackAddress());
       try (var first = connect(staged.localAddress().orElseThrow())) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT);
@@ -423,21 +443,24 @@ class StreamEndpointConnectionTest {
   }
 
   @Test
-  void stagedPilotReopensOnlyAfterSuccessfulRetirement() throws Exception {
+  void namedStreamRequiresFreshTopologyAfterRetirement() throws Exception {
     var events = EventManager.newInstance();
     Network network = NetworkImpl.newInstance(events);
-    prepareLocalPilotNetwork(network, events);
+    prepareNamedNetwork(network, events);
+    var nextEvents = EventManager.newInstance();
+    var fresh = NetworkImpl.newInstance(nextEvents);
+    prepareNamedNetwork(fresh, nextEvents);
     try {
-      var first = network.openLocalStreamPilot(0);
+      var first = openStream(network, 0, 32);
       var address = first.localAddress().orElseThrow();
       try (var peer = connect(address)) {
         awaitSessions(network, 1);
-        assertThrows(IllegalStateException.class, () -> network.openLocalStreamPilot(0));
+        assertThrows(IllegalStateException.class, () -> openStream(network, 0, 32));
         first.stop().toCompletableFuture().get(TIMEOUT, TimeUnit.SECONDS);
         assertEquals(-1, peer.getInputStream().read());
       }
       assertEquals(0, network.getConnectionManager().getSnapshotConnectionCount());
-      var replacement = network.openLocalStreamPilot(new LocalStreamPilotSettings(0, 2));
+      var replacement = openStream(fresh, 0, 2);
       var replacementAddress = replacement.localAddress().orElseThrow();
       assertTrue(replacementAddress.getAddress().isLoopbackAddress());
       assertEquals(0L, replacement.snapshot().admitted());
@@ -445,27 +468,31 @@ class StreamEndpointConnectionTest {
       // An old handle must not stop or affect the replacement listener.
       first.stop().toCompletableFuture().get(TIMEOUT, TimeUnit.SECONDS);
       try (var peer = connect(replacementAddress)) {
-        awaitSessions(network, 1);
+        awaitSessions(fresh, 1);
         assertEquals(1L, replacement.snapshot().admitted());
         replacement.stop().toCompletableFuture().get(TIMEOUT, TimeUnit.SECONDS);
         assertEquals(-1, peer.getInputStream().read());
       }
-      assertEquals(0, network.getConnectionManager().getSnapshotConnectionCount());
+      assertEquals(0, fresh.getConnectionManager().getSnapshotConnectionCount());
     } finally {
+      fresh.shutdown();
       network.shutdown();
     }
-    assertThrows(IllegalStateException.class, () -> network.openLocalStreamPilot(0));
+    assertThrows(IllegalStateException.class, () -> openStream(network, 0, 32));
   }
 
   @Test
-  void failedLocalBindDoesNotConsumeThePilotForTheLifetimeOfCore() throws Exception {
+  void failedNamedBindPreservesOwnerAndAllowsFreshStartup() throws Exception {
     var events = EventManager.newInstance();
     Network network = NetworkImpl.newInstance(events);
-    prepareLocalPilotNetwork(network, events);
+    prepareNamedNetwork(network, events);
+    var nextEvents = EventManager.newInstance();
+    var fresh = NetworkImpl.newInstance(nextEvents);
+    prepareNamedNetwork(fresh, nextEvents);
     try (var occupied = new ServerSocket()) {
       occupied.bind(new InetSocketAddress("127.0.0.1", 0));
       int port = occupied.getLocalPort();
-      assertThrows(IllegalStateException.class, () -> network.openLocalStreamPilot(port));
+      assertThrows(IllegalStateException.class, () -> openStream(network, port, 32));
       // No automatic fallback and no effect on the socket owned by the operator.
       assertTrue(occupied.isBound());
       assertFalse(occupied.isClosed());
@@ -477,16 +504,32 @@ class StreamEndpointConnectionTest {
           assertEquals(91, accepted.getInputStream().read());
         }
       }
-      var replacement = network.openLocalStreamPilot(0);
+      var replacement = openStream(fresh, 0, 32);
       assertTrue(replacement.localAddress().orElseThrow().getAddress().isLoopbackAddress());
       assertNotEquals(port, replacement.localAddress().orElseThrow().getPort());
       replacement.stop().toCompletableFuture().get(TIMEOUT, TimeUnit.SECONDS);
     } finally {
+      fresh.shutdown();
       network.shutdown();
     }
   }
 
-  private static void prepareLocalPilotNetwork(Network network, EventManager events) {
+  static StreamEndpoint openStream(Network network, int port, int capacity) throws Exception {
+    if (port == 0) {
+      try (var socket = new ServerSocket()) {
+        socket.bind(new InetSocketAddress("127.0.0.1", 0));
+        port = socket.getLocalPort();
+      }
+    }
+    var plan = new ConfiguredStreamListener(new NioTcpStreamTransportProvider(),
+        new TransportServerConfig("127.0.0.1", port, Map.of()), capacity);
+    network.openNamedStreams(Map.of("game", plan));
+    var field = NetworkImpl.class.getDeclaredField("namedStreams");
+    field.setAccessible(true);
+    return (StreamEndpoint) ((Map<?, ?>) field.get(network)).get("game");
+  }
+
+  private static void prepareNamedNetwork(Network network, EventManager events) {
     network.setConnectionFilterClass(new DefaultConnectionFilter(), 4);
     network.setPacketDecoder(new BinaryPacketDecoderImpl());
     network.setPacketEncoder(new BinaryPacketEncoderImpl());

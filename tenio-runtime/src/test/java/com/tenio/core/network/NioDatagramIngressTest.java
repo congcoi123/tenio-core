@@ -43,8 +43,8 @@ import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
-import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
-import com.tenio.core.network.zero.handler.DatagramIoHandler;
+import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
+import com.tenio.core.network.ingress.DatagramIoHandler;
 import com.tenio.core.transport.nio.LocalDatagramDelivery;
 import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.channel.DatagramSender;
@@ -75,11 +75,13 @@ class NioDatagramIngressTest {
     var data = mock(DataCollection.class);
     when(decoder.decode(any(byte[].class))).thenReturn(data);
     when(policy.applyPolicy(data)).thenReturn(Pair.of(-1, data));
-    var ingress = new DatagramIngress(sessions, decoder, policy, statistics, io);
     int port;
     try (var reserve = new DatagramSocket(0, InetAddress.getByName("127.0.0.1"))) {
       port = reserve.getLocalPort();
     }
+    var scope = new DatagramAssociationScope("game", port);
+    scope.activate();
+    var ingress = new DatagramIngress(sessions, decoder, policy, statistics, io, scope);
     var endpoint = new InetSocketAddress("127.0.0.1", port);
     var provider = DatagramListenerProviders.discover(getClass().getClassLoader()).get("nio-udp");
     var config = new TransportServerConfig("127.0.0.1", port,

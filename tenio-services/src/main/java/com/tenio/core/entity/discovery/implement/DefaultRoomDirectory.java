@@ -241,6 +241,8 @@ public final class DefaultRoomDirectory implements RoomDirectory {
         }
 
         /**
+         * Retrieves the next room directory update.
+         *
          * @return next ordered delta, or null; RESET means the client must obtain a fresh page
          */
         public Change poll() {

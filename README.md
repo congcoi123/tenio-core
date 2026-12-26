@@ -64,7 +64,7 @@ Java package names stay under `com.tenio.core`.
 
 Supported transports are TCP, UDP, WebSocket and HTTP. Named XML uses `nio-tcp`,
 `nio-udp` and `netty-websocket`; HTTP is a separate service. NIO is the built-in TCP/UDP engine. Transport modules register their own configuration schemas; a compatible
-single-stream, reliable Message, or compatible Datagram provider can be installed as a separate SPI JAR. Multiple independently named Stream listeners may share a provider on distinct ports, with independent admission and exact outbound ownership; a named Datagram companion belongs to its explicitly declared Stream listener even when several Stream listeners coexist. See the [transport relationship guide](docs/transports/README.md). Message listeners use the same provider
+single-stream, reliable Message, or compatible Datagram provider can be installed as a separate SPI JAR. Multiple independently named Stream listeners may share a provider on distinct ports, with independent admission and exact outbound ownership; multiple named Message and Datagram listeners have exact owners, and a Datagram companion may explicitly admit several named Streams (OR eligibility). See the [transport relationship guide](docs/transports/README.md). Message listeners use the same provider
 lifecycle and response route; WebSocket negotiation and framing stay in its module. Optional server-to-server
 TenIO Cluster is planned for 2.0.0, with explicit configuration and event-handler
 registration; public contracts and events will belong to tenio-api, with the
@@ -101,7 +101,7 @@ The public `TransportKind` describes communication boundaries, not concrete prov
 `Connection.getTransportKind()` describes the primary path. A datagram companion
 does not create another authenticated connection. Use `hasReliableRoute()`,
 `hasDatagramRoute()` and `DeliveryRoute` for delivery, rather than a protocol name.
-Named XML uses provider IDs and exact validated listener plans, not this enum or a synthetic raw TCP selector. The application Server no longer offers a manual migration pilot opener. Raw socket selection remains isolated in the temporary runtime compatibility path for historical verification until named instances replace the simultaneous companion scenarios.
+Declare each endpoint by name and provider ID. Startup rejects raw socket XML, global transport overrides and pilot selectors. A shared Datagram companion authenticates each eligible physical Stream connection separately.
 Player, Room, Channel and Connection contracts are in API. Decoder state, queues, admission transitions and traffic accounting are runtime internals. Native sockets and selector keys live in their transport providers, not runtime. StreamIngress handles ordered-byte framing; retired Zero native fixtures are benchmark-only.
 Player incarnation and connection association publication is framework-owned rather than
 part of the application-facing contracts. Use `api().login(...)` and `api().logout(...)`;
@@ -175,7 +175,6 @@ selected explicitly on `InitialRoomSetting.Builder` and are created per room ins
 | `ConnectionFilter` | `DefaultConnectionFilter` rejects banned IPs and connections above `max-connections-per-ip`. The configured limit is applied at startup. | Register a filter bean implementing the complete admission/counting/ban contract. |
 | `OutboundQueuePolicy` | `DefaultOutboundQueuePolicy` silently rejects UDP at 90% packet occupancy or a hard capacity bound. TCP remains eligible until full, with visible capacity rejections. Delivery modes do not override admission, reorder queued packets or promise delivery. Current direct reliable Message-channel writes bypass the shared queue. | Register a policy bean to change admission rules; hard packet/byte bounds still apply. |
 | `DatagramPacketPolicy` | `DefaultDatagramPacketPolicy`: `ZeroMap`/`MsgPackMap` use integer `u` (convey ID) and nested `d` (payload). `ZeroArray` takes its last integer as convey ID and removes that element from the payload. Missing/unsupported content is not routed as a player command. | Register a policy bean matching your client's UDP envelope. It does not extract application command codes. |
-| `RequestPolicy` | No extra preprocessing of queued connection/UDP-access requests. This is not the gameplay command router. | Register a policy bean to preprocess those requests. |
 | `BinaryPacketCompressor` | No application compressor is installed. | Register a compressor bean and implement the matching client codec. |
 | `BinaryPacketEncryptor` | No application encryptor is installed. | Register an encryptor bean and implement the matching client codec. |
 | `ClientCommandPolicy` | **Event mode**: decoded gameplay messages emit `RECEIVED_MESSAGE_FROM_PLAYER`. Command annotations alone do not change the wire protocol. | Register a policy bean and at least one `@ClientCommand` to select **command mode**. All gameplay messages must resolve to a registered command; there is no event fallback. |
@@ -200,12 +199,11 @@ TenIO implementations can override them; an unavailable diagnostic is not the sa
 | --- | --- | --- |
 | `ServerApi` | Short create/join/change/channel overloads delegate with no owner/password/properties, `Room.DEFAULT_SLOT`, and participant role. Delayed kick/ban, role switches, public/private messaging throw `UnsupportedOperationException` unless implemented. Recovery/discovery/replication getters return `null`; capability enable methods throw if unsupported. | A custom API must implement the operations/capabilities it exposes. `ServerApiImpl` provides the supported built-in operations; check for unavailable services before use. |
 | `Server` | The source-aware `start` overload delegates to the older start signature. Filter, inspection, recovery, performance and replication getters return `null`; enabling replication throws unless supported. | A custom server must honor configuration sources and implement the services it exposes. `ServerImpl` implements the built-in services. |
-| `ZeroProcessor` | `configureClientCommands` and `configureRecovery` throw `UnsupportedOperationException`. | A custom processor must implement these contracts; `ZeroProcessorImpl` supports both. |
 | `RoomState` | `isIdle()` returns `false`. | Override for states that should qualify as idle. |
 | `Room` | Short `addPlayer` overloads delegate without a password, with the default slot and participant role; short spectator promotion uses the default slot. `clear()` throws unless implemented. | Override only to customize those defaults; implement cleanup for a custom room. |
 | `RoomManager` | Ownerless creation delegates with `null` owner. `clear()` and discovery enablement throw unless supported; `getDirectory()` returns `null`. `refreshDiscovery(room)` refreshes an existing directory, otherwise does nothing. | Custom managers must implement discovery/cleanup. Publish rooms explicitly; direct room mutations require refresh. |
 | `ChannelManager` | `createChannel(id)` delegates with `null` properties. | Supply properties through the full overload. |
-| `Connection` | `close()` uses `EXCEPTION` for connection and player reasons. Inbound monitoring enablement is a no-op; statistics return `null`. `pollSlowConsumingOutboundQueueWarning()` delegates to the backlog getter; `pollOutboundQueueFullWarning()` permits reporting an outbound capacity/policy rejection. | Use explicit close reasons; custom sessions implement diagnostics and warning suppression if offered. `ConnectionImpl` supports monitor-gated diagnostics and per-session warning suppression. |
+| `Connection` | `close()` uses `EXCEPTION` for connection and player reasons. The Connection owns no application request queue. `pollSlowConsumingOutboundQueueWarning()` delegates to the backlog getter; `pollOutboundQueueFullWarning()` permits reporting an outbound capacity/policy rejection. | Use explicit close reasons; custom sessions implement diagnostics and warning suppression if offered. `ConnectionImpl` supports monitor-gated diagnostics and per-session warning suppression. |
 | `ConnectionManager` | `getOperationalHistory()` returns `null`. | Custom managers return their configured recorder; callers handle absence. |
 | `Response` | Delivery methods have no fallback implementation. `ResponseImpl` starts with no delivery options and basic FIFO behavior. | Custom responses implement `delivery(...)` and `getDeliveryOptions()`; queue policy controls admission independently of mode. |
 | `Packet` | Delivery methods have no fallback implementation. `PacketImpl` starts with no options and deadline `0` (none). | Custom packets implement the delivery metadata contract. |
@@ -311,30 +309,35 @@ mutation context as gameplay. Without a registered policy, the existing login/re
 See **Authenticated recovery** in the [framework services guide](./docs/framework-services.md) for strategies,
 token lifetime, ordering and failure handling.
 
-### Slow queue warnings
+### Bounded virtual admission and application execution
 
-`slow-consuming-warning-connection-request-threshold` controls inbound backlog warnings;
-`slow-consuming-warning-connection-response-threshold` controls outbound backlog warnings.
-A non-positive value disables that direction's warnings. These settings are independent of
-`monitor` and take effect only when the relevant logger permits WARN messages.
+Authentication, recovery and Datagram companion access use one on-demand virtual
+thread per admitted task, with no pending request queue. max-concurrent-admissions
+(default 256) bounds live tasks, including blocked callbacks. Excess initial
+reliable admissions close the unassociated connection; excess Datagram admissions
+are counted as drops. Use bounded application I/O timeouts and cooperate with interruption.
 
-The standard connection warns when an enqueue attempt first observes a backlog at or above the
-threshold. During sustained congestion, reminders are limited to one per 30 seconds for each
-connection and direction. A later enqueue observation below the threshold rearms the next warning.
-The inbound observation occurs before admission. Outbound backlog is checked after successful
-admission; rejected packets do not trigger slow-queue warnings.
-Warnings describe backlog rather than measuring client speed directly, and do not change queue
-capacity, drop policies or message processing. No warning timer or scheduled task is created.
+Decoded authenticated inputs use a shared bounded command execution service, not
+a physical Connection-owned inbox or permanent per-connection consumer thread.
+The Player incarnation lane serializes event-mode and inline/Session-mode handling;
+Room and independent concurrent commands retain the appropriate ordering policies.
+max-pending-player-commands (default 100, positive) limits accepted outstanding
+work per Player lane. For annotated Session commands the stricter registered
+mailbox capacity also applies. Total queued-plus-running and active lane quotas
+remain bounded. Stale work after replacement must not execute. A reliable
+input whose application lane rejects admission is closed rather than silently
+dropping the frame; a Datagram rejection is counted.
+EventReceivedMessageFromPlayer remains valid in event mode;
+registered automatic command mode does not dispatch the same input again as an event.
 
-Full-queue rejections have separate WARN messages: `[Inbound Queue Full]` and
-`[Outbound Queue Full]`. Visible outbound policy rejections use `[Outbound Queue Policy]`.
-The default outbound policy makes UDP rejections silent; TCP/WebSocket rejections remain visible.
-The standard connection logs the first visible rejection immediately and limits reminders to one per
-30 seconds for each connection and direction, even when slow-queue thresholds are disabled. Outbound
-capacity and policy warnings share that budget. Expected outbound rejections use enum results,
-without exceptions or stack traces. Warning state is allocated lazily on the first WARN-enabled
-visible rejection. Netty's non-writable WebSocket channel check uses the same outbound warning
-gate. Unexpected failures retain normal error reporting.
+### Slow outbound queue warnings
+
+slow-consuming-warning-connection-response-threshold controls outbound backlog warnings.
+A non-positive value disables this warning. Slow and full outbound queue warnings
+are rate-limited per connection, capacity and policy rejection counters remain
+separate, and warning state is allocated lazily. Physical protocol framing and
+bounded write buffers remain necessary and are not application request queues.
+Inspect command outstanding/rejection metrics for incoming execution pressure.
 
 ## Rooms and shared state
 
@@ -472,7 +475,7 @@ Named provider options are resolved by their own schemas; runtime does not recre
 Pass program arguments as `--key=value` when launching TenIO. An override replaces the XML value for that run. It can also set a known shared property or application extension. Declare named transport and service endpoints in XML before overriding their settings. Keep the optional XML path as the first argument or pass `--config=path/to/server.xml`. With no path, TenIO uses its bundled configuration.
 
 ```text
---server-name="My Game" --server-address=127.0.0.1 --transport.tcp.port=8039 --profile=default,metrics
+--server-name="My Game" --server-address=127.0.0.1 --transport.game.port=8039 --profile=default,metrics
 ```
 
 Forward `main(String[] args)` to `ApplicationLauncher.run(MyServer.class, args)`. In IntelliJ, put the options under **Program arguments**. See the [complete XML configuration manual](docs/configuration-overrides.md) for every property, valid ranges, defaults, provider options, TLS, tuning, deployment recipes, validation diagnostics, and embedded integrations.
@@ -658,7 +661,7 @@ Declare a WebSocket port and choose the bind address in XML:
 ```
 
 These sections belong inside the existing `Server` element. `server-address` applies to
-TCP and WebSocket listeners; use `0.0.0.0` when remote clients must connect over IPv4.
+TCP, UDP, WebSocket and HTTP listeners. Use `0.0.0.0` when remote clients must connect over IPv4.
 Any HTTP upgrade path is accepted, so clients may use `ws://localhost:8033/websocket`.
 The WebSocket listener is started only when its port is configured.
 

@@ -87,6 +87,8 @@ public final class DefaultStateReplication implements StateReplication {
     }
 
     /**
+     * Looks up replicated Player state.
+     *
      * @return registered player state, or null
      */
     public synchronized ReplicatedState player(String identity) {
@@ -94,6 +96,8 @@ public final class DefaultStateReplication implements StateReplication {
     }
 
     /**
+     * Looks up replicated room state.
+     *
      * @return registered room state, or null
      */
     public synchronized ReplicatedState room(long id) {

@@ -140,7 +140,7 @@ public final class ConfigurationAssessment {
    */
   private void checkDefinedMainSocketConnection() throws ConfigurationException {
     if (!containsStreamConfiguration() && containsUdpChannelConfiguration()) {
-      throw new ConfigurationException("TCP connection was not defined");
+      throw new ConfigurationException("Stream connection was not defined");
     }
   }
 
@@ -151,8 +151,7 @@ public final class ConfigurationAssessment {
    */
   private boolean containsStreamConfiguration() {
     return configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan()
-        ? !core.configuredStreams().isEmpty()
-        : configuration.get(CoreConfigurationType.NETWORK_TCP) != null;
+        && !core.configuredStreams().isEmpty();
   }
 
   /**
@@ -161,6 +160,7 @@ public final class ConfigurationAssessment {
    * @return {@code true} if UDP socket configuration exists
    */
   private boolean containsUdpChannelConfiguration() {
-    return configuration.get(CoreConfigurationType.NETWORK_UDP) != null;
+    return configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan()
+        && !core.configuredDatagrams().isEmpty();
   }
 }

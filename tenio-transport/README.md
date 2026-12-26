@@ -34,7 +34,7 @@
 
 ## Module boundary
 
-Transport leaves own native I/O and channel retirement. Runtime has no direct concrete provider class or native socket/selector dependency. The shared byte framing and application connection lifecycle stay in runtime. Provider IDs identify implementations; public TransportKind describes Stream, Message and Datagram semantics independently. Raw fixture selection, pilot settings and raw NIO configuration adapters are not SPI contracts; they are scoped to runtime compatibility.
+Transport leaves own native I/O and channel retirement. Runtime has no direct concrete provider class or native socket/selector dependency. The shared byte framing and application connection lifecycle stay in runtime. Provider IDs identify implementations; public TransportKind describes Stream, Message and Datagram semantics independently. Raw XML selectors and pilot settings have been removed from the runtime and SPI.
 
 The transport parent organizes the SPI, NIO and WebSocket modules.
 It is a Maven POM, not a game runtime JAR.
@@ -43,7 +43,7 @@ It is a Maven POM, not a game runtime JAR.
 - [NIO](tenio-transport-nio/README.md)
 - [WebSocket](tenio-transport-websocket/README.md)
 
-Stream protocol, application admission and outbound owner routing live in [runtime](../tenio-runtime/README.md). Each named Stream listener is a separate provider instance and owns its bound port and cap; provider identity alone does not select an outbound route. Datagram companions are associated with the exact named Stream, not an implementation ID. Physical provider I/O remains in its transport module. See the [transport relationship guide](../docs/transports/README.md).
+Stream protocol, application admission and outbound owner routing live in [runtime](../tenio-runtime/README.md). Each named Stream listener is a separate provider instance and owns its bound port and cap; provider identity alone does not select an outbound route. Datagram companions are associated with an explicit OR set of named Streams, not an implementation ID. Physical provider I/O remains in its transport module. See the [transport relationship guide](../docs/transports/README.md).
 
 ## Verification
 

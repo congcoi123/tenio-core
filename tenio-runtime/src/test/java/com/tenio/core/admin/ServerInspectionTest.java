@@ -123,7 +123,7 @@ class ServerInspectionTest {
             when(sessions.getConnectionById(7)).thenReturn(session);
             when(sessions.getSnapshotConnectionsList()).thenReturn(List.of(session));
             when(session.getId()).thenReturn(7L);
-            when(session.inboundQueueStatistics()).thenReturn(new Connection.InboundQueueStatistics(8, 10, 3));
+
             when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
             when(queue.statistics()).thenReturn(new OutboundQueue.Statistics(8, 10, 8, 0, 0, 12));
             when(sessions.getOperationalHistory()).thenReturn(history);
@@ -144,15 +144,15 @@ class ServerInspectionTest {
             assertEquals(inspection.query("history"), inspection.query("history all"));
             assertEquals(inspection.query("history 7"), inspection.query("history 7 all"));
             var details = inspection.query("session 7");
-            assertEquals("3", details.values().get(details.labels().indexOf("Inbound messages rejected (queue full)")));
+
             assertEquals("0", details.values().get(details.labels().indexOf("Outbound packets dropped (queue full)")));
             assertEquals("0", details.values().get(details.labels().indexOf("Outbound packets dropped (queue policy)")));
             var pressure = inspection.query("network pressure");
             assertEquals(
-                    List.of("Session 7 inbound", "Session 7 outbound", "Matching queues", "Sessions under inbound pressure", "Sessions under outbound pressure"),
+                    List.of("Session 7 outbound", "Matching queues", "Sessions under outbound pressure"),
                     pressure.labels()
             );
-            assertEquals(List.of("8/10", "8/10 for 12 ms", "Showing 2 of 2 matching queue rows", "1", "1"), pressure.values());
+            assertEquals(List.of("8/10 for 12 ms", "Showing 1 of 1 matching queue rows", "1"), pressure.values());
             assertEquals(2, inspection.query("history").labels().size());
             var result = inspection.query("history 7");
             assertTrue(result.labels().getFirst().matches(
@@ -171,15 +171,18 @@ class ServerInspectionTest {
         Connection session = mock(ConnectionContext.class);
         when(network.getConnectionManager()).thenReturn(sessions);
         when(sessions.getSnapshotConnectionsList()).thenReturn(Collections.nCopies(51, session));
-        when(session.inboundQueueStatistics()).thenReturn(new Connection.InboundQueueStatistics(8, 10, 0));
+        var queue = mock(OutboundQueue.class);
+        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        when(queue.statistics()).thenReturn(new OutboundQueue.Statistics(8, 10, 8, 0, 0, 12));
+
 
         var inspection = new ServerInspection(server, network, true);
         var limited = inspection.query("network pressure");
         var full = inspection.query("network pressure all");
 
-        assertEquals(53, limited.labels().size());
+        assertEquals(52, limited.labels().size());
         assertTrue(limited.values().get(50).startsWith("Showing 50 of 51 matching queue rows"));
-        assertEquals(54, full.labels().size());
+        assertEquals(53, full.labels().size());
         assertEquals("Showing 51 of 51 matching queue rows", full.values().get(51));
     }
 

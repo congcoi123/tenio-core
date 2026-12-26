@@ -28,6 +28,7 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
@@ -78,9 +79,10 @@ class NettyWsProtocolTest {
 
     private final HistoricalWebSocketConnections sessions = mock(HistoricalWebSocketConnections.class);
     private final BinaryPacketDecoder decoder = mock(BinaryPacketDecoder.class);
+    private final EventManager events = mock(EventManager.class);
 
     private NettyWsHandler handler() {
-        return NettyWsHandler.newInstance(mock(EventManager.class), sessions,
+        return NettyWsHandler.newInstance(events, sessions,
                 mock(ConnectionFilter.class), decoder, mock(NetworkReaderStatistic.class));
     }
 
@@ -281,7 +283,7 @@ class NettyWsProtocolTest {
             pong.release();
             channel.writeInbound(last);
             verify(decoder).decode(new byte[]{1, 2, 3, 4});
-            verify(ConnectionContext.require(session)).enqueueInbound(message);
+            verify(events).emit(ServerEvent.SESSION_READ_MESSAGE, session, message);
             assertEquals(0, first.refCnt());
             assertEquals(0, last.refCnt());
         } finally {

@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -40,6 +41,7 @@ import static org.mockito.Mockito.when;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataUtility;
 import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
@@ -88,7 +90,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 class NettyWebSocketIntegrationTest {
 
     private NettyWebSocket service(int port) {
-        var service = NettyWebSocketImpl.newInstance(mock(EventManager.class));
+        return service(port, mock(EventManager.class));
+    }
+
+    private NettyWebSocket service(int port, EventManager events) {
+        var service = NettyWebSocketImpl.newInstance(events);
         service.setWebSocketConfiguration(new SocketConfiguration("websocket", SocketConfigurationType.WEB_SOCKET, port, 0));
         service.setServerAddress("127.0.0.1");
         service.setProducerWorkerSize(1);
@@ -119,7 +125,8 @@ class NettyWebSocketIntegrationTest {
         var keyPath = Path.of(getClass().getResource("/websocket/localhost-test.jks").toURI());
         System.setProperty("keystore.file.path", keyPath.toString());
         System.setProperty("keystore.file.password", "changeit");
-        var service = service(0);
+        var events = mock(EventManager.class);
+        var service = service(0, events);
         Connection session = mock(ConnectionContext.class);
         var sessions = mock(HistoricalWebSocketConnections.class);
         var decoder = mock(BinaryPacketDecoder.class);
@@ -131,8 +138,8 @@ class NettyWebSocketIntegrationTest {
         when(decoder.decode(any(byte[].class))).thenReturn(message);
         doAnswer(invocation -> {
             delivered.complete(null);
-            return null;
-        }).when(ConnectionContext.require(session)).enqueueInbound(message);
+            return true;
+        }).when(events).emit(ServerEvent.SESSION_READ_MESSAGE, session, message);
         service.setConnectionManager(sessions);
         service.setPacketDecoder(decoder);
         service.setUsingSsl(tls);
@@ -242,7 +249,8 @@ class NettyWebSocketIntegrationTest {
 
     @Test
     void legacyWebSocketCarriesMessagePackAcrossLocalTcpPilotStop() throws Exception {
-        var service = service(0);
+        var events = mock(EventManager.class);
+        var service = service(0, events);
         Connection session = mock(ConnectionContext.class);
         var sessions = mock(HistoricalWebSocketConnections.class);
         var received = new LinkedBlockingQueue<DataCollection>();
@@ -250,9 +258,9 @@ class NettyWebSocketIntegrationTest {
         when(session.isActivated()).thenReturn(true);
         when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
         doAnswer(call -> {
-            received.add(call.getArgument(0));
-            return null;
-        }).when(ConnectionContext.require(session)).enqueueInbound(any(DataCollection.class));
+            received.add(call.getArgument(2));
+            return true;
+        }).when(events).emit(eq(ServerEvent.SESSION_READ_MESSAGE), eq(session), any(DataCollection.class));
         service.setConnectionManager(sessions);
         service.setPacketDecoder(new BinaryPacketDecoderImpl());
         service.setUsingSsl(false);

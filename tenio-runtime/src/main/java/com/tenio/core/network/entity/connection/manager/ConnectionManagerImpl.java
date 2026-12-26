@@ -73,9 +73,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   private volatile int snapshotSessionCount;
   private OutboundQueuePolicy outboundQueuePolicy;
   private ConnectionFilter connectionFilter;
-  private int inboundQueueSize;
   private int outboundQueueSize;
-  private int slowConsumingInboundQueueWarningThreshold;
   private int slowConsumingOutboundQueueWarningThreshold;
   private int maxIdleTimeInSeconds;
   private volatile boolean monitoring;
@@ -89,9 +87,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     lock = new ReentrantReadWriteLock();
     bindingsByConnectionId = new HashMap<>();
     snapshotSessionsList = new ArrayList<>();
-    inboundQueueSize = DEFAULT_MAX_INBOUND_QUEUE_SIZE;
     outboundQueueSize = DEFAULT_MAX_OUTBOUND_QUEUE_SIZE;
-    slowConsumingInboundQueueWarningThreshold = DEFAULT_SLOW_CONSUMING_INBOUND_QUEUE_WARNING_THRESHOLD;
     slowConsumingOutboundQueueWarningThreshold = DEFAULT_SLOW_CONSUMING_OUTBOUND_QUEUE_WARNING_THRESHOLD;
   }
 
@@ -118,53 +114,22 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public Connection createPilotStreamConnection(ApplicationConnection route, InetSocketAddress remote) {
-    return createProviderStream(route, remote, true, "staged-tcp", null);
-  }
-
-  @Override
-  public Connection createConfiguredStreamConnection(ApplicationConnection route, InetSocketAddress remote,
-      String providerId) {
-    return createProviderStream(route, remote, false, providerId, null);
-  }
-
-  @Override
   public Connection createNamedStreamConnection(ApplicationConnection route,
       InetSocketAddress remote, String providerId, DatagramAssociationScope scope) {
-    return createProviderStream(route, remote, false, providerId,
+    return createProviderStream(route, remote, providerId,
         Objects.requireNonNull(scope, "scope"));
   }
 
   private Connection createProviderStream(ApplicationConnection route, InetSocketAddress remote,
-      boolean localOnly, String providerId, DatagramAssociationScope scope) {
-    if (connectionFilter == null || remote == null || remote.getAddress() == null
-        || (localOnly && !remote.getAddress().isLoopbackAddress())) {
+      String providerId, DatagramAssociationScope scope) {
+    if (connectionFilter == null || remote == null || remote.getAddress() == null) {
       throw new IllegalArgumentException("Provider stream requires an active filter and permitted peer");
     }
     String address = remote.getAddress().getHostAddress();
-    var session = ConnectionImpl.newProviderStream(route, remote, localOnly, scope);
+    var session = ConnectionImpl.newProviderStream(route, remote, scope);
     var provider = new DefaultClientConnection(providerId, new StreamConnectionAdapter(route, remote));
     validateAddress(provider, address);
     return registerAdmittedConnection(session, provider);
-  }
-
-  @Override
-  public void addDatagramForConnection(DatagramSender datagramChannel, int datagramConvey, Connection session) {
-    if (ConnectionContext.hasManagedStream(session)
-        || DatagramAssociationScope.isScoped(datagramChannel)) {
-      throw new IllegalArgumentException("Use authenticated managed datagram association");
-    }
-    if (!session.isStream()) {
-      throw new IllegalArgumentException(
-          String.format("Unable to attach a datagram sender to a non-stream connection: %s", session));
-    }
-    lock.writeLock().lock();
-    try {
-      ConnectionContext.require(session).configureDatagramChannel(datagramChannel, datagramConvey);
-      sessionByDatagrams.put(datagramConvey, session);
-    } finally {
-      lock.writeLock().unlock();
-    }
   }
 
   @Override
@@ -174,9 +139,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
         || !datagramChannel.isAvailable()
         || !DatagramAssociationScope.matches(ConnectionContext.require(session).namedStreamScope(),
             datagramChannel)
-        || datagramConvey < 0 || !DatagramAssociationPolicy.matchesPeer(session.getReliableRemoteAddress(), remote)
-        || (ConnectionContext.require(session).isLocalStreamPilot()
-            && !DatagramAssociationPolicy.matchesLoopbackPeer(session.getReliableRemoteAddress(), remote))) {
+        || datagramConvey < 0 || !DatagramAssociationPolicy.matchesPeer(session.getReliableRemoteAddress(), remote)) {
       return false;
     }
     lock.writeLock().lock();
@@ -187,13 +150,10 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
           || sessionByDatagrams.containsKey(datagramConvey)
           || !DatagramAssociationScope.matches(ConnectionContext.require(session).namedStreamScope(),
               datagramChannel)
-          || (session.hasDatagramAssociation() && ConnectionContext.require(session).isLocalStreamPilot())) {
+          || session.hasDatagramAssociation()) {
         return false;
       }
-      if (session.hasDatagramAssociation()) {
-        // A managed peer may authenticate a new datagram port. The old convey is retired.
-        sessionByDatagrams.remove(session.getDatagramConveyId(), session);
-      }
+
       ConnectionContext.require(session).setDatagramRemoteAddress(remote);
       ConnectionContext.require(session).configureDatagramChannel(datagramChannel, datagramConvey);
       sessionByDatagrams.put(datagramConvey, session);
@@ -314,18 +274,8 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public void configureInboundQueueSize(int queueSize) {
-    inboundQueueSize = queueSize;
-  }
-
-  @Override
   public void configureOutboundQueueSize(int queueSize) {
     outboundQueueSize = queueSize;
-  }
-
-  @Override
-  public void configureSlowConsumingInboundQueueWarningThreshold(int threshold) {
-    slowConsumingInboundQueueWarningThreshold = threshold;
   }
 
   @Override
@@ -343,6 +293,9 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
       if (session.hasDatagramAssociation()) {
         sessionByDatagrams.remove(session.getDatagramConveyId(), session);
         ConnectionContext.require(session).configureDatagramChannel(null, Connection.EMPTY_DATAGRAM_CONVEY_ID);
+      }
+      if (sessionByIds.get(session.getId()) != session) {
+        return;
       }
       sessionByIds.remove(session.getId());
       updateSnapshot();
@@ -478,12 +431,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   private void configureSession(Connection session) {
     var context = ConnectionContext.require(session);
     context.configureConnectionManager(this);
-    context.configureMaxInboundQueueSize(inboundQueueSize);
-    if (monitoring) {
-      context.enableInboundQueueMonitoring();
-    }
     context.configureOutboundQueue(configureNewOutboundQueue(session));
-    context.configureSlowConsumingInboundQueueWarningThreshold(slowConsumingInboundQueueWarningThreshold);
     context.configureSlowConsumingOutboundQueueWarningThreshold(slowConsumingOutboundQueueWarningThreshold);
     context.configureConnectionFilter(connectionFilter);
     ConnectionContext.require(session).configureMaxIdleTimeInSeconds(maxIdleTimeInSeconds);

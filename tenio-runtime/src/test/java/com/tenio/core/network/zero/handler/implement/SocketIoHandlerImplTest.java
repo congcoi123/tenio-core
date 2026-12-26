@@ -39,7 +39,6 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.packet.PacketReadState;
@@ -167,7 +166,7 @@ class SocketIoHandlerImplTest {
     handler.onFramedResult(session, message);
 
     verify(readerStatistic).updateReadPackets(1);
-    verify(ConnectionContext.require(session)).enqueueInbound(message);
+    verify(eventManager).emit(ServerEvent.SESSION_READ_MESSAGE, session, message);
   }
 
   @Test
@@ -244,7 +243,7 @@ class SocketIoHandlerImplTest {
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(false);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
-    doThrow(new InboundQueueFullException(10)).when(ConnectionContext.require(session)).enqueueInbound(message);
+    when(eventManager.emit(ServerEvent.SESSION_READ_MESSAGE, session, message)).thenReturn(false);
 
     handler.onFramedResult(session, message);
 

@@ -33,7 +33,7 @@ import static org.mockito.Mockito.mock;
 
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
-import com.tenio.core.network.zero.handler.DatagramIoHandler;
+import com.tenio.core.network.ingress.DatagramIoHandler;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;

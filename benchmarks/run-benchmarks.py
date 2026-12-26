@@ -64,8 +64,9 @@ def median(values):
 def headless(java, out, runs, scheduler_runs, record):
     inputs = sorted(path for part in ROLLOUT.PARTS for path in ROLLOUT.main_sources("transport/" + part))
     inputs += ROLLOUT.main_sources("session/internal")
-    inputs += [path for path in ROLLOUT.main_sources("configuration/legacy")
-               if path.name != "LegacyProviderConfigurationType.java"]
+    inputs += [ROOT / "benchmarks/src/test/java/com/tenio/core/transport/staging" / name
+                for name in ("HistoricalCapacity.java", "HistoricalSelection.java",
+                             "LocalStagingPilot.java", "StagedPlayerEndpoint.java", "StagedPlayerDirectory.java")]
     inputs += [ROLLOUT.protocol_source(name) for name in ROLLOUT.PROTOCOL]
     inputs += [ROLLOUT.SCENARIOS, ROLLOUT.DRAIN_SCENARIOS, ROLLOUT.PILOT_SCENARIOS,
                ROLLOUT.PROCESS_SCENARIOS, ROLLOUT.RECOVERY_SCENARIOS, ROLLOUT.RETIREMENT_SCENARIOS,

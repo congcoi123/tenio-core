@@ -34,7 +34,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.File;
@@ -82,15 +81,14 @@ class ApplicationLauncherProfilesTest {
     }
 
     @ParameterizedTest
-    @NullSource
-    @ValueSource(strings = {" , , "})
-    void missingOrBlankXmlSelectionFailsBeforeAnyApplicationConstructor(String selection) throws Exception {
+    @ValueSource(strings = {",", " , , "})
+    void commaOnlyProfileFailsBeforeAnyApplicationConstructor(String selection) throws Exception {
         Path configuration = writeConfiguration(selection);
         var result = launch("xml", configuration.toString());
 
         assertEquals(1, result.exitCode(), result.output());
         assertFalse(Files.exists(result.marker()), result.output());
-        assertTrue(result.output().contains("Mandatory server property 'profile'"), result.output());
+        assertTrue(result.output().contains("Server.profile"), result.output());
     }
 
     @ParameterizedTest
@@ -113,10 +111,18 @@ class ApplicationLauncherProfilesTest {
         assertTrue(result.output().contains("Launcher profile probe completed: " + expected), result.output());
     }
 
+    /** Omitted named XML profiles use the documented default before scanning components. */
+    @Test
+    void omittedXmlProfileUsesDefaultComponents() throws Exception {
+        assertSelectedProfile(null, "default");
+    }
+
     private Path writeConfiguration(String selection) throws Exception {
         Path configuration = temporaryDirectory.resolve("configuration.xml");
         String property = selection == null ? "" : "<Property name=\"profile\">" + selection + "</Property>";
-        Files.writeString(configuration, "<Server><Properties>" + property + "</Properties></Server>");
+        Files.writeString(configuration, "<Server schemaVersion='2'><Properties>" + property
+                + "</Properties><Network><Transports><Transport name='game' provider='nio-tcp' port='8032'/>"
+                + "</Transports></Network></Server>");
         return configuration;
     }
 

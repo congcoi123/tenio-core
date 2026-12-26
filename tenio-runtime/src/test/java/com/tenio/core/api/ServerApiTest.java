@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.api;
 
+import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.api.implement.ServerApiImpl;
 import com.tenio.core.configuration.define.ServerEvent;
@@ -52,7 +53,7 @@ import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
-import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
+import com.tenio.core.network.datagram.DatagramChannelManager;
 import com.tenio.core.server.Server;
 import com.tenio.core.server.session.PlayerLifecycleManager;
 import java.io.IOException;
@@ -350,7 +351,6 @@ class ServerApiTest {
   void getterMethodsShouldReturnExpectedResults() {
     Mockito.when(server.getPlayerManager()).thenReturn(playerManager);
     Mockito.when(server.getRoomManager()).thenReturn(roomManager);
-    Mockito.when(server.getDatagramChannelManager()).thenReturn(datagramChannelManager);
 
     var playerName = "test";
     var player = Mockito.mock(Player.class);
@@ -378,7 +378,7 @@ class ServerApiTest {
     Mockito.when(roomManager.getSnapshotRoomsList()).thenReturn(roomList);
     Assertions.assertEquals(roomList, serverApi.getSnapshotRoomsList());
 
-    // Historical raw fixture has a single unscoped companion.
+    // An unpaired connection must not inherit another listener’s port.
     var physical = Mockito.mock(ConnectionContext.class);
     var connections = Mockito.mock(ConnectionManager.class);
     Mockito.when(physical.hasManagedStream()).thenReturn(true);
@@ -386,7 +386,10 @@ class ServerApiTest {
     Mockito.when(physical.getId()).thenReturn(17L);
     Mockito.when(server.getConnectionManager()).thenReturn(connections);
     Mockito.when(connections.getConnectionById(17L)).thenReturn(physical);
-    Mockito.when(datagramChannelManager.getUdpPort()).thenReturn(8048);
+    Assertions.assertEquals(OptionalInt.empty(), serverApi.getDatagramPort(physical));
+    var scope = new DatagramAssociationScope("game", 8048);
+    scope.activate();
+    Mockito.when(physical.namedStreamScope()).thenReturn(scope);
     Assertions.assertEquals(OptionalInt.of(8048), serverApi.getDatagramPort(physical));
 
     // getStartedTime

@@ -77,3 +77,5 @@ Please check out the [changelog](../CHANGELOG.md) for more details.
 Please check out the [checklist](../CHECKLIST.md) and [contributing guideline](../CONTRIBUTING.md) for more details.
 
 > Happy coding !
+
+Public EventConnectionRefused uses immutable ConnectionRefusal metadata and an API refusal exception; EventWriteMessageToConnection uses the API Packet contract. No concrete provider facade crosses this application boundary.

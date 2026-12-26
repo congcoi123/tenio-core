@@ -29,7 +29,6 @@ import com.tenio.core.bootstrap.Bootstrapper;
 import com.tenio.core.bootstrap.annotation.Bootstrap;
 import com.tenio.core.configuration.CoreConfiguration;
 import com.tenio.core.configuration.define.CoreConfigurationType;
-import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
 import com.tenio.core.server.Server;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -64,8 +63,7 @@ public final class ConfiguredTransportApplication {
               : "named-streams:" + String.join(",", streams.keySet());
         }
       } else {
-        ready = configuration.getString(
-            LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION);
+        throw new IllegalStateException("Expected named configuration");
       }
       // Report HTTP presence from the actual loaded configuration, not an unused port.
       boolean httpConfigured = configuration.get(CoreConfigurationType.NETWORK_HTTP) != null;
@@ -76,12 +74,16 @@ public final class ConfiguredTransportApplication {
         if ("STOP".equals(line)) {
           break;
         }
-        if ("DRAIN".equals(line)) {
+        if ("RELEASE_ADMISSION".equals(line)) {
+          ConfiguredTransportEcho.releaseAdmission();
+        } else if ("RELEASE_GAMEPLAY".equals(line)) {
+          ConfiguredTransportEcho.releaseGameplay();
+        } else if ("DRAIN".equals(line)) {
           awaitSessions(server, 0, "CONFIGURED_TRANSPORT_SESSIONS_DRAINED");
         } else if ("AWAIT_TWO_SESSIONS".equals(line)) {
           awaitSessions(server, 2, "CONFIGURED_TRANSPORT_TWO_SESSIONS");
         } else {
-          throw new IllegalStateException("Expected explicit fixture DRAIN, AWAIT_TWO_SESSIONS or STOP");
+          throw new IllegalStateException("Unknown fixture control command");
         }
       }
     } finally {

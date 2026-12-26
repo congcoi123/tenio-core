@@ -24,13 +24,10 @@ THE SOFTWARE.
 
 package com.tenio.core.exception;
 
-import com.tenio.core.configuration.define.CoreConfigurationType;
 import java.io.Serial;
 
 /**
- * When an available datagram channel port is requested, but the list is empty. It might be
- * caused by the size of {@link CoreConfigurationType#NETWORK_UDP} equals to {@code 0}, or there
- * was some exception occurred while establishing datagram channels.
+ * Signals that the application requested a Datagram channel from an empty collection.
  *
  * @since 0.3.0
  */
@@ -43,7 +40,6 @@ public final class EmptyDatagramChannelsException extends RuntimeException {
    * Initialization.
    */
   public EmptyDatagramChannelsException() {
-    super("The list is empty, please check in configuration.xml file if value of datagram channel" +
-        " is greater than 0, or make sure there is no exception while establishing datagram channels");
+    super("The list is empty. Check that the configured Datagram listeners started successfully.");
   }
 }

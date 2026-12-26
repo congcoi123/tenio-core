@@ -38,7 +38,7 @@ import org.junit.jupiter.api.io.TempDir;
  * Exercises core keepalive configuration behavior through {@code
  * embeddedDefaultsDisableMainConnectionExpiryAndScheduling}, {@code
  * customXmlLoadsBothMainConnectionKeepaliveSettings}, {@code
- * omittedOptionalSettingsAreAbsentForServerToApplyDisabledDefaults}.
+ * omittedOptionalSettingsResolveToDisabledDefaults}.
  */
 class CoreKeepaliveConfigurationTest {
 
@@ -66,6 +66,8 @@ class CoreKeepaliveConfigurationTest {
     Path file = temporaryDirectory.resolve("keepalive.xml");
     Files.writeString(file, """
         <Server>
+          <Network><Transports><Transport name="game" provider="nio-tcp" port="8032"/></Transports></Network>
+
           <Properties><Property name="profile">test</Property></Properties>
           <Configuration>
             <Properties>
@@ -89,15 +91,17 @@ class CoreKeepaliveConfigurationTest {
   void omittedOptionalSettingsAreAbsentForServerToApplyDisabledDefaults() throws Exception {
     Path file = temporaryDirectory.resolve("existing.xml");
     Files.writeString(file, """
-        <Server><Properties><Property name="profile">test</Property></Properties></Server>
+        <Server>
+          <Network><Transports><Transport name="game" provider="nio-tcp" port="8032"/></Transports></Network>
+          <Properties><Property name="profile">test</Property></Properties></Server>
         """);
     DefaultCoreConfiguration configuration = new DefaultCoreConfiguration();
 
     configuration.load(file.toString());
 
-    assertFalse(configuration.isDefined(
+    assertEquals(0, configuration.getInt(
         CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS));
-    assertFalse(configuration.isDefined(
+    assertEquals(0, configuration.getInt(
         CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN));
   }
 }

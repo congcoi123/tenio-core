@@ -28,9 +28,6 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.tenio.core.configuration.define.CoreConfigurationType;
-import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.configuration.SocketConfigurationType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -59,13 +56,13 @@ class ConfigurationTest {
 
   @Test
   public void getConfigurationSocketsShouldReturnTrueValue() {
-    var tcp = configuration.configuredStreams().get("tcp");
-    var webSocket = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET);
+    var tcp = configuration.configuredStreams().get("game");
+    var webSocket = configuration.configuredMessages().get("web");
     assertAll("getSocketPortsConfiguration",
         () -> assertEquals(8032, tcp.config().port()),
-        () -> assertEquals(8033, webSocket.port()),
+        () -> assertEquals(8033, webSocket.config().port()),
         () -> assertEquals("nio-tcp", tcp.provider().id()),
-        () -> assertEquals(SocketConfigurationType.WEB_SOCKET, webSocket.type())
+        () -> assertEquals("netty-websocket", webSocket.provider().id())
     );
   }
 }

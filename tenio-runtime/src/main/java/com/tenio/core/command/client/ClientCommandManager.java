@@ -93,6 +93,7 @@ public final class ClientCommandManager extends SystemLogger {
     private volatile CommandDispatcher dispatcher;
     private volatile CommandTiming timing;
     private volatile boolean executionFeatures;
+    private int playerLaneCapacity = Integer.MAX_VALUE;
 
     /** Creates a manager that reads TenIO annotations through Java reflection. */
     public ClientCommandManager() {
@@ -125,6 +126,9 @@ public final class ClientCommandManager extends SystemLogger {
         if (binding != null) {
             if (binding.mailboxCapacity() <= 0) {
                 throw new IllegalArgumentException("Command mailbox capacity must be positive");
+            }
+            if (binding.execution() == ExecutionMode.SESSION) {
+                playerLaneCapacity = Math.min(playerLaneCapacity, binding.mailboxCapacity());
             }
             if (binding.execution() != ExecutionMode.INLINE && dispatcher == null) {
                 dispatcher = new CommandDispatcher(DISPATCH_CAPACITY, DISPATCH_CONCURRENCY);
@@ -307,11 +311,54 @@ public final class ClientCommandManager extends SystemLogger {
     }
 
     /**
+     * Starts the shared application execution dispatcher before listeners activate.
+     * Received events and commands use the same bounded execution service.
+     */
+    public void enableInboundDispatch() {
+        if (dispatcher == null) {
+            dispatcher = new CommandDispatcher(DISPATCH_CAPACITY, DISPATCH_CONCURRENCY);
+        }
+        executionFeatures = true;
+    }
+
+    /**
+     * Admits decoded client work into the Player incarnation lane before application code runs.
+     * The caller supplies generation validation; no provider callback waits for application code.
+     * @param player authenticated Player at admission
+     * @param connection actual sending connection
+     * @param capacity maximum outstanding work for the lane
+     * @param work the validated processing callback
+     * @return true when the common dispatcher accepts the work
+     */
+    public boolean submitInbound(Player player, Connection connection, int capacity, Runnable work) {
+        var active = dispatcher;
+        if (active == null) {
+            return false;
+        }
+        var incarnation = PlayerOwnership.incarnationOf(player).orElse(null);
+        return active.submit(new Lane(ExecutionMode.SESSION,
+                incarnation == null ? connection.getId() : incarnation),
+                Math.min(capacity, playerLaneCapacity), work);
+    }
+
+    /**
+     * Counts pending and active invocations.
+     *
      * @return opted-in queued plus running invocations, or zero when dispatch is disabled
      */
     public int outstandingCommands() {
         var active = dispatcher;
         return active == null ? 0 : active.outstanding();
+    }
+
+    /**
+     * Counts rejections since the current dispatcher started.
+     *
+     * @return cumulative bounded execution rejections for the current dispatcher
+     */
+    public long rejectedCommands() {
+        var active = dispatcher;
+        return active == null ? 0 : active.rejected();
     }
 
     private void execute(
@@ -365,6 +412,12 @@ public final class ClientCommandManager extends SystemLogger {
             case ROOM -> new Lane(mode, room.getId());
             default -> null;
         };
+        if (active.isExecuting(key)) {
+            if (owner == null || owner.current(player)) {
+                runWithOwner(owner, player, () -> execute(handler, player, message));
+            }
+            return;
+        }
         // Detach the input before it crosses threads; retain its wire type.
         var detached = message == null
                 ? null
@@ -407,6 +460,8 @@ public final class ClientCommandManager extends SystemLogger {
     }
 
     /**
+     * Reads accumulated command execution timings.
+     *
      * @return lifetime timing snapshot, or zero durations when diagnostics are disabled
      */
     public ExecutionStatistics executionStatistics() {
@@ -434,6 +489,7 @@ public final class ClientCommandManager extends SystemLogger {
         dispatcher = null;
         timing = null;
         executionFeatures = false;
+        playerLaneCapacity = Integer.MAX_VALUE;
         commands.clear();
         metadata.clear();
         if (limits != null) {

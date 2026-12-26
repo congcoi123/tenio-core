@@ -45,6 +45,7 @@ import com.tenio.core.handler.event.EventWriteMessageToConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ConnectionRefusal;
 import java.util.Optional;
 
 /**
@@ -92,8 +93,9 @@ public final class ConnectionEventHandler {
 
     Optional.ofNullable(eventConnectionRefused).ifPresent(
         event -> eventManager.on(ServerEvent.CONNECTION_REFUSED, params -> {
-          event.onConnectionRefused((ClientConnection) params[0],
-              (RefusedConnectionAddressException) params[1]);
+          var provider = (ClientConnection) params[0];
+          event.onConnectionRefused(new ConnectionRefusal(provider.id(), provider.providerId(),
+              provider.remoteAddress()), (RefusedConnectionAddressException) params[1]);
           return null;
         }));
 

@@ -190,6 +190,65 @@ class CommandExecutionTest {
         return connection;
     }
 
+    /** Shared Player admission is bounded, serial, virtual and independent of unrelated Players. */
+    @Test
+    void sharedPlayerAdmissionOwnsSerialExecution() {
+        var manager = new ClientCommandManager();
+        manager.enableInboundDispatch();
+        Player first = mock(PlayerOwnership.class);
+        Player second = mock(PlayerOwnership.class);
+        Connection firstConnection = mock(ConnectionContext.class);
+        Connection secondConnection = mock(ConnectionContext.class);
+        when(firstConnection.getId()).thenReturn(1L);
+        when(secondConnection.getId()).thenReturn(2L);
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var completed = new CountDownLatch(2);
+        var independent = new CountDownLatch(1);
+        var order = new CopyOnWriteArrayList<Integer>();
+        var isVirtual = new AtomicReference<Boolean>();
+        try {
+            assertTrue(manager.submitInbound(first, firstConnection, 2, () -> {
+                isVirtual.set(Thread.currentThread().isVirtual());
+                started.countDown();
+                CommandDispatcherTest.await(release);
+                order.add(1);
+                completed.countDown();
+            }));
+            CommandDispatcherTest.await(started);
+            assertTrue(manager.submitInbound(first, firstConnection, 2, () -> {
+                order.add(2);
+                completed.countDown();
+            }));
+            assertFalse(manager.submitInbound(first, firstConnection, 2,
+                    () -> order.add(3)));
+            assertEquals(1, manager.rejectedCommands());
+            assertTrue(manager.submitInbound(second, secondConnection, 2, independent::countDown));
+            CommandDispatcherTest.await(independent);
+            assertTrue(order.isEmpty());
+            release.countDown();
+            CommandDispatcherTest.await(completed);
+            assertEquals(List.of(1, 2), order);
+            assertEquals(Boolean.TRUE, isVirtual.get());
+        } finally {
+            release.countDown();
+            manager.clear();
+        }
+    }
+
+    /** A stopped common dispatcher refuses new authenticated work without a replacement queue. */
+    @Test
+    void inboundDispatchDoesNotReopenAfterStop() {
+        var manager = new ClientCommandManager();
+        manager.enableInboundDispatch();
+        manager.stopDispatching();
+        var player = mock(PlayerOwnership.class);
+        var connection = mock(ConnectionContext.class);
+        assertFalse(manager.submitInbound(player, connection, 2,
+                () -> { throw new AssertionError("Unexpected callback"); }));
+        manager.clear();
+    }
+
     /**
      * Test logical ordered used by {@code CommandExecutionTest}, with {@code execute} operations.
      */

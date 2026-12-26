@@ -31,6 +31,7 @@ import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import java.util.Collection;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * The implementation for packet.
@@ -38,6 +39,8 @@ import java.util.Collection;
  * @see Packet
  */
 public final class PacketImpl implements Packet, Comparable<Packet> {
+
+    private static final AtomicLong ID_COUNTER = new AtomicLong(1L);
 
     /**
      * Carries the options and deadline used to select the packet delivery policy.

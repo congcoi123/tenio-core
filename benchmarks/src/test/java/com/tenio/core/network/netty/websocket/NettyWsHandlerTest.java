@@ -42,7 +42,6 @@ import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.configuration.define.ServerEvent;
-import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
@@ -193,7 +192,7 @@ class NettyWsHandlerTest {
     assertDoesNotThrow(() -> handler.channelRead(ctx, frame));
 
     verify(ConnectionContext.require(session)).setLastReliableReadTime(anyLong());
-    verify(ConnectionContext.require(session)).enqueueInbound(message);
+    verify(eventManager).emit(ServerEvent.SESSION_READ_MESSAGE, session, message);
     verify(networkReaderStatistic).updateReadBytes(3);
     verify(networkReaderStatistic).updateReadPackets(1);
   }
@@ -247,7 +246,7 @@ class NettyWsHandlerTest {
     }
     verify(eventManager).emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, first);
     verify(eventManager, never()).emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, early);
-    verify(ConnectionContext.require(session), never()).enqueueInbound(early);
+    verify(eventManager, never()).emit(ServerEvent.SESSION_READ_MESSAGE, session, early);
   }
 
   @Test
@@ -403,7 +402,7 @@ class NettyWsHandlerTest {
     when(session.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(false);
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
     when(binaryPacketDecoder.decode(any(byte[].class))).thenReturn(message);
-    doThrow(new InboundQueueFullException(100)).when(ConnectionContext.require(session)).enqueueInbound(message);
+    when(eventManager.emit(ServerEvent.SESSION_READ_MESSAGE, session, message)).thenReturn(false);
 
     assertDoesNotThrow(() -> handler.channelRead(ctx, frame));
 

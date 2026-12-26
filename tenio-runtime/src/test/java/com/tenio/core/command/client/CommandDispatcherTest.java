@@ -82,6 +82,7 @@ class CommandDispatcherTest {
             );
             assertFalse(dispatcher.submit("room-1", 2, () -> fail("not admitted")));
             assertEquals(2, dispatcher.outstanding());
+            assertEquals(1, dispatcher.rejected());
             release.countDown();
             await(done);
             assertEquals(List.of(1, 2), order);
@@ -161,4 +162,49 @@ class CommandDispatcherTest {
             }));
         }
     }
+    /** Worker lane identity is available only within the exact executing virtual task. */
+    @Test
+    void exposesExactExecutingLaneWithoutStartingExtraTask() {
+        try (var dispatcher = new CommandDispatcher(2, 1)) {
+            var completed = new CountDownLatch(1);
+            var observed = new AtomicInteger();
+            assertFalse(dispatcher.isExecuting("player"));
+            assertTrue(dispatcher.submit("player", 2, () -> {
+                if (Thread.currentThread().isVirtual() && dispatcher.isExecuting("player")
+                        && !dispatcher.isExecuting("other")) {
+                    observed.incrementAndGet();
+                }
+                completed.countDown();
+            }));
+            await(completed);
+            assertEquals(1, observed.get());
+            assertFalse(dispatcher.isExecuting("player"));
+        }
+    }
+
+    /** Independent lanes of the same dispatcher are never confused with the current lane. */
+    @Test
+    void executingLaneIdentityIsLocalToEachWorker() {
+        try (var dispatcher = new CommandDispatcher(4, 2)) {
+            var started = new CountDownLatch(2);
+            var release = new CountDownLatch(1);
+            var done = new CountDownLatch(2);
+            var ok = new AtomicInteger();
+            for (String key : List.of("first", "second")) {
+                assertTrue(dispatcher.submit(key, 2, () -> {
+                    started.countDown();
+                    await(release);
+                    if (dispatcher.isExecuting(key)) {
+                        ok.incrementAndGet();
+                    }
+                    done.countDown();
+                }));
+            }
+            await(started);
+            release.countDown();
+            await(done);
+            assertEquals(2, ok.get());
+        }
+    }
+
 }

@@ -18,7 +18,7 @@ copy it into production without reviewing listener exposure and resource limits.
 - [WebSocket](#websocket-netty-websocket)
 - [HTTP services](#http-services-jetty-http)
 - [Shared network properties](#shared-network-properties)
-- [Processor workers](#processor-workers)
+- [Authentication and execution limits](#authentication-and-execution-limits)
 - [Connection queues](#connection-queues)
 - [Players, rooms and disconnection](#players-rooms-and-disconnection)
 - [TCP keepalive](#tcp-keepalive)
@@ -38,7 +38,6 @@ The root is `<Server schemaVersion="2">`. Its sections are:
 | `Network/Transports` | Named TCP, UDP and WebSocket listeners | Yes; may be empty for HTTP-only/no game listeners |
 | `Network/Properties` | Shared connection admission and packet settings | No |
 | `Services` | Named HTTP services | No |
-| `Configuration/Workers` | Shared processor thread count | No |
 | `Configuration/Properties` | Connection queues, player/room limits, idle and keepalive | No |
 | `Extension/Properties` | Application-specific settings | No |
 
@@ -68,8 +67,7 @@ different file. These are startup settings, not a live configuration reload API.
 ## Complete XML example
 
 This example contains every supported built-in property. It is intentionally
-loopback for TCP/UDP/WebSocket. The HTTP service is disabled because its normal
-Jetty binding is not restricted by `server-address`.
+loopback for TCP/UDP/WebSocket. The optional HTTP service is disabled.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -111,13 +109,12 @@ Jetty binding is not restricted by `server-address`.
         <Service name="rest" provider="jetty-http" port="9999" enabled="false"/>
     </Services>
     <Configuration>
-        <Workers>
-            <Worker name="processor">1</Worker>
-        </Workers>
+
         <Properties>
-            <Property name="max-connection-request-queue-size">100</Property>
+            <Property name="max-concurrent-admissions">256</Property>
+            <Property name="max-pending-player-commands">100</Property>
             <Property name="max-connection-response-queue-size">100</Property>
-            <Property name="slow-consuming-warning-connection-request-threshold">10</Property>
+
             <Property name="slow-consuming-warning-connection-response-threshold">10</Property>
             <Property name="keep-player-on-disconnection">false</Property>
             <Property name="max-number-players">1000</Property>
@@ -151,7 +148,7 @@ Path: `Server/Properties/Property`.
 | `profile` | `default,metrics` | Comma-separated case-sensitive labels, or empty | Select annotated components, handlers and jobs at startup. |
 | `server-name` | `Game Server` | Nonblank text | Human-readable server name used for identification and logs. |
 | `server-id` | `game-server` | Nonblank text | Application instance/module identity. Use distinct IDs for distinct instances. |
-| `server-address` | `127.0.0.1` | Nonblank address without whitespace | Shared local bind for current game listeners; must be bindable by the OS. |
+| `server-address` | `127.0.0.1` | Nonblank address without whitespace | Shared bind address for game listeners and HTTP. The OS must allow the bind. |
 | `version-code` | `1` | Integer >= 0 | Comparable application version code; not the framework Maven version. |
 | `version-name` | `1.0` | Nonblank text | Human-readable application version. |
 
@@ -185,7 +182,7 @@ Path: `Server/Network/Transports/Transport`.
 | `provider` | Yes | `nio-tcp`, `nio-udp`, `netty-websocket`. |
 | `port` | Yes | Fixed integer 1–65535, including on disabled declarations; select an available unprivileged port when possible. |
 | `enabled` | No | `true` (default) or `false`. A disabled declaration does not bind or accept clients. Its explicit settings are still validated. |
-| `depends-on` | For enabled Datagram | Exact name of an enabled compatible Stream listener, never a provider ID. The NIO UDP schema requires an NIO TCP listener. |
+| `depends-on` | For enabled Datagram | Comma-separated names of enabled compatible Streams. Every named peer must validate. The NIO UDP schema requires an NIO TCP listener. |
 | `bind-address` | No | If supplied, must equal the effective `server-address`; independent per-listener binds are not supported. |
 
 No game transport is implicitly created in a custom file. The bundled
@@ -195,44 +192,40 @@ declared name. Names must be unique across transports and services, even when
 disabled. Multiple named Stream listeners can use the same compatible provider
 on distinct ports in one JVM. Each has its own validated options, admission
 capacity and exact physical route. The server-wide connection-per-IP limit
-still applies across all listeners. There is currently at most one Message
-listener, one Datagram companion, and one HTTP service. The Datagram companion
-must explicitly name its compatible Stream listener through `depends-on`; other
-Stream listeners may coexist and cannot authenticate on that companion.
+still applies across all listeners. Multiple named Message and Datagram listeners
+are supported; HTTP remains one separate service. An enabled Datagram companion
+must explicitly list compatible Stream listener names through `depends-on`.
+A comma-separated list gives OR eligibility, with every dependency validated.
+Each Stream can name at most one Datagram companion.
 All reliable listeners and
 HTTP require distinct ports. A Datagram port may use the same number as a
 Stream port because it uses a separate socket type.
 
 ### Multiple Stream listener example
 
-For two independent TCP endpoints with a companion scoped ONLY to `spectator`, use distinct names:
+For two independent TCP endpoints sharing one Datagram companion:
 
 ```xml
-<Network>
-  <Transports>
+<Transports>
     <Transport name="game" provider="nio-tcp" port="8032">
-      <Property name="max-connections">2048</Property>
+        <Property name="reader-buffer-size">1024</Property>
     </Transport>
-    <Transport name="spectator" provider="nio-tcp" port="8035">
-      <Property name="max-connections">64</Property>
-      <Property name="reader-buffer-size">4096</Property>
+    <Transport name="game2" provider="nio-tcp" port="8035">
+        <Property name="reader-buffer-size">4096</Property>
     </Transport>
-    <Transport name="motion" provider="nio-udp" port="20004" depends-on="spectator"/>
-  </Transports>
-</Network>
+    <Transport name="motion" provider="nio-udp" port="20004" depends-on="game,game2"/>
+    <Transport name="web" provider="netty-websocket" port="8033"/>
+</Transports>
 ```
 
-For example, `--transport.spectator.property.max-connections=32` changes
-only the spectator admission cap. The motion Datagram receive limit follows
-the spectator's reader-buffer-size, not the first Stream or the provider ID.
-Connections admitted by game are not eligible to associate on motion.
-Use `ServerApi.getDatagramPort(Connection)` to advertise a currently available
-companion to the exact connection; this does not authenticate its Datagram
-peer. See the [transport relationship guide](transports/README.md).
-All Stream binds must succeed before
-Stream application admission is enabled. A failed bind retires already
-started Stream endpoints and shuts down the remaining server services,
-without selecting an alternative route.
+For example, `--transport.game2.property.max-connections=32` changes only
+the game2 admission cap. The motion receive limit is the strictest result from
+the provider schema for both eligible peers (1024 bytes in this example).
+A Player authenticating via either game or game2 can separately authenticate
+motion. An additional Datagram or Message listener has its own unique name and
+port; each Stream can be assigned only one Datagram companion. Disabled,
+missing, incompatible or duplicate dependencies fail validation before startup.
+See the [transport relationship guide](transports/README.md).
 
 ### Provider schema discovery
 
@@ -241,7 +234,7 @@ implementations. Their options, defaults and companion constraints are
 validated before opening listeners. A missing or duplicate schema fails with
 the configuration manual. An enabled schema without a compatible factory or runtime lifecycle
 binding is rejected, rather than silently selecting another transport.
-Named listener provider IDs are distinct from the application TransportKind (Stream, Message, Datagram). Named startup consumes its exact prepared provider plan and does not synthesize or accept a raw `tcp-transport-selection` setting. The provider summary reports normalized max-connections and other options. Provider-specific options are carried only in the validated plan; no socket or WebSocket worker, buffer or TLS settings are generated in the shared runtime configuration. Scope-specific overrides are listed explicitly by their named endpoint keys. Stream plans are indexed by their exact configured names; no synthetic Stream socket slot is produced. The temporary Message, Datagram and HTTP identity slots are still present. Historical scalar keys are isolated in the runtime fixture parser, not the SPI or application API.
+Named listener provider IDs are distinct from the application TransportKind (Stream, Message, Datagram). Named startup consumes its exact prepared provider plan and does not synthesize or accept a raw `tcp-transport-selection` setting. The provider summary reports normalized max-connections and other options. Provider-specific options are carried only in the validated plan; no socket or WebSocket worker, buffer or TLS settings are generated in the shared runtime configuration. Scope-specific overrides are listed explicitly by their named endpoint keys. Stream, Message and Datagram plans are indexed by their exact configured names; no synthetic transport socket slots are produced. HTTP has a separate validated service configuration.
 
 A compatible `DrainableStreamTransportProvider` registered in a separate
 JAR can supply one or several separately named reliable Stream listeners
@@ -263,7 +256,7 @@ The built-in NIO UDP companion still requires nio-tcp by schema, and its
 receive limit follows the stream's reader-buffer-size, as determined by the NIO UDP schema. Other datagram providers must implement their own `datagramReceiveLimit` rule and may declare their own option and companion rules. Runtime never interprets the companion's provider-specific buffer name. Disabled external schemas
 may be validated without starting a listener.
 A reliable message provider registers `MessageListenerProvider` with its named
-schema ID. The runtime validates and binds one active reliable message listener
+schema ID. The runtime validates and binds each active reliable message listener
 through that factory, without selecting a protocol by name. The provider owns
 TLS, negotiation, message fragmentation and physical closure; runtime admission,
 application decoding and routing receive complete message payloads. The built-in
@@ -385,9 +378,8 @@ Path: `Server/Services/Service`.
 
 HTTP exposes the application's registered servlet endpoints; it does not
 authenticate players or substitute for WebSocket. No HTTP provider properties,
-`bind-address` or `depends-on` are supported in this schema. The normal
-Jetty connector uses its existing wildcard binding behavior; `server-address`
-does **not** restrict it. Restrict HTTP access with host/network controls and
+`bind-address` or `depends-on` are supported in this schema. Jetty binds synchronously to the configured `server-address` and port.
+A failed bind aborts startup and releases the other listeners. Restrict HTTP access with host/network controls and
 application authentication before enabling it. TLS, HTTP authentication,
 servlet limits and public proxy configuration are not set by the WebSocket
 `ssl` property.
@@ -408,18 +400,23 @@ implement application-specific policy. Compression trades CPU for reduced
 bandwidth and must be supported by the client codec; adding a compressor does
 not automatically configure all clients.
 
-## Processor workers
+## Authentication and execution limits
 
-Path: `Server/Configuration/Workers/Worker`.
+Path: Server/Configuration/Properties/Property.
 
 | Name | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
-| `processor` | 1 | Positive thread count | Shared workers handling socket/datagram requests. Distinct from provider I/O workers, world simulation ticks and scheduled application jobs. |
+| max-concurrent-admissions | 256 | Positive integer, active tasks | Maximum live authentication, recovery and Datagram companion access tasks. Each accepted task runs on an on-demand virtual thread; excess work is explicitly rejected without waiting in a request queue. |
+| max-pending-player-commands | 100 | Positive integer, admitted queued plus running | Shared authenticated Player incarnation execution lane limit; the stricter registered Session command mailbox capacity also applies. |
 
-Start with the default and profile actual request processing. More I/O workers
-or processors cannot repair slow blocking handlers or contention on shared
-game state. Provider-specific worker settings belong under their transport,
-not under this section.
+The old Configuration/Workers processor, RequestPolicy priority queue and
+Connection-owned inbound queue settings are retired for named configuration.
+Provider-specific options remain on their listeners. The common execution service
+has global outstanding and active lane limits, not one permanent queue consumer
+per connection. Monitor actual rejection and latency metrics; virtual threads do
+not make CPU-bound work faster or unbounded blocking work safe. Use external I/O
+timeouts. Event-only applications and annotated commands retain explicit ordering
+and stale-owner protection.
 
 ## Connection queues
 
@@ -431,9 +428,7 @@ for delivery modes, expiry and admission policies.
 
 | Name | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
-| `max-connection-request-queue-size` | 100 | Integer >= 0, queued requests per connection | Bound waiting inbound requests. 0 removes the configured queue size restriction. |
 | `max-connection-response-queue-size` | 100 | Integer >= 0, queued responses per connection | Bound queued outbound responses. 0 removes the configured queue size restriction. |
-| `slow-consuming-warning-connection-request-threshold` | 10 | Integer >= 0, pending request count | Warning threshold for an inbound backlog. 0 disables this warning. |
 | `slow-consuming-warning-connection-response-threshold` | 10 | Integer >= 0, pending response count | Warning threshold for an outbound backlog. 0 disables this warning. |
 
 Queue capacity is a message count, not a byte budget and not a throughput
@@ -451,7 +446,7 @@ Path: `Server/Configuration/Properties/Property`.
 
 | Name | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
-| `max-number-players` | 1000 | Integer >= 1, players | Maximum player admissions handled by the runtime. Not a benchmark or guaranteed capacity. |
+| `max-number-players` | 1000 | Integer >= 1, players | Maximum registered players, including retained players. Registration checks the limit atomically. |
 | `max-number-rooms` | 1000 | Integer >= 1, rooms | Maximum rooms managed by the server, not players per room. |
 | `keep-player-on-disconnection` | false | `true` / `false` | Whether normal connection loss may retain the player for recovery rather than remove it immediately. |
 | `max-player-idle-time` | 180 | Integer >= 0, seconds | Detached-player reconnect grace period; also supplied to the connection manager's idle settings. 0 disables the corresponding idle timeout. |
@@ -530,7 +525,7 @@ The customization comment in the complete example refers to dependency
 injection, not additional XML keys. Implement the desired contract and
 register an eligible `@Component` (or the host's supported bean registration).
 Relevant contracts include `BinaryPacketEncryptor`, `BinaryPacketCompressor`,
-`ConnectionFilter`, `OutboundQueuePolicy`, `RequestPolicy` and
+`ConnectionFilter`, `OutboundQueuePolicy` and
 `DatagramPacketPolicy`. See [Framework services](framework-services.md).
 Packet encryption/compression changes must agree with the client SDK.
 Provider configuration is not a class-name loader.
@@ -554,7 +549,8 @@ in-memory configuration, not the source file.
 | --- | --- | --- |
 | `--config=<path>` | `--config=server.xml` | Select existing XML file. |
 | `--<shared-property>=<value>` | `--profile=default,metrics` | Change a documented shared property. |
-| `--processor=<count>` | `--processor=2` | Change shared request worker count. |
+| `--max-concurrent-admissions=<count>` | `--max-concurrent-admissions=128` | Bound active virtual authentication tasks. |
+| `--max-pending-player-commands=<count>` | `--max-pending-player-commands=100` | Bound outstanding Player lane work. |
 | `--transport.<name>.port=<port>` | `--transport.game-tcp.port=8039` | Change the declared listener port. |
 | `--transport.<name>.enabled=<bool>` | `--transport.game-udp.enabled=false` | Enable or disable a declaration. |
 | `--transport.<name>.property.<key>=<value>` | `--transport.browser.property.ssl=true` | Change a supported option for that provider. |
@@ -565,12 +561,12 @@ in-memory configuration, not the source file.
 Endpoint declarations must exist in XML before overriding them. Names are
 not provider types. There is no override for changing a provider, its
 dependency or its per-listener bind address. If disabling TCP, also disable
-its dependent UDP. For bundled TCP, use `--transport.tcp.port=8039`.
+its dependent UDP. For the bundled game listener, use `--transport.game.port=8039`.
 
 | Host | Configuration selection | Override example |
 | --- | --- | --- |
-| Spring Boot, Micronaut, Quarkus | `tenio.config=server.xml` | `tenio.overrides.transport.tcp.port=8039` |
-| Vert.x | Supply the configuration path to the integration | `Map.of("transport.tcp.port", "8039")` |
+| Spring Boot, Micronaut, Quarkus | `tenio.config=server.xml` | `tenio.overrides.transport.game.port=8039` |
+| Vert.x | Supply the configuration path to the integration | `Map.of("transport.game.port", "8039")` |
 
 For paths containing spaces, quote the entire argument as appropriate for
 your terminal. JVM properties such as the TLS path must precede `-jar`;
@@ -592,7 +588,7 @@ to TenIO.
 </Server>
 ```
 
-Uses loopback, bounded NIO connections, one processor, and all other
+Uses loopback, bounded NIO connections, bounded virtual admissions, and all other
 documented defaults. It does not open UDP, WebSocket or HTTP.
 
 ### Add browser clients without UDP
@@ -646,7 +642,7 @@ configuration prints the effective provider names, addresses/ports, enabled
 state, worker allocation and option values. `Defaults applied` lists omitted
 settings resolved by the parser. The effective runtime log labels overridden
 fields with `[overridden]` where those fields have runtime log paths; the
-provider summary also shows disabled endpoints and the derived effective datagram receive limit in bytes. Connection queue names are identical in the XML and runtime configuration (`PROP_MAX_CONNECTION_REQUEST_QUEUE_SIZE`, `PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE` and their warning thresholds). Historical session-prefixed queue names are rejected. Provider options are not represented by artificial global scalar values.
+provider summary also shows disabled endpoints and the derived effective datagram receive limit in bytes. Application admission and Player execution limits are separate from outbound delivery (PROP_MAX_CONCURRENT_ADMISSIONS, PROP_MAX_PENDING_PLAYER_COMMANDS, PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE and the outbound warning threshold). Retired request-queue and historical session-prefixed names are rejected for named configuration. Provider options are not represented by artificial global scalar values.
 
 For an invalid named provider configuration, startup fails with the offending
 field, the allowed value or range and a reference to this manual and the full
@@ -679,14 +675,10 @@ Example correction:
 <Transport name="tcp" provider="nio-tcp" port="8032"/>
 ```
 
-During the 2.0.0 migration, old XML documents without a schema marker or named
-sections may still work through the previous configuration path. This is
-temporary test-fixture format support; all TCP/UDP uses NIO. Neither old Zero
-provider IDs nor legacy startup selections are accepted.
-Schema 2 rejects old `socket.*` override aliases and provider-global
-worker/buffer keys. The local staged TCP/UDP selection belongs to a separate
-experimental fixture and is not an option of the named production schema.
-Use the named provider syntax for new applications. Ordinary response routing
+The launcher requires `Network/Transports`. A named document may omit the schema marker.
+Raw `Network/Sockets`, `socket.*`, `tcp-transport-selection`, provider-global worker or buffer keys
+and retired inbound queue settings fail validation. Declare the provider and all of its options
+on the named endpoint. Ordinary response routing
 uses the selected connection capability and exact owner, not the listener
 name or provider ID. Queue count settings are the connection-prefixed schema
 2 names above; the enhanced queue payload-byte bound is not an XML option.

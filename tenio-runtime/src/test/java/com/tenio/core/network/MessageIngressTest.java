@@ -24,17 +24,16 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
@@ -91,7 +90,7 @@ class MessageIngressTest {
 
   /** An established connection receives a whole message; a full queue is counted as a drop. */
   @Test
-  void establishedMessageUsesBoundedQueue() throws Exception {
+  void establishedMessageCountsRejectedDispatchOnce() throws Exception {
     var events = mock(EventManager.class);
     var decoder = mock(BinaryPacketDecoder.class);
     var statistics = mock(NetworkReaderStatistic.class);
@@ -101,14 +100,14 @@ class MessageIngressTest {
     when(connection.isActivated()).thenReturn(true);
     when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
     when(decoder.decode(packet)).thenReturn(message);
-    doThrow(new InboundQueueFullException(100)).when(connection).enqueueInbound(message);
+    when(events.emit(ServerEvent.SESSION_READ_MESSAGE, connection, message)).thenReturn(false);
 
     new MessageIngress(events, decoder, statistics).receive(connection, packet);
 
     verify(decoder).decode(packet);
-    verify(connection).enqueueInbound(message);
+    verify(events).emit(ServerEvent.SESSION_READ_MESSAGE, connection, message);
     verify(statistics).updateReadBytes(packet.length);
     verify(statistics).updateReadDroppedPackets(1);
-    verifyNoInteractions(events);
+    verifyNoMoreInteractions(events);
   }
 }

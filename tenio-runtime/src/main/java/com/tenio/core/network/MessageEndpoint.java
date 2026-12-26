@@ -45,6 +45,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 
 /**
  * Connects provider-owned complete messages to the runtime connection and packet lifecycle.
@@ -59,6 +60,7 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
   private final MessageIngress ingress;
   private final BinaryPacketEncoder encoder;
   private final NetworkWriterStatistic writerStatistics;
+  private final BooleanSupplier admitting;
 
   /**
    * Creates the runtime bridge for one selected provider listener.
@@ -69,6 +71,20 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
    */
   MessageEndpoint(ConnectionManager manager, MessageIngress ingress,
       BinaryPacketEncoder encoder, NetworkWriterStatistic writerStatistics) {
+    this(manager, ingress, encoder, writerStatistics, () -> true);
+  }
+
+  /**
+   * Creates the bridge with a shared topology admission gate.
+   * @param manager physical connection registry
+   * @param ingress bounded dispatcher
+   * @param encoder application encoder
+   * @param writerStatistics outbound accounting
+   * @param admitting whether the complete topology admits clients
+   */
+  MessageEndpoint(ConnectionManager manager, MessageIngress ingress,
+      BinaryPacketEncoder encoder, NetworkWriterStatistic writerStatistics, BooleanSupplier admitting) {
+    this.admitting = admitting;
     this.manager = manager;
     this.ingress = ingress;
     this.encoder = encoder;
@@ -77,6 +93,10 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
 
   @Override
   public void received(ClientConnection peer, byte[] message) {
+    if (!admitting.getAsBoolean()) {
+      peer.closeAsync();
+      return;
+    }
     if (peer.state() != ClientConnection.State.OPEN || message.length == 0) {
       return;
     }

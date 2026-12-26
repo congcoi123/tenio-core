@@ -24,27 +24,24 @@ THE SOFTWARE.
 
 package com.tenio.core.server;
 
+import com.tenio.core.configuration.CoreConfiguration;
+import com.tenio.core.configuration.NamedDatagramPlan;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.tenio.common.configuration.Configuration;
 import com.tenio.core.bootstrap.BootstrapHandler;
 import com.tenio.core.command.client.AbstractClientCommandHandler;
 import com.tenio.core.command.client.ClientCommandManager;
 import com.tenio.core.command.client.ClientCommandPolicy;
-import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.network.codec.compression.BinaryPacketCompressor;
 import com.tenio.core.network.codec.encryption.BinaryPacketEncryptor;
-import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.configuration.SocketConfigurationType;
-import com.tenio.core.network.entity.inbound.policy.RequestPolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
-import com.tenio.core.network.zero.engine.reader.policy.DefaultDatagramPacketPolicy;
+import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
+import com.tenio.core.network.datagram.policy.DefaultDatagramPacketPolicy;
 import com.tenio.core.recovery.RecoveryPolicy;
 import java.util.ArrayList;
 import java.util.List;
@@ -69,7 +66,7 @@ import org.junit.jupiter.params.provider.CsvSource;
  */
 class ServerExtensionPointLoggerTest {
 
-    private final Configuration configuration = mock(Configuration.class);
+    private final CoreConfiguration configuration = mock(CoreConfiguration.class);
     private final BootstrapHandler bootstrap = mock(BootstrapHandler.class);
     private final ClientCommandManager commands = mock(ClientCommandManager.class);
     private final ServerExtensionPointLogger logger = new ServerExtensionPointLogger();
@@ -78,9 +75,6 @@ class ServerExtensionPointLoggerTest {
     private LoggerConfig capture;
     private RecordingAppender appender;
 
-    private static SocketConfiguration udp(int port) {
-        return new SocketConfiguration("udp", SocketConfigurationType.UDP, port, 1);
-    }
 
     @BeforeEach
     void captureStartupLogs() {
@@ -117,11 +111,10 @@ class ServerExtensionPointLoggerTest {
         assertEquals(Level.INFO, event.getLevel());
         String text = event.getMessage().getFormattedMessage();
         assertTrue(text.startsWith("[SERVER EXTENSION POINTS] [\n"));
-        assertEquals(8, text.lines().filter(line -> line.startsWith("  - ")).count());
+        assertEquals(7, text.lines().filter(line -> line.startsWith("  - ")).count());
         assertTrue(text.contains("DefaultConnectionFilter (default)"));
         assertTrue(text.contains("DefaultOutboundQueuePolicy (default)"));
         assertTrue(text.contains("DefaultDatagramPacketPolicy (default)"));
-        assertTrue(text.contains("RequestPolicy -> <none> (no request preprocessing)"));
         assertTrue(text.contains("BinaryPacketCompressor -> <none> (compression disabled)"));
         assertTrue(text.contains("BinaryPacketEncryptor -> <none> (packet encryption disabled)"));
         assertTrue(text.contains("ClientCommandPolicy -> <none> (event-based routing)"));
@@ -137,12 +130,11 @@ class ServerExtensionPointLoggerTest {
                 ConnectionFilter.class, install(ConnectionFilter.class),
                 OutboundQueuePolicy.class, install(OutboundQueuePolicy.class),
                 DatagramPacketPolicy.class, install(DatagramPacketPolicy.class),
-                RequestPolicy.class, install(RequestPolicy.class),
                 BinaryPacketCompressor.class, install(BinaryPacketCompressor.class),
                 BinaryPacketEncryptor.class, install(BinaryPacketEncryptor.class),
                 ClientCommandPolicy.class, install(ClientCommandPolicy.class),
                 RecoveryPolicy.class, install(RecoveryPolicy.class));
-        when(configuration.get(CoreConfigurationType.NETWORK_UDP)).thenReturn(udp(9001));
+        when(configuration.configuredDatagrams()).thenReturn(Map.of("test", mock(NamedDatagramPlan.class)));
         declaredCommands();
 
         logger.log(configuration, bootstrap, commands);
@@ -165,7 +157,7 @@ class ServerExtensionPointLoggerTest {
     void warningsAreConditional(int port, boolean hasCommands, boolean customDatagram,
                                 boolean customCommands, int warningCount) {
         if (port >= 0) {
-            when(configuration.get(CoreConfigurationType.NETWORK_UDP)).thenReturn(udp(port));
+            when(configuration.configuredDatagrams()).thenReturn(port <= 0 ? Map.of() : Map.of("test", mock(NamedDatagramPlan.class)));
         }
         if (hasCommands) {
             declaredCommands();
@@ -199,7 +191,7 @@ class ServerExtensionPointLoggerTest {
         context.updateLoggers();
         assertFalse(logger.isInfoEnabled());
         assertTrue(logger.isWarnEnabled());
-        when(configuration.get(CoreConfigurationType.NETWORK_UDP)).thenReturn(udp(9001));
+        when(configuration.configuredDatagrams()).thenReturn(Map.of("test", mock(NamedDatagramPlan.class)));
         declaredCommands();
 
         logger.log(configuration, bootstrap, commands);
@@ -214,7 +206,7 @@ class ServerExtensionPointLoggerTest {
 
     @Test
     void registeringTheDefaultDatagramClassStillWarnsAboutDefaultBehavior() {
-        when(configuration.get(CoreConfigurationType.NETWORK_UDP)).thenReturn(udp(9001));
+        when(configuration.configuredDatagrams()).thenReturn(Map.of("test", mock(NamedDatagramPlan.class)));
         when(bootstrap.getBeanByClazz(DatagramPacketPolicy.class)).thenReturn(new DefaultDatagramPacketPolicy());
 
         logger.log(configuration, bootstrap, null);

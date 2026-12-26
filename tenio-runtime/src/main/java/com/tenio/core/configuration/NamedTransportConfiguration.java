@@ -24,7 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.configuration;
 
-import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
 import com.tenio.core.transport.api.DatagramListenerProvider;
 import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.api.DrainableStreamTransportProvider;
@@ -45,7 +44,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.ServiceConfigurationError;
 import java.util.Set;
 import org.w3c.dom.Element;
@@ -62,7 +60,6 @@ final class NamedTransportConfiguration {
   private static final String MANUAL = " See configuration.example.xml and "
       + "docs/configuration-overrides.md. Example: "
       + "<Transport name=\"tcp\" provider=\"nio-tcp\" port=\"8032\"/>.";
-  private static final Map<String, String> STARTUP_TYPES = Map.of("jetty-http", "http");
   private static final Set<String> SHARED_KEYS = Set.of(
       "packet-compression-threshold-bytes", "max-connections-per-ip");
   private static final Map<String, String> SERVER_DEFAULTS = Map.of(
@@ -71,9 +68,9 @@ final class NamedTransportConfiguration {
   private static final Map<String, String> NETWORK_DEFAULTS = Map.of(
       "packet-compression-threshold-bytes", "10240", "max-connections-per-ip", "10");
   private static final Map<String, String> GENERAL_DEFAULTS = Map.ofEntries(
-      Map.entry("max-connection-request-queue-size", "100"),
+      Map.entry("max-concurrent-admissions", "256"),
+      Map.entry("max-pending-player-commands", "100"),
       Map.entry("max-connection-response-queue-size", "100"),
-      Map.entry("slow-consuming-warning-connection-request-threshold", "10"),
       Map.entry("slow-consuming-warning-connection-response-threshold", "10"),
       Map.entry("keep-player-on-disconnection", "false"),
       Map.entry("max-number-players", "1000"), Map.entry("max-number-rooms", "1000"),
@@ -90,19 +87,20 @@ final class NamedTransportConfiguration {
    * @param paths named override keys and their existing runtime log paths
    * @param summary effective provider settings and all defaults applied
    * @param streamListeners validated reliable stream listeners, indexed in declaration order
-   * @param datagramListener validated connectionless endpoint, if declared
-   * @param messageListener validated reliable message endpoint, if declared
+   * @param datagramListeners validated connectionless endpoints by name
+   * @param httpService enabled HTTP servlet endpoint, or null when disabled
+   * @param messageListeners validated reliable message endpoints by name
    * @since 2.0.0
    */
   record Result(Map<String, String> paths, String summary,
       Map<String, ConfiguredStreamListener> streamListeners,
-      Optional<NamedDatagramPlan> datagramListener,
-      Optional<ConfiguredMessageListener> messageListener) {
+      Map<String, NamedDatagramPlan> datagramListeners,
+      Map<String, ConfiguredMessageListener> messageListeners, HttpServiceConfiguration httpService) {
   }
 
   /**
    * Validates and lowers the named schema before runtime initialization.
-   * Older fixture files still use the existing path during the migration.
+   * Rejects raw socket declarations before provider discovery.
    *
    * @param server XML root
    * @param overrides mutable remaining program arguments
@@ -117,17 +115,6 @@ final class NamedTransportConfiguration {
     if (versioned && !"2".equals(server.getAttribute("schemaVersion"))) {
       throw invalid("Server.schemaVersion", "expected 2");
     }
-    if (!versioned && transports == null && services == null) {
-      if (network != null) {
-        requireChildren(network, Set.of("Sockets", "Properties"));
-      }
-      for (String key : overrides.keySet()) {
-        if (key.startsWith("transport.") || key.startsWith("service.")) {
-          throw invalid(key, "declare the named provider in XML first");
-        }
-      }
-      return new Result(Map.of(), "", Map.of(), Optional.empty(), Optional.empty());
-    }
     if (!"Server".equals(server.getTagName()) || network == null || transports == null
         || section(network, "Sockets", false) != null) {
       throw invalid("Network/Transports", "use named transports, not mixed Sockets and Transports");
@@ -136,14 +123,13 @@ final class NamedTransportConfiguration {
     requireChildren(server, Set.of("Properties", "Network", "Services", "Configuration", "Extension"));
     requireChildren(network, Set.of("Transports", "Properties"));
     for (String key : overrides.keySet()) {
-      if (key.startsWith("socket.") || LegacyProviderConfigurationType.getByValue(key) != null) {
+      if (key.startsWith("socket.") || key.equals("tcp-transport-selection")) {
         throw invalid(key, "use transport.<name>.property.<option> or transport.<name>.port; "
-            + "staged selection is limited to the separate experimental fixture");
+            + "raw transport selection is retired");
       }
       if (!key.startsWith("transport.") && !key.startsWith("service.")
           && !key.startsWith("extension.") && !SERVER_DEFAULTS.containsKey(key)
-          && !NETWORK_DEFAULTS.containsKey(key) && !GENERAL_DEFAULTS.containsKey(key)
-          && !"processor".equals(key)) {
+          && !NETWORK_DEFAULTS.containsKey(key) && !GENERAL_DEFAULTS.containsKey(key)) {
         throw invalid(key, "unknown setting; use the documented configuration keys");
       }
       if ("extension.".equals(key)) {
@@ -179,12 +165,8 @@ final class NamedTransportConfiguration {
     integer("Network.packet-compression-threshold-bytes",
         shared.get("packet-compression-threshold-bytes"), Integer.MIN_VALUE);
     var configuration = section(server, "Configuration", true);
-    requireChildren(configuration, Set.of("Workers", "Properties"));
-    var workers = section(configuration, "Workers", true);
+    requireChildren(configuration, Set.of("Properties"));
     var general = section(configuration, "Properties", true);
-    var processor = resolve(workers, "Worker", Map.of("processor", "1"),
-        Set.of("processor"), overrides, defaults, "Configuration.Workers");
-    integer("Configuration.processor", processor.get("processor"), 1);
     var settings = resolve(general, "Property", GENERAL_DEFAULTS, GENERAL_DEFAULTS.keySet(),
         overrides, defaults, "Configuration");
     for (var entry : settings.entrySet()) {
@@ -192,7 +174,7 @@ final class NamedTransportConfiguration {
         bool("Configuration." + entry.getKey(), entry.getValue());
       } else {
         integer("Configuration." + entry.getKey(), entry.getValue(),
-            Set.of("max-number-players", "max-number-rooms").contains(entry.getKey()) ? 1 : 0);
+            Set.of("max-number-players", "max-number-rooms", "max-concurrent-admissions", "max-pending-player-commands").contains(entry.getKey()) ? 1 : 0);
       }
     }
 
@@ -219,31 +201,23 @@ final class NamedTransportConfiguration {
     var streamPorts = new HashSet<Integer>();
     var datagramPorts = new HashSet<Integer>();
     var streamListeners = new LinkedHashMap<String, ConfiguredStreamListener>();
-    Endpoint datagramEndpoint = null;
-    ConfiguredMessageListener messageListener = null;
+    var datagramListeners = new LinkedHashMap<String, NamedDatagramPlan>();
+    var messageListeners = new LinkedHashMap<String, ConfiguredMessageListener>();
     for (Endpoint endpoint : named.values()) {
       endpoint.validate(address, defaults);
       if (!endpoint.enabled) {
         lines.add(endpoint.name + " (" + endpoint.provider + "): disabled");
         continue;
       }
-      if (endpoint.streamProvider == null && endpoint.type() == null) {
+      if (!endpoint.service && endpoint.streamProvider == null
+          && endpoint.messageProvider == null && endpoint.datagramProvider == null) {
         throw invalid(endpoint.name + ".provider",
             "schema found but no runtime lifecycle binding is installed for " + endpoint.provider);
       }
-      if (endpoint.datagramProvider != null) {
-        if (datagramEndpoint != null) {
-          throw invalid(endpoint.name, "only one active connectionless endpoint is supported");
-        }
-        datagramEndpoint = endpoint;
-      }
       if (endpoint.messageProvider != null) {
-        if (messageListener != null) {
-          throw invalid(endpoint.name, "only one active reliable message listener is supported");
-        }
         try {
-          messageListener = new ConfiguredMessageListener(endpoint.messageProvider,
-              new TransportServerConfig(address, endpoint.port, endpoint.options));
+          messageListeners.put(endpoint.name, new ConfiguredMessageListener(endpoint.messageProvider,
+              new TransportServerConfig(address, endpoint.port, endpoint.options)));
         } catch (IllegalArgumentException failure) {
           throw invalid(endpoint.name, failure.getMessage());
         }
@@ -279,57 +253,61 @@ final class NamedTransportConfiguration {
           + ("jetty-http".equals(endpoint.provider) ? "HTTP service" : address)
           + ":" + endpoint.port + " " + endpoint.options);
     }
+    var pairedStreams = new HashSet<String>();
     for (Endpoint endpoint : active) {
       if (endpoint.schema == null || (endpoint.schema.requiredPeerProvider().isEmpty()
           && endpoint.datagramProvider == null)) {
         continue;
       }
-      var peer = named.get(endpoint.dependency);
+      var dependencies = Arrays.stream(endpoint.dependency.split(",", -1))
+          .map(String::strip).toList();
+      if (dependencies.stream().anyMatch(String::isBlank)
+          || dependencies.stream().distinct().count() != dependencies.size()
+          || (endpoint.datagramProvider == null && dependencies.size() != 1)) {
+        throw invalid(endpoint.name + ".depends-on", "expected unique named dependencies");
+      }
+      int receiveLimit = Integer.MAX_VALUE;
       var requiredProvider = endpoint.schema.requiredPeerProvider();
-      if (peer == null || !peer.enabled
-          || (requiredProvider.isPresent() && !requiredProvider.orElseThrow().equals(peer.provider))
-          || (endpoint.datagramProvider != null
-              && !streamListeners.containsKey(endpoint.dependency))) {
-        throw invalid(endpoint.name + ".depends-on",
-            "must name an enabled compatible Stream endpoint"
-                + requiredProvider.map(id -> " (" + id + ")").orElse(""));
+      for (String dependency : dependencies) {
+        var peer = named.get(dependency);
+        if (peer == null || !peer.enabled
+            || (requiredProvider.isPresent() && !requiredProvider.orElseThrow().equals(peer.provider))
+            || (endpoint.datagramProvider != null && !streamListeners.containsKey(dependency))) {
+          throw invalid(endpoint.name + ".depends-on",
+              "must name enabled compatible Stream endpoints"
+                  + requiredProvider.map(id -> " (" + id + ")").orElse(""));
+        }
+        try {
+          endpoint.schema.validatePeer(Map.copyOf(endpoint.options), Map.copyOf(peer.options));
+          if (endpoint.datagramProvider != null) {
+            if (!pairedStreams.add(dependency)) {
+              throw invalid(endpoint.name + ".depends-on",
+                  "a Stream may have only one Datagram companion: " + dependency);
+            }
+            // One shared listener must respect every admitted peer's bound.
+            receiveLimit = Math.min(receiveLimit, endpoint.schema.datagramReceiveLimit(
+                Map.copyOf(endpoint.options), Map.copyOf(peer.options)));
+          }
+        } catch (IllegalArgumentException failure) {
+          throw invalid(endpoint.name, failure.getMessage());
+        }
       }
-      try {
-        endpoint.schema.validatePeer(Map.copyOf(endpoint.options), Map.copyOf(peer.options));
-      } catch (IllegalArgumentException failure) {
-        throw invalid(endpoint.name, failure.getMessage());
-      }
-    }
-    NamedDatagramPlan datagramListener = null;
-    if (datagramEndpoint != null) {
-      // The exact named dependency, not provider ID or declaration order, selects peer options.
-      var peer = named.get(datagramEndpoint.dependency);
-      try {
-        int receiveLimit = datagramEndpoint.schema.datagramReceiveLimit(
-            Map.copyOf(datagramEndpoint.options), Map.copyOf(peer.options));
-        var datagramSettings = new ConfiguredDatagramListener(datagramEndpoint.datagramProvider,
-            new TransportServerConfig(address, datagramEndpoint.port, datagramEndpoint.options),
-            receiveLimit);
-        datagramListener = new NamedDatagramPlan(
-            datagramEndpoint.name, peer.name, datagramSettings);
-        lines.add(datagramEndpoint.name + ".depends-on=" + peer.name);
-        lines.add(datagramEndpoint.name + ".effective-receive-limit=" + receiveLimit + " bytes");
-      } catch (IllegalArgumentException failure) {
-        throw invalid(datagramEndpoint.name, failure.getMessage());
-      }
-    }
-    // Stream startup consumes the exact name-indexed plan, never a synthetic socket slot.
-    // The remaining Message, Datagram and HTTP identity slots are temporary.
-    var sockets = section(network, "Sockets", true);
-    for (Endpoint endpoint : named.values()) {
-      if (endpoint.enabled && endpoint.streamProvider == null) {
-        Element port = append(sockets, "Port");
-        port.setAttribute("name", endpoint.name);
-        port.setAttribute("type", endpoint.type());
-        port.setAttribute("cacheSize", endpoint.options.getOrDefault("cache-size", "1"));
-        port.setTextContent(Integer.toString(endpoint.port));
+      if (endpoint.datagramProvider != null) {
+        try {
+          var datagramSettings = new ConfiguredDatagramListener(endpoint.datagramProvider,
+              new TransportServerConfig(address, endpoint.port, endpoint.options), receiveLimit);
+          datagramListeners.put(endpoint.name,
+              new NamedDatagramPlan(endpoint.name, dependencies, datagramSettings));
+          lines.add(endpoint.name + ".depends-on=" + String.join(",", dependencies));
+          lines.add(endpoint.name + ".effective-receive-limit=" + receiveLimit + " bytes");
+        } catch (IllegalArgumentException failure) {
+          throw invalid(endpoint.name, failure.getMessage());
+        }
       }
     }
+    var httpService = active.stream().filter(endpoint -> endpoint.service)
+        .map(endpoint -> new HttpServiceConfiguration(endpoint.name, endpoint.port))
+        .findFirst().orElse(null);
     network.removeChild(transports);
     if (services != null) {
       server.removeChild(services);
@@ -338,7 +316,8 @@ final class NamedTransportConfiguration {
         + String.join("\n  ", lines) + (defaults.isEmpty() ? ""
         : "\nDefaults applied:\n  " + String.join("\n  ", defaults)),
         Collections.unmodifiableMap(new LinkedHashMap<>(streamListeners)),
-        Optional.ofNullable(datagramListener), Optional.ofNullable(messageListener));
+        Collections.unmodifiableMap(new LinkedHashMap<>(datagramListeners)),
+        Collections.unmodifiableMap(new LinkedHashMap<>(messageListeners)), httpService);
   }
 
   private static Map<String, String> resolve(Element parent, String tag,
@@ -444,7 +423,7 @@ final class NamedTransportConfiguration {
           && (service || schema.datagramPort() || candidate != null || datagramFactories.containsKey(provider))) {
         throw invalid(name + ".provider", "conflicting message provider binding");
       }
-      if (candidate != null && STARTUP_TYPES.containsKey(provider)) {
+      if (candidate != null && service) {
         throw invalid(name + ".provider", "cannot replace a reserved built-in listener binding");
       }
       streamProvider = !service && !schema.datagramPort()
@@ -500,22 +479,8 @@ final class NamedTransportConfiguration {
       }
     }
 
-    private String type() {
-      if (messageProvider != null) {
-        return "websocket";
-      }
-      return datagramProvider != null ? "udp" : STARTUP_TYPES.get(provider);
-    }
-
     private String logPath() {
-      if (streamProvider != null || type() == null) {
-        return "";
-      }
-      return switch (type()) {
-        case "udp" -> "/NETWORK_UDP";
-        case "websocket" -> "/NETWORK_WEBSOCKET";
-        default -> "/NETWORK_HTTP";
-      };
+      return service ? "/NETWORK_HTTP" : "";
     }
   }
 

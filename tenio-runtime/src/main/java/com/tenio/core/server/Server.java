@@ -40,7 +40,7 @@ import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.Response;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
+import com.tenio.core.network.datagram.DatagramChannelManager;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.server.session.PlayerLifecycleManager;
 
@@ -195,6 +195,8 @@ public interface Server {
     PlayerLifecycleManager getPlayerLifecycleManager();
 
     /**
+     * Gets the configured performance recorder.
+     *
      * @return optional persistent performance recorder, or null when disabled
      */
     PerformanceHistory getPerformanceHistory();
@@ -205,6 +207,8 @@ public interface Server {
     StateReplication enableStateReplication(int maximumEntities, int maximumBytes, int maximumSubscribers);
 
     /**
+     * Gets the configured state replication service.
+     *
      * @return enabled replication service, or null
      */
     StateReplication getStateReplication();

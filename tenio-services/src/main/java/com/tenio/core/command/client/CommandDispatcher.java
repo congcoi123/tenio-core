@@ -44,7 +44,9 @@ public final class CommandDispatcher implements AutoCloseable {
     private final int concurrency;
     private final Map<Object, ArrayDeque<Runnable>> lanes = new HashMap<>();
     private final Set<Thread> workers = new HashSet<>();
+    private final ThreadLocal<Object> executingLane = new ThreadLocal<>();
     private int outstanding;
+    private long rejected;
     private boolean closed;
 
     /**
@@ -75,6 +77,7 @@ public final class CommandDispatcher implements AutoCloseable {
             throw new IllegalArgumentException("Lane capacity must be positive");
         }
         if (closed || outstanding >= capacity) {
+            rejected++;
             return false;
         }
         Object laneKey = key == null ? new Object() : key;
@@ -82,6 +85,7 @@ public final class CommandDispatcher implements AutoCloseable {
         if (queue != null) {
             // The running invocation remains at the head until it completes.
             if (queue.size() >= laneCapacity) {
+                rejected++;
                 return false;
             }
             queue.add(work);
@@ -89,6 +93,7 @@ public final class CommandDispatcher implements AutoCloseable {
             return true;
         }
         if (workers.size() >= concurrency) {
+            rejected++;
             return false;
         }
         queue = new ArrayDeque<>();
@@ -109,7 +114,17 @@ public final class CommandDispatcher implements AutoCloseable {
         return true;
     }
 
+    /**
+     * Checks whether the caller already executes the requested ordered lane.
+     * @param key exact logical ordering key
+     * @return true only on the current lane worker
+     */
+    public boolean isExecuting(Object key) {
+        return key != null && key.equals(executingLane.get());
+    }
+
     private void drain(Object key, ArrayDeque<Runnable> owned) {
+        executingLane.set(key);
         try {
             while (true) {
                 Runnable work;
@@ -140,6 +155,7 @@ public final class CommandDispatcher implements AutoCloseable {
                 }
             }
         } finally {
+            executingLane.remove();
             synchronized (this) {
                 // Release the slot atomically with removal of the lane, including exceptional exits.
                 var abandoned = lanes.get(key) == owned ? lanes.remove(key) : null;
@@ -159,6 +175,15 @@ public final class CommandDispatcher implements AutoCloseable {
      */
     public synchronized int outstanding() {
         return closed ? workers.size() : outstanding;
+    }
+
+    /**
+     * Counts dispatcher rejections.
+     *
+     * @return cumulative explicitly rejected work admissions
+     */
+    public synchronized long rejected() {
+        return rejected;
     }
 
     /**

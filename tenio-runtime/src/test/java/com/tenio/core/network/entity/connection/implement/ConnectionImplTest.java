@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.connection.implement;
 
+import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import static com.tenio.core.network.fixture.MessageConnectionFixture.newMessageConnection;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,13 +40,11 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.implement.DefaultPlayer;
-import com.tenio.core.exception.InboundQueueFullException;
 import com.tenio.core.network.codec.packet.PacketReadState;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection.AssociatedState;
@@ -53,7 +52,6 @@ import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
-import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.zero.fixture.HistoricalConnection;
 import com.tenio.core.network.zero.fixture.HistoricalConnectionContext;
@@ -67,8 +65,10 @@ import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Optional;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -77,8 +77,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentMatchers;
-import org.mockito.Mockito;
 
 /**
  * Exercises connection impl behavior through {@code testNewInstance}, {@code
@@ -456,40 +454,8 @@ class ConnectionImplTest {
     assertEquals(0, ConnectionContext.require(session).getRemainingSlowConsumingOutboundQueue());
   }
 
-  @Test
-  @DisplayName("Test configureSlowConsumingInboundQueueWarningThreshold does not throw")
-  void testConfigureSlowConsumingInboundQueueWarningThreshold() {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).configureSlowConsumingInboundQueueWarningThreshold(100);
-    // no exception expected
-  }
 
-  @Test
-  @DisplayName("Test configureMaxInboundQueueSize limits queue")
-  void testConfigureMaxInboundQueueSizeLimitsQueue() {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).configureMaxInboundQueueSize(1);
-    ConnectionContext.require(session).configureOutboundQueue(OutboundQueueImpl.newInstance());
-    DataCollection msg1 = mock(DataCollection.class);
-    DataCollection msg2 = mock(DataCollection.class);
-    ConnectionContext.require(session).enqueueInbound(msg1);
-    assertThrows(InboundQueueFullException.class, () -> ConnectionContext.require(session).enqueueInbound(msg2));
-    assertNull(session.inboundQueueStatistics());
-  }
 
-  @Test
-  void reportsInboundFullRejectionsOnlyWhenMonitoringIsEnabled() {
-    var session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).configureMaxInboundQueueSize(1);
-    ConnectionContext.require(session).configureOutboundQueue(OutboundQueueImpl.newInstance());
-    ConnectionContext.require(session).enableInboundQueueMonitoring();
-    var message = mock(DataCollection.class);
-
-    assertEquals(new Connection.InboundQueueStatistics(0, 1, 0), session.inboundQueueStatistics());
-    ConnectionContext.require(session).enqueueInbound(message);
-    assertThrows(InboundQueueFullException.class, () -> ConnectionContext.require(session).enqueueInbound(message));
-    assertEquals(new Connection.InboundQueueStatistics(1, 1, 1), session.inboundQueueStatistics());
-  }
 
   @Test
   @DisplayName("Test configureConnectionFilter does not throw")
@@ -675,14 +641,6 @@ class ConnectionImplTest {
     assertEquals(newTime, session.getLastActivityTime());
   }
 
-  @Test
-  @DisplayName("Test enqueueInbound succeeds when queue size is unlimited")
-  void testEnqueueInboundSucceedsWithUnlimitedQueue() {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).configureMaxInboundQueueSize(0); // unlimited
-    DataCollection msg = mock(DataCollection.class);
-    ConnectionContext.require(session).enqueueInbound(msg); // should not throw
-  }
 
   @Test
   @DisplayName("Test configureDatagramChannel with non-null channel sets datagramAssociated true")
@@ -887,23 +845,6 @@ class ConnectionImplTest {
     serverSide.close();
   }
 
-  @Test
-  @DisplayName("processInboundQueue dispatches enqueued messages to session manager")
-  void testProcessInboundQueueDispatchesToSessionManager() throws InterruptedException {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionManager manager = mock(ConnectionManager.class);
-    ConnectionContext.require(session).configureConnectionManager(manager);
-    ConnectionContext.require(session).configureMaxInboundQueueSize(0);
-
-    DataCollection message = mock(DataCollection.class);
-    ConnectionContext.require(session).activate();
-    ConnectionContext.require(session).enqueueInbound(message);
-
-    // Give the virtual thread time to process the enqueued message
-    Thread.sleep(100);
-
-    verify(manager).emitEvent(ServerEvent.SESSION_READ_MESSAGE, session, message);
-  }
 
   @Test
   @DisplayName("toString with non-null reliableRemoteAddress and datagramRemoteAddress covers non-null branches")
@@ -930,32 +871,7 @@ class ConnectionImplTest {
     serverSide.close();
   }
 
-  @Test
-  @DisplayName("processInboundQueue handles InterruptedException by setting interrupt flag and exiting")
-  void testProcessInboundQueueHandlesInterruptedException() throws Exception {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).configureMaxInboundQueueSize(0);
-    ConnectionContext.require(session).activate();
 
-    Field inboundField = ConnectionImpl.class.getDeclaredField("inboundProcess");
-    inboundField.setAccessible(true);
-    Thread inboundProcess = (Thread) inboundField.get(session);
-    inboundProcess.interrupt();
-
-    inboundProcess.join(1000);
-    assertFalse(inboundProcess.isAlive());
-  }
-
-  @Test
-  @DisplayName("enqueueInbound throws InboundQueueFullException when queue is at capacity")
-  void testEnqueueInboundThrowsWhenQueueFull() {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).configureMaxInboundQueueSize(1);
-    ConnectionContext.require(session).configureOutboundQueue(OutboundQueueImpl.newInstance());
-    DataCollection msg = mock(DataCollection.class);
-    ConnectionContext.require(session).enqueueInbound(msg);
-    assertThrows(InboundQueueFullException.class, () -> ConnectionContext.require(session).enqueueInbound(msg));
-  }
 
   @Test
   @DisplayName("isOrphan returns true when session is old and not associated to player")
@@ -978,24 +894,6 @@ class ConnectionImplTest {
     assertTrue(session.isIdle());
   }
 
-  @Test
-  @DisplayName("processInboundQueue catches Throwable from emitEvent without crashing thread")
-  void testProcessInboundQueueCatchesThrowableFromEmitEvent() throws Exception {
-    ConnectionImpl session = (ConnectionImpl) ConnectionImpl.newInstance();
-    ConnectionManager manager = mock(ConnectionManager.class);
-    ConnectionContext.require(session).configureConnectionManager(manager);
-    ConnectionContext.require(session).configureMaxInboundQueueSize(0);
-
-    Mockito.doThrow(new RuntimeException("emit failed"))
-        .when(manager).emitEvent(ArgumentMatchers.any(),
-            ArgumentMatchers.any(), ArgumentMatchers.any());
-
-    ConnectionContext.require(session).activate();
-    ConnectionContext.require(session).enqueueInbound(mock(DataCollection.class));
-
-    Thread.sleep(200);
-    assertTrue(session.isActivated());
-  }
 
   @Test
   @DisplayName("Session.close() no-arg default method delegates to the two-arg close")
@@ -1010,21 +908,6 @@ class ConnectionImplTest {
     }
   }
 
-  @Test
-  @DisplayName("enqueueInbound logs slow-consuming warning when queue exceeds threshold")
-  void testEnqueueInboundLogsSlowConsumingWarning() {
-    Connection session = ConnectionImpl.newInstance();
-    OutboundQueue outboundQueue = mock(OutboundQueue.class);
-    when(outboundQueue.getSnapshotSize()).thenReturn(0);
-    ConnectionContext.require(session).configureOutboundQueue(outboundQueue);
-    ConnectionContext.require(session).configureSlowConsumingInboundQueueWarningThreshold(1);
-    ConnectionContext.require(session).configureMaxInboundQueueSize(0);
-    DataCollection msg = mock(DataCollection.class);
-    // The second call reaches the threshold; the third warning is suppressed.
-    ConnectionContext.require(session).enqueueInbound(msg);
-    ConnectionContext.require(session).enqueueInbound(msg);
-    assertDoesNotThrow(() -> ConnectionContext.require(session).enqueueInbound(msg));
-  }
   @Test
   @DisplayName("Test close retires session-owned writable retry registration exactly once")
   void testCloseRetiresLegacyWritableRetryExactlyOnce() throws Exception {
@@ -1073,7 +956,8 @@ class ConnectionImplTest {
   void configuredStreamClosesExactRouteOnlyOnce() throws Exception {
     var route = mock(ApplicationConnection.class);
     when(route.closeAsync()).thenReturn(CompletableFuture.completedFuture(null));
-    var connection = ConnectionImpl.newProviderStream(route, new InetSocketAddress("127.0.0.1", 9090), false);
+    var connection = ConnectionImpl.newProviderStream(route, new InetSocketAddress("127.0.0.1", 9090),
+        new DatagramAssociationScope("game", 0));
     var context = ConnectionContext.require(connection);
     var manager = mock(ConnectionManager.class);
     context.configureConnectionManager(manager);
@@ -1087,6 +971,16 @@ class ConnectionImplTest {
     verify(route, times(1)).closeAsync();
     assertTrue(context.streamCleanup().toCompletableFuture().isDone());
     assertFalse(connection.isActivated());
+  }
+
+  /** Connection owns no decoded application-message backlog or persistent consuming thread. */
+  @Test
+  void connectionHasNoApplicationRequestQueueOrWorker() {
+    assertTrue(Arrays.stream(ConnectionImpl.class.getDeclaredFields())
+        .noneMatch(field -> BlockingQueue.class.isAssignableFrom(field.getType())
+            || Thread.class.isAssignableFrom(field.getType())));
+    assertTrue(Arrays.stream(ConnectionContext.class.getMethods())
+        .noneMatch(method -> method.getName().equals("enqueueInbound")));
   }
 
 }

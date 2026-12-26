@@ -17,7 +17,7 @@ the Maven build. Normal verification does not sign, install or publish artifacts
 | Area | Coverage |
 | --- | --- |
 | Modules | Independent compilation of transport and Player-incarnation components; class origins; dependency and physical ownership separation. |
-| Networking | TCP, UDP, WebSocket and HTTP startup; packet framing, ordering, queue limits, exact outbound ownership, native Stream bridge absence, provider-neutral transport kind and coalescing, named startup isolation, provider-owned option/receive bounds, canonical connection queue settings, multiple named Stream listeners and per-listener capacity, scoped Datagram ownership and per-connection companion advertisement, pre-ready admission fencing, collision rollback and clean rebind, transport lifecycle and shutdown. |
+| Networking | TCP, UDP, WebSocket and HTTP startup; packet framing, ordering, queue limits, exact outbound ownership, native Stream bridge absence, provider-neutral transport kind and coalescing, named startup isolation, provider-owned option/receive bounds, canonical connection queue settings, multiple named Stream, Message and Datagram listeners and per-listener capacity, shared OR and isolated Datagram ownership and per-connection companion advertisement, pre-ready admission fencing, collision rollback and clean rebind, transport lifecycle and shutdown. |
 | Player lifecycle | Authentication, replacement, cross-transport recovery, token rotation, bounded replay, stale generation fencing and termination. |
 | Commands | Event/command routing, rate limits, FIFO mailboxes, bounded concurrency and cancellation. |
 | Rooms | Membership, discovery, typed replication, audience visibility and revisioned updates. |
@@ -32,11 +32,10 @@ in transport-websocket, and the Jetty container in tenio-http. Runtime
 composes these providers and owns the application codec and admission.
 The source and artifact gates reject misplaced provider classes, duplicate
 types, unexpected leaf dependencies and new concrete NIO/Jetty dependencies
-in runtime. One native NIO constructor used by historical comparison tests
-remains in the runtime connection manager until the fixture bridge is retired.
-The provider-facade refusal and packet-write event interfaces also remain
-in runtime because their parameters depend on SPI/runtime types. They are
-not separate public Player lifecycle objects.
+in runtime. Benchmark sources own the historical Zero implementation and its socket settings.
+The API owns Packet, ConnectionRefusal and the public refusal and packet-write events.
+The launcher tests cover simultaneous named listeners, disabling a companion, exact capacity,
+occupied HTTP and transport ports, fresh-process switchback and authenticated recovery.
 
 ## Application integration
 

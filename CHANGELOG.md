@@ -3,18 +3,23 @@
 ## Unreleased (2.0.0)
 
 ### Architecture and API
+- Require named game listeners. Retire raw socket XML, manual pilot startup, fixed protocol slots and the global UDP port. Migrate launcher coverage to named topologies.
+- Verify the HTTP bind at the configured server address before readiness. Enforce player capacity atomically and protect current owners from stale removal.
 - Consolidate the public authenticated lifecycle into Player. Remove the separate Session contract and Session-addressed response methods; preserve exact incarnation and physical binding generation for recovery and stale-work fencing.
 - Replace protocol-named UDP response methods with `DeliveryRoute` (reliable, prefer Datagram, Datagram only), independent of queued-message delivery options. Document object lifecycles and continuity in the dedicated lifecycle guide.
 - Resolve reliable and datagram delivery through exact physical endpoint ownership. Retain endpoint framing, queue and write completion semantics; reject ambiguous ownership and skip unavailable paths without retry.
-- Unify Stream and Message address-policy rejections in `EventConnectionRefused`, exposing the actual provider-owned physical facade before player admission. Keep the datagram companion-access validation contract separate.
+- Unify Stream and Message address-policy rejections in `EventConnectionRefused`, exposing immutable ConnectionRefusal metadata before player admission. Keep the datagram companion-access validation contract separate.
 - Remove native Netty channel ownership from runtime connection management and retire the WebSocket-specific refusal event. Reliable Message connections use the provider facade, including address admission, physical close and refusal reporting. Keep historical native fixtures test-only.
-- Retire the runtime-owned WebSocket bridge. All Message listeners, including internal raw fixtures, use the validated provider lifecycle and physical response route. Preserve the old bridge only in historical test sources; verify fragmentation, interleaved ping/pong, empty/text rejection and artifact absence.
+- Retire the runtime-owned WebSocket bridge. All Message listeners use the validated provider lifecycle and physical response route. Preserve the old bridge only in historical test sources; verify fragmentation, interleaved ping/pong, empty/text rejection and artifact absence.
 - Discover reliable Message providers through the transport SPI; move named WebSocket TLS, frame reassembly and control frames into its provider. Process complete application messages and route final responses through the current physical connection. Add independent Message-provider and named cross-transport recovery acceptance.
 - Discover reliable single-stream listener factories via the transport SPI, retain provider settings through bootstrap and register actual provider identity on physical connections. Run an isolated external-provider JAR acceptance test.
+- Retire the fixed processor admission worker pool, generic request queues and priority policy from production. Bound live authentication virtual tasks; keep historical helper tests in benchmarks.
+- Remove Connection-owned decoded request queues and permanent consumers; share bounded Player command/event execution and expose rejected admission metrics. Preserve ordered application input, exact owner checks and outbound delivery buffers.
+- Move the remaining generic Zero-named ingress/Datagram packages to neutral runtime packages; move public refusal and packet-write event contracts to API without a provider facade dependency.
+- Support multiple named Message and Datagram listeners and explicit OR Stream dependencies with one companion per Stream. Use the strictest provider-owned receive bound across eligible peers, exact physical owner routing and gated topology activation. Simplify the recommended names to game, motion and web.
 - Scope a Datagram companion to its exact named Stream listener, including same-provider multi-Stream configurations. Fence wrong-scope, stale and wrong-peer associations; advertise the available companion through `ServerApi.getDatagramPort(Connection)` rather than a global UDP port. Add a transport relationship guide and packaged acceptance.
 - Support multiple named Stream listeners, including repeated instances of the same provider on distinct ports. Retain independent admission caps and exact outbound owners, gate application admission until all Stream binds succeed, and remove the named Stream socket identity slot.
-- Decouple named startup from the synthetic raw TCP selector and remove the public manual stream pilot opener. Move raw fixture selection/settings out of SPI; verify named bind rollback and rebind. Retain the legacy fixture path only until named listener topology supersedes its coverage.
-- Replace fixed transport metadata with provider-neutral TransportKind. Rename the active stream endpoint, framing adapter and datagram association contracts; preserve packet bytes, named provider IDs and historical test coverage. Isolate raw socket configuration slots in runtime and verify exact datagram retirement.
+- Replace fixed transport metadata with provider-neutral TransportKind. Rename the active stream endpoint, framing adapter and datagram association contracts; preserve packet bytes, named provider IDs and historical test coverage. Verify exact datagram retirement.
 - Retire native stream socket and selector ownership from the runtime, keeping StreamIngress application framing and historical Zero native fixtures in benchmark test sources. Verify no concrete provider or native socket references in the packaged runtime.
 - Discover connectionless listener factories through SPI; carry validated options to the provider and route authenticated datagrams without exposing native socket handles to Core. Test an independently compiled companion provider.
 - Moved named transport defaults, option validation and UDP companion rules into discoverable transport-module schemas. Reject missing or duplicate schemas and enabled transports without a runtime binding.
@@ -40,7 +45,7 @@
 ### Networking and lifecycle
 - Added named XML transport providers and a separate HTTP service section. Validates endpoint names, provider options, independent UDP topology and port conflicts; reports explicit defaults and scoped overrides.
 - Unified connection-owned queue setting names across XML, runtime and configuration logging; removed old session-prefixed queue keys and obsolete allow-change-session option.
-- Eliminated synthetic provider-global worker, buffer and TLS settings from named startup; each datagram provider schema resolves its own receive limit, with historical scalar keys isolated in the raw fixture path.
+- Eliminated synthetic provider-global worker, buffer and TLS settings from named startup; each datagram provider schema resolves its own receive limit, with retired scalar keys rejected during validation.
 - Preserved standalone application startup with TCP, UDP, WebSocket and HTTP; retained host lifecycle adapters for Spring Boot, Micronaut, Quarkus and Vert.x.
 - Added bounded stream ingress, ordered writes, explicit cancellation and drain deadlines, admission limits and transport diagnostics.
 - Improved connection replacement, recovery fencing, shutdown ordering and cleanup after disconnect.

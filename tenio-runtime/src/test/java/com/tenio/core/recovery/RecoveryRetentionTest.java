@@ -34,8 +34,8 @@ import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
-import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
-import com.tenio.core.server.core.ZeroProcessorImpl;
+import com.tenio.core.network.datagram.DatagramChannelManager;
+import com.tenio.core.server.core.ConnectionLifecycleImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -82,11 +82,11 @@ class RecoveryRetentionTest {
         var policy = new RecoveryManagerTest.Policy();
         try (var manager = new DefaultRecoveryManager(policy, ignored -> {})) {
             String token = enrolled ? manager.issue(player) : null;
-            var processor = ZeroProcessorImpl.newInstance(mock(EventManager.class), api, mock(DatagramChannelManager.class));
+            var processor = ConnectionLifecycleImpl.newInstance(mock(EventManager.class), api, mock(DatagramChannelManager.class));
             processor.setPlayerManager(players);
             processor.setKeepPlayerOnDisconnection(legacyKeep);
             processor.configureRecovery(manager, policy);
-            var method = ZeroProcessorImpl.class.getDeclaredMethod("processSessionWillBeClosed",
+            var method = ConnectionLifecycleImpl.class.getDeclaredMethod("processSessionWillBeClosed",
                     Connection.class, ConnectionDisconnectMode.class, PlayerDisconnectMode.class);
             method.setAccessible(true);
             var playerReason = reason == ConnectionDisconnectMode.CLIENT_REQUEST
@@ -123,10 +123,10 @@ class RecoveryRetentionTest {
         var policy = new RecoveryManagerTest.Policy();
         try (var manager = new DefaultRecoveryManager(policy, ignored -> {})) {
             manager.issue(player);
-            var processor = ZeroProcessorImpl.newInstance(mock(EventManager.class), api, mock(DatagramChannelManager.class));
+            var processor = ConnectionLifecycleImpl.newInstance(mock(EventManager.class), api, mock(DatagramChannelManager.class));
             processor.setPlayerManager(players);
             processor.configureRecovery(manager, policy);
-            var method = ZeroProcessorImpl.class.getDeclaredMethod("processSessionWillBeClosed",
+            var method = ConnectionLifecycleImpl.class.getDeclaredMethod("processSessionWillBeClosed",
                     Connection.class, ConnectionDisconnectMode.class, PlayerDisconnectMode.class);
             method.setAccessible(true);
             method.invoke(processor, session, ConnectionDisconnectMode.RECONNECTION, PlayerDisconnectMode.RECONNECTION);

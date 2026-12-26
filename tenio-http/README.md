@@ -34,6 +34,8 @@
 
 ## Module boundary
 
+Jetty binds the shared server address and the named HTTP service port synchronously. A failed bind prevents readiness.
+
 Jetty HTTP listener and servlet container.
 
 Direct reactor dependencies: none.

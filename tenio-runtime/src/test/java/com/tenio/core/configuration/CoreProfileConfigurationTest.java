@@ -76,14 +76,14 @@ class CoreProfileConfigurationTest {
     configuration.load(writeXml("<Properties><Property name=\"profile\">" + value
         + "</Property></Properties>").toString());
 
-    assertEquals(value, configuration.getString(CoreConfigurationType.PROFILE));
+    assertEquals(value.strip(), configuration.getString(CoreConfigurationType.PROFILE));
     assertEquals(Set.of("world", "game"), selectedProfiles(configuration));
   }
 
   @Test
-  void missingRequiredPropertyFailsBeforeCustomExtensionProcessing() throws Exception {
+  void invalidProfileFailsBeforeCustomExtensionProcessing() throws Exception {
     var configuration = new TrackingConfiguration();
-    Path file = writeXml("<Properties><Property name=\"server-name\">Test</Property>"
+    Path file = writeXml("<Properties><Property name=\"profile\">,,,</Property>"
         + "</Properties><Extension><Properties><Property name=\"profile\">world</Property>"
         + "</Properties></Extension>");
 
@@ -145,7 +145,7 @@ class CoreProfileConfigurationTest {
   }
 
   @Test
-  void legacyIntervalsAreIgnoredWhileProfileStillLoads() throws Exception {
+  void retiredSchedulesAreRejectedBeforeConfigurationIsPublished() throws Exception {
     var configuration = new DefaultCoreConfiguration();
     var schedules = new StringBuilder("<Configuration><Schedules>");
     for (String name : Set.of("ccu-scan-interval", "deadlock-scan-interval",
@@ -155,11 +155,11 @@ class CoreProfileConfigurationTest {
     }
     schedules.append("<Task name='removed-room-scan-interval'>17</Task>");
     schedules.append("<Task name='main-connection-keepalive-scan-interval'>5</Task></Schedules></Configuration>");
-    configuration.load(writeXml("<Properties><Property name='profile'>world</Property></Properties>"
-        + schedules).toString());
+    assertThrows(IllegalArgumentException.class, () -> configuration.load(
+        writeXml("<Properties><Property name='profile'>world</Property></Properties>" + schedules).toString()));
     assertFalse(configuration.isDefined(CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN));
     assertTrue(CoreConfigurationType.getByValue("removed-room-scan-interval") == null);
-    assertEquals(Set.of("world"), selectedProfiles(configuration));
+    assertFalse(configuration.isDefined(CoreConfigurationType.PROFILE));
   }
 
   @Test
@@ -177,6 +177,9 @@ class CoreProfileConfigurationTest {
 
   private Path writeXml(String body) throws Exception {
     Path file = Files.createTempFile(directory, "configuration-", ".xml");
+    var listeners = "<Transports><Transport name='game' provider='nio-tcp' port='8032'/></Transports>";
+    body = body.contains("<Network>") ? body.replace("<Network>", "<Network>" + listeners)
+        : body + "<Network>" + listeners + "</Network>";
     return Files.writeString(file, "<?xml version=\"1.0\"?><Server>" + body + "</Server>");
   }
 

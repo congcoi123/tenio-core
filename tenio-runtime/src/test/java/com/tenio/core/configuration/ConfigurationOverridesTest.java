@@ -31,9 +31,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tenio.core.configuration.define.CoreConfigurationType;
-import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
-import com.tenio.core.network.configuration.SocketConfiguration;
-import com.tenio.core.network.configuration.SocketConfigurationType;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -61,38 +58,41 @@ class ConfigurationOverridesTest {
 
     @Test
     void overridesEveryScalarConfigurationKeyEvenWhenItsXmlSectionIsMissing() throws Exception {
-        var file = writeXml("<Server/>");
+        var file = writeXml("<Server><Network><Transports><Transport name=\"game\" provider=\"nio-tcp\" port=\"8032\"/></Transports></Network></Server>");
         var args = new ArrayList<String>();
         args.add(file.toString());
         for (var key : CoreConfigurationType.values()) {
             if (!key.getValue().endsWith("-configuration")) {
-                args.add("--" + key.getValue() + "=override");
+                args.add("--" + key.getValue() + "=" + scalar(key));
             }
         }
 
-        for (var key : LegacyProviderConfigurationType.values()) {
-            args.add("--" + key.getValue() + "=override");
-        }
         var source = read(args.toArray(String[]::new));
         var configuration = load(source);
 
         assertEquals(Set.of("override"), source.profiles());
         for (var key : CoreConfigurationType.values()) {
             if (!key.getValue().endsWith("-configuration")) {
-                assertEquals("override", configuration.getString(key), key.getValue());
+                assertEquals(scalar(key), configuration.getString(key), key.getValue());
             }
         }
-        for (var key : LegacyProviderConfigurationType.values()) {
-            assertEquals("override", configuration.getString(key), key.getValue());
-            assertNull(CoreConfigurationType.getByValue(key.getValue()));
-        }
-        assertEquals("<Server/>", Files.readString(file));
+        assertEquals("<Server><Network><Transports><Transport name=\"game\" provider=\"nio-tcp\" port=\"8032\"/></Transports></Network></Server>", Files.readString(file));
+    }
+
+    private static String scalar(CoreConfigurationType key) {
+        return switch (key) {
+            case PROFILE, SERVER_NAME, SERVER_ID, SERVER_VERSION_NAME -> "override";
+            case SERVER_ADDRESS -> "127.0.0.1";
+            case PROP_KEEP_PLAYER_ON_DISCONNECTION -> "true";
+            default -> "12";
+        };
     }
 
     @Test
     void mergesAnExplicitFileAndPreservesEmptyValuesAndEqualsSigns() throws Exception {
         var file = writeXml("""
                 <Server>
+                  <Network><Transports><Transport name="game" provider="nio-tcp" port="8032"/></Transports></Network>
                   <Properties><Property name="profile">xml</Property>
                     <Property name="server-name">XML server</Property></Properties>
                   <Extension><Properties><Property name="welcome">old</Property>
@@ -112,35 +112,20 @@ class ConfigurationOverridesTest {
     }
 
     @Test
-    void editsSocketAttributesAddsSocketsAndDisablesBundledTcp() throws Exception {
-        var source = read("--socket.tcp.enabled=false", "--socket.udp.cache-size=2",
-                "--socket.udp.port=20005", "--socket.udp.name=Demo UDP",
-                "--socket.websocket.port=8041", "--socket.http.port=9090");
-        var config = load(source);
-
-        assertNull(config.get(CoreConfigurationType.NETWORK_TCP));
-        assertEquals(new SocketConfiguration("Demo UDP", SocketConfigurationType.UDP, 20005, 2),
-                config.get(CoreConfigurationType.NETWORK_UDP));
-        assertEquals(new SocketConfiguration("websocket", SocketConfigurationType.WEB_SOCKET, 8041, 1),
-                config.get(CoreConfigurationType.NETWORK_WEBSOCKET));
-        assertEquals(new SocketConfiguration("http", SocketConfigurationType.HTTP, 9090, 1),
+    void overridesNamedEndpointsAndRetainsProviderIdentity() throws Exception {
+        var config = load(read("--transport.motion.enabled=true", "--transport.motion.port=20005",
+                "--transport.web.enabled=true", "--transport.web.port=8041", "--service.rest.enabled=true"));
+        assertEquals(20005, config.configuredDatagrams().get("motion").settings().config().port());
+        assertEquals(8041, config.configuredMessages().get("web").config().port());
+        assertEquals("nio-tcp", config.configuredStreams().get("game").provider().id());
+        assertEquals(new HttpServiceConfiguration("rest", 9090),
                 config.get(CoreConfigurationType.NETWORK_HTTP));
-    }
-
-    @Test
-    void canReplaceTheTypeOfAnExistingSocketWithoutLosingItsOtherFields() throws Exception {
-        var config = load(read("--socket.tcp.type=websocket", "--profile=default"));
-
-        assertEquals(new SocketConfiguration("tcp", SocketConfigurationType.WEB_SOCKET, 8032, 1),
-                config.get(CoreConfigurationType.NETWORK_WEBSOCKET));
-        assertNull(config.get(CoreConfigurationType.NETWORK_TCP));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"\n", "\r\n"})
     void labelsTheSuppliedScalarAndExactSocketFieldsOnlyInTheStartupLog(String newline) throws Exception {
-        var source = read("--server-name=Game Server", "--socket.tcp.port=8033",
-                "--socket.udp.port=20004", "--socket.udp.cache-size=2", "--extension.greeting=Hello");
+        var source = read("--server-name=Game Server", "--transport.game.port=8034", "--extension.greeting=Hello");
         var configuration = load(source);
         var json = configuration.toString();
         var rendered = json.replace("\r\n", "\n").replace("\n", newline);
@@ -148,27 +133,10 @@ class ConfigurationOverridesTest {
 
         assertTrue(log.contains("\"SERVER_NAME\" : \"Game Server\""), log);
         assertTrue(log.matches("(?s).*\"Game Server\",? \\[overridden\\].*"), log);
-        assertTrue(log.contains("\"port\" : 8033, [overridden]"), log);
-        assertTrue(log.contains("\"port\" : 20004, [overridden]"), log);
-        assertTrue(log.contains("\"cacheSize\" : 2 [overridden]"), log);
-        assertTrue(log.lines().anyMatch(line -> line.strip().equals("\"cacheSize\" : 1")), log);
-        assertTrue(log.endsWith("extension.greeting [overridden]"), log);
+        assertTrue(source.description().contains("8034"));
+        assertTrue(log.contains("extension.greeting [overridden]"), log);
         assertEquals(json, configuration.toString());
         assertFalse(json.contains("[overridden]"), json);
-    }
-
-    @Test
-    void labelsRetypedSocketsAndListsDisabledSocketsByOptionName() throws Exception {
-        var source = read("--socket.tcp.type=websocket", "--socket.tcp.port=8034");
-        var log = source.formatStartupLog(load(source).toString());
-        assertTrue(log.contains("\"NETWORK_WEBSOCKET\""), log);
-        assertTrue(log.contains("\"type\" : \"WEB_SOCKET\", [overridden]"), log);
-        assertTrue(log.contains("\"port\" : 8034, [overridden]"), log);
-
-        var disabled = read("--socket.tcp.enabled=false");
-        log = disabled.formatStartupLog(load(disabled).toString());
-        assertFalse(log.contains("\"NETWORK_TCP\""), log);
-        assertTrue(log.endsWith("socket.tcp.enabled [overridden]"), log);
     }
 
     @Test
@@ -187,25 +155,9 @@ class ConfigurationOverridesTest {
     }
 
     @Test
-    void explicitTransportSelectionCanBeOverriddenWithoutChangingXml() throws Exception {
-        var file = writeXml("<Server><Properties><Property name=\"profile\">default</Property>"
-                + "</Properties><Network><Properties>"
-                + "<Property name=\"tcp-transport-selection\">nio-default</Property>"
-                + "</Properties></Network></Server>");
-        var source = read(file.toString(),
-                "--tcp-transport-selection=nio-with-local-staged:19005:32");
-        var config = load(source);
-        assertEquals("nio-with-local-staged:19005:32",
-                config.getString(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
-        assertTrue(source.formatStartupLog(config.toString()).contains("[overridden]"));
-        assertTrue(Files.readString(file).contains(">nio-default</Property>"));
-    }
-
-    @Test
     void transportSelectionDefaultsToPrimaryNioWhenOmitted() throws Exception {
         var config = load(read());
-        assertNull(config.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
-        assertEquals(2048, config.configuredStreams().get("tcp").maxConnections());
+        assertEquals(2048, config.configuredStreams().get("game").maxConnections());
     }
 
     @Test
@@ -225,23 +177,20 @@ class ConfigurationOverridesTest {
     @Test
     void reusedConfigurationCannotRetainOldOptInSelection() throws Exception {
         var config = new DefaultCoreConfiguration();
-        var staged = read("--tcp-transport-selection=nio-with-local-staged:19005:32");
+        var staged = read("--transport.game.property.max-connections=32");
         config.loadPrepared(staged.path(), staged);
         var defaults = read();
         assertThrows(IllegalArgumentException.class,
                 () -> config.loadPrepared(defaults.path(), defaults));
         config.clear();
         config.loadPrepared(defaults.path(), defaults);
-        assertNull(config.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
-        assertEquals(2048, config.configuredStreams().get("tcp").maxConnections());
+        assertEquals(2048, config.configuredStreams().get("game").maxConnections());
     }
 
     private ConfigurationSource read(String... args) throws Exception {
-        boolean legacy = Arrays.stream(args).anyMatch(argument ->
-                argument.startsWith("--socket.") || argument.startsWith("--tcp-transport-selection="));
         boolean explicit = Arrays.stream(args).anyMatch(argument ->
                 argument.startsWith("--config=") || !argument.startsWith("--"));
-        if (legacy && !explicit) {
+        if (!explicit) {
             try (var stream = getClass().getResourceAsStream("/configuration.runtime-baseline.xml")) {
                 var baseline = Files.createTempFile(directory, "runtime-baseline-", ".xml");
                 Files.copy(Objects.requireNonNull(stream), baseline,

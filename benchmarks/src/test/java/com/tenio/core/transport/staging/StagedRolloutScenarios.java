@@ -24,8 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.staging;
 
-import com.tenio.core.configuration.legacy.LocalStreamPilotSettings;
-import com.tenio.core.configuration.legacy.TcpTransportSelection;
 import com.tenio.core.transport.api.ConnectionId;
 import com.tenio.core.transport.channel.ReliableStream;
 import com.tenio.core.transport.channel.StreamId;
@@ -169,15 +167,15 @@ public final class StagedRolloutScenarios {
 
   static void defaultNioOmitsLocalCompanion() {
     for (String value : new String[] {null, "nio-default", " nio-default "}) {
-      var selection = TcpTransportSelection.parse(value);
+      var selection = HistoricalSelection.parse(value);
       require(selection.localStaged().isEmpty(), "default NIO must not open a staged listener");
       selection.validateListeners(false, 19005);
     }
-    var selection = TcpTransportSelection.parse("nio-with-local-staged:19005:32");
-    require(selection.localStaged().orElseThrow().equals(new LocalStreamPilotSettings(19005, 32)),
+    var selection = HistoricalSelection.parse("nio-with-local-staged:19005:32");
+    require(selection.localStaged().orElseThrow().equals(new HistoricalCapacity(19005, 32)),
         "explicit port and capacity");
     selection.validateListeners(true, 19001, 19002, 19003, 19004);
-    require(TcpTransportSelection.parse("nio-with-local-staged:65535:64")
+    require(HistoricalSelection.parse("nio-with-local-staged:65535:64")
         .localStaged().orElseThrow().maxConnections() == 64, "upper configured bound");
   }
 
@@ -188,7 +186,7 @@ public final class StagedRolloutScenarios {
         "nio-with-local-staged:19005", "nio-with-local-staged:0.0.0.0:19005:8",
         "nio-with-local-staged:19005:8:extra", "nio-with-local-staged:+19005:8")) {
       try {
-        TcpTransportSelection.parse(value);
+        HistoricalSelection.parse(value);
         throw new AssertionError("invalid selection accepted: " + value);
       } catch (IllegalArgumentException expected) {
         // Invalid selection cannot start or silently select a different transport.
@@ -197,7 +195,7 @@ public final class StagedRolloutScenarios {
   }
 
   static void companionSelectionRejectsListenerConflicts() {
-    var selection = TcpTransportSelection.parse("nio-with-local-staged:19005:8");
+    var selection = HistoricalSelection.parse("nio-with-local-staged:19005:8");
     for (int position = 0; position < 4; position++) {
       int[] ports = {19001, 19002, 19003, 19004};
       ports[position] = 19005;
@@ -217,20 +215,20 @@ public final class StagedRolloutScenarios {
   }
 
   static void replacementSelectionOwnsOnlyTheConfiguredPort() {
-    var selection = TcpTransportSelection.parse("local-staged-replacement:19005:32");
+    var selection = HistoricalSelection.parse("local-staged-replacement:19005:32");
     require(selection.replacesPrimaryTcp(), "replacement suppresses the primary TCP listener");
     require("local-staged-replacement".equals(selection.modeName()), "replacement diagnostic");
-    require(selection.localStaged().orElseThrow().equals(new LocalStreamPilotSettings(19005, 32)),
+    require(selection.localStaged().orElseThrow().equals(new HistoricalCapacity(19005, 32)),
         "replacement uses the explicit configured TCP port and capacity");
     selection.validateReplacement("127.0.0.1", 19005, false, false, -1);
     selection.validateReplacement("127.0.0.1", 19005, false, false, 19004);
-    require(!TcpTransportSelection.parse("nio-with-local-staged:19005:32").replacesPrimaryTcp(),
+    require(!HistoricalSelection.parse("nio-with-local-staged:19005:32").replacesPrimaryTcp(),
         "companion preserves the primary TCP listener");
-    require(!TcpTransportSelection.parse("nio-default").replacesPrimaryTcp(), "NIO remains default");
+    require(!HistoricalSelection.parse("nio-default").replacesPrimaryTcp(), "NIO remains default");
   }
 
   static void replacementRejectsNonLocalOrUnsupportedConfiguration() {
-    var selection = TcpTransportSelection.parse("local-staged-replacement:19005:8");
+    var selection = HistoricalSelection.parse("local-staged-replacement:19005:8");
     for (String address : new String[] {null, "0.0.0.0", "localhost", "::1", "127.0.0.2"}) {
       expectInvalid(() -> selection.validateReplacement(address, 19005, false, false, -1));
     }
@@ -241,7 +239,7 @@ public final class StagedRolloutScenarios {
     expectInvalid(() -> selection.validateReplacement("127.0.0.1", 19005, false, false, 0));
     expectInvalid(() -> selection.validateReplacement("127.0.0.1", 19005, false, false, 19005));
     expectInvalid(() -> selection.validateListeners(true, 19004));
-    expectInvalid(() -> TcpTransportSelection.parse("nio-default").validateReplacement(
+    expectInvalid(() -> HistoricalSelection.parse("nio-default").validateReplacement(
         "127.0.0.1", 19005, false, false, -1));
   }
 
@@ -250,7 +248,7 @@ public final class StagedRolloutScenarios {
         "local-staged-replacement:0:8", "local-staged-replacement:65536:8",
         "local-staged-replacement:19005:0", "local-staged-replacement:19005:65",
         "local-staged-replacement:127.0.0.1:19005:8", "local-staged-replacement:19005:8:extra")) {
-      expectInvalid(() -> TcpTransportSelection.parse(value));
+      expectInvalid(() -> HistoricalSelection.parse(value));
     }
   }
 
@@ -313,7 +311,7 @@ public final class StagedRolloutScenarios {
   }
 
   static void replacementUdpRequiresAnIndependentBoundedLocalConfiguration() {
-    var selection = TcpTransportSelection.parse("local-staged-replacement:19005:32");
+    var selection = HistoricalSelection.parse("local-staged-replacement:19005:32");
     selection.validateReplacementWithUdp("127.0.0.1", 19005, 19006, 1, 1, 1024, false, 19004);
     selection.validateReplacementWithUdp("127.0.0.1", 19005, -1, 0, 0, 0, false, -1);
     expectInvalid(() -> selection.validateReplacementWithUdp(
@@ -335,7 +333,7 @@ public final class StagedRolloutScenarios {
   }
 
   static void replacementHttpRequiresDistinctFixedEndpoint() {
-    var selection = TcpTransportSelection.parse("local-staged-replacement:19005:32");
+    var selection = HistoricalSelection.parse("local-staged-replacement:19005:32");
     selection.validateReplacementListeners("127.0.0.1", 19005, 19006, 1, 1, 1024, 19007, 19004);
     selection.validateReplacementListeners("127.0.0.1", 19005, -1, 0, 0, 0, 19007, -1);
     selection.validateReplacementListeners("127.0.0.1", 19005, -1, 0, 0, 0, -1, -1);
@@ -347,7 +345,7 @@ public final class StagedRolloutScenarios {
         "0.0.0.0", 19005, -1, 0, 0, 0, 19007, -1));
     expectInvalid(() -> selection.validateReplacementListeners(
         "127.0.0.1", 19005, 19006, 2, 1, 1024, 19007, 19004));
-    expectInvalid(() -> TcpTransportSelection.parse("nio-default").validateReplacementListeners(
+    expectInvalid(() -> HistoricalSelection.parse("nio-default").validateReplacementListeners(
         "127.0.0.1", 19005, -1, 0, 0, 0, 19007, -1));
     // Older boolean validation overloads deliberately retain their former contract.
     expectInvalid(() -> selection.validateReplacementWithUdp(
@@ -1050,27 +1048,27 @@ public final class StagedRolloutScenarios {
   }
 
   static void stagedCapacityWorkloadMeasuresTraffic() throws Exception {
-    capacityWorkload(LocalStreamPilotSettings.defaults(0), 64, "staged-capacity-workload");
+    capacityWorkload(HistoricalCapacity.defaults(0), 64, "staged-capacity-workload");
   }
 
   static void stagedSettingsBoundAndExerciseLargerCapacity() throws Exception {
-    var defaults = LocalStreamPilotSettings.defaults(0);
+    var defaults = HistoricalCapacity.defaults(0);
     require(defaults.maxConnections() == 8, "default remains eight");
-    var upper = new LocalStreamPilotSettings(65_535, 64);
+    var upper = new HistoricalCapacity(65_535, 64);
     require(upper.accountedTransportBytes() == 64L * 592 * 1024, "buffer allowance");
     for (int[] invalid : List.of(new int[] {-1, 8}, new int[] {65_536, 8},
         new int[] {0, 0}, new int[] {0, 65}, new int[] {0, Integer.MAX_VALUE})) {
       try {
-        new LocalStreamPilotSettings(invalid[0], invalid[1]);
+        new HistoricalCapacity(invalid[0], invalid[1]);
         throw new AssertionError("invalid pilot settings accepted");
       } catch (IllegalArgumentException expected) {
         // No endpoint or executor was constructed.
       }
     }
-    capacityWorkload(new LocalStreamPilotSettings(0, 16), 32, "configured-capacity-workload");
+    capacityWorkload(new HistoricalCapacity(0, 16), 32, "configured-capacity-workload");
   }
 
-  private static void capacityWorkload(LocalStreamPilotSettings settings, int rounds, String label)
+  private static void capacityWorkload(HistoricalCapacity settings, int rounds, String label)
       throws Exception {
     int peers = settings.maxConnections();
     int bytesPerRequest = 16;
@@ -1081,7 +1079,7 @@ public final class StagedRolloutScenarios {
     try (var app = Executors.newFixedThreadPool(peers);
          var clients = Executors.newVirtualThreadPerTaskExecutor()) {
       var endpoint = new StreamPacketEndpoint(new NioTcpStreamTransportProvider(), settings.port(), peers,
-          LocalStreamPilotSettings.MAX_INPUT_CHUNKS, LocalStreamPilotSettings.MAX_INPUT_BYTES, app,
+          HistoricalCapacity.MAX_INPUT_CHUNKS, HistoricalCapacity.MAX_INPUT_BYTES, app,
           (id, replies) -> bytes -> replies.write(ByteBuffer.wrap(bytes)), failures::add);
       try {
         get(endpoint.start());

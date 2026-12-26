@@ -24,14 +24,12 @@ THE SOFTWARE.
 
 package com.tenio.core;
 
+import com.tenio.core.configuration.HttpServiceConfiguration;
+
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectMethod;
 
 import com.tenio.core.api.ServerApi;
 import com.tenio.core.configuration.define.CoreConfigurationType;
-import com.tenio.core.configuration.legacy.ConfiguredNioTcpSettings;
-import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
-import com.tenio.core.configuration.legacy.LocalStreamPilotSettings;
-import com.tenio.core.configuration.legacy.TcpTransportSelection;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
 import com.tenio.core.entity.implement.DefaultPlayer;
@@ -39,10 +37,13 @@ import com.tenio.core.entity.implement.DefaultRoom;
 import com.tenio.core.entity.internal.ConnectionOwnership;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.handler.event.EventPlayerConnectionReplacing;
+import com.tenio.core.handler.event.EventConnectionRefused;
+import com.tenio.core.handler.event.EventWriteMessageToConnection;
+import com.tenio.core.network.entity.connection.ConnectionRefusal;
+import com.tenio.core.service.admission.BoundedAdmission;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.StreamEndpoint;
 import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
-import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
@@ -53,7 +54,7 @@ import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.jetty.engine.JettyHttpServer;
-import com.tenio.core.network.zero.handler.implement.StreamIngress;
+import com.tenio.core.network.ingress.implement.StreamIngress;
 import com.tenio.core.recovery.DefaultRecoveryManager;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.server.Server;
@@ -69,7 +70,6 @@ import com.tenio.core.transport.netty.NettyWebSocketServer;
 import com.tenio.core.transport.nio.NioDatagramListenerProvider;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import com.tenio.core.transport.protocol.ReliablePacketStream;
-import com.tenio.core.transport.staging.LocalStagingPilot;
 import com.tenio.core.transport.staging.StreamPacketEndpoint;
 import java.io.PrintWriter;
 import java.nio.file.Path;
@@ -89,7 +89,7 @@ import org.junit.platform.launcher.listeners.SummaryGeneratingListener;
  */
 public final class PackagedStandaloneGate {
 
-    private static final long EXPECTED_TESTS = 14L;
+    private static final long EXPECTED_TESTS = 17L;
 
     private PackagedStandaloneGate() {
     }
@@ -213,7 +213,16 @@ public final class PackagedStandaloneGate {
                 }
             }
         }
-        for (Class<?> internal : List.of(ReliablePacketStream.class, LocalStagingPilot.class,
+        try (var jar = new JarFile(runtimeJar.toFile())) {
+            for (String fixture : List.of("transport/staging/LocalStagingPilot", "transport/staging/StagedPlayerEndpoint",
+                    "transport/staging/StagedPlayerDirectory", "network/configuration/SocketConfiguration",
+                    "network/configuration/SocketConfigurationType")) {
+                if (jar.getJarEntry("com/tenio/core/" + fixture + ".class") != null) {
+                    throw new IllegalStateException("Historical fixture escaped into runtime: " + fixture);
+                }
+            }
+        }
+        for (Class<?> internal : List.of(ReliablePacketStream.class, StreamPacketEndpoint.class,
                 ConnectionContext.class, OutboundDispatch.class,
                 Class.forName("com.tenio.core.network.OutboundRouter"))) {
             Path actual = Path.of(internal.getProtectionDomain().getCodeSource().getLocation().toURI()).toRealPath();
@@ -228,6 +237,11 @@ public final class PackagedStandaloneGate {
                 Map.entry(ServerApi.class, "tenio-api"),
                 Map.entry(Response.class, "tenio-api"),
                 Map.entry(EventPlayerConnectionReplacing.class, "tenio-api"),
+                Map.entry(EventConnectionRefused.class, "tenio-api"),
+                Map.entry(EventWriteMessageToConnection.class, "tenio-api"),
+                Map.entry(ConnectionRefusal.class, "tenio-api"),
+                Map.entry(Packet.class, "tenio-api"),
+                Map.entry(BoundedAdmission.class, "tenio-services"),
                 Map.entry(RecoveryManager.class, "tenio-api"),
                 Map.entry(DefaultRecoveryManager.class, "tenio-services"),
                 Map.entry(DefaultPlayer.class, "tenio-services"),
@@ -293,7 +307,7 @@ public final class PackagedStandaloneGate {
                     Set.of("getTransportType", "setTransportType", "isTcp", "isUdp").contains(method.getName()))) {
             throw new IllegalStateException("Packaged application metadata is not provider neutral");
         }
-        for (Class<?> implementation : List.of(SocketConfigurationType.class, StreamEndpoint.class,
+        for (Class<?> implementation : List.of(HttpServiceConfiguration.class, StreamEndpoint.class,
                 StreamPacketEncoder.class, StreamPacketEndpoint.class)) {
             if (!runtimeJar.equals(Path.of(implementation.getProtectionDomain().getCodeSource()
                     .getLocation().toURI()).toRealPath())) {
@@ -312,30 +326,27 @@ public final class PackagedStandaloneGate {
             }
         }
 
-        for (Class<?> compatibility : List.of(TcpTransportSelection.class,
-                LocalStreamPilotSettings.class, ConfiguredNioTcpSettings.class)) {
-            if (!runtimeJar.equals(Path.of(compatibility.getProtectionDomain().getCodeSource()
-                    .getLocation().toURI()).toRealPath())) {
-                throw new IllegalStateException("Legacy raw selection escaped the runtime boundary");
-            }
-        }
         if (Arrays.stream(Server.class.getMethods()).anyMatch(method ->
                 method.getName().equals("openLocalStreamPilot"))) {
             throw new IllegalStateException("Application-facing pilot opener still exists");
         }
-        for (String retired : List.of("com.tenio.core.transport.configuration.TcpTransportSelection",
+        for (String retired : List.of("com.tenio.core.configuration.legacy.TcpTransportSelection",
+                "com.tenio.core.configuration.legacy.LocalStreamPilotSettings",
+                "com.tenio.core.configuration.legacy.ConfiguredNioTcpSettings",
+                "com.tenio.core.configuration.legacy.LegacyProviderConfigurationType",
+                "com.tenio.core.transport.configuration.TcpTransportSelection",
                 "com.tenio.core.transport.configuration.LocalStreamPilotSettings",
                 "com.tenio.core.transport.configuration.ConfiguredNioTcpSettings")) {
             try {
                 Class.forName(retired);
                 throw new IllegalStateException("Raw fixture compatibility type still in SPI: " + retired);
             } catch (ClassNotFoundException expected) {
-                // Raw startup is scoped to runtime, not a provider extension contract.
+                // Retired in all published artifacts.
             }
         }
 
-        for (var key : LegacyProviderConfigurationType.values()) {
-            if (CoreConfigurationType.getByValue(key.getValue()) != null) {
+        for (var key : List.of("socket-reader", "tcp-transport-selection", "websocket-producer")) {
+            if (CoreConfigurationType.getByValue(key) != null) {
                 throw new IllegalStateException("Raw provider scalar leaked into general configuration: " + key);
             }
         }
@@ -350,6 +361,12 @@ public final class PackagedStandaloneGate {
                                 "multipleNamedStreamsIsolateRoutesCapsAndRollback"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "namedDatagramCompanionUsesExactSecondStreamAndRejectsUnpairedPlayers"),
+                        selectMethod(ConfiguredTransportLauncherTest.class,
+                                "namedTopologySharesDatagramAndIsolatesMultipleMessageListeners"),
+                        selectMethod(ConfiguredTransportLauncherTest.class,
+                                "boundedVirtualAdmissionRejectsSaturationAndReusesCapacity"),
+                        selectMethod(ConfiguredTransportLauncherTest.class,
+                                "eventAndCommandRoutesSerializeRealPlayerInputsExactlyOnce"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "configuredPrimaryUsesNormalPortAndAuthenticatedUdp"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
@@ -383,8 +400,8 @@ public final class PackagedStandaloneGate {
             summary.printFailuresTo(new PrintWriter(System.err, true));
             throw new IllegalStateException("Packaged standalone verification did not pass all selected tests");
         }
-        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=14 playerLifecycle=merged"
+        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=17 playerLifecycle=merged"
                 + " deliveryRoute=capability outboundOwner=exact nativeStreamBridge=retired transportKind=capability namedStartup=independent"
-                + " providerOptions=isolated namedStreamTopology=verified scopedDatagram=verified");
+                + " providerOptions=isolated namedStreamTopology=verified scopedDatagram=verified multiListenerTopology=verified boundedAdmission=verified sharedExecution=verified");
     }
 }
