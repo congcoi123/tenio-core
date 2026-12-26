@@ -25,23 +25,29 @@ THE SOFTWARE.
 package com.tenio.core.network;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.core.network.zero.handler.DatagramIoHandler;
 import com.tenio.core.transport.nio.LocalDatagramDelivery;
 import com.tenio.core.transport.api.DatagramListenerProviders;
+import com.tenio.core.transport.channel.DatagramSender;
 import com.tenio.core.transport.configuration.TransportServerConfig;
 import java.util.Map;
 import java.net.DatagramSocket;
@@ -97,4 +103,56 @@ class NioDatagramIngressTest {
       assertEquals(endpoint, rebound.getLocalAddress());
     }
   }
+
+  /**
+   * A known convey and remote address do not authorize a different named listener incarnation.
+   * The same listener may deliver through several real provider return routes.
+   */
+  @Test
+  void scopedDatagramIngressRejectsWrongListenerAndRetiredScope() {
+    var io = mock(DatagramIoHandler.class);
+    var policy = mock(DatagramPacketPolicy.class);
+    var manager = mock(ConnectionManager.class);
+    var decoder = mock(BinaryPacketDecoder.class);
+    var statistics = NetworkReaderStatistic.newInstance();
+    var packet = mock(DataCollection.class);
+    var connection = mock(ConnectionContext.class);
+    var sender = mock(DatagramSender.class);
+    var remote = new InetSocketAddress("127.0.0.1", 19005);
+    var correct = new DatagramAssociationScope("game", 19002);
+    var stale = new DatagramAssociationScope("game", 19002);
+    correct.activate();
+    stale.activate();
+    when(sender.isAvailable()).thenReturn(true);
+    when(decoder.decode(any(byte[].class))).thenReturn(packet);
+    when(policy.applyPolicy(packet)).thenReturn(Pair.of(17, packet));
+    when(manager.getConnectionByDatagram(17)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(true);
+    when(connection.hasManagedStream()).thenReturn(true);
+    when(connection.hasDatagramAssociation()).thenReturn(true);
+    when(connection.getDatagramConveyId()).thenReturn(17);
+    when(connection.getDatagramRemoteAddress()).thenReturn(remote);
+    when(connection.namedStreamScope()).thenReturn(correct);
+
+    var wrong = new DatagramIngress(manager, decoder, policy, statistics, io, stale);
+    var ingress = new DatagramIngress(manager, decoder, policy, statistics, io, correct);
+    byte[] bytes = {1, 2, 3};
+    wrong.packet(sender, remote, bytes);
+    verify(io, never()).sessionRead(any(), any());
+    assertEquals(1L, statistics.getReadDroppedPackets());
+    assertFalse(DatagramAssociationScope.matches(correct, stale.sender(sender)));
+    assertTrue(DatagramAssociationScope.matches(correct, correct.sender(sender)));
+
+    ingress.packet(sender, remote, bytes);
+    verify(io).sessionRead(connection, packet);
+    correct.deactivate();
+    ingress.packet(sender, remote, bytes);
+    verify(io, times(1)).sessionRead(connection, packet);
+    verify(decoder, times(2)).decode(any(byte[].class));
+    assertEquals(2L, statistics.getReadDroppedPackets());
+    assertTrue(correct.availablePort().isEmpty());
+    assertFalse(correct.sender(sender).isAvailable());
+    assertThrows(IllegalStateException.class, correct::activate);
+  }
+
 }

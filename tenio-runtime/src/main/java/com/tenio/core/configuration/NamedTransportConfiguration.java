@@ -96,7 +96,7 @@ final class NamedTransportConfiguration {
    */
   record Result(Map<String, String> paths, String summary,
       Map<String, ConfiguredStreamListener> streamListeners,
-      Optional<ConfiguredDatagramListener> datagramListener,
+      Optional<NamedDatagramPlan> datagramListener,
       Optional<ConfiguredMessageListener> messageListener) {
   }
 
@@ -280,13 +280,19 @@ final class NamedTransportConfiguration {
           + ":" + endpoint.port + " " + endpoint.options);
     }
     for (Endpoint endpoint : active) {
-      if (endpoint.schema == null || endpoint.schema.requiredPeerProvider().isEmpty()) {
+      if (endpoint.schema == null || (endpoint.schema.requiredPeerProvider().isEmpty()
+          && endpoint.datagramProvider == null)) {
         continue;
       }
       var peer = named.get(endpoint.dependency);
-      String requiredProvider = endpoint.schema.requiredPeerProvider().orElseThrow();
-      if (peer == null || !peer.enabled || !requiredProvider.equals(peer.provider)) {
-        throw invalid(endpoint.name + ".depends-on", "must name the enabled " + requiredProvider + " endpoint");
+      var requiredProvider = endpoint.schema.requiredPeerProvider();
+      if (peer == null || !peer.enabled
+          || (requiredProvider.isPresent() && !requiredProvider.orElseThrow().equals(peer.provider))
+          || (endpoint.datagramProvider != null
+              && !streamListeners.containsKey(endpoint.dependency))) {
+        throw invalid(endpoint.name + ".depends-on",
+            "must name an enabled compatible Stream endpoint"
+                + requiredProvider.map(id -> " (" + id + ")").orElse(""));
       }
       try {
         endpoint.schema.validatePeer(Map.copyOf(endpoint.options), Map.copyOf(peer.options));
@@ -294,21 +300,19 @@ final class NamedTransportConfiguration {
         throw invalid(endpoint.name, failure.getMessage());
       }
     }
-    ConfiguredDatagramListener datagramListener = null;
+    NamedDatagramPlan datagramListener = null;
     if (datagramEndpoint != null) {
-      if (streamListeners.size() != 1) {
-        throw invalid(datagramEndpoint.name + ".depends-on",
-            "a connectionless companion currently requires exactly one active Stream listener; "
-                + "multiple Stream listeners require listener-scoped datagram association");
-      }
-      // The provider defines the receive limit, including any companion-specific rule.
+      // The exact named dependency, not provider ID or declaration order, selects peer options.
       var peer = named.get(datagramEndpoint.dependency);
       try {
-        int receiveLimit = datagramEndpoint.schema.datagramReceiveLimit(Map.copyOf(datagramEndpoint.options),
-            peer == null ? Map.of() : Map.copyOf(peer.options));
-        datagramListener = new ConfiguredDatagramListener(datagramEndpoint.datagramProvider,
+        int receiveLimit = datagramEndpoint.schema.datagramReceiveLimit(
+            Map.copyOf(datagramEndpoint.options), Map.copyOf(peer.options));
+        var datagramSettings = new ConfiguredDatagramListener(datagramEndpoint.datagramProvider,
             new TransportServerConfig(address, datagramEndpoint.port, datagramEndpoint.options),
             receiveLimit);
+        datagramListener = new NamedDatagramPlan(
+            datagramEndpoint.name, peer.name, datagramSettings);
+        lines.add(datagramEndpoint.name + ".depends-on=" + peer.name);
         lines.add(datagramEndpoint.name + ".effective-receive-limit=" + receiveLimit + " bytes");
       } catch (IllegalArgumentException failure) {
         throw invalid(datagramEndpoint.name, failure.getMessage());
@@ -460,7 +464,8 @@ final class NamedTransportConfiguration {
         throw invalid(name + ".bind-address", "expected a non-blank address");
       }
       if (service && node.hasAttribute("bind-address")
-          || (schema == null || schema.requiredPeerProvider().isEmpty()) && node.hasAttribute("depends-on")) {
+          || (schema == null || (!schema.datagramPort() && schema.requiredPeerProvider().isEmpty()))
+              && node.hasAttribute("depends-on")) {
         throw invalid(name, "unsupported bind or dependency attribute for provider");
       }
       enabled = !node.hasAttribute("enabled") || bool(name + ".enabled", node.getAttribute("enabled"));

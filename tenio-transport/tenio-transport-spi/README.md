@@ -76,7 +76,7 @@ reports its actual address and starts dispatch only upon activation. The
 BoundDatagramListener.Listener callbacks receive complete packets and a
 borrowed DatagramSender route, not a native socket. The runtime validates
 association and ownership; the provider is responsible for physical send,
-receive and cleanup. Currently one connectionless companion is supported.
+receive and cleanup. Currently one connectionless companion is supported. Runtime scopes it to its exact named Stream dependency and retains the actual provider-owned return route. The transport SPI does not decide which Player may attach.
 
 A reliable Message listener registers `MessageListenerProvider` using the same
 identifier as its schema. It validates options, binds an inactive exact endpoint,

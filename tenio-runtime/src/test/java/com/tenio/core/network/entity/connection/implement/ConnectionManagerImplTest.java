@@ -41,11 +41,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.connection.manager.ConnectionManagerImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
@@ -62,6 +64,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -478,6 +481,49 @@ class ConnectionManagerImplTest {
 
     assertSame(replacement, sessionManager.getConnectionByDatagram(41));
     verify(old).configureDatagramChannel(null, Connection.EMPTY_DATAGRAM_CONVEY_ID);
+  }
+
+
+  /**
+   * A named Stream can accept only its exact active companion, never a reused
+   * listener name or an unscoped historical sender.
+   * @throws Exception if physical connection cleanup fails
+   */
+  @Test
+  void authenticatedDatagramCannotAttachAcrossNamedStreamScopes() throws Exception {
+    var scope = new DatagramAssociationScope("game", 19002);
+    var stale = new DatagramAssociationScope("game", 19002);
+    scope.activate();
+    stale.activate();
+    var route = mock(ApplicationConnection.class);
+    when(route.id()).thenReturn(new ConnectionId("scoped-stream"));
+    when(route.closeAsync()).thenReturn(CompletableFuture.completedFuture(null));
+    var streamPeer = new InetSocketAddress("127.0.0.1", 19001);
+    var datagramPeer = new InetSocketAddress("127.0.0.1", 19003);
+    var sender = mock(DatagramSender.class);
+    when(sender.isAvailable()).thenReturn(true);
+    var connection = sessionManager.createNamedStreamConnection(
+        route, streamPeer, "nio-tcp", scope);
+    try {
+      assertTrue(ConnectionContext.require(connection).associatePlayer(mock(PlayerOwnership.class)));
+      assertFalse(sessionManager.attachAuthenticatedDatagram(sender, 17, connection, datagramPeer));
+      assertFalse(sessionManager.attachAuthenticatedDatagram(
+          stale.sender(sender), 17, connection, datagramPeer));
+      assertNull(sessionManager.getConnectionByDatagram(17));
+      var scoped = scope.sender(sender);
+      assertTrue(sessionManager.attachAuthenticatedDatagram(scoped, 17, connection, datagramPeer));
+      assertSame(connection, sessionManager.getConnectionByDatagram(17));
+      assertSame(scoped, ConnectionContext.require(connection).fetchDatagramChannel());
+      scope.deactivate();
+      assertFalse(connection.hasDatagramRoute());
+      assertFalse(sessionManager.attachAuthenticatedDatagram(
+          scope.sender(sender), 18, connection, datagramPeer));
+      assertSame(connection, sessionManager.getConnectionByDatagram(17));
+    } finally {
+      connection.close();
+      sessionManager.removeConnection(connection);
+    }
+    assertNull(sessionManager.getConnectionByDatagram(17));
   }
 
 }

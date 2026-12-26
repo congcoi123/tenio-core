@@ -27,6 +27,7 @@ package com.tenio.core.network;
 import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
@@ -56,9 +57,26 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
   private final DatagramPacketPolicy policy;
   private final NetworkReaderStatistic statistics;
   private final DatagramIoHandler handler;
+  private final DatagramAssociationScope scope;
 
   DatagramIngress(ConnectionManager connections, BinaryPacketDecoder decoder,
       DatagramPacketPolicy policy, NetworkReaderStatistic statistics, DatagramIoHandler handler) {
+    this(connections, decoder, policy, statistics, handler, null);
+  }
+
+  /**
+   * Creates ingress for one bound Datagram listener with exact peer Stream ownership.
+   * @param connections physical connection registry
+   * @param decoder complete-packet decoder
+   * @param policy application datagram packet policy
+   * @param statistics shared network counters
+   * @param handler framework access validation and packet delivery
+   * @param scope matching named Stream scope, or null for historical raw fixtures
+   */
+  DatagramIngress(ConnectionManager connections, BinaryPacketDecoder decoder,
+      DatagramPacketPolicy policy, NetworkReaderStatistic statistics, DatagramIoHandler handler,
+      DatagramAssociationScope scope) {
+    this.scope = scope;
     this.connections = Objects.requireNonNull(connections);
     this.decoder = Objects.requireNonNull(decoder);
     this.policy = Objects.requireNonNull(policy);
@@ -79,17 +97,25 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
 
   @Override
   public void packet(DatagramSender channel, SocketAddress remote, byte[] bytes) {
+    if (scope != null && !scope.isAvailable()) {
+      dropped();
+      return;
+    }
     var decoded = policy.applyPolicy(decoder.decode(bytes));
     int convey = decoded.getLeft();
     var connection = connections.getConnectionByDatagram(convey);
     if (connection == null) {
       // Only the existing application access-validation event may authenticate a new UDP peer.
-      handler.channelRead(channel, remote, decoded.getRight());
+      // Only an association request needs a tagged sender. Known packets do not allocate one.
+      var sender = scope == null ? channel : scope.sender(channel);
+      handler.channelRead(sender, remote, decoded.getRight());
       return;
     }
     // A convey ID alone is not sufficient to change the authenticated UDP endpoint.
     if (!connection.isActivated() || !ConnectionContext.hasManagedStream(connection) || !connection.hasDatagramAssociation()
         || connection.getDatagramConveyId() != convey
+        || scope != ConnectionContext.require(connection).namedStreamScope()
+        || (scope != null && !scope.isAvailable())
         || !Objects.equals(connection.getDatagramRemoteAddress(), remote)) {
       dropped();
       return;

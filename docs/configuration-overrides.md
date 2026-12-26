@@ -185,7 +185,7 @@ Path: `Server/Network/Transports/Transport`.
 | `provider` | Yes | `nio-tcp`, `nio-udp`, `netty-websocket`. |
 | `port` | Yes | Fixed integer 1–65535, including on disabled declarations; select an available unprivileged port when possible. |
 | `enabled` | No | `true` (default) or `false`. A disabled declaration does not bind or accept clients. Its explicit settings are still validated. |
-| `depends-on` | For enabled UDP | Name of the enabled TCP transport; prohibited on other providers. |
+| `depends-on` | For enabled Datagram | Exact name of an enabled compatible Stream listener, never a provider ID. The NIO UDP schema requires an NIO TCP listener. |
 | `bind-address` | No | If supplied, must equal the effective `server-address`; independent per-listener binds are not supported. |
 
 No game transport is implicitly created in a custom file. The bundled
@@ -196,16 +196,16 @@ disabled. Multiple named Stream listeners can use the same compatible provider
 on distinct ports in one JVM. Each has its own validated options, admission
 capacity and exact physical route. The server-wide connection-per-IP limit
 still applies across all listeners. There is currently at most one Message
-listener, one Datagram companion, and one HTTP service. A Datagram companion
-requires exactly one enabled Stream listener until listener-scoped association
-is implemented; the parser rejects a multi-Stream configuration with a
-Datagram companion rather than guessing ownership. All reliable listeners and
+listener, one Datagram companion, and one HTTP service. The Datagram companion
+must explicitly name its compatible Stream listener through `depends-on`; other
+Stream listeners may coexist and cannot authenticate on that companion.
+All reliable listeners and
 HTTP require distinct ports. A Datagram port may use the same number as a
 Stream port because it uses a separate socket type.
 
 ### Multiple Stream listener example
 
-For two independent TCP endpoints (no Datagram companion), use distinct names:
+For two independent TCP endpoints with a companion scoped ONLY to `spectator`, use distinct names:
 
 ```xml
 <Network>
@@ -215,13 +215,21 @@ For two independent TCP endpoints (no Datagram companion), use distinct names:
     </Transport>
     <Transport name="spectator" provider="nio-tcp" port="8035">
       <Property name="max-connections">64</Property>
+      <Property name="reader-buffer-size">4096</Property>
     </Transport>
+    <Transport name="motion" provider="nio-udp" port="20004" depends-on="spectator"/>
   </Transports>
 </Network>
 ```
 
 For example, `--transport.spectator.property.max-connections=32` changes
-only the spectator admission cap. All Stream binds must succeed before
+only the spectator admission cap. The motion Datagram receive limit follows
+the spectator's reader-buffer-size, not the first Stream or the provider ID.
+Connections admitted by game are not eligible to associate on motion.
+Use `ServerApi.getDatagramPort(Connection)` to advertise a currently available
+companion to the exact connection; this does not authenticate its Datagram
+peer. See the [transport relationship guide](transports/README.md).
+All Stream binds must succeed before
 Stream application admission is enabled. A failed bind retires already
 started Stream endpoints and shuts down the remaining server services,
 without selecting an alternative route.
@@ -247,8 +255,10 @@ A connectionless provider registers DatagramListenerProvider with the same
 identifier as its datagram schema. The validated plan carries the provider
 options, common bind address, exact port and receive limit; the provider validates
 before startup and must report the actual bound address. The current runtime
-supports one enabled connectionless companion with exactly one active Stream
-listener; its named dependency must resolve to that listener.
+supports one enabled connectionless companion whose exact dependency names an
+enabled compatible Stream listener. Additional unpaired Stream listeners can
+remain active. Association must match the runtime listener identity, not merely
+its name, port or provider ID.
 The built-in NIO UDP companion still requires nio-tcp by schema, and its
 receive limit follows the stream's reader-buffer-size, as determined by the NIO UDP schema. Other datagram providers must implement their own `datagramReceiveLimit` rule and may declare their own option and companion rules. Runtime never interprets the companion's provider-specific buffer name. Disabled external schemas
 may be validated without starting a listener.
@@ -648,7 +658,7 @@ XML example. It does not silently change a bad port or select another provider.
 | Unknown property or override | Match the exact XML key and provider scope. Check the tables above. |
 | Duplicate endpoint name | Give each transport and HTTP service a unique name. |
 | Duplicate reliable port or listener name | Use unique names and distinct reliable ports. Multiple Stream declarations of one provider are valid. |
-| Multiple Stream listeners with a Datagram companion | Disable the companion or keep one active Stream listener until listener-scoped Datagram association is supported. |
+| Invalid Datagram dependency | Use the exact name of an enabled compatible Stream listener; a provider ID, disabled listener or Message endpoint is not a valid dependency. |
 | UDP dependency error | Point `depends-on` to an enabled TCP declaration; disable UDP if TCP is disabled. |
 | Reader count error with UDP | For NIO keep the total channels within 64, readers within 16 and the reader buffer within 65507. |
 | Port conflict in XML | Assign distinct stream ports; UDP may share a numerical stream port. |

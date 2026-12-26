@@ -32,6 +32,7 @@ import com.tenio.core.manager.AbstractManager;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
@@ -49,6 +50,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
@@ -117,23 +119,30 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
 
   @Override
   public Connection createPilotStreamConnection(ApplicationConnection route, InetSocketAddress remote) {
-    return createProviderStream(route, remote, true, "staged-tcp");
+    return createProviderStream(route, remote, true, "staged-tcp", null);
   }
 
   @Override
   public Connection createConfiguredStreamConnection(ApplicationConnection route, InetSocketAddress remote,
       String providerId) {
-    return createProviderStream(route, remote, false, providerId);
+    return createProviderStream(route, remote, false, providerId, null);
   }
 
-  private Connection createProviderStream(ApplicationConnection route, InetSocketAddress remote, boolean localOnly,
-      String providerId) {
+  @Override
+  public Connection createNamedStreamConnection(ApplicationConnection route,
+      InetSocketAddress remote, String providerId, DatagramAssociationScope scope) {
+    return createProviderStream(route, remote, false, providerId,
+        Objects.requireNonNull(scope, "scope"));
+  }
+
+  private Connection createProviderStream(ApplicationConnection route, InetSocketAddress remote,
+      boolean localOnly, String providerId, DatagramAssociationScope scope) {
     if (connectionFilter == null || remote == null || remote.getAddress() == null
         || (localOnly && !remote.getAddress().isLoopbackAddress())) {
       throw new IllegalArgumentException("Provider stream requires an active filter and permitted peer");
     }
     String address = remote.getAddress().getHostAddress();
-    var session = ConnectionImpl.newProviderStream(route, remote, localOnly);
+    var session = ConnectionImpl.newProviderStream(route, remote, localOnly, scope);
     var provider = new DefaultClientConnection(providerId, new StreamConnectionAdapter(route, remote));
     validateAddress(provider, address);
     return registerAdmittedConnection(session, provider);
@@ -141,7 +150,8 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
 
   @Override
   public void addDatagramForConnection(DatagramSender datagramChannel, int datagramConvey, Connection session) {
-    if (ConnectionContext.hasManagedStream(session)) {
+    if (ConnectionContext.hasManagedStream(session)
+        || DatagramAssociationScope.isScoped(datagramChannel)) {
       throw new IllegalArgumentException("Use authenticated managed datagram association");
     }
     if (!session.isStream()) {
@@ -162,6 +172,8 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
       Connection session, SocketAddress remote) {
     if (session == null || !ConnectionContext.hasManagedStream(session) || datagramChannel == null
         || !datagramChannel.isAvailable()
+        || !DatagramAssociationScope.matches(ConnectionContext.require(session).namedStreamScope(),
+            datagramChannel)
         || datagramConvey < 0 || !DatagramAssociationPolicy.matchesPeer(session.getReliableRemoteAddress(), remote)
         || (ConnectionContext.require(session).isLocalStreamPilot()
             && !DatagramAssociationPolicy.matchesLoopbackPeer(session.getReliableRemoteAddress(), remote))) {
@@ -173,6 +185,8 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
       if (sessionByIds.get(session.getId()) != session || !session.isActivated()
           || !session.isAssociatedToPlayer(Connection.AssociatedState.DONE)
           || sessionByDatagrams.containsKey(datagramConvey)
+          || !DatagramAssociationScope.matches(ConnectionContext.require(session).namedStreamScope(),
+              datagramChannel)
           || (session.hasDatagramAssociation() && ConnectionContext.require(session).isLocalStreamPilot())) {
         return false;
       }

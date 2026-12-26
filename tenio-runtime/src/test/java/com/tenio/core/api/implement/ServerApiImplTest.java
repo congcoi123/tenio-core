@@ -57,6 +57,8 @@ import com.tenio.core.exception.PlayerJoinedRoomException;
 import com.tenio.core.exception.RemovedNonExistentPlayerException;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
+import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
 import com.tenio.core.server.Server;
 import com.tenio.core.server.session.PlayerLifecycleManager;
@@ -66,6 +68,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -591,11 +594,32 @@ class ServerApiImplTest {
     assertEquals(player, api.getPlayerByIdentity("alice").get());
   }
 
+  /** Advertises only the live physical Stream's paired, available Datagram endpoint. */
   @Test
-  @DisplayName("getUdpPort delegates to datagramChannelManager")
-  void testGetUdpPort() {
-    when(datagramChannelManager.getUdpPort()).thenReturn(9090);
-    assertEquals(9090, api.getUdpPort());
+  @DisplayName("getDatagramPort uses exact connection and named scope")
+  void testGetDatagramPort() {
+    var connection = mock(ConnectionContext.class);
+    var registry = mock(ConnectionManager.class);
+    when(server.getConnectionManager()).thenReturn(registry);
+    when(connection.hasManagedStream()).thenReturn(true);
+    when(connection.isActivated()).thenReturn(true);
+    when(connection.getId()).thenReturn(42L);
+    when(registry.getConnectionById(42L)).thenReturn(connection);
+
+    var scope = new DatagramAssociationScope("game", 9090);
+    when(connection.namedStreamScope()).thenReturn(scope);
+    assertTrue(api.getDatagramPort(connection).isEmpty());
+    scope.activate();
+    assertEquals(OptionalInt.of(9090), api.getDatagramPort(connection));
+    when(registry.getConnectionById(42L)).thenReturn(null);
+    assertTrue(api.getDatagramPort(connection).isEmpty());
+    when(registry.getConnectionById(42L)).thenReturn(connection);
+    when(connection.namedStreamScope()).thenReturn(new DatagramAssociationScope("other", 0));
+    assertTrue(api.getDatagramPort(connection).isEmpty());
+    when(connection.namedStreamScope()).thenReturn(scope);
+    scope.deactivate();
+    assertTrue(api.getDatagramPort(connection).isEmpty());
+    assertTrue(api.getDatagramPort(null).isEmpty());
   }
 
   @Test

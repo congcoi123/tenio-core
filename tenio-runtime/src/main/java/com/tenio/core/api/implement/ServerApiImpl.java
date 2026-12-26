@@ -51,6 +51,7 @@ import com.tenio.core.exception.CreatedRoomException;
 import com.tenio.core.exception.PlayerJoinedRoomException;
 import com.tenio.core.exception.RemovedNonExistentPlayerException;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.server.Server;
 import com.tenio.core.transport.session.ConnectionBinding;
@@ -59,6 +60,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -416,8 +418,19 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
     }
 
     @Override
-    public int getUdpPort() {
-        return server.getDatagramChannelManager().getUdpPort();
+    public OptionalInt getDatagramPort(Connection connection) {
+        if (!ConnectionContext.hasManagedStream(connection) || !connection.isActivated()
+                || server.getConnectionManager().getConnectionById(connection.getId())
+                    != connection) {
+            return OptionalInt.empty();
+        }
+        var scope = ConnectionContext.require(connection).namedStreamScope();
+        if (scope != null) {
+            return scope.availablePort();
+        }
+        // Only historical raw fixtures use the single unscoped port.
+        int port = server.getDatagramChannelManager().getUdpPort();
+        return port > 0 ? OptionalInt.of(port) : OptionalInt.empty();
     }
 
     @Override

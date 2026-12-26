@@ -81,6 +81,8 @@ public final class ConfiguredTransportEcho
         verifyInitialOwner(proof, session);
       }
       var zeroReply = DataUtility.newZeroMap().putString("proof", proof).putString("route", route);
+      zeroReply.putInteger("datagramPort",
+          ServerImpl.getInstance().getApi().getDatagramPort(session).orElse(-1));
       if (proof.startsWith("udp-auth-recovery-")) {
         var enrollment = enroll(proof, session);
         zeroReply.putString("token", enrollment.getString("token"));

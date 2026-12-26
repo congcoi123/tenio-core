@@ -40,6 +40,7 @@ import com.tenio.core.network.codec.packet.ProcessedPacket;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.security.filter.ConnectionFilter;
@@ -92,6 +93,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private ConnectionManager sessionManager;
     private ApplicationConnection streamConnection;
     private boolean localStreamPilot;
+    private DatagramAssociationScope namedStreamScope;
     private CompletableFuture<Void> streamCleanup;
     private final AtomicReference<Runnable> retirementAction = new AtomicReference<>();
     private DatagramSender datagramChannel;
@@ -434,16 +436,36 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
      */
     public static Connection newProviderStream(ApplicationConnection connection, InetSocketAddress remote,
             boolean localOnly) {
+        return newProviderStream(connection, remote, localOnly, null);
+    }
+
+    /**
+     * Creates a provider-managed Stream connection with the exact named listener scope.
+     * @param connection fresh physical provider route
+     * @param remote transport-observed peer address
+     * @param localOnly true for isolated historical pilot only
+     * @param scope named Stream ownership, or null for historical raw fixtures
+     * @return configured, not yet activated runtime connection
+     * @since 2.0.0
+     */
+    public static Connection newProviderStream(ApplicationConnection connection,
+            InetSocketAddress remote, boolean localOnly, DatagramAssociationScope scope) {
         if (connection == null || remote == null || remote.getAddress() == null
                 || (localOnly && !remote.getAddress().isLoopbackAddress())) {
             throw new IllegalArgumentException("Fresh provider stream connection and permitted peer required");
         }
         var session = new ConnectionImpl();
         session.localStreamPilot = localOnly;
+        session.namedStreamScope = scope;
         session.streamConnection = connection;
         session.streamCleanup = new CompletableFuture<>();
         session.configureStreamTransport(remote);
         return session;
+    }
+
+    @Override
+    public DatagramAssociationScope namedStreamScope() {
+        return namedStreamScope;
     }
 
     /**

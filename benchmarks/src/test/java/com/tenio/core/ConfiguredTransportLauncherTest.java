@@ -42,6 +42,7 @@ import com.tenio.core.fixture.transportlauncher.ConfiguredTransportDatagram;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportEcho;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportRecovery;
 import com.tenio.core.network.Network;
+import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.codec.CodecUtility;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
@@ -270,15 +271,13 @@ class ConfiguredTransportLauncherTest {
       child.awaitLine(READY + "named-streams:primary,secondary");
       assertFalse(child.log().contains("\"NETWORK_TCP\""));
       try (var secondary = connect(ports.staged()); var primary = connect(ports.tcp())) {
-        // The existing fixture recognizes udp-auth-* as an actual Player login,
-        // including Stream-only configurations. Plain proofs only establish a connection.
-        exchangeTcp(secondary, "udp-auth-named-secondary-" + UUID.randomUUID(), "nio-tcp");
-        exchangeTcp(primary, "udp-auth-named-primary-" + UUID.randomUUID(), "nio-tcp");
+        loginStreamPlayer(secondary, "named-secondary", "nio-tcp", -1);
+        loginStreamPlayer(primary, "named-primary", "nio-tcp", -1);
         try (var excess = connect(ports.staged())) {
           assertPeerClosed(excess);
         }
         try (var another = connect(ports.tcp())) {
-          exchangeTcp(another, "udp-auth-named-primary-second-" + UUID.randomUUID(), "nio-tcp");
+          loginStreamPlayer(another, "named-primary-second", "nio-tcp", -1);
           exchangeTcpData(secondary, "tcp-data-named-secondary");
           exchangeTcpData(primary, "tcp-data-named-primary");
           exchangeTcpData(another, "tcp-data-named-primary-second");
@@ -291,6 +290,103 @@ class ConfiguredTransportLauncherTest {
     assertClosed(ports.tcp());
     assertClosed(ports.staged());
     assertClosed(ports.websocket());
+  }
+
+  /**
+   * A Datagram companion for the second named Stream must never attach to an unpaired Stream.
+   * The distinct receive buffers also detect selecting the first factory match.
+   * @throws Exception if the real launcher or network exchanges fail
+   */
+  @Test
+  void namedDatagramCompanionUsesExactSecondStreamAndRejectsUnpairedPlayers() throws Exception {
+    var ports = Ports.allocate();
+    Path xml = Files.writeString(directory.resolve("named-scoped-datagram.xml"), """
+        <Server schemaVersion="2">
+          <Properties><Property name="profile">default</Property></Properties>
+          <Network>
+            <Transports>
+              <Transport name="first" provider="nio-tcp" port="8032">
+                <Property name="reader-buffer-size">1024</Property>
+              </Transport>
+              <Transport name="paired" provider="nio-tcp" port="8035">
+                <Property name="reader-buffer-size">4096</Property>
+              </Transport>
+              <Transport name="motion" provider="nio-udp" port="20004" depends-on="paired"/>
+            </Transports>
+          </Network>
+        </Server>
+        """);
+    String[] overrides = {
+        "--transport.first.port=" + ports.tcp(),
+        "--transport.paired.port=" + ports.staged(),
+        "--transport.motion.port=" + ports.udp()
+    };
+    try (var child = launch(ports, xml, true, overrides);
+         var firstUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
+         var pairedUdp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
+      child.awaitLine(READY + "named-streams:first,paired");
+      assertTrue(child.log().contains("motion.depends-on=paired"));
+      assertTrue(child.log().contains("motion.effective-receive-limit=4096 bytes"));
+      int retiredConvey;
+      String pairedIdentity;
+      try (var first = connect(ports.tcp()); var paired = connect(ports.staged())) {
+        String firstIdentity = loginStreamPlayer(first, "unpaired", "nio-tcp", -1);
+        pairedIdentity = loginStreamPlayer(paired, "paired", "nio-tcp", ports.udp());
+
+        sendUdp(firstUdp, ports.udp(), -1, firstIdentity);
+        var rejected = readTcpMap(first);
+        assertEquals("INVALID_SESSION_PROTOCOL", rejected.getString("result"));
+        assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, rejected.getInteger("convey"));
+        retiredConvey = authenticateUdp(paired, pairedUdp, ports.udp(), pairedIdentity);
+        // Larger than the first Stream's reader buffer; the second defines the receive ceiling.
+        exchangeUdp(pairedUdp, ports.udp(), retiredConvey, "udp-data-large-" + "x".repeat(1500));
+        firstUdp.setSoTimeout(750);
+        sendUdp(firstUdp, ports.udp(), retiredConvey, "udp-data-wrong-peer");
+        assertThrows(SocketTimeoutException.class, () -> readUdp(firstUdp));
+        exchangeTcpData(first, "tcp-data-unpaired");
+        exchangeTcpData(paired, "tcp-data-paired");
+        first.shutdownOutput();
+        assertPeerClosed(first);
+        paired.shutdownOutput();
+        assertPeerClosed(paired);
+      }
+      child.drain();
+
+      // A fresh incarnation of the same identity on the unpaired listener cannot
+      // acquire the old companion. The old convey must not reach it.
+      try (var unpaired = connect(ports.tcp())) {
+        var proof = DataUtility.newZeroMap().putString("proof", pairedIdentity);
+        unpaired.getOutputStream().write(encode(proof, true));
+        var reply = readTcpMap(unpaired);
+        assertEquals(pairedIdentity, reply.getString("proof"));
+        assertEquals("nio-tcp", reply.getString("route"));
+        assertEquals(-1, reply.getInteger("datagramPort"));
+        sendUdp(pairedUdp, ports.udp(), -1, pairedIdentity);
+        assertEquals("INVALID_SESSION_PROTOCOL", readTcpMap(unpaired).getString("result"));
+        int offset = child.log().length();
+        sendUdp(pairedUdp, ports.udp(), retiredConvey, "udp-data-retired-scope");
+        child.awaitLineAfter("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN", offset);
+        pairedUdp.setSoTimeout(750);
+        assertThrows(SocketTimeoutException.class, () -> readUdp(pairedUdp));
+        exchangeTcpData(unpaired, "tcp-data-rejoined-unpaired");
+        unpaired.shutdownOutput();
+        assertPeerClosed(unpaired);
+      }
+      child.drain();
+      try (var replacement = connect(ports.staged())) {
+        String identity = loginStreamPlayer(replacement, "new-paired", "nio-tcp", ports.udp());
+        int newConvey = authenticateUdp(replacement, pairedUdp, ports.udp(), identity);
+        assertNotEquals(retiredConvey, newConvey);
+        exchangeUdp(pairedUdp, ports.udp(), newConvey, "udp-data-rejoined");
+        replacement.shutdownOutput();
+        assertPeerClosed(replacement);
+      }
+      child.drain();
+      child.stop();
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.staged());
+    assertUdpReleased(ports.udp());
   }
 
   /**
@@ -1900,6 +1996,27 @@ class ConfiguredTransportLauncherTest {
     byte[] bytes = Arrays.copyOf(packet.getData(), packet.getLength());
     assertFalse(CodecUtility.decodeFirstHeaderByte(bytes[0]).hasLengthPrefixed());
     return (ZeroMap) new BinaryPacketDecoderImpl().decode(bytes);
+  }
+
+  /**
+   * Authenticates a unique Stream Player rather than only establishing its physical Connection.
+   * The fixture's existing udp-auth prefix means login even without a Datagram listener.
+   * @param socket connected reliable peer
+   * @param label unique fixture label
+   * @param provider expected actual provider ID
+   * @param datagramPort expected advertised companion port, or minus one
+   * @return the authenticated fixture identity
+   * @throws IOException if the handshake fails
+   */
+  private static String loginStreamPlayer(Socket socket, String label, String provider,
+      int datagramPort) throws IOException {
+    String identity = "udp-auth-" + label + "-" + UUID.randomUUID();
+    socket.getOutputStream().write(encode(DataUtility.newZeroMap().putString("proof", identity), true));
+    var reply = readTcpMap(socket);
+    assertEquals(identity, reply.getString("proof"));
+    assertEquals(provider, reply.getString("route"));
+    assertEquals(datagramPort, reply.getInteger("datagramPort"));
+    return identity;
   }
 
   private static void exchangeTcp(Socket socket, String proof, String route) throws IOException {

@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
+import com.tenio.core.configuration.NamedDatagramPlan;
 import com.tenio.core.configuration.legacy.LocalStreamPilotSettings;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
@@ -43,7 +44,6 @@ import com.tenio.core.service.Service;
 import com.tenio.core.transport.channel.DatagramChannel;
 import com.tenio.core.transport.channel.ReliableMessageChannel;
 import com.tenio.core.transport.channel.ReliableStream;
-import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import jakarta.servlet.http.HttpServlet;
@@ -95,9 +95,9 @@ import java.util.Map;
  * Do not silently retry or reroute datagrams through a reliable transport.
  *
  * <h2>Ownership and routing</h2>
- * <p>A connection owns the available physical channels; a session owns the
- * authenticated application state. Neither a stream nor a message nor a datagram
- * creates a new session merely by existing. A transport may support multiple
+ * <p>A Connection owns its available physical channels; a Player carries the
+ * authenticated incarnation and application state. A Stream, Message or Datagram
+ * does not by itself create a Player. A transport may support multiple
  * delivery semantics on one connection. Cross-channel order is not guaranteed,
  * and application acknowledgement, authentication, session recovery and queue
  * policy remain runtime responsibilities. HTTP servlet services have a separate
@@ -107,8 +107,11 @@ import java.util.Map;
  * encryption and transport cleanup. The runtime owns configuration selection,
  * admission, connection association, application packet handling, bounded queues,
  * delivery policy, statistics, and orderly shutdown coordination. The current
- * runtime supports a primary reliable stream, a named reliable message provider,
- * and an authenticated connectionless datagram companion.
+ * runtime supports several named reliable Stream listeners, one named reliable
+ * Message listener, and one authenticated connectionless Datagram companion
+ * configured for the exact named Stream. Configuration dependency, advertised
+ * companion port, authenticated association and currently available send route
+ * are separate states.
  * Multiplexed channels and native datagrams on a single future connection must
  * be selected and verified explicitly; they are not implied by these definitions.
  *
@@ -151,11 +154,11 @@ public interface Network extends Service {
   default void configurePrimaryNio(boolean configured) { }
 
   /**
-   * Selects the validated connectionless listener before initialization.
-   * @param settings resolved provider and endpoint settings
+   * Selects the validated named Datagram listener and exact Stream dependency before initialization.
+   * @param settings resolved named companion and provider settings
    * @since 2.0.0
    */
-  default void configureDatagramListener(ConfiguredDatagramListener settings) { }
+  default void configureDatagramListener(NamedDatagramPlan settings) { }
 
   /**
    * Selects the validated reliable message listener before initialization.

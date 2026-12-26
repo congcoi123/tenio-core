@@ -31,6 +31,7 @@ import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.manager.Manager;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
@@ -101,6 +102,20 @@ public interface ConnectionManager extends Manager {
   default Connection createConfiguredStreamConnection(ApplicationConnection route, InetSocketAddress remote,
       String providerId) {
     throw new UnsupportedOperationException("Configured stream sessions are not available");
+  }
+
+  /**
+   * Registers a named reliable Stream connection with its exact listener scope.
+   * @param route accepted provider connection
+   * @param remote transport-observed peer address
+   * @param providerId actual transport provider identifier
+   * @param scope exact named listener identity, including unpaired listeners
+   * @return activated physical connection
+   * @since 2.0.0
+   */
+  default Connection createNamedStreamConnection(ApplicationConnection route,
+      InetSocketAddress remote, String providerId, DatagramAssociationScope scope) {
+    throw new UnsupportedOperationException("Named Stream sessions are not available");
   }
 
   /**

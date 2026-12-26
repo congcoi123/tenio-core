@@ -43,6 +43,7 @@ import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.inbound.Request;
 import com.tenio.core.network.entity.inbound.implement.ConnectionRequest;
@@ -622,6 +623,10 @@ public final class ZeroProcessorImpl extends AbstractProcessor implements ZeroPr
                             player, attached ? udpConvey : Connection.EMPTY_DATAGRAM_CONVEY_ID,
                             attached ? AccessDatagramChannelResult.SUCCESS
                                     : AccessDatagramChannelResult.INVALID_SESSION_PROTOCOL);
+                } else if (DatagramAssociationScope.isScoped((DatagramSender) request.getSender())) {
+                    eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
+                            player, Connection.EMPTY_DATAGRAM_CONVEY_ID,
+                            AccessDatagramChannelResult.INVALID_SESSION_PROTOCOL);
                 } else {
                     var udpConvey = datagramChannelManager.nextDatagramConveyId();
                     var datagramChannel = (DatagramSender) request.getSender();

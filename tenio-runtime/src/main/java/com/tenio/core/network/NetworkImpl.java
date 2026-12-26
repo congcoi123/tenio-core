@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network;
 
 import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.configuration.NamedDatagramPlan;
 import com.tenio.core.configuration.legacy.LocalStreamPilotSettings;
 import com.tenio.core.entity.Player;
 import com.tenio.core.event.implement.EventManager;
@@ -33,6 +34,7 @@ import com.tenio.core.manager.AbstractManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.configuration.SocketConfiguration;
+import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.connection.manager.ConnectionManagerImpl;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
@@ -88,7 +90,8 @@ public final class NetworkImpl extends AbstractManager implements Network {
   private SocketConfiguration independentUdp;
   private DatagramPacketPolicy datagramPolicy;
   private BoundDatagramListener datagramServer;
-  private ConfiguredDatagramListener configuredDatagram;
+  private NamedDatagramPlan configuredDatagram;
+  private DatagramAssociationScope namedDatagramScope;
   private ConfiguredMessageListener configuredMessage;
   private BoundMessageListener messageServer;
   private volatile MessageEndpoint messageEndpoint;
@@ -171,6 +174,9 @@ public final class NetworkImpl extends AbstractManager implements Network {
     }
     if (datagramServer != null) {
       datagramServer.activate();
+      if (namedDatagramScope != null) {
+        namedDatagramScope.activate();
+      }
     }
     stagingReady = initialized && !stagingShutdown;
   }
@@ -241,11 +247,17 @@ public final class NetworkImpl extends AbstractManager implements Network {
     }
     var opened = new LinkedHashMap<String, StreamEndpoint>();
     try {
+      if (namedDatagramScope != null && !listeners.containsKey(namedDatagramScope.streamName())) {
+        throw new IllegalStateException("Named Datagram dependency is not an active Stream");
+      }
       for (var entry : listeners.entrySet()) {
         var settings = entry.getValue();
+        var scope = namedDatagramScope != null
+            && namedDatagramScope.streamName().equals(entry.getKey())
+                ? namedDatagramScope : new DatagramAssociationScope(entry.getKey(), 0);
         var candidate = new StreamEndpoint(settings, eventManager, sessionManager, stagedDecoder,
             stagedEncoder, networkReaderStatistic, networkWriterStatistic,
-            namedStreamAdmission::get);
+            namedStreamAdmission::get, scope);
         opened.put(entry.getKey(), candidate);
         awaitStreamStart(candidate, "configured stream " + settings.provider().id()
             + " (" + entry.getKey() + ")");
@@ -260,6 +272,9 @@ public final class NetworkImpl extends AbstractManager implements Network {
       namedStreamAdmission.set(true);
     } catch (RuntimeException | Error failure) {
       namedStreamAdmission.set(false);
+      if (namedDatagramScope != null) {
+        namedDatagramScope.deactivate();
+      }
       // Retain partial owners for shutdown to observe their terminal cleanup again.
       // The admission gate has never opened, so there are no application routes.
       namedStreams = Collections.unmodifiableMap(new LinkedHashMap<>(opened));
@@ -332,6 +347,9 @@ public final class NetworkImpl extends AbstractManager implements Network {
   }
 
   private void attemptToShutdown() {
+    if (namedDatagramScope != null) {
+      namedDatagramScope.deactivate();
+    }
     stopStreamEndpoints();
     httpService.shutdown();
     stopConfiguredMessage();
@@ -387,11 +405,13 @@ public final class NetworkImpl extends AbstractManager implements Network {
   }
 
   @Override
-  public void configureDatagramListener(ConfiguredDatagramListener settings) {
-    if (initialized) {
-      throw new IllegalStateException("Select datagram listener before initialization");
+  public void configureDatagramListener(NamedDatagramPlan settings) {
+    if (initialized || configuredDatagram != null) {
+      throw new IllegalStateException("Select datagram listener once before initialization");
     }
     configuredDatagram = Objects.requireNonNull(settings, "settings");
+    namedDatagramScope = new DatagramAssociationScope(settings.streamName(),
+        settings.settings().config().port());
   }
 
   private void startIndependentUdp() {
@@ -410,8 +430,8 @@ public final class NetworkImpl extends AbstractManager implements Network {
       handler.setConnectionManager(sessionManager);
       handler.setNetworkReaderStatistic(networkReaderStatistic);
       var ingress = new DatagramIngress(sessionManager, stagedDecoder, datagramPolicy,
-          networkReaderStatistic, handler);
-      var plan = configuredDatagram;
+          networkReaderStatistic, handler, namedDatagramScope);
+      var plan = configuredDatagram == null ? null : configuredDatagram.settings();
       if (plan == null) {
         // Raw unversioned fixtures retain the explicit default until pilot retirement.
         var provider = DatagramListenerProviders.discover(getClass().getClassLoader()).get("nio-udp");
@@ -451,6 +471,9 @@ public final class NetworkImpl extends AbstractManager implements Network {
   }
 
   private void stopIndependentUdp() {
+    if (namedDatagramScope != null) {
+      namedDatagramScope.deactivate();
+    }
     if (datagramServer != null) {
       try {
         datagramServer.close();

@@ -33,7 +33,6 @@ import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
 import com.tenio.core.configuration.legacy.TcpTransportSelection;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.configuration.SocketConfigurationType;
-import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import java.util.HashMap;
@@ -64,7 +63,7 @@ public abstract class CoreConfiguration extends CommonConfiguration {
 
   private ConfigurationSource startupSource;
   private Map<String, ConfiguredStreamListener> configuredStreams = Map.of();
-  private Optional<ConfiguredDatagramListener> configuredDatagram = Optional.empty();
+  private Optional<NamedDatagramPlan> configuredDatagram = Optional.empty();
   private Optional<ConfiguredMessageListener> configuredMessage = Optional.empty();
   private boolean namedTransportPlan;
 
@@ -79,11 +78,11 @@ public abstract class CoreConfiguration extends CommonConfiguration {
   }
 
   /**
-   * Returns the validated named connectionless endpoint.
+   * Returns the validated named Datagram endpoint and its exact Stream dependency.
    * @return configured endpoint, or empty
    * @since 2.0.0
    */
-  public final Optional<ConfiguredDatagramListener> configuredDatagram() {
+  public final Optional<NamedDatagramPlan> configuredDatagram() {
     return configuredDatagram;
   }
 

@@ -78,6 +78,15 @@ public interface ConnectionContext extends ConnectionOwnership {
     }
 
     /**
+     * Retrieves the exact named Stream scope assigned before physical connection admission.
+     * @return immutable scope identity, or null only for unscoped historical connections
+     * @since 2.0.0
+     */
+    default DatagramAssociationScope namedStreamScope() {
+        return null;
+    }
+
+    /**
      * Distinguishes the current managed stream from the test-only historical engine.
      * @return whether a managed stream endpoint owns this connection
      */

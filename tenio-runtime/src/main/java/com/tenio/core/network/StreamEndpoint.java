@@ -35,6 +35,7 @@ import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.connection.manager.DatagramAssociationPolicy;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
@@ -98,13 +99,13 @@ public final class StreamEndpoint implements OutboundEndpoint {
     this(TransportProviders.requireDrainableStream(TransportProviders.discover(
         StreamEndpoint.class.getClassLoader()), "nio-tcp"),
         new TransportServerConfig("127.0.0.1", settings.port(), Map.of()), settings.maxConnections(), true,
-        events, sessions, decoder, encoder, readStats, writeStats, () -> true);
+        events, sessions, decoder, encoder, readStats, writeStats, () -> true, null);
   }
 
   StreamEndpoint(ConfiguredStreamListener settings, EventManager events, ConnectionManager sessions,
       BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats) {
-    this(settings, events, sessions, decoder, encoder, readStats, writeStats, () -> true);
+    this(settings, events, sessions, decoder, encoder, readStats, writeStats, () -> true, null);
   }
 
   /**
@@ -117,20 +118,21 @@ public final class StreamEndpoint implements OutboundEndpoint {
    * @param readStats network read statistics
    * @param writeStats network write statistics
    * @param admission nonblocking topology readiness predicate
+   * @param scope exact named Stream companion identity, or null for raw fixtures
    * @since 2.0.0
    */
   StreamEndpoint(ConfiguredStreamListener settings, EventManager events, ConnectionManager sessions,
       BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats,
-      BooleanSupplier admission) {
+      BooleanSupplier admission, DatagramAssociationScope scope) {
     this(settings.provider(), settings.config(), settings.maxConnections(), false,
-        events, sessions, decoder, encoder, readStats, writeStats, admission);
+        events, sessions, decoder, encoder, readStats, writeStats, admission, scope);
   }
 
   private StreamEndpoint(DrainableStreamTransportProvider provider, TransportServerConfig config, int maxConnections, boolean localOnly,
       EventManager events, ConnectionManager sessions, BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats,
-      BooleanSupplier admission) {
+      BooleanSupplier admission, DatagramAssociationScope scope) {
     this.writeStats = Objects.requireNonNull(writeStats);
     var handler = new StreamIngress(events);
     handler.setPacketDecoder(Objects.requireNonNull(decoder));
@@ -146,7 +148,9 @@ public final class StreamEndpoint implements OutboundEndpoint {
             throw new IllegalStateException("Stream peer has no internet socket address");
           }
           Connection session = localOnly ? sessions.createPilotStreamConnection(connection, peer)
-              : sessions.createConfiguredStreamConnection(connection, peer, provider.id());
+              : scope == null
+                  ? sessions.createConfiguredStreamConnection(connection, peer, provider.id())
+                  : sessions.createNamedStreamConnection(connection, peer, provider.id(), scope);
           final Route route;
           try {
             route = new Route(session, connection, framing, encoder);

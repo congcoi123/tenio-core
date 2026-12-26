@@ -51,6 +51,7 @@ import com.tenio.core.exception.PlayerJoinedRoomException;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.zero.engine.manager.DatagramChannelManager;
 import com.tenio.core.server.Server;
 import com.tenio.core.server.session.PlayerLifecycleManager;
@@ -61,6 +62,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -376,9 +378,16 @@ class ServerApiTest {
     Mockito.when(roomManager.getSnapshotRoomsList()).thenReturn(roomList);
     Assertions.assertEquals(roomList, serverApi.getSnapshotRoomsList());
 
-    // getUdpPort()
+    // Historical raw fixture has a single unscoped companion.
+    var physical = Mockito.mock(ConnectionContext.class);
+    var connections = Mockito.mock(ConnectionManager.class);
+    Mockito.when(physical.hasManagedStream()).thenReturn(true);
+    Mockito.when(physical.isActivated()).thenReturn(true);
+    Mockito.when(physical.getId()).thenReturn(17L);
+    Mockito.when(server.getConnectionManager()).thenReturn(connections);
+    Mockito.when(connections.getConnectionById(17L)).thenReturn(physical);
     Mockito.when(datagramChannelManager.getUdpPort()).thenReturn(8048);
-    Assertions.assertEquals(8048, serverApi.getUdpPort());
+    Assertions.assertEquals(OptionalInt.of(8048), serverApi.getDatagramPort(physical));
 
     // getStartedTime
     Mockito.when(server.getStartedTime()).thenReturn(100000L);

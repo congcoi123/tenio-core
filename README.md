@@ -64,7 +64,7 @@ Java package names stay under `com.tenio.core`.
 
 Supported transports are TCP, UDP, WebSocket and HTTP. Named XML uses `nio-tcp`,
 `nio-udp` and `netty-websocket`; HTTP is a separate service. NIO is the built-in TCP/UDP engine. Transport modules register their own configuration schemas; a compatible
-single-stream, reliable Message, or compatible Datagram provider can be installed as a separate SPI JAR. Multiple independently named Stream listeners may share a provider on distinct ports, with independent admission and exact outbound ownership; a Datagram companion currently requires just one active Stream listener. Message listeners use the same provider
+single-stream, reliable Message, or compatible Datagram provider can be installed as a separate SPI JAR. Multiple independently named Stream listeners may share a provider on distinct ports, with independent admission and exact outbound ownership; a named Datagram companion belongs to its explicitly declared Stream listener even when several Stream listeners coexist. See the [transport relationship guide](docs/transports/README.md). Message listeners use the same provider
 lifecycle and response route; WebSocket negotiation and framing stay in its module. Optional server-to-server
 TenIO Cluster is planned for 2.0.0, with explicit configuration and event-handler
 registration; public contracts and events will belong to tenio-api, with the

@@ -20,7 +20,7 @@
         <Transports>
             <!-- NIO TCP uses a virtual I/O task per connection and bounded route capacity.
                  Additional named Stream listeners may use distinct ports and independent caps.
-                 Disable the Datagram companion before enabling multiple Stream listeners. -->
+                 An enabled Datagram companion requires an exact compatible depends-on name. -->
             <Transport name="tcp" provider="nio-tcp" port="8032">
                 <Property name="max-connections">2048</Property>
                 <Property name="acceptor-buffer-size">32768</Property>

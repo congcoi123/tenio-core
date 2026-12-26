@@ -1,0 +1,180 @@
+# Stream, Message and Datagram relationships
+
+This guide describes the delivery model of TenIO Core 2.0.0. It complements
+the [lifecycle guide](../lifecycle/README.md), the [XML configuration manual](../configuration-overrides.md)
+and [framework services](../framework-services.md).
+
+## 1. Delivery semantics, not protocol names
+
+| Kind | Transport boundary | Delivery semantics | Built-in provider | Intended use |
+| --- | --- | --- | --- | --- |
+| Stream | Continuous byte sequence | Reliable, ordered within that stream while usable; no inherent application packet boundaries | NIO TCP (`nio-tcp`) | Authentication, ordered commands, inventory, chat, durable state |
+| Message | Complete transport message | Current Message providers require a reliable message channel; boundaries are preserved | Netty WebSocket (`netty-websocket`) | Browser login, reliable game messages |
+| Datagram | One complete packet | Unreliable: may be lost, duplicated or reordered; bounded local send only | NIO UDP (`nio-udp`) | Position snapshots, transient observations and replaceable state |
+
+For Stream, runtime framing reconstructs application packets even when a read
+contains only a prefix, or several packets. Message providers reassemble their
+transport fragments and pass a complete payload to runtime. Datagram providers
+deliver a full packet or report a drop; truncated input is never decoded as a
+complete request. Transport completion is not remote application acknowledgement.
+Do not assume ordering across different physical connections or delivery paths.
+
+The provider ID identifies an implementation; `TransportKind` describes its
+delivery boundary; the listener name identifies one configured instance of a
+provider. Two listeners may share both the provider ID and the kind without
+sharing a port, admission capacity or physical connection owner.
+
+```mermaid
+flowchart LR
+    Game["game :8032<br/>Stream listener"] --> TCP["nio-tcp provider factory"]
+    Spectate["spectator :8035<br/>Stream listener"] --> TCP
+    TCP --> Stream["STREAM: ordered bytes"]
+    Browser["browser :8033<br/>Message listener"] --> WS["netty-websocket"]
+    WS --> Message["MESSAGE: complete messages"]
+    Motion["motion :20004<br/>Datagram listener"] --> UDP["nio-udp"]
+    UDP --> Datagram["DATAGRAM: complete unreliable packets"]
+    Motion -. "depends-on = spectator" .-> Spectate
+```
+
+This is a supported **named topology** in the scoped Datagram milestone: multiple
+Stream listeners, one Message listener, one Datagram companion and optional
+separate HTTP service. HTTP is not an ordinary Player route.
+
+## 2. Player and physical Connection
+
+A registered authenticated Player owns one current incarnation. Its current
+reliable Connection is replaceable; a bot or eligible temporarily disconnected
+Player has no physical Connection. A physical Connection can exist before login.
+Only successful authentication creates or associates the Player. Each current
+reliable Connection is Stream **or** Message, not a simultaneous collection of
+TCP, WebSocket and UDP-specific slots.
+
+```mermaid
+flowchart TD
+    Player["Player: identity + incarnation + game state"] -->|zero or one current| Conn["Reliable Connection"]
+    Conn -->|one kind| Stream["Stream: one ordered byte stream"]
+    Conn -->|or| Message["Message: complete reliable messages"]
+    Stream -->|optional, separately authenticated| Dgram["Datagram route"]
+    Dgram --> Scope["Exact configured companion listener scope"]
+    Message -. "current Message providers have no companion" .-> NoCompanion["No Datagram route"]
+```
+
+The arrows to Stream and Message are alternatives. A named Datagram listener is
+not an independently authenticated Player and does not replace the reliable
+Connection. It supplies an optional return route attached to one exact
+authenticated physical incarnation. A named dependency authorizes the *listener
+relationship*, not the individual client's peer address.
+
+## 3. Configuration pairing
+
+Example XML inside a `Server` element:
+
+```xml
+<Network>
+  <Transports>
+    <Transport name="game" provider="nio-tcp" port="8032">
+      <Property name="max-connections">2048</Property>
+      <Property name="reader-buffer-size">1024</Property>
+    </Transport>
+    <Transport name="spectator" provider="nio-tcp" port="8035">
+      <Property name="max-connections">64</Property>
+      <Property name="reader-buffer-size">4096</Property>
+    </Transport>
+    <Transport name="browser" provider="netty-websocket" port="8033"/>
+    <Transport name="motion" provider="nio-udp" port="20004"
+               depends-on="spectator"/>
+  </Transports>
+</Network>
+```
+
+| Connection admitted by | Companion | Reason |
+| --- | --- | --- |
+| game | None | motion depends on spectator, not game |
+| spectator | motion :20004 | Explicit matching dependency; the peer must still authenticate |
+| browser | None | Message is not a compatible Stream dependency |
+
+The two Stream listeners use the same factory and have different normalized
+reader sizes. The NIO Datagram schema derives the complete receive limit from
+**spectator**, so it is 4096 bytes here; the first listener's 1024-byte option
+does not participate. Independent providers may define a different receive rule.
+The provider's schema owns that rule; shared runtime does not interpret NIO
+buffer options. Unknown, disabled or incompatible dependencies fail before bind.
+A Datagram may share the same numerical port as a reliable listener, because
+they use distinct socket types. Reliable listeners and HTTP require distinct
+ports. The [manual](../configuration-overrides.md) documents exact XML defaults
+and overrides.
+
+## 4. Admission, association and cleanup
+
+```mermaid
+sequenceDiagram
+    participant Client as Client
+    participant Stream as Named Stream listener
+    participant Core as Runtime / Player lifecycle
+    participant DG as Datagram companion
+    Client->>Stream: Establish reliable physical connection
+    Stream->>Core: Register exact Connection with named listener scope
+    Client->>Core: Login or eligible recovery on reliable route
+    Core-->>Client: Login response and optional companion advertisement
+    Client->>DG: Datagram access request
+    DG->>Core: Complete packet, exact listener scope and observed peer
+    Core->>Core: Validate application credentials, current owner, scope and peer
+    alt Authorized and compatible
+        Core-->>Client: Association result and convey ID over reliable route
+        Client->>DG: Datagram with convey ID
+        DG->>Core: Verify scope, current association and observed peer before dispatch
+    else Wrong scope, stale owner or invalid credentials
+        Core-->>Client: Reject association as appropriate
+    end
+    Client->>Stream: Disconnect or replace reliable route
+    Stream->>Core: Retire exact physical Connection and associated convey ID
+    Core->>Core: Keep eligible Player incarnation or remove it per lifecycle policy
+```
+
+At login, use `ServerApi.getDatagramPort(connection)` to obtain the optional
+currently available companion port for that exact active, registered Connection.
+The application may include that port in its own reliable login response.
+This replaces the global UDP port getter. It does not create an association,
+authorize a remote address or imply successful delivery. The subsequent
+application Datagram access-validation event must authenticate the peer, and
+runtime validates that its current reliable Connection belongs to the exact
+paired listener scope. The scope object is unique to the actual bound server
+lifecycle: recreating a listener with the same name or port does not resurrect
+an earlier association.
+
+`Connection.hasDatagramAssociation()` reports an attached peer;
+`hasDatagramRoute()` reports a currently usable route. Both are distinct from
+the configured dependency and advertised port. A known convey ID without the
+expected scope and remote endpoint is insufficient. Retirement removes the exact
+physical association; a replacement Connection is authenticated separately.
+Reconnection can retain the Player but cannot silently reuse the old physical
+Datagram association. Connectionless packets do not extend reliable keepalive.
+
+## 5. Selecting delivery
+
+Choose the delivery route by application requirements, never by provider ID:
+
+| DeliveryRoute | Behavior | Example |
+| --- | --- | --- |
+| RELIABLE (default) | Current reliable Connection | Login, item transaction, authoritative command |
+| PREFER_DATAGRAM | Select a usable authenticated Datagram route if present; otherwise choose reliable before dispatch | Replaceable movement snapshot |
+| DATAGRAM_ONLY | Skip the recipient when no usable Datagram route is present | High-rate cosmetic observations |
+
+Queue replaceability, expiry and overflow are separate delivery options. A
+failed or uncertain send is not replayed through another route. Control replies
+and final connection replies use the exact reliable Connection rather than
+retargeting a replacement Player connection. The application remains
+responsible for semantic acknowledgements or resynchronization where needed.
+
+## 6. Transport evolution
+
+TenIO 2.0.0 currently supports the provider relationships above. Adding another
+Message or Datagram listener instance is a separate topology milestone.
+TenIO Cluster is optional server-to-server communication and is not another
+Player delivery route. QUIC, WebTransport and KCP are planned for 2.1.0; they
+are not current providers. Their mapping must follow verified framing and
+capability contracts, not the underlying wire protocol. A QUIC byte stream is
+not an unreliable Datagram merely because QUIC uses UDP underneath; native
+datagrams and independent multiplexed streams need explicit provider contracts
+and lifecycle verification. Do not promise combinations that the current
+runtime has not implemented.

@@ -247,9 +247,10 @@ public final class ServerImpl extends SystemLogger implements Server {
             var datagram = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_UDP);
             var plan = core.configuredDatagram().orElse(null);
             if ((datagram == null) != (plan == null)
-                    || (plan != null && (datagram.port() != plan.config().port()
+                    || (plan != null && (!plan.name().equals(datagram.name())
+                        || datagram.port() != plan.settings().config().port()
                         || !configuration.getString(CoreConfigurationType.SERVER_ADDRESS)
-                            .equals(plan.config().bindAddress())))) {
+                            .equals(plan.settings().config().bindAddress())))) {
                 throw new IllegalArgumentException("Prepared datagram configuration changed before startup");
             }
         }
@@ -506,9 +507,10 @@ public final class ServerImpl extends SystemLogger implements Server {
                         "Prepared Stream configuration changed: " + entry.getKey());
             }
         }
-        if (configuration.configuredDatagram().isPresent() && plans.size() != 1) {
+        if (configuration.configuredDatagram()
+                .filter(plan -> !plans.containsKey(plan.streamName())).isPresent()) {
             throw new IllegalArgumentException(
-                    "Datagram companion requires one active Stream listener");
+                    "Prepared Datagram companion does not name an active Stream listener");
         }
         return plans;
     }
@@ -748,7 +750,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         }
         network.setSocketConfigurations(null, udpChannelConfiguration, null);
 
-        if (udpChannelConfiguration != null) {
+        if (transportSelection != null && udpChannelConfiguration != null) {
             datagramChannelManager.configureUdpPort(udpChannelConfiguration.port());
         }
 

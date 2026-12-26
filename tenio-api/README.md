@@ -45,7 +45,7 @@ handles, decoder state, mutable queues, association publication or transport
 accounting. Player exposes its authenticated incarnation ID and optional Connection without ownership setters.
 Ordinary responses address Player; control replies address Connection.
 `TransportKind` classifies Stream, Message and Datagram framing boundaries without exposing a fixed list of provider implementations. The primary kind is available via `getTransportKind()`; the `hasDatagramAssociation()` flag is distinct from current route availability. Connection reports reliable and available datagram routes; applications choose
-DeliveryRoute without inspecting the concrete transport. See the [lifecycle guide](../docs/lifecycle/README.md).
+DeliveryRoute without inspecting the concrete transport. `ServerApi.getDatagramPort(Connection)` advertises an available separately bound companion only for the exact live connection; it replaces the server-global UDP port getter and does not imply peer authentication. See the [lifecycle guide](../docs/lifecycle/README.md) and [transport relationships](../docs/transports/README.md).
 Use server operations for login, logout and recovery. The provider-facade refusal and packet-write
 callbacks stay in runtime until their SPI/packet parameters can be decoupled.
 Planned Cluster public contracts and event interfaces belong here, without

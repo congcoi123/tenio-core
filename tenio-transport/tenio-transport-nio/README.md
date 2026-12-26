@@ -41,7 +41,7 @@ Direct reactor dependencies: [tenio-transport-spi](../tenio-transport-spi/README
 No third-party runtime dependency is declared by this module. The shared integration tests are in the runtime module.
 
 
-The NIO TCP factory can create multiple independent named Stream listener instances on distinct ports. The runtime enforces their individual admission caps and exact outbound ownership. The current Datagram companion requires exactly one enabled Stream listener. The NIO UDP schema resolves the complete datagram receive limit from the selected NIO stream's reader-buffer-size; old socket worker and buffer scalars are not generated in named configuration.
+The NIO TCP factory can create multiple independent named Stream listener instances on distinct ports. The runtime enforces their individual admission caps and exact outbound ownership. The current Datagram companion names one exact enabled Stream listener; additional Stream instances can be unpaired. The provider schema derives sizing from that named peer, not the first matching NIO provider. The NIO UDP schema resolves the complete datagram receive limit from the selected NIO stream's reader-buffer-size; old socket worker and buffer scalars are not generated in named configuration.
 
 ## Installation
 

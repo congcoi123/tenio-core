@@ -47,6 +47,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -456,13 +457,15 @@ public interface ServerApi {
     }
 
     /**
-     * Retrieves the current available UDP port.
+     * Reports the available separately bound Datagram companion for an exact live
+     * reliable connection. This describes where a peer may request authenticated
+     * association, not whether the peer has already associated.
      *
-     * @return an {@code integer} value of UDP port if available, otherwise returns
-     * {@code -1}
-     * @since 0.3.0
+     * @param connection the current physical reliable connection
+     * @return configured companion port, or empty if absent, unavailable or not owned
+     * @since 2.0.0
      */
-    int getUdpPort();
+    OptionalInt getDatagramPort(Connection connection);
 
     /**
      * Retrieves the time when server starts in milliseconds.

@@ -52,8 +52,12 @@ bind inactive and activate only when framework setup permits it. The current
 2.0 candidate supports multiple independently named Stream listeners and at most
 one Message listener, one Datagram companion and one HTTP service. Each Stream
 listener binds its own port and owns its physical routes and admission capacity.
-An enabled Datagram companion requires exactly one Stream listener. Multiplexed
-streams and native Datagram combinations are not yet supported.
+An enabled Datagram companion must name one enabled compatible Stream listener;
+other Stream listeners may operate without it. The runtime binds companion
+availability to the exact Stream scope created for this server lifecycle.
+Multiplexed streams and native Datagram combinations are not yet supported.
+See the [transport relationship guide](../transports/README.md) for the
+configuration dependency, peer authentication and delivery semantics.
 
 ```mermaid
 flowchart TD

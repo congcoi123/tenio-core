@@ -29,7 +29,6 @@ import com.tenio.core.bootstrap.injector.ProfileSelection;
 import com.tenio.core.configuration.constant.CoreConstant;
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
-import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import org.w3c.dom.Document;
 
@@ -53,7 +52,7 @@ public final class ConfigurationSource {
     private final Map<String, String> overrideFieldPaths;
     private final boolean namedProviders;
     private final Map<String, ConfiguredStreamListener> streamListeners;
-    private final Optional<ConfiguredDatagramListener> datagramListener;
+    private final Optional<NamedDatagramPlan> datagramListener;
     private final Optional<ConfiguredMessageListener> messageListener;
 
     private ConfigurationSource(Document document, String description, String path,
@@ -205,11 +204,11 @@ public final class ConfigurationSource {
     }
 
     /**
-     * Retrieves the validated connectionless listener plan.
+     * Retrieves the validated Datagram listener plan and exact named Stream dependency.
      * @return configured listener, or empty
      * @since 2.0.0
      */
-    public Optional<ConfiguredDatagramListener> datagramListener() {
+    public Optional<NamedDatagramPlan> datagramListener() {
         return datagramListener;
     }
 
