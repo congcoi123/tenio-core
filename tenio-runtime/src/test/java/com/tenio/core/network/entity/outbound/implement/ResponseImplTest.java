@@ -60,10 +60,19 @@ import org.mockito.MockedStatic;
  */
 class ResponseImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ResponseImplTest() {
+    }
+
     private ResponseImpl response;
     private Server mockServer;
     private MockedStatic<ServerImpl> mockedServerImpl;
 
+    /**
+     * Prepares the fixtures used by each test.
+     */
     @BeforeEach
     void setUp() {
         mockServer = mock(Server.class);
@@ -73,31 +82,49 @@ class ResponseImplTest {
         response = ResponseImpl.newInstance();
     }
 
+    /**
+     * Releases resources allocated by the test.
+     */
     @AfterEach
     void tearDown() {
         mockedServerImpl.close();
     }
 
+    /**
+     * Verifies that the factory creates an instance.
+     */
     @Test
     void testNewInstance() {
         ResponseImpl.newInstance();
     }
 
+    /**
+     * Tests new instance creates non null.
+     */
     @Test
     void testNewInstanceCreatesNonNull() {
         assertNotNull(response);
     }
 
+    /**
+     * Tests default delivery options are absent.
+     */
     @Test
     void testDefaultDeliveryOptionsAreAbsent() {
         assertNull(response.getDeliveryOptions());
     }
 
+    /**
+     * Tests default needs encrypted is false.
+     */
     @Test
     void testDefaultNeedsEncryptedIsFalse() {
         assertFalse(response.needsEncrypted());
     }
 
+    /**
+     * Tests default recipient collections are null.
+     */
     @Test
     void testDefaultRecipientCollectionsAreNull() {
         assertNull(response.getRecipientPlayers());
@@ -106,6 +133,9 @@ class ResponseImplTest {
         assertNull(response.getNonConnectionRecipientPlayers());
     }
 
+    /**
+     * Tests set and get content.
+     */
     @Test
     void testSetAndGetContent() {
         DataCollection content = mock(DataCollection.class);
@@ -113,6 +143,9 @@ class ResponseImplTest {
         assertEquals(content, response.getContent());
     }
 
+    /**
+     * Tests get data type delegates to content.
+     */
     @Test
     void testGetDataTypeDelegatesToContent() {
         DataCollection content = mock(DataCollection.class);
@@ -121,18 +154,27 @@ class ResponseImplTest {
         assertEquals(DataType.MSG_PACK, response.getDataType());
     }
 
+    /**
+     * Tests delivery options setter and getter.
+     */
     @Test
     void testDeliveryOptionsSetterAndGetter() {
         response.delivery(DeliveryOptions.important());
         assertEquals(DeliveryOptions.important(), response.getDeliveryOptions());
     }
 
+    /**
+     * Tests encrypted flag is set by encrypted.
+     */
     @Test
     void testEncryptedFlagIsSetByEncrypted() {
         response.encrypted();
         assertTrue(response.needsEncrypted());
     }
 
+    /**
+     * Tests set recipient player adds single player.
+     */
     @Test
     void testSetRecipientPlayerAddsSinglePlayer() {
         Player player = mock(Player.class);
@@ -141,6 +183,9 @@ class ResponseImplTest {
         assertTrue(response.getRecipientPlayers().contains(player));
     }
 
+    /**
+     * Tests set recipient players adds collection.
+     */
     @Test
     void testSetRecipientPlayersAddsCollection() {
         Player player1 = mock(Player.class);
@@ -149,6 +194,9 @@ class ResponseImplTest {
         assertEquals(2, response.getRecipientPlayers().size());
     }
 
+    /**
+     * Tests set recipient stream goes to reliable connections.
+     */
     @Test
     void testSetRecipientStreamGoesToReliableConnections() {
         Connection session = mock(ConnectionContext.class);
@@ -162,6 +210,9 @@ class ResponseImplTest {
         assertNull(response.getRecipientDatagramConnections());
     }
 
+    /**
+     * Tests set recipient session tcp with udp and prioritized udp goes to datagram sessions.
+     */
     @Test
     void testSetRecipientSessionTcpWithUdpAndPrioritizedUdpGoesToDatagramSessions() {
         Connection session = mock(ConnectionContext.class);
@@ -175,6 +226,9 @@ class ResponseImplTest {
         assertNull(response.getRecipientReliableConnections());
     }
 
+    /**
+     * Tests set recipient session tcp with udp and only udp goes to datagram sessions.
+     */
     @Test
     void testSetRecipientSessionTcpWithUdpAndOnlyUdpGoesToDatagramSessions() {
         Connection session = mock(ConnectionContext.class);
@@ -188,6 +242,9 @@ class ResponseImplTest {
         assertNull(response.getRecipientReliableConnections());
     }
 
+    /**
+     * Tests set recipient session without udp is ignored when only udp.
+     */
     @Test
     void testSetRecipientSessionWithoutUdpIsIgnoredWhenOnlyUdp() {
         Connection session = mock(ConnectionContext.class);
@@ -200,6 +257,9 @@ class ResponseImplTest {
         assertNull(response.getRecipientDatagramConnections());
     }
 
+    /**
+     * Tests set recipient web socket is ignored when only udp.
+     */
     @Test
     void testSetRecipientWebSocketIsIgnoredWhenOnlyUdp() {
         Connection session = mock(ConnectionContext.class);
@@ -212,6 +272,9 @@ class ResponseImplTest {
         assertNull(response.getRecipientDatagramConnections());
     }
 
+    /**
+     * Tests set recipient message goes to reliable connections.
+     */
     @Test
     void testSetRecipientMessageGoesToReliableConnections() {
         Connection session = mock(ConnectionContext.class);
@@ -240,6 +303,9 @@ class ResponseImplTest {
         verify(connection, never()).hasDatagramAssociation();
     }
 
+    /**
+     * Tests set recipient sessions adds multiple.
+     */
     @Test
     void testSetRecipientSessionsAddsMultiple() {
         Connection s1 = mock(ConnectionContext.class);
@@ -254,12 +320,18 @@ class ResponseImplTest {
         assertEquals(2, response.getRecipientReliableConnections().size());
     }
 
+    /**
+     * Tests to string is not null.
+     */
     @Test
     void testToStringIsNotNull() {
         assertNotNull(response.toString());
         assertTrue(response.toString().contains("Response"));
     }
 
+    /**
+     * Tests set recipient players second call uses add all.
+     */
     @Test
     void testSetRecipientPlayersSecondCallUsesAddAll() {
         Player p1 = mock(Player.class);
@@ -271,6 +343,9 @@ class ResponseImplTest {
         assertTrue(response.getRecipientPlayers().contains(p2));
     }
 
+    /**
+     * Tests player with physical connection but no logical authentication cannot route.
+     */
     @Test
     void playerWithPhysicalConnectionButNoLogicalAuthenticationCannotRoute() {
         Player player = mock(Player.class);
@@ -283,6 +358,9 @@ class ResponseImplTest {
         assertNull(response.getNonConnectionRecipientPlayers());
     }
 
+    /**
+     * Tests unassociated server side player receives only outbound notification.
+     */
     @Test
     void unassociatedServerSidePlayerReceivesOnlyOutboundNotification() {
         Player player = mock(Player.class);
@@ -293,6 +371,9 @@ class ResponseImplTest {
         assertTrue(response.getRecipientPlayers().isEmpty());
     }
 
+    /**
+     * Tests unassociated player is ignored when only udp.
+     */
     @Test
     void unassociatedPlayerIsIgnoredWhenOnlyUdp() {
         Player player = mock(Player.class);
@@ -304,6 +385,9 @@ class ResponseImplTest {
         assertNull(response.getRecipientDatagramConnections());
     }
 
+    /**
+     * Tests unassociated address cannot acquire later physical connection.
+     */
     @Test
     void unassociatedAddressCannotAcquireLaterPhysicalConnection() {
         Player player = mock(Player.class);
@@ -316,6 +400,9 @@ class ResponseImplTest {
         assertNull(response.getNonConnectionRecipientPlayers());
     }
 
+    /**
+     * Tests write() calls ServerImpl.getInstance().write(this, false).
+     */
     @Test
     @DisplayName("write() calls ServerImpl.getInstance().write(this, false)")
     void testWriteCallsServerWrite() {
@@ -323,6 +410,9 @@ class ResponseImplTest {
         verify(mockServer).write(response, false);
     }
 
+    /**
+     * Tests writeThenClose() calls ServerImpl.getInstance().write(this, true).
+     */
     @Test
     @DisplayName("writeThenClose() calls ServerImpl.getInstance().write(this, true)")
     void testWriteThenCloseCallsServerWriteWithTrue() {

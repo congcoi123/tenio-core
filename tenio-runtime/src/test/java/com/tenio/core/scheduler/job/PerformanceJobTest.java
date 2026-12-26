@@ -50,9 +50,23 @@ import static org.mockito.Mockito.when;
  */
 class PerformanceJobTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    PerformanceJobTest() {
+    }
+
+    /**
+     * Temporary directory supplied by JUnit.
+     */
     @TempDir
     Path directory;
 
+    /**
+     * Tests samples gauges and actual rate deltas without scanning entities.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void samplesGaugesAndActualRateDeltasWithoutScanningEntities() throws Exception {
         var server = mock(Server.class);

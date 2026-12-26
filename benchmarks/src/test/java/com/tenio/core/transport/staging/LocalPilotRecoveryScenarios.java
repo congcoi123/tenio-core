@@ -45,6 +45,11 @@ final class LocalPilotRecoveryScenarios {
 
   private LocalPilotRecoveryScenarios() { }
 
+  /**
+   * Sequential waves retire and reuse capacity.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void sequentialWavesRetireAndReuseCapacity() throws Exception {
     var errors = new AtomicInteger();
     var nextIdentity = new AtomicInteger();

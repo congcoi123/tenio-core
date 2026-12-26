@@ -63,11 +63,20 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For SocketIoHandlerImpl")
 class SocketIoHandlerImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SocketIoHandlerImplTest() {
+    }
+
   private SocketIoHandlerImpl handler;
   private EventManager eventManager;
   private ConnectionManager sessionManager;
   private NetworkReaderStatistic readerStatistic;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     eventManager = mock(EventManager.class);
@@ -79,12 +88,18 @@ class SocketIoHandlerImplTest {
     handler.setPacketDecoder(mock(BinaryPacketDecoder.class));
   }
 
+  /**
+   * Tests newInstance creates a non-null handler.
+   */
   @Test
   @DisplayName("newInstance creates a non-null handler")
   void testNewInstanceCreatesHandler() {
     assertNotNull(handler);
   }
 
+  /**
+   * Tests getPacketDecoder returns the decoder after setPacketDecoder.
+   */
   @Test
   @DisplayName("getPacketDecoder returns the decoder after setPacketDecoder")
   void testSetAndGetPacketDecoder() {
@@ -93,6 +108,9 @@ class SocketIoHandlerImplTest {
     assertNotNull(handler.getPacketDecoder());
   }
 
+  /**
+   * Tests channelActive delegates to sessionManager.createSocketSession.
+   */
   @Test
   @DisplayName("channelActive delegates to sessionManager.createSocketSession")
   void testChannelActiveCreatesSocketSession() {
@@ -104,6 +122,9 @@ class SocketIoHandlerImplTest {
     verify(HistoricalSocketConnections.forManager(sessionManager)).createSocketConnection(socketChannel, selectionKey);
   }
 
+  /**
+   * Tests connectionException with RefusedConnectionAddressException emits CONNECTION_REFUSED.
+   */
   @Test
   @DisplayName("connectionException with RefusedConnectionAddressException emits CONNECTION_REFUSED")
   void testChannelExceptionWithRefusedConnectionEmitsEvent() {
@@ -115,6 +136,9 @@ class SocketIoHandlerImplTest {
     verify(eventManager).emit(ServerEvent.CONNECTION_REFUSED, connection, exception);
   }
 
+  /**
+   * Tests connectionException with generic exception does not emit any event.
+   */
   @Test
   @DisplayName("connectionException with generic exception does not emit any event")
   void testChannelExceptionWithGenericExceptionDoesNotEmitEvent() {
@@ -127,6 +151,9 @@ class SocketIoHandlerImplTest {
         exception);
   }
 
+  /**
+   * Tests onFramedResult with null message does not update statistics or emit events.
+   */
   @Test
   @DisplayName("onFramedResult with null message does not update statistics or emit events")
   void testOnFramedResultWithNullMessageDoesNothing() {
@@ -138,6 +165,9 @@ class SocketIoHandlerImplTest {
     verify(eventManager, never()).emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, null);
   }
 
+  /**
+   * Tests onFramedResult with NONE state emits SESSION_REQUEST_CONNECTION.
+   */
   @Test
   @DisplayName("onFramedResult with NONE state emits SESSION_REQUEST_CONNECTION")
   void testOnFramedResultWithNoneStateEmitsSessionRequestConnection() {
@@ -154,6 +184,9 @@ class SocketIoHandlerImplTest {
     verify(eventManager).emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, message);
   }
 
+  /**
+   * Tests onFramedResult with DONE state emits SESSION_READ_MESSAGE.
+   */
   @Test
   @DisplayName("onFramedResult with DONE state emits SESSION_READ_MESSAGE")
   void testOnFramedResultWithDoneStateEmitsSessionReadMessage() {
@@ -169,6 +202,9 @@ class SocketIoHandlerImplTest {
     verify(eventManager).emit(ServerEvent.SESSION_READ_MESSAGE, session, message);
   }
 
+  /**
+   * Tests onFramedResult with DOING state rejects the message without emitting an event.
+   */
   @Test
   @DisplayName("onFramedResult with DOING state rejects the message without emitting an event")
   void testOnFramedResultWithDoingStateRejectsMessage() {
@@ -183,6 +219,11 @@ class SocketIoHandlerImplTest {
     verify(eventManager, never()).emit(ServerEvent.SESSION_READ_MESSAGE, session, message);
   }
 
+  /**
+   * Tests sessionException closes session.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("sessionException closes session")
   void testSessionExceptionClosesSession() throws IOException {
@@ -194,6 +235,9 @@ class SocketIoHandlerImplTest {
     verify(session).close();
   }
 
+  /**
+   * Tests channelInactive with no session found closes the socket directly.
+   */
   @Test
   @DisplayName("channelInactive with no session found closes the socket directly")
   void testChannelInactiveWithNoSessionClosesSocket() {
@@ -205,6 +249,9 @@ class SocketIoHandlerImplTest {
         handler.channelInactive(socketChannel, selectionKey, ConnectionDisconnectMode.SERVER_DOWN));
   }
 
+  /**
+   * Tests channelInactive with inactive session closes the socket directly.
+   */
   @Test
   @DisplayName("channelInactive with inactive session closes the socket directly")
   void testChannelInactiveWithInactiveSessionClosesSocket() {
@@ -218,6 +265,11 @@ class SocketIoHandlerImplTest {
         handler.channelInactive(socketChannel, selectionKey, ConnectionDisconnectMode.SERVER_DOWN));
   }
 
+  /**
+   * Tests channelInactive with active session delegates close to the session.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("channelInactive with active session delegates close to the session")
   void testChannelInactiveWithActiveSessionCallsSessionClose() throws IOException {
@@ -235,6 +287,9 @@ class SocketIoHandlerImplTest {
         PlayerDisconnectMode.CONNECTION_LOST);
   }
 
+  /**
+   * Tests onFramedResult with DONE state and full inbound queue updates dropped packets.
+   */
   @Test
   @DisplayName("onFramedResult with DONE state and full inbound queue updates dropped packets")
   void testOnFramedResultWithDoneStateAndFullQueueUpdatesDroppedPackets() {
@@ -250,6 +305,9 @@ class SocketIoHandlerImplTest {
     verify(readerStatistic).updateReadDroppedPackets(1);
   }
 
+  /**
+   * Tests sessionRead delegates framing to the packet framer.
+   */
   @Test
   @DisplayName("sessionRead delegates framing to the packet framer")
   void testSessionReadDelegatesToPacketFramer() {
@@ -261,6 +319,11 @@ class SocketIoHandlerImplTest {
     verify(ConnectionContext.require(session)).setLastReliableReadTime(anyLong());
   }
 
+  /**
+   * Tests channelInactive with active session that throws IOException on close does not propagate.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("channelInactive with active session that throws IOException on close does not propagate")
   void testChannelInactiveWithActiveSessionIOExceptionDoesNotPropagate() throws Exception {
@@ -276,6 +339,11 @@ class SocketIoHandlerImplTest {
             ConnectionDisconnectMode.SERVER_DOWN));
   }
 
+  /**
+   * Tests sessionException when session.close() throws IOException does not propagate.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("sessionException when session.close() throws IOException does not propagate")
   void testSessionExceptionWithIOExceptionDoesNotPropagate() throws Exception {
@@ -285,6 +353,11 @@ class SocketIoHandlerImplTest {
     assertDoesNotThrow(() -> handler.sessionException(session, new RuntimeException("err")));
   }
 
+  /**
+   * Tests channelInactive with no session and closeSocket IOException is caught without propagating.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("channelInactive with no session and closeSocket IOException is caught without propagating")
   void testChannelInactiveWithNoSessionCloseSocketIOException() throws Exception {

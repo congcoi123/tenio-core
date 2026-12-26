@@ -68,6 +68,13 @@ public final class AdminWindow implements AutoCloseable {
      */
     @FunctionalInterface
     public interface Query {
+        /**
+         * Runs a query supplied by the administration window.
+         *
+         * @param input the local query text
+         * @return the inspection rows
+         * @throws Exception if the query fails
+         */
         InspectionResult run(String input) throws Exception;
     }
 
@@ -76,6 +83,13 @@ public final class AdminWindow implements AutoCloseable {
      */
     @FunctionalInterface
     public interface LocalCommands {
+        /**
+         * Runs a local console command and sends its output to the window.
+         *
+         * @param command the command text
+         * @param output the recipient for output lines
+         * @return true if the command was handled
+         */
         boolean execute(String command, Consumer<String> output);
     }
 
@@ -97,10 +111,25 @@ public final class AdminWindow implements AutoCloseable {
     private boolean busy;
     private String pending;
 
+    /**
+     * Opens the administration window on the Swing event thread.
+     *
+     * @param title the window title
+     * @param query handler for inspection queries
+     * @param commands handler for local console commands
+     */
     public AdminWindow(String title, Query query, LocalCommands commands) {
         this(title, query, commands, null);
     }
 
+    /**
+     * Opens the administration window on the Swing event thread.
+     *
+     * @param title the window title
+     * @param query handler for inspection queries
+     * @param commands handler for local console commands
+     * @param history optional history used by the live chart
+     */
     public AdminWindow(String title, Query query, LocalCommands commands, PerformanceHistory history) {
         this.performanceHistory = history;
         this.query = query;

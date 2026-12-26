@@ -33,6 +33,17 @@ import com.tenio.core.bootstrap.annotation.BeanFactory;
 @BeanFactory
 public class TestConfigurationClass {
 
+    /**
+     * Creates the test configuration class fixture.
+     */
+    public TestConfigurationClass() {
+    }
+
+  /**
+   * Supplies get bean class for the injection fixture.
+   *
+   * @return the test bean class supplied by the fixture
+   */
   @Bean
   public TestBeanClass getBeanClass() {
     return new TestBeanClass();

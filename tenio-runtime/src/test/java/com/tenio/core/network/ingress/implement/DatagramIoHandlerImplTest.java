@@ -55,9 +55,18 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For DatagramIoHandlerImpl")
 class DatagramIoHandlerImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DatagramIoHandlerImplTest() {
+    }
+
   private DatagramIoHandler handler;
   private EventManager eventManager;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     eventManager = mock(EventManager.class);
@@ -66,12 +75,18 @@ class DatagramIoHandlerImplTest {
     handler.setNetworkReaderStatistic(mock(NetworkReaderStatistic.class));
   }
 
+  /**
+   * Tests newInstance creates a non-null handler.
+   */
   @Test
   @DisplayName("newInstance creates a non-null handler")
   void testNewInstanceCreatesHandler() {
     assertNotNull(handler);
   }
 
+  /**
+   * Tests channelRead emits DATAGRAM_CHANNEL_READ_MESSAGE_FIRST_TIME.
+   */
   @Test
   @DisplayName("channelRead emits DATAGRAM_CHANNEL_READ_MESSAGE_FIRST_TIME")
   void testChannelReadEmitsDatagramChannelReadMessageFirstTime() {
@@ -85,6 +100,9 @@ class DatagramIoHandlerImplTest {
         datagramChannel, remoteAddress, message);
   }
 
+  /**
+   * Tests sessionRead emits SESSION_READ_MESSAGE.
+   */
   @Test
   @DisplayName("sessionRead emits SESSION_READ_MESSAGE")
   void testSessionReadEmitsSessionReadMessage() {
@@ -96,6 +114,9 @@ class DatagramIoHandlerImplTest {
     verify(eventManager).emit(ServerEvent.SESSION_READ_MESSAGE, session, message);
   }
 
+  /**
+   * Tests channelException does not throw and emits no event.
+   */
   @Test
   @DisplayName("channelException does not throw and emits no event")
   void testChannelExceptionDoesNothing() {
@@ -105,6 +126,11 @@ class DatagramIoHandlerImplTest {
     assertDoesNotThrow(() -> handler.channelException(datagramChannel, exception));
   }
 
+  /**
+   * Tests sessionException closes session.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("sessionException closes session")
   void testSessionExceptionEmitsSessionOccurredException() throws IOException {
@@ -116,6 +142,9 @@ class DatagramIoHandlerImplTest {
     verify(session).close();
   }
 
+  /**
+   * Tests sessionRead with InboundQueueFullException updates dropped packets statistic.
+   */
   @Test
   @DisplayName("sessionRead with InboundQueueFullException updates dropped packets statistic")
   void testSessionReadWithFullQueueUpdatesDroppedPackets() {
@@ -130,6 +159,11 @@ class DatagramIoHandlerImplTest {
     verify(statistic).updateReadDroppedPackets(1);
   }
 
+  /**
+   * Tests sessionException when session.close() throws IOException does not propagate.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("sessionException when session.close() throws IOException does not propagate")
   void testSessionExceptionWithIOExceptionDoesNotPropagate() throws IOException {

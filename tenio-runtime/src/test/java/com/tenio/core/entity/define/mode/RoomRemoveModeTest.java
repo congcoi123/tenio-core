@@ -33,6 +33,15 @@ import org.junit.jupiter.api.Test;
  */
 class RoomRemoveModeTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    RoomRemoveModeTest() {
+    }
+
+  /**
+   * Verifies enum lookup by the declared constant name.
+   */
   @Test
   void testValueOf() {
     assertEquals("WHEN_EMPTY", RoomRemoveMode.valueOf("WHEN_EMPTY").toString());

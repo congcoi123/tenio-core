@@ -38,6 +38,11 @@ public final class NettyChannelFixture {
   private NettyChannelFixture() {
   }
 
+  /**
+   * Supplies new channel for the fixture.
+   *
+   * @return the channel supplied by the fixture
+   */
   public static Channel newChannel() {
     Channel channel = mock(Channel.class);
     var attributes = new DefaultAttributeMap();

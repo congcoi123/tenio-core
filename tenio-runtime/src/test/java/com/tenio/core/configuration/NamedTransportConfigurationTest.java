@@ -54,6 +54,15 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class NamedTransportConfigurationTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    NamedTransportConfigurationTest() {
+    }
+
+  /**
+   * Temporary directory supplied by JUnit.
+   */
   @TempDir
   Path directory;
 
@@ -71,6 +80,11 @@ class NamedTransportConfigurationTest {
       </Transport>
       """;
 
+  /**
+   * Tests uses independent datagrams and separate http service.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void usesIndependentDatagramsAndSeparateHttpService() throws Exception {
     var source = source(TCP + UDP + WS, "<Service name=\"rest\" provider=\"jetty-http\" port=\"9999\"/>",
@@ -96,6 +110,11 @@ class NamedTransportConfigurationTest {
     assertTrue(source.description().contains("Defaults applied"));
   }
 
+  /**
+   * Tests named overrides are validated and disabled udp has no readers.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void namedOverridesAreValidatedAndDisabledUdpHasNoReaders() throws Exception {
     var source = source(TCP + UDP + WS, "", Map.of(
@@ -116,6 +135,11 @@ class NamedTransportConfigurationTest {
     assertTrue(Files.readString(Path.of(source.path())).contains("port=\"8032\""));
   }
 
+  /**
+   * Tests missing udp reader count defaults to one and disabled udp does not bind.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void missingUdpReaderCountDefaultsToOneAndDisabledUdpDoesNotBind() throws Exception {
     String bare = "<Transport name=\"game-tcp\" provider=\"nio-tcp\" port=\"8032\"/>";
@@ -127,6 +151,11 @@ class NamedTransportConfigurationTest {
     assertTrue(withoutUdp.datagramListeners().isEmpty());
   }
 
+  /**
+   * Tests primary nio uses independent datagram reader and configured connection limit.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void primaryNioUsesIndependentDatagramReaderAndConfiguredConnectionLimit() throws Exception {
     String tcp = "<Transport name=\"game-tcp\" provider=\"nio-tcp\" port=\"8032\"/>";
@@ -143,6 +172,11 @@ class NamedTransportConfigurationTest {
         .options().get("reader-workers"));
   }
 
+  /**
+   * Tests primary nio supports bounded independent udp topology.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void primaryNioSupportsBoundedIndependentUdpTopology() throws Exception {
     String tcp = "<Transport name=\"game-tcp\" provider=\"nio-tcp\" port=\"8032\"/>";
@@ -273,7 +307,11 @@ class NamedTransportConfigurationTest {
         "", Map.of("transport.secondary.enabled", "false")));
   }
 
-  /** Shared OR eligibility uses the strictest peer receive limit and unique companion ownership. */
+  /**
+   * Shared OR eligibility uses the strictest peer receive limit and unique companion ownership.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void supportsSeveralNamedDatagramsAndMessagesWithSharedStreamDependencies() throws Exception {
     String secondary = TCP.replace("game-tcp", "secondary").replace("8032", "8035");
@@ -313,6 +351,9 @@ class NamedTransportConfigurationTest {
     }
   }
 
+  /**
+   * Tests rejects invalid providers and conflicts with actionable manual.
+   */
   @Test
   void rejectsInvalidProvidersAndConflictsWithActionableManual() {
     for (String invalid : List.of(
@@ -333,6 +374,9 @@ class NamedTransportConfigurationTest {
     }
   }
 
+  /**
+   * Tests rejects wrong overrides and invalid global values before loading configuration.
+   */
   @Test
   void rejectsWrongOverridesAndInvalidGlobalValuesBeforeLoadingConfiguration() {
     for (Map<String, String> invalid : List.of(
@@ -354,6 +398,11 @@ class NamedTransportConfigurationTest {
     }
   }
 
+  /**
+   * Tests bundled default uses named transport and leaves other listeners disabled.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void bundledDefaultUsesNamedTransportAndLeavesOtherListenersDisabled() throws Exception {
     var source = ConfigurationSource.read(null, getClass().getClassLoader(),
@@ -432,7 +481,11 @@ class NamedTransportConfigurationTest {
     }
   }
 
-  /** Tests every former fixed listener and provider override against a valid base plan. */
+  /**
+   * Tests every former fixed listener and provider override against a valid base plan.
+   *
+   * @param key lookup key exercised by the test
+   */
   @ParameterizedTest
   @ValueSource(strings = {"socket.tcp.port", "socket.udp.port", "socket.websocket.port", "socket.http.port",
       "socket-reader", "socket-writer", "websocket-producer", "websocket-consumer", "websocket-using-ssl",
@@ -443,7 +496,11 @@ class NamedTransportConfigurationTest {
     assertTrue(failure.getMessage().contains(key));
   }
 
-  /** A raw socket declaration cannot select a provider, even without schemaVersion. */
+  /**
+   * A raw socket declaration cannot select a provider, even without schemaVersion.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void rejectsUnversionedSocketStartup() throws Exception {
     var path = Files.writeString(directory.resolve("raw.xml"), """
@@ -456,7 +513,11 @@ class NamedTransportConfigurationTest {
     assertTrue(failure.getMessage().contains("Network/Transports"));
   }
 
-  /** The Message plan keeps normalized worker, TLS and buffer options through startup. */
+  /**
+   * The Message plan keeps normalized worker, TLS and buffer options through startup.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void messageSettingsAreValidatedBeforeBinding() throws Exception {
     var options = Map.of("producer-workers", "2", "consumer-workers", "3",

@@ -31,10 +31,19 @@ import com.tenio.core.handler.AbstractHandler;
 /**
  * The base class for all self defined commands.
  *
+ *
+ * @param <P> Player type accepted by the handler
+ * @param <D> decoded command payload type
  * @since 0.5.0
  */
 public abstract class AbstractClientCommandHandler<P extends Player, D extends DataCollection>
     extends AbstractHandler {
+
+  /**
+   * Creates a handler whose command context is assigned when it is registered.
+   */
+  public AbstractClientCommandHandler() {
+  }
 
   private ClientCommandManager clientCommandManager;
 

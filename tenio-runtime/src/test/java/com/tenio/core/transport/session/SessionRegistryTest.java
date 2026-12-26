@@ -43,6 +43,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Logical player session registry")
 class SessionRegistryTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SessionRegistryTest() {
+    }
+
+  /**
+   * Tests keeps logical identity stable when a physical connection is replaced.
+   */
   @Test
   @DisplayName("Keeps logical identity stable when a physical connection is replaced")
   void keepsLogicalIdentityAcrossReplacement() {
@@ -57,6 +66,9 @@ class SessionRegistryTest {
     assertTrue(second.generation() > first.generation());
   }
 
+  /**
+   * Tests an old connection cannot detach its replacement.
+   */
   @Test
   @DisplayName("An old connection cannot detach its replacement")
   void staleDisconnectCannotDetachReplacement() {
@@ -70,6 +82,9 @@ class SessionRegistryTest {
     assertTrue(registry.currentBinding("player-1").isEmpty());
   }
 
+  /**
+   * Tests a detached session can be rebound without changing identity.
+   */
   @Test
   @DisplayName("A detached session can be rebound without changing identity")
   void detachedSessionCanBeRebound() {
@@ -82,6 +97,9 @@ class SessionRegistryTest {
     assertTrue(replacement.generation() > first.generation());
   }
 
+  /**
+   * Tests recovery transitions are explicit and can be aborted.
+   */
   @Test
   @DisplayName("Recovery transitions are explicit and can be aborted")
   void recoveryStateTransitionsAreFencedByRegistryLifecycle() {
@@ -99,6 +117,9 @@ class SessionRegistryTest {
     assertEquals(PlayerIncarnation.State.ACTIVE, session.state());
   }
 
+  /**
+   * Tests physical replacement preserves an in-flight logical recovery.
+   */
   @Test
   @DisplayName("Physical replacement preserves an in-flight logical recovery")
   void replacementPreservesRecoveryState() {
@@ -115,6 +136,9 @@ class SessionRegistryTest {
     assertFalse(registry.unbind("player-1", first.physicalConnectionId(), first.generation()));
   }
 
+  /**
+   * Tests permanent close prevents a late recovery completion.
+   */
   @Test
   @DisplayName("Permanent close prevents a late recovery completion")
   void closeFencesLateRecoveryCompletion() {
@@ -128,6 +152,9 @@ class SessionRegistryTest {
     assertEquals(PlayerIncarnation.State.CLOSED, binding.session().state());
   }
 
+  /**
+   * Tests a permanently closed session is recreated on a later bind.
+   */
   @Test
   @DisplayName("A permanently closed session is recreated on a later bind")
   void closedSessionIsNotReused() {
@@ -142,6 +169,9 @@ class SessionRegistryTest {
     assertEquals(PlayerIncarnation.State.ACTIVE, replacement.session().state());
   }
 
+  /**
+   * Tests a stale recovery claim cannot complete a later session incarnation.
+   */
   @Test
   @DisplayName("A stale recovery claim cannot complete a later session incarnation")
   void staleRecoveryClaimCannotCompleteRecreatedSession() {
@@ -163,6 +193,9 @@ class SessionRegistryTest {
     assertEquals(PlayerIncarnation.State.ACTIVE, replacement.session().state());
   }
 
+  /**
+   * Tests a recovery claim remains valid across physical replacement.
+   */
   @Test
   @DisplayName("A recovery claim remains valid across physical replacement")
   void recoveryClaimSurvivesPhysicalReplacement() {
@@ -177,6 +210,9 @@ class SessionRegistryTest {
     assertEquals(PlayerIncarnation.State.ACTIVE, replacement.session().state());
   }
 
+  /**
+   * Tests a superseded recovery claim cannot finish a newer recovery attempt.
+   */
   @Test
   @DisplayName("A superseded recovery claim cannot finish a newer recovery attempt")
   void supersededRecoveryClaimCannotFinishNewerAttempt() {

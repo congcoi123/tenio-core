@@ -37,14 +37,28 @@ import org.junit.jupiter.api.Test;
  */
 class ConfigurationTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ConfigurationTest() {
+    }
+
   private Configuration configuration;
 
+  /**
+   * Prepares the fixtures used by each test.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @BeforeEach
   public void initialize() throws Exception {
     configuration = new Configuration();
     configuration.load(Configuration.exampleFile());
   }
 
+  /**
+   * Tests get configuration extension should return true value.
+   */
   @Test
   public void getConfigurationExtensionShouldReturnTrueValue() {
     assertAll("getExtensionConfiguration",
@@ -54,6 +68,9 @@ class ConfigurationTest {
         () -> assertTrue(configuration.getBoolean(TestConfigurationType.CUSTOM_VALUE_4)));
   }
 
+  /**
+   * Tests get configuration sockets should return true value.
+   */
   @Test
   public void getConfigurationSocketsShouldReturnTrueValue() {
     var tcp = configuration.configuredStreams().get("game");

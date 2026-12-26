@@ -37,6 +37,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For AbstractManager")
 class AbstractManagerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    AbstractManagerTest() {
+    }
+
+  /**
+   * Tests constructor.
+   */
   @Test
   @DisplayName("Test Constructor")
   void testConstructorSetsEventManager() {

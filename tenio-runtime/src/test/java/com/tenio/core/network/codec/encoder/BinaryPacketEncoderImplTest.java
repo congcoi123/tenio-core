@@ -46,13 +46,25 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For BinaryPacketEncoderImpl")
 class BinaryPacketEncoderImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    BinaryPacketEncoderImplTest() {
+    }
+
   private BinaryPacketEncoderImpl encoder;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     encoder = new BinaryPacketEncoderImpl();
   }
 
+  /**
+   * Tests try to encode an empty packet should throw exception.
+   */
   @Test
   @DisplayName("Try to encode an empty packet should throw exception")
   void testEncodeNullPacket() {
@@ -62,6 +74,9 @@ class BinaryPacketEncoderImplTest {
     assertThrows(IllegalArgumentException.class, () -> encoder.encode(packet));
   }
 
+  /**
+   * Tests encoding a valid packet.
+   */
   @Test
   @DisplayName("Test encoding a valid packet")
   void testEncodeValidPacket() {
@@ -71,6 +86,9 @@ class BinaryPacketEncoderImplTest {
     assertNotNull(encoder.encode(packet));
   }
 
+  /**
+   * Tests encoding a packet with length prefix short header.
+   */
   @Test
   @DisplayName("Test encoding a packet with length prefix short header")
   void testEncodePacketWithLengthPrefixShortHeader() {
@@ -81,6 +99,9 @@ class BinaryPacketEncoderImplTest {
     assertNotNull(encoder.encode(packet));
   }
 
+  /**
+   * Tests encoding a packet with length prefix and large data uses int header.
+   */
   @Test
   @DisplayName("Test encoding a packet with length prefix and large data uses int header")
   void testEncodePacketWithLengthPrefixLargeData() {
@@ -93,6 +114,9 @@ class BinaryPacketEncoderImplTest {
     assertNotNull(encoder.encode(packet));
   }
 
+  /**
+   * Tests encoding a packet requiring encryption without encryptor throws.
+   */
   @Test
   @DisplayName("Test encoding a packet requiring encryption without encryptor throws")
   void testEncodeEncryptedPacketNoEncryptorThrows() {
@@ -103,6 +127,9 @@ class BinaryPacketEncoderImplTest {
     assertThrows(IllegalStateException.class, () -> encoder.encode(packet));
   }
 
+  /**
+   * Tests encoding a packet with compression threshold below data size without compressor throws.
+   */
   @Test
   @DisplayName("Test encoding a packet with compression threshold below data size without compressor throws")
   void testEncodeCompressedPacketNoCompressorThrows() {
@@ -114,6 +141,9 @@ class BinaryPacketEncoderImplTest {
     assertThrows(IllegalStateException.class, () -> encoder.encode(packet));
   }
 
+  /**
+   * Tests setCompressor and setEncryptor do not throw.
+   */
   @Test
   @DisplayName("Test setCompressor and setEncryptor do not throw")
   void testSetCompressorAndEncryptor() {
@@ -122,6 +152,9 @@ class BinaryPacketEncoderImplTest {
     // no exception expected
   }
 
+  /**
+   * Tests setCompressionThresholdBytes does not throw.
+   */
   @Test
   @DisplayName("Test setCompressionThresholdBytes does not throw")
   void testSetCompressionThresholdBytes() {
@@ -129,6 +162,11 @@ class BinaryPacketEncoderImplTest {
     // no exception expected
   }
 
+  /**
+   * Tests encoding with successful encryption produces non-null packet.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test encoding with successful encryption produces non-null packet")
   void testEncodeWithSuccessfulEncryption() throws Exception {
@@ -144,6 +182,11 @@ class BinaryPacketEncoderImplTest {
     assertNotNull(encoder.encode(packet));
   }
 
+  /**
+   * Tests encoding with encryption exception falls back to unencrypted.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test encoding with encryption exception falls back to unencrypted")
   void testEncodeWithEncryptionException() throws Exception {
@@ -159,6 +202,11 @@ class BinaryPacketEncoderImplTest {
     assertNotNull(encoder.encode(packet));
   }
 
+  /**
+   * Tests encoding with successful compression produces non-null packet.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test encoding with successful compression produces non-null packet")
   void testEncodeWithSuccessfulCompression() throws Exception {
@@ -176,6 +224,11 @@ class BinaryPacketEncoderImplTest {
     assertNotNull(encoder.encode(packet));
   }
 
+  /**
+   * Tests encoding with compression exception falls back to uncompressed.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test encoding with compression exception falls back to uncompressed")
   void testEncodeWithCompressionException() throws Exception {

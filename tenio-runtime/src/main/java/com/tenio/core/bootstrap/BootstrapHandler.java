@@ -46,6 +46,12 @@ import java.util.Set;
 @Component
 public final class BootstrapHandler {
 
+    /**
+     * Creates a bootstrap handler for configuring application services.
+     */
+    public BootstrapHandler() {
+    }
+
     @Autowired
     private EventHandler eventHandler;
 
@@ -65,6 +71,8 @@ public final class BootstrapHandler {
 
     /**
      * Returns the injector-owned job manager.
+     *
+     * @return the scheduler held by the bootstrap handler
      */
     public ScheduledJobs getScheduledJobs() {
         return scheduledJobs;
@@ -72,6 +80,8 @@ public final class BootstrapHandler {
 
     /**
      * Attaches the manager populated during component discovery.
+     *
+     * @param scheduledJobs scheduler that owns the application's background jobs
      */
     public void setScheduledJobs(ScheduledJobs scheduledJobs) {
         this.scheduledJobs = scheduledJobs;

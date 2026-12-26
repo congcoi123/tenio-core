@@ -66,9 +66,20 @@ import org.mockito.ArgumentMatchers;
 @DisplayName("Unit Test Cases For SocketReaderHandler")
 class SocketReaderHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SocketReaderHandlerTest() {
+    }
+
   private SocketReaderHandler handler;
   private SocketIoHandler socketIoHandler;
 
+  /**
+   * Prepares the fixtures used by each test.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @BeforeEach
   void setUp() throws IOException {
     socketIoHandler = mock(SocketIoHandler.class);
@@ -80,6 +91,11 @@ class SocketReaderHandlerTest {
     );
   }
 
+  /**
+   * Tests constructor creates a non-null handler.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Constructor creates a non-null handler")
   void testConstructorCreatesHandler() throws Exception {
@@ -87,6 +103,11 @@ class SocketReaderHandlerTest {
     handler.shutdown();
   }
 
+  /**
+   * Tests registerClientSocketChannel queues the channel and invokes onFailed when channel is already closed.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("registerClientSocketChannel queues the channel and invokes onFailed when channel is already closed")
   void testRegisterClientSocketChannelQueuesClosed() throws Exception {
@@ -101,12 +122,20 @@ class SocketReaderHandlerTest {
     handler.shutdown();
   }
 
+  /**
+   * Tests shutdown closes the selector without throwing.
+   */
   @Test
   @DisplayName("shutdown closes the selector without throwing")
   void testShutdownDoesNotThrow() {
     assertDoesNotThrow(() -> handler.shutdown());
   }
 
+  /**
+   * Tests running() registers a pending channel and invokes onSuccess callback.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running() registers a pending channel and invokes onSuccess callback")
   void testRunningProcessesPendingChannelAndInvokesOnSuccess() throws Exception {
@@ -131,6 +160,11 @@ class SocketReaderHandlerTest {
     handler.shutdown();
   }
 
+  /**
+   * Tests running() reads TCP data and delegates to socketIoHandler.sessionRead.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running() reads TCP data and delegates to socketIoHandler.sessionRead")
   void testRunningReadsTcpDataAndDelegatesToSessionRead() throws Exception {
@@ -166,6 +200,11 @@ class SocketReaderHandlerTest {
     h.shutdown();
   }
 
+  /**
+   * Tests running() with closed channel on pending queue invokes onFailed.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running() with closed channel on pending queue invokes onFailed")
   void testRunningWithClosedPendingChannelInvokesOnFailed() throws Exception {
@@ -182,6 +221,11 @@ class SocketReaderHandlerTest {
     handler.shutdown();
   }
 
+  /**
+   * Tests running() with null session for a readable channel returns without calling sessionRead.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running() with null session for a readable channel returns without calling sessionRead")
   void testRunningReadsTcpDataWithNullSessionDoesNotCallSessionRead() throws Exception {
@@ -214,6 +258,11 @@ class SocketReaderHandlerTest {
     h.shutdown();
   }
 
+  /**
+   * Tests running() with inactive session for a readable channel returns early.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running() with inactive session for a readable channel returns early")
   void testRunningReadsTcpDataWithInactiveSessionReturnsEarly() throws Exception {
@@ -248,6 +297,11 @@ class SocketReaderHandlerTest {
     h.shutdown();
   }
 
+  /**
+   * Tests running() when client closes triggers byteCount==-1 path calling channelInactive.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running() when client closes triggers byteCount==-1 path calling channelInactive")
   void testRunningDetectsClientCloseAndCallsChannelInactive() throws Exception {
@@ -287,6 +341,11 @@ class SocketReaderHandlerTest {
     h.shutdown();
   }
 
+  /**
+   * Tests shutdown() with registered channels calls channelInactive for each.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("shutdown() with registered channels calls channelInactive for each")
   void testShutdownWithRegisteredChannelsCallsChannelInactive() throws Exception {
@@ -314,6 +373,11 @@ class SocketReaderHandlerTest {
             ConnectionDisconnectMode.SERVER_DOWN));
     clientChannel.close();
   }
+  /**
+   * Tests repeated loopback connect and disconnect retires every registration.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("repeated loopback connect and disconnect retires every registration")
   void testRepeatedLoopbackConnectionsRetireRegistrations() throws Exception {

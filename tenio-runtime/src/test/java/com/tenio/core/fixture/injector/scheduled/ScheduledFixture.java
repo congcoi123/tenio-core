@@ -35,17 +35,35 @@ import java.util.concurrent.CountDownLatch;
 @Component
 public class ScheduledFixture {
 
+    /**
+     * Creates the scheduled fixture fixture.
+     */
+    public ScheduledFixture() {
+    }
+
   /**
    * Test dependency carrying {@code invoked} for {@code ScheduledFixture}.
    */
   @Component
   public static class Dependency {
+
+    /**
+     * Creates the dependency fixture.
+     */
+    public Dependency() {
+    }
+    /**
+     * Fixture invoked.
+     */
     public final CountDownLatch invoked = new CountDownLatch(1);
   }
 
   @Autowired
   private Dependency dependency;
 
+  /**
+   * Report.
+   */
   @Scheduled(intervalSeconds = 60, profile = "world")
   public void report() {
     dependency.invoked.countDown();

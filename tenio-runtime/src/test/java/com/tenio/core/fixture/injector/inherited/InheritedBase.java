@@ -32,9 +32,20 @@ import com.tenio.core.bootstrap.test.impl.TestClassA;
  */
 public abstract class InheritedBase implements InheritedContract.Child {
 
+    /**
+     * Creates the inherited base fixture.
+     */
+    public InheritedBase() {
+    }
+
   @Autowired
   private TestClassA dependency;
 
+  /**
+   * Get dependency.
+   *
+   * @return the test class A supplied by the fixture
+   */
   public TestClassA getDependency() {
     return dependency;
   }

@@ -47,6 +47,12 @@ import org.junit.jupiter.api.Test;
  */
 class MessageIngressTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    MessageIngressTest() {
+    }
+
   /** A duplicate initial message cannot emit another admission event. */
   @Test
   void initialRequestIsReservedBeforeEvent() {
@@ -88,7 +94,11 @@ class MessageIngressTest {
     verifyNoInteractions(events, decoder, statistics);
   }
 
-  /** An established connection receives a whole message; a full queue is counted as a drop. */
+  /**
+   * An established connection receives a whole message; a full queue is counted as a drop.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void establishedMessageCountsRejectedDispatchOnce() throws Exception {
     var events = mock(EventManager.class);

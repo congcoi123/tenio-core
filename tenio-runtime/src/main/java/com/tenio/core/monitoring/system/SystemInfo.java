@@ -37,6 +37,12 @@ import java.nio.charset.Charset;
 public final class SystemInfo extends SystemLogger {
 
   /**
+   * Creates a system metrics reader.
+   */
+  public SystemInfo() {
+  }
+
+  /**
    * Logging the system information.
    */
   public void logSystemInfo() {

@@ -29,11 +29,22 @@ package com.tenio.core.bootstrap.bean;
  */
 public class TestBeanClass {
 
+    /**
+     * Creates the test bean class fixture.
+     */
+    public TestBeanClass() {
+    }
+
   @Override
   public String toString() {
     return "This is a bean class";
   }
 
+  /**
+   * Get value.
+   *
+   * @return the int supplied by the fixture
+   */
   public int getValue() {
     return 2022;
   }

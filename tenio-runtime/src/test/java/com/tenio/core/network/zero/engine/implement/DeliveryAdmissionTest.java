@@ -52,6 +52,17 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class DeliveryAdmissionTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DeliveryAdmissionTest() {
+    }
+
+    /**
+     * Tests best effort capacity drops reach session and network totals.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void bestEffortCapacityDropsReachSessionAndNetworkTotals() throws Exception {
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
@@ -77,6 +88,11 @@ class DeliveryAdmissionTest {
         verify(stats).updateWrittenDroppedPacketsByFull(1);
     }
 
+    /**
+     * Tests udp congestion rejections remain policy drops.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void udpCongestionRejectionsRemainPolicyDrops() throws Exception {
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
@@ -103,6 +119,12 @@ class DeliveryAdmissionTest {
         verify(stats, never()).updateWrittenDroppedPacketsByFull(anyInt());
     }
 
+    /**
+     * Tests udp with or without important mode remains A silent policy drop.
+     *
+     * @param explicitOptions fixture explicit options
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void udpWithOrWithoutImportantModeRemainsASilentPolicyDrop(boolean explicitOptions) throws Exception {

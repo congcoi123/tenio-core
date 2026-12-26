@@ -32,6 +32,16 @@ import org.junit.jupiter.api.Test;
  * Exercises system info type behavior through {@code testValueOf}.
  */
 class SystemInfoTypeTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  SystemInfoTypeTest() {
+  }
+
+  /**
+   * Verifies enum lookup by the declared constant name.
+   */
   @Test
   void testValueOf() {
     SystemInfoType actualValueOfResult = SystemInfoType.valueOf("OS_NAME");

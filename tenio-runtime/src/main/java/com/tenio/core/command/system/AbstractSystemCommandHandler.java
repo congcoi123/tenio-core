@@ -96,6 +96,12 @@ import java.util.List;
  */
 public abstract class AbstractSystemCommandHandler extends AbstractHandler {
 
+  /**
+   * Creates a handler that receives its server context during registration.
+   */
+  public AbstractSystemCommandHandler() {
+  }
+
   private SystemCommandManager systemCommandManager;
   private SystemCommand commandAnnotation;
 

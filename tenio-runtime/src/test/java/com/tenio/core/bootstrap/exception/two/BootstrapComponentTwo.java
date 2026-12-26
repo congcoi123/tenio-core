@@ -34,6 +34,15 @@ import com.tenio.core.bootstrap.test.inf.TestInterfaceE;
 @Component
 public class BootstrapComponentTwo {
 
+  /**
+   * Creates the bootstrap component two fixture.
+   */
+  public BootstrapComponentTwo() {
+  }
+
+  /**
+   * Dependency injected into this fixture as {@code e}.
+   */
   @Autowired
   public TestInterfaceE e;
 }

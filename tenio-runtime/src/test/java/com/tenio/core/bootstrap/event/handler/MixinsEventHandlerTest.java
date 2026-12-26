@@ -46,6 +46,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For MixinsEventHandler")
 class MixinsEventHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    MixinsEventHandlerTest() {
+    }
+
+  /**
+   * Tests initialize with all null event listeners does not throw.
+   */
   @Test
   @DisplayName("Test initialize with all null event listeners does not throw")
   void testInitialize() {
@@ -53,6 +62,11 @@ class MixinsEventHandlerTest {
     mixinsEventHandler.initialize(EventManager.newInstance());
   }
 
+  /**
+   * Tests sERVER_INITIALIZATION event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test SERVER_INITIALIZATION event dispatches to listener")
   void testServerInitializationEvent() throws Exception {
@@ -68,6 +82,11 @@ class MixinsEventHandlerTest {
     verify(mockEvent).onServerInitialization("TestServer");
   }
 
+  /**
+   * Tests sERVER_TEARDOWN event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test SERVER_TEARDOWN event dispatches to listener")
   void testServerTeardownEvent() throws Exception {
@@ -83,6 +102,11 @@ class MixinsEventHandlerTest {
     verify(mockEvent).onServerTeardown("TestServer");
   }
 
+  /**
+   * Tests fETCHED_BANDWIDTH_INFO event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test FETCHED_BANDWIDTH_INFO event dispatches to listener")
   void testFetchedBandwidthInfoEvent() throws Exception {
@@ -98,6 +122,11 @@ class MixinsEventHandlerTest {
     verify(mockEvent).onFetchedBandwidthInfo(100L, 10L, 0L, 200L, 20L, 1L, 0L);
   }
 
+  /**
+   * Tests fETCHED_CCU_INFO event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test FETCHED_CCU_INFO event dispatches to listener")
   void testFetchedCcuInfoEvent() throws Exception {
@@ -113,6 +142,11 @@ class MixinsEventHandlerTest {
     verify(mockEvent).onFetchedCcuInfo(42);
   }
 
+  /**
+   * Tests sYSTEM_MONITORING event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test SYSTEM_MONITORING event dispatches to listener")
   void testSystemMonitoringEvent() throws Exception {

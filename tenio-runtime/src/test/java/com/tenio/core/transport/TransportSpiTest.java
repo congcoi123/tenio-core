@@ -44,6 +44,15 @@ import org.junit.jupiter.api.Test;
  */
 class TransportSpiTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    TransportSpiTest() {
+    }
+
+  /**
+   * Tests registry finds registered provider.
+   */
   @Test
   void registryFindsRegisteredProvider() {
     var registry = new DefaultTransportRegistry();
@@ -55,6 +64,9 @@ class TransportSpiTest {
     assertEquals(provider, registry.find("test").orElseThrow());
   }
 
+  /**
+   * Tests registry rejects duplicate provider ids.
+   */
   @Test
   void registryRejectsDuplicateProviderIds() {
     var registry = new DefaultTransportRegistry();
@@ -63,6 +75,9 @@ class TransportSpiTest {
     assertThrows(IllegalArgumentException.class, () -> registry.register(provider("test")));
   }
 
+  /**
+   * Tests registry returns providers in identifier order.
+   */
   @Test
   void registryReturnsProvidersInIdentifierOrder() {
     var registry = new DefaultTransportRegistry();
@@ -72,6 +87,9 @@ class TransportSpiTest {
     assertEquals("alpha", registry.providers().iterator().next().id());
   }
 
+  /**
+   * Tests registry returns empty for unknown or null id.
+   */
   @Test
   void registryReturnsEmptyForUnknownOrNullId() {
     var registry = new DefaultTransportRegistry();
@@ -80,6 +98,9 @@ class TransportSpiTest {
     assertFalse(registry.find(null).isPresent());
   }
 
+  /**
+   * Tests server configuration is defensively copied.
+   */
   @Test
   void serverConfigurationIsDefensivelyCopied() {
     var options = new HashMap<String, String>();
@@ -92,12 +113,18 @@ class TransportSpiTest {
         () -> config.options().put("other", "value"));
   }
 
+  /**
+   * Tests server configuration rejects invalid port.
+   */
   @Test
   void serverConfigurationRejectsInvalidPort() {
     assertThrows(IllegalArgumentException.class,
         () -> new TransportServerConfig("127.0.0.1", 65536, Map.of()));
   }
 
+  /**
+   * Tests capabilities reject datagram payload without datagram support.
+   */
   @Test
   void capabilitiesRejectDatagramPayloadWithoutDatagramSupport() {
     assertThrows(IllegalArgumentException.class, () -> new TransportCapabilities(

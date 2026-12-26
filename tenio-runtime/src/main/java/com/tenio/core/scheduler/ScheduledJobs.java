@@ -47,11 +47,23 @@ import java.util.function.Consumer;
  */
 public final class ScheduledJobs extends SystemLogger {
 
+    /**
+     * Creates an empty scheduler for application jobs.
+     */
+    public ScheduledJobs() {
+    }
+
     private final List<Consumer<ScheduledThreadPoolExecutor>> plans = new ArrayList<>();
     private final List<String> taskNames = new ArrayList<>();
     private boolean started;
     private ScheduledThreadPoolExecutor workers;
 
+    /**
+     * Discovers scheduled methods on the supplied beans.
+     *
+     * @param beans application beans to scan
+     * @param names names used to avoid duplicate registrations
+     */
     public void discover(Collection<?> beans, Set<String> names) {
         var profiles = new ProfileSelection(names);
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -129,6 +141,10 @@ public final class ScheduledJobs extends SystemLogger {
 
     /**
      * Registers a configured maintenance interval before startup.
+     *
+     * @param name name used to identify the registration
+     * @param job work to execute on each interval
+     * @param seconds interval duration in seconds
      */
     public void registerInterval(String name, Runnable job, int seconds) {
         interval(guarded(name, named(name, job)), seconds, seconds);
@@ -162,6 +178,9 @@ public final class ScheduledJobs extends SystemLogger {
         return entries.append("]").toString();
     }
 
+    /**
+     * Starts the registered interval jobs.
+     */
     public void start() {
         if (started) {
             return;
@@ -177,6 +196,9 @@ public final class ScheduledJobs extends SystemLogger {
         }
     }
 
+    /**
+     * Stops accepting work and shuts down the job scheduler.
+     */
     public void shutdown() {
         if (workers != null) {
             workers.shutdownNow();

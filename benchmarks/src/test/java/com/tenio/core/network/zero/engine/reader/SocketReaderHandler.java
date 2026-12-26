@@ -121,7 +121,16 @@ public final class SocketReaderHandler extends SystemLogger {
     this(readerBuffer, sessionManager, networkReaderStatistic, socketIoHandler, null);
   }
 
-  /** Creates a reader handler connected to the legacy writer retry scheduler. */
+  /**
+   * Creates a reader handler connected to the legacy writer retry scheduler.
+   *
+   * @param readerBuffer buffer supplying the bytes to the reader fixture
+   * @param sessionManager fixture session manager
+   * @param networkReaderStatistic fixture network reader statistic
+   * @param socketIoHandler fixture socket io handler
+   * @param zeroWriter fixture zero writer
+   * @throws IOException if the fixture operation fails
+   */
   public SocketReaderHandler(ByteBuffer readerBuffer,
                              ConnectionManager sessionManager,
                              NetworkReaderStatistic networkReaderStatistic,
@@ -220,6 +229,11 @@ public final class SocketReaderHandler extends SystemLogger {
    * Connects this selector's writable readiness to the bounded worker retry scheduler.
    * Registration must be paired with {@link #retireLegacyWritableRetry(SelectionKey, long, ZeroWriterImpl)}
    * when the physical connection closes or is replaced.
+   *
+   * @param selectionKey selector registration exercised by the fixture
+   * @param generation physical connection generation used by the fixture
+   * @param session connection state used by the fixture
+   * @param writer writer used by the test
    */
   public void registerLegacyWritableRetry(SelectionKey selectionKey, long generation,
                                           Connection session, ZeroWriterImpl writer) {
@@ -233,7 +247,14 @@ public final class SocketReaderHandler extends SystemLogger {
     }
   }
 
-  /** Retires both selector callback and worker ticket registration for the exact generation. */
+  /**
+   * Retires both selector callback and worker ticket registration for the exact generation.
+   *
+   * @param selectionKey selector registration exercised by the fixture
+   * @param generation physical connection generation used by the fixture
+   * @param writer writer used by the test
+   * @return the boolean supplied by the fixture
+   */
   public boolean retireLegacyWritableRetry(SelectionKey selectionKey, long generation,
                                            ZeroWriterImpl writer) {
     boolean selectorRetired = legacyWritableReadinessRegistry.retire(selectionKey, generation);
@@ -241,7 +262,13 @@ public final class SocketReaderHandler extends SystemLogger {
     return selectorRetired || workerRetired;
   }
 
-  /** Retires the callback only if its connection generation still matches. */
+  /**
+   * Retires the callback only if its connection generation still matches.
+   *
+   * @param selectionKey selector registration exercised by the fixture
+   * @param generation physical connection generation used by the fixture
+   * @return the boolean supplied by the fixture
+   */
   public boolean retireLegacyWritableCallback(SelectionKey selectionKey, long generation) {
     return legacyWritableReadinessRegistry.retire(selectionKey, generation);
   }

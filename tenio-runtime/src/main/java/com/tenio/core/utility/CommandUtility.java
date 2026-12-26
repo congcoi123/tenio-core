@@ -39,6 +39,12 @@ public enum CommandUtility {
 
   private final ThreadLocal<Consumer<String>> output = new ThreadLocal<>();
 
+  /**
+   * Routes output to a temporary sink for the duration of a command.
+   *
+   * @param sink the temporary output consumer
+   * @param action command work to execute
+   */
   public void withOutput(Consumer<String> sink, Runnable action) {
     var previous = output.get();
     output.set(sink);

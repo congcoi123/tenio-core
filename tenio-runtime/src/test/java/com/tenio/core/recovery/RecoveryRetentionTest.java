@@ -57,6 +57,21 @@ import static org.mockito.Mockito.when;
  */
 class RecoveryRetentionTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    RecoveryRetentionTest() {
+    }
+
+    /**
+     * Tests enrollment selects recovery or legacy retention.
+     *
+     * @param enrolled fixture enrolled
+     * @param legacyKeep fixture legacy keep
+     * @param reason fixture reason
+     * @param retained fixture retained
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @CsvSource({
             "false,false,LOST_IN_READ,false", "false,true,LOST_IN_READ,true",
@@ -110,6 +125,11 @@ class RecoveryRetentionTest {
         }
     }
 
+    /**
+     * Tests replacement fence still prevents cleanup of the player being handed over.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void replacementFenceStillPreventsCleanupOfThePlayerBeingHandedOver() throws Exception {
         var player = RecoveryManagerTest.player("alice");
@@ -136,6 +156,9 @@ class RecoveryRetentionTest {
         }
     }
 
+    /**
+     * Tests a closed manager does not fall back to retaining an enrolled player.
+     */
     @Test
     void aClosedManagerDoesNotFallBackToRetainingAnEnrolledPlayer() {
         var player = RecoveryManagerTest.player("alice");

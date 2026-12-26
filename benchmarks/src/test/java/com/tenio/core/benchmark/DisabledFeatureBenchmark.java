@@ -43,10 +43,21 @@ import java.util.Locale;
  */
 public final class DisabledFeatureBenchmark {
 
+    /**
+     * Creates the disabled feature benchmark fixture.
+     */
+    public DisabledFeatureBenchmark() {
+    }
+
     private static final int ITERATIONS = 2_000_000;
     private static volatile long sink;
     private static volatile Object packetSink;
 
+    /**
+     * Runs the fixture as a separate JVM process.
+     *
+     * @param args process launch arguments
+     */
     public static void main(String[] args) {
         var queue = OutboundQueueImpl.newInstance();
         queue.configureMaxSize(100);

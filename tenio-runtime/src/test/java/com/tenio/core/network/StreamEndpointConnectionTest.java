@@ -94,9 +94,18 @@ import org.junit.jupiter.api.Test;
  * stagedUdpAssociationIsFixedToLiveAuthenticatedPhysicalSession} and related scenarios.
  */
 class StreamEndpointConnectionTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  StreamEndpointConnectionTest() {
+  }
   private static final String PLAYER = "approved-local-fixture";
   private static final int TIMEOUT = 6;
 
+  /**
+   * Tests staged writes rejected by close do not hide real failures.
+   */
   @Test
   void stagedWritesRejectedByCloseDoNotHideRealFailures() {
     assertNull(StreamEndpoint.outboundWarningCause(
@@ -108,6 +117,11 @@ class StreamEndpointConnectionTest {
         StreamEndpoint.outboundWarningCause(new CompletionException(unexpected)));
   }
 
+  /**
+   * Tests staged tcp uses core login command reconnect and final reply.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stagedTcpUsesCoreLoginCommandReconnectAndFinalReply() throws Exception {
     var events = EventManager.newInstance();
@@ -293,6 +307,11 @@ class StreamEndpointConnectionTest {
     }
   }
 
+  /**
+   * Tests staged udp association is fixed to live authenticated physical session.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stagedUdpAssociationIsFixedToLiveAuthenticatedPhysicalSession() throws Exception {
     var events = EventManager.newInstance();
@@ -360,6 +379,11 @@ class StreamEndpointConnectionTest {
     }
   }
 
+  /**
+   * Tests staged tcp honors the active connection filter.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stagedTcpHonorsTheActiveConnectionFilter() throws Exception {
     var events = EventManager.newInstance();
@@ -399,6 +423,11 @@ class StreamEndpointConnectionTest {
     }
   }
 
+  /**
+   * Tests staged adapter uses explicit capacity without changing normal filter.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stagedAdapterUsesExplicitCapacityWithoutChangingNormalFilter() throws Exception {
     var events = EventManager.newInstance();
@@ -442,6 +471,11 @@ class StreamEndpointConnectionTest {
     }
   }
 
+  /**
+   * Tests named stream requires fresh topology after retirement.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void namedStreamRequiresFreshTopologyAfterRetirement() throws Exception {
     var events = EventManager.newInstance();
@@ -481,6 +515,11 @@ class StreamEndpointConnectionTest {
     assertThrows(IllegalStateException.class, () -> openStream(network, 0, 32));
   }
 
+  /**
+   * Tests failed named bind preserves owner and allows fresh startup.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void failedNamedBindPreservesOwnerAndAllowsFreshStartup() throws Exception {
     var events = EventManager.newInstance();
@@ -514,6 +553,15 @@ class StreamEndpointConnectionTest {
     }
   }
 
+  /**
+   * Supplies open stream for the fixture.
+   *
+   * @param network fixture network
+   * @param port listener port used by the fixture
+   * @param capacity fixture capacity
+   * @return the stream endpoint supplied by the fixture
+   * @throws Exception if the fixture operation fails
+   */
   static StreamEndpoint openStream(Network network, int port, int capacity) throws Exception {
     if (port == 0) {
       try (var socket = new ServerSocket()) {

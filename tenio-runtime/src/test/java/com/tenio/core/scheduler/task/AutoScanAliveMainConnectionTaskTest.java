@@ -54,11 +54,20 @@ import org.junit.jupiter.api.Test;
  */
 class AutoScanAliveMainConnectionTaskTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    AutoScanAliveMainConnectionTaskTest() {
+    }
+
   private AutoScanAliveMainConnectionTask task;
   private PlayerManager players;
   private Player player;
   private Connection session;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     task = new AutoScanAliveMainConnectionTask();
@@ -74,6 +83,11 @@ class AutoScanAliveMainConnectionTaskTest {
     when(session.getLastReliableReadTime()).thenReturn(1000L);
   }
 
+  /**
+   * Tests closes at deadline using connection lost policy.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   void closesAtDeadlineUsingConnectionLostPolicy() throws IOException {
     task.scan(31000L);
@@ -87,12 +101,22 @@ class AutoScanAliveMainConnectionTaskTest {
     verifyNoMoreInteractions(players);
   }
 
+  /**
+   * Tests recent tcp traffic keeps session alive.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   void recentTcpTrafficKeepsSessionAlive() throws IOException {
     task.scan(30999L);
     verify(session, never()).close(any(), any());
   }
 
+  /**
+   * Tests renewed reliable timestamp extends deadline.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   void renewedReliableTimestampExtendsDeadline() throws IOException {
     when(session.getLastReliableReadTime()).thenReturn(30000L);
@@ -100,6 +124,11 @@ class AutoScanAliveMainConnectionTaskTest {
     verify(session, never()).close(any(), any());
   }
 
+  /**
+   * Tests general reads and outbound writes cannot conceal silent tcp.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   void generalReadsAndOutboundWritesCannotConcealSilentTcp() throws IOException {
     when(session.getLastReadTime()).thenReturn(31000L);
@@ -110,6 +139,9 @@ class AutoScanAliveMainConnectionTaskTest {
     verify(session, never()).getLastWriteTime();
   }
 
+  /**
+   * Tests skips detached player.
+   */
   @Test
   void skipsDetachedPlayer() {
     when(player.getConnection()).thenReturn(Optional.empty());
@@ -117,6 +149,11 @@ class AutoScanAliveMainConnectionTaskTest {
     verifyNoInteractions(session);
   }
 
+  /**
+   * Tests skips inactive session.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   void skipsInactiveSession() throws IOException {
     when(session.isActivated()).thenReturn(false);
@@ -124,6 +161,11 @@ class AutoScanAliveMainConnectionTaskTest {
     verify(session, never()).close(any(), any());
   }
 
+  /**
+   * Tests skips non tcp primary session.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   void skipsNonTcpPrimarySession() throws IOException {
     when(session.isStream()).thenReturn(false);
@@ -131,6 +173,11 @@ class AutoScanAliveMainConnectionTaskTest {
     verify(session, never()).close(any(), any());
   }
 
+  /**
+   * Tests skips replaced session.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   void skipsReplacedSession() throws IOException {
     Connection replacement = mock(ConnectionContext.class);
@@ -140,6 +187,11 @@ class AutoScanAliveMainConnectionTaskTest {
     verifyNoInteractions(replacement);
   }
 
+  /**
+   * Tests skips future read timestamp after clock adjustment.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   void skipsFutureReadTimestampAfterClockAdjustment() throws IOException {
     when(session.getLastReliableReadTime()).thenReturn(40000L);
@@ -147,6 +199,11 @@ class AutoScanAliveMainConnectionTaskTest {
     verify(session, never()).close(any(), any());
   }
 
+  /**
+   * Tests continues after one close fails.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   void continuesAfterOneCloseFails() throws IOException {
     Player other = mock(PlayerOwnership.class);
@@ -160,6 +217,9 @@ class AutoScanAliveMainConnectionTaskTest {
     verify(otherSession).close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);
   }
 
+  /**
+   * Tests zero timeout skips player registry.
+   */
   @Test
   void zeroTimeoutSkipsPlayerRegistry() {
     task.setTimeoutSeconds(0);
@@ -167,11 +227,19 @@ class AutoScanAliveMainConnectionTaskTest {
     verifyNoInteractions(players);
   }
 
+  /**
+   * Tests rejects negative timeout.
+   */
   @Test
   void rejectsNegativeTimeout() {
     assertThrows(IllegalArgumentException.class, () -> task.setTimeoutSeconds(-1));
   }
 
+  /**
+   * Tests supports large timeout without integer overflow.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   void supportsLargeTimeoutWithoutIntegerOverflow() throws IOException {
     task.setTimeoutSeconds(Integer.MAX_VALUE);
@@ -179,6 +247,11 @@ class AutoScanAliveMainConnectionTaskTest {
     verify(session, never()).close(any(), any());
   }
 
+  /**
+   * Tests continues after one player lookup throws runtime exception.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   void continuesAfterOnePlayerLookupThrowsRuntimeException() throws IOException {
     Player brokenPlayer = mock(PlayerOwnership.class);

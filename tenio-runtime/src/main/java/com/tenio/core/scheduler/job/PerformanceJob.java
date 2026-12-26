@@ -40,6 +40,12 @@ import java.lang.management.ManagementFactory;
 @Component(profile = CoreConstant.PERFORMANCE_PROFILE)
 public final class PerformanceJob {
 
+    /**
+     * Creates the performance sampler before its inputs are configured.
+     */
+    public PerformanceJob() {
+    }
+
     private static final int SAMPLE_SECONDS = 5;
 
     private PerformanceHistory history;
@@ -51,6 +57,10 @@ public final class PerformanceJob {
 
     /**
      * Binds counters before scheduling starts.
+     *
+     * @param server server used to read the current player count and service state
+     * @param network network used to sample counters
+     * @param history history that receives performance samples
      */
     public void configure(Server server, Network network, PerformanceHistory history) {
         this.server = server;

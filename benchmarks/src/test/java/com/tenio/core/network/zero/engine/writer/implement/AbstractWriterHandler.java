@@ -39,6 +39,12 @@ import java.util.concurrent.BlockingQueue;
  */
 public abstract class AbstractWriterHandler extends SystemLogger implements WriterHandler {
 
+    /**
+     * Creates the abstract writer handler fixture.
+     */
+    public AbstractWriterHandler() {
+    }
+
   private ConnectionTicketsQueueManager sessionTicketsQueueManager;
   private BinaryPacketEncoder binaryPacketEncoder;
   private NetworkWriterStatistic networkWriterStatistic;

@@ -35,6 +35,16 @@ import org.junit.jupiter.api.Test;
  * testGetWrittenDroppedPackets} and related scenarios.
  */
 class NetworkWriterStatisticTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  NetworkWriterStatisticTest() {
+  }
+
+  /**
+   * Verifies that the factory creates an instance.
+   */
   @Test
   void testNewInstance() {
     NetworkWriterStatistic actualNewInstanceResult = NetworkWriterStatistic.newInstance();
@@ -48,6 +58,9 @@ class NetworkWriterStatisticTest {
     assertEquals(1L, actualNewInstanceResult.getWrittenPackets());
   }
 
+  /**
+   * Tests new Instance2.
+   */
   @Test
   void testNewInstance2() {
     NetworkWriterStatistic actualNewInstanceResult = NetworkWriterStatistic.newInstance();
@@ -57,11 +70,17 @@ class NetworkWriterStatisticTest {
     assertEquals(0L, actualNewInstanceResult.getWrittenDroppedPacketsByFull());
   }
 
+  /**
+   * Tests get written dropped packets.
+   */
   @Test
   void testGetWrittenDroppedPackets() {
     assertEquals(0L, NetworkWriterStatistic.newInstance().getWrittenDroppedPackets());
   }
 
+  /**
+   * Tests get written dropped packets is sum of both counters.
+   */
   @Test
   void testGetWrittenDroppedPacketsIsSumOfBothCounters() {
     NetworkWriterStatistic stat = NetworkWriterStatistic.newInstance();
@@ -70,6 +89,9 @@ class NetworkWriterStatisticTest {
     assertEquals(5L, stat.getWrittenDroppedPackets());
   }
 
+  /**
+   * Tests update written bytes accumulates.
+   */
   @Test
   void testUpdateWrittenBytesAccumulates() {
     NetworkWriterStatistic stat = NetworkWriterStatistic.newInstance();
@@ -78,6 +100,9 @@ class NetworkWriterStatisticTest {
     assertEquals(768L, stat.getWrittenBytes());
   }
 
+  /**
+   * Tests update written packets accumulates.
+   */
   @Test
   void testUpdateWrittenPacketsAccumulates() {
     NetworkWriterStatistic stat = NetworkWriterStatistic.newInstance();
@@ -86,6 +111,9 @@ class NetworkWriterStatisticTest {
     assertEquals(15L, stat.getWrittenPackets());
   }
 
+  /**
+   * Tests to string contains class name.
+   */
   @Test
   void testToStringContainsClassName() {
     NetworkWriterStatistic stat = NetworkWriterStatistic.newInstance();

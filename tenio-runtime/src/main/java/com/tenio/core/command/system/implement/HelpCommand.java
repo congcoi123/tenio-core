@@ -42,6 +42,12 @@ import java.util.List;
     description = "Shows all supporting commands")
 public final class HelpCommand extends AbstractSystemCommandHandler {
 
+  /**
+   * Creates the command that lists available console commands.
+   */
+  public HelpCommand() {
+  }
+
   private void showDetails(AbstractSystemCommandHandler command) {
     var details = new StringBuilder(command.getLabel()).append(" - ").append(command.getDescription());
     for (String usage : command.getUsage()) {

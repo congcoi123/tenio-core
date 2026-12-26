@@ -41,6 +41,12 @@ import java.util.Optional;
 @Component
 public final class MixinsEventHandler {
 
+  /**
+   * Creates the handler that registers mixin events.
+   */
+  public MixinsEventHandler() {
+  }
+
   @AutowiredAcceptNull
   private EventServerInitialization eventServerInitialization;
 

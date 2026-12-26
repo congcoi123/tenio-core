@@ -45,16 +45,44 @@ import java.util.List;
 @BeanFactory
 public class BootstrapBeans {
 
+    /**
+     * Creates the bootstrap beans fixture.
+     */
+    public BootstrapBeans() {
+    }
+
+  /**
+   * Fixture CLIENT COMMAND CODE.
+   */
   public static final short CLIENT_COMMAND_CODE = 321;
+  /**
+   * Fixture SYSTEM COMMAND LABEL.
+   */
   public static final String SYSTEM_COMMAND_LABEL = "bootstrap-status";
+  /**
+   * Fixture CONTROLLER PATH.
+   */
   public static final String CONTROLLER_PATH = "/bootstrap";
+  /**
+   * Fixture SERVLET PATH.
+   */
   public static final String SERVLET_PATH = "bootstrap/status";
 
+  /**
+   * Supplies bootstrap handler for the injection fixture.
+   *
+   * @return the bootstrap handler supplied by the fixture
+   */
   @Bean
   public BootstrapHandler bootstrapHandler() {
     return new BootstrapHandler();
   }
 
+  /**
+   * Supplies configuration handler for the injection fixture.
+   *
+   * @return the configuration handler supplied by the fixture
+   */
   @Bean
   public ConfigurationHandler configurationHandler() {
     return new ConfigurationHandler();
@@ -66,6 +94,15 @@ public class BootstrapBeans {
   @ClientCommand(CLIENT_COMMAND_CODE)
   public static class BootstrapClientCommand
       extends AbstractClientCommandHandler<Player, DataCollection> {
+
+    /**
+     * Creates the bootstrap client command fixture.
+     */
+    public BootstrapClientCommand() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code eventHandler}.
+     */
     @Autowired public EventHandler eventHandler;
 
     @Override
@@ -78,6 +115,15 @@ public class BootstrapBeans {
    */
   @SystemCommand(label = SYSTEM_COMMAND_LABEL)
   public static class BootstrapSystemCommand extends AbstractSystemCommandHandler {
+
+    /**
+     * Creates the bootstrap system command fixture.
+     */
+    public BootstrapSystemCommand() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code eventHandler}.
+     */
     @Autowired public EventHandler eventHandler;
 
     @Override
@@ -90,9 +136,23 @@ public class BootstrapBeans {
    */
   @RestController(CONTROLLER_PATH)
   public static class BootstrapRestController {
+
+    /**
+     * Creates the bootstrap rest controller fixture.
+     */
+    public BootstrapRestController() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code eventHandler}.
+     */
     @Autowired public EventHandler eventHandler;
     private final HttpServlet servlet = new HttpServlet() {};
 
+    /**
+     * Supplies status for the fixture.
+     *
+     * @return the http servlet supplied by the fixture
+     */
     @RestMapping("/status")
     public HttpServlet status() {
       return servlet;

@@ -34,9 +34,21 @@ import java.util.Map;
  */
 public enum TestConfigurationType implements ConfigurationType {
 
+  /**
+   * Fixture CUSTOM VALUE 1.
+   */
   CUSTOM_VALUE_1("custom-value-1"),
+  /**
+   * Fixture CUSTOM VALUE 2.
+   */
   CUSTOM_VALUE_2("custom-value-2"),
+  /**
+   * Fixture CUSTOM VALUE 3.
+   */
   CUSTOM_VALUE_3("custom-value-3"),
+  /**
+   * Fixture CUSTOM VALUE 4.
+   */
   CUSTOM_VALUE_4("custom-value-4");
 
   // Reverse-lookup map for getting a type from a value
@@ -54,10 +66,21 @@ public enum TestConfigurationType implements ConfigurationType {
     this.value = value;
   }
 
+  /**
+   * Get by value.
+   *
+   * @param value value supplied by the test
+   * @return the test configuration type supplied by the fixture
+   */
   public static TestConfigurationType getByValue(String value) {
     return lookup.get(value);
   }
 
+  /**
+   * Get value.
+   *
+   * @return the string supplied by the fixture
+   */
   public final String getValue() {
     return value;
   }

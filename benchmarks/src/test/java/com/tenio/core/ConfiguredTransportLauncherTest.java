@@ -110,15 +110,29 @@ import org.junit.jupiter.api.io.TempDir;
 
 /** Exercises production bootstrap in separate, disposable, loopback-only JVMs. */
 class ConfiguredTransportLauncherTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  ConfiguredTransportLauncherTest() {
+  }
   private static final String HOST = "127.0.0.1";
   private static final int TIMEOUT = 25;
   private static final int IO_TIMEOUT = 8000;
   private static final String READY = "CONFIGURED_TRANSPORT_READY selection=";
   private static final String STOPPED = "CONFIGURED_TRANSPORT_STOPPED";
   private static final ObjectMapper JSON = new ObjectMapper();
+  /**
+   * Temporary directory supplied by JUnit.
+   */
   @TempDir
   Path directory;
 
+  /**
+   * Tests named default starts nio tcp web socket and udp.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void namedDefaultStartsNioTcpWebSocketAndUdp() throws Exception {
     var ports = Ports.allocate();
@@ -170,6 +184,8 @@ class ConfiguredTransportLauncherTest {
   /**
    * A named Stream bind collision must not disturb the existing owner or
    * leak the Message, Datagram and HTTP endpoints started earlier in the attempt.
+   *
+   * @throws Exception if the fixture operation fails
    */
   @Test
   void namedStreamBindCollisionRollsBackOtherEndpoints() throws Exception {
@@ -520,6 +536,8 @@ class ConfiguredTransportLauncherTest {
   /**
    * The public event route and annotated command route share bounded scheduling and preserve
    * serial exactly-once dispatch on a real Player connection in separate packaged processes.
+   *
+   * @throws Exception if the fixture operation fails
    */
   @Test
   void eventAndCommandRoutesSerializeRealPlayerInputsExactlyOnce() throws Exception {
@@ -574,6 +592,8 @@ class ConfiguredTransportLauncherTest {
   /**
    * Observes both providers through one refusal callback and proves that a rejected
    * connection neither releases another peer's address slot nor enters application admission.
+   *
+   * @throws Exception if the fixture operation fails
    */
   @Test
   void namedProvidersShareConnectionRefusalEvent() throws Exception {
@@ -657,6 +677,11 @@ class ConfiguredTransportLauncherTest {
     }
   }
 
+  /**
+   * Tests configured primary uses normal port and authenticated udp.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void configuredPrimaryUsesNormalPortAndAuthenticatedUdp() throws Exception {
     var ports = Ports.allocate();
@@ -692,6 +717,11 @@ class ConfiguredTransportLauncherTest {
     assertUdpReleased(ports.udp());
   }
 
+  /**
+   * Tests configured primary supports independent udp readers and channels.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void configuredPrimarySupportsIndependentUdpReadersAndChannels() throws Exception {
     var ports = Ports.allocate();
@@ -1098,6 +1128,11 @@ class ConfiguredTransportLauncherTest {
     assertClosed(ports.websocket());
   }
 
+  /**
+   * Tests xml companion selection starts the exact requested route.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void xmlCompanionSelectionStartsTheExactRequestedRoute() throws Exception {
     var ports = Ports.allocate();
@@ -1151,6 +1186,11 @@ class ConfiguredTransportLauncherTest {
     }
   }
 
+  /**
+   * Tests conflicting configured port aborts real launcher before ready.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void conflictingConfiguredPortAbortsRealLauncherBeforeReady() throws Exception {
     var ports = Ports.allocate();
@@ -1162,6 +1202,11 @@ class ConfiguredTransportLauncherTest {
     assertClosed(ports.websocket());
   }
 
+  /**
+   * Tests actual bind failure aborts startup and preserves the existing owner.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void actualBindFailureAbortsStartupAndPreservesTheExistingOwner() throws Exception {
     var ports = Ports.allocate();
@@ -1175,6 +1220,11 @@ class ConfiguredTransportLauncherTest {
     assertClosed(ports.websocket());
   }
 
+  /**
+   * Tests replacement uses configured port and switches back through fresh core processes.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void replacementUsesConfiguredPortAndSwitchesBackThroughFreshCoreProcesses() throws Exception {
     var ports = Ports.allocate();
@@ -1219,6 +1269,11 @@ class ConfiguredTransportLauncherTest {
     assertClosed(ports.websocket());
   }
 
+  /**
+   * Tests replacement tcp only enforces cap and closes an active peer.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void replacementTcpOnlyEnforcesCapAndClosesAnActivePeer() throws Exception {
     var ports = Ports.allocate();
@@ -1240,6 +1295,11 @@ class ConfiguredTransportLauncherTest {
     assertClosed(ports.staged());
   }
 
+  /**
+   * Tests replacement rejects unsupported udp worker configuration before ready.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void replacementRejectsUnsupportedUdpWorkerConfigurationBeforeReady() throws Exception {
     var ports = Ports.allocate();
@@ -1269,6 +1329,11 @@ class ConfiguredTransportLauncherTest {
     assertClosed(ports.staged());
   }
 
+  /**
+   * Tests companion supports authenticated udp and does not redirect its physical endpoint.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void companionSupportsAuthenticatedUdpAndDoesNotRedirectItsPhysicalEndpoint() throws Exception {
     var ports = Ports.allocate();
@@ -1320,6 +1385,11 @@ class ConfiguredTransportLauncherTest {
     }
   }
 
+  /**
+   * Tests authenticated udp works across same port tcp replacement and explicit switchback.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void authenticatedUdpWorksAcrossSamePortTcpReplacementAndExplicitSwitchback() throws Exception {
     var ports = Ports.allocate();
@@ -1345,6 +1415,11 @@ class ConfiguredTransportLauncherTest {
     assertUdpReleased(ports.udp());
   }
 
+  /**
+   * Tests occupied independent udp port aborts replacement and preserves existing owner.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void occupiedIndependentUdpPortAbortsReplacementAndPreservesExistingOwner() throws Exception {
     var ports = Ports.allocate();
@@ -1376,17 +1451,32 @@ class ConfiguredTransportLauncherTest {
     verifyMixedTransportWorkload(false, false, 100);
   }
 
+  /**
+   * Tests replacement mixed transport workload preserves peer isolation during connection churn.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void replacementMixedTransportWorkloadPreservesPeerIsolationDuringConnectionChurn()
       throws Exception {
     verifyMixedTransportWorkload(true, false, 100);
   }
 
+  /**
+   * Tests replacement supports standalone http during extended mixed traffic.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void replacementSupportsStandaloneHttpDuringExtendedMixedTraffic() throws Exception {
     verifyMixedTransportWorkload(true, true, 300);
   }
 
+  /**
+   * Tests replacement rejects an http port conflicting with web socket before ready.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void replacementRejectsAnHttpPortConflictingWithWebSocketBeforeReady() throws Exception {
     var ports = Ports.allocate();
@@ -1400,6 +1490,11 @@ class ConfiguredTransportLauncherTest {
     assertUdpReleased(ports.udp());
   }
 
+  /**
+   * Tests occupied http port aborts replacement and preserves current owner.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void occupiedHttpPortAbortsReplacementAndPreservesCurrentOwner() throws Exception {
     var ports = Ports.allocate();
@@ -1415,6 +1510,11 @@ class ConfiguredTransportLauncherTest {
     assertUdpReleased(ports.udp());
   }
 
+  /**
+   * Tests replacement tcp bind failure rolls back already started private http.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void replacementTcpBindFailureRollsBackAlreadyStartedPrivateHttp() throws Exception {
     var ports = Ports.allocate();
@@ -1430,6 +1530,11 @@ class ConfiguredTransportLauncherTest {
     assertUdpReleased(ports.udp());
   }
 
+  /**
+   * Tests retained recovery preserves state during continuous four transport traffic.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void retainedRecoveryPreservesStateDuringContinuousFourTransportTraffic() throws Exception {
     var ports = Ports.allocate();
@@ -1533,6 +1638,11 @@ class ConfiguredTransportLauncherTest {
     assertUdpReleased(ports.udp());
   }
 
+  /**
+   * Tests recovery switches between web socket and staged tcp without losing logical state.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void recoverySwitchesBetweenWebSocketAndStagedTcpWithoutLosingLogicalState()
       throws Exception {
@@ -1689,6 +1799,11 @@ class ConfiguredTransportLauncherTest {
     assertClosed(ports.websocket());
   }
 
+  /**
+   * Tests same recovery token cannot win both tcp and web socket admission.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void sameRecoveryTokenCannotWinBothTcpAndWebSocketAdmission() throws Exception {
     var ports = Ports.allocate();

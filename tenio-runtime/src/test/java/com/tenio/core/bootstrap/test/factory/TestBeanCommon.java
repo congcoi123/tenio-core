@@ -26,6 +26,8 @@ package com.tenio.core.bootstrap.test.factory;
 
 /**
  * Carries {@code text} for {@code TestBeanCommon}.
+ *
+ * @param text text returned by the fixture
  */
 public record TestBeanCommon(String text) {
 }

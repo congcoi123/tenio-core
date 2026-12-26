@@ -68,6 +68,17 @@ import org.mockito.Mockito;
 @DisplayName("ZeroWriter worker loopback integration")
 class ZeroWriterWorkerLoopbackIntegrationTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ZeroWriterWorkerLoopbackIntegrationTest() {
+    }
+
+  /**
+   * Tests worker consumes the real session ticket and dispatches a partial TCP write.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("worker consumes the real session ticket and dispatches a partial TCP write")
   void workerConsumesTicketAndDispatchesPartialWrite() throws Exception {
@@ -149,6 +160,11 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
     }
   }
 
+  /**
+   * Tests multi-worker shutdown invalidates pending retry registrations.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("multi-worker shutdown invalidates pending retry registrations")
   void multiWorkerShutdownInvalidatesPendingRetryRegistrations() throws Exception {
@@ -205,6 +221,11 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
     }
   }
 
+  /**
+   * Tests writer shutdown waits for a retry callback executing on a worker.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("writer shutdown waits for a retry callback executing on a worker")
   void shutdownWaitsForInFlightWorkerRetryCallback() throws Exception {
@@ -260,6 +281,11 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
     }
   }
 
+  /**
+   * Tests multi-worker shutdown waits for all concurrently in-flight retry callbacks.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("multi-worker shutdown waits for all concurrently in-flight retry callbacks")
   void multiWorkerShutdownWaitsForConcurrentInFlightCallbacks() throws Exception {

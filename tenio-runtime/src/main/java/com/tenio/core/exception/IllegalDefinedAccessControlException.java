@@ -37,6 +37,12 @@ import java.io.Serial;
  */
 public final class IllegalDefinedAccessControlException extends RuntimeException {
 
+  /**
+   * Creates the exception for an invalid access control declaration.
+   */
+  public IllegalDefinedAccessControlException() {
+  }
+
   @Serial
   private static final long serialVersionUID = -3263083948979983L;
 }

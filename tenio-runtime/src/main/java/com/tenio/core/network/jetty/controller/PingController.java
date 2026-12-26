@@ -43,6 +43,12 @@ import java.util.Map;
 public class PingController extends SystemLogger {
 
   /**
+   * Creates the controller for the HTTP liveness endpoint.
+   */
+  public PingController() {
+  }
+
+  /**
    * A ping method.
    *
    * @return an instance of {@link HttpServlet}

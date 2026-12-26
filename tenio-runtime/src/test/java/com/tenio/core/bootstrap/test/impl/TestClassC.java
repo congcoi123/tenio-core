@@ -32,4 +32,10 @@ import com.tenio.core.bootstrap.test.inf.TestInterfaceC;
  */
 @Component
 public class TestClassC implements TestInterfaceC {
+
+  /**
+   * Creates the test class C fixture.
+   */
+  public TestClassC() {
+  }
 }

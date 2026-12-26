@@ -37,4 +37,10 @@ import org.junit.platform.suite.api.SuiteDisplayName;
 @SuiteDisplayName("Test all unit test cases for tenio-core module")
 @SelectPackages("com.tenio.core")
 class TenIOCoreTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  TenIOCoreTest() {
+  }
 }

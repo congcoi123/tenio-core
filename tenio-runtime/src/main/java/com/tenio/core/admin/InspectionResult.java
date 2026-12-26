@@ -28,9 +28,19 @@ import java.util.List;
 
 /**
  * Immutable two-column view for local server inspection.
+ *
+ * @param labels labels in display order
+ * @param values display values in the same order as the labels
  */
 public record InspectionResult(List<String> labels, List<String> values) {
 
+    /**
+     * Copies the columns into immutable lists and validates the row count.
+     *
+     * @param labels labels in display order
+     * @param values display values in the same order as the labels
+     * @throws IllegalArgumentException if the column sizes differ
+     */
     public InspectionResult {
         labels = List.copyOf(labels);
         values = List.copyOf(values);
@@ -39,6 +49,12 @@ public record InspectionResult(List<String> labels, List<String> values) {
         }
     }
 
+    /**
+     * Creates a single inspection row with the Result label.
+     *
+     * @param text text displayed in the value column
+     * @return the single-row inspection result
+     */
     public static InspectionResult message(String text) {
         return new InspectionResult(List.of("Result"), List.of(text));
     }

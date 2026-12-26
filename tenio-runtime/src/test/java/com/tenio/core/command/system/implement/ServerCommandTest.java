@@ -48,37 +48,63 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ServerCommand")
 class ServerCommandTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ServerCommandTest() {
+    }
+
   private ServerCommand serverCommand;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     serverCommand = new ServerCommand();
   }
 
+  /**
+   * Tests get label.
+   */
   @Test
   @DisplayName("getLabel returns 'server'")
   void testGetLabel() {
     assertEquals("server", serverCommand.getLabel());
   }
 
+  /**
+   * Tests getDescription returns the server command description.
+   */
   @Test
   @DisplayName("getDescription returns the server command description")
   void testGetDescription() {
     assertEquals("Stops the server or requests a restart from its supervisor", serverCommand.getDescription());
   }
 
+  /**
+   * Tests getUsage returns stop and restart options.
+   */
   @Test
   @DisplayName("getUsage returns stop and restart options")
   void testGetUsage() {
     assertArrayEquals(new String[]{"stop", "restart"}, serverCommand.getUsage());
   }
 
+  /**
+   * Tests isRunningBackground is false.
+   */
   @Test
   @DisplayName("isRunningBackground is false")
   void testIsRunningBackgroundIsTrue() {
     assertFalse(serverCommand.isRunningBackground());
   }
 
+  /**
+   * Tests stop shuts down and does not exit for restart.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stopShutsDownAndDoesNotExitForRestart() throws Exception {
     var stopped = new CountDownLatch(1);
@@ -89,6 +115,11 @@ class ServerCommandTest {
     assertFalse(exited.get());
   }
 
+  /**
+   * Tests supervised restart shuts down before signaling the supervisor.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void supervisedRestartShutsDownBeforeSignalingTheSupervisor() throws Exception {
     var actions = new LinkedBlockingQueue<String>();
@@ -99,6 +130,9 @@ class ServerCommandTest {
     assertEquals("exit 75", actions.poll(3, TimeUnit.SECONDS));
   }
 
+  /**
+   * Tests restart without supervisor keeps the server running.
+   */
   @Test
   void restartWithoutSupervisorKeepsTheServerRunning() {
     var output = new ArrayList<String>();

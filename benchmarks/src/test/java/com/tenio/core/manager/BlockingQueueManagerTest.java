@@ -41,13 +41,25 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For BlockingQueueManager")
 class BlockingQueueManagerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    BlockingQueueManagerTest() {
+    }
+
   private BlockingQueueManager<String> manager;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     manager = new BlockingQueueManager<>(4, LinkedBlockingQueue::new);
   }
 
+  /**
+   * Tests constructor with valid cacheSize creates queues.
+   */
   @Test
   @DisplayName("Test constructor with valid cacheSize creates queues")
   void testConstructorValid() {
@@ -55,6 +67,9 @@ class BlockingQueueManagerTest {
     assertEquals(4, manager.getCacheSize());
   }
 
+  /**
+   * Tests constructor with zero cacheSize throws IllegalArgumentException.
+   */
   @Test
   @DisplayName("Test constructor with zero cacheSize throws IllegalArgumentException")
   void testConstructorZeroCacheSizeThrows() {
@@ -62,6 +77,9 @@ class BlockingQueueManagerTest {
         () -> new BlockingQueueManager<String>(0, LinkedBlockingQueue::new));
   }
 
+  /**
+   * Tests constructor with negative cacheSize throws IllegalArgumentException.
+   */
   @Test
   @DisplayName("Test constructor with negative cacheSize throws IllegalArgumentException")
   void testConstructorNegativeCacheSizeThrows() {
@@ -69,6 +87,9 @@ class BlockingQueueManagerTest {
         () -> new BlockingQueueManager<String>(-1, LinkedBlockingQueue::new));
   }
 
+  /**
+   * Tests getQueueByElementId returns non-null BlockingQueue.
+   */
   @Test
   @DisplayName("Test getQueueByElementId returns non-null BlockingQueue")
   void testGetQueueByElementIdReturnsNonNull() {
@@ -76,6 +97,9 @@ class BlockingQueueManagerTest {
     assertNotNull(manager.getQueueByElementId(1L));
   }
 
+  /**
+   * Tests getQueueByElementId maps IDs deterministically.
+   */
   @Test
   @DisplayName("Test getQueueByElementId maps IDs deterministically")
   void testGetQueueByElementIdDeterministic() {
@@ -84,12 +108,18 @@ class BlockingQueueManagerTest {
     assertEquals(q0, q4);
   }
 
+  /**
+   * Tests getQueueByElementId handles negative IDs.
+   */
   @Test
   @DisplayName("Test getQueueByElementId handles negative IDs")
   void testGetQueueByElementIdNegativeId() {
     assertNotNull(manager.getQueueByElementId(-1L));
   }
 
+  /**
+   * Tests getQueueByIndex returns correct queue.
+   */
   @Test
   @DisplayName("Test getQueueByIndex returns correct queue")
   void testGetQueueByIndex() {
@@ -97,6 +127,11 @@ class BlockingQueueManagerTest {
     assertNotNull(manager.getQueueByIndex(3));
   }
 
+  /**
+   * Tests enqueue and dequeue items.
+   *
+   * @throws InterruptedException if the fixture operation fails
+   */
   @Test
   @DisplayName("Test enqueue and dequeue items")
   void testEnqueueAndDequeue() throws InterruptedException {
@@ -105,6 +140,9 @@ class BlockingQueueManagerTest {
     assertEquals("test", queue.take());
   }
 
+  /**
+   * Tests clear empties all blocking queues.
+   */
   @Test
   @DisplayName("Test clear empties all blocking queues")
   void testClear() {
@@ -115,6 +153,9 @@ class BlockingQueueManagerTest {
     assertTrue(manager.getQueueByIndex(1).isEmpty());
   }
 
+  /**
+   * Tests getCacheSize returns configured size.
+   */
   @Test
   @DisplayName("Test getCacheSize returns configured size")
   void testGetCacheSize() {

@@ -53,6 +53,17 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For SocketUtility")
 class SocketUtilityTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SocketUtilityTest() {
+    }
+
+  /**
+   * Tests closing socket channel and its selection key.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("Test closing socket channel and its selection key")
   void testCloseSocketChannelAndSelectionKey() throws IOException {
@@ -66,6 +77,11 @@ class SocketUtilityTest {
     verify(socketChannel).close();
   }
 
+  /**
+   * Tests close a null socket channel should not do anything.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("Close a null socket channel should not do anything")
   void testCloseSocketChannelNulls() throws IOException {
@@ -76,6 +92,9 @@ class SocketUtilityTest {
     SocketUtility.closeSocket(socketChannel, null);
   }
 
+  /**
+   * Tests creating a DIRECT reader buffer.
+   */
   @Test
   @DisplayName("Test creating a DIRECT reader buffer")
   void testCreateReaderBuffer() {
@@ -85,6 +104,9 @@ class SocketUtilityTest {
     assertEquals(128, buffer.capacity());
   }
 
+  /**
+   * Tests creating a DIRECT writer buffer.
+   */
   @Test
   @DisplayName("Test creating a DIRECT writer buffer")
   void testCreateWriterBuffer() {
@@ -94,6 +116,11 @@ class SocketUtilityTest {
     assertEquals(256, buffer.capacity());
   }
 
+  /**
+   * Tests close a non-null open datagram channel with selection key.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("Close a non-null open datagram channel with selection key")
   void testCloseDatagramChannelNonNull() throws IOException {
@@ -105,12 +132,22 @@ class SocketUtilityTest {
     verify(datagramChannel).close();
   }
 
+  /**
+   * Tests close null datagram channel should not throw.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("Close null datagram channel should not throw")
   void testCloseDatagramChannelNull() throws IOException {
     SocketUtility.closeDatagramChannel(null, null);
   }
 
+  /**
+   * Tests close a non-null open server socket channel with selection key.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("Close a non-null open server socket channel with selection key")
   void testCloseServerSocketNonNullOpen() throws IOException {
@@ -122,6 +159,11 @@ class SocketUtilityTest {
     verify(serverSocketChannel).close();
   }
 
+  /**
+   * Tests socketUtility constructor throws UnsupportedOperationException via reflection.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("SocketUtility constructor throws UnsupportedOperationException via reflection")
   void testConstructorThrowsUnsupportedOperation() throws Exception {

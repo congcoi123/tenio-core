@@ -32,6 +32,16 @@ import org.junit.jupiter.api.Test;
  * Exercises room created result behavior through {@code testValueOf}.
  */
 class RoomCreatedResultTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  RoomCreatedResultTest() {
+  }
+
+  /**
+   * Verifies enum lookup by the declared constant name.
+   */
   @Test
   void testValueOf() {
     assertEquals("SUCCESS", RoomCreatedResult.valueOf("SUCCESS").toString());

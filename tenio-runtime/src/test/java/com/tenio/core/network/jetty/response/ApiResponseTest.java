@@ -41,6 +41,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ApiResponse")
 class ApiResponseTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ApiResponseTest() {
+    }
+
+  /**
+   * Tests ok() response contains success status.
+   */
   @Test
   @DisplayName("Test ok() response contains success status")
   void testOkResponseContainsSuccessStatus() {
@@ -49,6 +58,9 @@ class ApiResponseTest {
     assertTrue(json.contains("\"status\":\"success\""));
   }
 
+  /**
+   * Tests ok() response contains data key.
+   */
   @Test
   @DisplayName("Test ok() response contains data key")
   void testOkResponseContainsData() {
@@ -57,6 +69,9 @@ class ApiResponseTest {
     assertTrue(json.contains("\"data\""));
   }
 
+  /**
+   * Tests error() response contains error status.
+   */
   @Test
   @DisplayName("Test error() response contains error status")
   void testErrorResponseContainsErrorStatus() {
@@ -65,6 +80,9 @@ class ApiResponseTest {
     assertTrue(json.contains("\"status\":\"error\""));
   }
 
+  /**
+   * Tests error() response contains error key.
+   */
   @Test
   @DisplayName("Test error() response contains error key")
   void testErrorResponseContainsErrorKey() {
@@ -73,6 +91,9 @@ class ApiResponseTest {
     assertTrue(json.contains("\"error\""));
   }
 
+  /**
+   * Tests noContent() response contains no-content status.
+   */
   @Test
   @DisplayName("Test noContent() response contains no-content status")
   void testNoContentResponseContainsNoContentStatus() {
@@ -81,6 +102,9 @@ class ApiResponseTest {
     assertTrue(json.contains("\"status\":\"no-content\""));
   }
 
+  /**
+   * Tests ok() response with null data returns valid JSON.
+   */
   @Test
   @DisplayName("Test ok() response with null data returns valid JSON")
   void testOkResponseWithNullDataReturnsJson() {
@@ -89,6 +113,9 @@ class ApiResponseTest {
     assertTrue(json.contains("\"status\":\"success\""));
   }
 
+  /**
+   * Tests response JSON contains a timestamp field.
+   */
   @Test
   @DisplayName("Test response JSON contains a timestamp field")
   void testResponseContainsTimestamp() {
@@ -97,6 +124,9 @@ class ApiResponseTest {
     assertTrue(json.contains("\"timestamp\""));
   }
 
+  /**
+   * Tests error() response with null data returns valid JSON.
+   */
   @Test
   @DisplayName("Test error() response with null data returns valid JSON")
   void testErrorResponseWithNullDataReturnsJson() {
@@ -105,6 +135,9 @@ class ApiResponseTest {
     assertTrue(json.contains("\"status\":\"error\""));
   }
 
+  /**
+   * Tests noContent() response with null data returns valid JSON.
+   */
   @Test
   @DisplayName("Test noContent() response with null data returns valid JSON")
   void testNoContentResponseWithNullDataReturnsJson() {
@@ -119,6 +152,11 @@ class ApiResponseTest {
     return ctor.newInstance();
   }
 
+  /**
+   * Tests getTimestamp returns a non-null ISO timestamp string.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("getTimestamp returns a non-null ISO timestamp string")
   void testGetTimestampReturnsNonNull() throws Exception {
@@ -126,6 +164,11 @@ class ApiResponseTest {
     assertNotNull(instance.getTimestamp());
   }
 
+  /**
+   * Tests setStatus and getStatus work correctly.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("setStatus and getStatus work correctly")
   void testSetAndGetStatus() throws Exception {
@@ -134,6 +177,11 @@ class ApiResponseTest {
     assertEquals("test-status", instance.getStatus());
   }
 
+  /**
+   * Tests setData and getData work correctly.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("setData and getData work correctly")
   void testSetAndGetData() throws Exception {
@@ -143,6 +191,11 @@ class ApiResponseTest {
     assertEquals(data, instance.getData());
   }
 
+  /**
+   * Tests setError and getError work correctly.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("setError and getError work correctly")
   void testSetAndGetError() throws Exception {
@@ -152,6 +205,11 @@ class ApiResponseTest {
     assertEquals(error, instance.getError());
   }
 
+  /**
+   * Tests getData returns null initially.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("getData returns null initially")
   void testGetDataInitiallyNull() throws Exception {
@@ -159,6 +217,11 @@ class ApiResponseTest {
     assertNull(instance.getData());
   }
 
+  /**
+   * Tests getError returns null initially.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("getError returns null initially")
   void testGetErrorInitiallyNull() throws Exception {
@@ -166,6 +229,11 @@ class ApiResponseTest {
     assertNull(instance.getError());
   }
 
+  /**
+   * Tests toString contains status and timestamp fields.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("toString contains status and timestamp fields")
   void testToStringContainsFields() throws Exception {

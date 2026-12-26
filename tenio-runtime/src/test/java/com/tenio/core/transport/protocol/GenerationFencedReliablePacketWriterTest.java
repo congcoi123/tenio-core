@@ -39,6 +39,15 @@ import org.junit.jupiter.api.Test;
  */
 class GenerationFencedReliablePacketWriterTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    GenerationFencedReliablePacketWriterTest() {
+    }
+
+  /**
+   * Tests rejects writes after connection replacement.
+   */
   @Test
   void rejectsWritesAfterConnectionReplacement() {
     AtomicInteger generation = new AtomicInteger(4);
@@ -57,6 +66,9 @@ class GenerationFencedReliablePacketWriterTest {
     assertEquals(1, submissions.get());
   }
 
+  /**
+   * Tests allows already accepted write to complete after replacement.
+   */
   @Test
   void allowsAlreadyAcceptedWriteToCompleteAfterReplacement() {
     AtomicInteger generation = new AtomicInteger(8);

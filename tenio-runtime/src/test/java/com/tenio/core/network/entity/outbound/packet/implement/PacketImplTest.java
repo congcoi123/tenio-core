@@ -49,13 +49,25 @@ import org.junit.jupiter.api.Test;
  */
 class PacketImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    PacketImplTest() {
+    }
+
     private Packet packet;
 
+    /**
+     * Prepares the fixtures used by each test.
+     */
     @BeforeEach
     void setUp() {
         packet = PacketImpl.newInstance();
     }
 
+    /**
+     * Verifies that the factory creates an instance.
+     */
     @Test
     void testNewInstance() {
         Packet actualNewInstanceResult = PacketImpl.newInstance();
@@ -64,21 +76,33 @@ class PacketImplTest {
         assertNull(actualNewInstanceResult.getDeliveryOptions());
     }
 
+    /**
+     * Tests get id returns positive value.
+     */
     @Test
     void testGetIdReturnsPositiveValue() {
         assertTrue(packet.getId() > 0);
     }
 
+    /**
+     * Tests two instances have different ids.
+     */
     @Test
     void testTwoInstancesHaveDifferentIds() {
         assertNotEquals(packet.getId(), PacketImpl.newInstance().getId());
     }
 
+    /**
+     * Tests get created time is positive.
+     */
     @Test
     void testGetCreatedTimeIsPositive() {
         assertTrue(packet.getCreatedTime() > 0);
     }
 
+    /**
+     * Tests set data and original size.
+     */
     @Test
     void testSetDataAndOriginalSize() {
         byte[] data = {1, 2, 3, 4};
@@ -87,17 +111,26 @@ class PacketImplTest {
         assertEquals(4, packet.getOriginalSize());
     }
 
+    /**
+     * Tests get data returns null initially.
+     */
     @Test
     void testGetDataReturnsNullInitially() {
         assertNull(packet.getData());
     }
 
+    /**
+     * Tests set and get data type.
+     */
     @Test
     void testSetAndGetDataType() {
         packet.setDataType(DataType.MSG_PACK);
         assertEquals(DataType.MSG_PACK, packet.getDataType());
     }
 
+    /**
+     * Tests set transport kind tcp makes is tcp true.
+     */
     @Test
     void testSetTransportKindTcpMakesIsTcpTrue() {
         packet.setTransportKind(TransportKind.STREAM);
@@ -105,6 +138,9 @@ class PacketImplTest {
         assertFalse(packet.isDatagram());
     }
 
+    /**
+     * Tests set transport kind udp makes is udp true.
+     */
     @Test
     void testSetTransportKindUdpMakesIsUdpTrue() {
         packet.setTransportKind(TransportKind.DATAGRAM);
@@ -112,30 +148,45 @@ class PacketImplTest {
         assertFalse(packet.isStream());
     }
 
+    /**
+     * Tests set and get delivery options.
+     */
     @Test
     void testSetAndGetDeliveryOptions() {
         packet.setDeliveryOptions(DeliveryOptions.important());
         assertEquals(DeliveryOptions.important(), packet.getDeliveryOptions());
     }
 
+    /**
+     * Tests needs encrypted flag.
+     */
     @Test
     void testNeedsEncryptedFlag() {
         packet.needsEncrypted(true);
         assertTrue(packet.needsEncrypted());
     }
 
+    /**
+     * Tests has length prefixed flag.
+     */
     @Test
     void testHasLengthPrefixedFlag() {
         packet.hasLengthPrefixed(true);
         assertTrue(packet.hasLengthPrefixed());
     }
 
+    /**
+     * Tests set marked as last.
+     */
     @Test
     void testSetMarkedAsLast() {
         packet.setMarkedAsLast(true);
         assertTrue(packet.isMarkedAsLast());
     }
 
+    /**
+     * Tests set fragment buffer and is fragmented.
+     */
     @Test
     void testSetFragmentBufferAndIsFragmented() {
         assertFalse(packet.isFragmented());
@@ -144,6 +195,9 @@ class PacketImplTest {
         assertArrayEquals(new byte[]{0x01, 0x02}, packet.getFragmentBuffer());
     }
 
+    /**
+     * Tests set and get recipients.
+     */
     @Test
     void testSetAndGetRecipients() {
         Connection session = mock(ConnectionContext.class);
@@ -152,6 +206,9 @@ class PacketImplTest {
         assertTrue(packet.getRecipients().contains(session));
     }
 
+    /**
+     * Tests deep copy copies all fields.
+     */
     @Test
     void testDeepCopyCopiesAllFields() {
         byte[] data = {10, 20, 30};
@@ -175,6 +232,9 @@ class PacketImplTest {
         assertTrue(copy.isMarkedAsLast());
     }
 
+    /**
+     * Tests compare to sorts newer packets first.
+     */
     @Test
     void testCompareToSortsNewerPacketsFirst() {
         PacketImpl older = (PacketImpl) packet;
@@ -183,32 +243,50 @@ class PacketImplTest {
         assertTrue(newer.compareTo(older) < 0);
     }
 
+    /**
+     * Tests equals same instance.
+     */
     @Test
     void testEqualsSameInstance() {
         assertEquals(packet, packet);
     }
 
+    /**
+     * Tests equals returns false for different packets.
+     */
     @Test
     void testEqualsReturnsFalseForDifferentPackets() {
         assertNotEquals(packet, PacketImpl.newInstance());
     }
 
+    /**
+     * Tests equals returns false for non packet.
+     */
     @Test
     void testEqualsReturnsFalseForNonPacket() {
         assertNotEquals("not a packet", packet);
     }
 
+    /**
+     * Tests hash code consistent with id.
+     */
     @Test
     void testHashCodeConsistentWithId() {
         assertEquals(Long.hashCode(packet.getId()), packet.hashCode());
     }
 
+    /**
+     * Tests to string is not null.
+     */
     @Test
     void testToStringIsNotNull() {
         assertNotNull(packet.toString());
         assertTrue(packet.toString().contains("Packet"));
     }
 
+    /**
+     * Tests to string with non null data and fragment buffer.
+     */
     @Test
     void testToStringWithNonNullDataAndFragmentBuffer() {
         packet.setData(new byte[]{1, 2, 3});

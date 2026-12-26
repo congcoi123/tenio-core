@@ -86,6 +86,12 @@ import org.mockito.quality.Strictness;
 @MockitoSettings(strictness = Strictness.LENIENT)
 public class ConnectionLifecycleTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    public ConnectionLifecycleTest() {
+    }
+
   private static final String PLAYER_IDENTITY = "test-player";
   private static final int MAX_PLAYERS = 100;
   private static final SocketAddress REMOTE_ADDRESS = new InetSocketAddress("localhost", 8080);
@@ -113,6 +119,9 @@ public class ConnectionLifecycleTest {
   private NetworkWriterStatistic networkWriterStatistic;
   private ConnectionLifecycleImpl processor;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   public void setUp() {
     processor = ConnectionLifecycleImpl.newInstance(eventManager, serverApi, datagramChannelManager);
@@ -165,7 +174,11 @@ public class ConnectionLifecycleTest {
     method.invoke(processor, session, message);
   }
 
-  /** A delayed retry callback cannot publish a login after teardown. */
+  /**
+   * A delayed retry callback cannot publish a login after teardown.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void shutdownFencesLateRetryResult() throws Exception {
     var entered = new CountDownLatch(1);
@@ -191,6 +204,9 @@ public class ConnectionLifecycleTest {
   }
 
   // Connection Handling Tests
+  /**
+   * Tests establish new connection when below max.
+   */
   @Test
   public void shouldEstablishNewConnectionWhenBelowMax() {
     when(playerManager.getSnapshotPlayerCount()).thenReturn(MAX_PLAYERS - 1);
@@ -205,6 +221,11 @@ public class ConnectionLifecycleTest {
         eq(session), eq(message), eq(ConnectionEstablishedResult.SUCCESS));
   }
 
+  /**
+   * Tests reject connection when reached max.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void shouldRejectConnectionWhenReachedMax() throws Exception {
     when(playerManager.getSnapshotPlayerCount()).thenReturn(MAX_PLAYERS);
@@ -221,6 +242,9 @@ public class ConnectionLifecycleTest {
         eq(PlayerDisconnectMode.CONNECTION_LOST));
   }
 
+  /**
+   * Tests handle player reconnection successfully.
+   */
   @Test
   public void shouldHandlePlayerReconnectionSuccessfully() {
     when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
@@ -240,6 +264,11 @@ public class ConnectionLifecycleTest {
   }
 
   // Connection Management Tests
+  /**
+   * Tests handle session will be closed.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void shouldHandleSessionWillBeClosed() throws Exception {
     when(session.getName()).thenReturn(PLAYER_IDENTITY);
@@ -260,6 +289,11 @@ public class ConnectionLifecycleTest {
         eq(PlayerDisconnectMode.CLIENT_REQUEST));
   }
 
+  /**
+   * Tests not disconnect player when closing stale session.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void shouldNotDisconnectPlayerWhenClosingStaleSession() throws Exception {
     Connection newerSession = mock(ConnectionContext.class);
@@ -277,6 +311,11 @@ public class ConnectionLifecycleTest {
     verify(ConnectionContext.require(session)).remove();
   }
 
+  /**
+   * Tests process session read message.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void shouldProcessSessionReadMessage() throws Exception {
     when(session.getName()).thenReturn(PLAYER_IDENTITY);
@@ -291,6 +330,9 @@ public class ConnectionLifecycleTest {
   }
 
   // Datagram Channel Tests
+  /**
+   * Tests handle datagram channel access validation.
+   */
   @Test
   public void shouldHandleDatagramChannelAccessValidation() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
@@ -308,6 +350,9 @@ public class ConnectionLifecycleTest {
         eq(player), eq(1), eq(AccessDatagramChannelResult.SUCCESS));
   }
 
+  /**
+   * Tests staged udp uses the checked association rather than the legacy writer path.
+   */
   @Test
   void stagedUdpUsesTheCheckedAssociationRatherThanTheLegacyWriterPath() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
@@ -325,6 +370,9 @@ public class ConnectionLifecycleTest {
         eq(player), eq(5), eq(AccessDatagramChannelResult.SUCCESS));
   }
 
+  /**
+   * Tests staged udp failed association does not publish A usable convey.
+   */
   @Test
   void stagedUdpFailedAssociationDoesNotPublishAUsableConvey() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
@@ -342,6 +390,9 @@ public class ConnectionLifecycleTest {
         eq(AccessDatagramChannelResult.INVALID_SESSION_PROTOCOL));
   }
 
+  /**
+   * Tests reject datagram channel access when player not found.
+   */
   @Test
   public void shouldRejectDatagramChannelAccessWhenPlayerNotFound() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
@@ -355,6 +406,9 @@ public class ConnectionLifecycleTest {
   }
 
   // Configuration Tests
+  /**
+   * Tests set and get max number players.
+   */
   @Test
   public void shouldSetAndGetMaxNumberPlayers() {
     int newMaxPlayers = 200;
@@ -371,6 +425,11 @@ public class ConnectionLifecycleTest {
         eq(session), eq(message), eq(ConnectionEstablishedResult.REACHED_MAX_CONNECTION));
   }
 
+  /**
+   * Tests keep player on disconnection.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void shouldKeepPlayerOnDisconnection() throws Exception {
     processor.setKeepPlayerOnDisconnection(true);
@@ -389,6 +448,9 @@ public class ConnectionLifecycleTest {
     verify(player, never()).clean();
   }
 
+  /**
+   * Tests return early when session not activated.
+   */
   @Test
   public void shouldReturnEarlyWhenSessionNotActivated() {
     // session.isActivated() returns false by default in Mockito
@@ -398,6 +460,9 @@ public class ConnectionLifecycleTest {
         any(), any(), any());
   }
 
+  /**
+   * Tests return early when transition state fails.
+   */
   @Test
   public void shouldReturnEarlyWhenTransitionStateFails() {
     when(session.isActivated()).thenReturn(true);
@@ -408,6 +473,11 @@ public class ConnectionLifecycleTest {
         any(), any(), any());
   }
 
+  /**
+   * Tests handle session will be closed when not associated to done.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void shouldHandleSessionWillBeClosedWhenNotAssociatedToDone() throws Exception {
     when(ConnectionContext.require(session).beginPlayerAssociationClose()).thenReturn(false);
@@ -418,6 +488,11 @@ public class ConnectionLifecycleTest {
     verify(ConnectionContext.require(session)).remove();
   }
 
+  /**
+   * Tests handle session will be closed when player is in room.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void shouldHandleSessionWillBeClosedWhenPlayerIsInRoom() throws Exception {
     when(session.getName()).thenReturn(PLAYER_IDENTITY);
@@ -428,6 +503,11 @@ public class ConnectionLifecycleTest {
     verify(serverApi).leaveRoom(eq(player), any());
   }
 
+  /**
+   * Tests handle session will be closed when player is null.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void shouldHandleSessionWillBeClosedWhenPlayerIsNull() throws Exception {
     when(session.getName()).thenReturn(PLAYER_IDENTITY);
@@ -438,6 +518,11 @@ public class ConnectionLifecycleTest {
     verify(ConnectionContext.require(session)).remove();
   }
 
+  /**
+   * Tests handle session read message when not associated.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void shouldHandleSessionReadMessageWhenNotAssociated() throws Exception {
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(false);
@@ -447,6 +532,11 @@ public class ConnectionLifecycleTest {
     verify(eventManager, never()).emit(eq(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER), any(), any());
   }
 
+  /**
+   * Tests handle session read message when player is null.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void shouldHandleSessionReadMessageWhenPlayerIsNull() throws Exception {
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
@@ -458,6 +548,11 @@ public class ConnectionLifecycleTest {
     verify(eventManager, never()).emit(eq(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER), any(), any());
   }
 
+  /**
+   * Tests ignore message from superseded session.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void shouldIgnoreMessageFromSupersededSession() throws Exception {
     Connection replacementSession = mock(ConnectionContext.class);
@@ -471,6 +566,9 @@ public class ConnectionLifecycleTest {
     verify(eventManager, never()).emit(eq(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER), any(), any());
   }
 
+  /**
+   * Tests return when datagram result is not optional.
+   */
   @Test
   public void shouldReturnWhenDatagramResultIsNotOptional() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
@@ -480,6 +578,9 @@ public class ConnectionLifecycleTest {
         eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT), any(), any(), any());
   }
 
+  /**
+   * Tests handle datagram access when player has no session.
+   */
   @Test
   public void shouldHandleDatagramAccessWhenPlayerHasNoSession() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
@@ -491,6 +592,9 @@ public class ConnectionLifecycleTest {
         eq(AccessDatagramChannelResult.SESSION_NOT_FOUND));
   }
 
+  /**
+   * Tests handle datagram access when session is not tcp.
+   */
   @Test
   public void shouldHandleDatagramAccessWhenSessionIsNotTcp() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
@@ -504,6 +608,11 @@ public class ConnectionLifecycleTest {
         eq(AccessDatagramChannelResult.INVALID_SESSION_PROTOCOL));
   }
 
+  /**
+   * Tests close old session on reconnection when current session is activated.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void shouldCloseOldSessionOnReconnectionWhenCurrentSessionIsActivated() throws Exception {
     Connection currentSession = mock(ConnectionContext.class);
@@ -520,6 +629,11 @@ public class ConnectionLifecycleTest {
         eq(ConnectionDisconnectMode.RECONNECTION), eq(PlayerDisconnectMode.RECONNECTION));
   }
 
+  /**
+   * Tests let writer close old session after final response on reconnection.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void shouldLetWriterCloseOldSessionAfterFinalResponseOnReconnection() throws Exception {
     Connection currentSession = mock(ConnectionContext.class);
@@ -544,6 +658,9 @@ public class ConnectionLifecycleTest {
         eq(ConnectionDisconnectMode.RECONNECTION), eq(PlayerDisconnectMode.RECONNECTION));
   }
 
+  /**
+   * Tests leave room on reconnection when player is in room.
+   */
   @Test
   public void shouldLeaveRoomOnReconnectionWhenPlayerIsInRoom() {
     when(session.isActivated()).thenReturn(true);
@@ -557,6 +674,9 @@ public class ConnectionLifecycleTest {
     verify(serverApi).leaveRoom(eq(player), eq(PlayerLeaveRoomMode.RECONNECTION));
   }
 
+  /**
+   * Tests cover subscribe lambda for session request connection.
+   */
   @Test
   public void shouldCoverSubscribeLambdaForSessionRequestConnection() {
     var realEventManager = EventManager.newInstance();
@@ -575,6 +695,9 @@ public class ConnectionLifecycleTest {
     realProcessor.shutdown();
   }
 
+  /**
+   * Tests cover subscribe lambda for session will be closed.
+   */
   @Test
   public void shouldCoverSubscribeLambdaForSessionWillBeClosed() {
     var realEventManager = EventManager.newInstance();
@@ -595,6 +718,9 @@ public class ConnectionLifecycleTest {
     realProcessor.shutdown();
   }
 
+  /**
+   * Tests cover subscribe lambda for session read message.
+   */
   @Test
   public void shouldCoverSubscribeLambdaForSessionReadMessage() {
     var realEventManager = EventManager.newInstance();
@@ -613,6 +739,9 @@ public class ConnectionLifecycleTest {
     realProcessor.shutdown();
   }
 
+  /**
+   * Tests cover subscribe lambda for datagram channel request.
+   */
   @Test
   public void shouldCoverSubscribeLambdaForDatagramChannelRequest() {
     var realEventManager = EventManager.newInstance();
@@ -632,6 +761,9 @@ public class ConnectionLifecycleTest {
     realProcessor.shutdown();
   }
 
+  /**
+   * Tests admission inactive until explicit activation.
+   */
   @Test
   public void admissionInactiveUntilExplicitActivation() {
     assertFalse(processor.isActivated());
@@ -643,11 +775,19 @@ public class ConnectionLifecycleTest {
     assertFalse(processor.isActivated());
   }
 
+  /**
+   * Tests rejects changing admission capacity after initialization.
+   */
   @Test
   public void rejectsChangingAdmissionCapacityAfterInitialization() {
     assertThrows(IllegalArgumentException.class, () -> processor.setAdmissionCapacity(2));
   }
 
+  /**
+   * Tests inactive login is closed rather than queued.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void inactiveLoginIsClosedRatherThanQueued() throws Exception {
     var realEvents = EventManager.newInstance();
@@ -660,6 +800,9 @@ public class ConnectionLifecycleTest {
     lifecycle.shutdown();
   }
 
+  /**
+   * Tests handle exception thrown by player connection retry emit.
+   */
   @Test
   public void shouldHandleExceptionThrownByPlayerConnectionRetryEmit() {
     when(session.isActivated()).thenReturn(true);
@@ -675,6 +818,11 @@ public class ConnectionLifecycleTest {
         eq(session), eq(message), any());
   }
 
+  /**
+   * Tests handle IO exception from current session close on reconnection.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void shouldHandleIOExceptionFromCurrentSessionCloseOnReconnection() throws Exception {
     Connection currentSession = mock(ConnectionContext.class);
@@ -693,6 +841,11 @@ public class ConnectionLifecycleTest {
     verify(ConnectionContext.require(session)).associatePlayer(player);
   }
 
+  /**
+   * Tests handle IO exception from session close at max capacity.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void shouldHandleIOExceptionFromSessionCloseAtMaxCapacity() throws Exception {
     when(playerManager.getSnapshotPlayerCount()).thenReturn(MAX_PLAYERS);
@@ -706,6 +859,9 @@ public class ConnectionLifecycleTest {
         eq(session), eq(message), eq(ConnectionEstablishedResult.REACHED_MAX_CONNECTION));
   }
 
+  /**
+   * Tests handle exception thrown by datagram validation emit.
+   */
   @Test
   public void shouldHandleExceptionThrownByDatagramValidationEmit() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
@@ -716,6 +872,9 @@ public class ConnectionLifecycleTest {
         eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT), any(), any(), any());
   }
 
+  /**
+   * Tests handle datagram access when player contains session but session is empty.
+   */
   @Test
   public void shouldHandleDatagramAccessWhenPlayerContainsSessionButSessionIsEmpty() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
@@ -729,6 +888,11 @@ public class ConnectionLifecycleTest {
         eq(AccessDatagramChannelResult.SESSION_NOT_FOUND));
   }
 
+  /**
+   * Tests admission rejects burst beyond live task limit.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void admissionRejectsBurstBeyondLiveTaskLimit() throws Exception {
     var service = new BoundedAdmission(1);
@@ -754,6 +918,11 @@ public class ConnectionLifecycleTest {
     }
   }
 
+  /**
+   * Tests admission task failure releases capacity.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   public void admissionTaskFailureReleasesCapacity() throws Exception {
     var service = new BoundedAdmission(1);
@@ -776,6 +945,9 @@ public class ConnectionLifecycleTest {
     }
   }
 
+  /**
+   * Tests cover attempt to shutdown interrupted exception path.
+   */
   @Test
   public void shouldCoverAttemptToShutdownInterruptedExceptionPath() {
     Thread.currentThread().interrupt();
@@ -786,6 +958,9 @@ public class ConnectionLifecycleTest {
     }
   }
 
+  /**
+   * Tests admission rejects inactive and closed without executing.
+   */
   @Test
   public void admissionRejectsInactiveAndClosedWithoutExecuting() {
     var service = new BoundedAdmission(1);

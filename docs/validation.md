@@ -46,6 +46,27 @@ client with the application codec, authentication, deployment configuration and
 gameplay. Core session recovery is process-local; it does not restore durable
 game state after a process restart.
 
+The optional adapters are separate Maven builds. On Windows, run from the Core
+checkout with Java 21 and point both Core and the adapters at the same isolated
+Maven repository outside the checkout. The module boundary tests exclude
+checkout-local dependencies. The Core installation runs its tests and generates the API and
+test JavaDocs. Each adapter compiles and packages against the installed candidate.
+
+```powershell
+$verificationRepo = Join-Path ([System.IO.Path]::GetTempPath()) ('tenio-adapters-' + [guid]::NewGuid())
+$verificationOptions = @("-Dmaven.repo.local=$verificationRepo", '-Dmaven.javadoc.failOnWarnings=true')
+mvn.cmd @verificationOptions install
+if ($LASTEXITCODE -ne 0) { throw 'Core verification and installation failed' }
+foreach ($adapter in 'spring-boot', 'micronaut', 'quarkus', 'vertx') {
+    mvn.cmd @verificationOptions '-Dgpg.skip=true' -f "integrations/$adapter/pom.xml" clean verify
+    if ($LASTEXITCODE -ne 0) { throw "Adapter verification failed for $adapter" }
+}
+```
+
+The Spring Boot, Micronaut and Vert.x suites exercise embedded lifecycle in their
+respective hosts. The Quarkus module has no automated runtime suite, so its
+verification covers compilation, JavaDocs and packaging.
+
 ## Performance
 
 The [disabled-feature benchmark](../benchmarks/results/disabled-results.md) describes a

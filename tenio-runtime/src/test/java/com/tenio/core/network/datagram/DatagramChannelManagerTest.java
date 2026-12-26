@@ -37,19 +37,34 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For DatagramChannelManager")
 class DatagramChannelManagerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DatagramChannelManagerTest() {
+    }
+
   private DatagramChannelManager manager;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     manager = DatagramChannelManager.newInstance();
   }
 
+  /**
+   * Tests nextDatagramConveyId should start at zero.
+   */
   @Test
   @DisplayName("nextDatagramConveyId should start at zero")
   void testGetCurrentUdpConveyIdStartsAtZero() {
     assertEquals(0, manager.nextDatagramConveyId());
   }
 
+  /**
+   * Tests nextDatagramConveyId should increment on each call.
+   */
   @Test
   @DisplayName("nextDatagramConveyId should increment on each call")
   void testGetCurrentUdpConveyIdIncrements() {
@@ -58,6 +73,9 @@ class DatagramChannelManagerTest {
     assertEquals(2, manager.nextDatagramConveyId());
   }
 
+  /**
+   * Tests uDP Convey ID counters are independent.
+   */
   @Test
   @DisplayName("UDP Convey ID counters are independent")
   void testUdpConveyIdsAreIndependent() {

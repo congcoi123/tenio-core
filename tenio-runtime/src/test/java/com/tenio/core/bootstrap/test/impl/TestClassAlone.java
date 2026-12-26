@@ -31,4 +31,10 @@ import com.tenio.core.bootstrap.annotation.Component;
  */
 @Component
 public class TestClassAlone {
+
+  /**
+   * Creates the test class alone fixture.
+   */
+  public TestClassAlone() {
+  }
 }

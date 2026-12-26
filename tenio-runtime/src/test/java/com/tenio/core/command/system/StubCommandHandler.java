@@ -33,6 +33,15 @@ import java.util.List;
 @SystemCommand(label = "cmd", usage = {"arg1"}, description = "a test command")
 class StubCommandHandler extends AbstractSystemCommandHandler {
 
+    /**
+     * Creates the stub command handler fixture.
+     */
+    StubCommandHandler() {
+    }
+
+  /**
+   * Fixture executed.
+   */
   boolean executed = false;
 
   @Override

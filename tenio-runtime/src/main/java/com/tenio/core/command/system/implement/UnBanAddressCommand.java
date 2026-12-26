@@ -47,6 +47,9 @@ public final class UnBanAddressCommand extends AbstractSystemCommandHandler {
 
   private final Supplier<ConnectionFilter> filter;
 
+  /**
+   * Creates the console command that removes an address ban.
+   */
   public UnBanAddressCommand() {
     this(() -> ServerImpl.getInstance().getConnectionFilter());
   }

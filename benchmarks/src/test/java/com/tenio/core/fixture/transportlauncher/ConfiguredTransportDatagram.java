@@ -43,6 +43,12 @@ public final class ConfiguredTransportDatagram
     implements EventAccessDatagramChannelRequestValidation<DataCollection>,
     EventAccessDatagramChannelRequestValidationResult<Player> {
 
+    /**
+     * Creates the configured transport datagram fixture.
+     */
+    public ConfiguredTransportDatagram() {
+    }
+
   @Override
   public Optional<Player> onAccessDatagramChannelRequestValidation(DataCollection message) {
     if (message instanceof ZeroMap map) {

@@ -50,25 +50,43 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For DatagramRequest")
 class DatagramRequestTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DatagramRequestTest() {
+    }
+
   private Request request;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     request = DatagramRequest.newInstance();
   }
 
+  /**
+   * Tests newInstance creates a non-null request.
+   */
   @Test
   @DisplayName("newInstance creates a non-null request")
   void testNewInstanceCreatesNonNull() {
     assertNotNull(request);
   }
 
+  /**
+   * Tests getId returns a positive value.
+   */
   @Test
   @DisplayName("getId returns a positive value")
   void testGetIdReturnsPositiveValue() {
     assertTrue(request.getId() > 0);
   }
 
+  /**
+   * Tests two consecutive instances have different IDs.
+   */
   @Test
   @DisplayName("two consecutive instances have different IDs")
   void testTwoInstancesHaveDifferentIds() {
@@ -76,18 +94,29 @@ class DatagramRequestTest {
     assertNotEquals(request.getId(), other.getId());
   }
 
+  /**
+   * Tests getCreatedTimestamp returns a positive value.
+   */
   @Test
   @DisplayName("getCreatedTimestamp returns a positive value")
   void testGetCreatedTimestampIsPositive() {
     assertTrue(request.getCreatedTimestamp() > 0);
   }
 
+  /**
+   * Tests getSender returns null before setSender is called.
+   */
   @Test
   @DisplayName("getSender returns null before setSender is called")
   void testGetSenderReturnsNullInitially() {
     assertNull(request.getSender());
   }
 
+  /**
+   * Tests setSender stores the DatagramChannel and getSender returns it.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("setSender stores the DatagramChannel and getSender returns it")
   void testSetAndGetSender() throws Exception {
@@ -96,12 +125,18 @@ class DatagramRequestTest {
     assertEquals(channel, request.getSender());
   }
 
+  /**
+   * Tests getRemoteAddress returns null before setRemoteAddress is called.
+   */
   @Test
   @DisplayName("getRemoteAddress returns null before setRemoteAddress is called")
   void testGetRemoteAddressReturnsNullInitially() {
     assertNull(request.getRemoteAddress());
   }
 
+  /**
+   * Tests setRemoteAddress stores the address and getRemoteAddress returns it.
+   */
   @Test
   @DisplayName("setRemoteAddress stores the address and getRemoteAddress returns it")
   void testSetAndGetRemoteAddress() {
@@ -110,12 +145,18 @@ class DatagramRequestTest {
     assertEquals(address, request.getRemoteAddress());
   }
 
+  /**
+   * Tests getMessage returns null before setMessage is called.
+   */
   @Test
   @DisplayName("getMessage returns null before setMessage is called")
   void testGetMessageReturnsNullInitially() {
     assertNull(request.getMessage());
   }
 
+  /**
+   * Tests setMessage stores the message and getMessage returns it.
+   */
   @Test
   @DisplayName("setMessage stores the message and getMessage returns it")
   void testSetAndGetMessage() {
@@ -124,12 +165,18 @@ class DatagramRequestTest {
     assertEquals(message, request.getMessage());
   }
 
+  /**
+   * Tests getPriority returns 0 by default.
+   */
   @Test
   @DisplayName("getPriority returns 0 by default")
   void testGetPriorityDefaultIsZero() {
     assertEquals(0, request.getPriority());
   }
 
+  /**
+   * Tests setPriority stores value and getPriority returns it.
+   */
   @Test
   @DisplayName("setPriority stores value and getPriority returns it")
   void testSetAndGetPriority() {
@@ -137,12 +184,18 @@ class DatagramRequestTest {
     assertEquals(5, request.getPriority());
   }
 
+  /**
+   * Tests getEvent returns null before setEvent is called.
+   */
   @Test
   @DisplayName("getEvent returns null before setEvent is called")
   void testGetEventReturnsNullInitially() {
     assertNull(request.getEvent());
   }
 
+  /**
+   * Tests setEvent stores the event and getEvent returns it.
+   */
   @Test
   @DisplayName("setEvent stores the event and getEvent returns it")
   void testSetAndGetEvent() {
@@ -150,12 +203,18 @@ class DatagramRequestTest {
     assertEquals(ServerEvent.SESSION_READ_MESSAGE, request.getEvent());
   }
 
+  /**
+   * Tests equals returns true for the same instance.
+   */
   @Test
   @DisplayName("equals returns true for the same instance")
   void testEqualsSameInstance() {
     assertEquals(request, request);
   }
 
+  /**
+   * Tests equals returns false for two different instances with different IDs.
+   */
   @Test
   @DisplayName("equals returns false for two different instances with different IDs")
   void testEqualsReturnsFalseForDifferentInstances() {
@@ -163,18 +222,27 @@ class DatagramRequestTest {
     assertFalse(request.equals(other));
   }
 
+  /**
+   * Tests equals returns false for a non-Request object.
+   */
   @Test
   @DisplayName("equals returns false for a non-Request object")
   void testEqualsReturnsFalseForNonRequest() {
     assertFalse(request.equals("not a request"));
   }
 
+  /**
+   * Tests hashCode is consistent with id.
+   */
   @Test
   @DisplayName("hashCode is consistent with id")
   void testHashCodeConsistentWithId() {
     assertEquals(Long.hashCode(request.getId()), request.hashCode());
   }
 
+  /**
+   * Tests toString is not null and contains id.
+   */
   @Test
   @DisplayName("toString is not null and contains id")
   void testToStringContainsId() {

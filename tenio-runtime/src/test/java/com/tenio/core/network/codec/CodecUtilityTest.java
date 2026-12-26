@@ -42,6 +42,17 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For CodecUtility")
 class CodecUtilityTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    CodecUtilityTest() {
+    }
+
+  /**
+   * Tests private constructor throws UnsupportedOperationException via reflection.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Private constructor throws UnsupportedOperationException via reflection")
   void testPrivateConstructorThrows() throws Exception {
@@ -50,6 +61,9 @@ class CodecUtilityTest {
     assertThrows(Exception.class, ctor::newInstance);
   }
 
+  /**
+   * Tests encode/decode round-trip with all flags false and ZERO type.
+   */
   @Test
   @DisplayName("encode/decode round-trip with all flags false and ZERO type")
   void testRoundTripAllFlagsFalseZeroType() {
@@ -64,6 +78,9 @@ class CodecUtilityTest {
     assertEquals(DataType.ZERO, decoded.getDataType());
   }
 
+  /**
+   * Tests encode/decode round-trip with all flags true and MSG_PACK type.
+   */
   @Test
   @DisplayName("encode/decode round-trip with all flags true and MSG_PACK type")
   void testRoundTripAllFlagsTrueMsgPackType() {
@@ -78,6 +95,9 @@ class CodecUtilityTest {
     assertEquals(DataType.MSG_PACK, decoded.getDataType());
   }
 
+  /**
+   * Tests encode/decode round-trip with only lengthPrefixed true.
+   */
   @Test
   @DisplayName("encode/decode round-trip with only lengthPrefixed true")
   void testRoundTripOnlyLengthPrefixed() {
@@ -92,6 +112,9 @@ class CodecUtilityTest {
     assertEquals(DataType.ZERO, decoded.getDataType());
   }
 
+  /**
+   * Tests encode/decode round-trip with only compressed true.
+   */
   @Test
   @DisplayName("encode/decode round-trip with only compressed true")
   void testRoundTripOnlyCompressed() {
@@ -105,6 +128,9 @@ class CodecUtilityTest {
     assertFalse(decoded.isEncrypted());
   }
 
+  /**
+   * Tests decodeFirstHeaderByte throws on unsupported data type bits.
+   */
   @Test
   @DisplayName("decodeFirstHeaderByte throws on unsupported data type bits")
   void testDecodeUnsupportedDataTypeThrows() {

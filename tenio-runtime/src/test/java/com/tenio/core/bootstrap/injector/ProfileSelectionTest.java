@@ -68,6 +68,17 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayName("Startup profile selection policy")
 class ProfileSelectionTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ProfileSelectionTest() {
+    }
+
+  /**
+   * Tests required xml value rejects missing or empty names.
+   *
+   * @param value value supplied by the test
+   */
   @ParameterizedTest
   @NullAndEmptySource
   @ValueSource(strings = {" ", "\t\n", ",", " , , \t"})
@@ -77,6 +88,9 @@ class ProfileSelectionTest {
     assertTrue(exception.getMessage().contains("profile"));
   }
 
+  /**
+   * Tests required xml value trims deduplicates and preserves declaration order.
+   */
   @Test
   void requiredXmlValueTrimsDeduplicatesAndPreservesDeclarationOrder() {
     Set<String> profiles = ProfileSelection.parseRequired(" world, game, world, , social ");
@@ -85,6 +99,9 @@ class ProfileSelectionTest {
     assertThrows(UnsupportedOperationException.class, () -> profiles.add("extra"));
   }
 
+  /**
+   * Tests construction normalizes csv entries and detaches from caller.
+   */
   @Test
   void constructionNormalizesCsvEntriesAndDetachesFromCaller() {
     Set<String> input = new LinkedHashSet<>(Arrays.asList(" world,game ", null, "game", " "));
@@ -96,6 +113,9 @@ class ProfileSelectionTest {
     assertThrows(UnsupportedOperationException.class, () -> selection.activeProfiles().clear());
   }
 
+  /**
+   * Tests empty selection allows unrestricted definitions but no named profile.
+   */
   @Test
   void emptySelectionAllowsUnrestrictedDefinitionsButNoNamedProfile() {
     for (ProfileSelection selection : List.of(new ProfileSelection(null), new ProfileSelection(Set.of()))) {
@@ -107,6 +127,9 @@ class ProfileSelectionTest {
     }
   }
 
+  /**
+   * Tests alternatives use exact case sensitive or matching.
+   */
   @Test
   void alternativesUseExactCaseSensitiveOrMatching() {
     ProfileSelection selection = new ProfileSelection(Set.of("world", "social"));
@@ -118,6 +141,11 @@ class ProfileSelectionTest {
     assertEquals(Set.of("World", "world"), ProfileSelection.parseRequired("World,world"));
   }
 
+  /**
+   * Tests every annotation on an element must accept the selection.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void everyAnnotationOnAnElementMustAcceptTheSelection() throws Exception {
     AnnotatedElement field = Fields.class.getDeclaredField("bothProfiles");
@@ -127,6 +155,11 @@ class ProfileSelectionTest {
     assertTrue(new ProfileSelection(Set.of("world", "social")).matches(field));
   }
 
+  /**
+   * Tests ignores unrelated annotations and unannotated elements.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void ignoresUnrelatedAnnotationsAndUnannotatedElements() throws Exception {
     ProfileSelection selection = new ProfileSelection(Set.of("world"));
@@ -136,6 +169,12 @@ class ProfileSelectionTest {
     assertTrue(selection.matches(Fields.class.getDeclaredField("unrestricted")));
   }
 
+  /**
+   * Tests all bootstrap annotations expose the same profile contract.
+   *
+   * @param type transport type selected for the fixture
+   * @throws Exception if the fixture operation fails
+   */
   @ParameterizedTest(name = "{0} exposes an unrestricted runtime profile by default")
   @MethodSource("bootstrapAnnotations")
   void allBootstrapAnnotationsExposeTheSameProfileContract(Class<? extends Annotation> type) throws Exception {

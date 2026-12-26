@@ -37,6 +37,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ServerEvent")
 class ServerEventTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ServerEventTest() {
+    }
+
+  /**
+   * Tests all expected enum constants are present.
+   */
   @Test
   @DisplayName("All expected enum constants are present")
   void testExpectedConstantsExist() {
@@ -60,12 +69,18 @@ class ServerEventTest {
     assertNotNull(ServerEvent.valueOf("SYSTEM_MONITORING"));
   }
 
+  /**
+   * Tests total number of ServerEvent values is 34.
+   */
   @Test
   @DisplayName("Total number of ServerEvent values is 34")
   void testTotalCount() {
     assertEquals(34, ServerEvent.values().length);
   }
 
+  /**
+   * Tests toString() returns the enum name for every constant.
+   */
   @Test
   @DisplayName("toString() returns the enum name for every constant")
   void testToStringEqualsName() {

@@ -37,6 +37,17 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ApplicationLauncher")
 class ApplicationLauncherTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ApplicationLauncherTest() {
+    }
+
+  /**
+   * Tests singleton.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test Singleton")
   void testSingletonEnforcement() throws Exception {

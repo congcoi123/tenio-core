@@ -37,23 +37,42 @@ import java.util.List;
 /** Disjoint profiles intentionally reuse the same external command registrations. */
 public final class CommandFixtures {
 
+  /**
+   * Fixture world constructions.
+   */
   public static int worldConstructions;
+  /**
+   * Fixture game constructions.
+   */
   public static int gameConstructions;
 
   /**
    * Fixture dependency type used by {@code CommandFixtures}.
    */
   @Component
-  public static class Dependency {}
+  public static class Dependency {
+
+      /**
+       * Creates the dependency fixture.
+       */
+      public Dependency() {
+      }
+  }
 
   /**
    * Test world client used by {@code CommandFixtures}, with {@code execute} operations.
    */
   @ClientCommand(value = 42, profile = "world")
   public static class WorldClient extends AbstractClientCommandHandler<Player, DataCollection> {
+    /**
+     * Dependency injected into this fixture as {@code dependency}.
+     */
     @Autowired
     public Dependency dependency;
 
+    /**
+     * Creates the world client fixture.
+     */
     public WorldClient() {
       worldConstructions++;
     }
@@ -67,9 +86,15 @@ public final class CommandFixtures {
    */
   @ClientCommand(value = 42, profile = "game")
   public static class GameClient extends AbstractClientCommandHandler<Player, DataCollection> {
+    /**
+     * Dependency injected into this fixture as {@code dependency}.
+     */
     @Autowired
     public Dependency dependency;
 
+    /**
+     * Creates the game client fixture.
+     */
     public GameClient() {
       gameConstructions++;
     }
@@ -83,9 +108,15 @@ public final class CommandFixtures {
    */
   @SystemCommand(label = "profile-status", profile = "world")
   public static class WorldSystem extends AbstractSystemCommandHandler {
+    /**
+     * Dependency injected into this fixture as {@code dependency}.
+     */
     @Autowired
     public Dependency dependency;
 
+    /**
+     * Creates the world system fixture.
+     */
     public WorldSystem() {
       worldConstructions++;
     }
@@ -99,9 +130,15 @@ public final class CommandFixtures {
    */
   @SystemCommand(label = "profile-status", profile = "game")
   public static class GameSystem extends AbstractSystemCommandHandler {
+    /**
+     * Dependency injected into this fixture as {@code dependency}.
+     */
     @Autowired
     public Dependency dependency;
 
+    /**
+     * Creates the game system fixture.
+     */
     public GameSystem() {
       gameConstructions++;
     }

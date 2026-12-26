@@ -31,9 +31,21 @@ import com.tenio.core.bootstrap.annotation.Setting;
 /** Independent discovery fixtures: inactive constructors must have no side effects. */
 public final class ComponentFixtures {
 
+  /**
+   * Fixture world constructions.
+   */
   public static int worldConstructions;
+  /**
+   * Fixture game constructions.
+   */
   public static int gameConstructions;
+  /**
+   * Fixture setting constructions.
+   */
   public static int settingConstructions;
+  /**
+   * Fixture event constructions.
+   */
   public static int eventConstructions;
 
   /**
@@ -45,13 +57,23 @@ public final class ComponentFixtures {
    * Fixture shared component type used by {@code ComponentFixtures}.
    */
   @Component
-  public static class SharedComponent {}
+  public static class SharedComponent {
+
+      /**
+       * Creates the shared component fixture.
+       */
+      public SharedComponent() {
+      }
+  }
 
   /**
    * Fixture world service type used by {@code ComponentFixtures}.
    */
   @Component(profile = "world")
   public static class WorldService implements Service {
+    /**
+     * Creates the world service fixture.
+     */
     public WorldService() {
       worldConstructions++;
     }
@@ -62,6 +84,9 @@ public final class ComponentFixtures {
    */
   @Component(profile = "game")
   public static class GameService implements Service {
+    /**
+     * Creates the game service fixture.
+     */
     public GameService() {
       gameConstructions++;
     }
@@ -72,6 +97,9 @@ public final class ComponentFixtures {
    */
   @Setting(profile = "world")
   public static class WorldSetting {
+    /**
+     * Creates the world setting fixture.
+     */
     public WorldSetting() {
       settingConstructions++;
     }
@@ -82,6 +110,9 @@ public final class ComponentFixtures {
    */
   @EventHandler(profile = "game")
   public static class GameEventHandler {
+    /**
+     * Creates the game event handler fixture.
+     */
     public GameEventHandler() {
       eventConstructions++;
     }
@@ -92,7 +123,14 @@ public final class ComponentFixtures {
    */
   @EventHandler(profile = "world")
   @Component(profile = "game")
-  public static class CombinedEventHandler {}
+  public static class CombinedEventHandler {
+
+      /**
+       * Creates the combined event handler fixture.
+       */
+      public CombinedEventHandler() {
+      }
+  }
 
   private ComponentFixtures() {}
 }

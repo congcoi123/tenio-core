@@ -49,6 +49,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ChannelEventHandler")
 class ChannelEventHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ChannelEventHandlerTest() {
+    }
+
+  /**
+   * Tests initialize with all null event listeners does not throw.
+   */
   @Test
   @DisplayName("Test initialize with all null event listeners does not throw")
   void testInitialize() {
@@ -56,6 +65,11 @@ class ChannelEventHandlerTest {
     handler.initialize(EventManager.newInstance());
   }
 
+  /**
+   * Tests cHANNEL_CREATED event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test CHANNEL_CREATED event dispatches to listener")
   void testChannelCreatedEvent() throws Exception {
@@ -72,6 +86,11 @@ class ChannelEventHandlerTest {
     verify(mockEvent).onChannelCreated(channel);
   }
 
+  /**
+   * Tests cHANNEL_WILL_BE_REMOVED event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test CHANNEL_WILL_BE_REMOVED event dispatches to listener")
   void testChannelWillBeRemovedEvent() throws Exception {
@@ -88,6 +107,11 @@ class ChannelEventHandlerTest {
     verify(mockEvent).onChannelWillBeRemoved(channel);
   }
 
+  /**
+   * Tests pLAYER_SUBSCRIBED_CHANNEL event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test PLAYER_SUBSCRIBED_CHANNEL event dispatches to listener")
@@ -106,6 +130,11 @@ class ChannelEventHandlerTest {
     verify(mockEvent).onPlayerSubscribedChannel(channel, player);
   }
 
+  /**
+   * Tests pLAYER_UNSUBSCRIBED_CHANNEL event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test PLAYER_UNSUBSCRIBED_CHANNEL event dispatches to listener")
@@ -124,6 +153,11 @@ class ChannelEventHandlerTest {
     verify(mockEvent).onPlayerUnsubscribedChannel(channel, player);
   }
 
+  /**
+   * Tests bROADCAST_TO_CHANNEL event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test BROADCAST_TO_CHANNEL event dispatches to listener")

@@ -50,6 +50,15 @@ import org.junit.jupiter.api.Test;
  */
 class SerialPacketIngressTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SerialPacketIngressTest() {
+    }
+
+  /**
+   * Tests graceful finish drains accepted chunks in fifo with one schedule.
+   */
   @Test
   void gracefulFinishDrainsAcceptedChunksInFifoWithOneSchedule() {
     var executor = new ManualExecutor();
@@ -71,6 +80,9 @@ class SerialPacketIngressTest {
     assertTrue(executor.tasks.isEmpty());
   }
 
+  /**
+   * Tests chunk and byte budgets are independent and recover after drain.
+   */
   @Test
   void chunkAndByteBudgetsAreIndependentAndRecoverAfterDrain() {
     var executor = new ManualExecutor();
@@ -90,6 +102,11 @@ class SerialPacketIngressTest {
     complete.toCompletableFuture().join();
   }
 
+  /**
+   * Tests active callback counts against budget and failure waits for it.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void activeCallbackCountsAgainstBudgetAndFailureWaitsForIt() throws Exception {
     var entered = new CountDownLatch(1);
@@ -122,6 +139,9 @@ class SerialPacketIngressTest {
     }
   }
 
+  /**
+   * Tests application failure is reported and prevents following callbacks.
+   */
   @Test
   void applicationFailureIsReportedAndPreventsFollowingCallbacks() {
     var executor = new ManualExecutor();
@@ -140,6 +160,9 @@ class SerialPacketIngressTest {
     assertEquals(List.of(1), seen);
   }
 
+  /**
+   * Tests executor rejection is terminal and preserves the cause.
+   */
   @Test
   void executorRejectionIsTerminalAndPreservesTheCause() {
     var failure = new RejectedExecutionException("synthetic executor shutdown");
@@ -152,6 +175,9 @@ class SerialPacketIngressTest {
     assertThrows(IllegalStateException.class, () -> ingress.submit(new byte[1]));
   }
 
+  /**
+   * Tests completion is reentrant and observer cancellation does not cancel drain.
+   */
   @Test
   void completionIsReentrantAndObserverCancellationDoesNotCancelDrain() {
     var executor = new ManualExecutor();

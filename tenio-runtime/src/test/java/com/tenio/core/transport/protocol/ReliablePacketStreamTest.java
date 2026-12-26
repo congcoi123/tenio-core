@@ -50,6 +50,15 @@ import org.junit.jupiter.api.Test;
  */
 class ReliablePacketStreamTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ReliablePacketStreamTest() {
+    }
+
+  /**
+   * Tests copies only remaining bytes and preserves callback chunk boundaries.
+   */
   @Test
   void copiesOnlyRemainingBytesAndPreservesCallbackChunkBoundaries() {
     var stream = new FixtureStream();
@@ -70,6 +79,9 @@ class ReliablePacketStreamTest {
     assertArrayEquals(new byte[] {3}, chunks.get(1));
   }
 
+  /**
+   * Tests close notification is once and further chunks are ignored.
+   */
   @Test
   void closeNotificationIsOnceAndFurtherChunksAreIgnored() {
     var stream = new FixtureStream();
@@ -85,6 +97,9 @@ class ReliablePacketStreamTest {
     assertTrue(chunks.isEmpty());
   }
 
+  /**
+   * Tests writes already encoded bytes and close waits for write completion.
+   */
   @Test
   void writesAlreadyEncodedBytesAndCloseWaitsForWriteCompletion() {
     var stream = new FixtureStream();
@@ -106,6 +121,9 @@ class ReliablePacketStreamTest {
     assertSame(close, bridge.closeAsync());
   }
 
+  /**
+   * Tests requires explicit byte and close consumers before installing listener.
+   */
   @Test
   void requiresExplicitByteAndCloseConsumersBeforeInstallingListener() {
     var stream = new FixtureStream();

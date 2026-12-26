@@ -60,6 +60,15 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For DefaultRoom")
 class DefaultRoomTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DefaultRoomTest() {
+    }
+
+  /**
+   * Tests creating a new instance.
+   */
   @Test
   @DisplayName("Test creating a new instance")
   void testNewInstance() {
@@ -73,6 +82,9 @@ class DefaultRoomTest {
     assertEquals(0, actualNewInstanceResult.getMaxParticipants());
   }
 
+  /**
+   * Tests room getters/setters.
+   */
   @Test
   @DisplayName("Test room getters/setters")
   void testSettersAndGetters() {
@@ -100,6 +112,9 @@ class DefaultRoomTest {
     assertNull(room.getState());
   }
 
+  /**
+   * Tests transitions of room states.
+   */
   @Test
   @DisplayName("Test transitions of room states")
   void testStateTransitions() {
@@ -117,6 +132,9 @@ class DefaultRoomTest {
     assertFalse(room.transitionState(stateA, stateB));
   }
 
+  /**
+   * Tests property getters/setters.
+   */
   @Test
   @DisplayName("Test property getters/setters")
   void testPropertyMap() {
@@ -131,6 +149,9 @@ class DefaultRoomTest {
     assertFalse(room.containsProperty("a"));
   }
 
+  /**
+   * Tests equals()/hashCode() methods.
+   */
   @Test
   @DisplayName("Test equals()/hashCode() methods")
   void testEqualsAndHashCode() {
@@ -140,6 +161,9 @@ class DefaultRoomTest {
     assertNotEquals(room1.hashCode(), room2.hashCode());
   }
 
+  /**
+   * Tests toString().
+   */
   @Test
   @DisplayName("Test toString()")
   void testToString() {
@@ -147,6 +171,9 @@ class DefaultRoomTest {
     assertTrue(room.toString().contains("DefaultRoom{"));
   }
 
+  /**
+   * Tests owner and activation getters/setters.
+   */
   @Test
   @DisplayName("Test owner and activation getters/setters")
   void testOwnerAndActivation() {
@@ -161,6 +188,9 @@ class DefaultRoomTest {
     assertFalse(room.isActivated());
   }
 
+  /**
+   * Tests retrieving snapshot participants and spectators lists.
+   */
   @Test
   @DisplayName("Test retrieving snapshot participants and spectators lists")
   void testSnapshotParticipantAndSpectatorLists() {
@@ -171,6 +201,9 @@ class DefaultRoomTest {
     assertEquals(0, room.getSnapshotPlayersList().size());
   }
 
+  /**
+   * Tests public or private states.
+   */
   @Test
   @DisplayName("Test public or private states")
   void testIsPublic() {
@@ -182,6 +215,9 @@ class DefaultRoomTest {
     assertFalse(room.isPublic());
   }
 
+  /**
+   * Tests room capacity and fullness.
+   */
   @Test
   @DisplayName("Test room capacity and fullness")
   void testCapacityAndFullness() {
@@ -199,6 +235,9 @@ class DefaultRoomTest {
     assertTrue(room.isSnapshotEmpty());
   }
 
+  /**
+   * Tests add a player with invalid password into a room should throw exception.
+   */
   @Test
   @DisplayName("Add a player with invalid password into a room should throw exception")
   void testExceptionOnInvalidAddPlayer() {
@@ -211,6 +250,9 @@ class DefaultRoomTest {
     assertThrows(Exception.class, () -> room.addPlayer(player, "wrong", false, 0));
   }
 
+  /**
+   * Tests getSnapshotPlayerCount delegates to playerManager.
+   */
   @Test
   @DisplayName("Test getSnapshotPlayerCount delegates to playerManager")
   void testGetSnapshotPlayerCount() {
@@ -221,6 +263,9 @@ class DefaultRoomTest {
     assertEquals(5, room.getSnapshotPlayerCount());
   }
 
+  /**
+   * Tests containsPlayerIdentity delegates to playerManager.
+   */
   @Test
   @DisplayName("Test containsPlayerIdentity delegates to playerManager")
   void testContainsPlayerIdentity() {
@@ -232,6 +277,9 @@ class DefaultRoomTest {
     assertFalse(room.containsPlayerIdentity("unknown"));
   }
 
+  /**
+   * Tests getPlayerByIdentity delegates to playerManager.
+   */
   @Test
   @DisplayName("Test getPlayerByIdentity delegates to playerManager")
   void testGetPlayerByIdentity() {
@@ -244,6 +292,9 @@ class DefaultRoomTest {
     assertFalse(room.getPlayerByIdentity("nobody").isPresent());
   }
 
+  /**
+   * Tests computePlayers delegates to playerManager.
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test computePlayers delegates to playerManager")
@@ -256,6 +307,9 @@ class DefaultRoomTest {
     verify(pm).computePlayers(consumer);
   }
 
+  /**
+   * Tests addPlayer as participant with empty room succeeds.
+   */
   @Test
   @DisplayName("Test addPlayer as participant with empty room succeeds")
   void testAddPlayerAsParticipantSuccess() {
@@ -274,6 +328,9 @@ class DefaultRoomTest {
     verify(pm).addPlayer(player);
   }
 
+  /**
+   * Tests addPlayer as spectator with empty room succeeds.
+   */
   @Test
   @DisplayName("Test addPlayer as spectator with empty room succeeds")
   void testAddPlayerAsSpectatorSuccess() {
@@ -292,6 +349,9 @@ class DefaultRoomTest {
     verify(player).setPlayerSlotInCurrentRoom(-1);
   }
 
+  /**
+   * Tests addPlayer throws when room is full for participants.
+   */
   @Test
   @DisplayName("Test addPlayer throws when room is full for participants")
   void testAddPlayerThrowsWhenRoomFullForParticipants() {
@@ -309,6 +369,9 @@ class DefaultRoomTest {
     assertEquals(PlayerJoinedRoomResult.ROOM_IS_FULL, ex.getResult());
   }
 
+  /**
+   * Tests removePlayer removes player and clears slot.
+   */
   @Test
   @DisplayName("Test removePlayer removes player and clears slot")
   void testRemovePlayer() {
@@ -329,6 +392,9 @@ class DefaultRoomTest {
     verify(player).setCurrentRoom(null);
   }
 
+  /**
+   * Tests switchParticipantToSpectator throws when player not in room.
+   */
   @Test
   @DisplayName("Test switchParticipantToSpectator throws when player not in room")
   void testSwitchParticipantToSpectatorPlayerNotInRoom() {
@@ -347,6 +413,9 @@ class DefaultRoomTest {
     assertEquals(SwitchedPlayerRoleInRoomResult.PLAYER_WAS_NOT_IN_ROOM, ex.getResult());
   }
 
+  /**
+   * Tests switchParticipantToSpectator succeeds when slots available.
+   */
   @Test
   @DisplayName("Test switchParticipantToSpectator succeeds when slots available")
   void testSwitchParticipantToSpectatorSuccess() {
@@ -368,6 +437,9 @@ class DefaultRoomTest {
     verify(slotStrategy).freeSlotWhenPlayerLeft(1);
   }
 
+  /**
+   * Tests switchSpectatorToParticipant throws when player not in room.
+   */
   @Test
   @DisplayName("Test switchSpectatorToParticipant throws when player not in room")
   void testSwitchSpectatorToParticipantPlayerNotInRoom() {
@@ -386,6 +458,9 @@ class DefaultRoomTest {
     assertEquals(SwitchedPlayerRoleInRoomResult.PLAYER_WAS_NOT_IN_ROOM, ex.getResult());
   }
 
+  /**
+   * Tests switchSpectatorToParticipant succeeds with auto slot.
+   */
   @Test
   @DisplayName("Test switchSpectatorToParticipant succeeds with auto slot")
   void testSwitchSpectatorToParticipantSuccessWithAutoSlot() {
@@ -407,6 +482,9 @@ class DefaultRoomTest {
     verify(player).setPlayerSlotInCurrentRoom(2);
   }
 
+  /**
+   * Tests addPlayer(player) default method delegates to addPlayer(player, false).
+   */
   @Test
   @DisplayName("Test addPlayer(player) default method delegates to addPlayer(player, false)")
   void testAddPlayerDefaultMethodDelegatesToTwoArg() {
@@ -424,6 +502,9 @@ class DefaultRoomTest {
     verify(player).setRoleInRoom(PlayerRoleInRoom.PARTICIPANT);
   }
 
+  /**
+   * Tests addPlayer(player, asSpectator) default method delegates to addPlayer with slot.
+   */
   @Test
   @DisplayName("Test addPlayer(player, asSpectator) default method delegates to addPlayer with slot")
   void testAddPlayerTwoArgDefaultMethod() {
@@ -441,6 +522,9 @@ class DefaultRoomTest {
     verify(player).setRoleInRoom(PlayerRoleInRoom.PARTICIPANT);
   }
 
+  /**
+   * Tests addPlayer(player, asSpectator, targetSlot) default method.
+   */
   @Test
   @DisplayName("Test addPlayer(player, asSpectator, targetSlot) default method")
   void testAddPlayerThreeArgDefaultMethod() {
@@ -458,6 +542,9 @@ class DefaultRoomTest {
     verify(player).setRoleInRoom(PlayerRoleInRoom.PARTICIPANT);
   }
 
+  /**
+   * Tests switchSpectatorToParticipant(player) default method.
+   */
   @Test
   @DisplayName("Test switchSpectatorToParticipant(player) default method")
   void testSwitchSpectatorToParticipantDefaultMethod() {
@@ -478,6 +565,9 @@ class DefaultRoomTest {
     verify(player).setRoleInRoom(PlayerRoleInRoom.PARTICIPANT);
   }
 
+  /**
+   * Tests clear() default method throws UnsupportedOperationException.
+   */
   @Test
   @DisplayName("Test clear() default method throws UnsupportedOperationException")
   void testClearDefaultMethodThrows() {
@@ -485,6 +575,9 @@ class DefaultRoomTest {
     assertThrows(UnsupportedOperationException.class, room::clear);
   }
 
+  /**
+   * Tests removePlayer clears owner when removed player is the room owner.
+   */
   @Test
   @DisplayName("Test removePlayer clears owner when removed player is the room owner")
   void testRemovePlayerClearsOwnerWhenOwner() {
@@ -504,6 +597,9 @@ class DefaultRoomTest {
     assertTrue(room.getOwner().isEmpty());
   }
 
+  /**
+   * Tests switchParticipantToSpectator throws when spectators full.
+   */
   @Test
   @DisplayName("Test switchParticipantToSpectator throws when spectators full")
   void testSwitchParticipantToSpectatorThrowsWhenSpectatorsFull() {
@@ -524,6 +620,9 @@ class DefaultRoomTest {
     assertEquals(SwitchedPlayerRoleInRoomResult.SWITCH_NO_SPECTATOR_SLOTS_AVAILABLE, ex.getResult());
   }
 
+  /**
+   * Tests switchSpectatorToParticipant throws when participants full.
+   */
   @Test
   @DisplayName("Test switchSpectatorToParticipant throws when participants full")
   void testSwitchSpectatorToParticipantThrowsWhenParticipantsFull() {
@@ -545,6 +644,9 @@ class DefaultRoomTest {
         ex.getResult());
   }
 
+  /**
+   * Tests addPlayer with specific valid slot succeeds.
+   */
   @Test
   @DisplayName("Test addPlayer with specific valid slot succeeds")
   void testAddPlayerWithSpecificSlotSuccess() {
@@ -563,6 +665,9 @@ class DefaultRoomTest {
     verify(player).setPlayerSlotInCurrentRoom(2);
   }
 
+  /**
+   * Tests addPlayer with specific slot that is unavailable throws.
+   */
   @Test
   @DisplayName("Test addPlayer with specific slot that is unavailable throws")
   void testAddPlayerWithUnavailableSlotThrows() {
@@ -583,6 +688,9 @@ class DefaultRoomTest {
     assertEquals(PlayerJoinedRoomResult.SLOT_UNAVAILABLE_IN_ROOM, ex.getResult());
   }
 
+  /**
+   * Tests switchSpectatorToParticipant with specific valid slot succeeds.
+   */
   @Test
   @DisplayName("Test switchSpectatorToParticipant with specific valid slot succeeds")
   void testSwitchSpectatorToParticipantWithSpecificSlotSuccess() {
@@ -604,6 +712,9 @@ class DefaultRoomTest {
     verify(player).setRoleInRoom(PlayerRoleInRoom.PARTICIPANT);
   }
 
+  /**
+   * Tests switchSpectatorToParticipant with unavailable specific slot throws.
+   */
   @Test
   @DisplayName("Test switchSpectatorToParticipant with unavailable specific slot throws")
   void testSwitchSpectatorToParticipantWithUnavailableSlotThrows() {
@@ -626,6 +737,9 @@ class DefaultRoomTest {
     assertEquals(SwitchedPlayerRoleInRoomResult.SLOT_UNAVAILABLE_IN_ROOM, ex.getResult());
   }
 
+  /**
+   * Tests classifyPlayersByRoles filters participants and spectators from non-empty list.
+   */
   @Test
   @DisplayName("classifyPlayersByRoles filters participants and spectators from non-empty list")
   void testClassifyPlayersByRolesWithNonEmptyList() {

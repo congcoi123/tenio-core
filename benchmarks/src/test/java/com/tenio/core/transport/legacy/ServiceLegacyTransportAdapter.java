@@ -33,6 +33,12 @@ public final class ServiceLegacyTransportAdapter implements LegacyTransportAdapt
   private final String id;
   private final Service service;
 
+  /**
+   * Creates the service legacy transport adapter fixture.
+   *
+   * @param id fixture id
+   * @param service fixture service
+   */
   public ServiceLegacyTransportAdapter(String id, Service service) {
     this.id = Objects.requireNonNull(id, "id").trim();
     if (this.id.isEmpty()) {

@@ -56,7 +56,17 @@ import org.junit.jupiter.api.Test;
  */
 class MessageEndpointTest {
 
-  /** A physical facade is admitted once and its peer-close event retires the same connection. */
+    /**
+     * Creates a test instance for JUnit.
+     */
+    MessageEndpointTest() {
+    }
+
+  /**
+   * A physical facade is admitted once and its peer-close event retires the same connection.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void samePeerUsesOneConnection() throws Exception {
     var manager = mock(ConnectionManager.class);
@@ -97,7 +107,11 @@ class MessageEndpointTest {
     verify(ingress, never()).receive(any(), any());
   }
 
-  /** A final response waits for its own physical message write, not a later session owner. */
+  /**
+   * A final response waits for its own physical message write, not a later session owner.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void finalMessageWaitsForLocalCompletion() throws Exception {
     var manager = mock(ConnectionManager.class);

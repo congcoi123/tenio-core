@@ -31,16 +31,32 @@ import org.junit.jupiter.api.Test;
  * testLogDiskInfo}.
  */
 class SystemInfoTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  SystemInfoTest() {
+  }
+
+  /**
+   * Tests log system info.
+   */
   @Test
   void testLogSystemInfo() {
     (new SystemInfo()).logSystemInfo();
   }
 
+  /**
+   * Tests log net cards info.
+   */
   @Test
   void testLogNetCardsInfo() {
     (new SystemInfo()).logNetCardsInfo();
   }
 
+  /**
+   * Tests log disk info.
+   */
   @Test
   void testLogDiskInfo() {
     (new SystemInfo()).logDiskInfo();

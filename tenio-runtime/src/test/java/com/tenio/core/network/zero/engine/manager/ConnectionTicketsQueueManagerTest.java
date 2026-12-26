@@ -44,31 +44,52 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For SessionTicketsQueueManager")
 class ConnectionTicketsQueueManagerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ConnectionTicketsQueueManagerTest() {
+    }
+
   private ConnectionTicketsQueueManager manager;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     manager = new ConnectionTicketsQueueManager(4);
   }
 
+  /**
+   * Tests constructor with zero cache size should throw IllegalArgumentException.
+   */
   @Test
   @DisplayName("Constructor with zero cache size should throw IllegalArgumentException")
   void testConstructorWithZeroCacheSizeThrowsException() {
     assertThrows(IllegalArgumentException.class, () -> new ConnectionTicketsQueueManager(0));
   }
 
+  /**
+   * Tests constructor with negative cache size should throw IllegalArgumentException.
+   */
   @Test
   @DisplayName("Constructor with negative cache size should throw IllegalArgumentException")
   void testConstructorWithNegativeCacheSizeThrowsException() {
     assertThrows(IllegalArgumentException.class, () -> new ConnectionTicketsQueueManager(-1));
   }
 
+  /**
+   * Tests getCacheSize should return the configured value.
+   */
   @Test
   @DisplayName("getCacheSize should return the configured value")
   void testGetCacheSizeReturnsConfiguredValue() {
     assertEquals(4, manager.getCacheSize());
   }
 
+  /**
+   * Tests getQueueByElementId should return a non-null queue.
+   */
   @Test
   @DisplayName("getQueueByElementId should return a non-null queue")
   void testGetQueueByElementIdReturnsNonNullQueue() {
@@ -76,6 +97,9 @@ class ConnectionTicketsQueueManagerTest {
     assertNotNull(manager.getQueueByElementId(3L));
   }
 
+  /**
+   * Tests same session ID should always map to the same queue.
+   */
   @Test
   @DisplayName("Same session ID should always map to the same queue")
   void testSameSessionIdMapsToSameQueue() {
@@ -84,6 +108,9 @@ class ConnectionTicketsQueueManagerTest {
     assertEquals(first, second);
   }
 
+  /**
+   * Tests getQueueByIndex and getQueueByElementId return the same queue for equivalent IDs.
+   */
   @Test
   @DisplayName("getQueueByIndex and getQueueByElementId return the same queue for equivalent IDs")
   void testGetQueueByIndexMatchesGetQueueByElementId() {
@@ -92,6 +119,9 @@ class ConnectionTicketsQueueManagerTest {
     assertEquals(byIndex, byElement);
   }
 
+  /**
+   * Tests clear should remove all elements from all queues.
+   */
   @Test
   @DisplayName("clear should remove all elements from all queues")
   void testClearRemovesAllElements() {
@@ -104,6 +134,9 @@ class ConnectionTicketsQueueManagerTest {
     assertEquals(0, manager.getQueueByElementId(0L).size());
   }
 
+  /**
+   * Tests iDs that share the same modulo map to the same queue.
+   */
   @Test
   @DisplayName("IDs that share the same modulo map to the same queue")
   void testIdModuloCacheSizeMapsToCorrectQueue() {
@@ -115,6 +148,9 @@ class ConnectionTicketsQueueManagerTest {
     assertEquals(queue0, queue8);
   }
 
+  /**
+   * Tests different modulo groups map to different queues.
+   */
   @Test
   @DisplayName("Different modulo groups map to different queues")
   void testDifferentModuloGroupsMaptoDifferentQueues() {

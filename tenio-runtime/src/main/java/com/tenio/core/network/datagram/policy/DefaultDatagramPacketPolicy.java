@@ -40,6 +40,12 @@ import org.apache.commons.lang3.tuple.Pair;
  */
 public final class DefaultDatagramPacketPolicy implements DatagramPacketPolicy {
 
+  /**
+   * Creates the default Datagram packet policy.
+   */
+  public DefaultDatagramPacketPolicy() {
+  }
+
   @Override
   public Pair<Integer, DataCollection> applyPolicy(DataCollection dataCollection) {
     int udpConvey = Connection.EMPTY_DATAGRAM_CONVEY_ID;

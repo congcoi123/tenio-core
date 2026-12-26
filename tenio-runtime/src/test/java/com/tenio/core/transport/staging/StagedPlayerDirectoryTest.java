@@ -46,6 +46,15 @@ import org.junit.jupiter.api.Test;
  */
 class StagedPlayerDirectoryTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    StagedPlayerDirectoryTest() {
+    }
+
+  /**
+   * Tests initial input is allowed but player writer requires approval.
+   */
   @Test
   void initialInputIsAllowedButPlayerWriterRequiresApproval() {
     var directory = new StagedPlayerDirectory();
@@ -63,6 +72,9 @@ class StagedPlayerDirectoryTest {
     assertThrows(IllegalArgumentException.class, () -> directory.owner(" "));
   }
 
+  /**
+   * Tests replacement fences writes and late retirement without changing session.
+   */
   @Test
   void replacementFencesWritesAndLateRetirementWithoutChangingSession() {
     var directory = new StagedPlayerDirectory();
@@ -93,6 +105,9 @@ class StagedPlayerDirectoryTest {
     assertEquals(0, directory.attachmentCount());
   }
 
+  /**
+   * Tests admitted write can finish only on its original connection.
+   */
   @Test
   void admittedWriteCanFinishOnlyOnItsOriginalConnection() {
     var directory = new StagedPlayerDirectory();
@@ -112,6 +127,9 @@ class StagedPlayerDirectoryTest {
     assertEquals(List.of(2), newWrites);
   }
 
+  /**
+   * Tests duplicate physical id is rejected until exact attachment retires.
+   */
   @Test
   void duplicatePhysicalIdIsRejectedUntilExactAttachmentRetires() {
     var directory = new StagedPlayerDirectory();

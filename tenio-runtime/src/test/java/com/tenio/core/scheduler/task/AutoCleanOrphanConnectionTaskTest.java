@@ -47,9 +47,18 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For AutoCleanOrphanSessionTask")
 class AutoCleanOrphanConnectionTaskTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    AutoCleanOrphanConnectionTaskTest() {
+    }
+
   private ConnectionManager sessionManager;
   private AutoCleanOrphanConnectionTask task;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     sessionManager = Mockito.mock(ConnectionManager.class);
@@ -57,12 +66,18 @@ class AutoCleanOrphanConnectionTaskTest {
     task.setConnectionManager(sessionManager);
   }
 
+  /**
+   * Tests creating a new instance.
+   */
   @Test
   @DisplayName("Test creating a new instance")
   void testNewInstance() {
     assertNotNull(new AutoCleanOrphanConnectionTask());
   }
 
+  /**
+   * Tests session manager setter.
+   */
   @Test
   @DisplayName("Test session manager setter")
   void testSetSessionManager() {
@@ -70,6 +85,11 @@ class AutoCleanOrphanConnectionTaskTest {
     // No exception means success
   }
 
+  /**
+   * Tests lambda body: orphan session is closed and removed.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("lambda body: orphan session is closed and removed")
   void testLambdaBodyClosesAndRemovesOrphanSession() throws IOException {
@@ -84,6 +104,11 @@ class AutoCleanOrphanConnectionTaskTest {
     Mockito.verify(ConnectionContext.require(orphan)).remove();
   }
 
+  /**
+   * Tests lambda body: non-orphan session is not closed.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("lambda body: non-orphan session is not closed")
   void testLambdaBodySkipsNonOrphanSession() throws IOException {
@@ -97,6 +122,11 @@ class AutoCleanOrphanConnectionTaskTest {
     Mockito.verify(session, Mockito.never()).close(Mockito.any(), Mockito.any());
   }
 
+  /**
+   * Tests lambda body: IOException during session.close() is caught without propagation.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("lambda body: IOException during session.close() is caught without propagation")
   void testLambdaBodyHandlesIOExceptionDuringClose() throws IOException {

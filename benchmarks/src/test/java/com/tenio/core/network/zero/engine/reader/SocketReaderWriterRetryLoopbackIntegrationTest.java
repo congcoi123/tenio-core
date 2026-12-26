@@ -70,6 +70,17 @@ import org.mockito.Mockito;
 @DisplayName("Selector-driven legacy writer retry loopback integration")
 class SocketReaderWriterRetryLoopbackIntegrationTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SocketReaderWriterRetryLoopbackIntegrationTest() {
+    }
+
+  /**
+   * Tests real writable selection events retry a partial packet through writer workers.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("real writable selection events retry a partial packet through writer workers")
   void selectorReadinessRetriesPartialPacketToCompletion() throws Exception {

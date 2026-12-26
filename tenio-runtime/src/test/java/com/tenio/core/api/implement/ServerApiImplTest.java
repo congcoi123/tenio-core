@@ -83,6 +83,12 @@ import org.mockito.ArgumentMatchers;
 @DisplayName("Unit Test Cases For ServerApiImpl (extended)")
 class ServerApiImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ServerApiImplTest() {
+    }
+
   private Server server;
   private PlayerManager playerManager;
   private RoomManager roomManager;
@@ -91,6 +97,9 @@ class ServerApiImplTest {
   private EventManager eventManager;
   private ServerApi api;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     server = mock(Server.class);
@@ -110,6 +119,9 @@ class ServerApiImplTest {
 
   // --- addRoom ---
 
+  /**
+   * Tests addRoom success emits ROOM_CREATED_RESULT with SUCCESS.
+   */
   @Test
   @DisplayName("addRoom success emits ROOM_CREATED_RESULT with SUCCESS")
   void testAddRoomSuccess() {
@@ -121,6 +133,9 @@ class ServerApiImplTest {
         RoomCreatedResult.SUCCESS);
   }
 
+  /**
+   * Tests addRoom with invalid name emits ROOM_CREATED_RESULT with INVALID_NAME_OR_PASSWORD.
+   */
   @Test
   @DisplayName("addRoom with invalid name emits ROOM_CREATED_RESULT with INVALID_NAME_OR_PASSWORD")
   void testAddRoomInvalidName() {
@@ -134,6 +149,9 @@ class ServerApiImplTest {
         RoomCreatedResult.INVALID_NAME_OR_PASSWORD);
   }
 
+  /**
+   * Tests addRoom with CreatedRoomException emits ROOM_CREATED_RESULT with exception result.
+   */
   @Test
   @DisplayName("addRoom with CreatedRoomException emits ROOM_CREATED_RESULT with exception result")
   void testAddRoomCreatedRoomException() {
@@ -149,6 +167,9 @@ class ServerApiImplTest {
 
   // --- computePlayers ---
 
+  /**
+   * Tests computePlayers delegates to playerManager.
+   */
   @Test
   @DisplayName("computePlayers delegates to playerManager")
   @SuppressWarnings("unchecked")
@@ -160,6 +181,9 @@ class ServerApiImplTest {
 
   // --- computeRooms ---
 
+  /**
+   * Tests computeRooms delegates to roomManager.
+   */
   @Test
   @DisplayName("computeRooms delegates to roomManager")
   @SuppressWarnings("unchecked")
@@ -171,6 +195,9 @@ class ServerApiImplTest {
 
   // --- getSnapshotRoomCount ---
 
+  /**
+   * Tests getSnapshotRoomCount delegates to roomManager.
+   */
   @Test
   @DisplayName("getSnapshotRoomCount delegates to roomManager")
   void testGetSnapshotRoomCount() {
@@ -180,6 +207,9 @@ class ServerApiImplTest {
 
   // --- getPlayerByIdentity when not found ---
 
+  /**
+   * Tests getPlayerByIdentity returns empty Optional when player not found.
+   */
   @Test
   @DisplayName("getPlayerByIdentity returns empty Optional when player not found")
   void testGetPlayerByIdentityNotFound() {
@@ -189,6 +219,9 @@ class ServerApiImplTest {
 
   // --- channel operations ---
 
+  /**
+   * Tests createChannel delegates to channelManager.
+   */
   @Test
   @DisplayName("createChannel delegates to channelManager")
   void testCreateChannel() {
@@ -196,6 +229,9 @@ class ServerApiImplTest {
     verify(channelManager).createChannel("ch1", "first channel");
   }
 
+  /**
+   * Tests removeChannel delegates to channelManager.
+   */
   @Test
   @DisplayName("removeChannel delegates to channelManager")
   void testRemoveChannel() {
@@ -203,6 +239,9 @@ class ServerApiImplTest {
     verify(channelManager).removeChannel("ch1");
   }
 
+  /**
+   * Tests subscribeToChannel delegates to channelManager.
+   */
   @Test
   @DisplayName("subscribeToChannel delegates to channelManager")
   void testSubscribeToChannel() {
@@ -212,6 +251,9 @@ class ServerApiImplTest {
     verify(channelManager).subscribe(channel, player);
   }
 
+  /**
+   * Tests unsubscribeFromChannel delegates to channelManager.
+   */
   @Test
   @DisplayName("unsubscribeFromChannel delegates to channelManager")
   void testUnsubscribeFromChannel() {
@@ -221,6 +263,9 @@ class ServerApiImplTest {
     verify(channelManager).unsubscribe(channel, player);
   }
 
+  /**
+   * Tests unsubscribeFromAllChannels delegates to channelManager.
+   */
   @Test
   @DisplayName("unsubscribeFromAllChannels delegates to channelManager")
   void testUnsubscribeFromAllChannels() {
@@ -229,6 +274,9 @@ class ServerApiImplTest {
     verify(channelManager).unsubscribe(player);
   }
 
+  /**
+   * Tests broadcastToChannel delegates to channelManager.
+   */
   @Test
   @DisplayName("broadcastToChannel delegates to channelManager")
   void testBroadcastToChannel() {
@@ -238,6 +286,9 @@ class ServerApiImplTest {
     verify(channelManager).broadcast(channel, message);
   }
 
+  /**
+   * Tests getSubscribedChannelsForPlayer delegates to channelManager.
+   */
   @Test
   @DisplayName("getSubscribedChannelsForPlayer delegates to channelManager")
   void testGetSubscribedChannelsForPlayer() {
@@ -250,6 +301,9 @@ class ServerApiImplTest {
 
   // --- changeRoom ---
 
+  /**
+   * Tests changeRoom when player is in a room first leaves then joins new room.
+   */
   @Test
   @DisplayName("changeRoom when player is in a room first leaves then joins new room")
   void testChangeRoomPlayerInRoomLeavesFirst() {
@@ -269,6 +323,9 @@ class ServerApiImplTest {
             PlayerJoinedRoomResult.SUCCESS);
   }
 
+  /**
+   * Tests changeRoom when player is not in a room just joins new room.
+   */
   @Test
   @DisplayName("changeRoom when player is not in a room just joins new room")
   void testChangeRoomPlayerNotInRoomJoinsDirectly() {
@@ -282,6 +339,9 @@ class ServerApiImplTest {
         PlayerJoinedRoomResult.SUCCESS);
   }
 
+  /**
+   * Tests changeRoom with null player emits PLAYER_OR_ROOM_UNAVAILABLE.
+   */
   @Test
   @DisplayName("changeRoom with null player emits PLAYER_OR_ROOM_UNAVAILABLE")
   void testChangeRoomNullPlayerEmitsUnavailable() {
@@ -293,6 +353,9 @@ class ServerApiImplTest {
 
   // --- leaveRoom ---
 
+  /**
+   * Tests leaveRoom when player is in a room emits PLAYER_AFTER_LEFT_ROOM with SUCCESS.
+   */
   @Test
   @DisplayName("leaveRoom when player is in a room emits PLAYER_AFTER_LEFT_ROOM with SUCCESS")
   void testLeaveRoomSuccess() {
@@ -309,6 +372,9 @@ class ServerApiImplTest {
 
   // --- getSnapshotRoomsList ---
 
+  /**
+   * Tests getSnapshotRoomsList delegates to roomManager.
+   */
   @Test
   @DisplayName("getSnapshotRoomsList delegates to roomManager")
   void testGetSnapshotRoomsList() {
@@ -319,6 +385,11 @@ class ServerApiImplTest {
 
   // --- logout ---
 
+  /**
+   * Tests logout calls session.close() when session is activated.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("logout calls session.close() when session is activated")
   void testLogoutCallsCloseOnActivatedSession() throws IOException {
@@ -332,6 +403,9 @@ class ServerApiImplTest {
     verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
+  /**
+   * Tests logout with null player returns immediately without side effects.
+   */
   @Test
   @DisplayName("logout with null player returns immediately without side effects")
   void testLogoutNullPlayerReturnsImmediately() {
@@ -339,6 +413,9 @@ class ServerApiImplTest {
     // no exception, no event emitted
   }
 
+  /**
+   * Tests logout with no-session player emits DISCONNECT_PLAYER and removes player.
+   */
   @Test
   @DisplayName("logout with no-session player emits DISCONNECT_PLAYER and removes player")
   void testLogoutWithNoSessionDisconnectsPlayer() {
@@ -358,6 +435,9 @@ class ServerApiImplTest {
 
   // --- login ---
 
+  /**
+   * Tests login(String) creates player and emits PLAYER_LOGIN.
+   */
   @Test
   @DisplayName("login(String) creates player and emits PLAYER_LOGIN")
   void testLoginWithPlayerName() {
@@ -368,6 +448,9 @@ class ServerApiImplTest {
     verify(eventManager).emit(ServerEvent.PLAYER_LOGIN, player);
   }
 
+  /**
+   * Tests login(String, Session) creates player with session and emits PLAYER_LOGIN.
+   */
   @Test
   @DisplayName("login(String, Session) creates player with session and emits PLAYER_LOGIN")
   void testLoginWithPlayerNameAndSession() {
@@ -379,6 +462,9 @@ class ServerApiImplTest {
     verify(eventManager).emit(ServerEvent.PLAYER_LOGIN, player);
   }
 
+  /**
+   * Tests login(Player) adds player and emits PLAYER_LOGIN.
+   */
   @Test
   @DisplayName("login(Player) adds player and emits PLAYER_LOGIN")
   void testLoginWithPlayer() {
@@ -390,6 +476,9 @@ class ServerApiImplTest {
 
   // --- createRoom ---
 
+  /**
+   * Tests createRoom with null owner creates room and emits SUCCESS.
+   */
   @Test
   @DisplayName("createRoom with null owner creates room and emits SUCCESS")
   void testCreateRoomWithNullOwner() {
@@ -402,6 +491,9 @@ class ServerApiImplTest {
         RoomCreatedResult.SUCCESS);
   }
 
+  /**
+   * Tests createRoom with owner creates room and emits SUCCESS.
+   */
   @Test
   @DisplayName("createRoom with owner creates room and emits SUCCESS")
   void testCreateRoomWithOwner() {
@@ -415,6 +507,9 @@ class ServerApiImplTest {
         RoomCreatedResult.SUCCESS);
   }
 
+  /**
+   * Tests createRoom with IllegalArgumentException emits INVALID_NAME_OR_PASSWORD.
+   */
   @Test
   @DisplayName("createRoom with IllegalArgumentException emits INVALID_NAME_OR_PASSWORD")
   void testCreateRoomIllegalArgumentException() {
@@ -426,6 +521,9 @@ class ServerApiImplTest {
         RoomCreatedResult.INVALID_NAME_OR_PASSWORD);
   }
 
+  /**
+   * Tests createRoom with CreatedRoomException emits the exception result.
+   */
   @Test
   @DisplayName("createRoom with CreatedRoomException emits the exception result")
   void testCreateRoomCreatedRoomException() {
@@ -440,6 +538,9 @@ class ServerApiImplTest {
 
   // --- joinRoom ---
 
+  /**
+   * Tests joinRoom with null player emits PLAYER_OR_ROOM_UNAVAILABLE.
+   */
   @Test
   @DisplayName("joinRoom with null player emits PLAYER_OR_ROOM_UNAVAILABLE")
   void testJoinRoomNullPlayer() {
@@ -449,6 +550,9 @@ class ServerApiImplTest {
         PlayerJoinedRoomResult.PLAYER_OR_ROOM_UNAVAILABLE);
   }
 
+  /**
+   * Tests joinRoom with null room emits PLAYER_OR_ROOM_UNAVAILABLE.
+   */
   @Test
   @DisplayName("joinRoom with null room emits PLAYER_OR_ROOM_UNAVAILABLE")
   void testJoinRoomNullRoom() {
@@ -458,6 +562,9 @@ class ServerApiImplTest {
         PlayerJoinedRoomResult.PLAYER_OR_ROOM_UNAVAILABLE);
   }
 
+  /**
+   * Tests joinRoom when player is already in another room emits PLAYER_IS_IN_ANOTHER_ROOM.
+   */
   @Test
   @DisplayName("joinRoom when player is already in another room emits PLAYER_IS_IN_ANOTHER_ROOM")
   void testJoinRoomPlayerAlreadyInRoom() {
@@ -469,6 +576,9 @@ class ServerApiImplTest {
         PlayerJoinedRoomResult.PLAYER_IS_IN_ANOTHER_ROOM);
   }
 
+  /**
+   * Tests joinRoom success adds player to room and emits SUCCESS.
+   */
   @Test
   @DisplayName("joinRoom success adds player to room and emits SUCCESS")
   void testJoinRoomSuccess() {
@@ -481,6 +591,9 @@ class ServerApiImplTest {
         PlayerJoinedRoomResult.SUCCESS);
   }
 
+  /**
+   * Tests joinRoom with PlayerJoinedRoomException emits the exception result.
+   */
   @Test
   @DisplayName("joinRoom with PlayerJoinedRoomException emits the exception result")
   void testJoinRoomPlayerJoinedRoomException() {
@@ -494,6 +607,9 @@ class ServerApiImplTest {
         PlayerJoinedRoomResult.ROOM_IS_FULL);
   }
 
+  /**
+   * Tests joinRoom with AddedDuplicatedPlayerException emits DUPLICATED_PLAYER.
+   */
   @Test
   @DisplayName("joinRoom with AddedDuplicatedPlayerException emits DUPLICATED_PLAYER")
   void testJoinRoomAddedDuplicatedPlayerException() {
@@ -510,6 +626,9 @@ class ServerApiImplTest {
 
   // --- leaveRoom edge cases ---
 
+  /**
+   * Tests leaveRoom when player is not in a room emits PLAYER_ALREADY_LEFT_ROOM.
+   */
   @Test
   @DisplayName("leaveRoom when player is not in a room emits PLAYER_ALREADY_LEFT_ROOM")
   void testLeaveRoomPlayerNotInRoom() {
@@ -520,6 +639,9 @@ class ServerApiImplTest {
         PlayerLeaveRoomMode.LOG_OUT, PlayerLeftRoomResult.PLAYER_ALREADY_LEFT_ROOM);
   }
 
+  /**
+   * Tests leaveRoom with RemovedNonExistentPlayerException emits PLAYER_ALREADY_LEFT_ROOM.
+   */
   @Test
   @DisplayName("leaveRoom with RemovedNonExistentPlayerException emits PLAYER_ALREADY_LEFT_ROOM")
   void testLeaveRoomRemovedNonExistentPlayerException() {
@@ -535,6 +657,9 @@ class ServerApiImplTest {
 
   // --- removeRoom ---
 
+  /**
+   * Tests removeRoom with null room returns immediately without side effects.
+   */
   @Test
   @DisplayName("removeRoom with null room returns immediately without side effects")
   void testRemoveRoomWithNull() {
@@ -542,6 +667,9 @@ class ServerApiImplTest {
     // just verify no NPE is thrown
   }
 
+  /**
+   * Tests removeRoom emits ROOM_WILL_BE_REMOVED and removes room by id.
+   */
   @Test
   @DisplayName("removeRoom emits ROOM_WILL_BE_REMOVED and removes room by id")
   void testRemoveRoomSuccess() {
@@ -554,6 +682,9 @@ class ServerApiImplTest {
 
   // --- additional simple delegates ---
 
+  /**
+   * Tests getSnapshotPlayerCount delegates to playerManager.
+   */
   @Test
   @DisplayName("getSnapshotPlayerCount delegates to playerManager")
   void testGetSnapshotPlayerCount() {
@@ -561,6 +692,9 @@ class ServerApiImplTest {
     assertEquals(5, api.getSnapshotPlayerCount());
   }
 
+  /**
+   * Tests getSnapshotPlayersList delegates to playerManager.
+   */
   @Test
   @DisplayName("getSnapshotPlayersList delegates to playerManager")
   void testGetSnapshotPlayersList() {
@@ -569,6 +703,9 @@ class ServerApiImplTest {
     assertEquals(list, api.getSnapshotPlayersList());
   }
 
+  /**
+   * Tests getRoomById returns non-empty Optional when room is found.
+   */
   @Test
   @DisplayName("getRoomById returns non-empty Optional when room is found")
   void testGetRoomByIdFound() {
@@ -578,6 +715,9 @@ class ServerApiImplTest {
     assertEquals(room, api.getRoomById(1L).get());
   }
 
+  /**
+   * Tests getRoomById returns empty Optional when room is not found.
+   */
   @Test
   @DisplayName("getRoomById returns empty Optional when room is not found")
   void testGetRoomByIdNotFound() {
@@ -585,6 +725,9 @@ class ServerApiImplTest {
     assertTrue(api.getRoomById(99L).isEmpty());
   }
 
+  /**
+   * Tests getPlayerByIdentity returns non-empty Optional when player is found.
+   */
   @Test
   @DisplayName("getPlayerByIdentity returns non-empty Optional when player is found")
   void testGetPlayerByIdentityFound() {
@@ -622,6 +765,9 @@ class ServerApiImplTest {
     assertTrue(api.getDatagramPort(null).isEmpty());
   }
 
+  /**
+   * Tests getStartedTime delegates to server.
+   */
   @Test
   @DisplayName("getStartedTime delegates to server")
   void testGetStartedTime() {
@@ -629,6 +775,9 @@ class ServerApiImplTest {
     assertEquals(12345L, api.getStartedTime());
   }
 
+  /**
+   * Tests getUptime delegates to server.
+   */
   @Test
   @DisplayName("getUptime delegates to server")
   void testGetUptime() {
@@ -636,6 +785,11 @@ class ServerApiImplTest {
     assertEquals(99L, api.getUptime());
   }
 
+  /**
+   * Tests logout catches IOException from session.close without propagating.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("logout catches IOException from session.close without propagating")
   void testLogoutHandlesIOExceptionFromSessionClose() throws IOException {
@@ -650,6 +804,9 @@ class ServerApiImplTest {
             PlayerDisconnectMode.CLIENT_REQUEST));
   }
 
+  /**
+   * Tests logout without session emits DISCONNECT_PLAYER and removes player.
+   */
   @Test
   @DisplayName("logout without session emits DISCONNECT_PLAYER and removes player")
   void testLogoutWithoutSessionEmitsDisconnectAndRemovesPlayer() {
@@ -663,6 +820,11 @@ class ServerApiImplTest {
     verify(playerManager).removePlayerByIdentity("test-player");
   }
 
+  /**
+   * Tests logout removes an active player even when session close retains it.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("logout removes an active player even when session close retains it")
   void testLogoutRemovesActivePlayerAfterSessionClose() throws IOException {

@@ -37,6 +37,15 @@ import org.junit.jupiter.api.Test;
  */
 class DefaultConnectionFilterTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DefaultConnectionFilterTest() {
+    }
+
+  /**
+   * Tests add banned address.
+   */
   @Test
   void testAddBannedAddress() {
     DefaultConnectionFilter defaultConnectionFilter = new DefaultConnectionFilter();
@@ -44,6 +53,9 @@ class DefaultConnectionFilterTest {
     assertEquals(1, defaultConnectionFilter.getBannedAddresses().length);
   }
 
+  /**
+   * Tests remove banned address.
+   */
   @Test
   void testRemoveBannedAddress() {
     DefaultConnectionFilter defaultConnectionFilter = new DefaultConnectionFilter();
@@ -51,16 +63,25 @@ class DefaultConnectionFilterTest {
     assertEquals(0, defaultConnectionFilter.getBannedAddresses().length);
   }
 
+  /**
+   * Tests get banned addresses.
+   */
   @Test
   void testGetBannedAddresses() {
     assertEquals(0, (new DefaultConnectionFilter()).getBannedAddresses().length);
   }
 
+  /**
+   * Tests validate and add address.
+   */
   @Test
   void testValidateAndAddAddress() {
     (new DefaultConnectionFilter()).validateAndAddAddress("42 Main St");
   }
 
+  /**
+   * Tests validate and add Address2.
+   */
   @Test
   void testValidateAndAddAddress2() {
     DefaultConnectionFilter defaultConnectionFilter = new DefaultConnectionFilter();
@@ -69,6 +90,9 @@ class DefaultConnectionFilterTest {
         () -> defaultConnectionFilter.validateAndAddAddress("42 Main St"));
   }
 
+  /**
+   * Tests validate and add address twice increases count.
+   */
   @Test
   void testValidateAndAddAddressTwiceIncreasesCount() {
     DefaultConnectionFilter filter = new DefaultConnectionFilter();
@@ -77,6 +101,9 @@ class DefaultConnectionFilterTest {
     // no exception expected; max is DEFAULT_MAX_CONNECTIONS_PER_IP
   }
 
+  /**
+   * Tests validate and add address throws when max reached.
+   */
   @Test
   void testValidateAndAddAddressThrowsWhenMaxReached() {
     DefaultConnectionFilter filter = new DefaultConnectionFilter();
@@ -86,6 +113,9 @@ class DefaultConnectionFilterTest {
         () -> filter.validateAndAddAddress("10.0.0.2"));
   }
 
+  /**
+   * Tests remove address decrements counter.
+   */
   @Test
   void testRemoveAddressDecrementsCounter() {
     DefaultConnectionFilter filter = new DefaultConnectionFilter();
@@ -96,6 +126,9 @@ class DefaultConnectionFilterTest {
     filter.validateAndAddAddress("10.0.0.3"); // should not throw; count is 1 < max 2
   }
 
+  /**
+   * Tests remove address when zero removes entry.
+   */
   @Test
   void testRemoveAddressWhenZeroRemovesEntry() {
     DefaultConnectionFilter filter = new DefaultConnectionFilter();
@@ -104,12 +137,18 @@ class DefaultConnectionFilterTest {
     filter.validateAndAddAddress("10.0.0.4"); // should not throw
   }
 
+  /**
+   * Tests remove address for unknown ip is no op.
+   */
   @Test
   void testRemoveAddressForUnknownIpIsNoOp() {
     DefaultConnectionFilter filter = new DefaultConnectionFilter();
     filter.removeAddress("999.999.999.999"); // no entry, should not throw
   }
 
+  /**
+   * Tests configure max connections per ip.
+   */
   @Test
   void testConfigureMaxConnectionsPerIp() {
     DefaultConnectionFilter filter = new DefaultConnectionFilter();
@@ -121,6 +160,9 @@ class DefaultConnectionFilterTest {
         () -> filter.validateAndAddAddress("10.0.0.5"));
   }
 
+  /**
+   * Tests to string contains fields.
+   */
   @Test
   void testToStringContainsFields() {
     DefaultConnectionFilter filter = new DefaultConnectionFilter();

@@ -61,6 +61,12 @@ import org.junit.jupiter.api.Test;
  * related scenarios.
  */
 class RecoveryLoginBindingTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  RecoveryLoginBindingTest() {
+  }
   private final Server server = mock(Server.class);
   private final PlayerManager players = mock(PlayerManager.class);
   private final EventManager events = mock(EventManager.class);
@@ -70,6 +76,9 @@ class RecoveryLoginBindingTest {
   private final PlayerLifecycleManager registry = new PlayerLifecycleManager();
   private final ConnectionBinding physical = new ConnectionBinding();
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     when(server.getPlayerManager()).thenReturn(players);
@@ -88,6 +97,9 @@ class RecoveryLoginBindingTest {
 
   }
 
+  /**
+   * Tests direct login publishes recoverable logical owner before application login event.
+   */
   @Test
   void directLoginPublishesRecoverableLogicalOwnerBeforeApplicationLoginEvent() {
     doAnswer(ignored -> {
@@ -104,6 +116,9 @@ class RecoveryLoginBindingTest {
     verify(events).emit(ServerEvent.PLAYER_LOGIN, player);
   }
 
+  /**
+   * Tests custom player login has same recovery binding.
+   */
   @Test
   void customPlayerLoginHasSameRecoveryBinding() {
     ServerApiImpl.newInstance(server).login(player);
@@ -112,6 +127,11 @@ class RecoveryLoginBindingTest {
     verify(events).emit(ServerEvent.PLAYER_LOGIN, player);
   }
 
+  /**
+   * Tests racing close cannot publish successful login or leave current owner.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void racingCloseCannotPublishSuccessfulLoginOrLeaveCurrentOwner() throws Exception {
     when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true, true, false);
@@ -126,6 +146,9 @@ class RecoveryLoginBindingTest {
         PlayerDisconnectMode.CONNECTION_LOST);
   }
 
+  /**
+   * Tests ordinary login without recovery has the same logical owner.
+   */
   @Test
   void ordinaryLoginWithoutRecoveryHasTheSameLogicalOwner() {
     when(server.getRecoveryManager()).thenReturn(null);
@@ -135,6 +158,9 @@ class RecoveryLoginBindingTest {
     verify(events).emit(ServerEvent.PLAYER_LOGIN, player);
   }
 
+  /**
+   * Tests server side login has A session without A physical owner.
+   */
   @Test
   void serverSideLoginHasASessionWithoutAPhysicalOwner() {
     Player bot = DefaultPlayer.newInstance("bot");

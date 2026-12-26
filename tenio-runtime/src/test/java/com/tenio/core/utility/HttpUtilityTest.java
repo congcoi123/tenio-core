@@ -54,6 +54,15 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For HttpUtility")
 class HttpUtilityTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    HttpUtilityTest() {
+    }
+
+  /**
+   * Tests all enum values.
+   */
   @Test
   @DisplayName("Test all enum values")
   void testAllEnumValues() {
@@ -62,6 +71,9 @@ class HttpUtilityTest {
     }
   }
 
+  /**
+   * Tests checking header keys.
+   */
   @Test
   @DisplayName("Test checking header keys")
   void testHasHeaderKey() {
@@ -73,6 +85,11 @@ class HttpUtilityTest {
     assertFalse(HttpUtility.INSTANCE.hasHeaderKey(request, "Non-Existent"));
   }
 
+  /**
+   * Tests getting body in JSON format.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test getting body in JSON format")
   void testGetBodyJson() throws Exception {
@@ -85,6 +102,11 @@ class HttpUtilityTest {
     assertEquals("value", obj.getString("key"));
   }
 
+  /**
+   * Tests getting body in PLAIN TEXT format.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test getting body in PLAIN TEXT format")
   void testGetBodyText() throws Exception {
@@ -97,6 +119,11 @@ class HttpUtilityTest {
     assertEquals(text, result);
   }
 
+  /**
+   * Tests sending response in JSON format.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test sending response in JSON format")
   void testSendResponseJson() throws Exception {
@@ -111,6 +138,9 @@ class HttpUtilityTest {
     assertTrue(sw.toString().contains("ok"));
   }
 
+  /**
+   * Tests hasHeaderKey returns false when headerNames is null.
+   */
   @Test
   @DisplayName("Test hasHeaderKey returns false when headerNames is null")
   void testHasHeaderKeyNullHeaderNames() {
@@ -119,6 +149,9 @@ class HttpUtilityTest {
     assertFalse(HttpUtility.INSTANCE.hasHeaderKey(request, "X-Any-Header"));
   }
 
+  /**
+   * Tests getBodyJson returns empty object for GET request.
+   */
   @Test
   @DisplayName("Test getBodyJson returns empty object for GET request")
   void testGetBodyJsonForGetRequest() {
@@ -128,6 +161,9 @@ class HttpUtilityTest {
     assertEquals(0, obj.length());
   }
 
+  /**
+   * Tests getBodyText returns empty string for GET request.
+   */
   @Test
   @DisplayName("Test getBodyText returns empty string for GET request")
   void testGetBodyTextForGetRequest() {
@@ -137,6 +173,11 @@ class HttpUtilityTest {
     assertEquals("", result);
   }
 
+  /**
+   * Tests getBodyJson parses body for PUT request.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test getBodyJson parses body for PUT request")
   void testGetBodyJsonForPutRequest() throws Exception {
@@ -148,6 +189,11 @@ class HttpUtilityTest {
     assertEquals("updated", obj.getString("key"));
   }
 
+  /**
+   * Tests getBodyJson parses body for DELETE request.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test getBodyJson parses body for DELETE request")
   void testGetBodyJsonForDeleteRequest() throws Exception {
@@ -159,6 +205,11 @@ class HttpUtilityTest {
     assertEquals(42, obj.getInt("id"));
   }
 
+  /**
+   * Tests getBodyText parses body for PUT request.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test getBodyText parses body for PUT request")
   void testGetBodyTextForPutRequest() throws Exception {
@@ -170,6 +221,11 @@ class HttpUtilityTest {
     assertEquals(text, result);
   }
 
+  /**
+   * Tests getBodyText parses body for DELETE request.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test getBodyText parses body for DELETE request")
   void testGetBodyTextForDeleteRequest() throws Exception {
@@ -181,6 +237,11 @@ class HttpUtilityTest {
     assertEquals(text, result);
   }
 
+  /**
+   * Tests getBodyText returns empty string when reader throws IOException.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test getBodyText returns empty string when reader throws IOException")
   void testGetBodyTextIOException() throws Exception {
@@ -191,6 +252,11 @@ class HttpUtilityTest {
     assertEquals("", result);
   }
 
+  /**
+   * Tests sendResponseJson when getWriter throws IOException does not propagate.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test sendResponseJson when getWriter throws IOException does not propagate")
   void testSendResponseJsonWriterIOException() throws Exception {
@@ -200,6 +266,11 @@ class HttpUtilityTest {
     HttpUtility.INSTANCE.sendResponseJson(response, 200, "payload");
   }
 
+  /**
+   * Tests getBodyText when reader.read() throws covers finally close branch.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("getBodyText when reader.read() throws covers finally close branch")
   void testGetBodyTextReadThrowsIOExceptionClosesReader() throws Exception {
@@ -213,6 +284,11 @@ class HttpUtilityTest {
     assertEquals("", result);
   }
 
+  /**
+   * Tests getBodyText when close() throws IOException covers inner catch branch.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("getBodyText when close() throws IOException covers inner catch branch")
   void testGetBodyTextCloseThrowsIOException() throws Exception {
@@ -227,6 +303,11 @@ class HttpUtilityTest {
     assertEquals("", result);
   }
 
+  /**
+   * Tests getBodyJson when getReader() throws IOException covers outer catch branch.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("getBodyJson when getReader() throws IOException covers outer catch branch")
   void testGetBodyJsonReaderThrowsIOException() throws Exception {
@@ -236,6 +317,11 @@ class HttpUtilityTest {
     assertThrows(Exception.class, () -> HttpUtility.INSTANCE.getBodyJson(request));
   }
 
+  /**
+   * Tests getBodyJson when read() throws and close() also throws covers inner catch.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("getBodyJson when read() throws and close() also throws covers inner catch")
   void testGetBodyJsonReadAndCloseBothThrow() throws Exception {

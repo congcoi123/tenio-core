@@ -44,30 +44,40 @@ import java.lang.annotation.Target;
 public @interface SystemCommand {
 
     /**
+     * Selects the TenIO startup profiles where this component is registered.
+     *
      * @return TenIO startup profiles that admit the registration
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.SystemCommand.class, attribute = "profile")
     String[] profile() default {};
 
     /**
+     * Identifies the command entered on the system console.
+     *
      * @return the system command label
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.SystemCommand.class, attribute = "label")
     String label() default "";
 
     /**
+     * Describes the accepted command arguments.
+     *
      * @return the command usage hints
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.SystemCommand.class, attribute = "usage")
     String[] usage() default {""};
 
     /**
+     * Describes the command's purpose.
+     *
      * @return the command description
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.SystemCommand.class, attribute = "description")
     String description() default "";
 
     /**
+     * Selects whether invocation is scheduled in the background.
+     *
      * @return whether the command runs in the background
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.SystemCommand.class, attribute = "isBackgroundRunning")

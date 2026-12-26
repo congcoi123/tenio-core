@@ -36,6 +36,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For CommandUtility")
 class CommandUtilityTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    CommandUtilityTest() {
+    }
+
+  /**
+   * Tests all enum values.
+   */
   @Test
   @DisplayName("Test all enum values")
   void testAllEnumValues() {
@@ -44,6 +53,9 @@ class CommandUtilityTest {
     }
   }
 
+  /**
+   * Tests showing a message in console.
+   */
   @Test
   @DisplayName("Test showing a message in console")
   void testShowConsoleMessage() {

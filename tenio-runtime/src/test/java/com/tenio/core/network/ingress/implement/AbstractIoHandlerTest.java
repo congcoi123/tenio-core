@@ -41,10 +41,19 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For AbstractIoHandler")
 class AbstractIoHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    AbstractIoHandlerTest() {
+    }
+
   private AbstractIoHandler handler;
   private ConnectionManager sessionManager;
   private NetworkReaderStatistic readerStatistic;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     EventManager eventManager = mock(EventManager.class);
@@ -54,6 +63,9 @@ class AbstractIoHandlerTest {
     };
   }
 
+  /**
+   * Tests session manager setter.
+   */
   @Test
   @DisplayName("Test session manager setter")
   void testSetSessionManager() {
@@ -61,6 +73,9 @@ class AbstractIoHandlerTest {
     assertEquals(sessionManager, handler.sessionManager);
   }
 
+  /**
+   * Tests network reader statistic setter.
+   */
   @Test
   @DisplayName("Test network reader statistic setter")
   void testSetNetworkReaderStatistic() {

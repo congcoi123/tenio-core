@@ -66,6 +66,12 @@ import org.mockito.MockedStatic;
 @DisplayName("Unit Test Cases For AcceptorHandler")
 class AcceptorHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    AcceptorHandlerTest() {
+    }
+
   private ConnectionFilter connectionFilter;
   private ZeroReaderListener readerListener;
   private SocketIoHandler ioHandler;
@@ -86,6 +92,9 @@ class AcceptorHandlerTest {
     return -1;
   }
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     connectionFilter = mock(ConnectionFilter.class);
@@ -95,6 +104,9 @@ class AcceptorHandlerTest {
         new SocketConfiguration("tcp", SocketConfigurationType.TCP, 0, 1), ioHandler);
   }
 
+  /**
+   * Releases resources allocated by the test.
+   */
   @AfterEach
   void tearDown() {
     try {
@@ -104,18 +116,29 @@ class AcceptorHandlerTest {
     }
   }
 
+  /**
+   * Tests constructor creates handler without throwing.
+   */
   @Test
   @DisplayName("Constructor creates handler without throwing")
   void testConstructorCreatesHandlerSuccessfully() {
     assertNotNull(handler);
   }
 
+  /**
+   * Tests shutdown does not throw.
+   */
   @Test
   @DisplayName("shutdown does not throw")
   void testShutdownDoesNotThrow() {
     assertDoesNotThrow(() -> handler.shutdown());
   }
 
+  /**
+   * Tests running returns immediately when selector is woken up (0 ready keys).
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running returns immediately when selector is woken up (0 ready keys)")
   void testRunningReturnsImmediatelyOnWakeup() throws Exception {
@@ -124,6 +147,11 @@ class AcceptorHandlerTest {
     assertDoesNotThrow(() -> handler.running());
   }
 
+  /**
+   * Tests running accepts an incoming TCP connection and delegates to reader listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running accepts an incoming TCP connection and delegates to reader listener")
   void testRunningAcceptsIncomingConnection() throws Exception {
@@ -140,6 +168,11 @@ class AcceptorHandlerTest {
     }
   }
 
+  /**
+   * Tests running handles RefusedConnectionAddressException from connection filter.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running handles RefusedConnectionAddressException from connection filter")
   void testRunningHandlesRefusedConnection() throws Exception {
@@ -161,6 +194,11 @@ class AcceptorHandlerTest {
     }
   }
 
+  /**
+   * Tests running handles IOException from readerListener.acceptClientSocketChannel.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running handles IOException from readerListener.acceptClientSocketChannel")
   void testRunningHandlesIOExceptionFromReaderListener() throws Exception {
@@ -180,6 +218,11 @@ class AcceptorHandlerTest {
     }
   }
 
+  /**
+   * Tests running invokes onSuccess callback which triggers channelActive on ioHandler.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running invokes onSuccess callback which triggers channelActive on ioHandler")
   void testRunningInvokesOnSuccessCallbackTriggeringChannelActive() throws Exception {
@@ -202,6 +245,11 @@ class AcceptorHandlerTest {
     }
   }
 
+  /**
+   * Tests running invokes onFailed callback which closes the socket channel.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running invokes onFailed callback which closes the socket channel")
   void testRunningInvokesOnFailedCallbackClosingChannel() throws Exception {
@@ -223,6 +271,9 @@ class AcceptorHandlerTest {
     }
   }
 
+  /**
+   * Tests shutdown catches IOException from SocketUtility.shutdownSelector.
+   */
   @Test
   @DisplayName("shutdown catches IOException from SocketUtility.shutdownSelector")
   void testShutdownCatchesIOExceptionFromShutdownSelector() {
@@ -233,6 +284,11 @@ class AcceptorHandlerTest {
     }
   }
 
+  /**
+   * Tests running onFailed callback catches IOException from closeSocket.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running onFailed callback catches IOException from closeSocket")
   void testRunningOnFailedCallbackCatchesIOException() throws Exception {

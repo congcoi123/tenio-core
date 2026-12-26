@@ -31,6 +31,18 @@ import com.tenio.core.bootstrap.annotation.EventHandler;
  */
 @EventHandler
 public class TestEventHandlerClass {
+
+  /**
+   * Creates the test event handler class fixture.
+   */
+  public TestEventHandlerClass() {
+  }
+
+  /**
+   * Get value.
+   *
+   * @return the string supplied by the fixture
+   */
   public String getValue() {
     return "event-handler";
   }

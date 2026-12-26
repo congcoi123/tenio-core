@@ -26,6 +26,8 @@ package com.tenio.core.event;
 
 /**
  * This function interface provides one method for invoking an event.
+ *
+ * @param <T> event type delivered to listeners
  */
 @FunctionalInterface
 public interface Emitter<T> {

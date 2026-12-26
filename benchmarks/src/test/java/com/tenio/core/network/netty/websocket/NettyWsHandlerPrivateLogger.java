@@ -30,4 +30,10 @@ import com.tenio.common.logger.SystemLogger;
  * Dedicated logger category for WebSocket handler diagnostics.
  */
 class NettyWsHandlerPrivateLogger extends SystemLogger {
+
+  /**
+   * Creates the netty ws handler private logger fixture.
+   */
+  NettyWsHandlerPrivateLogger() {
+  }
 }

@@ -38,6 +38,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CommandTimingTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    CommandTimingTest() {
+    }
+
+    /**
+     * Tests duration tracking is disabled until explicitly enabled and counts failures.
+     */
     @Test
     void durationTrackingIsDisabledUntilExplicitlyEnabledAndCountsFailures() {
         var manager = new ClientCommandManager();

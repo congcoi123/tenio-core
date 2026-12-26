@@ -34,6 +34,15 @@ import org.junit.jupiter.api.Test;
  */
 class SocketConfigurationTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SocketConfigurationTest() {
+    }
+
+  /**
+   * Tests constructor.
+   */
   @Test
   void testConstructor() {
     SocketConfiguration

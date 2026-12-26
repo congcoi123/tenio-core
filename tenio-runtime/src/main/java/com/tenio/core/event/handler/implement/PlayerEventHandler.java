@@ -48,6 +48,12 @@ import java.util.Optional;
 @Component
 public final class PlayerEventHandler {
 
+  /**
+   * Creates the handler that routes Player lifecycle events.
+   */
+  public PlayerEventHandler() {
+  }
+
   @AutowiredAcceptNull
   private EventPlayerLogin<Player> eventPlayerLogin;
 

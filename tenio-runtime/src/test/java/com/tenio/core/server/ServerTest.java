@@ -36,11 +36,23 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ServerTest")
 class ServerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ServerTest() {
+    }
+
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     ServerImpl.getInstance();
   }
 
+  /**
+   * Tests singleton.
+   */
   @Test
   @DisplayName("Test singleton")
   void testSingleton() {

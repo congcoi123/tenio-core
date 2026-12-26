@@ -36,6 +36,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For AbstractClientCommandHandler")
 class AbstractClientCommandHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    AbstractClientCommandHandlerTest() {
+    }
+
+  /**
+   * Tests handler getter/setter.
+   */
   @Test
   @DisplayName("Test handler getter/setter")
   void testSetAndGetCommandManager() {

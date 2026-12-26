@@ -45,7 +45,11 @@ public final class HistoricalConnection extends ConnectionImpl implements Histor
         super();
     }
 
-    /** @return unconfigured historical connection */
+    /**
+     * Supplies new instance for the fixture.
+     *
+     * @return unconfigured historical connection
+     */
     public static Connection newInstance() {
         return new HistoricalConnection();
     }
@@ -63,7 +67,11 @@ public final class HistoricalConnection extends ConnectionImpl implements Histor
         key = selectionKey;
     }
 
-    /** @param token exact native selector registration */
+    /**
+     * Supplies attach registration for the fixture.
+     *
+     * @param token exact native selector registration
+     */
     public void attachRegistration(ReliableStreamRegistration token) {
         registration = token;
     }

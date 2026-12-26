@@ -49,6 +49,12 @@ import org.junit.jupiter.api.Test;
  * unsignedNormalLengthWorksForWholeAndFragmentedHeaders}.
  */
 class BinaryPacketFramerRegressionTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  BinaryPacketFramerRegressionTest() {
+  }
   /**
    * Fixture framing session type used by {@code BinaryPacketFramerRegressionTest}.
    */
@@ -63,6 +69,9 @@ class BinaryPacketFramerRegressionTest {
         .put(data).array();
   }
 
+  /**
+   * Tests fragmented body and coalesced next frame decode only their own payload.
+   */
   @Test
   void fragmentedBodyAndCoalescedNextFrameDecodeOnlyTheirOwnPayload() {
     var session = new FramingSession();
@@ -86,6 +95,9 @@ class BinaryPacketFramerRegressionTest {
     assertArrayEquals(new byte[] {5, 6}, decoded.get(1));
   }
 
+  /**
+   * Tests unsigned normal length works for whole and fragmented headers.
+   */
   @Test
   void unsignedNormalLengthWorksForWholeAndFragmentedHeaders() {
     for (boolean fragmented : new boolean[] {false, true}) {

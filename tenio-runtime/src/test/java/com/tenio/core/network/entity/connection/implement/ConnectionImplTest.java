@@ -86,6 +86,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For SessionImpl")
 class ConnectionImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ConnectionImplTest() {
+    }
+
+  /**
+   * Verifies that the factory creates an instance.
+   */
   @Test
   void testNewInstance() {
     Connection actualNewInstanceResult = ConnectionImpl.newInstance();
@@ -95,6 +104,11 @@ class ConnectionImplTest {
     assertNull(ConnectionContext.require(actualNewInstanceResult).fetchOutboundQueue());
   }
 
+  /**
+   * Tests initial connection request reservation is one shot across threads.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void initialConnectionRequestReservationIsOneShotAcrossThreads() throws Exception {
     Connection session = ConnectionImpl.newInstance();
@@ -121,6 +135,9 @@ class ConnectionImplTest {
     assertTrue(ConnectionContext.require(ConnectionImpl.newInstance()).tryQueueInitialConnectionRequest());
   }
 
+  /**
+   * Tests activate transitions to activated state.
+   */
   @Test
   void testActivateTransitionsToActivatedState() {
     Connection session = ConnectionImpl.newInstance();
@@ -129,6 +146,9 @@ class ConnectionImplTest {
     assertTrue(session.isActivated());
   }
 
+  /**
+   * Tests second activate call is no op.
+   */
   @Test
   void testSecondActivateCallIsNoOp() {
     Connection session = ConnectionImpl.newInstance();
@@ -137,6 +157,9 @@ class ConnectionImplTest {
     assertTrue(session.isActivated());
   }
 
+  /**
+   * Tests getId returns a non-negative id.
+   */
   @Test
   @DisplayName("Test getId returns a non-negative id")
   void testGetId() {
@@ -144,6 +167,9 @@ class ConnectionImplTest {
     assertTrue(session.getId() >= 0);
   }
 
+  /**
+   * Tests getName returns null by default.
+   */
   @Test
   @DisplayName("Test getName returns null by default")
   void testGetNameDefaultNull() {
@@ -151,6 +177,9 @@ class ConnectionImplTest {
     assertNull(session.getName());
   }
 
+  /**
+   * Tests setName updates name.
+   */
   @Test
   @DisplayName("Test setName updates name")
   void testSetName() {
@@ -159,6 +188,9 @@ class ConnectionImplTest {
     assertEquals("player-session", session.getName());
   }
 
+  /**
+   * Tests isAssociatedToPlayer NONE by default.
+   */
   @Test
   @DisplayName("Test isAssociatedToPlayer NONE by default")
   void testIsAssociatedToPlayerDefaultNone() {
@@ -167,6 +199,9 @@ class ConnectionImplTest {
     assertFalse(session.isAssociatedToPlayer(AssociatedState.DONE));
   }
 
+  /**
+   * Tests setAssociatedToPlayer updates association state.
+   */
   @Test
   @DisplayName("Test setAssociatedToPlayer updates association state")
   void testSetAssociatedToPlayer() {
@@ -175,6 +210,9 @@ class ConnectionImplTest {
     assertTrue(session.isAssociatedToPlayer(AssociatedState.DONE));
   }
 
+  /**
+   * Tests setAssociatedToPlayer same state is a no-op.
+   */
   @Test
   @DisplayName("Test setAssociatedToPlayer same state is a no-op")
   void testSetAssociatedToPlayerSameStateIsNoOp() {
@@ -183,6 +221,9 @@ class ConnectionImplTest {
     assertTrue(session.isAssociatedToPlayer(AssociatedState.NONE));
   }
 
+  /**
+   * Tests transitionAssociatedState succeeds when expected state matches.
+   */
   @Test
   @DisplayName("Test transitionAssociatedState succeeds when expected state matches")
   void testTransitionAssociatedStateSuccess() {
@@ -192,6 +233,9 @@ class ConnectionImplTest {
     assertTrue(session.isAssociatedToPlayer(AssociatedState.DONE));
   }
 
+  /**
+   * Tests transitionAssociatedState fails when expected state does not match.
+   */
   @Test
   @DisplayName("Test transitionAssociatedState fails when expected state does not match")
   void testTransitionAssociatedStateFailure() {
@@ -201,6 +245,9 @@ class ConnectionImplTest {
     assertTrue(session.isAssociatedToPlayer(AssociatedState.NONE)); // unchanged
   }
 
+  /**
+   * Tests associatePlayer binds a fresh session and publishes DONE.
+   */
   @Test
   @DisplayName("Test associatePlayer binds a fresh session and publishes DONE")
   void testAssociatePlayer() {
@@ -213,6 +260,9 @@ class ConnectionImplTest {
     assertTrue(session.isAssociatedToPlayer(AssociatedState.DONE));
   }
 
+  /**
+   * Tests beginPlayerAssociationClose makes the association terminal.
+   */
   @Test
   @DisplayName("Test beginPlayerAssociationClose makes the association terminal")
   void testBeginPlayerAssociationClose() {
@@ -225,6 +275,9 @@ class ConnectionImplTest {
     assertFalse(ConnectionContext.require(session).associatePlayer(player));
   }
 
+  /**
+   * Tests prepareForReplacement blocks input and discards queued output.
+   */
   @Test
   @DisplayName("Test prepareForReplacement blocks input and discards queued output")
   void testPrepareForReplacement() {
@@ -240,6 +293,9 @@ class ConnectionImplTest {
     verify(outboundQueue).clear();
   }
 
+  /**
+   * Tests isOrphan returns false for a freshly created session.
+   */
   @Test
   @DisplayName("Test isOrphan returns false for a freshly created session")
   void testIsOrphanReturnsFalseForFreshSession() {
@@ -248,6 +304,9 @@ class ConnectionImplTest {
     assertFalse(session.isOrphan());
   }
 
+  /**
+   * Tests isOrphan returns false when session is associated to player.
+   */
   @Test
   @DisplayName("Test isOrphan returns false when session is associated to player")
   void testIsOrphanReturnsFalseWhenAssociated() {
@@ -256,6 +315,9 @@ class ConnectionImplTest {
     assertFalse(session.isOrphan());
   }
 
+  /**
+   * Tests getTransportKind returns UNKNOWN by default.
+   */
   @Test
   @DisplayName("Test getTransportKind returns UNKNOWN by default")
   void testGetTransportKindDefault() {
@@ -263,6 +325,9 @@ class ConnectionImplTest {
     assertEquals(TransportKind.UNKNOWN, session.getTransportKind());
   }
 
+  /**
+   * Tests isStream returns false when transport type is UNKNOWN.
+   */
   @Test
   @DisplayName("Test isStream returns false when transport type is UNKNOWN")
   void testIsTcpDefaultFalse() {
@@ -270,6 +335,9 @@ class ConnectionImplTest {
     assertFalse(session.isStream());
   }
 
+  /**
+   * Tests isMessage returns false when transport type is UNKNOWN.
+   */
   @Test
   @DisplayName("Test isMessage returns false when transport type is UNKNOWN")
   void testIsWebSocketDefaultFalse() {
@@ -277,6 +345,9 @@ class ConnectionImplTest {
     assertFalse(session.isMessage());
   }
 
+  /**
+   * Tests hasDatagramAssociation returns false by default.
+   */
   @Test
   @DisplayName("Test hasDatagramAssociation returns false by default")
   void testContainsUdpDefaultFalse() {
@@ -284,6 +355,9 @@ class ConnectionImplTest {
     assertFalse(session.hasDatagramAssociation());
   }
 
+  /**
+   * Tests configureDatagramChannel with null clears UDP.
+   */
   @Test
   @DisplayName("Test configureDatagramChannel with null clears UDP")
   void testConfigureDatagramChannelWithNullClearsUdp() {
@@ -294,6 +368,9 @@ class ConnectionImplTest {
     assertNull(ConnectionContext.require(session).fetchDatagramChannel());
   }
 
+  /**
+   * Tests getDatagramConveyId returns EMPTY_DATAGRAM_CONVEY_ID by default.
+   */
   @Test
   @DisplayName("Test getDatagramConveyId returns EMPTY_DATAGRAM_CONVEY_ID by default")
   void testGetUdpConveyIdDefault() {
@@ -301,6 +378,9 @@ class ConnectionImplTest {
     assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, session.getDatagramConveyId());
   }
 
+  /**
+   * Tests getCreatedTime returns a positive timestamp.
+   */
   @Test
   @DisplayName("Test getCreatedTime returns a positive timestamp")
   void testGetCreatedTime() {
@@ -308,6 +388,9 @@ class ConnectionImplTest {
     assertTrue(session.getCreatedTime() > 0);
   }
 
+  /**
+   * Tests setLastWriteTime updates last activity time.
+   */
   @Test
   @DisplayName("Test setLastWriteTime updates last activity time")
   void testSetLastWriteTimeUpdatesActivityTime() {
@@ -317,6 +400,9 @@ class ConnectionImplTest {
     assertEquals(timestamp, session.getLastActivityTime());
   }
 
+  /**
+   * Tests setLastReadTime updates last activity time.
+   */
   @Test
   @DisplayName("Test setLastReadTime updates last activity time")
   void testSetLastReadTimeUpdatesActivityTime() {
@@ -326,6 +412,9 @@ class ConnectionImplTest {
     assertEquals(timestamp, session.getLastActivityTime());
   }
 
+  /**
+   * Tests timestamp initialization.
+   */
   @Test
   void testTimestampInitialization() {
     Connection session = ConnectionImpl.newInstance();
@@ -334,6 +423,9 @@ class ConnectionImplTest {
     assertEquals(session.getCreatedTime(), session.getLastReliableReadTime());
   }
 
+  /**
+   * Tests read write and reliable times are independent.
+   */
   @Test
   void testReadWriteAndReliableTimesAreIndependent() {
     Connection session = ConnectionImpl.newInstance();
@@ -353,6 +445,9 @@ class ConnectionImplTest {
     assertEquals(created + 30, session.getLastActivityTime());
   }
 
+  /**
+   * Tests traffic counters start at zero and accumulate.
+   */
   @Test
   void testTrafficCountersStartAtZeroAndAccumulate() {
     Connection session = ConnectionImpl.newInstance();
@@ -375,6 +470,9 @@ class ConnectionImplTest {
     assertEquals(readTime, session.getLastReliableReadTime());
   }
 
+  /**
+   * Tests traffic counters reject negative increments.
+   */
   @Test
   void testTrafficCountersRejectNegativeIncrements() {
     Connection session = ConnectionImpl.newInstance();
@@ -383,6 +481,11 @@ class ConnectionImplTest {
     assertEquals(0, session.getDroppedPackets());
   }
 
+  /**
+   * Tests concurrent traffic accounting.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void testConcurrentTrafficAccounting() throws Exception {
     Connection session = ConnectionImpl.newInstance();
@@ -408,6 +511,9 @@ class ConnectionImplTest {
     assertEquals(4000, session.getDroppedPackets());
   }
 
+  /**
+   * Tests diagnostics include supported timestamp and counter values.
+   */
   @Test
   void testDiagnosticsIncludeSupportedTimestampAndCounterValues() {
     Connection session = ConnectionImpl.newInstance();
@@ -421,6 +527,9 @@ class ConnectionImplTest {
     assertTrue(details.contains("writtenBytes=19"));
   }
 
+  /**
+   * Tests isIdle returns false when maxIdleTime is 0.
+   */
   @Test
   @DisplayName("Test isIdle returns false when maxIdleTime is 0")
   void testIsIdleReturnsFalseWhenMaxIdleTimeIsZero() {
@@ -429,6 +538,9 @@ class ConnectionImplTest {
     assertFalse(session.isIdle());
   }
 
+  /**
+   * Tests isIdle returns false for a fresh session with maxIdleTime set.
+   */
   @Test
   @DisplayName("Test isIdle returns false for a fresh session with maxIdleTime set")
   void testIsIdleReturnsFalseForFreshSession() {
@@ -437,6 +549,9 @@ class ConnectionImplTest {
     assertFalse(session.isIdle()); // just created, not idle yet
   }
 
+  /**
+   * Tests configureOutboundQueue sets outbound queue.
+   */
   @Test
   @DisplayName("Test configureOutboundQueue sets outbound queue")
   void testConfigureOutboundQueue() {
@@ -446,6 +561,9 @@ class ConnectionImplTest {
     assertEquals(queue, ConnectionContext.require(session).fetchOutboundQueue());
   }
 
+  /**
+   * Tests getRemainingSlowConsumingOutboundQueue returns 0 when threshold is 0.
+   */
   @Test
   @DisplayName("Test getRemainingSlowConsumingOutboundQueue returns 0 when threshold is 0")
   void testGetRemainingSlowConsumingOutboundQueueThresholdZero() {
@@ -457,6 +575,9 @@ class ConnectionImplTest {
 
 
 
+  /**
+   * Tests configureConnectionFilter does not throw.
+   */
   @Test
   @DisplayName("Test configureConnectionFilter does not throw")
   void testConfigureConnectionFilter() {
@@ -466,6 +587,9 @@ class ConnectionImplTest {
     // no exception expected
   }
 
+  /**
+   * Tests configureSessionManager does not throw.
+   */
   @Test
   @DisplayName("Test configureSessionManager does not throw")
   void testConfigureSessionManager() {
@@ -475,6 +599,9 @@ class ConnectionImplTest {
     // no exception expected
   }
 
+  /**
+   * Tests remove delegates to session manager.
+   */
   @Test
   @DisplayName("Test remove delegates to session manager")
   void testRemoveDelegatesToSessionManager() {
@@ -485,6 +612,9 @@ class ConnectionImplTest {
     verify(manager).removeConnection(session);
   }
 
+  /**
+   * Tests equals returns true for same instance.
+   */
   @Test
   @DisplayName("Test equals returns true for same instance")
   void testEqualsSameInstance() {
@@ -492,6 +622,9 @@ class ConnectionImplTest {
     assertEquals(session, session);
   }
 
+  /**
+   * Tests equals returns false for different sessions.
+   */
   @Test
   @DisplayName("Test equals returns false for different sessions")
   void testEqualsDifferentSessions() {
@@ -500,6 +633,9 @@ class ConnectionImplTest {
       assertNotEquals(session1, session2);
   }
 
+  /**
+   * Tests hashCode is consistent for same session.
+   */
   @Test
   @DisplayName("Test hashCode is consistent for same session")
   void testHashCodeConsistent() {
@@ -507,6 +643,9 @@ class ConnectionImplTest {
     assertEquals(session.hashCode(), session.hashCode());
   }
 
+  /**
+   * Tests configureSocketChannel with null throws IllegalArgumentException.
+   */
   @Test
   @DisplayName("Test configureSocketChannel with null throws IllegalArgumentException")
   void testConfigureSocketChannelNullThrows() {
@@ -515,6 +654,9 @@ class ConnectionImplTest {
         () -> HistoricalConnectionContext.require(session).configureSocketChannel(null, null));
   }
 
+  /**
+   * Tests configureMessageConnection with null throws IllegalArgumentException.
+   */
   @Test
   @DisplayName("Test configureMessageConnection with null throws IllegalArgumentException")
   void testConfigureMessageConnectionNullThrows() {
@@ -523,6 +665,9 @@ class ConnectionImplTest {
         () -> ConnectionContext.require(session).configureMessageConnection(null, null));
   }
 
+  /**
+   * Tests getReliableRemoteAddress is null for new session.
+   */
   @Test
   @DisplayName("Test getReliableRemoteAddress is null for new session")
   void testGetSocketRemoteAddressNullByDefault() {
@@ -530,6 +675,9 @@ class ConnectionImplTest {
     assertNull(session.getReliableRemoteAddress());
   }
 
+  /**
+   * Tests fetchSocketChannel is null for new session.
+   */
   @Test
   @DisplayName("Test fetchSocketChannel is null for new session")
   void testFetchSocketChannelNullByDefault() {
@@ -537,6 +685,9 @@ class ConnectionImplTest {
     assertNull(HistoricalConnectionContext.require(session).fetchSocketChannel());
   }
 
+  /**
+   * Tests fetchMessageConnection is null for new session.
+   */
   @Test
   @DisplayName("Test fetchMessageConnection is null for new session")
   void testFetchMessageConnectionNullByDefault() {
@@ -544,6 +695,9 @@ class ConnectionImplTest {
     assertNull(ConnectionContext.require(session).fetchMessageConnection());
   }
 
+  /**
+   * Tests getDatagramRemoteAddress is null for new session.
+   */
   @Test
   @DisplayName("Test getDatagramRemoteAddress is null for new session")
   void testGetDatagramRemoteAddressNullByDefault() {
@@ -551,6 +705,9 @@ class ConnectionImplTest {
     assertNull(session.getDatagramRemoteAddress());
   }
 
+  /**
+   * Tests getPacketReadState is null for new session.
+   */
   @Test
   @DisplayName("Test getPacketReadState is null for new session")
   void testGetPacketReadStateNullByDefault() {
@@ -558,6 +715,9 @@ class ConnectionImplTest {
     assertNull(ConnectionContext.require(session).getPacketReadState());
   }
 
+  /**
+   * Tests getProcessedPacket is null for new session.
+   */
   @Test
   @DisplayName("Test getProcessedPacket is null for new session")
   void testGetProcessedPacketNullByDefault() {
@@ -565,6 +725,9 @@ class ConnectionImplTest {
     assertNull(ConnectionContext.require(session).getProcessedPacket());
   }
 
+  /**
+   * Tests getPendingPacket is null for new session.
+   */
   @Test
   @DisplayName("Test getPendingPacket is null for new session")
   void testGetPendingPacketNullByDefault() {
@@ -572,6 +735,9 @@ class ConnectionImplTest {
     assertNull(ConnectionContext.require(session).getPendingPacket());
   }
 
+  /**
+   * Tests getRemainingSlowConsumingOutboundQueue when threshold above zero.
+   */
   @Test
   @DisplayName("Test getRemainingSlowConsumingOutboundQueue when threshold above zero")
   void testGetRemainingSlowConsumingOutboundQueueAboveThreshold() {
@@ -583,6 +749,9 @@ class ConnectionImplTest {
     assertEquals(200, ConnectionContext.require(session).getRemainingSlowConsumingOutboundQueue());
   }
 
+  /**
+   * Tests getRemainingSlowConsumingOutboundQueue below threshold returns 0.
+   */
   @Test
   @DisplayName("Test getRemainingSlowConsumingOutboundQueue below threshold returns 0")
   void testGetRemainingSlowConsumingOutboundQueueBelowThreshold() {
@@ -594,6 +763,11 @@ class ConnectionImplTest {
     assertEquals(0, ConnectionContext.require(session).getRemainingSlowConsumingOutboundQueue());
   }
 
+  /**
+   * Tests configureSocketChannel duplicate transport throws IllegalCallerException.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test configureSocketChannel duplicate transport throws IllegalCallerException")
   void testConfigureSocketChannelDuplicateTransportThrows() throws Exception {
@@ -605,6 +779,11 @@ class ConnectionImplTest {
         () -> HistoricalConnectionContext.require(session).configureSocketChannel(null, null));
   }
 
+  /**
+   * Tests configureMessageConnection duplicate transport throws IllegalCallerException.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test configureMessageConnection duplicate transport throws IllegalCallerException")
   void testConfigureMessageConnectionDuplicateTransportThrows() throws Exception {
@@ -614,6 +793,9 @@ class ConnectionImplTest {
         () -> ConnectionContext.require(session).configureMessageConnection(null, null));
   }
 
+  /**
+   * Tests fectchSocketSelectionKey returns null for new session.
+   */
   @Test
   @DisplayName("Test fectchSocketSelectionKey returns null for new session")
   void testFetchSocketSelectionKeyNullByDefault() {
@@ -621,6 +803,9 @@ class ConnectionImplTest {
     assertNull(HistoricalConnectionContext.require(session).fectchSocketSelectionKey());
   }
 
+  /**
+   * Tests setPacketReadState updates packet read state.
+   */
   @Test
   @DisplayName("Test setPacketReadState updates packet read state")
   void testSetPacketReadState() {
@@ -631,6 +816,9 @@ class ConnectionImplTest {
         ConnectionContext.require(session).getPacketReadState());
   }
 
+  /**
+   * Tests getLastActivityTime is updated via setLastWriteTime.
+   */
   @Test
   @DisplayName("Test getLastActivityTime is updated via setLastWriteTime")
   void testGetLastActivityTimeAfterWrite() {
@@ -642,6 +830,11 @@ class ConnectionImplTest {
   }
 
 
+  /**
+   * Tests configureDatagramChannel with non-null channel sets datagramAssociated true.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test configureDatagramChannel with non-null channel sets datagramAssociated true")
   void testConfigureDatagramChannelWithNonNullSetsHasUdp() throws Exception {
@@ -662,6 +855,9 @@ class ConnectionImplTest {
     ConnectionContext.require(session).configureDatagramChannel(null, 0);
   }
 
+  /**
+   * Tests setDatagramRemoteAddress stores the address.
+   */
   @Test
   @DisplayName("Test setDatagramRemoteAddress stores the address")
   void testSetDatagramRemoteAddress() {
@@ -671,6 +867,9 @@ class ConnectionImplTest {
     assertEquals(addr, session.getDatagramRemoteAddress());
   }
 
+  /**
+   * Tests getInactivatedTime returns a non-negative value.
+   */
   @Test
   @DisplayName("Test getInactivatedTime returns a non-negative value")
   void testGetInactivatedTimeNonNegative() {
@@ -678,6 +877,9 @@ class ConnectionImplTest {
     assertTrue(session.getInactivatedTime() >= 0);
   }
 
+  /**
+   * Tests toString is not null when outboundQueue is configured.
+   */
   @Test
   @DisplayName("Test toString is not null when outboundQueue is configured")
   void testToStringWithOutboundQueue() {
@@ -688,6 +890,9 @@ class ConnectionImplTest {
     assertNotNull(session.toString());
   }
 
+  /**
+   * Tests configureMessageConnection with non-null sets transport type to WEB_SOCKET.
+   */
   @Test
   @DisplayName("configureMessageConnection with non-null sets transport type to WEB_SOCKET")
   void testConfigureMessageConnectionWithNonNull() {
@@ -704,6 +909,11 @@ class ConnectionImplTest {
     assertNotNull(session.getReliableRemoteAddress());
   }
 
+  /**
+   * Tests close from INITIALIZED state via WEB_SOCKET path notifies filter and session manager.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("close from INITIALIZED state via WEB_SOCKET path notifies filter and session manager")
   void testCloseFromInitializedStateWebSocketPath() throws Exception {
@@ -755,6 +965,11 @@ class ConnectionImplTest {
     assertEquals(ClientConnection.State.OPEN, replacement.state());
   }
 
+  /**
+   * Tests configureSocketChannel with real channel sets TCP transport and remote address.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("configureSocketChannel with real channel sets TCP transport and remote address")
   void testConfigureSocketChannelSetsTransportKindTcp() throws Exception {
@@ -780,6 +995,11 @@ class ConnectionImplTest {
     serverSide.close();
   }
 
+  /**
+   * Tests close via TCP path closes the socket and notifies session manager.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("close via TCP path closes the socket and notifies session manager")
   void testCloseViaTcpPathNotifiesSessionManager() throws Exception {
@@ -813,6 +1033,11 @@ class ConnectionImplTest {
     client.close();
   }
 
+  /**
+   * Tests configureSocketChannel throws IllegalCallerException if transport already set.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("configureSocketChannel throws IllegalCallerException if transport already set")
   void testConfigureSocketChannelThrowsIfTransportAlreadySet() throws Exception {
@@ -825,6 +1050,11 @@ class ConnectionImplTest {
         () -> HistoricalConnectionContext.require(session).configureSocketChannel(mock(SocketChannel.class), null));
   }
 
+  /**
+   * Tests configureMessageConnection throws IllegalCallerException if transport already set.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("configureMessageConnection throws IllegalCallerException if transport already set")
   void testConfigureMessageConnectionThrowsIfTransportAlreadySet() throws Exception {
@@ -846,6 +1076,11 @@ class ConnectionImplTest {
   }
 
 
+  /**
+   * Tests toString with non-null reliableRemoteAddress and datagramRemoteAddress covers non-null branches.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("toString with non-null reliableRemoteAddress and datagramRemoteAddress covers non-null branches")
   void testToStringWithNonNullAddresses() throws Exception {
@@ -873,6 +1108,11 @@ class ConnectionImplTest {
 
 
 
+  /**
+   * Tests isOrphan returns true when session is old and not associated to player.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("isOrphan returns true when session is old and not associated to player")
   void testIsOrphanReturnsTrueWhenOldAndUnassociated() throws Exception {
@@ -883,6 +1123,11 @@ class ConnectionImplTest {
     assertTrue(session.isOrphan());
   }
 
+  /**
+   * Tests isIdle returns true when idle time exceeds configured maximum.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("isIdle returns true when idle time exceeds configured maximum")
   void testIsIdleReturnsTrueWhenExceedsMaxIdleTime() throws Exception {
@@ -895,6 +1140,9 @@ class ConnectionImplTest {
   }
 
 
+  /**
+   * Tests session.close() no-arg default method delegates to the two-arg close.
+   */
   @Test
   @DisplayName("Session.close() no-arg default method delegates to the two-arg close")
   void testSessionDefaultCloseNoArgDelegatesToTwoArgClose() {
@@ -908,6 +1156,11 @@ class ConnectionImplTest {
     }
   }
 
+  /**
+   * Tests close retires session-owned writable retry registration exactly once.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test close retires session-owned writable retry registration exactly once")
   void testCloseRetiresLegacyWritableRetryExactlyOnce() throws Exception {
@@ -923,6 +1176,9 @@ class ConnectionImplTest {
     assertEquals(1, retirements.get());
   }
 
+  /**
+   * Tests replacing retry registration retires the previous generation.
+   */
   @Test
   @DisplayName("Test replacing retry registration retires the previous generation")
   void testReplacingLegacyWritableRetryRetiresPreviousRegistration() {
@@ -937,6 +1193,11 @@ class ConnectionImplTest {
     assertEquals(0, secondRetirements.get());
   }
 
+  /**
+   * Tests attaching retry retirement after close retires immediately.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test attaching retry retirement after close retires immediately")
   void testAttachLegacyWritableRetryAfterCloseRetiresImmediately() throws Exception {
@@ -951,7 +1212,11 @@ class ConnectionImplTest {
     assertEquals(1, retirements.get());
   }
 
-  /** Verifies that the current provider owns closure and that cleanup is observable. */
+  /**
+   * Verifies that the current provider owns closure and that cleanup is observable.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void configuredStreamClosesExactRouteOnlyOnce() throws Exception {
     var route = mock(ApplicationConnection.class);

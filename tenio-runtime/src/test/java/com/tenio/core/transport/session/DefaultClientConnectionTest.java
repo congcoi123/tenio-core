@@ -51,6 +51,17 @@ import org.junit.jupiter.api.Test;
  */
 class DefaultClientConnectionTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DefaultClientConnectionTest() {
+    }
+
+  /**
+   * Tests cancelling an observation cannot complete the physical close early.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void cancellingAnObservationCannotCompleteThePhysicalCloseEarly() throws Exception {
     TransportConnection transport = mock(TransportConnection.class);
@@ -75,6 +86,9 @@ class DefaultClientConnectionTest {
     verify(transport).closeAsync();
   }
 
+  /**
+   * Tests reentrant delegate close observes one published stage.
+   */
   @Test
   void reentrantDelegateCloseObservesOnePublishedStage() {
     TransportConnection transport = mock(TransportConnection.class);
@@ -94,6 +108,9 @@ class DefaultClientConnectionTest {
     verify(transport).closeAsync();
   }
 
+  /**
+   * Tests terminal failure is retained for repeated callers.
+   */
   @Test
   void terminalFailureIsRetainedForRepeatedCallers() {
     TransportConnection transport = mock(TransportConnection.class);

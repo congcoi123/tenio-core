@@ -42,6 +42,15 @@ import org.junit.jupiter.api.Test;
  */
 class StreamPacketEncoderTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    StreamPacketEncoderTest() {
+    }
+
+  /**
+   * Tests uses legacy encoder on copy and enables stream length prefix.
+   */
   @Test
   void usesLegacyEncoderOnCopyAndEnablesStreamLengthPrefix() {
     Packet queued = mock(Packet.class);

@@ -31,26 +31,56 @@ import org.junit.jupiter.api.Test;
  * repeatCloseCannotExtendTheDeadline}, {@code armedSocketAllowsAnAdmittedWriteToDrain} and related scenarios.
  */
 class StagedDrainDeadlineTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  StagedDrainDeadlineTest() {
+  }
+
+  /**
+   * Tests rejects invalid limits before binding.
+   */
   @Test
   void rejectsInvalidLimitsBeforeBinding() {
     StagedDrainScenarios.validatesDurationBeforeBinding();
   }
 
+  /**
+   * Tests repeat close cannot extend the deadline.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void repeatCloseCannotExtendTheDeadline() throws Exception {
     StagedDrainScenarios.rawSocketDeadlineIsNotExtended();
   }
 
+  /**
+   * Tests armed socket allows an admitted write to drain.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void armedSocketAllowsAnAdmittedWriteToDrain() throws Exception {
     StagedDrainScenarios.armedSocketCanDrainAnAdmittedWrite();
   }
 
+  /**
+   * Tests stuck factory cannot hold the socket open.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stuckFactoryCannotHoldTheSocketOpen() throws Exception {
     StagedDrainScenarios.blockedFactoryDoesNotKeepSocketOpen();
   }
 
+  /**
+   * Tests stop before binding skips the queued factory.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stopBeforeBindingSkipsTheQueuedFactory() throws Exception {
     StagedDrainScenarios.stoppedQueuedFactoryIsNotInvoked();

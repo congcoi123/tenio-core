@@ -42,7 +42,19 @@ import java.util.function.Supplier;
 /** Opt-in test-only recovery authority; tokens never leave the disposable loopback fixture. */
 @Component(profile = "recovery-fixture")
 public final class ConfiguredTransportRecovery implements RecoveryPolicy {
+
+  /**
+   * Creates the configured transport recovery fixture.
+   */
+  public ConfiguredTransportRecovery() {
+  }
+  /**
+   * Fixture SCORE.
+   */
   static final String SCORE = "fixture-score";
+  /**
+   * Fixture LOGICAL MARKER.
+   */
   static final String LOGICAL_MARKER = "fixture-logical-marker";
 
   @Override

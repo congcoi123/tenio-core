@@ -30,6 +30,18 @@ import org.junit.jupiter.api.Test;
  * Exercises local pilot process behavior through {@code candidateCanDrainAndReconnectToBaselineAcrossSeparateJvms}.
  */
 class LocalPilotProcessTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  LocalPilotProcessTest() {
+  }
+
+  /**
+   * Tests candidate can drain and reconnect to baseline across separate jvms.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void candidateCanDrainAndReconnectToBaselineAcrossSeparateJvms() throws Exception {
     LocalPilotProcessScenarios.reversibleRouteRehearsal();

@@ -34,16 +34,37 @@ import com.tenio.core.bootstrap.annotation.BeanFactory;
 @BeanFactory
 public class TestBeanFactory {
 
+    /**
+     * Creates the test bean factory fixture.
+     */
+    public TestBeanFactory() {
+    }
+
+  /**
+   * Supplies get bean common for the injection fixture.
+   *
+   * @return the test bean common supplied by the fixture
+   */
   @Bean
   public TestBeanCommon getBeanCommon() {
     return new TestBeanCommon("common");
   }
 
+  /**
+   * Supplies get bean common A for the injection fixture.
+   *
+   * @return the test bean common supplied by the fixture
+   */
   @Bean("commonA")
   public TestBeanCommon getBeanCommonA() {
     return new TestBeanCommon("common a");
   }
 
+  /**
+   * Supplies get bean common B for the injection fixture.
+   *
+   * @return the test bean common supplied by the fixture
+   */
   @Bean("commonB")
   public TestBeanCommon getBeanCommonB() {
     return new TestBeanCommon("common b");

@@ -44,12 +44,16 @@ import java.lang.annotation.Target;
 public @interface RestController {
 
     /**
+     * Selects the TenIO startup profiles where this component is registered.
+     *
      * @return TenIO startup profiles that admit the registration
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.RestController.class, attribute = "profile")
     String[] profile() default {};
 
     /**
+     * Sets the base path for the controller's HTTP routes.
+     *
      * @return the TenIO REST path prefix
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.RestController.class, attribute = "value")

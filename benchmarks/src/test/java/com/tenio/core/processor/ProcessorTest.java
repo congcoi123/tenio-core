@@ -47,14 +47,26 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For Processor")
 class ProcessorTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ProcessorTest() {
+    }
+
   private TestProcessor processor;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     EventManager eventManager = mock(EventManager.class);
     processor = new TestProcessor(eventManager);
   }
 
+  /**
+   * Tests processor name getter/setter.
+   */
   @Test
   @DisplayName("Test processor name getter/setter")
   void testNameGetterSetter() {
@@ -62,6 +74,9 @@ class ProcessorTest {
     assertEquals("Test", processor.getName());
   }
 
+  /**
+   * Tests processor initialization and shutdown behaviours.
+   */
   @Test
   @DisplayName("Test processor initialization and shutdown behaviours")
   void testInitializeAndStartAndShutdown() {
@@ -76,6 +91,9 @@ class ProcessorTest {
     assertFalse(processor.isActivated());
   }
 
+  /**
+   * Tests double start and shutdown.
+   */
   @Test
   @DisplayName("The processor should not start or shutdown again once it's done those actions")
   void testDoubleStartAndShutdown() {
@@ -87,6 +105,9 @@ class ProcessorTest {
     processor.shutdown(); // Should not throw
   }
 
+  /**
+   * Tests processor thread pool size setter.
+   */
   @Test
   @DisplayName("Test processor thread pool size setter")
   void testThreadPoolSize() {
@@ -94,24 +115,36 @@ class ProcessorTest {
     assertEquals(2, processor.getThreadPoolSize());
   }
 
+  /**
+   * Tests default thread pool size is DEFAULT_NUMBER_WORKERS (5).
+   */
   @Test
   @DisplayName("Default thread pool size is DEFAULT_NUMBER_WORKERS (5)")
   void testDefaultThreadPoolSize() {
     assertEquals(Processor.DEFAULT_NUMBER_WORKERS, processor.getThreadPoolSize());
   }
 
+  /**
+   * Tests isActivated is false before activate() is called.
+   */
   @Test
   @DisplayName("isActivated is false before activate() is called")
   void testIsActivatedDefaultFalse() {
     assertFalse(processor.isActivated());
   }
 
+  /**
+   * Tests getName returns null before setName is called.
+   */
   @Test
   @DisplayName("getName returns null before setName is called")
   void testGetNameDefaultNull() {
     assertNull(processor.getName());
   }
 
+  /**
+   * Tests setThreadPoolSize below 1 throws IllegalArgumentException.
+   */
   @Test
   @DisplayName("setThreadPoolSize below 1 throws IllegalArgumentException")
   void testSetThreadPoolSizeBelowOneThrows() {
@@ -119,6 +152,9 @@ class ProcessorTest {
     assertThrows(IllegalArgumentException.class, () -> processor.setThreadPoolSize(-1));
   }
 
+  /**
+   * Tests getMaximumStartingTimeInMilliseconds equals threadPoolSize * delay constant.
+   */
   @Test
   @DisplayName("getMaximumStartingTimeInMilliseconds equals threadPoolSize * delay constant")
   void testGetMaximumStartingTimeInMilliseconds() {
@@ -127,12 +163,18 @@ class ProcessorTest {
         processor.getMaximumStartingTimeInMilliseconds());
   }
 
+  /**
+   * Tests shutdown before initialize is a no-op and does not throw.
+   */
   @Test
   @DisplayName("shutdown before initialize is a no-op and does not throw")
   void testShutdownBeforeInitializeIsNoOp() {
     assertDoesNotThrow(() -> processor.shutdown());
   }
 
+  /**
+   * Tests enqueueRequest after initialize succeeds when queue is unlimited.
+   */
   @Test
   @DisplayName("enqueueRequest after initialize succeeds when queue is unlimited")
   void testEnqueueRequestSucceedsWhenQueueUnlimited() {
@@ -143,6 +185,9 @@ class ProcessorTest {
     assertDoesNotThrow(() -> processor.enqueueRequest(req));
   }
 
+  /**
+   * Tests priority-enabled processor initializes without throwing.
+   */
   @Test
   @DisplayName("priority-enabled processor initializes without throwing")
   void testPriorityEnabledProcessorInitializesOk() {
@@ -158,6 +203,11 @@ class ProcessorTest {
    */
   static class TestProcessor extends AbstractProcessor {
 
+    /**
+     * Creates the test processor fixture.
+     *
+     * @param eventManager fixture event manager
+     */
     TestProcessor(EventManager eventManager) {
       super(eventManager);
     }
@@ -202,6 +252,11 @@ class ProcessorTest {
    */
   static class PriorityTestProcessor extends AbstractProcessor {
 
+    /**
+     * Creates the priority test processor fixture.
+     *
+     * @param eventManager fixture event manager
+     */
     PriorityTestProcessor(EventManager eventManager) {
       super(eventManager);
     }

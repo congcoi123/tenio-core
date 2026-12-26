@@ -51,6 +51,15 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For Exceptions")
 class ExceptionCoverageTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ExceptionCoverageTest() {
+    }
+
+  /**
+   * Tests packetEncryptorException.
+   */
   @Test
   @DisplayName("Test PacketEncryptorException")
   void testPacketEncryptorException() {
@@ -58,6 +67,9 @@ class ExceptionCoverageTest {
     assertEquals("encryption error", ex.getMessage());
   }
 
+  /**
+   * Tests configurationException.
+   */
   @Test
   @DisplayName("Test ConfigurationException")
   void testConfigurationException() {
@@ -65,6 +77,9 @@ class ExceptionCoverageTest {
     assertEquals("config error", ex.getMessage());
   }
 
+  /**
+   * Tests packetCompressorException.
+   */
   @Test
   @DisplayName("Test PacketCompressorException")
   void testPacketCompressorException() {
@@ -72,6 +87,9 @@ class ExceptionCoverageTest {
     assertEquals("compress error", ex.getMessage());
   }
 
+  /**
+   * Tests serviceRuntimeException.
+   */
   @Test
   @DisplayName("Test ServiceRuntimeException")
   void testServiceRuntimeException() {
@@ -79,6 +97,9 @@ class ExceptionCoverageTest {
     assertEquals("service error", ex.getMessage());
   }
 
+  /**
+   * Tests serviceRuntimeException preserves its cause.
+   */
   @Test
   @DisplayName("Test ServiceRuntimeException preserves its cause")
   void testServiceRuntimeExceptionWithCause() {
@@ -88,6 +109,9 @@ class ExceptionCoverageTest {
     assertEquals(cause, ex.getCause());
   }
 
+  /**
+   * Tests noImplementedClassFoundException.
+   */
   @Test
   @DisplayName("Test NoImplementedClassFoundException")
   void testNoImplementedClassFoundException() {
@@ -96,6 +120,9 @@ class ExceptionCoverageTest {
         .contains("Unable to find any implementation for the class: java.lang.String"));
   }
 
+  /**
+   * Tests notDefinedSubscribersException.
+   */
   @Test
   @DisplayName("Test NotDefinedSubscribersException")
   void testNotDefinedSubscribersException() {
@@ -105,6 +132,9 @@ class ExceptionCoverageTest {
         .contains("Need to implement interfaces: java.lang.String, java.lang.Integer"));
   }
 
+  /**
+   * Tests channelNotExistException.
+   */
   @Test
   @DisplayName("Test ChannelNotExistException")
   void testChannelNotExistException() {
@@ -112,6 +142,9 @@ class ExceptionCoverageTest {
     assertNull(ex.getMessage());
   }
 
+  /**
+   * Tests createdRoomException.
+   */
   @Test
   @DisplayName("Test CreatedRoomException")
   void testCreatedRoomException() {
@@ -121,6 +154,9 @@ class ExceptionCoverageTest {
     assertEquals(RoomCreatedResult.INVALID_NAME_OR_PASSWORD, ex.getResult());
   }
 
+  /**
+   * Tests refusedConnectionAddressException.
+   */
   @Test
   @DisplayName("Test RefusedConnectionAddressException")
   void testRefusedConnectionAddressException() {
@@ -129,6 +165,9 @@ class ExceptionCoverageTest {
     assertTrue(ex.getMessage().contains("reason : 127.0.0.1"));
   }
 
+  /**
+   * Tests addedDuplicatedRoomException.
+   */
   @Test
   @DisplayName("Test AddedDuplicatedRoomException")
   void testAddedDuplicatedRoomException() {
@@ -138,6 +177,9 @@ class ExceptionCoverageTest {
     assertTrue(ex.getMessage().contains("Unable to add room: room1, it already exists"));
   }
 
+  /**
+   * Tests outboundQueuePolicyViolationException.
+   */
   @Test
   @DisplayName("Test OutboundQueuePolicyViolationException")
   void testOutboundQueuePolicyViolationException() {
@@ -148,6 +190,9 @@ class ExceptionCoverageTest {
         .contains("Dropped packet: [packet1], current outbound queue usage: 75.500000%"));
   }
 
+  /**
+   * Tests playerJoinedRoomException.
+   */
   @Test
   @DisplayName("Test PlayerJoinedRoomException")
   void testPlayerJoinedRoomException() {
@@ -157,6 +202,9 @@ class ExceptionCoverageTest {
     assertEquals(PlayerJoinedRoomResult.DUPLICATED_PLAYER, ex.getResult());
   }
 
+  /**
+   * Tests addedDuplicatedPlayerException.
+   */
   @Test
   @DisplayName("Test AddedDuplicatedPlayerException")
   void testAddedDuplicatedPlayerException() {
@@ -167,6 +215,9 @@ class ExceptionCoverageTest {
     assertEquals(player, ex.getPlayer());
   }
 
+  /**
+   * Tests duplicatedBeanCreationException.
+   */
   @Test
   @DisplayName("Test DuplicatedBeanCreationException")
   void testDuplicatedBeanCreationException() {
@@ -176,6 +227,9 @@ class ExceptionCoverageTest {
         ex.getMessage().contains("Duplicated bean creation with type: String, and name: beanName"));
   }
 
+  /**
+   * Tests createdDuplicatedChannelException.
+   */
   @Test
   @DisplayName("Test CreatedDuplicatedChannelException")
   void testCreatedDuplicatedChannelException() {
@@ -184,6 +238,9 @@ class ExceptionCoverageTest {
         ex.getMessage().contains("Unable to create channel with id: channel1, it already exists"));
   }
 
+  /**
+   * Tests inboundQueueFullException.
+   */
   @Test
   @DisplayName("Test InboundQueueFullException")
   void testInboundQueueFullException() {
@@ -192,6 +249,9 @@ class ExceptionCoverageTest {
         .contains("Reached max queue size, the request was dropped. The current size: 10"));
   }
 
+  /**
+   * Tests switchedPlayerRoleInRoomException.
+   */
   @Test
   @DisplayName("Test SwitchedPlayerRoleInRoomException")
   void testSwitchedPlayerRoleInRoomException() {
@@ -201,6 +261,9 @@ class ExceptionCoverageTest {
     assertEquals(SwitchedPlayerRoleInRoomResult.PLAYER_WAS_NOT_IN_ROOM, ex.getResult());
   }
 
+  /**
+   * Tests addedDuplicatedClientCommandException.
+   */
   @Test
   @DisplayName("Test AddedDuplicatedClientCommandException")
   void testAddedDuplicatedClientCommandException() {
@@ -216,6 +279,9 @@ class ExceptionCoverageTest {
     assertTrue(ex.getMessage().contains("Unable to add label {1}, it already exists"));
   }
 
+  /**
+   * Tests illegalDefinedAccessControlException.
+   */
   @Test
   @DisplayName("Test IllegalDefinedAccessControlException")
   void testIllegalDefinedAccessControlException() {
@@ -223,6 +289,9 @@ class ExceptionCoverageTest {
     assertNull(ex.getMessage());
   }
 
+  /**
+   * Tests outboundQueueFullException.
+   */
   @Test
   @DisplayName("Test OutboundQueueFullException")
   void testOutboundQueueFullException() {
@@ -231,6 +300,9 @@ class ExceptionCoverageTest {
         .contains("Reached max queue size, the packet was dropped. The current size: 5"));
   }
 
+  /**
+   * Tests invalidRestMappingClassException.
+   */
   @Test
   @DisplayName("Test InvalidRestMappingClassException")
   void testInvalidRestMappingClassException() {
@@ -239,6 +311,9 @@ class ExceptionCoverageTest {
         "Invalid RestMapping class, it should return an instance of jakarta.servlet.http.HttpServlet."));
   }
 
+  /**
+   * Tests addedDuplicatedCommandException.
+   */
   @Test
   @DisplayName("Test AddedDuplicatedCommandException")
   void testAddedDuplicatedCommandException() {
@@ -247,6 +322,9 @@ class ExceptionCoverageTest {
     assertTrue(ex.getMessage().contains("Unable to add label {help}, it already exists"));
   }
 
+  /**
+   * Tests emptyDatagramChannelsException.
+   */
   @Test
   @DisplayName("Test EmptyDatagramChannelsException")
   void testEmptyDatagramChannelsException() {
@@ -255,6 +333,9 @@ class ExceptionCoverageTest {
     assertTrue(ex.getMessage().contains("The list is empty"));
   }
 
+  /**
+   * Tests illegalReturnTypeException.
+   */
   @Test
   @DisplayName("Test IllegalReturnTypeException")
   void testIllegalReturnTypeException() {
@@ -263,6 +344,9 @@ class ExceptionCoverageTest {
     assertNull(ex.getMessage());
   }
 
+  /**
+   * Tests multipleImplementedClassForInterfaceException.
+   */
   @Test
   @DisplayName("Test MultipleImplementedClassForInterfaceException")
   void testMultipleImplementedClassForInterfaceException() {
@@ -272,6 +356,9 @@ class ExceptionCoverageTest {
         .contains("Multiple implementations for the class: java.lang.Runnable found"));
   }
 
+  /**
+   * Tests removedNonExistentPlayerException.
+   */
   @Test
   @DisplayName("Test RemovedNonExistentPlayerException")
   void testRemovedNonExistentPlayerException() {
@@ -280,6 +367,9 @@ class ExceptionCoverageTest {
         .contains("Unable to remove player: player1, the player did not exist"));
   }
 
+  /**
+   * Tests unsupportedDataTypeInUseException.
+   */
   @Test
   @DisplayName("Test UnsupportedDataTypeInUseException")
   void testUnsupportedDataTypeInUseException() {

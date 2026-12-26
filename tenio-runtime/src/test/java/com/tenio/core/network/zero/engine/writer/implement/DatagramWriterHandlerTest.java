@@ -78,9 +78,18 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For DatagramWriterHandler")
 class DatagramWriterHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DatagramWriterHandlerTest() {
+    }
+
   private DatagramWriterHandler handler;
   private NetworkWriterStatistic writerStatistic;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     handler = DatagramWriterHandler.newInstance();
@@ -90,6 +99,11 @@ class DatagramWriterHandlerTest {
     handler.allocateBuffer(512);
   }
 
+  /**
+   * Tests legacy writer sends real loopback datagrams before during and after tcp pilot.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void legacyWriterSendsRealLoopbackDatagramsBeforeDuringAndAfterTcpPilot() throws Exception {
     var loopback = new InetSocketAddress("127.0.0.1", 0);
@@ -146,18 +160,27 @@ class DatagramWriterHandlerTest {
     assertTrue(queue.isSnapshotEmpty());
   }
 
+  /**
+   * Tests newInstance creates a non-null DatagramWriterHandler.
+   */
   @Test
   @DisplayName("newInstance creates a non-null DatagramWriterHandler")
   void testNewInstanceNotNull() {
     assertNotNull(handler);
   }
 
+  /**
+   * Tests newInstance returns an AbstractWriterHandler.
+   */
   @Test
   @DisplayName("newInstance returns an AbstractWriterHandler")
   void testNewInstanceIsAbstractWriterHandler() {
     assertInstanceOf(AbstractWriterHandler.class, handler);
   }
 
+  /**
+   * Tests send with null datagram channel returns early without throwing.
+   */
   @Test
   @DisplayName("send with null datagram channel returns early without throwing")
   void testSendWithNullDatagramChannelReturnsEarly() {
@@ -172,6 +195,9 @@ class DatagramWriterHandlerTest {
     verify(outboundQueue, never()).take();
   }
 
+  /**
+   * Tests send with null remote address returns early without throwing.
+   */
   @Test
   @DisplayName("send with null remote address returns early without throwing")
   void testSendWithNullRemoteAddressReturnsEarly() {
@@ -187,6 +213,9 @@ class DatagramWriterHandlerTest {
     verify(outboundQueue, never()).take();
   }
 
+  /**
+   * Tests send with empty packet data removes packet from queue.
+   */
   @Test
   @DisplayName("send with empty packet data removes packet from queue")
   void testSendWithEmptyDataRemovesPacketFromQueue() {
@@ -207,6 +236,11 @@ class DatagramWriterHandlerTest {
     verify(outboundQueue).take();
   }
 
+  /**
+   * Tests send successfully writes data, updates statistics and removes packet from queue.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send successfully writes data, updates statistics and removes packet from queue")
   void testSendSuccessfullyWritesData() throws Exception {
@@ -232,6 +266,11 @@ class DatagramWriterHandlerTest {
     verify(writerStatistic).updateWrittenPackets(1);
   }
 
+  /**
+   * Tests send with large data allocates bigger buffer and writes.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send with large data allocates bigger buffer and writes")
   void testSendWithLargeDataAllocatesBiggerBuffer() throws Exception {
@@ -256,6 +295,11 @@ class DatagramWriterHandlerTest {
     verify(outboundQueue).take();
   }
 
+  /**
+   * Tests send re-queues session when activated and outbound queue is not empty.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send re-queues session when activated and outbound queue is not empty")
   void testSendReQueuesSessionWhenActivatedAndQueueNotEmpty() throws Exception {
@@ -285,6 +329,11 @@ class DatagramWriterHandlerTest {
     assertNotNull(ticketsQueue.peek());
   }
 
+  /**
+   * Tests send with IOException from datagramChannel.send does not propagate and skips take.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send with IOException from datagramChannel.send does not propagate and skips take")
   void testSendWithIOExceptionFromChannelDoesNotPropagate() throws Exception {

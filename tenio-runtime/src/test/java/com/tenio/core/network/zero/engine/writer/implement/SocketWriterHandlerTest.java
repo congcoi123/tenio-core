@@ -61,9 +61,18 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For SocketWriterHandler")
 class SocketWriterHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SocketWriterHandlerTest() {
+    }
+
   private SocketWriterHandler handler;
   private NetworkWriterStatistic writerStatistic;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     handler = SocketWriterHandler.newInstance();
@@ -73,18 +82,27 @@ class SocketWriterHandlerTest {
     handler.allocateBuffer(512);
   }
 
+  /**
+   * Tests newInstance creates a non-null SocketWriterHandler.
+   */
   @Test
   @DisplayName("newInstance creates a non-null SocketWriterHandler")
   void testNewInstanceNotNull() {
     assertNotNull(handler);
   }
 
+  /**
+   * Tests newInstance returns an AbstractWriterHandler.
+   */
   @Test
   @DisplayName("newInstance returns an AbstractWriterHandler")
   void testNewInstanceIsAbstractWriterHandler() {
     assertInstanceOf(AbstractWriterHandler.class, handler);
   }
 
+  /**
+   * Tests send with null socket channel skips writing and does not throw.
+   */
   @Test
   @DisplayName("send with null socket channel skips writing and does not throw")
   void testSendWithNullSocketChannelSkipsWriting() {
@@ -99,6 +117,9 @@ class SocketWriterHandlerTest {
     verify(outboundQueue).clear();
   }
 
+  /**
+   * Tests send with closed socket channel skips writing and clears queue.
+   */
   @Test
   @DisplayName("send with closed socket channel skips writing and clears queue")
   void testSendWithClosedSocketChannelClearsQueue() {
@@ -116,6 +137,9 @@ class SocketWriterHandlerTest {
     verify(outboundQueue).clear();
   }
 
+  /**
+   * Tests send with null packet encoder does not throw when channel is null.
+   */
   @Test
   @DisplayName("send with null packet encoder does not throw when channel is null")
   void testSendWithNullEncoderDoesNotThrowForNullChannel() {
@@ -129,6 +153,9 @@ class SocketWriterHandlerTest {
     assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
   }
 
+  /**
+   * Tests send with empty packet data removes packet from queue.
+   */
   @Test
   @DisplayName("send with empty packet data removes packet from queue")
   void testSendWithEmptyDataRemovesPacketFromQueue() {
@@ -150,6 +177,11 @@ class SocketWriterHandlerTest {
     verify(outboundQueue).take();
   }
 
+  /**
+   * Tests send successfully writes all data, updates statistics and removes packet from queue.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send successfully writes all data, updates statistics and removes packet from queue")
   void testSendSuccessfullyWritesAllData() throws Exception {
@@ -178,6 +210,11 @@ class SocketWriterHandlerTest {
     verify(writerStatistic).updateWrittenPackets(1);
   }
 
+  /**
+   * Tests send with last packet closes session after writing.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send with last packet closes session after writing")
   void testSendWithLastPacketClosesSession() throws Exception {
@@ -205,6 +242,11 @@ class SocketWriterHandlerTest {
     verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
+  /**
+   * Tests send with IOException clears queue and closes session if activated.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send with IOException clears queue and closes session if activated")
   void testSendWithIOExceptionClearsQueueAndClosesSession() throws Exception {
@@ -228,6 +270,11 @@ class SocketWriterHandlerTest {
     verify(outboundQueue).clear();
   }
 
+  /**
+   * Tests send with null channel and activated session closes session.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send with null channel and activated session closes session")
   void testSendWithNullChannelAndActivatedSessionClosesSession() throws Exception {
@@ -243,6 +290,11 @@ class SocketWriterHandlerTest {
     verify(session).close(ConnectionDisconnectMode.LOST_IN_WRITTEN, PlayerDisconnectMode.CONNECTION_LOST);
   }
 
+  /**
+   * Tests send with fragmented non-empty packet uses fragment buffer data.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send with fragmented non-empty packet uses fragment buffer data")
   void testSendWithFragmentedNonEmptyPacketUsesFragmentBuffer() throws Exception {
@@ -270,6 +322,11 @@ class SocketWriterHandlerTest {
     verify(outboundQueue).take();
   }
 
+  /**
+   * Tests send with partial write sets fragment buffer on the packet.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send with partial write sets fragment buffer on the packet")
   void testSendWithPartialWriteSetsFragmentBuffer() throws Exception {
@@ -300,6 +357,11 @@ class SocketWriterHandlerTest {
     verify(packet).setFragmentBuffer(any(byte[].class));
   }
 
+  /**
+   * Tests send with IOException and activated session closes session.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send with IOException and activated session closes session")
   void testSendWithIOExceptionAndActivatedSessionClosesSession() throws Exception {
@@ -323,6 +385,11 @@ class SocketWriterHandlerTest {
     verify(session).close(ConnectionDisconnectMode.LOST_IN_WRITTEN, PlayerDisconnectMode.CONNECTION_LOST);
   }
 
+  /**
+   * Tests send removes OP_WRITE from interest ops when buffer is fully consumed.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send removes OP_WRITE from interest ops when buffer is fully consumed")
   void testSendRemovesOpWriteWhenBufferFullyConsumed() throws Exception {
@@ -357,6 +424,11 @@ class SocketWriterHandlerTest {
     verify(selectionKey).interestOps(SelectionKey.OP_READ); // OP_WRITE removed
   }
 
+  /**
+   * Tests send with IOException on write and session.close() also throws does not propagate.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send with IOException on write and session.close() also throws does not propagate")
   void testSendWithIOExceptionOnWriteAndSessionCloseAlsoThrows() throws Exception {
@@ -381,6 +453,11 @@ class SocketWriterHandlerTest {
     assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
   }
 
+  /**
+   * Tests send adds session back to tickets queue when queue is not empty.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send adds session back to tickets queue when queue is not empty")
   void testSendAddsSessionBackToTicketsQueue() throws Exception {
@@ -415,6 +492,11 @@ class SocketWriterHandlerTest {
     assertTrue(sessionQueue.contains(session));
   }
 
+  /**
+   * Tests send with null channel, active session, and IOException on close does not throw.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send with null channel, active session, and IOException on close does not throw")
   void testSendWithNullChannelActiveSessionCloseIOExceptionDoesNotThrow() throws Exception {
@@ -430,6 +512,11 @@ class SocketWriterHandlerTest {
     assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
   }
 
+  /**
+   * Tests send with last packet and IOException on session.close does not throw.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send with last packet and IOException on session.close does not throw")
   void testSendWithLastPacketAndSessionCloseIOExceptionDoesNotThrow() throws Exception {
@@ -463,6 +550,11 @@ class SocketWriterHandlerTest {
     assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
   }
 
+  /**
+   * Tests send with data larger than buffer reallocates buffer and writes successfully.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("send with data larger than buffer reallocates buffer and writes successfully")
   void testSendWithLargeDataReallocatesBuffer() throws Exception {

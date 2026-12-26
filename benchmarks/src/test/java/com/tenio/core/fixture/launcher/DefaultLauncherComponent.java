@@ -32,6 +32,9 @@ import com.tenio.core.bootstrap.annotation.Component;
 @Component(profile = "default")
 public class DefaultLauncherComponent {
 
+  /**
+   * Creates the default launcher component fixture.
+   */
   public DefaultLauncherComponent() {
     LauncherProfileApplication.recordConstruction("default", true);
   }

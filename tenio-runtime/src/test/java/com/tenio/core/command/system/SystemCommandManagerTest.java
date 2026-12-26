@@ -44,13 +44,25 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For SystemCommandManager")
 class SystemCommandManagerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SystemCommandManagerTest() {
+    }
+
   private SystemCommandManager manager;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     manager = new SystemCommandManager();
   }
 
+  /**
+   * Tests registerCommand stores handler and makes it retrievable.
+   */
   @Test
   @DisplayName("registerCommand stores handler and makes it retrievable")
   void testRegisterAndGetHandler() {
@@ -59,6 +71,9 @@ class SystemCommandManagerTest {
     assertEquals(handler, manager.getHandler("cmd"));
   }
 
+  /**
+   * Tests registerCommand normalizes label to lowercase.
+   */
   @Test
   @DisplayName("registerCommand normalizes label to lowercase")
   void testRegisterCommandNormalizesLabelToLowercase() {
@@ -68,6 +83,9 @@ class SystemCommandManagerTest {
     assertNull(manager.getHandler("CMD"));
   }
 
+  /**
+   * Tests registerCommand with duplicate label throws AddedDuplicatedCommandException.
+   */
   @Test
   @DisplayName("registerCommand with duplicate label throws AddedDuplicatedCommandException")
   void testRegisterDuplicateLabelThrows() {
@@ -76,12 +94,18 @@ class SystemCommandManagerTest {
         () -> manager.registerCommand("cmd", new StubCommandHandler()));
   }
 
+  /**
+   * Tests getHandler for unknown label returns null.
+   */
   @Test
   @DisplayName("getHandler for unknown label returns null")
   void testGetHandlerUnknownLabelReturnsNull() {
     assertNull(manager.getHandler("unknown"));
   }
 
+  /**
+   * Tests getHandlers returns all registered handlers.
+   */
   @Test
   @DisplayName("getHandlers returns all registered handlers")
   void testGetHandlersReturnsAll() {
@@ -90,6 +114,9 @@ class SystemCommandManagerTest {
     assertEquals(1, manager.getHandlers().size());
   }
 
+  /**
+   * Tests getHandlersAsList returns list of registered handlers.
+   */
   @Test
   @DisplayName("getHandlersAsList returns list of registered handlers")
   void testGetHandlersAsList() {
@@ -97,6 +124,9 @@ class SystemCommandManagerTest {
     assertEquals(1, manager.getHandlersAsList().size());
   }
 
+  /**
+   * Tests getAnnotations returns stored annotations.
+   */
   @Test
   @DisplayName("getAnnotations returns stored annotations")
   void testGetAnnotationsReturnsAnnotations() {
@@ -105,6 +135,9 @@ class SystemCommandManagerTest {
     assertEquals("a test command", manager.getAnnotations().get("cmd").description());
   }
 
+  /**
+   * Tests getAnnotationsAsList returns list of annotations.
+   */
   @Test
   @DisplayName("getAnnotationsAsList returns list of annotations")
   void testGetAnnotationsAsList() {
@@ -112,6 +145,9 @@ class SystemCommandManagerTest {
     assertEquals(1, manager.getAnnotationsAsList().size());
   }
 
+  /**
+   * Tests invoke with blank input does nothing.
+   */
   @Test
   @DisplayName("invoke with blank input does nothing")
   void testInvokeBlankInputDoesNothing() {
@@ -119,12 +155,18 @@ class SystemCommandManagerTest {
     assertDoesNotThrow(() -> manager.invoke("   "));
   }
 
+  /**
+   * Tests invoke with unknown command label does nothing.
+   */
   @Test
   @DisplayName("invoke with unknown command label does nothing")
   void testInvokeUnknownCommandDoesNothing() {
     assertDoesNotThrow(() -> manager.invoke("nonexistent arg1"));
   }
 
+  /**
+   * Tests invoke with known command calls execute synchronously.
+   */
   @Test
   @DisplayName("invoke with known command calls execute synchronously")
   void testInvokeKnownCommandCallsExecute() {
@@ -134,6 +176,11 @@ class SystemCommandManagerTest {
     assertTrue(handler.executed);
   }
 
+  /**
+   * Tests invoke with background command runs execute in background thread.
+   *
+   * @throws InterruptedException if the fixture operation fails
+   */
   @Test
   @DisplayName("invoke with background command runs execute in background thread")
   void testInvokeBackgroundCommandRunsInBackground() throws InterruptedException {
@@ -144,6 +191,9 @@ class SystemCommandManagerTest {
     assertTrue(handler.executed);
   }
 
+  /**
+   * Tests clear removes all handlers and annotations.
+   */
   @Test
   @DisplayName("clear removes all handlers and annotations")
   void testClearEmptiesManager() {

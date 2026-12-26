@@ -65,6 +65,18 @@ import org.junit.jupiter.api.Test;
  * @since 2.0.0
  */
 class NioDatagramIngressTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  NioDatagramIngressTest() {
+  }
+
+  /**
+   * Tests oversized datagram is dropped before decode and next packet is delivered.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void oversizedDatagramIsDroppedBeforeDecodeAndNextPacketIsDelivered() throws Exception {
     var io = mock(DatagramIoHandler.class);

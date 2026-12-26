@@ -40,6 +40,12 @@ import java.util.Iterator;
  */
 public final class AutoDisconnectPlayerTask extends SystemLogger {
 
+  /**
+   * Creates the task that disconnects inactive players.
+   */
+  public AutoDisconnectPlayerTask() {
+  }
+
   private PlayerManager playerManager;
 
   /** Runs one cleanup pass. */

@@ -40,6 +40,15 @@ import org.junit.jupiter.api.Test;
  */
 class ServiceLegacyTransportAdapterTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ServiceLegacyTransportAdapterTest() {
+    }
+
+  /**
+   * Tests delegates lifecycle and startup metadata.
+   */
   @Test
   void delegatesLifecycleAndStartupMetadata() {
     var service = mock(Service.class);
@@ -60,6 +69,9 @@ class ServiceLegacyTransportAdapterTest {
     verify(service).shutdown();
   }
 
+  /**
+   * Tests rejects invalid arguments.
+   */
   @Test
   void rejectsInvalidArguments() {
     assertThrows(NullPointerException.class,

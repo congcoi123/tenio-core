@@ -43,6 +43,17 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For EventHandler")
 class EventHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    EventHandlerTest() {
+    }
+
+  /**
+   * Tests initialize delegates to all five event handlers.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("initialize delegates to all five event handlers")
   void testInitializeDelegatesToAllHandlers() throws Exception {

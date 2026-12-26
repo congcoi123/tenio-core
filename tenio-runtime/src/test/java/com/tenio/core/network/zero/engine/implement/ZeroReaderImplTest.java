@@ -72,25 +72,43 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ZeroReaderImpl")
 class ZeroReaderImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ZeroReaderImplTest() {
+    }
+
   private ZeroReader reader;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     reader = ZeroReaderImpl.newInstance(mock(EventManager.class));
   }
 
+  /**
+   * Tests new instance creates with name reader.
+   */
   @Test
   @DisplayName("newInstance creates a reader with name 'reader'")
   void testNewInstanceCreatesWithNameReader() {
     assertEquals("reader", reader.getName());
   }
 
+  /**
+   * Tests getNetworkReaderStatistic is null before being set.
+   */
   @Test
   @DisplayName("getNetworkReaderStatistic is null before being set")
   void testGetNetworkReaderStatisticIsNullBeforeSet() {
     assertNull(reader.getNetworkReaderStatistic());
   }
 
+  /**
+   * Tests setNetworkReaderStatistic and getNetworkReaderStatistic work correctly.
+   */
   @Test
   @DisplayName("setNetworkReaderStatistic and getNetworkReaderStatistic work correctly")
   void testSetAndGetNetworkReaderStatistic() {
@@ -99,18 +117,27 @@ class ZeroReaderImplTest {
     assertEquals(statistic, reader.getNetworkReaderStatistic());
   }
 
+  /**
+   * Tests independent udp topology rejects out of range readers before binding.
+   */
   @Test
   void independentUdpTopologyRejectsOutOfRangeReadersBeforeBinding() {
     assertThrows(IllegalArgumentException.class,
         () -> LocalDatagramDelivery.configuredChannelCount(17, 1));
   }
 
+  /**
+   * Tests getNumberOfExtraWorkers returns 0 when no UDP config is set.
+   */
   @Test
   @DisplayName("getNumberOfExtraWorkers returns 0 when no UDP config is set")
   void testGetNumberOfExtraWorkersReturnsZeroWithoutUdpConfig() {
     assertEquals(0, ((AbstractZeroEngine) reader).getNumberOfExtraWorkers());
   }
 
+  /**
+   * Tests getNumberOfExtraWorkers returns 2 after UDP config is set (configuration.example.xml).
+   */
   @Test
   @DisplayName("getNumberOfExtraWorkers returns 2 after UDP config is set (configuration.example.xml)")
   void testGetNumberOfExtraWorkersReturnsOneWithUdpConfig() {
@@ -118,12 +145,18 @@ class ZeroReaderImplTest {
     assertEquals(2, ((AbstractZeroEngine) reader).getNumberOfExtraWorkers());
   }
 
+  /**
+   * Tests setServerAddress does not throw.
+   */
   @Test
   @DisplayName("setServerAddress does not throw")
   void testSetServerAddressDoesNotThrow() {
     assertDoesNotThrow(() -> reader.setServerAddress("0.0.0.0"));
   }
 
+  /**
+   * Tests setUdpChannelConfiguration does not throw.
+   */
   @Test
   @DisplayName("setUdpChannelConfiguration does not throw")
   void testSetUdpChannelConfigurationDoesNotThrow() {
@@ -131,6 +164,9 @@ class ZeroReaderImplTest {
     assertDoesNotThrow(() -> reader.setUdpChannelConfiguration(config));
   }
 
+  /**
+   * Tests setDatagramPacketPolicy does not throw.
+   */
   @Test
   @DisplayName("setDatagramPacketPolicy does not throw")
   void testSetDatagramPacketPolicyDoesNotThrow() {
@@ -138,6 +174,9 @@ class ZeroReaderImplTest {
     assertDoesNotThrow(() -> reader.setDatagramPacketPolicy(policy));
   }
 
+  /**
+   * Tests initialize() then shutdown() covers onInitialized and onShutdown.
+   */
   @Test
   @DisplayName("initialize() then shutdown() covers onInitialized and onShutdown")
   void testInitializeThenShutdown() {
@@ -149,6 +188,11 @@ class ZeroReaderImplTest {
     });
   }
 
+  /**
+   * Tests onInitialized with UDP config creates datagramReaderHandler; onShutdown closes it.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("onInitialized with UDP config creates datagramReaderHandler; onShutdown closes it")
   void testOnInitializedWithUdpConfigCreatesDatagramHandler() throws Exception {
@@ -177,6 +221,11 @@ class ZeroReaderImplTest {
     assertDoesNotThrow(() -> onShutdown.invoke(reader));
   }
 
+  /**
+   * Tests onRunning creates SocketReaderHandler and loops when activated; exits on interrupt.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("onRunning creates SocketReaderHandler and loops when activated; exits on interrupt")
   void testOnRunningCreatesSocketReaderHandlerAndLoopsUntilInterrupted() throws Exception {
@@ -219,6 +268,11 @@ class ZeroReaderImplTest {
     t.join(3000);
   }
 
+  /**
+   * Tests onStarted with datagramReaderHandler runs lambda until thread is interrupted.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("onStarted with datagramReaderHandler runs lambda until thread is interrupted")
   void testOnStartedWithDatagramHandlerRunsLambdaUntilInterrupted() throws Exception {
@@ -260,6 +314,11 @@ class ZeroReaderImplTest {
     exec.shutdownNow();
   }
 
+  /**
+   * Tests onShutdown with non-empty socketReaderHandlers calls shutdown on each handler.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("onShutdown with non-empty socketReaderHandlers calls shutdown on each handler")
   void testOnShutdownWithNonEmptySocketReaderHandlers() throws Exception {
@@ -277,6 +336,11 @@ class ZeroReaderImplTest {
     verify(mockHandler).shutdown();
   }
 
+  /**
+   * Tests start creates and publishes all socket readers before workers can run.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("start creates and publishes all socket readers before workers can run")
   void testStartCreatesAllSocketReaderHandlersBeforeWorkersRun() throws Exception {
@@ -300,6 +364,11 @@ class ZeroReaderImplTest {
     }
   }
 
+  /**
+   * Tests acceptClientSocketChannel selects only from available reader handlers.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("acceptClientSocketChannel selects only from available reader handlers")
   void testAcceptClientSocketChannelUsesAvailableHandlerCount() throws Exception {
@@ -318,6 +387,11 @@ class ZeroReaderImplTest {
     verify(handler, times(4)).registerClientSocketChannel(any(), any(), any());
   }
 
+  /**
+   * Tests acceptClientSocketChannel delegates to the SocketReaderHandler in the list.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("acceptClientSocketChannel delegates to the SocketReaderHandler in the list")
   void testAcceptClientSocketChannelDelegatesCorrectly() throws Exception {
@@ -345,6 +419,11 @@ class ZeroReaderImplTest {
     }
   }
 
+  /**
+   * Tests onRunning catches an unchecked failure from its assigned socketReaderHandler.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("onRunning catches an unchecked failure from its assigned socketReaderHandler")
   void testOnRunningCatchesUncheckedFailureFromSocketReaderHandler() throws Exception {
@@ -374,6 +453,9 @@ class ZeroReaderImplTest {
     assertFalse(t.isAlive());
   }
 
+  /**
+   * Tests shutdown catches InterruptedException from awaitTermination in halting().
+   */
   @Test
   @DisplayName("shutdown catches InterruptedException from awaitTermination in halting()")
   void testShutdownHandlesInterruptedExceptionInHalting() {
@@ -386,6 +468,11 @@ class ZeroReaderImplTest {
     }
   }
 
+  /**
+   * Tests onShutdown catches Exception thrown by datagramReaderHandler.shutdown().
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("onShutdown catches Exception thrown by datagramReaderHandler.shutdown()")
   void testOnShutdownCatchesIOExceptionFromDatagramHandler() throws Exception {

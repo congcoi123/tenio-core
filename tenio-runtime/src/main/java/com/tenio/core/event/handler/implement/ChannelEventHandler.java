@@ -45,6 +45,12 @@ import java.util.Optional;
 @Component
 public final class ChannelEventHandler {
 
+  /**
+   * Creates the handler that routes channel lifecycle events.
+   */
+  public ChannelEventHandler() {
+  }
+
   @AutowiredAcceptNull
   private EventChannelCreated eventChannelCreated;
 

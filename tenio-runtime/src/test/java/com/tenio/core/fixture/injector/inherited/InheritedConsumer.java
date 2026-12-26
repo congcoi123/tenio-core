@@ -33,9 +33,20 @@ import com.tenio.core.bootstrap.annotation.Component;
 @Component
 public class InheritedConsumer {
 
+    /**
+     * Creates the inherited consumer fixture.
+     */
+    public InheritedConsumer() {
+    }
+
   @Autowired
   private InheritedContract contract;
 
+  /**
+   * Get contract.
+   *
+   * @return the inherited contract supplied by the fixture
+   */
   public InheritedContract getContract() {
     return contract;
   }

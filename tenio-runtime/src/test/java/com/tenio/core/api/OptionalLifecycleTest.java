@@ -54,6 +54,15 @@ import static org.mockito.Mockito.when;
  */
 class OptionalLifecycleTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    OptionalLifecycleTest() {
+    }
+
+    /**
+     * Tests logout of an old player object does not destroy new players state or subscriptions.
+     */
     @Test
     void logoutOfAnOldPlayerObjectDoesNotDestroyNewPlayersStateOrSubscriptions() {
         var server = mock(Server.class);

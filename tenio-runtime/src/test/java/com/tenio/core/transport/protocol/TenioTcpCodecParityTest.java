@@ -102,8 +102,19 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /** Exercises the existing TenIO framing and serialization without changing the live route. */
 class TenioTcpCodecParityTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  TenioTcpCodecParityTest() {
+  }
   private static final int TIMEOUT_SECONDS = 5;
 
+  /**
+   * Tests split length and body then coalesced next frame matches legacy framer.
+   *
+   * @param payloadLength fixture payload length
+   */
   @ParameterizedTest
   @ValueSource(ints = {16, 40_000, 70_000})
   void splitLengthAndBodyThenCoalescedNextFrameMatchesLegacyFramer(int payloadLength) {
@@ -149,6 +160,11 @@ class TenioTcpCodecParityTest {
     assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(candidateSession).getPacketReadState());
   }
 
+  /**
+   * Tests length boundary keeps exact legacy prefix and payload.
+   *
+   * @param encodedLength fixture encoded length
+   */
   @ParameterizedTest
   @ValueSource(ints = {65_535, 65_536})
   void lengthBoundaryKeepsExactLegacyPrefixAndPayload(int encodedLength) {
@@ -179,6 +195,9 @@ class TenioTcpCodecParityTest {
     assertArrayEquals(payload, ((ZeroMap) output.getFirst()).getByteArray("payload"));
   }
 
+  /**
+   * Tests compressed and plain frames keep their own state across interleaved sessions.
+   */
   @Test
   void compressedAndPlainFramesKeepTheirOwnStateAcrossInterleavedSessions() {
     var compressor = new TestGzipCompressor();
@@ -233,6 +252,11 @@ class TenioTcpCodecParityTest {
     assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(sessionB).getPacketReadState());
   }
 
+  /**
+   * Tests opt in tcp delivers real codec messages and flushes exact final bytes before eof.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void optInTcpDeliversRealCodecMessagesAndFlushesExactFinalBytesBeforeEof() throws Exception {
     byte[] first = encode(DataUtility.newZeroMap().putString("name", "oak"));
@@ -263,6 +287,12 @@ class TenioTcpCodecParityTest {
     });
   }
 
+  /**
+   * Tests legacy handler routes messages and real outbound queue writes in order.
+   *
+   * @param associated fixture associated
+   * @throws Exception if the fixture operation fails
+   */
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void legacyHandlerRoutesMessagesAndRealOutboundQueueWritesInOrder(boolean associated)
@@ -337,6 +367,9 @@ class TenioTcpCodecParityTest {
     assertTrue(queue.isSnapshotEmpty());
   }
 
+  /**
+   * Tests coalesced early message cannot compete with first login before association.
+   */
   @Test
   void coalescedEarlyMessageCannotCompeteWithFirstLoginBeforeAssociation() {
     var events = routingEvents();
@@ -364,6 +397,11 @@ class TenioTcpCodecParityTest {
     assertTrue(session.inbound.isEmpty(), "an unauthenticated command must not enter the queue");
   }
 
+  /**
+   * Tests staged endpoint uses the real handler queue and application cleanup.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stagedEndpointUsesTheRealHandlerQueueAndApplicationCleanup() throws Exception {
     var applicationSession = new RoutingSession(true);
@@ -424,6 +462,11 @@ class TenioTcpCodecParityTest {
     }
   }
 
+  /**
+   * Tests staged player replacement uses real codec and final queue without leaking to old peer.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stagedPlayerReplacementUsesRealCodecAndFinalQueueWithoutLeakingToOldPeer()
       throws Exception {
@@ -502,6 +545,12 @@ class TenioTcpCodecParityTest {
     }
   }
 
+  /**
+   * Tests pilot delivers actual tenio frames and drains final response.
+   *
+   * @param zeroRequest fixture zero request
+   * @throws Exception if the fixture operation fails
+   */
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void pilotDeliversActualTenioFramesAndDrainsFinalResponse(boolean zeroRequest) throws Exception {

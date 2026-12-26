@@ -78,6 +78,17 @@ import org.mockito.exceptions.verification.WantedButNotInvoked;
 @DisplayName("Production TCP writer loopback integration")
 class SocketWriterHandlerLoopbackIntegrationTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SocketWriterHandlerLoopbackIntegrationTest() {
+    }
+
+  /**
+   * Tests real non-blocking socket preserves remainder and requests OP_WRITE.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("real non-blocking socket preserves remainder and requests OP_WRITE")
   void partialWriteRetainsPacketAndEnablesWriteInterest() throws Exception {
@@ -125,6 +136,11 @@ class SocketWriterHandlerLoopbackIntegrationTest {
     }
   }
 
+  /**
+   * Tests partial writes resume in order and account bytes only once per actual write.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("partial writes resume in order and account bytes only once per actual write")
   void partialWritesResumeAndCompleteWithExactAccounting() throws Exception {
@@ -204,6 +220,11 @@ class SocketWriterHandlerLoopbackIntegrationTest {
     }
   }
 
+  /**
+   * Tests remote close during a partial write never acknowledges the incomplete packet.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("remote close during a partial write never acknowledges the incomplete packet")
   void remoteCloseDuringPartialWriteDoesNotAcknowledgePacket() throws Exception {
@@ -272,6 +293,11 @@ class SocketWriterHandlerLoopbackIntegrationTest {
     }
   }
 
+  /**
+   * Tests writer ticket dispatch keeps a final packet open through partial writes.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("writer ticket dispatch keeps a final packet open through partial writes")
   void finalPacketClosesOnlyAfterItsLastFragmentIsDelivered() throws Exception {

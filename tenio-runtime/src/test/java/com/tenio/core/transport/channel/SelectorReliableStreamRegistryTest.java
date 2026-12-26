@@ -44,6 +44,17 @@ import org.mockito.ArgumentMatchers;
  */
 class SelectorReliableStreamRegistryTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SelectorReliableStreamRegistryTest() {
+    }
+
+  /**
+   * Tests dispatches writable event only to exact registered key.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void dispatchesWritableEventOnlyToExactRegisteredKey() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
@@ -71,6 +82,11 @@ class SelectorReliableStreamRegistryTest {
     assertEquals(0, registry.size());
   }
 
+  /**
+   * Tests rejects duplicate registration and different channel.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void rejectsDuplicateRegistrationAndDifferentChannel() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);

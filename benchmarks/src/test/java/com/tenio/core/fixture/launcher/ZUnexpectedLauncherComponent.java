@@ -30,6 +30,9 @@ import com.tenio.core.bootstrap.annotation.Component;
 @Component
 public class ZUnexpectedLauncherComponent {
 
+  /**
+   * Creates the Z unexpected launcher component fixture.
+   */
   public ZUnexpectedLauncherComponent() {
     LauncherProfileApplication.recordConstruction("unexpected-profile", true);
   }

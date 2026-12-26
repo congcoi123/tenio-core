@@ -67,10 +67,21 @@ import org.junit.jupiter.api.Test;
  */
 class NioTcpTransportProviderTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    NioTcpTransportProviderTest() {
+    }
+
   private static final String LOOPBACK = "127.0.0.1";
   private static final int TIMEOUT = 4;
   private static final NioTcpTransportProvider PROVIDER = new NioTcpTransportProvider();
 
+  /**
+   * Tests stable id and lifecycle only capabilities match accepted connection.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stableIdAndLifecycleOnlyCapabilitiesMatchAcceptedConnection() throws Exception {
     assertEquals("nio-tcp", PROVIDER.id());
@@ -86,6 +97,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests creation does not bind and different servers are independent.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void creationDoesNotBindAndDifferentServersAreIndependent() throws Exception {
     var first = PROVIDER.createServer(config(0));
@@ -97,6 +113,9 @@ class NioTcpTransportProviderTest {
     complete(second.stop());
   }
 
+  /**
+   * Tests rejects unsupported options and invalid backlog without starting.
+   */
   @Test
   void rejectsUnsupportedOptionsAndInvalidBacklogWithoutStarting() {
     assertThrows(IllegalArgumentException.class, () -> PROVIDER.createServer(
@@ -107,6 +126,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests accepts A configured backlog and publishes the actual ephemeral address.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void acceptsAConfiguredBacklogAndPublishesTheActualEphemeralAddress() throws Exception {
     var config = new TransportServerConfig(LOOPBACK, 0, Map.of("backlog", "8"));
@@ -124,6 +148,11 @@ class NioTcpTransportProviderTest {
     assertTrue(server.localAddress().isEmpty());
   }
 
+  /**
+   * Tests missing listener fails before bind and can be corrected.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void missingListenerFailsBeforeBindAndCanBeCorrected() throws Exception {
     var server = PROVIDER.createServer(config(0));
@@ -138,6 +167,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests running server does not allow listener replacement.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void runningServerDoesNotAllowListenerReplacement() throws Exception {
     try (Fixture fixture = new Fixture()) {
@@ -145,6 +179,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests repeated start uses the same readiness and does not rebind.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void repeatedStartUsesTheSameReadinessAndDoesNotRebind() throws Exception {
     var server = PROVIDER.createServer(config(0));
@@ -161,6 +200,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests stop before start is idempotent and makes the server single use.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stopBeforeStartIsIdempotentAndMakesTheServerSingleUse() throws Exception {
     var server = PROVIDER.createServer(config(0));
@@ -171,6 +215,11 @@ class NioTcpTransportProviderTest {
     assertThrows(IllegalStateException.class, () -> server.setListener(new Probe()));
   }
 
+  /**
+   * Tests idle stop wakes selector and clears bound address.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void idleStopWakesSelectorAndClearsBoundAddress() throws Exception {
     try (Fixture fixture = new Fixture()) {
@@ -182,6 +231,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests accepted connection reports the client endpoint and closes physically.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void acceptedConnectionReportsTheClientEndpointAndClosesPhysically() throws Exception {
     try (Fixture fixture = new Fixture(); Socket peer = fixture.connect()) {
@@ -192,6 +246,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests multiple accepted connections have distinct physical ids.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void multipleAcceptedConnectionsHaveDistinctPhysicalIds() throws Exception {
     try (Fixture fixture = new Fixture(); Socket firstPeer = fixture.connect();
@@ -205,6 +264,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests stopping does not close already transferred connections.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stoppingDoesNotCloseAlreadyTransferredConnections() throws Exception {
     try (Fixture fixture = new Fixture(); Socket peer = fixture.connect()) {
@@ -216,6 +280,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests occupied port fails startup without taking the other listeners socket.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void occupiedPortFailsStartupWithoutTakingTheOtherListenersSocket() throws Exception {
     try (ServerSocketChannel occupied = ServerSocketChannel.open()) {
@@ -236,6 +305,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests throwing listener closes untransferred socket and reports original failure.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void throwingListenerClosesUntransferredSocketAndReportsOriginalFailure() throws Exception {
     var exception = new IllegalStateException("synthetic application callback failure");
@@ -256,6 +330,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests secondary failure during failure notification is suppressed.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void secondaryFailureDuringFailureNotificationIsSuppressed() throws Exception {
     var first = new IllegalStateException("synthetic application callback failure");
@@ -276,6 +355,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests stop waits for admitted callback but leaves handed off socket alone.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stopWaitsForAdmittedCallbackButLeavesHandedOffSocketAlone() throws Exception {
     var probe = new Probe();
@@ -302,6 +386,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests listener can request asynchronous stop from within its callback.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void listenerCanRequestAsynchronousStopFromWithinItsCallback() throws Exception {
     var probe = new Probe();
@@ -325,6 +414,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests detached stop cancellation does not cancel selector cleanup.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void detachedStopCancellationDoesNotCancelSelectorCleanup() throws Exception {
     var probe = new Probe();
@@ -350,6 +444,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests stop releases the bound port for another independent server.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stopReleasesTheBoundPortForAnotherIndependentServer() throws Exception {
     InetSocketAddress bound;
@@ -367,6 +466,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests repeated accept and close cycles use distinct ids and do not leak callbacks.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void repeatedAcceptAndCloseCyclesUseDistinctIdsAndDoNotLeakCallbacks() throws Exception {
     try (Fixture fixture = new Fixture()) {
@@ -385,6 +489,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests concurrent lifecycle calls complete without leaving listening address.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void concurrentLifecycleCallsCompleteWithoutLeavingListeningAddress() throws Exception {
     for (int i = 0; i < 12; i++) {
@@ -403,6 +512,11 @@ class NioTcpTransportProviderTest {
     }
   }
 
+  /**
+   * Tests explicitly registered provider works with managed endpoint.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void explicitlyRegisteredProviderWorksWithManagedEndpoint() throws Exception {
     var registry = new DefaultTransportRegistry();

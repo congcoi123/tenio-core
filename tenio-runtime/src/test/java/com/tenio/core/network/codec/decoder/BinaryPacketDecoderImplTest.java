@@ -49,19 +49,34 @@ import org.msgpack.core.MessageTypeException;
 @DisplayName("Unit Test Cases For BinaryPacketDecoderImpl")
 class BinaryPacketDecoderImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    BinaryPacketDecoderImplTest() {
+    }
+
   private BinaryPacketDecoderImpl decoder;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     decoder = new BinaryPacketDecoderImpl();
   }
 
+  /**
+   * Tests decode null data should throw an exception.
+   */
   @Test
   @DisplayName("Decode null data should throw an exception")
   void testDecodeNullData() {
     assertThrows(NullPointerException.class, () -> decoder.decode(null));
   }
 
+  /**
+   * Tests decode invalid data should throw an exception.
+   */
   @Test
   @DisplayName("Decode invalid data should throw an exception")
   void testDecodeInvalidData() {
@@ -69,6 +84,9 @@ class BinaryPacketDecoderImplTest {
     assertThrows(MessageTypeException.class, () -> decoder.decode(binaries));
   }
 
+  /**
+   * Tests decode(PacketHeader, null) returns null.
+   */
   @Test
   @DisplayName("decode(PacketHeader, null) returns null")
   void testDecodeWithPacketHeaderAndNullBinariesReturnsNull() {
@@ -76,6 +94,9 @@ class BinaryPacketDecoderImplTest {
     assertNull(decoder.decode(header, null));
   }
 
+  /**
+   * Tests decode(PacketHeader, empty array) returns null.
+   */
   @Test
   @DisplayName("decode(PacketHeader, empty array) returns null")
   void testDecodeWithPacketHeaderAndEmptyBinariesReturnsNull() {
@@ -83,6 +104,9 @@ class BinaryPacketDecoderImplTest {
     assertNull(decoder.decode(header, new byte[0]));
   }
 
+  /**
+   * Tests decode with compressed=true and no compressor throws IllegalStateException.
+   */
   @Test
   @DisplayName("decode with compressed=true and no compressor throws IllegalStateException")
   void testDecodeCompressedWithoutCompressorThrows() {
@@ -90,6 +114,9 @@ class BinaryPacketDecoderImplTest {
     assertThrows(IllegalStateException.class, () -> decoder.decode(header, new byte[]{1, 2, 3}));
   }
 
+  /**
+   * Tests decode with encrypted=true and no encryptor throws IllegalStateException.
+   */
   @Test
   @DisplayName("decode with encrypted=true and no encryptor throws IllegalStateException")
   void testDecodeEncryptedWithoutEncryptorThrows() {
@@ -97,6 +124,9 @@ class BinaryPacketDecoderImplTest {
     assertThrows(IllegalStateException.class, () -> decoder.decode(header, new byte[]{1, 2, 3}));
   }
 
+  /**
+   * Tests setCompressor stores the compressor for use in decode.
+   */
   @Test
   @DisplayName("setCompressor stores the compressor for use in decode")
   void testSetCompressorIsUsedDuringDecode() {
@@ -112,6 +142,9 @@ class BinaryPacketDecoderImplTest {
     verify(compressor).uncompress(new byte[]{1, 2, 3});
   }
 
+  /**
+   * Tests setEncryptor stores the encryptor for use in decode.
+   */
   @Test
   @DisplayName("setEncryptor stores the encryptor for use in decode")
   void testSetEncryptorIsUsedDuringDecode() {
@@ -127,6 +160,9 @@ class BinaryPacketDecoderImplTest {
     verify(encryptor).decrypt(new byte[]{1, 2, 3});
   }
 
+  /**
+   * Tests decode(PacketHeader, validZeroBytes) succeeds and returns non-null (covers line 79).
+   */
   @Test
   @DisplayName("decode(PacketHeader, validZeroBytes) succeeds and returns non-null (covers line 79)")
   void testDecodeWithValidZeroBytesReturnsNonNull() {
@@ -135,6 +171,9 @@ class BinaryPacketDecoderImplTest {
     assertNotNull(decoder.decode(header, validBytes));
   }
 
+  /**
+   * Tests decode(byte[]) with valid zero-encoded bytes succeeds (covers line 48).
+   */
   @Test
   @DisplayName("decode(byte[]) with valid zero-encoded bytes succeeds (covers line 48)")
   void testDecodeBytesArrayWithValidZeroEncodedData() {
@@ -147,6 +186,9 @@ class BinaryPacketDecoderImplTest {
     assertNotNull(decoder.decode(encoded));
   }
 
+  /**
+   * Tests decode with both compressed and encrypted set invokes compressor then encryptor.
+   */
   @Test
   @DisplayName("decode with both compressed and encrypted set invokes compressor then encryptor")
   void testDecodeCompressedAndEncryptedBothSet() {

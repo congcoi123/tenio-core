@@ -71,6 +71,12 @@ import static org.mockito.Mockito.when;
  */
 class ZeroEngineShutdownRegressionTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ZeroEngineShutdownRegressionTest() {
+    }
+
     private LoggerContext context;
     private LoggerConfig previous;
     private ErrorAppender errors;
@@ -85,6 +91,9 @@ class ZeroEngineShutdownRegressionTest {
         return (ExecutorService) field(AbstractZeroEngine.class, "executorService").get(engine);
     }
 
+    /**
+     * Prepares the fixtures used by each test.
+     */
     @BeforeEach
     void captureReaderErrors() {
         context = (LoggerContext) LogManager.getContext(false);
@@ -99,6 +108,9 @@ class ZeroEngineShutdownRegressionTest {
         context.updateLoggers();
     }
 
+    /**
+     * Releases resources allocated by the test.
+     */
     @AfterEach
     void restoreLogging() {
         var config = context.getConfiguration();
@@ -110,6 +122,11 @@ class ZeroEngineShutdownRegressionTest {
         errors.stop();
     }
 
+    /**
+     * Tests shutdown interrupts A writer blocked in poll before the ten second timeout.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void shutdownInterruptsAWriterBlockedInPollBeforeTheTenSecondTimeout() throws Exception {
         var writer = (ZeroWriterImpl) ZeroWriterImpl.newInstance(mock(EventManager.class));
@@ -157,6 +174,11 @@ class ZeroEngineShutdownRegressionTest {
         }
     }
 
+    /**
+     * Tests shutdown preserves the calling threads interrupt status.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void shutdownPreservesTheCallingThreadsInterruptStatus() throws Exception {
         var writer = (ZeroWriterImpl) ZeroWriterImpl.newInstance(mock(EventManager.class));
@@ -173,6 +195,12 @@ class ZeroEngineShutdownRegressionTest {
         }
     }
 
+    /**
+     * Tests selector closed during shutdown does not log an error.
+     *
+     * @param datagram fixture datagram
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void selectorClosedDuringShutdownDoesNotLogAnError(boolean datagram) throws Exception {
@@ -185,6 +213,12 @@ class ZeroEngineShutdownRegressionTest {
         }
     }
 
+    /**
+     * Tests unexpected selector closure still logs an error.
+     *
+     * @param datagram fixture datagram
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void unexpectedSelectorClosureStillLogsAnError(boolean datagram) throws Exception {
@@ -197,6 +231,12 @@ class ZeroEngineShutdownRegressionTest {
         }
     }
 
+    /**
+     * Tests unrelated failures are not hidden during shutdown.
+     *
+     * @param datagram fixture datagram
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void unrelatedFailuresAreNotHiddenDuringShutdown(boolean datagram) throws Exception {

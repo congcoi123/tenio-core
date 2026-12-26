@@ -34,7 +34,11 @@ import com.tenio.core.network.zero.engine.ZeroWriter;
  */
 public interface ZeroReader extends ZeroEngine {
 
-  /** Supplies the writer used to schedule generation-fenced TCP retries. */
+  /**
+   * Supplies the writer used to schedule generation-fenced TCP retries.
+   *
+   * @param writer writer used by the test
+   */
   void setZeroWriter(ZeroWriter writer);
 
   /**

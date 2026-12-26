@@ -32,4 +32,10 @@ import com.tenio.core.bootstrap.test.inf.TestInterfaceC;
  */
 @Component
 public class TestClassCCopy implements TestInterfaceC {
+
+  /**
+   * Creates the test class C copy fixture.
+   */
+  public TestClassCCopy() {
+  }
 }

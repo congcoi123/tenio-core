@@ -32,6 +32,16 @@ import org.junit.jupiter.api.Test;
  * Exercises player left room result behavior through {@code testValueOf}.
  */
 class PlayerLeftRoomResultTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  PlayerLeftRoomResultTest() {
+  }
+
+  /**
+   * Verifies enum lookup by the declared constant name.
+   */
   @Test
   void testValueOf() {
     assertEquals("SUCCESS", PlayerLeftRoomResult.valueOf("SUCCESS").toString());

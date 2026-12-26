@@ -44,9 +44,20 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Logical player session lifecycle concurrency")
 class SessionConcurrencyTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SessionConcurrencyTest() {
+    }
+
   private static final String PLAYER_ID = "concurrent-player";
   private static final long TIMEOUT_SECONDS = 5;
 
+  /**
+   * Tests association racing stale cleanup never clears the replacement association.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Association racing stale cleanup never clears the replacement association")
   void associationVersusClose() throws Exception {
@@ -62,6 +73,11 @@ class SessionConcurrencyTest {
     assertSame(newAssociation, physical.playerAssociation().orElseThrow());
   }
 
+  /**
+   * Tests replacement racing old disconnect preserves the replacement generation.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Replacement racing old disconnect preserves the replacement generation")
   void replacementVersusOldClose() throws Exception {
@@ -79,6 +95,11 @@ class SessionConcurrencyTest {
     assertFalse(registry.unbind(PLAYER_ID, first.physicalConnectionId(), first.generation()));
   }
 
+  /**
+   * Tests recovery completion racing permanent close cannot resurrect a closed session.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Recovery completion racing permanent close cannot resurrect a closed session")
   void recoveryVersusClose() throws Exception {
@@ -94,6 +115,11 @@ class SessionConcurrencyTest {
     assertFalse(registry.finishRecovery(claim));
   }
 
+  /**
+   * Tests logout racing rebind leaves either a live new binding or a completed logout.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Logout racing rebind leaves either a live new binding or a completed logout")
   void logoutVersusRebind() throws Exception {

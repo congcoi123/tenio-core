@@ -55,6 +55,17 @@ import static org.mockito.Mockito.when;
  */
 class CommandContextRejectionTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    CommandContextRejectionTest() {
+    }
+
+    /**
+     * Tests missing context is rejected before copying or dispatch.
+     *
+     * @param code fixture code
+     */
     @ParameterizedTest
     @ValueSource(shorts = {41, 42})
     void missingContextIsRejectedBeforeCopyingOrDispatch(short code) {
@@ -76,6 +87,12 @@ class CommandContextRejectionTest {
         }
     }
 
+    /**
+     * Tests automatic routing rejects room commands before joining without falling back to events.
+     *
+     * @param monitoring fixture monitoring
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void automaticRoutingRejectsRoomCommandsBeforeJoiningWithoutFallingBackToEvents(boolean monitoring) throws Exception {
@@ -111,6 +128,11 @@ class CommandContextRejectionTest {
         }
     }
 
+    /**
+     * Tests genuine inline handler failures still propagate.
+     *
+     * @param monitoring fixture monitoring
+     */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void genuineInlineHandlerFailuresStillPropagate(boolean monitoring) {
@@ -131,6 +153,15 @@ class CommandContextRejectionTest {
      */
     @ClientCommand(value = 41, execution = ExecutionMode.SESSION)
     static class SessionCommand extends AbstractClientCommandHandler<Player, DataCollection> {
+
+        /**
+         * Creates the session command fixture.
+         */
+        SessionCommand() {
+        }
+        /**
+         * Fixture calls.
+         */
         final AtomicInteger calls = new AtomicInteger();
 
         @Override
@@ -144,6 +175,12 @@ class CommandContextRejectionTest {
      */
     @ClientCommand(value = 42, execution = ExecutionMode.ROOM)
     static class RoomCommand extends SessionCommand {
+
+        /**
+         * Creates the room command fixture.
+         */
+        RoomCommand() {
+        }
     }
 
     /**
@@ -151,6 +188,12 @@ class CommandContextRejectionTest {
      */
     @ClientCommand(value = 43)
     static class FailingCommand extends AbstractClientCommandHandler<Player, DataCollection> {
+
+        /**
+         * Creates the failing command fixture.
+         */
+        FailingCommand() {
+        }
         @Override
         public void execute(Player player, DataCollection message) {
             throw new IllegalStateException("application failure");

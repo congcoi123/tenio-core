@@ -32,6 +32,12 @@ import org.junit.jupiter.params.converter.SimpleArgumentConverter;
  */
 public class StringArrayConverter extends SimpleArgumentConverter {
 
+    /**
+     * Creates the string array converter fixture.
+     */
+    public StringArrayConverter() {
+    }
+
   @Override
   protected Object convert(Object source, Class<?> targetType) throws ArgumentConversionException {
     if (source instanceof String && String[].class.isAssignableFrom(targetType)) {

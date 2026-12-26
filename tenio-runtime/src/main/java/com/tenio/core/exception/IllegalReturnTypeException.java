@@ -37,6 +37,12 @@ import java.io.Serial;
  */
 public final class IllegalReturnTypeException extends RuntimeException {
 
+  /**
+   * Creates the exception for an unsupported return type.
+   */
+  public IllegalReturnTypeException() {
+  }
+
   @Serial
   private static final long serialVersionUID = 4084969089509262613L;
 }

@@ -34,7 +34,19 @@ import java.util.concurrent.CountDownLatch;
 @SystemCommand(label = "bgcmd", usage = {}, description = "bg", isBackgroundRunning = true)
 class BgCommandHandler extends AbstractSystemCommandHandler {
 
+    /**
+     * Creates the bg command handler fixture.
+     */
+    BgCommandHandler() {
+    }
+
+  /**
+   * Fixture executed.
+   */
   volatile boolean executed = false;
+  /**
+   * Fixture latch.
+   */
   final CountDownLatch latch = new CountDownLatch(1);
 
   @Override

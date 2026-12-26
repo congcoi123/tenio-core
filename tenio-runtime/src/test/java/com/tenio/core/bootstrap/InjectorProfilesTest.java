@@ -54,8 +54,19 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Profile selection across injector discovery, creation and registration")
 class InjectorProfilesTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    InjectorProfilesTest() {
+    }
+
   private final Injector injector = new Injector();
 
+  /**
+   * Prepares the fixtures used by each test.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @BeforeEach
   void resetSideEffects() throws Exception {
     resetInjector();
@@ -75,12 +86,22 @@ class InjectorProfilesTest {
     CommandFixtures.gameConstructions = 0;
   }
 
+  /**
+   * Releases resources allocated by the test.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @AfterEach
   void resetInjector() throws Exception {
     injector.setProfiles(Set.of());
     injector.scanPackages(null);
   }
 
+  /**
+   * Tests class selection prevents inactive construction and keeps shared components.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void classSelectionPreventsInactiveConstructionAndKeepsSharedComponents() throws Exception {
     scan(ComponentFixtures.class, "world");
@@ -96,6 +117,11 @@ class InjectorProfilesTest {
     assertEquals(0, ComponentFixtures.eventConstructions);
   }
 
+  /**
+   * Tests game profile selects event handlers and excludes world settings.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void gameProfileSelectsEventHandlersAndExcludesWorldSettings() throws Exception {
     scan(ComponentFixtures.class, "game");
@@ -109,6 +135,11 @@ class InjectorProfilesTest {
     assertEquals(1, ComponentFixtures.eventConstructions);
   }
 
+  /**
+   * Tests all annotations on A class must match before discovery.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void allAnnotationsOnAClassMustMatchBeforeDiscovery() throws Exception {
     scan(ComponentFixtures.class, "world");
@@ -121,6 +152,11 @@ class InjectorProfilesTest {
     assertNotNull(injector.getBean(ComponentFixtures.CombinedEventHandler.class));
   }
 
+  /**
+   * Tests overlapping providers reject an ambiguous unnamed lookup.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void overlappingProvidersRejectAnAmbiguousUnnamedLookup() throws Exception {
     scan(ComponentFixtures.class, "world", "game");
@@ -129,6 +165,11 @@ class InjectorProfilesTest {
         () -> injector.getBean(ComponentFixtures.Service.class));
   }
 
+  /**
+   * Tests no active profiles still includes unrestricted definitions.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void noActiveProfilesStillIncludesUnrestrictedDefinitions() throws Exception {
     scan(ComponentFixtures.class);
@@ -139,6 +180,11 @@ class InjectorProfilesTest {
     assertEquals(0, ComponentFixtures.gameConstructions);
   }
 
+  /**
+   * Tests factory method and return type selection precede invocation.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void factoryMethodAndReturnTypeSelectionPrecedeInvocation() throws Exception {
     scan(FactoryFixtures.class, "world");
@@ -152,6 +198,11 @@ class InjectorProfilesTest {
     assertEquals(0, FactoryFixtures.restrictedReturnInvocations);
   }
 
+  /**
+   * Tests inactive factory is not constructed even when its methods match.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void inactiveFactoryIsNotConstructedEvenWhenItsMethodsMatch() throws Exception {
     scan(FactoryFixtures.class, "game");
@@ -163,6 +214,11 @@ class InjectorProfilesTest {
     assertEquals(0, FactoryFixtures.restrictedReturnInvocations);
   }
 
+  /**
+   * Tests selected return type and named factory beans are created.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void selectedReturnTypeAndNamedFactoryBeansAreCreated() throws Exception {
     scan(FactoryFixtures.class, "world", "game");
@@ -177,6 +233,11 @@ class InjectorProfilesTest {
     assertEquals(1, FactoryFixtures.restrictedReturnInvocations);
   }
 
+  /**
+   * Tests inactive required fields are skipped and missing optional fields remain null.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void inactiveRequiredFieldsAreSkippedAndMissingOptionalFieldsRemainNull() throws Exception {
     scan(FieldFixtures.class, "world");
@@ -196,6 +257,11 @@ class InjectorProfilesTest {
     assertEquals("default", consumer.defaultProduct.name());
   }
 
+  /**
+   * Tests qualifier names do not act as active profile names.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void qualifierNamesDoNotActAsActiveProfileNames() throws Exception {
     scan(FieldFixtures.class, "game");
@@ -212,6 +278,11 @@ class InjectorProfilesTest {
     assertNull(consumer.optionalGame);
   }
 
+  /**
+   * Tests field annotation restrictions combine and class qualifiers disambiguate.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void fieldAnnotationRestrictionsCombineAndClassQualifiersDisambiguate() throws Exception {
     scan(FieldFixtures.class, "world", "game");
@@ -226,12 +297,18 @@ class InjectorProfilesTest {
     assertSame(injector.getBean(FieldFixtures.Product.class), consumer.defaultProduct);
   }
 
+  /**
+   * Tests required class qualifier cannot fall back to another active profile.
+   */
   @Test
   void requiredClassQualifierCannotFallBackToAnotherActiveProfile() {
     assertThrows(NoImplementedClassFoundException.class,
         () -> scan(FieldFixtures.class, "world", "require-game"));
   }
 
+  /**
+   * Tests required named qualifier cannot silently skip an excluded factory bean.
+   */
   @Test
   void requiredNamedQualifierCannotSilentlySkipAnExcludedFactoryBean() {
     var exception = assertThrows(NoImplementedClassFoundException.class,
@@ -240,6 +317,9 @@ class InjectorProfilesTest {
         + FieldFixtures.Product.class.getName(), exception.getMessage());
   }
 
+  /**
+   * Tests null factory result cannot satisfy A required field.
+   */
   @Test
   void nullFactoryResultCannotSatisfyARequiredField() {
     var exception = assertThrows(NoImplementedClassFoundException.class,
@@ -248,6 +328,11 @@ class InjectorProfilesTest {
         + FieldFixtures.Product.class.getName(), exception.getMessage());
   }
 
+  /**
+   * Tests rest class and method selection precede mapping invocation.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void restClassAndMethodSelectionPrecedeMappingInvocation() throws Exception {
     scan(RestFixtures.class, "world");
@@ -260,6 +345,11 @@ class InjectorProfilesTest {
     assertEquals(0, RestFixtures.combinedInvocations);
   }
 
+  /**
+   * Tests rest method requires both its own and its controllers profiles.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void restMethodRequiresBothItsOwnAndItsControllersProfiles() throws Exception {
     scan(RestFixtures.class, "game");
@@ -272,6 +362,11 @@ class InjectorProfilesTest {
     assertEquals(1, RestFixtures.combinedInvocations);
   }
 
+  /**
+   * Tests profile change removes mappings from the previous scan.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void profileChangeRemovesMappingsFromThePreviousScan() throws Exception {
     scan(RestFixtures.class, "world");
@@ -281,6 +376,11 @@ class InjectorProfilesTest {
     assertEquals(Set.of("game/status"), injector.getServletBeansMap().keySet());
   }
 
+  /**
+   * Tests disjoint command profiles reuse keys and inject selected handlers.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void disjointCommandProfilesReuseKeysAndInjectSelectedHandlers() throws Exception {
     scan(CommandFixtures.class, "world");
@@ -299,6 +399,11 @@ class InjectorProfilesTest {
     assertEquals(1, injector.getSystemCommandManager().getHandlers().size());
   }
 
+  /**
+   * Tests profile changes replace command handlers and clear inactive registrations.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void profileChangesReplaceCommandHandlersAndClearInactiveRegistrations() throws Exception {
     scan(CommandFixtures.class, "world");

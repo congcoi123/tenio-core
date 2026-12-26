@@ -534,6 +534,8 @@ public final class Injector extends SystemLogger {
 
     /**
      * Returns the jobs registered on fully injected instances during this scan.
+     *
+     * @return the application's job scheduler
      */
     public ScheduledJobs getScheduledJobs() {
         return scheduledJobs;

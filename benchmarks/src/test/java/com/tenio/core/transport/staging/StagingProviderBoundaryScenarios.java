@@ -84,6 +84,9 @@ final class StagingProviderBoundaryScenarios {
         System.out.println("Six injected-provider contracts passed in 100 repetitions.");
     }
 
+    /**
+     * Rejects provider without bidirectional streams.
+     */
     static void rejectsProviderWithoutBidirectionalStreams() {
         var provider = new FakeProvider(TransportCapabilities.reliableOrdered(false), loopback(PORT));
         try {
@@ -94,6 +97,11 @@ final class StagingProviderBoundaryScenarios {
         }
     }
 
+    /**
+     * Rejects unexpected bound address.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     static void rejectsUnexpectedBoundAddress() throws Exception {
         for (InetSocketAddress reported : new InetSocketAddress[]{
                 new InetSocketAddress("127.0.0.2", PORT), loopback(PORT + 1), null}) {
@@ -114,6 +122,11 @@ final class StagingProviderBoundaryScenarios {
         }
     }
 
+    /**
+     * Rejects connection without drain.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     static void rejectsConnectionWithoutDrain() throws Exception {
         var provider = new FakeProvider(STREAMS, loopback(PORT));
         var calls = new AtomicInteger();
@@ -132,6 +145,11 @@ final class StagingProviderBoundaryScenarios {
         }
     }
 
+    /**
+     * Rejects non loopback peer.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     static void rejectsNonLoopbackPeer() throws Exception {
         var provider = new FakeProvider(STREAMS, loopback(PORT));
         var calls = new AtomicInteger();
@@ -148,6 +166,11 @@ final class StagingProviderBoundaryScenarios {
         }
     }
 
+    /**
+     * Dispatches and drains through only spi.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     static void dispatchesAndDrainsThroughOnlySpi() throws Exception {
         var provider = new FakeProvider(STREAMS, loopback(PORT));
         var handle = new AtomicReference<StreamPacketEndpoint.ApplicationConnection>();
@@ -190,6 +213,11 @@ final class StagingProviderBoundaryScenarios {
         }
     }
 
+    /**
+     * Failed drain still waits for cleanup.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     static void failedDrainStillWaitsForCleanup() throws Exception {
         var provider = new FakeProvider(STREAMS, loopback(PORT));
         var cleanup = new AtomicReference<Throwable>();

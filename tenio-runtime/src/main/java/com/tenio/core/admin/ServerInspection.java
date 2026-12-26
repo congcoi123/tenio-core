@@ -51,20 +51,44 @@ public final class ServerInspection {
     private final Network network;
     private final boolean queueDiagnostics;
 
+    /**
+     * Creates a local inspector for the running server.
+     *
+     * @param server the inspected server
+     * @param network the network that supplies transport information
+     */
     public ServerInspection(Server server, Network network) {
         this(server, network, false);
     }
 
+    /**
+     * Creates a local inspector for the running server.
+     *
+     * @param server the inspected server
+     * @param network the network that supplies transport information
+     * @param queueDiagnostics whether to include detailed queue metrics
+     */
     public ServerInspection(Server server, Network network, boolean queueDiagnostics) {
         this.server = server;
         this.network = network;
         this.queueDiagnostics = queueDiagnostics;
     }
 
+    /**
+     * Returns the operator history associated with this inspector.
+     *
+     * @return the bounded operational history
+     */
     public OperationalHistory history() {
         return network.getConnectionManager().getOperationalHistory();
     }
 
+    /**
+     * Evaluates a local inspection request.
+     *
+     * @param input the requested inspection command
+     * @return rows for the selected inspection view
+     */
     public InspectionResult query(String input) {
         input = AdminCommands.normalize(input);
         boolean fullList = AdminCommands.opensFullList(input);

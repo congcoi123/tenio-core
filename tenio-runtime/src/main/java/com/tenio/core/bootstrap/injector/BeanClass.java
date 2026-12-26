@@ -47,6 +47,9 @@ import com.tenio.core.bootstrap.annotation.BeanFactory;
  * @see Injector
  * @see Bean
  * @see BeanFactory
+ *
+ * @param clazz concrete class eligible for injection
+ * @param name name used to identify the registration
  * @since 0.5.0
  */
 public record BeanClass(Class<?> clazz, String name) {

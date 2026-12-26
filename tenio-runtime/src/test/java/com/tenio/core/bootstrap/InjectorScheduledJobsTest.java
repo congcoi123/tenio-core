@@ -44,6 +44,17 @@ import org.junit.jupiter.api.Test;
  */
 class InjectorScheduledJobsTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    InjectorScheduledJobsTest() {
+    }
+
+  /**
+   * Tests rescan drops old jobs and registers the wired instance without starting it.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void rescanDropsOldJobsAndRegistersTheWiredInstanceWithoutStartingIt() throws Exception {
     var injector = new Injector();
@@ -63,6 +74,11 @@ class InjectorScheduledJobsTest {
       jobs.shutdown();
     }
   }
+  /**
+   * Tests world discovers maintenance without enabling metrics.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void worldDiscoversMaintenanceWithoutEnablingMetrics() throws Exception {
     var injector = new Injector();

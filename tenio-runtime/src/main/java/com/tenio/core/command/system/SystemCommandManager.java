@@ -153,6 +153,12 @@ public final class SystemCommandManager extends SystemLogger {
     invoke(rawMessage, null);
   }
 
+  /**
+   * Parses and dispatches a local command using the supplied output consumer.
+   *
+   * @param rawMessage text to parse as a command
+   * @param output consumer for command responses
+   */
   public void invoke(String rawMessage, Consumer<String> output) {
     if (stopping.get()) {
       return;

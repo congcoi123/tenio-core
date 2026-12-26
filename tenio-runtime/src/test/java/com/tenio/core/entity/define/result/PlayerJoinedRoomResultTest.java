@@ -32,6 +32,16 @@ import org.junit.jupiter.api.Test;
  * Exercises player joined room result behavior through {@code testValueOf}.
  */
 class PlayerJoinedRoomResultTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  PlayerJoinedRoomResultTest() {
+  }
+
+  /**
+   * Verifies enum lookup by the declared constant name.
+   */
   @Test
   void testValueOf() {
     assertEquals("SUCCESS", PlayerJoinedRoomResult.valueOf("SUCCESS").toString());

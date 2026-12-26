@@ -42,12 +42,24 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ExceptionUtility")
 class ExceptionUtilityTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ExceptionUtilityTest() {
+    }
+
+  /**
+   * Tests messageContains returns false when exception is null.
+   */
   @Test
   @DisplayName("Test messageContains returns false when exception is null")
   void testMessageContainsWithNullException() {
     assertFalse(ExceptionUtility.messageContains(null, Set.of("keyword")));
   }
 
+  /**
+   * Tests messageContains returns false when message is null.
+   */
   @Test
   @DisplayName("Test messageContains returns false when message is null")
   void testMessageContainsWithNullMessage() {
@@ -55,6 +67,9 @@ class ExceptionUtilityTest {
     assertFalse(ExceptionUtility.messageContains(ex, Set.of("keyword")));
   }
 
+  /**
+   * Tests messageContains returns false when keywords is null.
+   */
   @Test
   @DisplayName("Test messageContains returns false when keywords is null")
   void testMessageContainsWithNullKeywords() {
@@ -62,6 +77,9 @@ class ExceptionUtilityTest {
     assertFalse(ExceptionUtility.messageContains(ex, null));
   }
 
+  /**
+   * Tests messageContains returns false when keywords is empty.
+   */
   @Test
   @DisplayName("Test messageContains returns false when keywords is empty")
   void testMessageContainsWithEmptyKeywords() {
@@ -69,6 +87,9 @@ class ExceptionUtilityTest {
     assertFalse(ExceptionUtility.messageContains(ex, Set.of()));
   }
 
+  /**
+   * Tests messageContains returns true when keyword is found.
+   */
   @Test
   @DisplayName("Test messageContains returns true when keyword is found")
   void testMessageContainsWithMatchingKeyword() {
@@ -76,6 +97,9 @@ class ExceptionUtilityTest {
     assertTrue(ExceptionUtility.messageContains(ex, Set.of("broken pipe")));
   }
 
+  /**
+   * Tests messageContains is case insensitive.
+   */
   @Test
   @DisplayName("Test messageContains is case insensitive")
   void testMessageContainsIsCaseInsensitive() {
@@ -83,6 +107,9 @@ class ExceptionUtilityTest {
     assertTrue(ExceptionUtility.messageContains(ex, ExceptionUtility.IGNORE_LOGGING_EXCEPTIONS));
   }
 
+  /**
+   * Tests messageContains with keyword in mixed case message.
+   */
   @Test
   @DisplayName("Test messageContains with keyword in mixed case message")
   void testMessageContainsMixedCaseMessage() {
@@ -90,6 +117,9 @@ class ExceptionUtilityTest {
     assertTrue(ExceptionUtility.messageContains(ex, ExceptionUtility.IGNORE_LOGGING_EXCEPTIONS));
   }
 
+  /**
+   * Tests messageContains returns false when no keyword matches.
+   */
   @Test
   @DisplayName("Test messageContains returns false when no keyword matches")
   void testMessageContainsNoMatch() {
@@ -97,6 +127,9 @@ class ExceptionUtilityTest {
     assertFalse(ExceptionUtility.messageContains(ex, Set.of("broken pipe", "connection reset")));
   }
 
+  /**
+   * Tests messageContains handles null keyword inside the set.
+   */
   @Test
   @DisplayName("Test messageContains handles null keyword inside the set")
   void testMessageContainsWithNullKeywordInSet() {
@@ -107,18 +140,29 @@ class ExceptionUtilityTest {
     assertTrue(ExceptionUtility.messageContains(ex, keywords));
   }
 
+  /**
+   * Tests ignore logging exceptions contains broken pipe.
+   */
   @Test
   @DisplayName("Test IGNORE_LOGGING_EXCEPTIONS constant contains 'broken pipe'")
   void testIgnoreLoggingExceptionsContainsBrokenPipe() {
     assertTrue(ExceptionUtility.IGNORE_LOGGING_EXCEPTIONS.contains("broken pipe"));
   }
 
+  /**
+   * Tests ignore logging exceptions contains connection reset.
+   */
   @Test
   @DisplayName("Test IGNORE_LOGGING_EXCEPTIONS constant contains 'connection reset'")
   void testIgnoreLoggingExceptionsContainsConnectionReset() {
     assertTrue(ExceptionUtility.IGNORE_LOGGING_EXCEPTIONS.contains("connection reset"));
   }
 
+  /**
+   * Tests private constructor throws UnsupportedOperationException.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test private constructor throws UnsupportedOperationException")
   void testPrivateConstructorThrows() throws Exception {

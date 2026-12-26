@@ -41,6 +41,12 @@ import java.util.Iterator;
  */
 public final class AutoCleanOrphanConnectionTask extends SystemLogger {
 
+  /**
+   * Creates the maintenance task for connections without an associated player.
+   */
+  public AutoCleanOrphanConnectionTask() {
+  }
+
   private ConnectionManager sessionManager;
 
   /** Runs one cleanup pass. */

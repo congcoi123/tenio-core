@@ -80,12 +80,23 @@ import org.junit.jupiter.api.Test;
 /** Regression tests for actionable collision diagnostics, captured through the public logger. */
 class InjectorCollisionDiagnosticsTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    InjectorCollisionDiagnosticsTest() {
+    }
+
   private final Injector injector = new Injector();
   private LoggerContext loggerContext;
   private Configuration loggingConfiguration;
   private LoggerConfig previousLogger;
   private WarningAppender warnings;
 
+  /**
+   * Prepares the fixtures used by each test.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @BeforeEach
   void captureWarnings() throws Exception {
     resetInjector();
@@ -102,6 +113,11 @@ class InjectorCollisionDiagnosticsTest {
     assertTrue(injector.isWarnEnabled(), "No-warning assertions must run with warnings enabled");
   }
 
+  /**
+   * Releases resources allocated by the test.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @AfterEach
   void restoreLoggingAndInjector() throws Exception {
     try {
@@ -120,6 +136,11 @@ class InjectorCollisionDiagnosticsTest {
     }
   }
 
+  /**
+   * Tests object mapper and http utility do not warn for their shared serializable marker.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void objectMapperAndHttpUtilityDoNotWarnForTheirSharedSerializableMarker() throws Exception {
     scan("serializable-unused");
@@ -129,6 +150,11 @@ class InjectorCollisionDiagnosticsTest {
     assertNoCollisionWarnings();
   }
 
+  /**
+   * Tests unused service overlap is quiet but an ambiguous get bean lookup warns and fails.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void unusedServiceOverlapIsQuietButAnAmbiguousGetBeanLookupWarnsAndFails() throws Exception {
     scan("service-unused");
@@ -142,6 +168,11 @@ class InjectorCollisionDiagnosticsTest {
     assertNoProfileCollisionWarnings();
   }
 
+  /**
+   * Tests class qualified service injection does not warn.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void classQualifiedServiceInjectionDoesNotWarn() throws Exception {
     scan("service-qualified");
@@ -152,6 +183,11 @@ class InjectorCollisionDiagnosticsTest {
     assertNoCollisionWarnings();
   }
 
+  /**
+   * Tests name qualified factory injection does not warn.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void nameQualifiedFactoryInjectionDoesNotWarn() throws Exception {
     scan("name-qualified");
@@ -164,6 +200,11 @@ class InjectorCollisionDiagnosticsTest {
     assertNoCollisionWarnings();
   }
 
+  /**
+   * Tests profile excluded required and optional fields do not produce ambiguity warnings.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void profileExcludedRequiredAndOptionalFieldsDoNotProduceAmbiguityWarnings() throws Exception {
     scan("inactive-fields");
@@ -176,21 +217,33 @@ class InjectorCollisionDiagnosticsTest {
     assertNoCollisionWarnings();
   }
 
+  /**
+   * Tests required serializable injection warns with its target and fails.
+   */
   @Test
   void requiredSerializableInjectionWarnsWithItsTargetAndFails() {
     assertAmbiguousField("serializable-required", SerializableTarget.class, Serializable.class);
   }
 
+  /**
+   * Tests optional service injection still warns and fails when providers are ambiguous.
+   */
   @Test
   void optionalServiceInjectionStillWarnsAndFailsWhenProvidersAreAmbiguous() {
     assertAmbiguousField("service-optional", OptionalConsumer.class, Service.class);
   }
 
+  /**
+   * Tests inherited injection warning identifies the declaring class and field.
+   */
   @Test
   void inheritedInjectionWarningIdentifiesTheDeclaringClassAndField() {
     assertAmbiguousField("service-inherited", InheritedParent.class, Service.class);
   }
 
+  /**
+   * Tests ambiguous runtime factory products report both name and class qualifiers.
+   */
   @Test
   void ambiguousRuntimeFactoryProductsReportBothNameAndClassQualifiers() {
     assertAmbiguousField("runtime-qualified-ambiguous",
@@ -198,6 +251,9 @@ class InjectorCollisionDiagnosticsTest {
     assertDiagnostic("[INJECTION AMBIGUITY]", "chosen", RuntimeProduct.class.getName());
   }
 
+  /**
+   * Tests duplicate factory registrations still warn and fail.
+   */
   @Test
   void duplicateFactoryRegistrationsStillWarnAndFail() {
     assertThrows(DuplicatedBeanCreationException.class, () -> scan("duplicate-beans"));
@@ -205,6 +261,11 @@ class InjectorCollisionDiagnosticsTest {
         "bean:" + NamedService.class.getName() + ":duplicate", DuplicateFactory.class.getName());
   }
 
+  /**
+   * Tests duplicate client and system command registrations still warn.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void duplicateClientAndSystemCommandRegistrationsStillWarn() throws Exception {
     injector.setProfiles(Set.of("duplicate-commands", "monitor"));
@@ -217,6 +278,9 @@ class InjectorCollisionDiagnosticsTest {
         FirstSystem.class.getName(), SecondSystem.class.getName());
   }
 
+  /**
+   * Tests duplicate normalized rest paths still warn and fail.
+   */
   @Test
   void duplicateNormalizedRestPathsStillWarnAndFail() {
     assertThrows(DuplicatedBeanCreationException.class, () -> scan("duplicate-rest"));

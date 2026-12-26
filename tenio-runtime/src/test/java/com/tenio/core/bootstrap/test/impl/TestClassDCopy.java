@@ -32,4 +32,10 @@ import com.tenio.core.bootstrap.test.inf.TestInterfaceD;
  */
 @Component
 public class TestClassDCopy implements TestInterfaceD {
+
+  /**
+   * Creates the test class D copy fixture.
+   */
+  public TestClassDCopy() {
+  }
 }

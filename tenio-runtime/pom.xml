@@ -180,6 +180,8 @@
                         </goals>
                         <configuration>
                             <show>package</show>
+                            <!-- Runtime owns the reactor's test sources. The other modules do not publish test JavaDocs. -->
+                            <detectOfflineLinks>false</detectOfflineLinks>
                         </configuration>
                     </execution>
                 </executions>

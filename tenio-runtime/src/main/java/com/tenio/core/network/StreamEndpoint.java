@@ -200,7 +200,15 @@ public final class StreamEndpoint implements OutboundEndpoint {
         rejectedPolicy.sum(), rejectedOther.sum(), ignoredClosing.sum());
   }
 
-  /** Aggregate staged queue admission observations; not end-to-end packet loss. */
+  /**
+   * Aggregate staged queue admission observations; not end-to-end packet loss.
+   *
+   * @param admitted number of writes accepted by the queue
+   * @param rejectedCapacity number of writes rejected at capacity
+   * @param rejectedPolicy number of writes rejected by policy
+   * @param rejectedOther number of writes rejected for other reasons
+   * @param ignoredClosing number of writes ignored during closure
+   */
   public record QueueSnapshot(long admitted, long rejectedCapacity, long rejectedPolicy,
                               long rejectedOther, long ignoredClosing) { }
 
@@ -213,7 +221,12 @@ public final class StreamEndpoint implements OutboundEndpoint {
     return new DatagramSnapshot(datagramsSent.sum(), datagramsDropped.sum());
   }
 
-  /** Completed local sends and locally dropped datagrams for the staged physical routes. */
+  /**
+   * Completed local sends and locally dropped datagrams for the staged physical routes.
+   *
+   * @param sent local send attempts counted as successful
+   * @param dropped local send attempts that were dropped
+   */
   public record DatagramSnapshot(long sent, long dropped) { }
 
   /**

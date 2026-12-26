@@ -40,25 +40,43 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For EventProducer")
 class EventProducerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    EventProducerTest() {
+    }
+
   private EventProducer producer;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     producer = new EventProducer();
   }
 
+  /**
+   * Tests getEventHandler returns non-null handler.
+   */
   @Test
   @DisplayName("getEventHandler returns non-null handler")
   void testGetEventHandlerIsNotNull() {
     assertNotNull(producer.getEventHandler());
   }
 
+  /**
+   * Tests emit returns null when no subscriber is registered.
+   */
   @Test
   @DisplayName("emit returns null when no subscriber is registered")
   void testEmitWithNoSubscriberReturnsNull() {
     assertNull(producer.emit(ServerEvent.SERVER_TEARDOWN));
   }
 
+  /**
+   * Tests emit returns subscriber result when subscriber is registered.
+   */
   @Test
   @DisplayName("emit returns subscriber result when subscriber is registered")
   void testEmitReturnsSubscriberResult() {
@@ -67,6 +85,9 @@ class EventProducerTest {
     assertEquals(42, result);
   }
 
+  /**
+   * Tests clear removes all subscribers so subsequent emit returns null.
+   */
   @Test
   @DisplayName("clear removes all subscribers so subsequent emit returns null")
   void testClearRemovesSubscribers() {

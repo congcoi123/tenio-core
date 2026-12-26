@@ -46,6 +46,17 @@ import org.junit.jupiter.params.provider.EnumSource;
  */
 class OutboundQueueAdmissionTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    OutboundQueueAdmissionTest() {
+    }
+
+    /**
+     * Tests a custom policy can use every slot for any transport.
+     *
+     * @param transport fixture transport
+     */
     @ParameterizedTest
     @EnumSource(value = TransportKind.class, names = {"STREAM", "DATAGRAM", "MESSAGE"})
     void aCustomPolicyCanUseEverySlotForAnyTransport(TransportKind transport) {
@@ -71,6 +82,11 @@ class OutboundQueueAdmissionTest {
         assertEquals(0, queue.statistics().policyDrops());
     }
 
+    /**
+     * Tests no policy decision can bypass packet or byte bounds.
+     *
+     * @param decision fixture decision
+     */
     @ParameterizedTest
     @EnumSource(Decision.class)
     void noPolicyDecisionCanBypassPacketOrByteBounds(Decision decision) {
@@ -110,6 +126,11 @@ class OutboundQueueAdmissionTest {
         }
     }
 
+    /**
+     * Tests capacity rejection restores replacement order and bytes.
+     *
+     * @param decision fixture decision
+     */
     @ParameterizedTest
     @EnumSource(Decision.class)
     void capacityRejectionRestoresReplacementOrderAndBytes(Decision decision) {
@@ -138,6 +159,9 @@ class OutboundQueueAdmissionTest {
         assertSame(original, queue.take());
     }
 
+    /**
+     * Tests a missing policy decision is an unexpected failure and preserves the queued update.
+     */
     @Test
     void aMissingPolicyDecisionIsAnUnexpectedFailureAndPreservesTheQueuedUpdate() {
         var queue = DeliveryPolicyTest.queue(2);

@@ -42,13 +42,25 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ConcurrentQueueManager")
 class ConcurrentQueueManagerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ConcurrentQueueManagerTest() {
+    }
+
   private ConcurrentQueueManager<String> manager;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     manager = new ConcurrentQueueManager<>(3, ConcurrentLinkedQueue::new);
   }
 
+  /**
+   * Tests constructor with valid cacheSize creates queues.
+   */
   @Test
   @DisplayName("Test constructor with valid cacheSize creates queues")
   void testConstructorValid() {
@@ -56,6 +68,9 @@ class ConcurrentQueueManagerTest {
     assertEquals(3, manager.getCacheSize());
   }
 
+  /**
+   * Tests constructor with zero cacheSize throws IllegalArgumentException.
+   */
   @Test
   @DisplayName("Test constructor with zero cacheSize throws IllegalArgumentException")
   void testConstructorZeroCacheSizeThrows() {
@@ -63,6 +78,9 @@ class ConcurrentQueueManagerTest {
         () -> new ConcurrentQueueManager<String>(0, ConcurrentLinkedQueue::new));
   }
 
+  /**
+   * Tests constructor with negative cacheSize throws IllegalArgumentException.
+   */
   @Test
   @DisplayName("Test constructor with negative cacheSize throws IllegalArgumentException")
   void testConstructorNegativeCacheSizeThrows() {
@@ -70,6 +88,9 @@ class ConcurrentQueueManagerTest {
         () -> new ConcurrentQueueManager<String>(-1, ConcurrentLinkedQueue::new));
   }
 
+  /**
+   * Tests getQueueByElementId returns non-null queue.
+   */
   @Test
   @DisplayName("Test getQueueByElementId returns non-null queue")
   void testGetQueueByElementIdReturnsNonNull() {
@@ -78,6 +99,9 @@ class ConcurrentQueueManagerTest {
     assertNotNull(manager.getQueueByElementId(2L));
   }
 
+  /**
+   * Tests getQueueByElementId maps IDs deterministically.
+   */
   @Test
   @DisplayName("Test getQueueByElementId maps IDs deterministically")
   void testGetQueueByElementIdDeterministic() {
@@ -86,18 +110,27 @@ class ConcurrentQueueManagerTest {
     assertEquals(q0, q1);
   }
 
+  /**
+   * Tests getQueueByElementId works for large ID.
+   */
   @Test
   @DisplayName("Test getQueueByElementId works for large ID")
   void testGetQueueByElementIdLargeId() {
     assertNotNull(manager.getQueueByElementId(Long.MAX_VALUE));
   }
 
+  /**
+   * Tests getQueueByElementId works for negative ID.
+   */
   @Test
   @DisplayName("Test getQueueByElementId works for negative ID")
   void testGetQueueByElementIdNegativeId() {
     assertNotNull(manager.getQueueByElementId(-1L));
   }
 
+  /**
+   * Tests getQueueByIndex returns the correct queue.
+   */
   @Test
   @DisplayName("Test getQueueByIndex returns the correct queue")
   void testGetQueueByIndex() {
@@ -106,6 +139,9 @@ class ConcurrentQueueManagerTest {
     assertNotNull(manager.getQueueByIndex(2));
   }
 
+  /**
+   * Tests enqueue and dequeue items from queue.
+   */
   @Test
   @DisplayName("Test enqueue and dequeue items from queue")
   void testEnqueueAndDequeue() {
@@ -114,6 +150,9 @@ class ConcurrentQueueManagerTest {
     assertEquals("item1", queue.poll());
   }
 
+  /**
+   * Tests clear empties all queues.
+   */
   @Test
   @DisplayName("Test clear empties all queues")
   void testClear() {
@@ -126,12 +165,18 @@ class ConcurrentQueueManagerTest {
     assertTrue(manager.getQueueByIndex(2).isEmpty());
   }
 
+  /**
+   * Tests getCacheSize returns configured size.
+   */
   @Test
   @DisplayName("Test getCacheSize returns configured size")
   void testGetCacheSize() {
     assertEquals(3, manager.getCacheSize());
   }
 
+  /**
+   * Tests queue returned by elementId is empty initially.
+   */
   @Test
   @DisplayName("Test queue returned by elementId is empty initially")
   void testQueueIsEmptyInitially() {

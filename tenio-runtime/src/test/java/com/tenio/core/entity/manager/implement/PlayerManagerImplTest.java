@@ -63,9 +63,19 @@ import org.mockito.ArgumentMatchers;
 @DisplayName("Unit Test Cases For PlayerManagerImpl")
 class PlayerManagerImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    PlayerManagerImplTest() {
+    }
+
   private PlayerManager playerManager;
 
-  /** Two simultaneous approvals cannot both claim the last registration. */
+  /**
+   * Two simultaneous approvals cannot both claim the last registration.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void finalPlayerSlotIsAtomicAndReusable() throws Exception {
     assertThrows(IllegalArgumentException.class, () -> playerManager.configurePlayerCapacity(0));
@@ -92,23 +102,35 @@ class PlayerManagerImplTest {
     assertEquals(1, playerManager.getPlayerCount());
   }
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     playerManager = PlayerManagerImpl.newInstance(EventManager.newInstance());
   }
 
+  /**
+   * Tests newInstance creates non-null manager.
+   */
   @Test
   @DisplayName("Test newInstance creates non-null manager")
   void testNewInstance() {
     assertNotNull(PlayerManagerImpl.newInstance(EventManager.newInstance()));
   }
 
+  /**
+   * Tests getSnapshotPlayerCount is zero for fresh manager.
+   */
   @Test
   @DisplayName("Test getSnapshotPlayerCount is zero for fresh manager")
   void testGetSnapshotPlayerCountInitiallyZero() {
     assertEquals(0, playerManager.getSnapshotPlayerCount());
   }
 
+  /**
+   * Tests addPlayer increases player count.
+   */
   @Test
   @DisplayName("Test addPlayer increases player count")
   void testAddPlayerIncreasesCount() {
@@ -117,12 +139,18 @@ class PlayerManagerImplTest {
     assertEquals(1, playerManager.getSnapshotPlayerCount());
   }
 
+  /**
+   * Tests addPlayer with null throws NullPointerException.
+   */
   @Test
   @DisplayName("Test addPlayer with null throws NullPointerException")
   void testAddPlayerNullThrows() {
     assertThrows(NullPointerException.class, () -> playerManager.addPlayer(null));
   }
 
+  /**
+   * Tests addPlayer duplicate throws AddedDuplicatedPlayerException.
+   */
   @Test
   @DisplayName("Test addPlayer duplicate throws AddedDuplicatedPlayerException")
   void testAddPlayerDuplicateThrows() {
@@ -131,6 +159,9 @@ class PlayerManagerImplTest {
     assertThrows(AddedDuplicatedPlayerException.class, () -> playerManager.addPlayer(player));
   }
 
+  /**
+   * Tests createPlayer creates and adds player.
+   */
   @Test
   @DisplayName("Test createPlayer creates and adds player")
   void testCreatePlayer() {
@@ -140,6 +171,9 @@ class PlayerManagerImplTest {
     assertEquals(1, playerManager.getSnapshotPlayerCount());
   }
 
+  /**
+   * Tests createPlayerWithSession with null session throws NullPointerException.
+   */
   @Test
   @DisplayName("Test createPlayerWithSession with null session throws NullPointerException")
   void testCreatePlayerWithSessionNullThrows() {
@@ -147,6 +181,9 @@ class PlayerManagerImplTest {
         () -> playerManager.createPlayerWithConnection("dave", null));
   }
 
+  /**
+   * Tests createPlayerWithSession binds an active fresh session after registering player.
+   */
   @Test
   @DisplayName("Test createPlayerWithSession binds an active fresh session after registering player")
   void testCreatePlayerWithSession() {
@@ -159,6 +196,9 @@ class PlayerManagerImplTest {
     verify(ConnectionContext.require(session)).associatePlayer(player);
   }
 
+  /**
+   * Tests getPlayerByIdentity returns existing player.
+   */
   @Test
   @DisplayName("Test getPlayerByIdentity returns existing player")
   void testGetPlayerByIdentityFound() {
@@ -167,12 +207,18 @@ class PlayerManagerImplTest {
     assertEquals(player, playerManager.getPlayerByIdentity("eve"));
   }
 
+  /**
+   * Tests getPlayerByIdentity returns null for non-existent player.
+   */
   @Test
   @DisplayName("Test getPlayerByIdentity returns null for non-existent player")
   void testGetPlayerByIdentityNotFound() {
     assertNull(playerManager.getPlayerByIdentity("nobody"));
   }
 
+  /**
+   * Tests containsPlayerIdentity returns true when player exists.
+   */
   @Test
   @DisplayName("Test containsPlayerIdentity returns true when player exists")
   void testContainsPlayerIdentityTrue() {
@@ -181,12 +227,18 @@ class PlayerManagerImplTest {
     assertTrue(playerManager.containsPlayerIdentity("frank"));
   }
 
+  /**
+   * Tests containsPlayerIdentity returns false when player does not exist.
+   */
   @Test
   @DisplayName("Test containsPlayerIdentity returns false when player does not exist")
   void testContainsPlayerIdentityFalse() {
     assertFalse(playerManager.containsPlayerIdentity("ghost"));
   }
 
+  /**
+   * Tests getSnapshotPlayersList returns all added players.
+   */
   @Test
   @DisplayName("Test getSnapshotPlayersList returns all added players")
   void testGetSnapshotPlayersList() {
@@ -198,6 +250,9 @@ class PlayerManagerImplTest {
     assertEquals(2, list.size());
   }
 
+  /**
+   * Tests computePlayers iterates all players.
+   */
   @Test
   @DisplayName("Test computePlayers iterates all players")
   void testComputePlayers() {
@@ -213,6 +268,9 @@ class PlayerManagerImplTest {
     assertEquals(1, count.get());
   }
 
+  /**
+   * Tests computePlayers allows the callback to remove a player.
+   */
   @Test
   @DisplayName("computePlayers allows the callback to remove a player")
   void testComputePlayersAllowsCallbackMutation() {
@@ -228,6 +286,9 @@ class PlayerManagerImplTest {
     assertEquals(0, playerManager.getSnapshotPlayerCount());
   }
 
+  /**
+   * Tests removePlayerByIdentity decreases player count.
+   */
   @Test
   @DisplayName("Test removePlayerByIdentity decreases player count")
   void testRemovePlayerByIdentityDecreasesCount() {
@@ -238,6 +299,9 @@ class PlayerManagerImplTest {
     assertEquals(0, playerManager.getSnapshotPlayerCount());
   }
 
+  /**
+   * Tests removePlayerByIdentity for non-existent player throws.
+   */
   @Test
   @DisplayName("Test removePlayerByIdentity for non-existent player throws")
   void testRemovePlayerByIdentityNonExistentThrows() {
@@ -245,6 +309,9 @@ class PlayerManagerImplTest {
         () -> playerManager.removePlayerByIdentity("unknown"));
   }
 
+  /**
+   * Tests clear removes all players.
+   */
   @Test
   @DisplayName("Test clear removes all players")
   void testClearRemovesAllPlayers() {
@@ -256,6 +323,9 @@ class PlayerManagerImplTest {
     assertTrue(playerManager.getSnapshotPlayersList().isEmpty());
   }
 
+  /**
+   * Tests configureMaxIdleTimeInSeconds does not throw.
+   */
   @Test
   @DisplayName("Test configureMaxIdleTimeInSeconds does not throw")
   void testConfigureMaxIdleTimeInSeconds() {
@@ -263,6 +333,11 @@ class PlayerManagerImplTest {
     // no exception expected
   }
 
+  /**
+   * Tests a room membership manager does not clear the configured reconnect grace period.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("A room membership manager does not clear the configured reconnect grace period")
   void testRoomMembershipManagerKeepsReconnectGracePeriod() throws Exception {
@@ -280,6 +355,9 @@ class PlayerManagerImplTest {
     assertTrue(player.isReconnectGracePeriodExpired());
   }
 
+  /**
+   * Tests addPlayer activates and logs in the player.
+   */
   @Test
   @DisplayName("Test addPlayer activates and logs in the player")
   void testAddPlayerSetsActivatedAndLoggedIn() {
@@ -289,6 +367,9 @@ class PlayerManagerImplTest {
     assertTrue(player.isLoggedIn());
   }
 
+  /**
+   * Tests getSnapshotPlayersList is empty initially.
+   */
   @Test
   @DisplayName("Test getSnapshotPlayersList is empty initially")
   void testGetSnapshotPlayersListInitiallyEmpty() {

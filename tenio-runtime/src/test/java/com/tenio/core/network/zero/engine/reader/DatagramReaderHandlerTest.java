@@ -64,8 +64,19 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For DatagramReaderHandler")
 class DatagramReaderHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DatagramReaderHandlerTest() {
+    }
+
   private DatagramReaderHandler handler;
 
+  /**
+   * Prepares the fixtures used by each test.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @BeforeEach
   void setUp() throws IOException {
     handler = new DatagramReaderHandler(
@@ -78,6 +89,11 @@ class DatagramReaderHandlerTest {
     );
   }
 
+  /**
+   * Tests constructor creates a non-null handler.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Constructor creates a non-null handler")
   void testConstructorCreatesHandler() throws Exception {
@@ -85,12 +101,20 @@ class DatagramReaderHandlerTest {
     handler.shutdown();
   }
 
+  /**
+   * Tests shutdown closes the selector without throwing.
+   */
   @Test
   @DisplayName("shutdown closes the selector without throwing")
   void testShutdownDoesNotThrow() {
     assertDoesNotThrow(() -> handler.shutdown());
   }
 
+  /**
+   * Tests openDatagramChannels with cacheSize zero throws IllegalArgumentException.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("openDatagramChannels with cacheSize zero throws IllegalArgumentException")
   void testOpenDatagramChannelsWithZeroCacheSizeThrows() throws Exception {
@@ -99,6 +123,11 @@ class DatagramReaderHandlerTest {
     handler.shutdown();
   }
 
+  /**
+   * Tests openDatagramChannels with negative cacheSize throws IllegalArgumentException.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("openDatagramChannels with negative cacheSize throws IllegalArgumentException")
   void testOpenDatagramChannelsWithNegativeCacheSizeThrows() throws Exception {
@@ -107,6 +136,11 @@ class DatagramReaderHandlerTest {
     handler.shutdown();
   }
 
+  /**
+   * Tests openDatagramChannels with valid cacheSize binds and registers channels without throwing.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("openDatagramChannels with valid cacheSize binds and registers channels without throwing")
   void testOpenDatagramChannelsWithValidCacheSizeDoesNotThrow() throws Exception {
@@ -114,6 +148,11 @@ class DatagramReaderHandlerTest {
     handler.shutdown();
   }
 
+  /**
+   * Tests running() returns immediately when selector is woken up (0 ready keys).
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running() returns immediately when selector is woken up (0 ready keys)")
   void testRunningWithWakeupReturnsImmediately() throws Exception {
@@ -126,6 +165,11 @@ class DatagramReaderHandlerTest {
     handler.shutdown();
   }
 
+  /**
+   * Tests running() reads UDP data and calls datagramIoHandler.channelRead when no session found.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running() reads UDP data and calls datagramIoHandler.channelRead when no session found")
   void testRunningWithRealUdpDataCallsChannelRead() throws Exception {
@@ -189,6 +233,11 @@ class DatagramReaderHandlerTest {
     return -1;
   }
 
+  /**
+   * Tests running() reads UDP data and calls datagramIoHandler.sessionRead when activated session found.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running() reads UDP data and calls datagramIoHandler.sessionRead when activated session found")
   void testRunningWithActivatedSessionCallsSessionRead() throws Exception {
@@ -216,6 +265,11 @@ class DatagramReaderHandlerTest {
     udpHandler.shutdown();
   }
 
+  /**
+   * Tests running() reads UDP data and skips sessionRead when session is inactive.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("running() reads UDP data and skips sessionRead when session is inactive")
   void testRunningWithInactiveSessionSkipsSessionRead() throws Exception {
@@ -243,6 +297,11 @@ class DatagramReaderHandlerTest {
     udpHandler.shutdown();
   }
 
+  /**
+   * Tests readUpdData with Exception from receive calls channelException.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("readUpdData with Exception from receive calls channelException")
   void testReadUpdDataWithExceptionFromReceiveCallsChannelException() throws Exception {

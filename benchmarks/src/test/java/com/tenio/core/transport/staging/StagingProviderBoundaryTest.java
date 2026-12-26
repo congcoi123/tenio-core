@@ -29,30 +29,64 @@ import org.junit.jupiter.api.Test;
 /** Verifies staging against a provider implemented solely with SPI contracts. */
 class StagingProviderBoundaryTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    StagingProviderBoundaryTest() {
+    }
+
+    /**
+     * Tests rejects provider without bidirectional streams.
+     */
     @Test
     void rejectsProviderWithoutBidirectionalStreams() {
         StagingProviderBoundaryScenarios.rejectsProviderWithoutBidirectionalStreams();
     }
 
+    /**
+     * Tests rejects unexpected bound address.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void rejectsUnexpectedBoundAddress() throws Exception {
         StagingProviderBoundaryScenarios.rejectsUnexpectedBoundAddress();
     }
 
+    /**
+     * Tests rejects connection without drain.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void rejectsConnectionWithoutDrain() throws Exception {
         StagingProviderBoundaryScenarios.rejectsConnectionWithoutDrain();
     }
 
+    /**
+     * Tests rejects non loopback peer.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void rejectsNonLoopbackPeer() throws Exception {
         StagingProviderBoundaryScenarios.rejectsNonLoopbackPeer();
     }
 
+    /**
+     * Tests dispatches and drains through only spi.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void dispatchesAndDrainsThroughOnlySpi() throws Exception {
         StagingProviderBoundaryScenarios.dispatchesAndDrainsThroughOnlySpi();
     }
+    /**
+     * Tests failed drain still waits for cleanup.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void failedDrainStillWaitsForCleanup() throws Exception {
         StagingProviderBoundaryScenarios.failedDrainStillWaitsForCleanup();

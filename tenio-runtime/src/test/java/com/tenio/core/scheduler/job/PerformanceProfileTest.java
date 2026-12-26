@@ -37,6 +37,17 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 class PerformanceProfileTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    PerformanceProfileTest() {
+    }
+
+    /**
+     * Tests performance sampler is selected only by its profile.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void performanceSamplerIsSelectedOnlyByItsProfile() throws Exception {
         var plain = new Injector();

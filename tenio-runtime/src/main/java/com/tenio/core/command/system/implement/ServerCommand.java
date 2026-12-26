@@ -51,6 +51,9 @@ public final class ServerCommand extends AbstractSystemCommandHandler {
   private final BooleanSupplier restartEnabled;
   private final IntConsumer exit;
 
+  /**
+   * Creates the local console command for orderly server shutdown or supervised restart.
+   */
   public ServerCommand() {
     this(() -> ServerImpl.getInstance().shutdown(),
         () -> Boolean.getBoolean("tenio.supervisedRestart"), System::exit);

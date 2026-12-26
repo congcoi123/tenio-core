@@ -48,8 +48,17 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For ClientCommandManager")
 class ClientCommandManagerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ClientCommandManagerTest() {
+    }
+
   private ClientCommandManager manager;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     manager = new ClientCommandManager();
@@ -63,6 +72,9 @@ class ClientCommandManagerTest {
     };
   }
 
+  /**
+   * Tests registerCommand adds a handler that can be retrieved by code.
+   */
   @Test
   @DisplayName("registerCommand adds a handler that can be retrieved by code")
   void testRegisterCommandAndGetHandler() {
@@ -71,6 +83,9 @@ class ClientCommandManagerTest {
     assertEquals(handler, manager.getHandler((short) 1));
   }
 
+  /**
+   * Tests registerCommand with duplicate code throws AddedDuplicatedClientCommandException.
+   */
   @Test
   @DisplayName("registerCommand with duplicate code throws AddedDuplicatedClientCommandException")
   void testRegisterDuplicateCodeThrows() {
@@ -79,12 +94,18 @@ class ClientCommandManagerTest {
         () -> manager.registerCommand((short) 1, stubHandler()));
   }
 
+  /**
+   * Tests getHandler for unregistered code returns null.
+   */
   @Test
   @DisplayName("getHandler for unregistered code returns null")
   void testGetHandlerUnknownCodeReturnsNull() {
     assertNull(manager.getHandler((short) 99));
   }
 
+  /**
+   * Tests getHandlers returns all registered handlers.
+   */
   @Test
   @DisplayName("getHandlers returns all registered handlers")
   void testGetHandlersReturnsAllRegistered() {
@@ -97,6 +118,9 @@ class ClientCommandManagerTest {
     assertTrue(manager.getHandlers().containsKey((short) 2));
   }
 
+  /**
+   * Tests getHandlersAsList returns list of all registered handlers.
+   */
   @Test
   @DisplayName("getHandlersAsList returns list of all registered handlers")
   void testGetHandlersAsListReturnsAll() {
@@ -105,6 +129,9 @@ class ClientCommandManagerTest {
     assertEquals(2, manager.getHandlersAsList().size());
   }
 
+  /**
+   * Tests invoke with registered code calls execute on the handler.
+   */
   @Test
   @DisplayName("invoke with registered code calls execute on the handler")
   void testInvokeCallsExecute() {
@@ -118,6 +145,9 @@ class ClientCommandManagerTest {
     verify(handler).execute(player, message);
   }
 
+  /**
+   * Tests invoke with unknown code does nothing.
+   */
   @Test
   @DisplayName("invoke with unknown code does nothing")
   void testInvokeUnknownCodeDoesNothing() {
@@ -127,6 +157,9 @@ class ClientCommandManagerTest {
     manager.invoke((short) 99, player, message);
   }
 
+  /**
+   * Tests clear removes all registered handlers.
+   */
   @Test
   @DisplayName("clear removes all registered handlers")
   void testClearEmptiesManager() {
@@ -137,6 +170,9 @@ class ClientCommandManagerTest {
     assertNull(manager.getHandler((short) 1));
   }
 
+  /**
+   * Tests getHandlers returns empty map initially.
+   */
   @Test
   @DisplayName("getHandlers returns empty map initially")
   void testInitiallyEmpty() {
@@ -144,6 +180,9 @@ class ClientCommandManagerTest {
     assertTrue(manager.getHandlers().isEmpty());
   }
 
+  /**
+   * Tests omitted rate leaves command unrestricted even with an explicit burst.
+   */
   @Test
   void omittedRateLeavesCommandUnrestrictedEvenWithAnExplicitBurst() {
     var handler = new BurstOnlyCommand();
@@ -157,6 +196,9 @@ class ClientCommandManagerTest {
     Mockito.verifyNoInteractions(player);
   }
 
+  /**
+   * Tests omitted burst uses the rate for bucket capacity.
+   */
   @Test
   void omittedBurstUsesTheRateForBucketCapacity() {
     manager.registerCommand((short) 11, new RateOnlyCommand());
@@ -164,6 +206,9 @@ class ClientCommandManagerTest {
     assertEquals(new CommandLimits.Counts(1, 0), manager.limitCounts().get((short) 11));
   }
 
+  /**
+   * Tests describes named commands and falls back to the handler class name.
+   */
   @Test
   void describesNamedCommandsAndFallsBackToTheHandlerClassName() {
     manager.registerCommand((short) 10, new BurstOnlyCommand());
@@ -203,6 +248,9 @@ class ClientCommandManagerTest {
     }
   }
 
+  /**
+   * Tests one players burst does not consume another players allowance.
+   */
   @Test
   void onePlayersBurstDoesNotConsumeAnotherPlayersAllowance() {
     var first = mock(Player.class);

@@ -105,6 +105,11 @@ public final class LocalPilotProcessScenarios {
     }
   }
 
+  /**
+   * Reversible route rehearsal.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void reversibleRouteRehearsal() throws Exception {
     try (var baseline = Child.start(BASELINE_REPLY, 0);
          var candidate = Child.start(CANDIDATE_REPLY, 0);

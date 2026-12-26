@@ -28,4 +28,10 @@ package com.tenio.core.bootstrap.test.impl;
  * Fixture test class b type used by {@code TestClassB}.
  */
 public class TestClassB {
+
+  /**
+   * Creates the test class B fixture.
+   */
+  public TestClassB() {
+  }
 }

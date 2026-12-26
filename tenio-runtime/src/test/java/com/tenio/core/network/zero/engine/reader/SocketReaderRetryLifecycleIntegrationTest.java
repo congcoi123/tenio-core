@@ -61,6 +61,17 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Socket reader retry lifecycle integration")
 class SocketReaderRetryLifecycleIntegrationTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SocketReaderRetryLifecycleIntegrationTest() {
+    }
+
+  /**
+   * Tests remote EOF retires the old generation before a replacement connection registers.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("remote EOF retires the old generation before a replacement connection registers")
   void remoteEofRetiresOldGenerationBeforeReplacement() throws Exception {
@@ -124,6 +135,11 @@ class SocketReaderRetryLifecycleIntegrationTest {
     }
   }
 
+  /**
+   * Tests reader shutdown retires pending writer retry registrations.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("reader shutdown retires pending writer retry registrations")
   void readerShutdownRetiresPendingRetryRegistration() throws Exception {
@@ -160,6 +176,11 @@ class SocketReaderRetryLifecycleIntegrationTest {
     }
   }
 
+  /**
+   * Tests concrete SessionImpl close retires a pending live-selector retry ticket.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("concrete SessionImpl close retires a pending live-selector retry ticket")
   void sessionCloseRetiresPendingLiveRetryTicket() throws Exception {
@@ -202,6 +223,11 @@ class SocketReaderRetryLifecycleIntegrationTest {
     }
   }
 
+  /**
+   * Tests writer shutdown invalidates a pending retry registration.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("writer shutdown invalidates a pending retry registration")
   void writerShutdownInvalidatesPendingRetryRegistration() throws Exception {
@@ -240,6 +266,11 @@ class SocketReaderRetryLifecycleIntegrationTest {
     }
   }
 
+  /**
+   * Tests sessionImpl close waits for an in-flight retry callback before retiring it.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("SessionImpl close waits for an in-flight retry callback before retiring it")
   void sessionCloseWaitsForInflightRetryCallback() throws Exception {

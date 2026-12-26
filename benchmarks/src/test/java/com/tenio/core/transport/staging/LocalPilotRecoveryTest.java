@@ -30,6 +30,18 @@ import org.junit.jupiter.api.Test;
  * Exercises local pilot recovery behavior through {@code normalReconnectWavesReuseAllRouteSlots}.
  */
 class LocalPilotRecoveryTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  LocalPilotRecoveryTest() {
+  }
+
+  /**
+   * Tests normal reconnect waves reuse all route slots.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void normalReconnectWavesReuseAllRouteSlots() throws Exception {
     LocalPilotRecoveryScenarios.sequentialWavesRetireAndReuseCapacity();

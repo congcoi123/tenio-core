@@ -36,6 +36,15 @@ import org.junit.jupiter.api.Test;
  */
 class CronScheduleTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    CronScheduleTest() {
+    }
+
+  /**
+   * Tests skips missing local time and includes repeated local time.
+   */
   @Test
   void skipsMissingLocalTimeAndIncludesRepeatedLocalTime() {
     var cron = new CronSchedule("30 2 * * *", "Europe/Berlin");
@@ -45,6 +54,9 @@ class CronScheduleTest {
         cron.nextAfter(Instant.parse("2026-10-25T00:30:00Z")));
   }
 
+  /**
+   * Tests rejects impossible dates and zero steps.
+   */
   @Test
   void rejectsImpossibleDatesAndZeroSteps() {
     assertThrows(IllegalArgumentException.class, () -> new CronSchedule("*/0 * * * *", "UTC"));
@@ -52,6 +64,9 @@ class CronScheduleTest {
     assertThrows(IllegalArgumentException.class, () -> cron.nextAfter(Instant.EPOCH));
   }
 
+  /**
+   * Tests combines weekday lists hour ranges and minute steps.
+   */
   @Test
   void combinesWeekdayListsHourRangesAndMinuteSteps() {
     var cron = new CronSchedule("*/15 8-10 * * 1,3,5", "UTC");
@@ -59,6 +74,9 @@ class CronScheduleTest {
         cron.nextAfter(Instant.parse("2026-11-20T10:45:00Z")));
   }
 
+  /**
+   * Tests restricted days match either column and sunday accepts seven.
+   */
   @Test
   void restrictedDaysMatchEitherColumnAndSundayAcceptsSeven() {
     var cron = new CronSchedule("0 0 1 * 7", "UTC");

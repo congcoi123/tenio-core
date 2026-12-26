@@ -47,6 +47,17 @@ import org.junit.jupiter.api.Test;
 /** Exercises both writer abstractions against real loopback TCP sockets. */
 class TcpWriterLoopbackParityTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    TcpWriterLoopbackParityTest() {
+    }
+
+  /**
+   * Tests legacy partial write loop and spi writer emit identical bytes over loopback tcp.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void legacyPartialWriteLoopAndSpiWriterEmitIdenticalBytesOverLoopbackTcp() throws Exception {
     byte[] first = packet(0, 1, 2, 3, 4, 5, 6, 7, 8);
@@ -76,6 +87,11 @@ class TcpWriterLoopbackParityTest {
     assertEquals(expected.length, spiReceived.length);
   }
 
+  /**
+   * Tests ordered writer over real selector stream delivers both packets before eof.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void orderedWriterOverRealSelectorStreamDeliversBothPacketsBeforeEof() throws Exception {
     byte[] first = packet(1, 3, 5);

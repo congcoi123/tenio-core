@@ -52,6 +52,12 @@ import java.util.concurrent.TimeUnit;
 public final class ConfiguredTransportEcho
     implements EventConnectionEstablishedResult<DataCollection>, EventConnectionRefused,
     EventReceivedMessageFromPlayer<Player, DataCollection> {
+
+  /**
+   * Creates the configured transport echo fixture.
+   */
+  public ConfiguredTransportEcho() {
+  }
   private static final CountDownLatch ADMISSION_RELEASE = new CountDownLatch(1);
   private static final CountDownLatch GAMEPLAY_RELEASE = new CountDownLatch(1);
 

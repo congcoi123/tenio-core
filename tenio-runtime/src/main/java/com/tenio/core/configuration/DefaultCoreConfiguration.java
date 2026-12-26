@@ -33,6 +33,12 @@ import java.util.Map;
  */
 public class DefaultCoreConfiguration extends CoreConfiguration {
 
+    /**
+     * Creates the default Core configuration implementation.
+     */
+    public DefaultCoreConfiguration() {
+    }
+
     @Override
     protected void extend(Map<String, String> extProperties) {
         // Do nothing

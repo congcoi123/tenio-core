@@ -63,6 +63,11 @@ public interface Server {
 
     /**
      * Starts with XML already read by the application launcher.
+     *
+     * @param bootstrapHandler bootstrap handler holding this application's services
+     * @param params application launch arguments
+     * @param source configuration source and overrides
+     * @throws Exception if the configuration cannot be loaded or startup fails
      */
     default void start(BootstrapHandler bootstrapHandler, String[] params, ConfigurationSource source) throws Exception {
         start(bootstrapHandler, params);
@@ -75,6 +80,8 @@ public interface Server {
 
     /**
      * Returns the active TCP and WebSocket connection filter.
+     *
+     * @return the configured incoming connection filter, or null if unavailable
      */
     default ConnectionFilter getConnectionFilter() {
         return null;
@@ -155,6 +162,8 @@ public interface Server {
 
     /**
      * Available when the local admin window or operational history is enabled.
+     *
+     * @return the local server inspector, or null if inspection is unavailable
      */
     default ServerInspection getInspection() {
         return null;
@@ -203,6 +212,11 @@ public interface Server {
 
     /**
      * Enables explicitly replicated state during startup; never copies existing property maps.
+     *
+     * @param maximumEntities maximum number of replicated entities
+     * @param maximumBytes maximum size of a stored state in bytes
+     * @param maximumSubscribers maximum number of subscriptions
+     * @return the configured replication service
      */
     StateReplication enableStateReplication(int maximumEntities, int maximumBytes, int maximumSubscribers);
 

@@ -273,6 +273,10 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
      * Registers a generation-fenced retry for a session whose TCP socket has pending bytes.
      * The selector callback should call {@link #signalWritableRetry(SelectionKey, long)};
      * the worker callback only re-enqueues the session ticket.
+     *
+     * @param key lookup key exercised by the test
+     * @param generation physical connection generation used by the fixture
+     * @param session connection state used by the fixture
      */
     public void registerWritableRetry(SelectionKey key, long generation, Connection session) {
         if (writableRetryScheduler == null) {
@@ -285,7 +289,13 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
                 () -> sessionTicketsQueueManager.getQueueByElementId(session.getId()).offer(session));
     }
 
-    /** Non-blocking selector-thread signal; no socket write is performed here. */
+    /**
+     * Non-blocking selector-thread signal; no socket write is performed here.
+     *
+     * @param key lookup key exercised by the test
+     * @param generation physical connection generation used by the fixture
+     * @return the legacy writable retry scheduler.signal result supplied by the fixture
+     */
     public LegacyWritableRetryScheduler.SignalResult signalWritableRetry(SelectionKey key, long generation) {
         if (writableRetryScheduler == null) {
             return LegacyWritableRetryScheduler.SignalResult.STALE;
@@ -293,7 +303,13 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
         return writableRetryScheduler.signal(key, generation);
     }
 
-    /** Retires only the matching physical connection generation. */
+    /**
+     * Retires only the matching physical connection generation.
+     *
+     * @param key lookup key exercised by the test
+     * @param generation physical connection generation used by the fixture
+     * @return the boolean supplied by the fixture
+     */
     public boolean retireWritableRetry(SelectionKey key, long generation) {
         return writableRetryScheduler != null && writableRetryScheduler.retire(key, generation);
     }

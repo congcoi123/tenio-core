@@ -42,37 +42,61 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For PendingPacket")
 class PendingPacketTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    PendingPacketTest() {
+    }
+
   private PendingPacket packet;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     packet = PendingPacket.newInstance();
   }
 
+  /**
+   * Tests newInstance returns a non-null PendingPacket.
+   */
   @Test
   @DisplayName("newInstance returns a non-null PendingPacket")
   void testNewInstanceNotNull() {
     assertNotNull(packet);
   }
 
+  /**
+   * Tests initial packetHeader is null.
+   */
   @Test
   @DisplayName("initial packetHeader is null")
   void testInitialPacketHeaderIsNull() {
     assertNull(packet.getPacketHeader());
   }
 
+  /**
+   * Tests initial buffer is null.
+   */
   @Test
   @DisplayName("initial buffer is null")
   void testInitialBufferIsNull() {
     assertNull(packet.getBuffer());
   }
 
+  /**
+   * Tests initial expectedLength is zero.
+   */
   @Test
   @DisplayName("initial expectedLength is zero")
   void testInitialExpectedLengthIsZero() {
     assertEquals(0, packet.getExpectedLength());
   }
 
+  /**
+   * Tests setPacketHeader and getPacketHeader round-trip.
+   */
   @Test
   @DisplayName("setPacketHeader and getPacketHeader round-trip")
   void testSetAndGetPacketHeader() {
@@ -81,6 +105,9 @@ class PendingPacketTest {
     assertEquals(header, packet.getPacketHeader());
   }
 
+  /**
+   * Tests setBuffer and getBuffer round-trip.
+   */
   @Test
   @DisplayName("setBuffer and getBuffer round-trip")
   void testSetAndGetBuffer() {
@@ -89,6 +116,9 @@ class PendingPacketTest {
     assertEquals(buf, packet.getBuffer());
   }
 
+  /**
+   * Tests setExpectedLength and getExpectedLength round-trip.
+   */
   @Test
   @DisplayName("setExpectedLength and getExpectedLength round-trip")
   void testSetAndGetExpectedLength() {
@@ -96,6 +126,9 @@ class PendingPacketTest {
     assertEquals(128, packet.getExpectedLength());
   }
 
+  /**
+   * Tests toString contains field names.
+   */
   @Test
   @DisplayName("toString contains field names")
   void testToStringContainsFields() {

@@ -77,6 +77,12 @@ import static org.mockito.Mockito.when;
  */
 class NettyWsProtocolTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    NettyWsProtocolTest() {
+    }
+
     private final HistoricalWebSocketConnections sessions = mock(HistoricalWebSocketConnections.class);
     private final BinaryPacketDecoder decoder = mock(BinaryPacketDecoder.class);
     private final EventManager events = mock(EventManager.class);
@@ -116,6 +122,9 @@ class NettyWsProtocolTest {
         }
     }
 
+    /**
+     * Tests upgrade releases request and accepts any path.
+     */
     @Test
     void testUpgradeReleasesRequestAndAcceptsAnyPath() {
         var channel = handshakeChannel();
@@ -132,6 +141,9 @@ class NettyWsProtocolTest {
         }
     }
 
+    /**
+     * Tests handshake read timeout closes idle connection.
+     */
     @Test
     void testHandshakeReadTimeoutClosesIdleConnection() {
         var channel = handshakeChannel();
@@ -145,6 +157,9 @@ class NettyWsProtocolTest {
         }
     }
 
+    /**
+     * Tests missing key is rejected and released.
+     */
     @Test
     void testMissingKeyIsRejectedAndReleased() {
         var channel = handshakeChannel();
@@ -160,6 +175,9 @@ class NettyWsProtocolTest {
         }
     }
 
+    /**
+     * Tests unsupported version closes without installing application handler.
+     */
     @Test
     void testUnsupportedVersionClosesWithoutInstallingApplicationHandler() {
         var channel = handshakeChannel();
@@ -176,6 +194,9 @@ class NettyWsProtocolTest {
         }
     }
 
+    /**
+     * Tests ping returns same payload without creating session.
+     */
     @Test
     void testPingReturnsSamePayloadWithoutCreatingSession() {
         var channel = new EmbeddedChannel(handler());
@@ -196,6 +217,9 @@ class NettyWsProtocolTest {
         }
     }
 
+    /**
+     * Tests close echoes status and releases frame.
+     */
     @Test
     void testCloseEchoesStatusAndReleasesFrame() {
         var channel = new EmbeddedChannel(handler());
@@ -213,6 +237,11 @@ class NettyWsProtocolTest {
         }
     }
 
+    /**
+     * Tests close records client request instead of connection loss.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void testCloseRecordsClientRequestInsteadOfConnectionLoss() throws Exception {
         Connection session = mock(ConnectionContext.class);
@@ -231,6 +260,9 @@ class NettyWsProtocolTest {
         }
     }
 
+    /**
+     * Tests text is rejected with unsupported data status.
+     */
     @Test
     void testTextIsRejectedWithUnsupportedDataStatus() {
         var channel = new EmbeddedChannel(handler());
@@ -248,6 +280,9 @@ class NettyWsProtocolTest {
         }
     }
 
+    /**
+     * Tests empty packet is rejected before creating session.
+     */
     @Test
     void testEmptyPacketIsRejectedBeforeCreatingSession() {
         var channel = new EmbeddedChannel(handler());
@@ -264,6 +299,11 @@ class NettyWsProtocolTest {
         }
     }
 
+    /**
+     * Tests fragments are decoded once with interleaved ping.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void testFragmentsAreDecodedOnceWithInterleavedPing() throws Exception {
         Connection session = mock(ConnectionContext.class);
@@ -291,6 +331,9 @@ class NettyWsProtocolTest {
         }
     }
 
+    /**
+     * Tests oversized fragmented message never reaches decoder.
+     */
     @Test
     void testOversizedFragmentedMessageNeverReachesDecoder() {
         var channel = new EmbeddedChannel(new WebSocketFrameAggregator(3), handler());
@@ -308,6 +351,9 @@ class NettyWsProtocolTest {
         }
     }
 
+    /**
+     * Tests fragmented http upgrade is aggregated.
+     */
     @Test
     void testFragmentedHttpUpgradeIsAggregated() {
         var channel = handshakeChannel();

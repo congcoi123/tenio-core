@@ -39,49 +39,79 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For DefaultRoomCredentialValidatedStrategy")
 class DefaultRoomCredentialValidatedStrategyTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DefaultRoomCredentialValidatedStrategyTest() {
+    }
+
   private DefaultRoomCredentialValidatedStrategy strategy;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     strategy = new DefaultRoomCredentialValidatedStrategy();
   }
 
+  /**
+   * Tests implements RoomCredentialValidatedStrategy.
+   */
   @Test
   @DisplayName("implements RoomCredentialValidatedStrategy")
   void testImplementsInterface() {
     assertInstanceOf(RoomCredentialValidatedStrategy.class, strategy);
   }
 
+  /**
+   * Tests validateName does not throw for a valid name.
+   */
   @Test
   @DisplayName("validateName does not throw for a valid name")
   void testValidateNameDoesNotThrow() {
     assertDoesNotThrow(() -> strategy.validateName("my-room"));
   }
 
+  /**
+   * Tests validateName does not throw for an empty name.
+   */
   @Test
   @DisplayName("validateName does not throw for an empty name")
   void testValidateNameDoesNotThrowForEmptyName() {
     assertDoesNotThrow(() -> strategy.validateName(""));
   }
 
+  /**
+   * Tests validateName does not throw for a null name.
+   */
   @Test
   @DisplayName("validateName does not throw for a null name")
   void testValidateNameDoesNotThrowForNullName() {
     assertDoesNotThrow(() -> strategy.validateName(null));
   }
 
+  /**
+   * Tests validatePassword does not throw for a valid password.
+   */
   @Test
   @DisplayName("validatePassword does not throw for a valid password")
   void testValidatePasswordDoesNotThrow() {
     assertDoesNotThrow(() -> strategy.validatePassword("secret123"));
   }
 
+  /**
+   * Tests validatePassword does not throw for an empty password.
+   */
   @Test
   @DisplayName("validatePassword does not throw for an empty password")
   void testValidatePasswordDoesNotThrowForEmptyPassword() {
     assertDoesNotThrow(() -> strategy.validatePassword(""));
   }
 
+  /**
+   * Tests validatePassword does not throw for a null password.
+   */
   @Test
   @DisplayName("validatePassword does not throw for a null password")
   void testValidatePasswordDoesNotThrowForNullPassword() {

@@ -245,6 +245,8 @@ public interface RoomManager extends Manager {
 
     /**
      * Refreshes an already published room after an application mutation.
+     *
+     * @param room room whose discovery entry changed
      */
     default void refreshDiscovery(Room room) {
         var directory = getDirectory();

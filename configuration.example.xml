@@ -52,16 +52,12 @@
     </Services>
 
     <Configuration>
-
-
         <Properties>
             <!-- When this queue size is set to 0, then there is no restriction -->
             <Property name="max-concurrent-admissions">256</Property>
             <Property name="max-pending-player-commands">100</Property>
             <!-- When this queue size is set to 0, then there is no restriction -->
             <Property name="max-connection-response-queue-size">100</Property>
-            <!-- When this threshold is set to 0, then there is no warning -->
-
             <!-- When this threshold is set to 0, then there is no warning -->
             <Property name="slow-consuming-warning-connection-response-threshold">10</Property>
             <!-- When the server get disconnection of one client, can be hold its
@@ -78,19 +74,6 @@
             <Property name="max-player-idle-time">180</Property>                    <!-- Unit: Seconds -->
         </Properties>
     </Configuration>
-
-    <!-- Customizable Behaviors -->
-    <!--
-        Just create your own classes, implement desired interfaces and annotate them with @Component.
-        In case you do not declare any change, their default implementations will be applied
-        (DefaultConnectionFilter, DefaultOutboundQueuePolicy, DefaultDatagramPacketPolicy).
-
-        packet-encryptor: BinaryPacketEncryptor
-        packet-compressor: BinaryPacketCompressor
-        connection-filter: ConnectionFilter
-        outbound-queue-policy: OutboundQueuePolicy
-        datagram-packet-policy: DatagramPacketPolicy
-    -->
 
     <!-- Your Customizable Configurations -->
     <Extension>

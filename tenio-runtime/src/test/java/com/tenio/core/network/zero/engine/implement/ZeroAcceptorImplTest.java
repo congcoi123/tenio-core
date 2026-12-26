@@ -55,19 +55,34 @@ import org.mockito.MockedConstruction;
 @DisplayName("Unit Test Cases For ZeroAcceptorImpl")
 class ZeroAcceptorImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ZeroAcceptorImplTest() {
+    }
+
   private ZeroAcceptor acceptor;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     acceptor = ZeroAcceptorImpl.newInstance(mock(EventManager.class));
   }
 
+  /**
+   * Tests new instance creates with name acceptor.
+   */
   @Test
   @DisplayName("newInstance creates an acceptor with name 'acceptor'")
   void testNewInstanceCreatesWithNameAcceptor() {
     assertEquals("acceptor", acceptor.getName());
   }
 
+  /**
+   * Tests setConnectionFilter does not throw.
+   */
   @Test
   @DisplayName("setConnectionFilter does not throw")
   void testSetConnectionFilterDoesNotThrow() {
@@ -75,12 +90,18 @@ class ZeroAcceptorImplTest {
     assertDoesNotThrow(() -> acceptor.setConnectionFilter(filter));
   }
 
+  /**
+   * Tests setServerAddress does not throw.
+   */
   @Test
   @DisplayName("setServerAddress does not throw")
   void testSetServerAddressDoesNotThrow() {
     assertDoesNotThrow(() -> acceptor.setServerAddress("127.0.0.1"));
   }
 
+  /**
+   * Tests setSocketConfiguration does not throw.
+   */
   @Test
   @DisplayName("setSocketConfiguration does not throw")
   void testSetSocketConfigurationDoesNotThrow() {
@@ -88,6 +109,9 @@ class ZeroAcceptorImplTest {
     assertDoesNotThrow(() -> acceptor.setSocketConfiguration(config));
   }
 
+  /**
+   * Tests setZeroReaderListener does not throw.
+   */
   @Test
   @DisplayName("setZeroReaderListener does not throw")
   void testSetZeroReaderListenerDoesNotThrow() {
@@ -95,12 +119,18 @@ class ZeroAcceptorImplTest {
     assertDoesNotThrow(() -> acceptor.setZeroReaderListener(listener));
   }
 
+  /**
+   * Tests getNumberOfExtraWorkers returns 0.
+   */
   @Test
   @DisplayName("getNumberOfExtraWorkers returns 0")
   void testGetNumberOfExtraWorkersReturnsZero() {
     assertEquals(0, ((AbstractZeroEngine) acceptor).getNumberOfExtraWorkers());
   }
 
+  /**
+   * Tests initialize() then shutdown() covers onInitialized and onShutdown.
+   */
   @Test
   @DisplayName("initialize() then shutdown() covers onInitialized and onShutdown")
   void testInitializeAndShutdown() {
@@ -110,6 +140,11 @@ class ZeroAcceptorImplTest {
     });
   }
 
+  /**
+   * Tests onStarted is a no-op method (covers its single return instruction).
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("onStarted is a no-op method (covers its single return instruction)")
   void testOnStartedIsNoOp() throws Exception {
@@ -118,6 +153,11 @@ class ZeroAcceptorImplTest {
     assertDoesNotThrow(() -> onStarted.invoke(acceptor));
   }
 
+  /**
+   * Tests onRunning catches Throwable thrown by acceptorHandler.running().
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("onRunning catches Throwable thrown by acceptorHandler.running()")
   void testOnRunningCatchesThrowableFromRunning() throws Exception {
@@ -150,6 +190,11 @@ class ZeroAcceptorImplTest {
     }
   }
 
+  /**
+   * Tests onRunning creates AcceptorHandler and loops; onShutdown iterates non-empty handler list.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("onRunning creates AcceptorHandler and loops; onShutdown iterates non-empty handler list")
   void testOnRunningLoopsAndOnShutdownClosesHandlers() throws Exception {

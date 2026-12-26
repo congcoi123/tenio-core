@@ -68,9 +68,17 @@ public interface HistoricalConnectionContext extends ConnectionContext {
      */
     void configureSocketChannel(SocketChannel channel, SelectionKey key);
 
-    /** @return original native socket */
+    /**
+     * Supplies fetch socket channel for the fixture.
+     *
+     * @return original native socket
+     */
     SocketChannel fetchSocketChannel();
 
-    /** @return exact native reader selection key */
+    /**
+     * Supplies fectch socket selection key for the fixture.
+     *
+     * @return exact native reader selection key
+     */
     SelectionKey fectchSocketSelectionKey();
 }

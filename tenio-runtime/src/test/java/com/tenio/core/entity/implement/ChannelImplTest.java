@@ -49,33 +49,54 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ChannelImpl")
 class ChannelImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ChannelImplTest() {
+    }
+
   private EventManager eventManager;
   private Channel channel;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     eventManager = mock(EventManager.class);
     channel = ChannelImpl.newInstance("ch1", eventManager, "test channel");
   }
 
+  /**
+   * Tests newInstance returns a non-null channel.
+   */
   @Test
   @DisplayName("newInstance returns a non-null channel")
   void testNewInstanceReturnsNonNull() {
     assertNotNull(ChannelImpl.newInstance("id", eventManager, "desc"));
   }
 
+  /**
+   * Tests getId returns the id provided at creation.
+   */
   @Test
   @DisplayName("getId returns the id provided at creation")
   void testGetIdReturnsProvidedId() {
     assertEquals("ch1", channel.getId());
   }
 
+  /**
+   * Tests getDescription returns the description provided at creation.
+   */
   @Test
   @DisplayName("getDescription returns the description provided at creation")
   void testGetDescriptionReturnsInitialDescription() {
     assertEquals("test channel", channel.getDescription());
   }
 
+  /**
+   * Tests setDescription updates the description.
+   */
   @Test
   @DisplayName("setDescription updates the description")
   void testSetDescriptionUpdatesValue() {
@@ -83,24 +104,36 @@ class ChannelImplTest {
     assertEquals("new desc", channel.getDescription());
   }
 
+  /**
+   * Tests getPlayers is empty initially.
+   */
   @Test
   @DisplayName("getPlayers is empty initially")
   void testGetPlayersInitiallyEmpty() {
     assertTrue(channel.getPlayers().isEmpty());
   }
 
+  /**
+   * Tests countPlayer returns 0 initially.
+   */
   @Test
   @DisplayName("countPlayer returns 0 initially")
   void testCountPlayerInitiallyZero() {
     assertEquals(0, channel.countPlayer());
   }
 
+  /**
+   * Tests containsPlayer returns false for unknown identity.
+   */
   @Test
   @DisplayName("containsPlayer returns false for unknown identity")
   void testContainsPlayerReturnsFalseForUnknown() {
     assertFalse(channel.containsPlayer("nobody"));
   }
 
+  /**
+   * Tests addPlayer adds the player to the map and emits PLAYER_SUBSCRIBED_CHANNEL.
+   */
   @Test
   @DisplayName("addPlayer adds the player to the map and emits PLAYER_SUBSCRIBED_CHANNEL")
   void testAddPlayerAddsToMapAndEmitsEvent() {
@@ -114,6 +147,9 @@ class ChannelImplTest {
     verify(eventManager).emit(ServerEvent.PLAYER_SUBSCRIBED_CHANNEL, channel, player);
   }
 
+  /**
+   * Tests removePlayer removes the player from the map and emits PLAYER_UNSUBSCRIBED_CHANNEL.
+   */
   @Test
   @DisplayName("removePlayer removes the player from the map and emits PLAYER_UNSUBSCRIBED_CHANNEL")
   void testRemovePlayerRemovesFromMapAndEmitsEvent() {
@@ -128,6 +164,9 @@ class ChannelImplTest {
     verify(eventManager).emit(ServerEvent.PLAYER_UNSUBSCRIBED_CHANNEL, channel, player);
   }
 
+  /**
+   * Tests removePlayers removes all players and emits PLAYER_UNSUBSCRIBED_CHANNEL for each.
+   */
   @Test
   @DisplayName("removePlayers removes all players and emits PLAYER_UNSUBSCRIBED_CHANNEL for each")
   void testRemovePlayersRemovesAllAndEmitsForEach() {
@@ -145,6 +184,9 @@ class ChannelImplTest {
     verify(eventManager, times(1)).emit(ServerEvent.PLAYER_UNSUBSCRIBED_CHANNEL, channel, p2);
   }
 
+  /**
+   * Tests getReadonlyPlayers returns a list of current players.
+   */
   @Test
   @DisplayName("getReadonlyPlayers returns a list of current players")
   void testGetReadonlyPlayersReturnsCurrentPlayers() {
@@ -156,6 +198,9 @@ class ChannelImplTest {
     assertTrue(channel.getReadonlyPlayers().contains(player));
   }
 
+  /**
+   * Tests containsPlayer returns true after the player is added.
+   */
   @Test
   @DisplayName("containsPlayer returns true after the player is added")
   void testContainsPlayerReturnsTrueAfterAdd() {
@@ -166,6 +211,9 @@ class ChannelImplTest {
     assertTrue(channel.containsPlayer("p1"));
   }
 
+  /**
+   * Tests equals returns true for channels with the same id.
+   */
   @Test
   @DisplayName("equals returns true for channels with the same id")
   void testEqualsBasedOnSameId() {
@@ -173,6 +221,9 @@ class ChannelImplTest {
     assertEquals(channel, other);
   }
 
+  /**
+   * Tests equals returns false for channels with different ids.
+   */
   @Test
   @DisplayName("equals returns false for channels with different ids")
   void testEqualsReturnsFalseForDifferentId() {
@@ -180,6 +231,9 @@ class ChannelImplTest {
     assertNotEquals(channel, other);
   }
 
+  /**
+   * Tests hashCode is the same for channels with equal ids.
+   */
   @Test
   @DisplayName("hashCode is the same for channels with equal ids")
   void testHashCodeEqualForSameId() {
@@ -187,12 +241,18 @@ class ChannelImplTest {
     assertEquals(channel.hashCode(), other.hashCode());
   }
 
+  /**
+   * Tests toString contains the channel id.
+   */
   @Test
   @DisplayName("toString contains the channel id")
   void testToStringContainsId() {
     assertTrue(channel.toString().contains("ch1"));
   }
 
+  /**
+   * Tests toString contains the player count.
+   */
   @Test
   @DisplayName("toString contains the player count")
   void testToStringContainsPlayerCount() {

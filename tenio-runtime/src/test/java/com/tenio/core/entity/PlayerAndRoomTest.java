@@ -49,6 +49,12 @@ import org.mockito.Mockito;
  */
 class PlayerAndRoomTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    PlayerAndRoomTest() {
+    }
+
   private EventManager eventManager;
 
   private PlayerManager playerManager;
@@ -56,6 +62,11 @@ class PlayerAndRoomTest {
 
   private String testPlayerName;
 
+  /**
+   * Prepares the fixtures used by each test.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @BeforeEach
   public void initialize() throws Exception {
     var configuration = new Configuration();
@@ -67,12 +78,18 @@ class PlayerAndRoomTest {
     testPlayerName = "kong";
   }
 
+  /**
+   * Releases resources allocated by the test.
+   */
   @AfterEach
   public void tearDown() {
     eventManager.clear();
     playerManager.clear();
   }
 
+  /**
+   * Tests add new player should return success.
+   */
   @Test
   public void addNewPlayerShouldReturnSuccess() {
     var player = DefaultPlayer.newInstance(testPlayerName);
@@ -82,6 +99,9 @@ class PlayerAndRoomTest {
     assertEquals(player, result);
   }
 
+  /**
+   * Tests add duplicated player should cause exception.
+   */
   @Test
   public void addDuplicatedPlayerShouldCauseException() {
     assertThrows(AddedDuplicatedPlayerException.class, () -> {
@@ -91,6 +111,9 @@ class PlayerAndRoomTest {
     });
   }
 
+  /**
+   * Tests check contain player should return success.
+   */
   @Test
   public void checkContainPlayerShouldReturnSuccess() {
     var player = DefaultPlayer.newInstance(testPlayerName);
@@ -99,6 +122,9 @@ class PlayerAndRoomTest {
     assertTrue(playerManager.containsPlayerIdentity(testPlayerName));
   }
 
+  /**
+   * Tests count snapshot players should return true value.
+   */
   @Test
   public void countSnapshotPlayersShouldReturnTrueValue() {
     for (int i = 0; i < 10; i++) {
@@ -109,6 +135,9 @@ class PlayerAndRoomTest {
     assertEquals(10, playerManager.getSnapshotPlayerCount());
   }
 
+  /**
+   * Tests remove player should return success.
+   */
   @Test
   public void removePlayerShouldReturnSuccess() {
     var player = DefaultPlayer.newInstance(testPlayerName);
@@ -118,6 +147,9 @@ class PlayerAndRoomTest {
     assertEquals(0, playerManager.getSnapshotPlayerCount());
   }
 
+  /**
+   * Tests create new room should return success.
+   */
   @Test
   public void createNewRoomShouldReturnSuccess() {
     var room = DefaultRoom.newInstance();
@@ -126,6 +158,9 @@ class PlayerAndRoomTest {
     assertTrue(roomManager.containsRoomId(room.getId()));
   }
 
+  /**
+   * Tests create duplicated room should cause exception.
+   */
   @Test
   public void createDuplicatedRoomShouldCauseException() {
     assertThrows(AddedDuplicatedRoomException.class, () -> {
@@ -136,6 +171,9 @@ class PlayerAndRoomTest {
     });
   }
 
+  /**
+   * Tests room state is idle should return false by default.
+   */
   @Test
   public void roomStateIsIdleShouldReturnFalseByDefault() {
     RoomState defaultState = new RoomState() {};

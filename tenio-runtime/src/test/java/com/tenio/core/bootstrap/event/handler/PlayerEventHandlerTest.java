@@ -52,6 +52,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For PlayerEventHandler")
 class PlayerEventHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    PlayerEventHandlerTest() {
+    }
+
+  /**
+   * Tests initialize with all null event listeners does not throw.
+   */
   @Test
   @DisplayName("Test initialize with all null event listeners does not throw")
   void testInitialize() {
@@ -59,6 +68,11 @@ class PlayerEventHandlerTest {
     playerEventHandler.initialize(EventManager.newInstance());
   }
 
+  /**
+   * Tests pLAYER_LOGIN event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test PLAYER_LOGIN event dispatches to listener")
@@ -76,6 +90,11 @@ class PlayerEventHandlerTest {
     verify(mockEvent).onPlayerLogin(player);
   }
 
+  /**
+   * Tests pLAYER_CONNECTION_RETRY event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test PLAYER_CONNECTION_RETRY event dispatches to listener")
@@ -95,6 +114,11 @@ class PlayerEventHandlerTest {
     verify(mockEvent).onPlayerConnectionRetry(session, message);
   }
 
+  /**
+   * Tests pLAYER_CONNECTION_RESUMED event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test PLAYER_CONNECTION_RESUMED event dispatches to listener")
@@ -113,6 +137,11 @@ class PlayerEventHandlerTest {
     verify(mockEvent).onPlayerConnectionResumed(player, session);
   }
 
+  /**
+   * Tests rECEIVED_MESSAGE_FROM_PLAYER event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test RECEIVED_MESSAGE_FROM_PLAYER event dispatches to listener")
@@ -132,6 +161,11 @@ class PlayerEventHandlerTest {
     verify(mockEvent).onReceivedMessageFromPlayer(player, message);
   }
 
+  /**
+   * Tests sEND_MESSAGE_TO_PLAYER event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test SEND_MESSAGE_TO_PLAYER event dispatches to listener")
@@ -151,6 +185,11 @@ class PlayerEventHandlerTest {
     verify(mockEvent).onSendMessageToPlayer(player, message);
   }
 
+  /**
+   * Tests dISCONNECT_PLAYER event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test DISCONNECT_PLAYER event dispatches to listener")

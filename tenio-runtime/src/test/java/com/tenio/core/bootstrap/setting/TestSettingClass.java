@@ -31,6 +31,18 @@ import com.tenio.core.bootstrap.annotation.Setting;
  */
 @Setting
 public class TestSettingClass {
+
+  /**
+   * Creates the test setting class fixture.
+   */
+  public TestSettingClass() {
+  }
+
+  /**
+   * Get value.
+   *
+   * @return the string supplied by the fixture
+   */
   public String getValue() {
     return "setting";
   }

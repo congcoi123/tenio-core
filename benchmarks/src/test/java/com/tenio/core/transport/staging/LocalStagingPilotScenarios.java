@@ -51,6 +51,11 @@ final class LocalStagingPilotScenarios {
 
   private LocalStagingPilotScenarios() { }
 
+  /**
+   * Verify all.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void verifyAll() throws Exception {
     disabledDoesNotOpenOrCallApplication();
     planRejectsOversizedEnvelope();
@@ -61,6 +66,11 @@ final class LocalStagingPilotScenarios {
     concurrentStartAndStopAlwaysTerminates();
   }
 
+  /**
+   * Disabled does not open or call application.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void disabledDoesNotOpenOrCallApplication() throws Exception {
     var pilot = new LocalStagingPilot(new NioTcpStreamTransportProvider(), LocalStagingPilot.Plan.disabled(),
         runnable -> { throw new AssertionError("disabled pilot dispatched work"); },
@@ -74,6 +84,9 @@ final class LocalStagingPilotScenarios {
     require(after.address().isEmpty() && after.routes().admitted() == 0, "no listener or routes");
   }
 
+  /**
+   * Plan rejects oversized envelope.
+   */
   static void planRejectsOversizedEnvelope() {
     for (var settings : List.of(
         new StagedPlayerEndpoint.Settings(true, 0, 65, 16, 1024),
@@ -91,6 +104,12 @@ final class LocalStagingPilotScenarios {
         "envelope uses configured route count and long arithmetic");
   }
 
+  /**
+   * Supplies healthy concurrent clients and rebind for the fixture.
+   *
+   * @return the workload supplied by the fixture
+   * @throws Exception if the fixture operation fails
+   */
   static Workload healthyConcurrentClientsAndRebind() throws Exception {
     int peers = 4;
     int rounds = 24;
@@ -193,14 +212,30 @@ final class LocalStagingPilotScenarios {
   /**
    * Carries {@code peers}, {@code exchanges}, {@code p50Nanos}, {@code p95Nanos}, {@code maxNanos} for {@code
    * LocalStagingPilotScenarios}.
+   *
+   * @param peers number of connected clients
+   * @param exchanges number of completed request and response exchanges
+   * @param p50Nanos median round-trip latency in nanoseconds
+   * @param p95Nanos 95th-percentile round-trip latency in nanoseconds
+   * @param maxNanos longest observed round-trip time in nanoseconds
    */
   record Workload(int peers, int exchanges, long p50Nanos, long p95Nanos, long maxNanos) {
+    /**
+     * Supplies line for the fixture.
+     *
+     * @return the string supplied by the fixture
+     */
     String line() {
       return "pilot-workload peers=" + peers + " exchanges=" + exchanges
           + " p50Nanos=" + p50Nanos + " p95Nanos=" + p95Nanos + " maxNanos=" + maxNanos;
     }
   }
 
+  /**
+   * Bind conflict does not become ready.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void bindConflictDoesNotBecomeReady() throws Exception {
     var loopback = new InetSocketAddress("127.0.0.1", 0);
     try (var owner = ServerSocketChannel.open();
@@ -223,6 +258,11 @@ final class LocalStagingPilotScenarios {
     }
   }
 
+  /**
+   * Stop before start does not bind.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void stopBeforeStartDoesNotBind() throws Exception {
     try (var app = Executors.newSingleThreadExecutor()) {
       var pilot = new LocalStagingPilot(new NioTcpStreamTransportProvider(), plan(0, 1), app,
@@ -237,6 +277,11 @@ final class LocalStagingPilotScenarios {
     }
   }
 
+  /**
+   * Observed timeout does not permit restart.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void observedTimeoutDoesNotPermitRestart() throws Exception {
     var entered = new CountDownLatch(1);
     var release = new CountDownLatch(1);
@@ -269,6 +314,11 @@ final class LocalStagingPilotScenarios {
     }
   }
 
+  /**
+   * Concurrent start and stop always terminates.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void concurrentStartAndStopAlwaysTerminates() throws Exception {
     try (var app = Executors.newSingleThreadExecutor();
          var operators = Executors.newVirtualThreadPerTaskExecutor()) {

@@ -44,6 +44,8 @@ import java.lang.annotation.Target;
 public @interface BeanFactory {
 
     /**
+     * Selects the TenIO startup profiles where this component is registered.
+     *
      * @return TenIO startup profiles that admit the registration
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.BeanFactory.class, attribute = "profile")

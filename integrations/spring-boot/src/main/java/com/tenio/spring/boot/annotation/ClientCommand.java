@@ -45,48 +45,64 @@ import java.lang.annotation.Target;
 public @interface ClientCommand {
 
     /**
+     * Selects the TenIO startup profiles where this component is registered.
+     *
      * @return TenIO startup profiles that admit the registration
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.ClientCommand.class, attribute = "profile")
     String[] profile() default {};
 
     /**
+     * Identifies the command code decoded from a client request.
+     *
      * @return the command code
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.ClientCommand.class, attribute = "value")
     short value();
 
     /**
+     * Selects how command invocations are scheduled.
+     *
      * @return the command execution mode
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.ClientCommand.class, attribute = "execution")
     ExecutionMode execution() default ExecutionMode.INLINE;
 
     /**
+     * Limits the pending command invocations on each execution lane.
+     *
      * @return the maximum pending command count per execution lane
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.ClientCommand.class, attribute = "mailboxCapacity")
     int mailboxCapacity() default com.tenio.core.bootstrap.annotation.ClientCommand.DEFAULT_MAILBOX_CAPACITY;
 
     /**
+     * Names the command in diagnostic output.
+     *
      * @return the display name for command diagnostics
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.ClientCommand.class, attribute = "name")
     String name() default "";
 
     /**
+     * Describes the command's purpose.
+     *
      * @return the command description
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.ClientCommand.class, attribute = "description")
     String description() default "";
 
     /**
+     * Sets the sustained rate limit for command requests.
+     *
      * @return the sustained request rate, with zero disabling the limit
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.ClientCommand.class, attribute = "requestsPerSecond")
     int requestsPerSecond() default 0;
 
     /**
+     * Sets the burst capacity for rate-limited command requests.
+     *
      * @return the burst capacity, with zero using the configured rate
      */
     @AliasFor(annotation = com.tenio.core.bootstrap.annotation.ClientCommand.class, attribute = "burst")

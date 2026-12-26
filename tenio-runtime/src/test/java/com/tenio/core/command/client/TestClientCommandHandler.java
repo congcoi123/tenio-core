@@ -32,6 +32,12 @@ import com.tenio.core.entity.Player;
  */
 class TestClientCommandHandler extends AbstractClientCommandHandler<Player, DataCollection> {
 
+  /**
+   * Creates the test client command handler fixture.
+   */
+  TestClientCommandHandler() {
+  }
+
   @Override
   public void execute(Player player, DataCollection message) {
   }

@@ -32,4 +32,10 @@ import com.tenio.core.bootstrap.test.inf.TestInterfaceD;
  */
 @Component
 public class TestClassD implements TestInterfaceD {
+
+  /**
+   * Creates the test class D fixture.
+   */
+  public TestClassD() {
+  }
 }

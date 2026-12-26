@@ -33,6 +33,12 @@ import com.tenio.core.command.client.ClientCommandPolicy;
 @Component(profile = "command-fixture")
 public final class ConfiguredTransportCommandPolicy implements ClientCommandPolicy {
 
+    /**
+     * Creates the configured transport command policy fixture.
+     */
+    public ConfiguredTransportCommandPolicy() {
+    }
+
   @Override
   public CommandRequest applyPolicy(DataCollection message) {
     return message instanceof ZeroMap map && map.getString("proof").startsWith("tcp-data-serial-")

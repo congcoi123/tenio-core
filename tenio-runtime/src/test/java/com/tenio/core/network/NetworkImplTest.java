@@ -87,11 +87,22 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For NetworkImpl")
 class NetworkImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    NetworkImplTest() {
+    }
+
   private NetworkImpl service;
   private EventManager eventManager;
   private JettyHttp jettyService;
   private MessageEndpoint messageEndpoint;
 
+  /**
+   * Prepares the fixtures used by each test.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @BeforeEach
   void setUp() throws Exception {
     eventManager = EventManager.newInstance();
@@ -107,6 +118,9 @@ class NetworkImplTest {
     endpoint.set(service, Map.of("web", messageEndpoint));
   }
 
+  /**
+   * Tests start() and shutdown() behaviours.
+   */
   @Test
   @DisplayName("Test start() and shutdown() behaviours")
   void testStartAndShutdown() {
@@ -114,6 +128,9 @@ class NetworkImplTest {
     assertDoesNotThrow(() -> service.shutdown());
   }
 
+  /**
+   * Tests initialize() calls services.
+   */
   @Test
   @DisplayName("Test initialize() calls services")
   void testInitialize() {
@@ -121,6 +138,9 @@ class NetworkImplTest {
     assertNotNull(service.getConnectionManager());
   }
 
+  /**
+   * Tests initialize() then start() then shutdown().
+   */
   @Test
   @DisplayName("Test initialize() then start() then shutdown()")
   void testInitializeStartShutdown() {
@@ -129,6 +149,9 @@ class NetworkImplTest {
     assertDoesNotThrow(() -> service.shutdown());
   }
 
+  /**
+   * Tests activate() delegates to active sub-services.
+   */
   @Test
   @DisplayName("Test activate() delegates to active sub-services")
   void testActivate() {
@@ -137,48 +160,72 @@ class NetworkImplTest {
     Mockito.verifyNoInteractions(messageEndpoint);
   }
 
+  /**
+   * Tests isActivated() throws UnsupportedOperationException.
+   */
   @Test
   @DisplayName("Test isActivated() throws UnsupportedOperationException")
   void testIsActivatedThrows() {
     assertThrows(UnsupportedOperationException.class, () -> service.isActivated());
   }
 
+  /**
+   * Tests get name.
+   */
   @Test
   @DisplayName("Test getName() returns 'network'")
   void testGetName() {
     assertEquals("network", service.getName());
   }
 
+  /**
+   * Tests setName() throws UnsupportedOperationException.
+   */
   @Test
   @DisplayName("Test setName() throws UnsupportedOperationException")
   void testSetNameThrows() {
     assertThrows(UnsupportedOperationException.class, () -> service.setName("custom"));
   }
 
+  /**
+   * Tests getMaximumStartingTimeInMilliseconds() returns non-negative value.
+   */
   @Test
   @DisplayName("Test getMaximumStartingTimeInMilliseconds() returns non-negative value")
   void testGetMaximumStartingTimeInMilliseconds() {
     assertDoesNotThrow(() -> service.getMaximumStartingTimeInMilliseconds());
   }
 
+  /**
+   * Tests getPlayerLifecycleManager() returns non-null.
+   */
   @Test
   @DisplayName("Test getPlayerLifecycleManager() returns non-null")
   void testGetSessionManager() {
     assertNotNull(service.getConnectionManager());
   }
 
+  /**
+   * Tests getNetworkReaderStatistic() returns non-null.
+   */
   @Test
   @DisplayName("Test getNetworkReaderStatistic() returns non-null")
   void testGetNetworkReaderStatistic() {
     assertNotNull(service.getNetworkReaderStatistic());
   }
 
+  /**
+   * Tests getNetworkWriterStatistic() returns non-null.
+   */
   @Test
   @DisplayName("Test getNetworkWriterStatistic() returns non-null")
   void testGetNetworkWriterStatistic() {
     assertNotNull(service.getNetworkWriterStatistic());
   }
 
+  /**
+   * Tests setHttpConfiguration() delegates to httpService.
+   */
   @Test
   @DisplayName("Test setHttpConfiguration() delegates to httpService")
   void testSetHttpConfiguration() {
@@ -189,6 +236,9 @@ class NetworkImplTest {
     verify(jettyService).setPort(8080);
   }
 
+  /**
+   * Tests private http configuration selects strict lifecycle before initialization.
+   */
   @Test
   void privateHttpConfigurationSelectsStrictLifecycleBeforeInitialization() {
     var servlets = Collections.singletonMap("test", mock(HttpServlet.class));
@@ -203,6 +253,9 @@ class NetworkImplTest {
         () -> service.setHttpConfiguration(8, "127.0.0.1", 8081, servlets));
   }
 
+  /**
+   * Tests private http rejects absent port or servlet map before selecting lifecycle.
+   */
   @Test
   void privateHttpRejectsAbsentPortOrServletMapBeforeSelectingLifecycle() {
     var servlets = Collections.singletonMap("test", mock(HttpServlet.class));
@@ -213,6 +266,11 @@ class NetworkImplTest {
     verify(jettyService, Mockito.never()).setBindAddress("127.0.0.1");
   }
 
+  /**
+   * Tests setConnectionFilterClass() configures and distributes filter.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test setConnectionFilterClass() configures and distributes filter")
   void testSetConnectionFilterClass() throws Exception {
@@ -225,7 +283,11 @@ class NetworkImplTest {
     assertEquals(filter, field.get(manager));
   }
 
-  /** A configured provider binds inactive and only activates after bootstrap. */
+  /**
+   * A configured provider binds inactive and only activates after bootstrap.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void messageProviderBindsActivatesAndCloses() throws Exception {
     var provider = mock(MessageListenerProvider.class);
@@ -255,7 +317,11 @@ class NetworkImplTest {
     assertThrows(IllegalStateException.class, () -> service.configureMessageListener("web", plan));
   }
 
-  /** A mismatched provider endpoint is retired before startup can continue. */
+  /**
+   * A mismatched provider endpoint is retired before startup can continue.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void messageProviderCannotBindUnexpectedPort() throws Exception {
     var provider = mock(MessageListenerProvider.class);
@@ -273,7 +339,11 @@ class NetworkImplTest {
     verify(jettyService, Mockito.never()).start();
   }
 
-  /** A failed bind does not trigger a fallback listener. */
+  /**
+   * A failed bind does not trigger a fallback listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void messageProviderBindFailureStopsStartup() throws Exception {
     var provider = mock(MessageListenerProvider.class);
@@ -299,6 +369,11 @@ class NetworkImplTest {
     return new TransportServerConfig("127.0.0.1", 19005, Map.of());
   }
 
+  /**
+   * Tests udp only configuration starts nio without zero engine.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void udpOnlyConfigurationStartsNioWithoutZeroEngine() throws Exception {
     int port;
@@ -330,6 +405,9 @@ class NetworkImplTest {
     }
   }
 
+  /**
+   * Tests setSessionMaxIdleTimeInSeconds() does not throw.
+   */
   @Test
   @DisplayName("Test setSessionMaxIdleTimeInSeconds() does not throw")
   void testSetSessionMaxIdleTimeInSeconds() {
@@ -337,12 +415,18 @@ class NetworkImplTest {
   }
 
 
+  /**
+   * Tests setConnectionSlowConsumingOutboundQueueWarningThreshold() does not throw.
+   */
   @Test
   @DisplayName("Test setConnectionSlowConsumingOutboundQueueWarningThreshold() does not throw")
   void testSetSessionSlowConsumingOutboundQueueWarningThreshold() {
     assertDoesNotThrow(() -> service.setConnectionSlowConsumingOutboundQueueWarningThreshold(100));
   }
 
+  /**
+   * Tests setConnectionOutboundQueuePolicy() does not throw.
+   */
   @Test
   @DisplayName("Test setConnectionOutboundQueuePolicy() does not throw")
   void testSetSessionOutboundQueuePolicy() {
@@ -351,12 +435,20 @@ class NetworkImplTest {
   }
 
 
+  /**
+   * Tests setConnectionOutboundQueueSize() does not throw.
+   */
   @Test
   @DisplayName("Test setConnectionOutboundQueueSize() does not throw")
   void testSetSessionOutboundQueueSize() {
     assertDoesNotThrow(() -> service.setConnectionOutboundQueueSize(256));
   }
 
+  /**
+   * Tests setPacketEncoder() retains the shared codec.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test setPacketEncoder() retains the shared codec")
   void testSetPacketEncoder() throws Exception {
@@ -368,6 +460,11 @@ class NetworkImplTest {
     assertEquals(encoder, field.get(service));
   }
 
+  /**
+   * Tests setPacketDecoder() retains the shared codec.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test setPacketDecoder() retains the shared codec")
   void testSetPacketDecoder() throws Exception {
@@ -379,6 +476,11 @@ class NetworkImplTest {
     assertEquals(decoder, field.get(service));
   }
 
+  /**
+   * Tests setDatagramPacketPolicy() configures the active provider.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test setDatagramPacketPolicy() configures the active provider")
   void testSetDatagramPacketPolicy() throws Exception {
@@ -389,6 +491,9 @@ class NetworkImplTest {
     assertEquals(policy, field.get(service));
   }
 
+  /**
+   * Tests write() with unowned TCP cannot fall back.
+   */
   @Test
   @DisplayName("Test write() with unowned TCP cannot fall back")
   void testWriteWithTcpSession() {
@@ -408,6 +513,9 @@ class NetworkImplTest {
     verify(messageEndpoint, Mockito.never()).write(Mockito.any());
   }
 
+  /**
+   * Tests write() with WebSocket session adds to websocket sessions.
+   */
   @Test
   @DisplayName("Test write() with WebSocket session adds to websocket sessions")
   void testWriteWithWebSocketSession() {
@@ -481,6 +589,9 @@ class NetworkImplTest {
     }
   }
 
+  /**
+   * Tests write() with no sessions does not call any service write.
+   */
   @Test
   @DisplayName("Test write() with no sessions does not call any service write")
   void testWriteWithNoSessions() {
@@ -493,6 +604,9 @@ class NetworkImplTest {
     assertDoesNotThrow(() -> service.write(response, false));
   }
 
+  /**
+   * Tests write() with a recipient player emits SEND_MESSAGE_TO_PLAYER event.
+   */
   @Test
   @DisplayName("write() with a recipient player emits SEND_MESSAGE_TO_PLAYER event")
   void testWriteWithRecipientPlayer() {
@@ -507,6 +621,9 @@ class NetworkImplTest {
     assertDoesNotThrow(() -> service.write(response, false));
   }
 
+  /**
+   * Tests write() with unowned UDP cannot fall back.
+   */
   @Test
   @DisplayName("write() with unowned UDP cannot fall back")
   void testWriteWithDatagramSession() {
@@ -526,6 +643,9 @@ class NetworkImplTest {
     verify(messageEndpoint, Mockito.never()).write(Mockito.any());
   }
 
+  /**
+   * Tests normal NIO runtime has no comparison socket fields.
+   */
   @Test
   @DisplayName("Normal NIO runtime has no comparison socket fields")
   void primaryNioDoesNotConstructTheLegacySocketEngine() {
@@ -539,6 +659,9 @@ class NetworkImplTest {
     assertNotNull(normal.getConnectionManager());
   }
 
+  /**
+   * Tests primary NIO refuses legacy configuration and stale legacy packet routes.
+   */
   @Test
   @DisplayName("Primary NIO refuses legacy configuration and stale legacy packet routes")
   void primaryNioCannotActivateOrWriteThroughTheLegacyEngine() {
@@ -557,6 +680,11 @@ class NetworkImplTest {
 
   }
 
+  /**
+   * Tests unowned TCP and UDP cannot redirect to WebSocket during pilot replacement.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Unowned TCP and UDP cannot redirect to WebSocket during pilot replacement")
   void unownedRoutesRemainIsolatedDuringNamedStreamRetirement() throws Exception {
@@ -620,6 +748,9 @@ class NetworkImplTest {
     assertFalse(packet.isMarkedAsLast());
   }
 
+  /**
+   * Tests write() with markedAsLast=true sets the last flag on the packet.
+   */
   @Test
   @DisplayName("write() with markedAsLast=true sets the last flag on the packet")
   void testWriteWithMarkedAsLast() {
@@ -643,6 +774,9 @@ class NetworkImplTest {
     assertTrue(packet.getValue().isMarkedAsLast());
   }
 
+  /**
+   * Tests initialize() calls httpService.initialize() when httpServiceInitialized=true.
+   */
   @Test
   @DisplayName("initialize() calls httpService.initialize() when httpServiceInitialized=true")
   void testInitializeCallsServicesWhenInitialized() {
@@ -652,6 +786,11 @@ class NetworkImplTest {
     Mockito.verifyNoInteractions(messageEndpoint);
   }
 
+  /**
+   * Tests write() with non-session recipients emits SEND_MESSAGE_TO_PLAYER.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("write() with non-session recipients emits SEND_MESSAGE_TO_PLAYER")
   void testWriteWithNonSessionRecipientPlayers() throws Exception {

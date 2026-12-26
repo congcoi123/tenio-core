@@ -36,6 +36,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For PacketReadState")
 class PacketReadStateTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    PacketReadStateTest() {
+    }
+
+  /**
+   * Tests all enum values.
+   */
   @Test
   @DisplayName("Test all enum values")
   void testAllEnumValues() {

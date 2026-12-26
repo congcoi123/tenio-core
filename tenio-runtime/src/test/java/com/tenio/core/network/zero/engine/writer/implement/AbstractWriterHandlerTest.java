@@ -49,10 +49,19 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For AbstractWriterHandler")
 class AbstractWriterHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    AbstractWriterHandlerTest() {
+    }
+
   private AbstractWriterHandler handler;
   private ConnectionTicketsQueueManager queueManager;
   private NetworkWriterStatistic writerStatistic;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     handler = new AbstractWriterHandler() {
@@ -65,6 +74,9 @@ class AbstractWriterHandlerTest {
     writerStatistic = mock(NetworkWriterStatistic.class);
   }
 
+  /**
+   * Tests session tickets queue manager setter/getter.
+   */
   @Test
   @DisplayName("Test session tickets queue manager setter/getter")
   void testSetAndGetSessionTicketsQueueManager() {
@@ -74,6 +86,9 @@ class AbstractWriterHandlerTest {
     assertEquals(queue, handler.getSessionTicketsQueue(42L));
   }
 
+  /**
+   * Tests network writer statistic getter/setter.
+   */
   @Test
   @DisplayName("Test network writer statistic getter/setter")
   void testSetAndGetNetworkWriterStatistic() {
@@ -81,6 +96,9 @@ class AbstractWriterHandlerTest {
     assertEquals(writerStatistic, handler.getNetworkWriterStatistic());
   }
 
+  /**
+   * Tests packet encoder setter/getter.
+   */
   @Test
   @DisplayName("Test packet encoder setter/getter")
   void testSetAndGetPacketEncoder() {
@@ -89,6 +107,9 @@ class AbstractWriterHandlerTest {
     assertEquals(encoder, handler.getPacketEncoder());
   }
 
+  /**
+   * Tests allocating writing buffer.
+   */
   @Test
   @DisplayName("Test allocating writing buffer")
   void testAllocateAndGetBuffer() {

@@ -39,6 +39,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Physical session binding association")
 class ConnectionBindingAssociationTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ConnectionBindingAssociationTest() {
+    }
+
+  /**
+   * Tests publishes the player-scoped session without replacing physical identity.
+   */
   @Test
   @DisplayName("Publishes the player-scoped session without replacing physical identity")
   void publishesPlayerSession() {
@@ -53,6 +62,9 @@ class ConnectionBindingAssociationTest {
     assertSame(association, binding.playerAssociation().orElseThrow());
   }
 
+  /**
+   * Tests a delayed older association cannot overwrite a newer association.
+   */
   @Test
   @DisplayName("A delayed older association cannot overwrite a newer association")
   void delayedOlderAssociationCannotOverwriteReplacement() {
@@ -67,6 +79,9 @@ class ConnectionBindingAssociationTest {
     assertSame(newer.session(), binding.session().orElseThrow());
   }
 
+  /**
+   * Tests a stale association cleanup cannot clear a later association.
+   */
   @Test
   @DisplayName("A stale association cleanup cannot clear a later association")
   void staleAssociationCannotClearReplacement() {

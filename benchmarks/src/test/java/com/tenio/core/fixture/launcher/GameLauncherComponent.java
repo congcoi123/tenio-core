@@ -32,6 +32,9 @@ import com.tenio.core.bootstrap.annotation.Component;
 @Component(profile = "game")
 public class GameLauncherComponent {
 
+  /**
+   * Creates the game launcher component fixture.
+   */
   public GameLauncherComponent() {
     LauncherProfileApplication.recordConstruction("game", true);
   }

@@ -33,6 +33,15 @@ import org.junit.jupiter.api.Test;
  */
 class ConnectionDisconnectModeTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ConnectionDisconnectModeTest() {
+    }
+
+  /**
+   * Verifies enum lookup by the declared constant name.
+   */
   @Test
   void testValueOf() {
     assertEquals("CLIENT_REQUEST", ConnectionDisconnectMode.valueOf("CLIENT_REQUEST").toString());

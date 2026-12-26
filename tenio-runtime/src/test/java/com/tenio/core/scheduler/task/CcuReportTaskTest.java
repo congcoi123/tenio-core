@@ -41,10 +41,19 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For CcuReportTask")
 class CcuReportTaskTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    CcuReportTaskTest() {
+    }
+
   private EventManager eventManager;
   private PlayerManager playerManager;
   private CcuReportTask task;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     eventManager = Mockito.mock(EventManager.class);
@@ -53,12 +62,18 @@ class CcuReportTaskTest {
     task.setPlayerManager(playerManager);
   }
 
+  /**
+   * Tests creating a new instance.
+   */
   @Test
   @DisplayName("Test creating a new instance")
   void testNewInstance() {
     assertNotNull(CcuReportTask.newInstance(eventManager));
   }
 
+  /**
+   * Tests player manager setter.
+   */
   @Test
   @DisplayName("Test player manager setter")
   void testSetPlayerManager() {
@@ -66,6 +81,9 @@ class CcuReportTaskTest {
     // no exception expected
   }
 
+  /**
+   * Tests lambda body emits FETCHED_CCU_INFO event with snapshot player count.
+   */
   @Test
   @DisplayName("lambda body emits FETCHED_CCU_INFO event with snapshot player count")
   void testLambdaBodyEmitsCcuEvent() {

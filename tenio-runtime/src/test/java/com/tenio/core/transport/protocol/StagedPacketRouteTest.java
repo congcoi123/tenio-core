@@ -47,6 +47,16 @@ import org.junit.jupiter.api.Test;
  * overflowTerminatesRatherThanDecodingBytesAfterARejectedChunk}.
  */
 class StagedPacketRouteTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  StagedPacketRouteTest() {
+  }
+
+  /**
+   * Tests failed writer tail still closes the underlying stream.
+   */
   @Test
   void failedWriterTailStillClosesTheUnderlyingStream() {
     var stream = new FixtureStream();
@@ -68,6 +78,9 @@ class StagedPacketRouteTest {
     assertInstanceOf(IllegalStateException.class, failure(route.write(ByteBuffer.allocate(1))));
   }
 
+  /**
+   * Tests overflow terminates rather than decoding bytes after A rejected chunk.
+   */
   @Test
   void overflowTerminatesRatherThanDecodingBytesAfterARejectedChunk() {
     var stream = new FixtureStream();

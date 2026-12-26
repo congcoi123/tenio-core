@@ -62,109 +62,169 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For NettyWebSocketImpl")
 class NettyWebSocketImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    NettyWebSocketImplTest() {
+    }
+
   private NettyWebSocket webSocket;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     webSocket = NettyWebSocketImpl.newInstance(mock(EventManager.class));
   }
 
+  /**
+   * Tests get name returns netty web socket.
+   */
   @Test
   @DisplayName("getName returns 'netty-websocket'")
   void testGetNameReturnsNettyWebSocket() {
     assertEquals("netty-websocket", webSocket.getName());
   }
 
+  /**
+   * Tests getMaximumStartingTimeInMilliseconds returns 0.
+   */
   @Test
   @DisplayName("getMaximumStartingTimeInMilliseconds returns 0")
   void testGetMaximumStartingTimeInMillisecondsReturnsZero() {
     assertEquals(0, webSocket.getMaximumStartingTimeInMilliseconds());
   }
 
+  /**
+   * Tests isActivated throws UnsupportedOperationException.
+   */
   @Test
   @DisplayName("isActivated throws UnsupportedOperationException")
   void testIsActivatedThrowsUnsupportedOperationException() {
     assertThrows(UnsupportedOperationException.class, () -> webSocket.isActivated());
   }
 
+  /**
+   * Tests setName throws UnsupportedOperationException.
+   */
   @Test
   @DisplayName("setName throws UnsupportedOperationException")
   void testSetNameThrowsUnsupportedOperationException() {
     assertThrows(UnsupportedOperationException.class, () -> webSocket.setName("name"));
   }
 
+  /**
+   * Tests start before initialize does nothing.
+   */
   @Test
   @DisplayName("start before initialize does nothing")
   void testStartBeforeInitializeDoesNothing() {
     assertDoesNotThrow(() -> webSocket.start());
   }
 
+  /**
+   * Tests shutdown before initialize does nothing.
+   */
   @Test
   @DisplayName("shutdown before initialize does nothing")
   void testShutdownBeforeInitializeDoesNothing() {
     assertDoesNotThrow(() -> webSocket.shutdown());
   }
 
+  /**
+   * Tests activate before initialize does nothing.
+   */
   @Test
   @DisplayName("activate before initialize does nothing")
   void testActivateBeforeInitializeDoesNothing() {
     assertDoesNotThrow(() -> webSocket.activate());
   }
 
+  /**
+   * Tests initialize does not throw.
+   */
   @Test
   @DisplayName("initialize does not throw")
   void testInitializeDoesNotThrow() {
     assertDoesNotThrow(() -> webSocket.initialize());
   }
 
+  /**
+   * Tests setSenderBufferSize does not throw.
+   */
   @Test
   @DisplayName("setSenderBufferSize does not throw")
   void testSetSenderBufferSizeDoesNotThrow() {
     assertDoesNotThrow(() -> webSocket.setSenderBufferSize(2048));
   }
 
+  /**
+   * Tests setReceiverBufferSize does not throw.
+   */
   @Test
   @DisplayName("setReceiverBufferSize does not throw")
   void testSetReceiverBufferSizeDoesNotThrow() {
     assertDoesNotThrow(() -> webSocket.setReceiverBufferSize(2048));
   }
 
+  /**
+   * Tests setProducerWorkerSize does not throw.
+   */
   @Test
   @DisplayName("setProducerWorkerSize does not throw")
   void testSetProducerWorkerSizeDoesNotThrow() {
     assertDoesNotThrow(() -> webSocket.setProducerWorkerSize(4));
   }
 
+  /**
+   * Tests setConsumerWorkerSize does not throw.
+   */
   @Test
   @DisplayName("setConsumerWorkerSize does not throw")
   void testSetConsumerWorkerSizeDoesNotThrow() {
     assertDoesNotThrow(() -> webSocket.setConsumerWorkerSize(8));
   }
 
+  /**
+   * Tests setConnectionFilter does not throw.
+   */
   @Test
   @DisplayName("setConnectionFilter does not throw")
   void testSetConnectionFilterDoesNotThrow() {
     assertDoesNotThrow(() -> webSocket.setConnectionFilter(mock(ConnectionFilter.class)));
   }
 
+  /**
+   * Tests setPacketEncoder does not throw.
+   */
   @Test
   @DisplayName("setPacketEncoder does not throw")
   void testSetPacketEncoderDoesNotThrow() {
     assertDoesNotThrow(() -> webSocket.setPacketEncoder(mock(BinaryPacketEncoder.class)));
   }
 
+  /**
+   * Tests setPacketDecoder does not throw.
+   */
   @Test
   @DisplayName("setPacketDecoder does not throw")
   void testSetPacketDecoderDoesNotThrow() {
     assertDoesNotThrow(() -> webSocket.setPacketDecoder(mock(BinaryPacketDecoder.class)));
   }
 
+  /**
+   * Tests setSessionManager does not throw.
+   */
   @Test
   @DisplayName("setSessionManager does not throw")
   void testSetSessionManagerDoesNotThrow() {
     assertDoesNotThrow(() -> webSocket.setConnectionManager(mock(HistoricalWebSocketConnections.class)));
   }
 
+  /**
+   * Tests setNetworkReaderStatistic does not throw.
+   */
   @Test
   @DisplayName("setNetworkReaderStatistic does not throw")
   void testSetNetworkReaderStatisticDoesNotThrow() {
@@ -172,6 +232,9 @@ class NettyWebSocketImplTest {
         () -> webSocket.setNetworkReaderStatistic(mock(NetworkReaderStatistic.class)));
   }
 
+  /**
+   * Tests setNetworkWriterStatistic does not throw.
+   */
   @Test
   @DisplayName("setNetworkWriterStatistic does not throw")
   void testSetNetworkWriterStatisticDoesNotThrow() {
@@ -179,6 +242,9 @@ class NettyWebSocketImplTest {
         () -> webSocket.setNetworkWriterStatistic(mock(NetworkWriterStatistic.class)));
   }
 
+  /**
+   * Tests setWebSocketConfiguration does not throw.
+   */
   @Test
   @DisplayName("setWebSocketConfiguration does not throw")
   void testSetWebSocketConfigurationDoesNotThrow() {
@@ -187,12 +253,18 @@ class NettyWebSocketImplTest {
     assertDoesNotThrow(() -> webSocket.setWebSocketConfiguration(config));
   }
 
+  /**
+   * Tests setUsingSsl does not throw.
+   */
   @Test
   @DisplayName("setUsingSsl does not throw")
   void testSetUsingSslDoesNotThrow() {
     assertDoesNotThrow(() -> webSocket.setUsingSsl(true));
   }
 
+  /**
+   * Tests write skips inactive sessions.
+   */
   @Test
   @DisplayName("write skips inactive sessions")
   void testWriteSkipsInactiveSession() {
@@ -210,6 +282,11 @@ class NettyWebSocketImplTest {
     verify(encoder, never()).encode(packet);
   }
 
+  /**
+   * Tests write with packet marked as last closes only after write completion.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("write with packet marked as last closes only after write completion")
   void testWriteWithLastPacketClosesAfterWriteCompletion() throws IOException {
@@ -240,6 +317,9 @@ class NettyWebSocketImplTest {
         PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
+  /**
+   * Tests initialize then start then shutdown covers attemptToStart and attemptToShutdown.
+   */
   @Test
   @DisplayName("initialize then start then shutdown covers attemptToStart and attemptToShutdown")
   void testInitializeThenStartThenShutdown() {
@@ -253,6 +333,9 @@ class NettyWebSocketImplTest {
     webSocket.shutdown();
   }
 
+  /**
+   * Tests write with active non-last packet encodes and writes to websocket channel.
+   */
   @Test
   @DisplayName("write with active non-last packet encodes and writes to websocket channel")
   void testWriteWithActiveNonLastPacketEncodesAndWrites() {
@@ -289,6 +372,9 @@ class NettyWebSocketImplTest {
     verify(writerStatistic).updateWrittenPackets(1);
   }
 
+  /**
+   * Tests initialize then start then activate then shutdown covers full lifecycle including close.
+   */
   @Test
   @DisplayName("initialize then start then activate then shutdown covers full lifecycle including close")
   void testInitializeThenStartThenActivateThenShutdown() {
@@ -304,6 +390,9 @@ class NettyWebSocketImplTest {
     assertDoesNotThrow(() -> webSocket.shutdown());
   }
 
+  /**
+   * Tests write with last packet does not close before future completion.
+   */
   @Test
   @DisplayName("write with last packet does not close before future completion")
   void testWriteWithLastPacketDoesNotCloseEarly() {

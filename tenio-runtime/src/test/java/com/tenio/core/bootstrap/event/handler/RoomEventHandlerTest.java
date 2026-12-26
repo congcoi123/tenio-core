@@ -57,6 +57,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For RoomEventHandler")
 class RoomEventHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    RoomEventHandlerTest() {
+    }
+
+  /**
+   * Tests initialize with all null event listeners does not throw.
+   */
   @Test
   @DisplayName("Test initialize with all null event listeners does not throw")
   void testInitialize() {
@@ -64,6 +73,11 @@ class RoomEventHandlerTest {
     roomEventHandler.initialize(EventManager.newInstance());
   }
 
+  /**
+   * Tests pLAYER_AFTER_LEFT_ROOM event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test PLAYER_AFTER_LEFT_ROOM event dispatches to listener")
@@ -84,6 +98,11 @@ class RoomEventHandlerTest {
         PlayerLeaveRoomMode.LOG_OUT, PlayerLeftRoomResult.SUCCESS);
   }
 
+  /**
+   * Tests pLAYER_AFTER_LEFT_ROOM event with null room.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test PLAYER_AFTER_LEFT_ROOM event with null room")
@@ -103,6 +122,11 @@ class RoomEventHandlerTest {
         PlayerLeaveRoomMode.LOG_OUT, PlayerLeftRoomResult.SUCCESS);
   }
 
+  /**
+   * Tests pLAYER_BEFORE_LEAVE_ROOM event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test PLAYER_BEFORE_LEAVE_ROOM event dispatches to listener")
@@ -121,6 +145,11 @@ class RoomEventHandlerTest {
     verify(mockEvent).onPlayerBeforeLeaveRoom(player, room, PlayerLeaveRoomMode.LOG_OUT);
   }
 
+  /**
+   * Tests pLAYER_JOINED_ROOM_RESULT event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test PLAYER_JOINED_ROOM_RESULT event dispatches to listener")
@@ -139,6 +168,11 @@ class RoomEventHandlerTest {
     verify(mockEvent).onPlayerJoinedRoomResult(player, room, PlayerJoinedRoomResult.SUCCESS);
   }
 
+  /**
+   * Tests rOOM_CREATED_RESULT event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test ROOM_CREATED_RESULT event dispatches to listener")
@@ -157,6 +191,11 @@ class RoomEventHandlerTest {
     verify(mockEvent).onRoomCreatedResult(room, setting, RoomCreatedResult.SUCCESS);
   }
 
+  /**
+   * Tests rOOM_CREATED_RESULT event with null room.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test ROOM_CREATED_RESULT event with null room")
@@ -174,6 +213,11 @@ class RoomEventHandlerTest {
     verify(mockEvent).onRoomCreatedResult(null, setting, RoomCreatedResult.REACHED_MAX_ROOMS);
   }
 
+  /**
+   * Tests rOOM_WILL_BE_REMOVED event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test ROOM_WILL_BE_REMOVED event dispatches to listener")
@@ -191,6 +235,11 @@ class RoomEventHandlerTest {
     verify(mockEvent).onRoomWillBeRemoved(room, RoomRemoveMode.WHEN_EMPTY);
   }
 
+  /**
+   * Tests sWITCH_PARTICIPANT_TO_SPECTATOR event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test SWITCH_PARTICIPANT_TO_SPECTATOR event dispatches to listener")
@@ -212,6 +261,11 @@ class RoomEventHandlerTest {
         SwitchedPlayerRoleInRoomResult.SUCCESS);
   }
 
+  /**
+   * Tests sWITCH_SPECTATOR_TO_PARTICIPANT event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test SWITCH_SPECTATOR_TO_PARTICIPANT event dispatches to listener")

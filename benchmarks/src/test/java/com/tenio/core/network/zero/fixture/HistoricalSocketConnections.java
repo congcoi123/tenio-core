@@ -82,7 +82,11 @@ public interface HistoricalSocketConnections {
      */
     Connection getConnectionBySocket(SocketChannel channel);
 
-    /** @param channel accepted socket whose exact registration is removed */
+    /**
+     * Supplies remove connection by socket for the fixture.
+     *
+     * @param channel accepted socket whose exact registration is removed
+     */
     void removeConnectionBySocket(SocketChannel channel);
 
     /** Historical native lookup indexes are kept outside the production manager.
@@ -95,8 +99,12 @@ public interface HistoricalSocketConnections {
         private Index() {
         }
 
-        /** @param manager historical runtime manager
-         * @return its test-only native index */
+        /**
+         * Gets the native socket index for this historical connection manager.
+         *
+         * @param manager historical runtime manager
+         * @return its test-only native index
+         */
         static synchronized Map<SocketChannel, Long> forManager(ConnectionManager manager) {
             return BY_MANAGER.computeIfAbsent(manager,
                 ignored -> Collections.synchronizedMap(new WeakHashMap<>()));

@@ -51,6 +51,18 @@ import org.junit.jupiter.params.provider.EnumSource;
  */
 class DeliveryPolicyTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DeliveryPolicyTest() {
+    }
+
+    /**
+     * Supplies queue for the fixture.
+     *
+     * @param size fixture size
+     * @return the outbound queue impl supplied by the fixture
+     */
     static OutboundQueueImpl queue(int size) {
         var q = OutboundQueueImpl.newInstance();
         q.configureMaxSize(size);
@@ -59,6 +71,13 @@ class DeliveryPolicyTest {
         return q;
     }
 
+    /**
+     * Supplies packet for the fixture.
+     *
+     * @param bytes fixture bytes
+     * @param options fixture options
+     * @return the packet supplied by the fixture
+     */
     static Packet packet(int bytes, DeliveryOptions options) {
         var packet = PacketImpl.newInstance();
         packet.setData(new byte[bytes]);
@@ -66,6 +85,9 @@ class DeliveryPolicyTest {
         return packet;
     }
 
+    /**
+     * Tests replaceable update can replace at capacity but important order is kept.
+     */
     @Test
     void replaceableUpdateCanReplaceAtCapacityButImportantOrderIsKept() {
         var q = queue(2);
@@ -82,6 +104,9 @@ class DeliveryPolicyTest {
         assertEquals(0, q.deliveryStatistics().queuedBytes());
     }
 
+    /**
+     * Tests writer claimed and final packets cannot be replaced.
+     */
     @Test
     void writerClaimedAndFinalPacketsCannotBeReplaced() {
         var q = queue(1);
@@ -102,6 +127,9 @@ class DeliveryPolicyTest {
         );
     }
 
+    /**
+     * Tests expiry cannot remove claimed or fragmented packets.
+     */
     @Test
     void expiryCannotRemoveClaimedOrFragmentedPackets() {
         var q = queue(2);
@@ -118,6 +146,9 @@ class DeliveryPolicyTest {
         assertSame(fragmented, q.peek());
     }
 
+    /**
+     * Tests removes expired unclaimed packets and counts the reason.
+     */
     @Test
     void removesExpiredUnclaimedPacketsAndCountsTheReason() {
         var q = queue(2);
@@ -129,6 +160,9 @@ class DeliveryPolicyTest {
         assertEquals(1, q.deliveryStatistics().expired());
     }
 
+    /**
+     * Tests byte bounds and best effort admission are independent of packet capacity.
+     */
     @Test
     void byteBoundsAndBestEffortAdmissionAreIndependentOfPacketCapacity() {
         var q = queue(10);
@@ -142,6 +176,9 @@ class DeliveryPolicyTest {
         assertEquals(0, q.deliveryStatistics().queuedBytes());
     }
 
+    /**
+     * Tests failed replacement leaves original packet in its original position.
+     */
     @Test
     void failedReplacementLeavesOriginalPacketInItsOriginalPosition() {
         var q = queue(3);
@@ -163,6 +200,9 @@ class DeliveryPolicyTest {
         assertSame(old, q.take());
     }
 
+    /**
+     * Tests copies preserve policy and deadline without extending lifetime.
+     */
     @Test
     void copiesPreservePolicyAndDeadlineWithoutExtendingLifetime() {
         var original = packet(4, DeliveryOptions.bestEffort(Duration.ofSeconds(1)));
@@ -171,6 +211,9 @@ class DeliveryPolicyTest {
         assertEquals(original.getDeliveryDeadlineNanos(), copy.getDeliveryDeadlineNanos());
     }
 
+    /**
+     * Tests legacy and disabled diagnostics remain unallocated or unavailable.
+     */
     @Test
     void legacyAndDisabledDiagnosticsRemainUnallocatedOrUnavailable() {
         var q = queue(3);
@@ -182,6 +225,9 @@ class DeliveryPolicyTest {
         assertEquals(-1, q.statistics().fullDrops());
     }
 
+    /**
+     * Tests repeated packet references keep the byte account accurate.
+     */
     @Test
     void repeatedPacketReferencesKeepTheByteAccountAccurate() {
         var q = queue(5);
@@ -196,6 +242,9 @@ class DeliveryPolicyTest {
         assertEquals(0, q.deliveryStatistics().queuedBytes());
     }
 
+    /**
+     * Tests important tcp retains fifo and hard limits at ninety percent.
+     */
     @Test
     void importantTcpRetainsFifoAndHardLimitsAtNinetyPercent() {
         var q = queue(10);
@@ -214,6 +263,9 @@ class DeliveryPolicyTest {
         assertSame(important, q.take());
     }
 
+    /**
+     * Tests custom policy rejection restores the original order and byte accounting.
+     */
     @Test
     void customPolicyRejectionRestoresTheOriginalOrderAndByteAccounting() {
         var q = queue(10);
@@ -234,6 +286,9 @@ class DeliveryPolicyTest {
         }
     }
 
+    /**
+     * Tests no delivery mode bypasses the udp congestion cutoff.
+     */
     @Test
     void noDeliveryModeBypassesTheUdpCongestionCutoff() {
         var q = queue(100);
@@ -253,6 +308,9 @@ class DeliveryPolicyTest {
         assertEquals(4, q.statistics().policyDrops());
     }
 
+    /**
+     * Tests udp leaves reserved headroom for tcp without evicting or reordering queued packets.
+     */
     @Test
     void udpLeavesReservedHeadroomForTcpWithoutEvictingOrReorderingQueuedPackets() {
         var q = queue(100);
@@ -284,6 +342,9 @@ class DeliveryPolicyTest {
         assertEquals(0, q.getSize());
     }
 
+    /**
+     * Tests rejected udp replacement restores its original position and byte accounting.
+     */
     @Test
     void rejectedUdpReplacementRestoresItsOriginalPositionAndByteAccounting() {
         var q = queue(100);
@@ -306,6 +367,9 @@ class DeliveryPolicyTest {
         }
     }
 
+    /**
+     * Tests non growing udp replacement at the cutoff does not consume reserved slots.
+     */
     @Test
     void nonGrowingUdpReplacementAtTheCutoffDoesNotConsumeReservedSlots() {
         var q = queue(100);
@@ -325,6 +389,9 @@ class DeliveryPolicyTest {
         assertSame(replacement, q.take());
     }
 
+    /**
+     * Tests a custom policy can choose different udp admission but cannot exceed queue capacity.
+     */
     @Test
     void aCustomPolicyCanChooseDifferentUdpAdmissionButCannotExceedQueueCapacity() {
         var q = queue(4);
@@ -339,6 +406,11 @@ class DeliveryPolicyTest {
         assertEquals(OutboundQueue.Admission.DROPPED, q.putWithDelivery(extra));
     }
 
+    /**
+     * Tests tcp with every mode remains eligible at ninety percent.
+     *
+     * @param mode fixture mode
+     */
     @ParameterizedTest
     @EnumSource(DeliveryOptions.Mode.class)
     void tcpWithEveryModeRemainsEligibleAtNinetyPercent(DeliveryOptions.Mode mode) {

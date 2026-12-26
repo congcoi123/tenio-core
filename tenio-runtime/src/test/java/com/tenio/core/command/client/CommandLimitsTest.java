@@ -38,6 +38,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CommandLimitsTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    CommandLimitsTest() {
+    }
+
+    /**
+     * Tests concurrent burst refill and session isolation.
+     */
     @Test
     void concurrentBurstRefillAndSessionIsolation() {
         var time = new AtomicLong();

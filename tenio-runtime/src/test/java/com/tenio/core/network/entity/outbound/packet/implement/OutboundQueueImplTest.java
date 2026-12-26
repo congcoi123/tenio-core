@@ -49,9 +49,18 @@ import org.junit.jupiter.api.Test;
  */
 class OutboundQueueImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    OutboundQueueImplTest() {
+    }
+
   private OutboundQueueImpl queue;
   private OutboundQueuePolicy policy;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     queue = OutboundQueueImpl.newInstance();
@@ -61,6 +70,9 @@ class OutboundQueueImplTest {
     queue.configureOutboundQueuePolicy(policy);
   }
 
+  /**
+   * Verifies that the factory creates an instance.
+   */
   @Test
   void testNewInstance() {
     OutboundQueueImpl actualNewInstanceResult = OutboundQueueImpl.newInstance();
@@ -69,11 +81,17 @@ class OutboundQueueImplTest {
     assertEquals(0, actualNewInstanceResult.getSnapshotSize());
   }
 
+  /**
+   * Tests get percentage used.
+   */
   @Test
   void testGetPercentageUsed() {
     assertEquals(0.0f, OutboundQueueImpl.newInstance().getPercentageUsed());
   }
 
+  /**
+   * Tests get percentage Used2.
+   */
   @Test
   void testGetPercentageUsed2() {
     OutboundQueueImpl newInstanceResult = OutboundQueueImpl.newInstance();
@@ -81,6 +99,9 @@ class OutboundQueueImplTest {
     assertEquals(0.0f, newInstanceResult.getPercentageUsed());
   }
 
+  /**
+   * Tests clear.
+   */
   @Test
   void testClear() {
     OutboundQueueImpl newInstanceResult = OutboundQueueImpl.newInstance();
@@ -89,21 +110,33 @@ class OutboundQueueImplTest {
     assertTrue(newInstanceResult.isSnapshotEmpty());
   }
 
+  /**
+   * Tests is snapshot empty on new queue.
+   */
   @Test
   void testIsSnapshotEmptyOnNewQueue() {
     assertTrue(queue.isSnapshotEmpty());
   }
 
+  /**
+   * Tests peek on empty queue returns null.
+   */
   @Test
   void testPeekOnEmptyQueueReturnsNull() {
     assertNull(queue.peek());
   }
 
+  /**
+   * Tests take on empty queue returns null.
+   */
   @Test
   void testTakeOnEmptyQueueReturnsNull() {
     assertNull(queue.take());
   }
 
+  /**
+   * Tests claim retains packet until acknowledged.
+   */
   @Test
   void claimRetainsPacketUntilAcknowledged() {
     Packet packet = mock(Packet.class);
@@ -119,6 +152,9 @@ class OutboundQueueImplTest {
     assertEquals(0, queue.getSize());
   }
 
+  /**
+   * Tests release keeps packet queued for retry.
+   */
   @Test
   void releaseKeepsPacketQueuedForRetry() {
     Packet packet = mock(Packet.class);
@@ -131,6 +167,9 @@ class OutboundQueueImplTest {
     assertTrue(queue.acknowledge(packet));
   }
 
+  /**
+   * Tests claim cannot acknowledge different packet.
+   */
   @Test
   void claimCannotAcknowledgeDifferentPacket() {
     Packet packet = mock(Packet.class);
@@ -144,6 +183,9 @@ class OutboundQueueImplTest {
     assertTrue(queue.release(packet));
   }
 
+  /**
+   * Tests put then peek returns same packet.
+   */
   @Test
   void testPutThenPeekReturnsSamePacket() {
     Packet packet = mock(Packet.class);
@@ -153,6 +195,9 @@ class OutboundQueueImplTest {
     assertEquals(1, queue.getSnapshotSize());
   }
 
+  /**
+   * Tests put then take returns same packet.
+   */
   @Test
   void testPutThenTakeReturnsSamePacket() {
     Packet packet = mock(Packet.class);
@@ -162,12 +207,18 @@ class OutboundQueueImplTest {
     assertTrue(queue.isSnapshotEmpty());
   }
 
+  /**
+   * Tests is snapshot empty false after put.
+   */
   @Test
   void testIsSnapshotEmptyFalseAfterPut() {
     queue.put(mock(Packet.class));
     assertFalse(queue.isSnapshotEmpty());
   }
 
+  /**
+   * Tests is snapshot full when size equals max size.
+   */
   @Test
   void testIsSnapshotFullWhenSizeEqualsMaxSize() {
     OutboundQueueImpl q = OutboundQueueImpl.newInstance();
@@ -179,6 +230,9 @@ class OutboundQueueImplTest {
     assertEquals(1, q.getSize());
   }
 
+  /**
+   * Tests get percentage used after put.
+   */
   @Test
   void testGetPercentageUsedAfterPut() {
     // maxSize=10, 1 packet → 10%
@@ -186,6 +240,9 @@ class OutboundQueueImplTest {
     assertEquals(10.0f, queue.getPercentageUsed(), 0.01f);
   }
 
+  /**
+   * Tests clear after put empties queue.
+   */
   @Test
   void testClearAfterPutEmptiesQueue() {
     queue.put(mock(Packet.class));
@@ -195,6 +252,9 @@ class OutboundQueueImplTest {
     assertEquals(0, queue.getSnapshotSize());
   }
 
+  /**
+   * Tests put invokes policy apply policy.
+   */
   @Test
   void testPutInvokesPolicyApplyPolicy() {
     Packet packet = mock(Packet.class);
@@ -202,6 +262,9 @@ class OutboundQueueImplTest {
     verify(policy).applyPolicy(queue, packet, false);
   }
 
+  /**
+   * Tests get snapshot size reflects queue snapshot size.
+   */
   @Test
   void testGetSnapshotSizeReflectsQueueSnapshotSize() {
     assertEquals(0, queue.getSnapshotSize());
@@ -213,6 +276,9 @@ class OutboundQueueImplTest {
     assertEquals(1, queue.getSnapshotSize());
   }
 
+  /**
+   * Tests records pressure transitions and distinguishes full queues.
+   */
   @Test
   void recordsPressureTransitionsAndDistinguishesFullQueues() {
     var history = new OperationalHistory(4);
@@ -231,6 +297,9 @@ class OutboundQueueImplTest {
     assertEquals("PRESSURE_END", history.snapshot().getLast().kind().name());
   }
 
+  /**
+   * Tests history only records pressure without collecting diagnostics.
+   */
   @Test
   void historyOnlyRecordsPressureWithoutCollectingDiagnostics() {
     try (var history = new OperationalHistory(4)) {
@@ -248,6 +317,9 @@ class OutboundQueueImplTest {
     }
   }
 
+  /**
+   * Tests unmonitored queue does not collect high water.
+   */
   @Test
   void unmonitoredQueueDoesNotCollectHighWater() {
     queue.put(mock(Packet.class));

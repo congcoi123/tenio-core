@@ -46,6 +46,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For BootstrapHandler")
 class BootstrapHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    BootstrapHandlerTest() {
+    }
+
+  /**
+   * Tests constructor.
+   */
   @Test
   @DisplayName("Test Constructor")
   void testConstructor() {
@@ -55,6 +64,9 @@ class BootstrapHandlerTest {
     assertNull(actualBootstrapHandler.getSystemCommandManager());
   }
 
+  /**
+   * Tests systemCommandManager getter/setter.
+   */
   @Test
   @DisplayName("Test systemCommandManager getter/setter")
   void testSystemCommandManager() {
@@ -64,6 +76,9 @@ class BootstrapHandlerTest {
     assertSame(scm, handler.getSystemCommandManager());
   }
 
+  /**
+   * Tests clientCommandManager getter/setter.
+   */
   @Test
   @DisplayName("Test clientCommandManager getter/setter")
   void testClientCommandManager() {
@@ -73,6 +88,9 @@ class BootstrapHandlerTest {
     assertSame(ccm, handler.getClientCommandManager());
   }
 
+  /**
+   * Tests servletMap getter/setter.
+   */
   @Test
   @DisplayName("Test servletMap getter/setter")
   void testServletMap() {
@@ -84,6 +102,9 @@ class BootstrapHandlerTest {
     assertSame(map, handler.getServletMap());
   }
 
+  /**
+   * Tests createReversedClassesMap and setClassBeansMap.
+   */
   @Test
   @DisplayName("Test createReversedClassesMap and setClassBeansMap")
   void testCreateReversedClassesMapAndSetClassBeansMap() {
@@ -100,6 +121,9 @@ class BootstrapHandlerTest {
     assertEquals("bean", handler.getBeanByClazz(Object.class));
   }
 
+  /**
+   * Tests getBeanByClazz with name.
+   */
   @Test
   @DisplayName("Test getBeanByClazz with name")
   void testGetBeanByClazzWithName() {
@@ -114,6 +138,9 @@ class BootstrapHandlerTest {
     assertNull(handler.getBeanByClazz(Object.class, "notfound"));
   }
 
+  /**
+   * Tests getBeanByClazz returns null for missing mapping.
+   */
   @Test
   @DisplayName("Test getBeanByClazz returns null for missing mapping")
   void testGetBeanByClazzReturnsNullForMissingMapping() {
@@ -124,6 +151,9 @@ class BootstrapHandlerTest {
     assertNull(handler.getBeanByClazz(Object.class));
   }
 
+  /**
+   * Tests getConfigurationHandler and getEventHandler (default null).
+   */
   @Test
   @DisplayName("Test getConfigurationHandler and getEventHandler (default null)")
   void testGetConfigurationHandlerAndEventHandler() {

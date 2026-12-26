@@ -89,6 +89,12 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class NettyWebSocketIntegrationTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    NettyWebSocketIntegrationTest() {
+    }
+
     private NettyWebSocket service(int port) {
         return service(port, mock(EventManager.class));
     }
@@ -117,6 +123,12 @@ class NettyWebSocketIntegrationTest {
         return (List<Channel>) field.get(listener);
     }
 
+    /**
+     * Tests real jdk client fragmentation ping and close.
+     *
+     * @param tls fixture tls
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void testRealJdkClientFragmentationPingAndClose(boolean tls) throws Exception {
@@ -224,6 +236,11 @@ class NettyWebSocketIntegrationTest {
         }
     }
 
+    /**
+     * Tests failed bind cleans up and allows restart.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void testFailedBindCleansUpAndAllowsRestart() throws Exception {
         try (var occupied = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
@@ -247,6 +264,11 @@ class NettyWebSocketIntegrationTest {
         }
     }
 
+    /**
+     * Tests legacy web socket carries message pack across local tcp pilot stop.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void legacyWebSocketCarriesMessagePackAcrossLocalTcpPilotStop() throws Exception {
         var events = mock(EventManager.class);

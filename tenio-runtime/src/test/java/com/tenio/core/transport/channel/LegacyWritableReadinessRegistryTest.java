@@ -41,6 +41,15 @@ import org.junit.jupiter.api.Test;
  */
 class LegacyWritableReadinessRegistryTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    LegacyWritableReadinessRegistryTest() {
+    }
+
+  /**
+   * Tests dispatches only writable valid exact key.
+   */
   @Test
   void dispatchesOnlyWritableValidExactKey() {
     SelectionKey key = mock(SelectionKey.class);
@@ -57,6 +66,9 @@ class LegacyWritableReadinessRegistryTest {
     assertEquals(0, registry.size());
   }
 
+  /**
+   * Tests does not dispatch non writable and stale generation cannot retire.
+   */
   @Test
   void doesNotDispatchNonWritableAndStaleGenerationCannotRetire() {
     SelectionKey key = mock(SelectionKey.class);
@@ -73,6 +85,9 @@ class LegacyWritableReadinessRegistryTest {
     assertTrue(registry.retire(key, 42));
   }
 
+  /**
+   * Tests rejects invalid generations and duplicate keys.
+   */
   @Test
   void rejectsInvalidGenerationsAndDuplicateKeys() {
     SelectionKey key = mock(SelectionKey.class);

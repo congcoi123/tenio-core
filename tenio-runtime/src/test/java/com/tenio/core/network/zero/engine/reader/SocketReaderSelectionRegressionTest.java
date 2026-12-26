@@ -51,6 +51,17 @@ import org.junit.jupiter.api.Test;
  */
 class SocketReaderSelectionRegressionTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SocketReaderSelectionRegressionTest() {
+    }
+
+    /**
+     * Tests drains already readable bytes without needing another client write.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void drainsAlreadyReadableBytesWithoutNeedingAnotherClientWrite() throws Exception {
         var sessions = mock(HistoricalSocketConnections.Manager.class);

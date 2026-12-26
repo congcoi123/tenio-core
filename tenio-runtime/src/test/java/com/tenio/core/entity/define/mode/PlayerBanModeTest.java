@@ -33,6 +33,15 @@ import org.junit.jupiter.api.Test;
  */
 class PlayerBanModeTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    PlayerBanModeTest() {
+    }
+
+  /**
+   * Verifies enum lookup by the declared constant name.
+   */
   @Test
   void testValueOf() {
     assertEquals("BY_ADDRESS", PlayerBanMode.valueOf("BY_ADDRESS").toString());

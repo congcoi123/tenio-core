@@ -49,25 +49,43 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For SessionRequest")
 class ConnectionRequestTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ConnectionRequestTest() {
+    }
+
   private Request request;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     request = ConnectionRequest.newInstance();
   }
 
+  /**
+   * Tests newInstance creates a non-null request.
+   */
   @Test
   @DisplayName("newInstance creates a non-null request")
   void testNewInstanceCreatesNonNull() {
     assertNotNull(request);
   }
 
+  /**
+   * Tests getId returns a positive value.
+   */
   @Test
   @DisplayName("getId returns a positive value")
   void testGetIdReturnsPositiveValue() {
     assertTrue(request.getId() > 0);
   }
 
+  /**
+   * Tests two consecutive instances have different IDs.
+   */
   @Test
   @DisplayName("two consecutive instances have different IDs")
   void testTwoInstancesHaveDifferentIds() {
@@ -75,18 +93,27 @@ class ConnectionRequestTest {
     assertNotEquals(request.getId(), other.getId());
   }
 
+  /**
+   * Tests getCreatedTimestamp returns a positive value.
+   */
   @Test
   @DisplayName("getCreatedTimestamp returns a positive value")
   void testGetCreatedTimestampIsPositive() {
     assertTrue(request.getCreatedTimestamp() > 0);
   }
 
+  /**
+   * Tests getSender returns null before setSender is called.
+   */
   @Test
   @DisplayName("getSender returns null before setSender is called")
   void testGetSenderReturnsNullInitially() {
     assertNull(request.getSender());
   }
 
+  /**
+   * Tests setSender stores the Session and getSender returns it.
+   */
   @Test
   @DisplayName("setSender stores the Session and getSender returns it")
   void testSetAndGetSender() {
@@ -95,12 +122,18 @@ class ConnectionRequestTest {
     assertEquals(session, request.getSender());
   }
 
+  /**
+   * Tests getRemoteAddress throws UnsupportedOperationException.
+   */
   @Test
   @DisplayName("getRemoteAddress throws UnsupportedOperationException")
   void testGetRemoteAddressThrowsUnsupportedOperationException() {
     assertThrows(UnsupportedOperationException.class, () -> request.getRemoteAddress());
   }
 
+  /**
+   * Tests setRemoteAddress throws UnsupportedOperationException.
+   */
   @Test
   @DisplayName("setRemoteAddress throws UnsupportedOperationException")
   void testSetRemoteAddressThrowsUnsupportedOperationException() {
@@ -108,12 +141,18 @@ class ConnectionRequestTest {
         () -> request.setRemoteAddress(new InetSocketAddress("127.0.0.1", 9000)));
   }
 
+  /**
+   * Tests getMessage returns null before setMessage is called.
+   */
   @Test
   @DisplayName("getMessage returns null before setMessage is called")
   void testGetMessageReturnsNullInitially() {
     assertNull(request.getMessage());
   }
 
+  /**
+   * Tests setMessage stores the message and getMessage returns it.
+   */
   @Test
   @DisplayName("setMessage stores the message and getMessage returns it")
   void testSetAndGetMessage() {
@@ -122,12 +161,18 @@ class ConnectionRequestTest {
     assertEquals(message, request.getMessage());
   }
 
+  /**
+   * Tests getPriority returns 0 by default.
+   */
   @Test
   @DisplayName("getPriority returns 0 by default")
   void testGetPriorityDefaultIsZero() {
     assertEquals(0, request.getPriority());
   }
 
+  /**
+   * Tests setPriority stores value and getPriority returns it.
+   */
   @Test
   @DisplayName("setPriority stores value and getPriority returns it")
   void testSetAndGetPriority() {
@@ -135,18 +180,27 @@ class ConnectionRequestTest {
     assertEquals(3, request.getPriority());
   }
 
+  /**
+   * Tests getEvent returns null before setEvent is called.
+   */
   @Test
   @DisplayName("getEvent returns null before setEvent is called")
   void testGetEventReturnsNullInitially() {
     assertNull(request.getEvent());
   }
 
+  /**
+   * Tests equals returns true for the same instance.
+   */
   @Test
   @DisplayName("equals returns true for the same instance")
   void testEqualsSameInstance() {
     assertEquals(request, request);
   }
 
+  /**
+   * Tests equals returns false for two different instances with different IDs.
+   */
   @Test
   @DisplayName("equals returns false for two different instances with different IDs")
   void testEqualsReturnsFalseForDifferentInstances() {
@@ -154,18 +208,27 @@ class ConnectionRequestTest {
     assertFalse(request.equals(other));
   }
 
+  /**
+   * Tests equals returns false for a non-Request object.
+   */
   @Test
   @DisplayName("equals returns false for a non-Request object")
   void testEqualsReturnsFalseForNonRequest() {
     assertFalse(request.equals("not a request"));
   }
 
+  /**
+   * Tests hashCode is consistent with id.
+   */
   @Test
   @DisplayName("hashCode is consistent with id")
   void testHashCodeConsistentWithId() {
     assertEquals(Long.hashCode(request.getId()), request.hashCode());
   }
 
+  /**
+   * Tests toString is not null and contains id.
+   */
   @Test
   @DisplayName("toString is not null and contains id")
   void testToStringContainsId() {

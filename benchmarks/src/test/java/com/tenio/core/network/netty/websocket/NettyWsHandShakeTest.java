@@ -62,10 +62,19 @@ import static org.mockito.Mockito.when;
 @DisplayName("Unit Test Cases For NettyWsHandShake")
 class NettyWsHandShakeTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    NettyWsHandShakeTest() {
+    }
+
     private NettyWsHandShake handShake;
     private EventManager eventManager;
     private HistoricalWebSocketConnections sessionManager;
 
+    /**
+     * Prepares the fixtures used by each test.
+     */
     @BeforeEach
     void setUp() {
         eventManager = mock(EventManager.class);
@@ -79,12 +88,18 @@ class NettyWsHandShakeTest {
         );
     }
 
+    /**
+     * Tests newInstance creates a non-null handshaker.
+     */
     @Test
     @DisplayName("newInstance creates a non-null handshaker")
     void testNewInstanceCreatesNonNull() {
         assertNotNull(handShake);
     }
 
+    /**
+     * Tests channelRead with a non-HttpRequest object does nothing.
+     */
     @Test
     @DisplayName("channelRead with a non-HttpRequest object does nothing")
     void testChannelReadWithNonHttpRequestDoesNothing() {
@@ -97,6 +112,9 @@ class NettyWsHandShakeTest {
         verifyNoInteractions(sessionManager);
     }
 
+    /**
+     * Tests channelRead with a non-HttpRequest numeric object does nothing.
+     */
     @Test
     @DisplayName("channelRead with a non-HttpRequest numeric object does nothing")
     void testChannelReadWithIntegerObjectDoesNothing() {
@@ -107,6 +125,9 @@ class NettyWsHandShakeTest {
         verifyNoInteractions(ctx);
     }
 
+    /**
+     * Tests unsupported WebSocket versions do not install the application handler.
+     */
     @Test
     @DisplayName("Unsupported WebSocket versions do not install the application handler")
     void testUnsupportedVersionDoesNotInstallApplicationHandler() {

@@ -38,6 +38,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For PacketHeaderType")
 class PacketHeaderTypeTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    PacketHeaderTypeTest() {
+    }
+
+  /**
+   * Tests all enum values.
+   */
   @Test
   @DisplayName("Test all enum values")
   void testAllEnumValues() {
@@ -46,6 +55,9 @@ class PacketHeaderTypeTest {
     }
   }
 
+  /**
+   * Tests getByValue returns the correct type for each enum constant.
+   */
   @Test
   @DisplayName("getByValue returns the correct type for each enum constant")
   void testGetByValueReturnsCorrectType() {
@@ -54,18 +66,27 @@ class PacketHeaderTypeTest {
     }
   }
 
+  /**
+   * Tests getByValue returns null for an unknown byte.
+   */
   @Test
   @DisplayName("getByValue returns null for an unknown byte")
   void testGetByValueUnknownReturnsNull() {
     assertNull(PacketHeaderType.getByValue((byte) 0x00));
   }
 
+  /**
+   * Tests getValue returns the correct bit-mask byte for LENGTH_PREFIXED.
+   */
   @Test
   @DisplayName("getValue returns the correct bit-mask byte for LENGTH_PREFIXED")
   void testGetValueLengthPrefixed() {
     assertEquals((byte) 0b10000000, PacketHeaderType.LENGTH_PREFIXED.getValue());
   }
 
+  /**
+   * Tests getValue returns the correct bit-mask byte for BIG_SIZE.
+   */
   @Test
   @DisplayName("getValue returns the correct bit-mask byte for BIG_SIZE")
   void testGetValueBigSize() {

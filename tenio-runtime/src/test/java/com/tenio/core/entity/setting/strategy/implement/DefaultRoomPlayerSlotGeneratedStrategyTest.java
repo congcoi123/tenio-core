@@ -43,31 +43,52 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For DefaultRoomPlayerSlotGeneratedStrategy")
 class DefaultRoomPlayerSlotGeneratedStrategyTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DefaultRoomPlayerSlotGeneratedStrategyTest() {
+    }
+
   private DefaultRoomPlayerSlotGeneratedStrategy strategy;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     strategy = new DefaultRoomPlayerSlotGeneratedStrategy();
   }
 
+  /**
+   * Tests implements RoomPlayerSlotGeneratedStrategy.
+   */
   @Test
   @DisplayName("implements RoomPlayerSlotGeneratedStrategy")
   void testImplementsInterface() {
     assertInstanceOf(RoomPlayerSlotGeneratedStrategy.class, strategy);
   }
 
+  /**
+   * Tests initialize does not throw.
+   */
   @Test
   @DisplayName("initialize does not throw")
   void testInitializeDoesNotThrow() {
     assertDoesNotThrow(() -> strategy.initialize());
   }
 
+  /**
+   * Tests getFreePlayerSlotInRoom always returns 0.
+   */
   @Test
   @DisplayName("getFreePlayerSlotInRoom always returns 0")
   void testGetFreePlayerSlotInRoomReturnsZero() {
     assertEquals(0, strategy.getFreePlayerSlotInRoom());
   }
 
+  /**
+   * Tests freeSlotWhenPlayerLeft does not throw.
+   */
   @Test
   @DisplayName("freeSlotWhenPlayerLeft does not throw")
   void testFreeSlotWhenPlayerLeftDoesNotThrow() {
@@ -76,6 +97,9 @@ class DefaultRoomPlayerSlotGeneratedStrategyTest {
     assertDoesNotThrow(() -> strategy.freeSlotWhenPlayerLeft(-1));
   }
 
+  /**
+   * Tests tryTakeSlot does not throw.
+   */
   @Test
   @DisplayName("tryTakeSlot does not throw")
   void testTryTakeSlotDoesNotThrow() {
@@ -83,12 +107,18 @@ class DefaultRoomPlayerSlotGeneratedStrategyTest {
     assertDoesNotThrow(() -> strategy.tryTakeSlot(5));
   }
 
+  /**
+   * Tests getRoom returns null before a room is set.
+   */
   @Test
   @DisplayName("getRoom returns null before a room is set")
   void testGetRoomInitiallyNull() {
     assertNull(strategy.getRoom());
   }
 
+  /**
+   * Tests setRoom and getRoom work as a getter/setter pair.
+   */
   @Test
   @DisplayName("setRoom and getRoom work as a getter/setter pair")
   void testSetAndGetRoom() {
@@ -97,6 +127,9 @@ class DefaultRoomPlayerSlotGeneratedStrategyTest {
     assertEquals(room, strategy.getRoom());
   }
 
+  /**
+   * Tests setRoom with null clears the room reference.
+   */
   @Test
   @DisplayName("setRoom with null clears the room reference")
   void testSetRoomNullClearsRoom() {

@@ -40,8 +40,22 @@ import java.util.Arrays;
 @Bootstrap
 public class LauncherProfileApplication {
 
+    /**
+     * Creates the launcher profile application fixture.
+     */
+    public LauncherProfileApplication() {
+    }
+
+    /**
+     * Fixture MARKER PROPERTY.
+     */
     public static final String MARKER_PROPERTY = "tenio.test.launcher.marker";
 
+    /**
+     * Runs the fixture as a separate JVM process.
+     *
+     * @param args process launch arguments
+     */
     public static void main(String[] args) {
         String[] parameters = switch (args[0]) {
             case "null" -> null;
@@ -54,6 +68,12 @@ public class LauncherProfileApplication {
         throw new AssertionError("The launcher probe must stop before starting the server");
     }
 
+    /**
+     * Record construction.
+     *
+     * @param profile fixture profile
+     * @param stop fixture stop
+     */
     public static void recordConstruction(String profile, boolean stop) {
         try {
             Files.writeString(Path.of(System.getProperty(MARKER_PROPERTY)), profile + "\n",

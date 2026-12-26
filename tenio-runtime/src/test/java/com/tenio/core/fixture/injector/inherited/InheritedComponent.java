@@ -31,4 +31,10 @@ import com.tenio.core.bootstrap.annotation.Component;
  */
 @Component
 public class InheritedComponent extends InheritedBase {
+
+  /**
+   * Creates the inherited component fixture.
+   */
+  public InheritedComponent() {
+  }
 }

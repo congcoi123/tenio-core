@@ -60,6 +60,12 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For Bootstrapper")
 class BootstrapperTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    BootstrapperTest() {
+    }
+
   private static final String EVENT_HANDLERS = "com.tenio.core.event.handler";
   private final Bootstrapper bootstrapper = new Bootstrapper();
 
@@ -69,6 +75,11 @@ class BootstrapperTest {
   private static class NotBootstrap {
   }
 
+  /**
+   * Tests constructed bootstrappers should own independent application contexts.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Constructed bootstrappers should own independent application contexts")
   void constructedBootstrappersShouldOwnIndependentContexts() throws Exception {
@@ -97,6 +108,9 @@ class BootstrapperTest {
     assertContextUnchanged(other, second);
   }
 
+  /**
+   * Tests run() with a class not annotated with @Bootstrap should not initialize handler.
+   */
   @Test
   @DisplayName("run() with a class not annotated with @Bootstrap should not initialize handler")
   void runWithNonBootstrapClassShouldNotInitHandler() {
@@ -104,6 +118,9 @@ class BootstrapperTest {
     assertNull(bootstrapper.getBootstrapHandler());
   }
 
+  /**
+   * Tests run() should expose one fully wired context through its handler.
+   */
   @Test
   @DisplayName("run() should expose one fully wired context through its handler")
   void runWithBootstrapClassShouldInitHandler() {
@@ -114,12 +131,20 @@ class BootstrapperTest {
     assertEquals(Set.of(), handler.getActiveProfiles());
   }
 
+  /**
+   * Tests getBootstrapHandler() before run() should return null.
+   */
   @Test
   @DisplayName("getBootstrapHandler() before run() should return null")
   void getBootstrapHandlerBeforeRunShouldReturnNull() {
     assertNull(bootstrapper.getBootstrapHandler());
   }
 
+  /**
+   * Tests a failed scan should clear registrations and permit a fresh successful run.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("A failed scan should clear registrations and permit a fresh successful run")
   void runShouldPropagateMissingDependencyAndRecover() throws Exception {
@@ -138,6 +163,11 @@ class BootstrapperTest {
     assertFreshGeneration(previous, bootstrapper.getBootstrapHandler());
   }
 
+  /**
+   * Tests matching profiles should start the entry point and retain an immutable selection.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Matching profiles should start the entry point and retain an immutable selection")
   void runWithProfilesShouldSelectEntryPointAndDetachProfiles() throws Exception {
@@ -153,6 +183,11 @@ class BootstrapperTest {
         () -> handler.getActiveProfiles().add("game"));
   }
 
+  /**
+   * Tests an excluded entry point should clear the prior bootstrap generation.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("An excluded entry point should clear the prior bootstrap generation")
   void runWithExcludedProfileShouldClearPreviousBeans() throws Exception {
@@ -168,6 +203,11 @@ class BootstrapperTest {
     assertEquals(Set.of("world"), previous.handler().getActiveProfiles());
   }
 
+  /**
+   * Tests a non-bootstrap entry point should clear the prior handler and registrations.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("A non-bootstrap entry point should clear the prior handler and registrations")
   void nonBootstrapEntryShouldClearPreviousBeans() throws Exception {
@@ -180,6 +220,11 @@ class BootstrapperTest {
     assertRegistrationsCleared(previous.handler());
   }
 
+  /**
+   * Tests legacy run() should reset profiles and construct a fresh generation.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Legacy run() should reset profiles and construct a fresh generation")
   void runShouldResetProfilesAndCachedHandler() throws Exception {
@@ -194,6 +239,11 @@ class BootstrapperTest {
     assertEquals(Set.of("world"), previous.handler().getActiveProfiles());
   }
 
+  /**
+   * Tests resetting one bootstrapper should leave another context intact.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Resetting one bootstrapper should leave another context's registrations intact")
   void resettingOneBootstrapperShouldLeaveAnotherContextIntact() throws Exception {
@@ -209,6 +259,11 @@ class BootstrapperTest {
     assertContextUnchanged(other, unaffected);
   }
 
+  /**
+   * Tests failed scan and recovery should leave another context intact.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("A failed scan and recovery should not change another bootstrapper's context")
   void failedScanAndRecoveryShouldLeaveAnotherContextIntact() throws Exception {
@@ -229,6 +284,11 @@ class BootstrapperTest {
     assertContextUnchanged(other, unaffected);
   }
 
+  /**
+   * Tests rescanning one bootstrapper should leave another context intact.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Rescanning one bootstrapper should preserve the other context's object identities")
   void rescanningOneBootstrapperShouldLeaveAnotherContextIntact() throws Exception {

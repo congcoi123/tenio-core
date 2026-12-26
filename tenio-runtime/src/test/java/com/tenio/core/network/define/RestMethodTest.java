@@ -37,6 +37,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For RestMethod")
 class RestMethodTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    RestMethodTest() {
+    }
+
+  /**
+   * Tests enum Values.
+   */
   @Test
   @DisplayName("Test Enum Values")
   void testAllEnumValues() {
@@ -47,6 +56,9 @@ class RestMethodTest {
     }
   }
 
+  /**
+   * Tests getByValue().
+   */
   @Test
   @DisplayName("Test getByValue()")
   void testGetByValueWithUnknown() {

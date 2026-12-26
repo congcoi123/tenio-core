@@ -45,6 +45,17 @@ import static org.junit.jupiter.api.Assertions.fail;
  */
 class CommandDispatcherTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    CommandDispatcherTest() {
+    }
+
+    /**
+     * Await.
+     *
+     * @param latch fixture latch
+     */
     static void await(CountDownLatch latch) {
         try {
             assertTrue(latch.await(5, TimeUnit.SECONDS));
@@ -54,6 +65,9 @@ class CommandDispatcherTest {
         }
     }
 
+    /**
+     * Tests shares ordered lane and bounds queued plus running.
+     */
     @Test
     void sharesOrderedLaneAndBoundsQueuedPlusRunning() {
         try (var dispatcher = new CommandDispatcher(4, 2)) {
@@ -89,6 +103,9 @@ class CommandDispatcherTest {
         }
     }
 
+    /**
+     * Tests unrelated lanes run concurrently but admission is bounded.
+     */
     @Test
     void unrelatedLanesRunConcurrentlyButAdmissionIsBounded() {
         try (var dispatcher = new CommandDispatcher(3, 2)) {
@@ -125,6 +142,9 @@ class CommandDispatcherTest {
         }
     }
 
+    /**
+     * Tests close discards queued work and interrupts running work.
+     */
     @Test
     void closeDiscardsQueuedWorkAndInterruptsRunningWork() {
         var dispatcher = new CommandDispatcher(3, 1);
@@ -153,6 +173,9 @@ class CommandDispatcherTest {
         dispatcher.close();
     }
 
+    /**
+     * Tests rejects invalid limits.
+     */
     @Test
     void rejectsInvalidLimits() {
         assertThrows(IllegalArgumentException.class, () -> new CommandDispatcher(0, 1));

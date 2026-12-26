@@ -69,9 +69,20 @@ import org.junit.jupiter.api.Test;
  * orderedWriterEmitsExactBytesFromTwoAcceptedBuffersAndCloses} and related scenarios.
  */
 class NioTcpStreamTransportProviderTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  NioTcpStreamTransportProviderTest() {
+  }
   private static final int TIMEOUT = 4;
   private static final NioTcpStreamTransportProvider PROVIDER = new NioTcpStreamTransportProvider();
 
+  /**
+   * Tests opt in provider advertises one real bidirectional stream.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void optInProviderAdvertisesOneRealBidirectionalStream() throws Exception {
     assertEquals("nio-tcp", PROVIDER.id());
@@ -96,6 +107,11 @@ class NioTcpStreamTransportProviderTest {
     }
   }
 
+  /**
+   * Tests reads wait for listener and preserve byte order with read only views.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void readsWaitForListenerAndPreserveByteOrderWithReadOnlyViews() throws Exception {
     try (Fixture fixture = new Fixture()) {
@@ -120,6 +136,11 @@ class NioTcpStreamTransportProviderTest {
     }
   }
 
+  /**
+   * Tests ordered writer emits exact bytes from two accepted buffers and closes.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void orderedWriterEmitsExactBytesFromTwoAcceptedBuffersAndCloses() throws Exception {
     try (Fixture fixture = new Fixture()) {
@@ -141,6 +162,11 @@ class NioTcpStreamTransportProviderTest {
     }
   }
 
+  /**
+   * Tests stopping acceptor does not stop handed off data plane.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stoppingAcceptorDoesNotStopHandedOffDataPlane() throws Exception {
     try (Fixture fixture = new Fixture()) {
@@ -150,6 +176,11 @@ class NioTcpStreamTransportProviderTest {
     }
   }
 
+  /**
+   * Tests clean peer eof notifies listener and shares connection close outcome.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void cleanPeerEofNotifiesListenerAndSharesConnectionCloseOutcome() throws Exception {
     try (Fixture fixture = new Fixture()) {
@@ -166,6 +197,11 @@ class NioTcpStreamTransportProviderTest {
     }
   }
 
+  /**
+   * Tests slow application does not block socket writes and eof drains accepted input.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void slowApplicationDoesNotBlockSocketWritesAndEofDrainsAcceptedInput() throws Exception {
     try (var application = Executors.newVirtualThreadPerTaskExecutor();
@@ -206,6 +242,11 @@ class NioTcpStreamTransportProviderTest {
     }
   }
 
+  /**
+   * Tests callback can queue an echo without waiting for the io worker.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void callbackCanQueueAnEchoWithoutWaitingForTheIoWorker() throws Exception {
     try (Fixture fixture = new Fixture()) {
@@ -219,6 +260,11 @@ class NioTcpStreamTransportProviderTest {
     }
   }
 
+  /**
+   * Tests inbound listener failure terminates transport and is preserved for late listeners.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void inboundListenerFailureTerminatesTransportAndIsPreservedForLateListeners() throws Exception {
     try (Fixture fixture = new Fixture()) {
@@ -238,6 +284,11 @@ class NioTcpStreamTransportProviderTest {
     }
   }
 
+  /**
+   * Tests outbound admission bounds bytes and releases capacity after write.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void outboundAdmissionBoundsBytesAndReleasesCapacityAfterWrite() throws Exception {
     try (Fixture fixture = new Fixture()) {
@@ -267,6 +318,11 @@ class NioTcpStreamTransportProviderTest {
     }
   }
 
+  /**
+   * Tests outbound admission bounds count and queued bytes are copied.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void outboundAdmissionBoundsCountAndQueuedBytesAreCopied() throws Exception {
     try (Fixture fixture = new Fixture()) {
@@ -302,6 +358,11 @@ class NioTcpStreamTransportProviderTest {
     }
   }
 
+  /**
+   * Tests empty write does not consume queue capacity and second active listener is rejected.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void emptyWriteDoesNotConsumeQueueCapacityAndSecondActiveListenerIsRejected() throws Exception {
     try (Fixture fixture = new Fixture()) {
@@ -315,6 +376,11 @@ class NioTcpStreamTransportProviderTest {
     }
   }
 
+  /**
+   * Tests failed handoff aborts the stream connection even without A read listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void failedHandoffAbortsTheStreamConnectionEvenWithoutAReadListener() throws Exception {
     var server = PROVIDER.createServer(new TransportServerConfig("127.0.0.1", 0, Map.of()));
@@ -339,6 +405,11 @@ class NioTcpStreamTransportProviderTest {
     }
   }
 
+  /**
+   * Tests packet bridge composes with the real tcp provider without inventing frame boundaries.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void packetBridgeComposesWithTheRealTcpProviderWithoutInventingFrameBoundaries()
       throws Exception {
@@ -375,6 +446,11 @@ class NioTcpStreamTransportProviderTest {
     }
   }
 
+  /**
+   * Tests expired close drain settles pending writes even when worker was busy.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void expiredCloseDrainSettlesPendingWritesEvenWhenWorkerWasBusy() throws Exception {
     try (var listener = ServerSocketChannel.open();

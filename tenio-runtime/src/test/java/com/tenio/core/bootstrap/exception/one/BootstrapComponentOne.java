@@ -34,6 +34,15 @@ import com.tenio.core.bootstrap.test.inf.TestInterfaceD;
 @Component
 public class BootstrapComponentOne {
 
+  /**
+   * Creates the bootstrap component one fixture.
+   */
+  public BootstrapComponentOne() {
+  }
+
+  /**
+   * Dependency injected into this fixture as {@code d}.
+   */
   @Autowired
   public TestInterfaceD d;
 }

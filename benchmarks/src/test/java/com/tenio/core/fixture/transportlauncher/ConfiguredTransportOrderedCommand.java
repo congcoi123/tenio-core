@@ -36,6 +36,12 @@ import com.tenio.core.entity.Player;
 public final class ConfiguredTransportOrderedCommand
     extends AbstractClientCommandHandler<Player, DataCollection> {
 
+    /**
+     * Creates the configured transport ordered command fixture.
+     */
+    public ConfiguredTransportOrderedCommand() {
+    }
+
   @Override
   public void execute(Player player, DataCollection message) {
     ConfiguredTransportEcho.serialGameplay(player, ((ZeroMap) message).getString("proof"), "command");

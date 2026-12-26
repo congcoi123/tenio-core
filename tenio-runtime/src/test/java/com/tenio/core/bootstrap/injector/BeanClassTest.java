@@ -39,6 +39,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For BeanClass")
 class BeanClassTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    BeanClassTest() {
+    }
+
+  /**
+   * Tests create and access components.
+   */
   @Test
   @DisplayName("Test create and access components")
   void testCreateAndAccessComponents() {
@@ -47,6 +56,9 @@ class BeanClassTest {
     assertEquals("myBean", beanClass.name());
   }
 
+  /**
+   * Tests create with null name.
+   */
   @Test
   @DisplayName("Test create with null name")
   void testCreateWithNullName() {
@@ -55,6 +67,9 @@ class BeanClassTest {
     assertNull(beanClass.name());
   }
 
+  /**
+   * Tests equality when same values.
+   */
   @Test
   @DisplayName("Test equality when same values")
   void testEqualityWhenSameValues() {
@@ -63,6 +78,9 @@ class BeanClassTest {
     assertEquals(a, b);
   }
 
+  /**
+   * Tests inequality when different values.
+   */
   @Test
   @DisplayName("Test inequality when different values")
   void testInequalityWhenDifferentValues() {
@@ -71,6 +89,9 @@ class BeanClassTest {
     assertNotEquals(a, b);
   }
 
+  /**
+   * Tests hash code consistency for same values.
+   */
   @Test
   @DisplayName("Test hash code consistency for same values")
   void testHashCodeConsistency() {
@@ -79,6 +100,9 @@ class BeanClassTest {
     assertEquals(a.hashCode(), b.hashCode());
   }
 
+  /**
+   * Tests toString contains component values.
+   */
   @Test
   @DisplayName("Test toString contains component values")
   void testToStringContainsValues() {

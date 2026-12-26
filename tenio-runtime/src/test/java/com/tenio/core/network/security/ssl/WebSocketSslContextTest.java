@@ -39,12 +39,24 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @DisplayName("Unit Test Cases For WebSocketSslContext")
 class WebSocketSslContextTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    WebSocketSslContextTest() {
+    }
+
+    /**
+     * Tests constructor fails fast when TLS configuration is unavailable.
+     */
     @Test
     @DisplayName("constructor fails fast when TLS configuration is unavailable")
     void testConstructorFailsFastWhenKeystoreUnavailable() {
         assertThrows(IllegalStateException.class, WebSocketSslContext::new);
     }
 
+    /**
+     * Tests constructor uses custom algorithm from Security property when set.
+     */
     @Test
     @DisplayName("constructor uses custom algorithm from Security property when set")
     void testConstructorUsesCustomAlgorithmFromSecurityProperty() {

@@ -43,8 +43,17 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For JettyHttp")
 class JettyHttpTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    JettyHttpTest() {
+    }
+
   private JettyHttp service;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     EventManager eventManager = EventManager.newInstance();
@@ -54,6 +63,9 @@ class JettyHttpTest {
     service.setServletMap(Collections.singletonMap("test", mock(HttpServlet.class)));
   }
 
+  /**
+   * Tests private http requires fixed port before initialization.
+   */
   @Test
   void privateHttpRequiresFixedPortBeforeInitialization() {
     service.setBindAddress("127.0.0.1");
@@ -61,6 +73,9 @@ class JettyHttpTest {
     assertThrows(IllegalArgumentException.class, () -> service.initialize());
   }
 
+  /**
+   * Tests private http cannot be selected after initialization.
+   */
   @Test
   void privateHttpCannotBeSelectedAfterInitialization() {
     service.initialize();
@@ -71,6 +86,9 @@ class JettyHttpTest {
     }
   }
 
+  /**
+   * Tests start() and shutdown() behaviours.
+   */
   @Test
   @DisplayName("Test start() and shutdown() behaviours")
   void testStartAndShutdown() {
@@ -79,48 +97,72 @@ class JettyHttpTest {
     assertDoesNotThrow(() -> service.shutdown());
   }
 
+  /**
+   * Tests isActivated() throws UnsupportedOperationException.
+   */
   @Test
   @DisplayName("Test isActivated() throws UnsupportedOperationException")
   void testIsActivatedThrows() {
     assertThrows(UnsupportedOperationException.class, () -> service.isActivated());
   }
 
+  /**
+   * Tests setName() throws UnsupportedOperationException.
+   */
   @Test
   @DisplayName("Test setName() throws UnsupportedOperationException")
   void testSetNameThrows() {
     assertThrows(UnsupportedOperationException.class, () -> service.setName("x"));
   }
 
+  /**
+   * Tests get name.
+   */
   @Test
   @DisplayName("Test getName() returns 'jetty-http-worker'")
   void testGetName() {
     assertEquals("jetty-http-worker", service.getName());
   }
 
+  /**
+   * Tests getMaximumStartingTimeInMilliseconds() returns 0.
+   */
   @Test
   @DisplayName("Test getMaximumStartingTimeInMilliseconds() returns 0")
   void testGetMaximumStartingTimeInMilliseconds() {
     assertEquals(0, service.getMaximumStartingTimeInMilliseconds());
   }
 
+  /**
+   * Tests shutdown() before initialize() is a no-op.
+   */
   @Test
   @DisplayName("Test shutdown() before initialize() is a no-op")
   void testShutdownBeforeInitializeIsNoOp() {
     assertDoesNotThrow(() -> service.shutdown());
   }
 
+  /**
+   * Tests start() before initialize() is a no-op.
+   */
   @Test
   @DisplayName("Test start() before initialize() is a no-op")
   void testStartBeforeInitializeIsNoOp() {
     assertDoesNotThrow(() -> service.start());
   }
 
+  /**
+   * Tests activate() before initialize() is a no-op.
+   */
   @Test
   @DisplayName("Test activate() before initialize() is a no-op")
   void testActivateBeforeInitializeIsNoOp() {
     assertDoesNotThrow(() -> service.activate());
   }
 
+  /**
+   * Tests initialize() then start() then activate() then shutdown().
+   */
   @Test
   @DisplayName("Test initialize() then start() then activate() then shutdown()")
   void testInitializeActivateShutdown() {
@@ -130,6 +172,9 @@ class JettyHttpTest {
     assertDoesNotThrow(() -> service.shutdown());
   }
 
+  /**
+   * Tests double shutdown() after initialize() is safe.
+   */
   @Test
   @DisplayName("Test double shutdown() after initialize() is safe")
   void testDoubleShutdown() {

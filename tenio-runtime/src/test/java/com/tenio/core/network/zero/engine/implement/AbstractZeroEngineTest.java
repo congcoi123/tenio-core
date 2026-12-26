@@ -48,26 +48,44 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For AbstractZeroEngine")
 class AbstractZeroEngineTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    AbstractZeroEngineTest() {
+    }
+
   private AbstractZeroEngine engine;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     // ZeroAcceptorImpl is the simplest concrete subclass with no extra workers
     engine = (AbstractZeroEngine) ZeroAcceptorImpl.newInstance(mock(EventManager.class));
   }
 
+  /**
+   * Tests default thread pool size is 5.
+   */
   @Test
   @DisplayName("Default thread pool size is 5")
   void testDefaultThreadPoolSizeIsFive() {
     assertEquals(5, engine.getThreadPoolSize());
   }
 
+  /**
+   * Tests default buffer size is 1024.
+   */
   @Test
   @DisplayName("Default buffer size is 1024")
   void testDefaultBufferSizeIs1024() {
     assertEquals(1024, engine.getMaxBufferSize());
   }
 
+  /**
+   * Tests setThreadPoolSize and getThreadPoolSize work correctly.
+   */
   @Test
   @DisplayName("setThreadPoolSize and getThreadPoolSize work correctly")
   void testSetAndGetThreadPoolSize() {
@@ -75,6 +93,9 @@ class AbstractZeroEngineTest {
     assertEquals(10, engine.getThreadPoolSize());
   }
 
+  /**
+   * Tests setMaxBufferSize and getMaxBufferSize work correctly.
+   */
   @Test
   @DisplayName("setMaxBufferSize and getMaxBufferSize work correctly")
   void testSetAndGetMaxBufferSize() {
@@ -82,12 +103,18 @@ class AbstractZeroEngineTest {
     assertEquals(4096, engine.getMaxBufferSize());
   }
 
+  /**
+   * Tests get name returns acceptor.
+   */
   @Test
   @DisplayName("getName returns 'acceptor' for ZeroAcceptorImpl")
   void testGetNameReturnsAcceptor() {
     assertEquals("acceptor", engine.getName());
   }
 
+  /**
+   * Tests setName and getName work correctly.
+   */
   @Test
   @DisplayName("setName and getName work correctly")
   void testSetAndGetName() {
@@ -95,12 +122,18 @@ class AbstractZeroEngineTest {
     assertEquals("custom-engine", engine.getName());
   }
 
+  /**
+   * Tests isActivated is false before activate() is called.
+   */
   @Test
   @DisplayName("isActivated is false before activate() is called")
   void testIsActivatedIsFalseInitially() {
     assertFalse(engine.isActivated());
   }
 
+  /**
+   * Tests activate() sets activated to true.
+   */
   @Test
   @DisplayName("activate() sets activated to true")
   void testActivateSetsActivatedToTrue() {
@@ -108,6 +141,9 @@ class AbstractZeroEngineTest {
     assertTrue(engine.isActivated());
   }
 
+  /**
+   * Tests setSocketIoHandler and getSocketIoHandler work correctly.
+   */
   @Test
   @DisplayName("setSocketIoHandler and getSocketIoHandler work correctly")
   void testSetAndGetSocketIoHandler() {
@@ -116,6 +152,9 @@ class AbstractZeroEngineTest {
     assertEquals(handler, engine.getSocketIoHandler());
   }
 
+  /**
+   * Tests setDatagramIoHandler and getDatagramIoHandler work correctly.
+   */
   @Test
   @DisplayName("setDatagramIoHandler and getDatagramIoHandler work correctly")
   void testSetAndGetDatagramIoHandler() {
@@ -124,6 +163,9 @@ class AbstractZeroEngineTest {
     assertEquals(handler, engine.getDatagramIoHandler());
   }
 
+  /**
+   * Tests setSessionManager and getSessionManager work correctly.
+   */
   @Test
   @DisplayName("setSessionManager and getSessionManager work correctly")
   void testSetAndGetSessionManager() {
@@ -132,12 +174,18 @@ class AbstractZeroEngineTest {
     assertEquals(sessionManager, engine.getConnectionManager());
   }
 
+  /**
+   * Tests getNumberOfExtraWorkers returns 0 for ZeroAcceptorImpl.
+   */
   @Test
   @DisplayName("getNumberOfExtraWorkers returns 0 for ZeroAcceptorImpl")
   void testGetNumberOfExtraWorkersReturnsZero() {
     assertEquals(0, engine.getNumberOfExtraWorkers());
   }
 
+  /**
+   * Tests initialize() then shutdown() completes without exception.
+   */
   @Test
   @DisplayName("initialize() then shutdown() completes without exception")
   void testInitializeThenShutdown() {
@@ -147,6 +195,9 @@ class AbstractZeroEngineTest {
     });
   }
 
+  /**
+   * Tests double shutdown() after initialize() — second call is a no-op.
+   */
   @Test
   @DisplayName("double shutdown() after initialize() — second call is a no-op")
   void testDoubleShutdownAfterInitialize() {
@@ -157,6 +208,11 @@ class AbstractZeroEngineTest {
     });
   }
 
+  /**
+   * Tests start() then shutdown() with empty onRunning covers run/configureThread/halting.
+   *
+   * @throws InterruptedException if the fixture operation fails
+   */
   @Test
   @DisplayName("start() then shutdown() with empty onRunning covers run/configureThread/halting")
   void testStartThenShutdownWithMinimalEngine() throws InterruptedException {
@@ -184,6 +240,11 @@ class AbstractZeroEngineTest {
     minimalEngine.shutdown();
   }
 
+  /**
+   * Tests run(Runnable, String) executes extra worker task when within limit.
+   *
+   * @throws InterruptedException if the fixture operation fails
+   */
   @Test
   @DisplayName("run(Runnable, String) executes extra worker task when within limit")
   void testRunWithExtraWorkerExecutesTask() throws InterruptedException {
@@ -219,6 +280,9 @@ class AbstractZeroEngineTest {
     engineWithExtra.shutdown();
   }
 
+  /**
+   * Tests run(Runnable, String) throws IllegalArgumentException when extra worker limit exceeded.
+   */
   @Test
   @DisplayName("run(Runnable, String) throws IllegalArgumentException when extra worker limit exceeded")
   void testRunWithExtraWorkerThrowsWhenLimitExceeded() {

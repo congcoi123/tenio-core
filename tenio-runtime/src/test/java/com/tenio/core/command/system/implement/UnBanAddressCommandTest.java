@@ -44,19 +44,34 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For UnBanAddressCommand")
 class UnBanAddressCommandTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    UnBanAddressCommandTest() {
+    }
+
   private UnBanAddressCommand unBanAddressCommand;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     unBanAddressCommand = new UnBanAddressCommand();
   }
 
+  /**
+   * Tests get label.
+   */
   @Test
   @DisplayName("getLabel returns 'unban'")
   void testGetLabel() {
     assertEquals("unban", unBanAddressCommand.getLabel());
   }
 
+  /**
+   * Tests getDescription returns the unban command description.
+   */
   @Test
   @DisplayName("getDescription returns the unban command description")
   void testGetDescription() {
@@ -64,6 +79,9 @@ class UnBanAddressCommandTest {
         unBanAddressCommand.getDescription());
   }
 
+  /**
+   * Tests getUsage returns the usage pattern.
+   */
   @Test
   @DisplayName("getUsage returns the usage pattern")
   void testGetUsage() {
@@ -71,12 +89,18 @@ class UnBanAddressCommandTest {
         unBanAddressCommand.getUsage());
   }
 
+  /**
+   * Tests isRunningBackground is false.
+   */
   @Test
   @DisplayName("isRunningBackground is false")
   void testIsRunningBackgroundIsFalse() {
     assertFalse(unBanAddressCommand.isRunningBackground());
   }
 
+  /**
+   * Tests execute removes only the requested address.
+   */
   @Test
   @DisplayName("execute removes only the requested address")
   void testExecuteWithAddressDoesNotThrow() {
@@ -87,6 +111,9 @@ class UnBanAddressCommandTest {
     assertArrayEquals(new String[]{"192.168.1.2"}, filter.getBannedAddresses());
   }
 
+  /**
+   * Tests execute with empty args does not throw.
+   */
   @Test
   @DisplayName("execute with empty args does not throw")
   void testExecuteEmptyArgsDoesNotThrow() {

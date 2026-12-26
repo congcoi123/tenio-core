@@ -46,9 +46,20 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For AbstractHandler")
 class AbstractHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    AbstractHandlerTest() {
+    }
+
   private Server server;
   private AbstractHandler handler;
 
+  /**
+   * Prepares the fixtures used by each test.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @BeforeEach
   void setUp() throws Exception {
     server = mock(Server.class);
@@ -59,6 +70,9 @@ class AbstractHandlerTest {
     field.set(handler, server);
   }
 
+  /**
+   * Tests configuration setter/getter.
+   */
   @Test
   @DisplayName("Test configuration setter/getter")
   void testConfiguration() {
@@ -67,6 +81,9 @@ class AbstractHandlerTest {
     assertEquals(config, handler.configuration());
   }
 
+  /**
+   * Tests serverApi setter/getter.
+   */
   @Test
   @DisplayName("Test serverApi setter/getter")
   void testApi() {
@@ -75,6 +92,9 @@ class AbstractHandlerTest {
     assertEquals(api, handler.api());
   }
 
+  /**
+   * Tests clientCommand setter/getter.
+   */
   @Test
   @DisplayName("Test clientCommand setter/getter")
   void testClientCommand() {
@@ -83,12 +103,18 @@ class AbstractHandlerTest {
     assertEquals(ccm, handler.clientCommand());
   }
 
+  /**
+   * Tests response setter/getter.
+   */
   @Test
   @DisplayName("Test response setter/getter")
   void testResponse() {
     assertNotNull(handler.response());
   }
 
+  /**
+   * Tests array() and map() methods in case of data type ZERO.
+   */
   @Test
   @DisplayName("Test array() and map() methods in case of data type ZERO")
   void testArrayAndMapWithZeroDataType() {
@@ -96,12 +122,18 @@ class AbstractHandlerTest {
     assertNotNull(handler.map());
   }
 
+  /**
+   * Tests msgmap() method in case of data type MSGPACK.
+   */
   @Test
   @DisplayName("Test msgmap() method in case of data type MSGPACK")
   void testMsgmapWithMsgPackDataType() {
     assertNotNull(handler.msgmap());
   }
 
+  /**
+   * Tests roomSetting() method.
+   */
   @Test
   @DisplayName("Test roomSetting() method")
   void testRoomSetting() {
@@ -115,11 +147,21 @@ class AbstractHandlerTest {
   static class TestHandler extends AbstractHandler {
     private final Server injectedServer;
 
+    /**
+     * Creates the test handler fixture.
+     *
+     * @param server fixture server
+     */
     TestHandler(Server server) {
       this.injectedServer = server;
     }
 
     // No @Override here, just for test injection
+    /**
+     * Get injected server.
+     *
+     * @return the server supplied by the fixture
+     */
     protected Server getInjectedServer() {
       return injectedServer;
     }

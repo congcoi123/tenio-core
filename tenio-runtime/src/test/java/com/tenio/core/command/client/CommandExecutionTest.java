@@ -62,6 +62,15 @@ import org.junit.jupiter.api.Test;
  */
 class CommandExecutionTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    CommandExecutionTest() {
+    }
+
+    /**
+     * Tests detaches queued input and preserves session order.
+     */
     @Test
     void detachesQueuedInputAndPreservesSessionOrder() {
         var manager = new ClientCommandManager();
@@ -87,6 +96,9 @@ class CommandExecutionTest {
         }
     }
 
+    /**
+     * Tests queued commands from replaced session are suppressed.
+     */
     @Test
     void queuedCommandsFromReplacedSessionAreSuppressed() {
         var manager = new ClientCommandManager();
@@ -116,6 +128,11 @@ class CommandExecutionTest {
         }
     }
 
+    /**
+     * Tests authenticated replacement uses the same logical lane and drops old queued work.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void authenticatedReplacementUsesTheSameLogicalLaneAndDropsOldQueuedWork() throws Exception {
         var commands = new ClientCommandManager();
@@ -152,6 +169,9 @@ class CommandExecutionTest {
         }
     }
 
+    /**
+     * Tests stale generation is rejected even on the same physical connection.
+     */
     @Test
     void staleGenerationIsRejectedEvenOnTheSamePhysicalConnection() {
         var commands = new ClientCommandManager();
@@ -254,9 +274,27 @@ class CommandExecutionTest {
      */
     @ClientCommand(value = 61, execution = ExecutionMode.SESSION, mailboxCapacity = 4)
     static class LogicalOrdered extends AbstractClientCommandHandler<Player, DataCollection> {
+
+        /**
+         * Creates the logical ordered fixture.
+         */
+        LogicalOrdered() {
+        }
+        /**
+         * Fixture entered.
+         */
         final CountDownLatch entered = new CountDownLatch(1);
+        /**
+         * Fixture release.
+         */
         final CountDownLatch release = new CountDownLatch(1);
+        /**
+         * Fixture new entered.
+         */
         final CountDownLatch newEntered = new CountDownLatch(1);
+        /**
+         * Fixture executed.
+         */
         final List<String> executed = new CopyOnWriteArrayList<>();
 
         @Override
@@ -272,6 +310,9 @@ class CommandExecutionTest {
         }
     }
 
+    /**
+     * Tests existing unannotated handlers remain synchronous.
+     */
     @Test
     void existingUnannotatedHandlersRemainSynchronous() {
         var manager = new ClientCommandManager();
@@ -289,6 +330,9 @@ class CommandExecutionTest {
         manager.clear();
     }
 
+    /**
+     * Tests different players and handlers share the room mailbox bound.
+     */
     @Test
     void differentPlayersAndHandlersShareTheRoomMailboxBound() {
         var manager = new ClientCommandManager();
@@ -334,9 +378,27 @@ class CommandExecutionTest {
      */
     @ClientCommand(value = 10, execution = ExecutionMode.SESSION, mailboxCapacity = 2)
     static class Ordered extends AbstractClientCommandHandler<Player, DataCollection> {
+
+        /**
+         * Creates the ordered fixture.
+         */
+        Ordered() {
+        }
+        /**
+         * Fixture entered.
+         */
         final CountDownLatch entered = new CountDownLatch(1);
+        /**
+         * Fixture release.
+         */
         final CountDownLatch release = new CountDownLatch(1);
+        /**
+         * Fixture done.
+         */
         final CountDownLatch done = new CountDownLatch(2);
+        /**
+         * Fixture observed.
+         */
         final AtomicReference<String> observed = new AtomicReference<>();
 
         @Override
@@ -356,5 +418,11 @@ class CommandExecutionTest {
      */
     @ClientCommand(value = 12, execution = ExecutionMode.ROOM, mailboxCapacity = 2)
     static class RoomOrdered extends Ordered {
+
+        /**
+         * Creates the room ordered fixture.
+         */
+        RoomOrdered() {
+        }
     }
 }

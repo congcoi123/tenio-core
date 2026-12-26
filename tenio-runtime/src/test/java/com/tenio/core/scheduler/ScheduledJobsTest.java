@@ -45,6 +45,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ScheduledJobsTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ScheduledJobsTest() {
+    }
+
+    /**
+     * Tests optional thread name is scoped to one invocation.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void optionalThreadNameIsScopedToOneInvocation() throws Exception {
         String original = Thread.currentThread().getName();
@@ -58,6 +69,9 @@ class ScheduledJobsTest {
         assertEquals(original, Thread.currentThread().getName());
     }
 
+    /**
+     * Tests lists only active jobs in name order and clears on shutdown.
+     */
     @Test
     void listsOnlyActiveJobsInNameOrderAndClearsOnShutdown() {
         var jobs = new ScheduledJobs();
@@ -72,10 +86,28 @@ class ScheduledJobsTest {
      */
     static class Reporter {
 
+        /**
+         * Creates the reporter fixture.
+         */
+        Reporter() {
+        }
+
+        /**
+         * Fixture attempts.
+         */
         final AtomicInteger attempts = new AtomicInteger();
+        /**
+         * Fixture inactive calls.
+         */
         final AtomicInteger inactiveCalls = new AtomicInteger();
+        /**
+         * Fixture recovered.
+         */
         final CountDownLatch recovered = new CountDownLatch(1);
 
+        /**
+         * Report.
+         */
         @Scheduled(threadName = "REPORT_TEST_METRICS", intervalSeconds = 1, profile = "metrics")
         public void report() {
             if (attempts.incrementAndGet() == 1) {
@@ -84,12 +116,20 @@ class ScheduledJobsTest {
             recovered.countDown();
         }
 
+        /**
+         * Inactive.
+         */
         @Scheduled(intervalSeconds = 1, profile = "game")
         public void inactive() {
             inactiveCalls.incrementAndGet();
         }
     }
 
+    /**
+     * Tests active job continues after failure and inactive job is skipped.
+     *
+     * @throws InterruptedException if the fixture operation fails
+     */
     @Test
     void activeJobContinuesAfterFailureAndInactiveJobIsSkipped() throws InterruptedException {
         var jobs = new ScheduledJobs();
@@ -108,10 +148,28 @@ class ScheduledJobsTest {
      * Test once used by {@code ScheduledJobsTest}, with {@code run} operations.
      */
     static class Once {
+
+        /**
+         * Creates the once fixture.
+         */
+        Once() {
+        }
+        /**
+         * Fixture first.
+         */
         final CountDownLatch first = new CountDownLatch(1);
+        /**
+         * Fixture duplicate.
+         */
         final CountDownLatch duplicate = new CountDownLatch(1);
+        /**
+         * Fixture calls.
+         */
         final AtomicInteger calls = new AtomicInteger();
 
+        /**
+         * Run.
+         */
         @Scheduled(intervalSeconds = 60)
         public void run() {
             if (calls.incrementAndGet() > 1) {
@@ -121,6 +179,11 @@ class ScheduledJobsTest {
         }
     }
 
+    /**
+     * Tests bean aliases and repeated start register one callback.
+     *
+     * @throws InterruptedException if the fixture operation fails
+     */
     @Test
     void beanAliasesAndRepeatedStartRegisterOneCallback() throws InterruptedException {
         var bean = new Once();
@@ -136,6 +199,9 @@ class ScheduledJobsTest {
         }
     }
 
+    /**
+     * Tests rejects mixed triggers and invalid methods before starting workers.
+     */
     @Test
     void rejectsMixedTriggersAndInvalidMethodsBeforeStartingWorkers() {
         var jobs = new ScheduledJobs();

@@ -56,9 +56,18 @@ import org.mockito.ArgumentCaptor;
 @DisplayName("Unit Test Cases For ChannelManagerImpl")
 class ChannelManagerImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ChannelManagerImplTest() {
+    }
+
   private EventManager eventManager;
   private ChannelManager manager;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     eventManager = mock(EventManager.class);
@@ -72,12 +81,18 @@ class ChannelManagerImplTest {
     return (Channel) captor.getValue();
   }
 
+  /**
+   * Tests newInstance returns a non-null manager.
+   */
   @Test
   @DisplayName("newInstance returns a non-null manager")
   void testNewInstanceReturnsNonNull() {
     assertNotNull(ChannelManagerImpl.newInstance(mock(EventManager.class)));
   }
 
+  /**
+   * Tests createChannel emits CHANNEL_CREATED event.
+   */
   @Test
   @DisplayName("createChannel emits CHANNEL_CREATED event")
   void testCreateChannelEmitsChannelCreatedEvent() {
@@ -85,6 +100,9 @@ class ChannelManagerImplTest {
     verify(eventManager).emit(eq(ServerEvent.CHANNEL_CREATED), any());
   }
 
+  /**
+   * Tests createChannel with duplicate id throws CreatedDuplicatedChannelException.
+   */
   @Test
   @DisplayName("createChannel with duplicate id throws CreatedDuplicatedChannelException")
   void testCreateChannelDuplicateIdThrows() {
@@ -93,6 +111,9 @@ class ChannelManagerImplTest {
         () -> manager.createChannel("ch1", "other"));
   }
 
+  /**
+   * Tests removeChannel emits CHANNEL_WILL_BE_REMOVED and removes players.
+   */
   @Test
   @DisplayName("removeChannel emits CHANNEL_WILL_BE_REMOVED and removes players")
   void testRemoveChannelEmitsEventAndRemovesPlayers() {
@@ -107,6 +128,9 @@ class ChannelManagerImplTest {
     assertEquals(0, channel.countPlayer());
   }
 
+  /**
+   * Tests removeChannel for nonexistent id does nothing.
+   */
   @Test
   @DisplayName("removeChannel for nonexistent id does nothing")
   void testRemoveChannelForNonexistentIdDoesNothing() {
@@ -114,6 +138,9 @@ class ChannelManagerImplTest {
     verify(eventManager, never()).emit(eq(ServerEvent.CHANNEL_WILL_BE_REMOVED), any());
   }
 
+  /**
+   * Tests subscribe adds the player to the channel.
+   */
   @Test
   @DisplayName("subscribe adds the player to the channel")
   void testSubscribeAddsPlayerToChannel() {
@@ -127,6 +154,9 @@ class ChannelManagerImplTest {
     assertTrue(channel.containsPlayer("p1"));
   }
 
+  /**
+   * Tests subscribe with null channel throws ChannelNotExistException.
+   */
   @Test
   @DisplayName("subscribe with null channel throws ChannelNotExistException")
   void testSubscribeWithNullChannelThrows() {
@@ -134,6 +164,9 @@ class ChannelManagerImplTest {
     assertThrows(ChannelNotExistException.class, () -> manager.subscribe(null, player));
   }
 
+  /**
+   * Tests subscribe with null player does nothing.
+   */
   @Test
   @DisplayName("subscribe with null player does nothing")
   void testSubscribeWithNullPlayerDoesNothing() {
@@ -142,6 +175,9 @@ class ChannelManagerImplTest {
     verify(channel, never()).addPlayer(any());
   }
 
+  /**
+   * Tests unsubscribe removes the player from the channel.
+   */
   @Test
   @DisplayName("unsubscribe removes the player from the channel")
   void testUnsubscribeFromChannelRemovesPlayer() {
@@ -155,6 +191,9 @@ class ChannelManagerImplTest {
     assertEquals(0, channel.countPlayer());
   }
 
+  /**
+   * Tests unsubscribe with null channel does nothing.
+   */
   @Test
   @DisplayName("unsubscribe with null channel does nothing")
   void testUnsubscribeWithNullChannelDoesNothing() {
@@ -163,6 +202,9 @@ class ChannelManagerImplTest {
     // No exception expected
   }
 
+  /**
+   * Tests unsubscribe with null player does nothing.
+   */
   @Test
   @DisplayName("unsubscribe with null player does nothing")
   void testUnsubscribeWithNullPlayerDoesNothing() {
@@ -171,6 +213,9 @@ class ChannelManagerImplTest {
     verify(channel, never()).removePlayer(any());
   }
 
+  /**
+   * Tests unsubscribe(player) removes player from all channels.
+   */
   @Test
   @DisplayName("unsubscribe(player) removes player from all channels")
   void testUnsubscribePlayerFromAllChannels() {
@@ -185,6 +230,9 @@ class ChannelManagerImplTest {
     assertEquals(0, ch1.countPlayer());
   }
 
+  /**
+   * Tests unsubscribe(null player) does nothing.
+   */
   @Test
   @DisplayName("unsubscribe(null player) does nothing")
   void testUnsubscribeNullPlayerDoesNothing() {
@@ -192,6 +240,9 @@ class ChannelManagerImplTest {
     // No exception expected
   }
 
+  /**
+   * Tests broadcast emits BROADCAST_TO_CHANNEL for each subscribed player.
+   */
   @Test
   @DisplayName("broadcast emits BROADCAST_TO_CHANNEL for each subscribed player")
   void testBroadcastEmitsForEachSubscribedPlayer() {
@@ -210,6 +261,9 @@ class ChannelManagerImplTest {
     verify(eventManager).emit(ServerEvent.BROADCAST_TO_CHANNEL, channel, p2, message);
   }
 
+  /**
+   * Tests broadcast with null channel throws ChannelNotExistException.
+   */
   @Test
   @DisplayName("broadcast with null channel throws ChannelNotExistException")
   void testBroadcastWithNullChannelThrows() {
@@ -217,6 +271,9 @@ class ChannelManagerImplTest {
         () -> manager.broadcast(null, mock(DataCollection.class)));
   }
 
+  /**
+   * Tests getSubscribedChannelsForPlayer returns channels the player is subscribed to.
+   */
   @Test
   @DisplayName("getSubscribedChannelsForPlayer returns channels the player is subscribed to")
   void testGetSubscribedChannelsForPlayerReturnsSubscribedChannels() {
@@ -234,6 +291,9 @@ class ChannelManagerImplTest {
     assertTrue(result.containsKey("ch1"));
   }
 
+  /**
+   * Tests getSubscribedChannelsForPlayer returns empty map when player is not in any channel.
+   */
   @Test
   @DisplayName("getSubscribedChannelsForPlayer returns empty map when player is not in any channel")
   void testGetSubscribedChannelsForPlayerReturnsEmptyWhenNoSubscriptions() {
@@ -246,6 +306,9 @@ class ChannelManagerImplTest {
     assertTrue(result.isEmpty());
   }
 
+  /**
+   * Tests createChannel(String) default method delegates to createChannel(String, null).
+   */
   @Test
   @DisplayName("createChannel(String) default method delegates to createChannel(String, null)")
   void testCreateChannelOneArgDefaultMethod() {

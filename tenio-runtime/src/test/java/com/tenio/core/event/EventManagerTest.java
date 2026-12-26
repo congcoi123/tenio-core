@@ -44,10 +44,19 @@ import org.junit.jupiter.api.Test;
  */
 class EventManagerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    EventManagerTest() {
+    }
+
   private EventManager eventManager;
   private PlayerManager playerManager;
   private int testCCU;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   public void initialize() {
     eventManager = EventManager.newInstance();
@@ -75,22 +84,34 @@ class EventManagerTest {
 
   }
 
+  /**
+   * Releases resources allocated by the test.
+   */
   @AfterEach
   public void tearDown() {
     playerManager.clear();
     eventManager.clear();
   }
 
+  /**
+   * Tests has T event subscribe should return true.
+   */
   @Test
   public void hasTEventSubscribeShouldReturnTrue() {
     Assertions.assertTrue(eventManager.hasSubscriber(ServerEvent.FETCHED_CCU_INFO));
   }
 
+  /**
+   * Tests get CCU event should return true result.
+   */
   @Test
   public void getCCUEventShouldReturnTrueResult() {
     assertAll("CCU", () -> assertEquals(1, testCCU));
   }
 
+  /**
+   * Tests clear all T event should return zero.
+   */
   @Test
   public void clearAllTEventShouldReturnZero() {
     eventManager.clear();
@@ -98,6 +119,9 @@ class EventManagerTest {
     Assertions.assertFalse(eventManager.hasSubscriber(ServerEvent.FETCHED_CCU_INFO));
   }
 
+  /**
+   * Tests emit tracing event covers branch.
+   */
   @Test
   public void emitTracingEventCoversBranch() {
     // SESSION_READ_MESSAGE is a tracing event — hits the isEventForTracing(true) branch
@@ -107,6 +131,9 @@ class EventManagerTest {
         () -> eventManager.emit(ServerEvent.SESSION_READ_MESSAGE, new Object()));
   }
 
+  /**
+   * Tests subscribe duplicated event covers has subscriber branch.
+   */
   @Test
   public void subscribeDuplicatedEventCoversHasSubscriberBranch() {
     // Subscribing to the same event twice triggers the hasSubscriber(true) branch
@@ -115,6 +142,9 @@ class EventManagerTest {
         () -> eventManager.on(ServerEvent.FETCHED_CCU_INFO, params -> null));
   }
 
+  /**
+   * Tests subscribe with no events covers empty branch.
+   */
   @Test
   public void subscribeWithNoEventsCoversEmptyBranch() {
     // subscribe() on a fresh EventManager with no subscribers → events.isEmpty() = true
@@ -122,6 +152,9 @@ class EventManagerTest {
     Assertions.assertDoesNotThrow(emptyManager::subscribe);
   }
 
+  /**
+   * Tests emit non tracing event covers debug branch.
+   */
   @Test
   public void emitNonTracingEventCoversDebugBranch() {
     // FETCHED_CCU_INFO is a non-tracing event → hits the else branch in emit()

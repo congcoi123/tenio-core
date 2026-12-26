@@ -54,12 +54,16 @@ public final class QualifiedFactoryFixtures {
 
   /**
    * Carries {@code value} for {@code QualifiedFactoryFixtures}.
+   *
+   * @param value value supplied by the test
    */
   public record ServiceImpl(String value) implements AliasService {
   }
 
   /**
    * Carries {@code value} for {@code QualifiedFactoryFixtures}.
+   *
+   * @param value value supplied by the test
    */
   public record OtherService(String value) implements Service {
   }
@@ -68,6 +72,12 @@ public final class QualifiedFactoryFixtures {
    * Fixture null service impl type used by {@code QualifiedFactoryFixtures}.
    */
   public static class NullServiceImpl implements NullService {
+
+      /**
+       * Creates the null service impl fixture.
+       */
+      public NullServiceImpl() {
+      }
   }
 
   /**
@@ -76,33 +86,69 @@ public final class QualifiedFactoryFixtures {
    */
   @BeanFactory
   public static class Factory {
+
+    /**
+     * Creates the factory fixture.
+     */
+    public Factory() {
+    }
     private final ServiceImpl shared = new ServiceImpl("default");
 
+    /**
+     * Supplies default service for the injection fixture.
+     *
+     * @return the service supplied by the fixture
+     */
     @Bean
     public Service defaultService() {
       return shared;
     }
 
+    /**
+     * Supplies named service for the injection fixture.
+     *
+     * @return the service supplied by the fixture
+     */
     @Bean("chosen")
     public Service namedService() {
       return new ServiceImpl("named");
     }
 
+    /**
+     * Supplies other service for the injection fixture.
+     *
+     * @return the service supplied by the fixture
+     */
     @Bean("other")
     public Service otherService() {
       return new OtherService("other");
     }
 
+    /**
+     * Supplies absent service for the injection fixture.
+     *
+     * @return the null service supplied by the fixture
+     */
     @Bean
     public NullService absentService() {
       return null;
     }
 
+    /**
+     * Supplies equal but distinct service for the injection fixture.
+     *
+     * @return the alias service supplied by the fixture
+     */
     @Bean(profile = "ambiguous")
     public AliasService equalButDistinctService() {
       return new ServiceImpl("default");
     }
 
+    /**
+     * Supplies alias of same service for the injection fixture.
+     *
+     * @return the alias service supplied by the fixture
+     */
     @Bean(profile = "same-instance")
     public AliasService aliasOfSameService() {
       return shared;
@@ -115,22 +161,43 @@ public final class QualifiedFactoryFixtures {
    */
   @Component(profile = "matches")
   public static class MatchingConsumer {
+
+    /**
+     * Creates the matching consumer fixture.
+     */
+    public MatchingConsumer() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code defaultService}.
+     */
     @Autowired
     @AutowiredQualifier(clazz = ServiceImpl.class)
     public Service defaultService;
 
+    /**
+     * Dependency injected into this fixture as {@code namedService}.
+     */
     @Autowired
     @AutowiredQualifier(clazz = ServiceImpl.class, name = "chosen")
     public Service namedService;
 
+    /**
+     * Dependency injected into this fixture as {@code wrongClass}.
+     */
     @AutowiredAcceptNull
     @AutowiredQualifier(clazz = OtherService.class)
     public Service wrongClass;
 
+    /**
+     * Dependency injected into this fixture as {@code absentService}.
+     */
     @AutowiredAcceptNull
     @AutowiredQualifier(clazz = NullServiceImpl.class)
     public NullService absentService;
 
+    /**
+     * Dependency injected into this fixture as {@code incompatibleContract}.
+     */
     @AutowiredAcceptNull
     @AutowiredQualifier(clazz = ServiceImpl.class)
     public NullService incompatibleContract;
@@ -141,6 +208,15 @@ public final class QualifiedFactoryFixtures {
    */
   @Component(profile = "wrong-class")
   public static class WrongClassConsumer {
+
+    /**
+     * Creates the wrong class consumer fixture.
+     */
+    public WrongClassConsumer() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code service}.
+     */
     @Autowired
     @AutowiredQualifier(clazz = OtherService.class)
     public Service service;
@@ -151,6 +227,15 @@ public final class QualifiedFactoryFixtures {
    */
   @Component(profile = "wrong-name")
   public static class WrongNameConsumer {
+
+    /**
+     * Creates the wrong name consumer fixture.
+     */
+    public WrongNameConsumer() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code service}.
+     */
     @Autowired
     @AutowiredQualifier(clazz = ServiceImpl.class, name = "other")
     public Service service;
@@ -161,6 +246,15 @@ public final class QualifiedFactoryFixtures {
    */
   @Component(profile = "missing-name")
   public static class MissingNameConsumer {
+
+    /**
+     * Creates the missing name consumer fixture.
+     */
+    public MissingNameConsumer() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code service}.
+     */
     @Autowired
     @AutowiredQualifier(clazz = ServiceImpl.class, name = "missing")
     public Service service;
@@ -171,6 +265,15 @@ public final class QualifiedFactoryFixtures {
    */
   @Component(profile = "required-null")
   public static class RequiredNullConsumer {
+
+    /**
+     * Creates the required null consumer fixture.
+     */
+    public RequiredNullConsumer() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code service}.
+     */
     @Autowired
     @AutowiredQualifier(clazz = NullServiceImpl.class)
     public NullService service;
@@ -181,6 +284,15 @@ public final class QualifiedFactoryFixtures {
    */
   @Component(profile = {"ambiguous", "same-instance"})
   public static class AliasedConsumer {
+
+    /**
+     * Creates the aliased consumer fixture.
+     */
+    public AliasedConsumer() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code service}.
+     */
     @Autowired
     @AutowiredQualifier(clazz = ServiceImpl.class)
     public Service service;

@@ -37,6 +37,12 @@ import com.tenio.core.network.codec.packet.PacketHeader;
  */
 public final class BinaryPacketDecoderImpl implements BinaryPacketDecoder {
 
+  /**
+   * Creates a decoder for TenIO binary packets.
+   */
+  public BinaryPacketDecoderImpl() {
+  }
+
   private BinaryPacketCompressor compressor;
   private BinaryPacketEncryptor encryptor;
 

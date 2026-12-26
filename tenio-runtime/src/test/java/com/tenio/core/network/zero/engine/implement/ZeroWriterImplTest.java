@@ -64,8 +64,17 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For ZeroWriterImpl")
 class ZeroWriterImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ZeroWriterImplTest() {
+    }
+
     private ZeroWriter writer;
 
+    /**
+     * Prepares the fixtures used by each test.
+     */
     @BeforeEach
     void setUp() {
         NetworkWriterStatistic writerStatistic = mock(NetworkWriterStatistic.class);
@@ -73,12 +82,18 @@ class ZeroWriterImplTest {
         writer.setNetworkWriterStatistic(writerStatistic);
     }
 
+    /**
+     * Tests new instance creates with name writer.
+     */
     @Test
     @DisplayName("newInstance creates writer with name 'writer'")
     void testNewInstanceCreatesWithNameWriter() {
         assertEquals("writer", writer.getName());
     }
 
+    /**
+     * Tests setNetworkWriterStatistic and getNetworkWriterStatistic work correctly.
+     */
     @Test
     @DisplayName("setNetworkWriterStatistic and getNetworkWriterStatistic work correctly")
     void testSetAndGetNetworkWriterStatistic() {
@@ -87,6 +102,9 @@ class ZeroWriterImplTest {
         assertEquals(statistic, writer.getNetworkWriterStatistic());
     }
 
+    /**
+     * Tests setPacketEncoder does not throw.
+     */
     @Test
     @DisplayName("setPacketEncoder does not throw")
     void testSetPacketEncoderDoesNotThrow() {
@@ -94,6 +112,9 @@ class ZeroWriterImplTest {
         assertDoesNotThrow(() -> writer.setPacketEncoder(encoder));
     }
 
+    /**
+     * Tests enqueuePacket with null recipients does nothing.
+     */
     @Test
     @DisplayName("enqueuePacket with null recipients does nothing")
     void testEnqueuePacketWithNullRecipientsDoesNothing() {
@@ -102,6 +123,9 @@ class ZeroWriterImplTest {
         assertDoesNotThrow(() -> writer.enqueuePacket(packet));
     }
 
+    /**
+     * Tests enqueuePacket with single inactive session skips the session.
+     */
     @Test
     @DisplayName("enqueuePacket with single inactive session skips the session")
     void testEnqueuePacketWithSingleInactiveSessionSkipsIt() {
@@ -116,6 +140,9 @@ class ZeroWriterImplTest {
         verify(ConnectionContext.require(session), never()).fetchOutboundQueue();
     }
 
+    /**
+     * Tests enqueuePacket with active session but null outbound queue does nothing.
+     */
     @Test
     @DisplayName("enqueuePacket with active session but null outbound queue does nothing")
     void testEnqueuePacketWithNullOutboundQueueDoesNothing() {
@@ -130,6 +157,9 @@ class ZeroWriterImplTest {
         verify(ConnectionContext.require(session)).fetchOutboundQueue();
     }
 
+    /**
+     * Tests enqueuePacket with active session adds packet to outbound queue.
+     */
     @Test
     @DisplayName("enqueuePacket with active session adds packet to outbound queue")
     void testEnqueuePacketWithActiveSessionAddsPacketToQueue() {
@@ -153,6 +183,9 @@ class ZeroWriterImplTest {
         writer.shutdown();
     }
 
+    /**
+     * Tests enqueuePacket with multiple recipients deep-copies the packet per session.
+     */
     @Test
     @DisplayName("enqueuePacket with multiple recipients deep-copies the packet per session")
     void testEnqueuePacketWithMultipleRecipientsDeepCopiesPacket() {
@@ -172,6 +205,9 @@ class ZeroWriterImplTest {
         verify(packet, times(2)).deepCopy();
     }
 
+    /**
+     * Tests enqueuePacket with policy rejection increments dropped packets by policy.
+     */
     @Test
     @DisplayName("enqueuePacket with policy rejection increments dropped packets by policy")
     void testEnqueuePacketWithPolicyRejection() {
@@ -193,6 +229,9 @@ class ZeroWriterImplTest {
         verify(statistic).updateWrittenDroppedPacketsByPolicy(1);
     }
 
+    /**
+     * Tests enqueuePacket with capacity rejection increments dropped packets by full.
+     */
     @Test
     @DisplayName("enqueuePacket with capacity rejection increments dropped packets by full")
     void testEnqueuePacketWithCapacityRejection() {
@@ -214,6 +253,9 @@ class ZeroWriterImplTest {
         verify(statistic).updateWrittenDroppedPacketsByFull(1);
     }
 
+    /**
+     * Tests initialize() then shutdown() covers onInitialized and onShutdown.
+     */
     @Test
     @DisplayName("initialize() then shutdown() covers onInitialized and onShutdown")
     void testInitializeAndShutdown() {
@@ -230,6 +272,11 @@ class ZeroWriterImplTest {
         return m;
     }
 
+    /**
+     * Tests processSessionQueue with null session returns immediately without side effects.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("processSessionQueue with null session returns immediately without side effects")
     void testProcessSessionQueueNullSessionReturnsImmediately() throws Exception {
@@ -243,6 +290,11 @@ class ZeroWriterImplTest {
         verify(datagramHandler, never()).send(any(), any(), any());
     }
 
+    /**
+     * Tests processSessionQueue with null outbound queue returns immediately.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("processSessionQueue with null outbound queue returns immediately")
     void testProcessSessionQueueNullOutboundQueueReturnsImmediately() throws Exception {
@@ -256,6 +308,11 @@ class ZeroWriterImplTest {
         verify(socketHandler, never()).send(any(), any(), any());
     }
 
+    /**
+     * Tests processSessionQueue with almost empty outbound queue returns immediately.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("processSessionQueue with almost empty outbound queue returns immediately")
     void testProcessSessionQueueEmptyOutboundQueueReturnsImmediately() throws Exception {
@@ -271,6 +328,11 @@ class ZeroWriterImplTest {
         verify(socketHandler, never()).send(any(), any(), any());
     }
 
+    /**
+     * Tests processSessionQueue with inactive session takes one packet from queue and returns.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("processSessionQueue with inactive session takes one packet from queue and returns")
     void testProcessSessionQueueInactiveSessionTakesFromQueue() throws Exception {
@@ -286,6 +348,11 @@ class ZeroWriterImplTest {
         verify(queue).take();
     }
 
+    /**
+     * Tests processSessionQueue with null packet takes from queue and returns.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("processSessionQueue with null packet takes from queue and returns")
     void testProcessSessionQueueNullPacketTakesFromQueue() throws Exception {
@@ -302,6 +369,11 @@ class ZeroWriterImplTest {
         verify(queue).take();
     }
 
+    /**
+     * Tests processSessionQueue with TCP packet delegates to socketWriterHandler.send.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("processSessionQueue with TCP packet delegates to socketWriterHandler.send")
     void testProcessSessionQueueTcpPacketDelegatesToSocketHandler() throws Exception {
@@ -321,6 +393,11 @@ class ZeroWriterImplTest {
         verify(socketHandler).send(queue, session, packet);
     }
 
+    /**
+     * Tests processSessionQueue with UDP packet delegates to datagramWriterHandler.send.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("processSessionQueue with UDP packet delegates to datagramWriterHandler.send")
     void testProcessSessionQueueUdpPacketDelegatesToDatagramHandler() throws Exception {
@@ -341,6 +418,11 @@ class ZeroWriterImplTest {
         verify(datagramHandler).send(queue, session, packet);
     }
 
+    /**
+     * Tests createSocketWriterHandler returns a non-null WriterHandler after initialization.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("createSocketWriterHandler returns a non-null WriterHandler after initialization")
     void testCreateSocketWriterHandlerReturnsNonNull() throws Exception {
@@ -352,6 +434,11 @@ class ZeroWriterImplTest {
         writer.shutdown();
     }
 
+    /**
+     * Tests createDatagramWriterHandler returns a non-null WriterHandler after initialization.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("createDatagramWriterHandler returns a non-null WriterHandler after initialization")
     void testCreateDatagramWriterHandlerReturnsNonNull() throws Exception {
@@ -362,6 +449,11 @@ class ZeroWriterImplTest {
         writer.shutdown();
     }
 
+    /**
+     * Tests writing() with a queued session processes and returns without throwing.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("writing() with a queued session processes and returns without throwing")
     void testWritingWithQueuedSessionProcessesWithoutThrowing() throws Exception {
@@ -381,6 +473,11 @@ class ZeroWriterImplTest {
         writer.shutdown();
     }
 
+    /**
+     * Tests onRunning creates writer handlers and exits on thread interrupt.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("onRunning creates writer handlers and exits on thread interrupt")
     void testOnRunningCreatesHandlersAndExitsOnInterrupt() throws Exception {
@@ -404,6 +501,11 @@ class ZeroWriterImplTest {
         writer.shutdown();
     }
 
+    /**
+     * Tests onStarted is a no-op method (covers its single return instruction).
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("onStarted is a no-op method (covers its single return instruction)")
     void testOnStartedIsNoOp() throws Exception {
@@ -412,6 +514,11 @@ class ZeroWriterImplTest {
         assertDoesNotThrow(() -> onStarted.invoke(writer));
     }
 
+    /**
+     * Tests writing() catches Throwable thrown by take() without propagating.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("writing() catches Throwable thrown by take() without propagating")
     void testWritingCatchesThrowableFromTake() throws Exception {
@@ -427,6 +534,11 @@ class ZeroWriterImplTest {
         writer.shutdown();
     }
 
+    /**
+     * Tests enqueuePacket schedules the accepted session on its deterministic ticket queue.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("enqueuePacket schedules the accepted session on its deterministic ticket queue")
     void testEnqueuePacketSchedulesAcceptedSessionTicket() throws Exception {
@@ -450,6 +562,11 @@ class ZeroWriterImplTest {
         writer.shutdown();
     }
 
+    /**
+     * Tests rejected final packet closes the active session without scheduling a ticket.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("rejected final packet closes the active session without scheduling a ticket")
     void testRejectedFinalPacketClosesSessionWithoutTicket() throws Exception {
@@ -476,6 +593,11 @@ class ZeroWriterImplTest {
         writer.shutdown();
     }
 
+    /**
+     * Tests failed final TCP write closes the session and propagates the writer failure.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     @DisplayName("failed final TCP write closes the session and propagates the writer failure")
     void testFailedFinalTcpWriteClosesSession() throws Exception {

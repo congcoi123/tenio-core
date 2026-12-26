@@ -327,6 +327,11 @@ public interface OutboundQueue {
 
     /**
      * Queued bytes and additional policy outcomes; counters are -1 without monitor diagnostics.
+     *
+     * @param queuedBytes current bytes awaiting delivery
+     * @param expired number of queued messages removed when their deadlines elapsed
+     * @param replaced number of queued messages superseded by newer messages
+     * @param bestEffortDrops number of best-effort writes dropped under congestion
      */
     record DeliveryStatistics(long queuedBytes, long expired, long replaced, long bestEffortDrops) {
     }

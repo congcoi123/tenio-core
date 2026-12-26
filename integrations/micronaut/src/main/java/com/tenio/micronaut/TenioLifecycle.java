@@ -65,10 +65,20 @@ final class TenioLifecycle {
     private final ApplicationContext context;
     private Server server;
 
+    /**
+     * Associates the embedded TenIO server with the Micronaut context.
+     *
+     * @param context context supplying components and configuration
+     */
     TenioLifecycle(ApplicationContext context) {
         this.context = context;
     }
 
+    /**
+     * Starts one embedded server using the active Micronaut configuration.
+     *
+     * @param event notification that the application context has started
+     */
     @EventListener
     synchronized void onStartup(StartupEvent event) {
         if (server != null) {
@@ -118,6 +128,11 @@ final class TenioLifecycle {
         return beans;
     }
 
+    /**
+     * Shuts down the embedded server and clears the reference even if shutdown fails.
+     *
+     * @param event notification that the application context is shutting down
+     */
     @EventListener
     synchronized void onShutdown(ShutdownEvent event) {
         if (server != null) {

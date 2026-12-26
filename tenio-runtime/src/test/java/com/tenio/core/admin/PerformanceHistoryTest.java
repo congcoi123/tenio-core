@@ -44,13 +44,35 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class PerformanceHistoryTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    PerformanceHistoryTest() {
+    }
+
+    /**
+     * Temporary directory supplied by JUnit.
+     */
     @TempDir
     Path directory;
 
+    /**
+     * Supplies sample for the fixture.
+     *
+     * @param time fixture time
+     * @param boot fixture boot
+     * @param cpu fixture cpu
+     * @return the performance history.sample supplied by the fixture
+     */
     static PerformanceHistory.Sample sample(long time, String boot, double cpu) {
         return new PerformanceHistory.Sample(time, boot, 2, 1, 3, cpu, 1024, 10, 100, 200, 1, 2, 0);
     }
 
+    /**
+     * Tests drains to disk and queries utc range across restarts.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void drainsToDiskAndQueriesUtcRangeAcrossRestarts() throws Exception {
         try (var history = new PerformanceHistory(directory, false)) {
@@ -70,6 +92,11 @@ class PerformanceHistoryTest {
         }
     }
 
+    /**
+     * Tests downsampling is bounded and preserves A cpu peak.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void downsamplingIsBoundedAndPreservesACpuPeak() throws Exception {
         var data = new StringBuilder("# header\n");
@@ -86,6 +113,11 @@ class PerformanceHistoryTest {
         }
     }
 
+    /**
+     * Tests rotation preserves unrelated files and retains at most seven exports.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void rotationPreservesUnrelatedFilesAndRetainsAtMostSevenExports() throws Exception {
         Files.writeString(directory.resolve("application.tsv"), "retain");
@@ -106,6 +138,11 @@ class PerformanceHistoryTest {
         assertEquals("retain", Files.readString(directory.resolve("application.tsv")));
     }
 
+    /**
+     * Tests live ring and shutdown admission are bounded.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void liveRingAndShutdownAdmissionAreBounded() throws Exception {
         var history = new PerformanceHistory(directory, true);
@@ -118,6 +155,11 @@ class PerformanceHistoryTest {
         assertEquals(999, history.recent().getLast().timestamp());
     }
 
+    /**
+     * Tests prevents two writers from rotating the same archive.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void preventsTwoWritersFromRotatingTheSameArchive() throws Exception {
         try (var ignored = new PerformanceHistory(directory, false)) {

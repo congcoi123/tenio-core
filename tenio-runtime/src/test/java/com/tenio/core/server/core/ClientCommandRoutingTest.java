@@ -64,6 +64,12 @@ import static org.mockito.Mockito.when;
  */
 class ClientCommandRoutingTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ClientCommandRoutingTest() {
+    }
+
     private final EventManager events = mock(EventManager.class);
     private final ClientCommandManager commands = mock(ClientCommandManager.class);
     private final ClientCommandPolicy policy = mock(ClientCommandPolicy.class);
@@ -73,6 +79,9 @@ class ClientCommandRoutingTest {
     private final DataCollection message = DataUtility.newZeroMap().putShort("op", (short) 42);
     private ConnectionLifecycleImpl processor;
 
+    /**
+     * Prepares the fixtures used by each test.
+     */
     @BeforeEach
     void setUp() {
         processor = ConnectionLifecycleImpl.newInstance(events, mock(ServerApi.class), mock(DatagramChannelManager.class));
@@ -97,6 +106,11 @@ class ClientCommandRoutingTest {
         processor.configureClientCommands(commands, policy);
     }
 
+    /**
+     * Tests no policy preserves event mode even with commands.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void noPolicyPreservesEventModeEvenWithCommands() throws Exception {
         processor.configureClientCommands(commands, null);
@@ -105,6 +119,11 @@ class ClientCommandRoutingTest {
         verifyNoInteractions(policy, commands);
     }
 
+    /**
+     * Tests no commands caches disabled mode and never invokes policy.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void noCommandsCachesDisabledModeAndNeverInvokesPolicy() throws Exception {
         var registry = new HashMap<Short, AbstractClientCommandHandler<Player, DataCollection>>();
@@ -117,6 +136,11 @@ class ClientCommandRoutingTest {
         verify(events, times(2)).emit(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER, player, message);
     }
 
+    /**
+     * Tests routes resolved payload exactly once and skips legacy event.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void routesResolvedPayloadExactlyOnceAndSkipsLegacyEvent() throws Exception {
         configureCommands();
@@ -128,6 +152,11 @@ class ClientCommandRoutingTest {
         verify(commands, times(1)).getHandlers();
     }
 
+    /**
+     * Tests missing code cannot fall back to event mode.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void missingCodeCannotFallBackToEventMode() throws Exception {
         configureCommands();
@@ -136,6 +165,11 @@ class ClientCommandRoutingTest {
         verifyNoInteractions(events);
     }
 
+    /**
+     * Tests malformed envelope cannot fall back to event mode.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void malformedEnvelopeCannotFallBackToEventMode() throws Exception {
         configureCommands();
@@ -145,6 +179,11 @@ class ClientCommandRoutingTest {
         verifyNoInteractions(events);
     }
 
+    /**
+     * Tests unknown command cannot fall back to event mode.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void unknownCommandCannotFallBackToEventMode() throws Exception {
         configureCommands();
@@ -154,6 +193,11 @@ class ClientCommandRoutingTest {
         verifyNoInteractions(events);
     }
 
+    /**
+     * Tests full mailbox does not fall back or terminate receive processing.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void fullMailboxDoesNotFallBackOrTerminateReceiveProcessing() throws Exception {
         configureCommands();
@@ -168,6 +212,11 @@ class ClientCommandRoutingTest {
         verifyNoInteractions(events);
     }
 
+    /**
+     * Tests stale session never reaches policy.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void staleSessionNeverReachesPolicy() throws Exception {
         configureCommands();

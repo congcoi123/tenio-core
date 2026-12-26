@@ -53,9 +53,18 @@ import org.junit.jupiter.api.Test;
  * failedApplicationSetupRollsBackItsOwnership} and related scenarios.
  */
 class StagedPlayerEndpointTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  StagedPlayerEndpointTest() {
+  }
   private static final int TIMEOUT = 4;
   private static final String APPROVED_FIXTURE_PLAYER = "staging-player";
 
+  /**
+   * Tests default disabled does not create an endpoint or invoke the factory.
+   */
   @Test
   void defaultDisabledDoesNotCreateAnEndpointOrInvokeTheFactory() {
     var disabled = StagedPlayerEndpoint.Settings.disabled();
@@ -71,6 +80,11 @@ class StagedPlayerEndpointTest {
         () -> new StagedPlayerEndpoint.Settings(true, 0, 0, 8, 1024));
   }
 
+  /**
+   * Tests replacement keeps owner despite late old socket and rejects its input and replies.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void replacementKeepsOwnerDespiteLateOldSocketAndRejectsItsInputAndReplies()
       throws Exception {
@@ -134,6 +148,11 @@ class StagedPlayerEndpointTest {
     }
   }
 
+  /**
+   * Tests failed application setup rolls back its ownership.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void failedApplicationSetupRollsBackItsOwnership() throws Exception {
     var failures = new LinkedBlockingQueue<Throwable>();
@@ -157,6 +176,11 @@ class StagedPlayerEndpointTest {
     }
   }
 
+  /**
+   * Tests timed stop does not cancel the real application cleanup.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void timedStopDoesNotCancelTheRealApplicationCleanup() throws Exception {
     var entered = new CountDownLatch(1);
@@ -205,6 +229,11 @@ class StagedPlayerEndpointTest {
     }
   }
 
+  /**
+   * Tests application cleanup failure is visible and does not leak capacity.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void applicationCleanupFailureIsVisibleAndDoesNotLeakCapacity() throws Exception {
     var cleanupFailure = new AssertionError("synthetic application cleanup failure");
@@ -240,6 +269,11 @@ class StagedPlayerEndpointTest {
     }
   }
 
+  /**
+   * Tests repeated loopback cycles do not retain old ownership or connection slots.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void repeatedLoopbackCyclesDoNotRetainOldOwnershipOrConnectionSlots() throws Exception {
     var connections = new LinkedBlockingQueue<StreamPacketEndpoint.ApplicationConnection>();

@@ -41,6 +41,12 @@ import java.util.Locale;
     description = "Provides brief information about players and rooms on the server")
 public final class InfoCommand extends AbstractSystemCommandHandler {
 
+  /**
+   * Creates the command that displays server information.
+   */
+  public InfoCommand() {
+  }
+
   @Override
   public void execute(List<String> arguments) {
     String action = arguments.size() == 1 ? arguments.getFirst().toLowerCase(Locale.ROOT) : "";

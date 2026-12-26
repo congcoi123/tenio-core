@@ -58,49 +58,79 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ZeroSocketImpl")
 class ZeroSocketImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ZeroSocketImplTest() {
+    }
+
   private ZeroSocket socket;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     socket = ZeroSocketImpl.newInstance(EventManager.newInstance());
   }
 
+  /**
+   * Tests newInstance returns a ZeroSocket.
+   */
   @Test
   @DisplayName("newInstance returns a ZeroSocket")
   void testNewInstanceIsZeroSocket() {
     assertInstanceOf(ZeroSocket.class, socket);
   }
 
+  /**
+   * Tests get name.
+   */
   @Test
   @DisplayName("getName returns 'zero-socket'")
   void testGetName() {
     assertEquals("zero-socket", socket.getName());
   }
 
+  /**
+   * Tests setName throws UnsupportedOperationException.
+   */
   @Test
   @DisplayName("setName throws UnsupportedOperationException")
   void testSetNameThrows() {
     assertThrows(UnsupportedOperationException.class, () -> socket.setName("custom"));
   }
 
+  /**
+   * Tests isActivated throws UnsupportedOperationException.
+   */
   @Test
   @DisplayName("isActivated throws UnsupportedOperationException")
   void testIsActivatedThrows() {
     assertThrows(UnsupportedOperationException.class, () -> socket.isActivated());
   }
 
+  /**
+   * Tests start before initialize is a no-op and does not throw.
+   */
   @Test
   @DisplayName("start before initialize is a no-op and does not throw")
   void testStartBeforeInitializeIsNoOp() {
     assertDoesNotThrow(() -> socket.start());
   }
 
+  /**
+   * Tests shutdown before initialize is a no-op and does not throw.
+   */
   @Test
   @DisplayName("shutdown before initialize is a no-op and does not throw")
   void testShutdownBeforeInitializeIsNoOp() {
     assertDoesNotThrow(() -> socket.shutdown());
   }
 
+  /**
+   * Tests getMaximumStartingTimeInMilliseconds is non-negative.
+   */
   @Test
   @DisplayName("getMaximumStartingTimeInMilliseconds is non-negative")
   void testMaxStartingTime() {
@@ -112,6 +142,9 @@ class ZeroSocketImplTest {
     socket.shutdown();
   }
 
+  /**
+   * Tests all setter methods delegate to internal engines without throwing.
+   */
   @Test
   @DisplayName("All setter methods delegate to internal engines without throwing")
   void testAllSettersDelegateWithoutThrowing() {
@@ -138,6 +171,9 @@ class ZeroSocketImplTest {
     socket.shutdown();
   }
 
+  /**
+   * Tests activate delegates to all internal engines without throwing.
+   */
   @Test
   @DisplayName("activate delegates to all internal engines without throwing")
   void testActivateDoesNotThrow() {
@@ -146,6 +182,9 @@ class ZeroSocketImplTest {
     socket.shutdown();
   }
 
+  /**
+   * Tests write with null recipients is a no-op and does not throw.
+   */
   @Test
   @DisplayName("write with null recipients is a no-op and does not throw")
   void testWriteWithNullRecipientsIsNoOp() {
@@ -156,12 +195,20 @@ class ZeroSocketImplTest {
     socket.shutdown();
   }
 
+  /**
+   * Tests legacy socket rejects independent udp configuration.
+   */
   @Test
   void legacySocketRejectsIndependentUdpConfiguration() {
     var udp = new SocketConfiguration("udp", SocketConfigurationType.UDP, 19006, 1);
     assertThrows(IllegalArgumentException.class, () -> socket.setSocketConfigurations(null, udp));
   }
 
+  /**
+   * Tests start after initialize calls reader, writer and acceptor start.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("start after initialize calls reader, writer and acceptor start")
   void testStartAfterInitializeCallsSubComponentStarts() throws Exception {

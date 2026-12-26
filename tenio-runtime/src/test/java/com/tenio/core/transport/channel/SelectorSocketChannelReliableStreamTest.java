@@ -60,6 +60,17 @@ import org.mockito.ArgumentMatchers;
  */
 class SelectorSocketChannelReliableStreamTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SelectorSocketChannelReliableStreamTest() {
+    }
+
+  /**
+   * Tests retains partial write and completes only after writable callback.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void retainsPartialWriteAndCompletesOnlyAfterWritableCallback() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
@@ -92,6 +103,11 @@ class SelectorSocketChannelReliableStreamTest {
     assertArrayEquals(new byte[] {2, 3, 4}, toArray(written));
   }
 
+  /**
+   * Tests close waits for accepted writes and rejects later writes.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void closeWaitsForAcceptedWritesAndRejectsLaterWrites() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
@@ -123,6 +139,11 @@ class SelectorSocketChannelReliableStreamTest {
     assertFalse(channel.isOpen());
   }
 
+  /**
+   * Tests close requested after write failure completes with the original cause.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void closeRequestedAfterWriteFailureCompletesWithTheOriginalCause() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
@@ -146,6 +167,11 @@ class SelectorSocketChannelReliableStreamTest {
     verify(lateListener).onClosed(failure);
   }
 
+  /**
+   * Tests failure is visible before pending write callbacks reenter the stream.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void failureIsVisibleBeforePendingWriteCallbacksReenterTheStream() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
@@ -183,6 +209,11 @@ class SelectorSocketChannelReliableStreamTest {
     verify(channel).close();
   }
 
+  /**
+   * Tests listener registered from close completion is not notified twice.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void listenerRegisteredFromCloseCompletionIsNotNotifiedTwice() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
@@ -214,6 +245,11 @@ class SelectorSocketChannelReliableStreamTest {
     verify(late).onClosed(null);
   }
 
+  /**
+   * Tests reports write failure even when socket close also fails.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void reportsWriteFailureEvenWhenSocketCloseAlsoFails() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
@@ -232,6 +268,11 @@ class SelectorSocketChannelReliableStreamTest {
     assertArrayEquals(new Throwable[] {closeFailure}, writeFailure.getSuppressed());
   }
 
+  /**
+   * Tests real selector stream delivers bytes before close and preserves read interest.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void realSelectorStreamDeliversBytesBeforeCloseAndPreservesReadInterest() throws Exception {
     try (ServerSocketChannel listener = ServerSocketChannel.open();

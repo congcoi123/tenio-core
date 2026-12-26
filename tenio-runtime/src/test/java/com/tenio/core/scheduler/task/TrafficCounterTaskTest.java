@@ -42,11 +42,20 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For TrafficCounterTask")
 class TrafficCounterTaskTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    TrafficCounterTaskTest() {
+    }
+
   private EventManager eventManager;
   private NetworkReaderStatistic readerStatistic;
   private NetworkWriterStatistic writerStatistic;
   private TrafficCounterTask task;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     eventManager = Mockito.mock(EventManager.class);
@@ -57,12 +66,18 @@ class TrafficCounterTaskTest {
     task.setNetworkWriterStatistic(writerStatistic);
   }
 
+  /**
+   * Tests creating a new instance.
+   */
   @Test
   @DisplayName("Test creating a new instance")
   void testNewInstance() {
     assertNotNull(TrafficCounterTask.newInstance(eventManager));
   }
 
+  /**
+   * Tests network reader statistic setter.
+   */
   @Test
   @DisplayName("Test network reader statistic setter")
   void testSetNetworkReaderStatistic() {
@@ -70,6 +85,9 @@ class TrafficCounterTaskTest {
     // No exception means success
   }
 
+  /**
+   * Tests network writer statistic setter.
+   */
   @Test
   @DisplayName("Test network writer statistic setter")
   void testSetNetworkWriterStatistic() {
@@ -77,6 +95,9 @@ class TrafficCounterTaskTest {
     // No exception means success
   }
 
+  /**
+   * Tests a sample emits FETCHED_BANDWIDTH_INFO with statistic values.
+   */
   @Test
   @DisplayName("A sample emits FETCHED_BANDWIDTH_INFO with statistic values")
   void testSampleEmitsBandwidthInfo() {

@@ -50,6 +50,15 @@ import org.junit.jupiter.api.Test;
  */
 class TransportConnectionRegistryTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    TransportConnectionRegistryTest() {
+    }
+
+    /**
+     * Tests registers and finds connection.
+     */
     @Test
     void registersAndFindsConnection() {
         var registry = new TransportConnectionRegistry();
@@ -61,6 +70,9 @@ class TransportConnectionRegistryTest {
         assertEquals(1, registry.size());
     }
 
+    /**
+     * Tests rejects duplicate identifiers.
+     */
     @Test
     void rejectsDuplicateIdentifiers() {
         var registry = new TransportConnectionRegistry();
@@ -70,6 +82,9 @@ class TransportConnectionRegistryTest {
                 () -> registry.register(new FakeConnection("same")));
     }
 
+    /**
+     * Tests stale connection cannot unregister replacement.
+     */
     @Test
     void staleConnectionCannotUnregisterReplacement() {
         var registry = new TransportConnectionRegistry();
@@ -83,6 +98,9 @@ class TransportConnectionRegistryTest {
         assertEquals(replacement, registry.find(replacement.id()).orElseThrow());
     }
 
+    /**
+     * Tests close all detaches and closes snapshot.
+     */
     @Test
     void closeAllDetachesAndClosesSnapshot() {
         var registry = new TransportConnectionRegistry();

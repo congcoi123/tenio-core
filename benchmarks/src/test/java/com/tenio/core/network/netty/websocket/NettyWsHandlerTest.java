@@ -70,12 +70,21 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For NettyWsHandler")
 class NettyWsHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    NettyWsHandlerTest() {
+    }
+
   private NettyWsHandler handler;
   private EventManager eventManager;
   private HistoricalWebSocketConnections sessionManager;
   private BinaryPacketDecoder binaryPacketDecoder;
   private NetworkReaderStatistic networkReaderStatistic;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     eventManager = mock(EventManager.class);
@@ -87,6 +96,9 @@ class NettyWsHandlerTest {
         binaryPacketDecoder, networkReaderStatistic);
   }
 
+  /**
+   * Tests channelInactive with no session closes the channel directly.
+   */
   @Test
   @DisplayName("channelInactive with no session closes the channel directly")
   void testChannelInactiveWithNoSessionClosesChannel() {
@@ -100,6 +112,9 @@ class NettyWsHandlerTest {
     verify(channel).close();
   }
 
+  /**
+   * Tests channelInactive with inactive session closes the channel directly.
+   */
   @Test
   @DisplayName("channelInactive with inactive session closes the channel directly")
   void testChannelInactiveWithInactiveSessionClosesChannel() {
@@ -115,6 +130,9 @@ class NettyWsHandlerTest {
     verify(channel).close();
   }
 
+  /**
+   * Tests channelRead with a non-BinaryWebSocketFrame object does nothing.
+   */
   @Test
   @DisplayName("channelRead with a non-BinaryWebSocketFrame object does nothing")
   void testChannelReadWithNonBinaryFrameDoesNothing() {
@@ -127,6 +145,11 @@ class NettyWsHandlerTest {
     verify(eventManager, never()).emit(any(), any());
   }
 
+  /**
+   * Tests channelInactive with activated session closes the session.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("channelInactive with activated session closes the session")
   void testChannelInactiveWithActivatedSessionClosesSession() throws IOException {
@@ -142,6 +165,11 @@ class NettyWsHandlerTest {
     verify(session).close(ConnectionDisconnectMode.LOST_IN_READ, PlayerDisconnectMode.CONNECTION_LOST);
   }
 
+  /**
+   * Tests exceptionCaught with session found closes session.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("exceptionCaught with session found closes session")
   void testExceptionCaughtWithSessionClosesSession() throws IOException {
@@ -157,6 +185,9 @@ class NettyWsHandlerTest {
     verify(session).close();
   }
 
+  /**
+   * Tests exceptionCaught with no session does not throw.
+   */
   @Test
   @DisplayName("exceptionCaught with no session does not throw")
   void testExceptionCaughtWithNoSessionDoesNotThrow() {
@@ -168,6 +199,11 @@ class NettyWsHandlerTest {
     assertDoesNotThrow(() -> handler.exceptionCaught(ctx, new RuntimeException("no session")));
   }
 
+  /**
+   * Tests channelRead with BinaryWebSocketFrame and activated DONE session enqueues message.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("channelRead with BinaryWebSocketFrame and activated DONE session enqueues message")
   void testChannelReadWithBinaryFrameActivatedDoneSessionEnqueuesMessage() throws Exception {
@@ -197,6 +233,11 @@ class NettyWsHandlerTest {
     verify(networkReaderStatistic).updateReadPackets(1);
   }
 
+  /**
+   * Tests channelRead with BinaryWebSocketFrame and activated NONE session emits connection request.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("channelRead with BinaryWebSocketFrame and activated NONE session emits connection request")
   void testChannelReadWithBinaryFrameActivatedNoneSessionEmitsConnectionRequest() throws Exception {
@@ -223,6 +264,11 @@ class NettyWsHandlerTest {
     verify(eventManager).emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, message);
   }
 
+  /**
+   * Tests only the first pre-admission WebSocket message is dispatched.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Only the first pre-admission WebSocket message is dispatched")
   void onlyFirstPreAdmissionFrameIsDispatched() throws Exception {
@@ -249,6 +295,9 @@ class NettyWsHandlerTest {
     verify(eventManager, never()).emit(ServerEvent.SESSION_READ_MESSAGE, session, early);
   }
 
+  /**
+   * Tests channelRead with BinaryWebSocketFrame and inactive session returns early.
+   */
   @Test
   @DisplayName("channelRead with BinaryWebSocketFrame and inactive session returns early")
   void testChannelReadWithBinaryFrameInactiveSessionReturnsEarly() {
@@ -270,6 +319,9 @@ class NettyWsHandlerTest {
     verify(eventManager, never()).emit(any(), any());
   }
 
+  /**
+   * Tests channelRead with no existing session creates a new session.
+   */
   @Test
   @DisplayName("channelRead with no existing session creates a new session")
   void testChannelReadWithNoExistingSessionCreatesNewSession() {
@@ -295,6 +347,9 @@ class NettyWsHandlerTest {
     verify(sessionManager).createWebSocketConnection(channel);
   }
 
+  /**
+   * Tests channelRead with session in DOING state returns early without emitting events.
+   */
   @Test
   @DisplayName("channelRead with session in DOING state returns early without emitting events")
   void testChannelReadWithDOINGSessionReturnsEarly() {
@@ -317,6 +372,11 @@ class NettyWsHandlerTest {
     verify(eventManager, never()).emit(any(), any());
   }
 
+  /**
+   * Tests channelInactive with activated session that throws IOException on close does not propagate.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("channelInactive with activated session that throws IOException on close does not propagate")
   void testChannelInactiveWithSessionCloseIOExceptionDoesNotPropagate() throws IOException {
@@ -331,6 +391,11 @@ class NettyWsHandlerTest {
     assertDoesNotThrow(() -> handler.channelInactive(ctx));
   }
 
+  /**
+   * Tests exceptionCaught with session that throws IOException on close does not propagate.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("exceptionCaught with session that throws IOException on close does not propagate")
   void testExceptionCaughtWithSessionCloseIOExceptionDoesNotPropagate() throws IOException {
@@ -345,6 +410,11 @@ class NettyWsHandlerTest {
     assertDoesNotThrow(() -> handler.exceptionCaught(ctx, new RuntimeException("err")));
   }
 
+  /**
+   * Tests channelRead with null session and refused connection emits CONNECTION_REFUSED and closes channel.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("channelRead with null session and refused connection emits CONNECTION_REFUSED and closes channel")
   void testChannelReadWithRefusedConnectionEmitsEventAndClosesChannel() throws Exception {
@@ -382,6 +452,11 @@ class NettyWsHandlerTest {
     verify(sessionManager, never()).createWebSocketConnection(channel);
   }
 
+  /**
+   * Tests channelRead with InboundQueueFullException increments dropped packets statistic.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("channelRead with InboundQueueFullException increments dropped packets statistic")
   void testChannelReadWithInboundQueueFullExceptionUpdatesDroppedStats() throws Exception {

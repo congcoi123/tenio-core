@@ -50,9 +50,23 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayName("XML startup profile configuration")
 class CoreProfileConfigurationTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    CoreProfileConfigurationTest() {
+    }
+
+  /**
+   * Temporary directory supplied by JUnit.
+   */
   @TempDir
   Path directory;
 
+  /**
+   * Tests embedded configuration selects default profile.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void embeddedConfigurationSelectsDefaultProfile() throws Exception {
     var configuration = new DefaultCoreConfiguration();
@@ -61,6 +75,11 @@ class CoreProfileConfigurationTest {
     assertEquals(Set.of("default", "metrics"), selectedProfiles(configuration));
   }
 
+  /**
+   * Tests missing external file falls back to embedded profile.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void missingExternalFileFallsBackToEmbeddedProfile() throws Exception {
     var configuration = new DefaultCoreConfiguration();
@@ -69,6 +88,11 @@ class CoreProfileConfigurationTest {
     assertEquals(Set.of("default", "metrics"), selectedProfiles(configuration));
   }
 
+  /**
+   * Tests external configuration preserves csv for shared selection policy.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void externalConfigurationPreservesCsvForSharedSelectionPolicy() throws Exception {
     String value = " world, game, world ";
@@ -80,6 +104,11 @@ class CoreProfileConfigurationTest {
     assertEquals(Set.of("world", "game"), selectedProfiles(configuration));
   }
 
+  /**
+   * Tests invalid profile fails before custom extension processing.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void invalidProfileFailsBeforeCustomExtensionProcessing() throws Exception {
     var configuration = new TrackingConfiguration();
@@ -94,6 +123,12 @@ class CoreProfileConfigurationTest {
     assertFalse(configuration.extended);
   }
 
+  /**
+   * Tests blank profile is unrestricted and comma only is rejected.
+   *
+   * @param value value supplied by the test
+   * @throws Exception if the fixture operation fails
+   */
   @ParameterizedTest
   @EmptySource
   @ValueSource(strings = {" ", "\t\n", ",", " , , "})
@@ -110,6 +145,11 @@ class CoreProfileConfigurationTest {
     }
   }
 
+  /**
+   * Tests reused configuration does not satisfy missing profile with previous value.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void reusedConfigurationDoesNotSatisfyMissingProfileWithPreviousValue() throws Exception {
     var configuration = new DefaultCoreConfiguration();
@@ -122,6 +162,11 @@ class CoreProfileConfigurationTest {
         () -> configuration.load(missingProfile.toString()));
   }
 
+  /**
+   * Tests clearing configuration allows loading A new profile selection.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void clearingConfigurationAllowsLoadingANewProfileSelection() throws Exception {
     var configuration = new DefaultCoreConfiguration();
@@ -135,6 +180,11 @@ class CoreProfileConfigurationTest {
     assertEquals(Set.of("game"), selectedProfiles(configuration));
   }
 
+  /**
+   * Tests profile under network properties does not satisfy mandatory server property.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void profileUnderNetworkPropertiesDoesNotSatisfyMandatoryServerProperty() throws Exception {
     var configuration = new DefaultCoreConfiguration();
@@ -144,6 +194,11 @@ class CoreProfileConfigurationTest {
     assertThrows(IllegalArgumentException.class, () -> configuration.load(file.toString()));
   }
 
+  /**
+   * Tests retired schedules are rejected before configuration is published.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void retiredSchedulesAreRejectedBeforeConfigurationIsPublished() throws Exception {
     var configuration = new DefaultCoreConfiguration();
@@ -162,6 +217,11 @@ class CoreProfileConfigurationTest {
     assertFalse(configuration.isDefined(CoreConfigurationType.PROFILE));
   }
 
+  /**
+   * Tests startup uses the selected xml even if the external file disappears.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void startupUsesTheSelectedXmlEvenIfTheExternalFileDisappears() throws Exception {
     Path file = writeXml("<Properties><Property name='profile'>world</Property></Properties>");

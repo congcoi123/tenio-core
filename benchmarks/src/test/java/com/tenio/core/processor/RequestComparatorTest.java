@@ -46,18 +46,33 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For RequestComparator")
 class RequestComparatorTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    RequestComparatorTest() {
+    }
+
+  /**
+   * Tests newInstance returns a non-null singleton.
+   */
   @Test
   @DisplayName("newInstance returns a non-null singleton")
   void testNewInstanceReturnsNonNull() {
     assertNotNull(RequestComparator.newInstance());
   }
 
+  /**
+   * Tests newInstance always returns the same singleton instance.
+   */
   @Test
   @DisplayName("newInstance always returns the same singleton instance")
   void testNewInstanceReturnsSameSingleton() {
     assertSame(RequestComparator.newInstance(), RequestComparator.newInstance());
   }
 
+  /**
+   * Tests compare returns 0 for equal priority and equal timestamp.
+   */
   @Test
   @DisplayName("compare returns 0 for equal priority and equal timestamp")
   void testNewInstance() {
@@ -76,6 +91,9 @@ class RequestComparatorTest {
     assertEquals(0, actualCompareResult);
   }
 
+  /**
+   * Tests compare returns -1 when r1 has earlier timestamp and equal priority.
+   */
   @Test
   @DisplayName("compare returns -1 when r1 has earlier timestamp and equal priority")
   void testNewInstance2() {
@@ -94,6 +112,9 @@ class RequestComparatorTest {
     assertEquals(-1, actualCompareResult);
   }
 
+  /**
+   * Tests compare returns 1 when r1 has later timestamp and equal priority.
+   */
   @Test
   @DisplayName("compare returns 1 when r1 has later timestamp and equal priority")
   void testNewInstance3() {
@@ -112,6 +133,9 @@ class RequestComparatorTest {
     assertEquals(1, actualCompareResult);
   }
 
+  /**
+   * Tests compare returns 1 when r1.priority &gt; r2.priority.
+   */
   @Test
   @DisplayName("compare returns 1 when r1.priority > r2.priority")
   void testNewInstance4() {
@@ -128,6 +152,9 @@ class RequestComparatorTest {
     assertEquals(1, actualCompareResult);
   }
 
+  /**
+   * Tests compare returns -1 when r1.priority &lt; r2.priority.
+   */
   @Test
   @DisplayName("compare returns -1 when r1.priority < r2.priority")
   void testNewInstance5() {
@@ -144,6 +171,11 @@ class RequestComparatorTest {
     assertEquals(-1, actualCompareResult);
   }
 
+  /**
+   * Tests private constructor throws InitializationException when instance already exists.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("private constructor throws InitializationException when instance already exists")
   void testConstructorThrowsWhenInstanceAlreadyExists() throws Exception {

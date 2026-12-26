@@ -35,6 +35,16 @@ import org.junit.jupiter.api.Test;
  * testUpdateReadBytesAccumulates} and related scenarios.
  */
 class NetworkReaderStatisticTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  NetworkReaderStatisticTest() {
+  }
+
+  /**
+   * Verifies that the factory creates an instance.
+   */
   @Test
   void testNewInstance() {
     NetworkReaderStatistic actualNewInstanceResult = NetworkReaderStatistic.newInstance();
@@ -46,6 +56,9 @@ class NetworkReaderStatisticTest {
     assertEquals(1L, actualNewInstanceResult.getReadPackets());
   }
 
+  /**
+   * Tests new Instance2.
+   */
   @Test
   void testNewInstance2() {
     NetworkReaderStatistic actualNewInstanceResult = NetworkReaderStatistic.newInstance();
@@ -54,6 +67,9 @@ class NetworkReaderStatisticTest {
     assertEquals(0L, actualNewInstanceResult.getReadDroppedPackets());
   }
 
+  /**
+   * Tests update read bytes accumulates.
+   */
   @Test
   void testUpdateReadBytesAccumulates() {
     NetworkReaderStatistic stat = NetworkReaderStatistic.newInstance();
@@ -62,6 +78,9 @@ class NetworkReaderStatisticTest {
     assertEquals(300L, stat.getReadBytes());
   }
 
+  /**
+   * Tests update read packets accumulates.
+   */
   @Test
   void testUpdateReadPacketsAccumulates() {
     NetworkReaderStatistic stat = NetworkReaderStatistic.newInstance();
@@ -70,6 +89,9 @@ class NetworkReaderStatisticTest {
     assertEquals(8L, stat.getReadPackets());
   }
 
+  /**
+   * Tests update read dropped packets accumulates.
+   */
   @Test
   void testUpdateReadDroppedPacketsAccumulates() {
     NetworkReaderStatistic stat = NetworkReaderStatistic.newInstance();
@@ -78,6 +100,9 @@ class NetworkReaderStatisticTest {
     assertEquals(3L, stat.getReadDroppedPackets());
   }
 
+  /**
+   * Tests to string contains class name.
+   */
   @Test
   void testToStringContainsClassName() {
     NetworkReaderStatistic stat = NetworkReaderStatistic.newInstance();

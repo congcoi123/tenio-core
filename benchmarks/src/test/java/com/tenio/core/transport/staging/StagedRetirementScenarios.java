@@ -40,6 +40,11 @@ final class StagedRetirementScenarios {
 
   private StagedRetirementScenarios() { }
 
+  /**
+   * Await executor even when cleanup completes on its own thread.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void awaitExecutorEvenWhenCleanupCompletesOnItsOwnThread() throws Exception {
     var application = Executors.newSingleThreadExecutor();
     var cleanup = new CompletableFuture<Void>();
@@ -77,6 +82,11 @@ final class StagedRetirementScenarios {
     }
   }
 
+  /**
+   * Failed cleanup fences replacement but drains executor.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void failedCleanupFencesReplacementButDrainsExecutor() throws Exception {
     var application = Executors.newSingleThreadExecutor();
     var entered = new CountDownLatch(1);
@@ -107,6 +117,11 @@ final class StagedRetirementScenarios {
     }
   }
 
+  /**
+   * Synchronous stop failure does not cancel unconfirmed live application.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void synchronousStopFailureDoesNotCancelUnconfirmedLiveApplication() throws Exception {
     var application = Executors.newSingleThreadExecutor();
     var retirement = new StagedTransportRetirement(application);

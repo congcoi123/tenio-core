@@ -51,12 +51,21 @@ import org.junit.jupiter.api.Test;
  */
 class RuntimeSessionManagerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    RuntimeSessionManagerTest() {
+    }
+
     private static final String PLAYER = "runtime-player";
     private static final long FIRST_CONNECTION = 11L;
     private static final long SECOND_CONNECTION = 12L;
     private final PlayerLifecycleManager sessions = new PlayerLifecycleManager();
     private final Player player = DefaultPlayer.newInstance(PLAYER);
 
+    /**
+     * Tests pre authentication does not create A session.
+     */
     @Test
     void preAuthenticationDoesNotCreateASession() {
         var physical = new ConnectionBinding();
@@ -65,6 +74,9 @@ class RuntimeSessionManagerTest {
         assertTrue(sessions.find(PLAYER).isEmpty());
     }
 
+    /**
+     * Tests ordinary authentication publishes one logical owner.
+     */
     @Test
     void ordinaryAuthenticationPublishesOneLogicalOwner() {
         var physical = new ConnectionBinding();
@@ -78,6 +90,9 @@ class RuntimeSessionManagerTest {
         assertFalse(sessions.close(player));
     }
 
+    /**
+     * Tests detached session survives replacement and keeps metadata.
+     */
     @Test
     void detachedSessionSurvivesReplacementAndKeepsMetadata() {
         var first = attachPhysical(player, FIRST_CONNECTION);
@@ -98,6 +113,9 @@ class RuntimeSessionManagerTest {
         assertFalse(sessions.isCurrent(player, first));
     }
 
+    /**
+     * Tests stale physical close cannot detach an active replacement.
+     */
     @Test
     void stalePhysicalCloseCannotDetachAnActiveReplacement() {
         var first = attachPhysical(player, FIRST_CONNECTION);
@@ -114,6 +132,9 @@ class RuntimeSessionManagerTest {
         assertTrue(sessions.isCurrent(player, second));
     }
 
+    /**
+     * Tests new login cannot adopt closed logical incarnation.
+     */
     @Test
     void newLoginCannotAdoptClosedLogicalIncarnation() {
         PlayerIncarnation old = sessions.login(player, null, null);
@@ -130,6 +151,9 @@ class RuntimeSessionManagerTest {
         assertSame(next, sessions.find(PLAYER).orElseThrow());
     }
 
+    /**
+     * Tests duplicate identity does not replace current session.
+     */
     @Test
     void duplicateIdentityDoesNotReplaceCurrentSession() {
         PlayerIncarnation logical = sessions.login(player, null, null);
@@ -139,6 +163,9 @@ class RuntimeSessionManagerTest {
         assertSame(logical, sessions.find(PLAYER).orElseThrow());
     }
 
+    /**
+     * Tests retired initial physical binding rolls back login.
+     */
     @Test
     void retiredInitialPhysicalBindingRollsBackLogin() {
         var connection = attachPhysical(player, FIRST_CONNECTION);
@@ -150,6 +177,9 @@ class RuntimeSessionManagerTest {
         assertTrue(sessions.find(PLAYER).isEmpty());
     }
 
+    /**
+     * Tests connection retired after publication cannot leave an owner.
+     */
     @Test
     void connectionRetiredAfterPublicationCannotLeaveAnOwner() {
         var connection = attachPhysical(player, FIRST_CONNECTION);
@@ -164,6 +194,9 @@ class RuntimeSessionManagerTest {
         assertTrue(PlayerOwnership.incarnationOf(player).isEmpty());
     }
 
+    /**
+     * Tests exact recovery claim survives physical replacement.
+     */
     @Test
     void exactRecoveryClaimSurvivesPhysicalReplacement() {
         var first = attachPhysical(player, FIRST_CONNECTION);
@@ -180,6 +213,9 @@ class RuntimeSessionManagerTest {
         assertEquals(PlayerIncarnation.State.ACTIVE, logical.state());
     }
 
+    /**
+     * Tests runtime shutdown closes retained sessions.
+     */
     @Test
     void runtimeShutdownClosesRetainedSessions() {
         PlayerIncarnation logical = sessions.login(player, null, null);

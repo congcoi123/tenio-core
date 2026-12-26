@@ -44,55 +44,88 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For InfoCommand")
 class InfoCommandTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    InfoCommandTest() {
+    }
+
   private InfoCommand infoCommand;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     infoCommand = new InfoCommand();
   }
 
+  /**
+   * Tests get label.
+   */
   @Test
   @DisplayName("getLabel returns 'info'")
   void testGetLabel() {
     assertEquals("info", infoCommand.getLabel());
   }
 
+  /**
+   * Tests getDescription returns the info command description.
+   */
   @Test
   @DisplayName("getDescription returns the info command description")
   void testGetDescription() {
     assertEquals("Provides brief information about players and rooms on the server", infoCommand.getDescription());
   }
 
+  /**
+   * Tests getUsage returns usage array with player and room.
+   */
   @Test
   @DisplayName("getUsage returns usage array with player and room")
   void testGetUsage() {
     assertArrayEquals(new String[]{"player [all]", "room [all]"}, infoCommand.getUsage());
   }
 
+  /**
+   * Tests isRunningBackground is false.
+   */
   @Test
   @DisplayName("isRunningBackground is false")
   void testIsRunningBackgroundIsFalse() {
     assertFalse(infoCommand.isRunningBackground());
   }
 
+  /**
+   * Tests execute player action does not throw.
+   */
   @Test
   @DisplayName("execute with 'player' action does not throw")
   void testExecutePlayerActionDoesNotThrow() {
     assertDoesNotThrow(() -> infoCommand.execute(List.of("player")));
   }
 
+  /**
+   * Tests execute room action does not throw.
+   */
   @Test
   @DisplayName("execute with 'room' action does not throw")
   void testExecuteRoomActionDoesNotThrow() {
     assertDoesNotThrow(() -> infoCommand.execute(List.of("room")));
   }
 
+  /**
+   * Tests execute with unknown action prints usage.
+   */
   @Test
   @DisplayName("execute with unknown action prints usage")
   void testExecuteUnknownActionDoesNotThrow() {
     assertDoesNotThrow(() -> infoCommand.execute(List.of("unknown")));
   }
 
+  /**
+   * Tests missing argument shows usage.
+   */
   @Test
   void missingArgumentShowsUsage() {
     var output = new ArrayList<String>();

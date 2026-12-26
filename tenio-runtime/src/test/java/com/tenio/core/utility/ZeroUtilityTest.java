@@ -38,6 +38,17 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ZeroUtility")
 class ZeroUtilityTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ZeroUtilityTest() {
+    }
+
+  /**
+   * Tests private constructor throws UnsupportedOperationException via reflection.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Private constructor throws UnsupportedOperationException via reflection")
   void testPrivateConstructorThrows() throws Exception {
@@ -46,42 +57,63 @@ class ZeroUtilityTest {
     assertThrows(Exception.class, ctor::newInstance);
   }
 
+  /**
+   * Tests convertBytesToMB converts 1 MB correctly.
+   */
   @Test
   @DisplayName("convertBytesToMB converts 1 MB correctly")
   void testConvertOneMB() {
     assertEquals(1.0f, ZeroUtility.convertBytesToMB(1024L * 1024L), 0.0001f);
   }
 
+  /**
+   * Tests convertBytesToMB converts 0 bytes to 0.0.
+   */
   @Test
   @DisplayName("convertBytesToMB converts 0 bytes to 0.0")
   void testConvertZeroBytes() {
     assertEquals(0.0f, ZeroUtility.convertBytesToMB(0L), 0.0001f);
   }
 
+  /**
+   * Tests convertBytesToMB converts 512 KB to 0.5 MB.
+   */
   @Test
   @DisplayName("convertBytesToMB converts 512 KB to 0.5 MB")
   void testConvertHalfMB() {
     assertEquals(0.5f, ZeroUtility.convertBytesToMB(512L * 1024L), 0.0001f);
   }
 
+  /**
+   * Tests formatWithUnderscores formats 1_000 correctly.
+   */
   @Test
   @DisplayName("formatWithUnderscores formats 1_000 correctly")
   void testFormatThousand() {
     assertEquals("1_000", ZeroUtility.formatWithUnderscores(1000L));
   }
 
+  /**
+   * Tests formatWithUnderscores formats 1_000_000 correctly.
+   */
   @Test
   @DisplayName("formatWithUnderscores formats 1_000_000 correctly")
   void testFormatMillion() {
     assertEquals("1_000_000", ZeroUtility.formatWithUnderscores(1_000_000L));
   }
 
+  /**
+   * Tests formatWithUnderscores formats values under 1000 without separator.
+   */
   @Test
   @DisplayName("formatWithUnderscores formats values under 1000 without separator")
   void testFormatSmallValue() {
     assertEquals("999", ZeroUtility.formatWithUnderscores(999L));
   }
 
+  /**
+   * Tests format zero.
+   */
   @Test
   @DisplayName("formatWithUnderscores formats 0 as '0'")
   void testFormatZero() {

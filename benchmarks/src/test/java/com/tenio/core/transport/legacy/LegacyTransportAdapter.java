@@ -37,7 +37,11 @@ import com.tenio.core.service.Service;
  */
 public interface LegacyTransportAdapter {
 
-  /** @return stable transport identifier */
+  /**
+   * Supplies id for the fixture.
+   *
+   * @return stable transport identifier
+   */
   String id();
 
   /** Initializes the underlying legacy service. */
@@ -52,9 +56,17 @@ public interface LegacyTransportAdapter {
   /** Stops the underlying legacy service. */
   void stop();
 
-  /** @return maximum startup time reported by the underlying service */
+  /**
+   * Supplies maximum starting time in milliseconds for the fixture.
+   *
+   * @return maximum startup time reported by the underlying service
+   */
   int maximumStartingTimeInMilliseconds();
 
-  /** @return wrapped legacy service, for existing configuration only */
+  /**
+   * Supplies legacy service for the fixture.
+   *
+   * @return wrapped legacy service, for existing configuration only
+   */
   Service legacyService();
 }

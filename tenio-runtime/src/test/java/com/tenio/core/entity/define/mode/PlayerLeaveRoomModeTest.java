@@ -33,6 +33,15 @@ import org.junit.jupiter.api.Test;
  */
 class PlayerLeaveRoomModeTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    PlayerLeaveRoomModeTest() {
+    }
+
+  /**
+   * Verifies enum lookup by the declared constant name.
+   */
   @Test
   void testValueOf() {
     assertEquals("SESSION_CLOSED", PlayerLeaveRoomMode.valueOf("SESSION_CLOSED").toString());

@@ -41,6 +41,12 @@ import com.tenio.core.server.ServerImpl;
 @Component(profile = CoreConstant.METRICS_PROFILE)
 public final class MetricReportJob {
 
+    /**
+     * Creates the metric reporting jobs before statistics are configured.
+     */
+    public MetricReportJob() {
+    }
+
     private static final int INITIAL_DELAY_SECONDS = 60;
     private static final int METRICS_INTERVAL_SECONDS = 60;
 
@@ -51,6 +57,9 @@ public final class MetricReportJob {
 
     /**
      * Connects counters created during network startup.
+     *
+     * @param reader reader statistics sampled by the job
+     * @param writer writer statistics sampled by the job
      */
     public void configure(NetworkReaderStatistic reader, NetworkWriterStatistic writer) {
         ccuReport.setPlayerManager(ServerImpl.getInstance().getPlayerManager());
@@ -58,24 +67,36 @@ public final class MetricReportJob {
         trafficCounter.setNetworkWriterStatistic(writer);
     }
 
+    /**
+     * Reports the current concurrent user count.
+     */
     @Scheduled(threadName = "REPORT_CONCURRENT_USERS", intervalSeconds = METRICS_INTERVAL_SECONDS,
             initialDelaySeconds = INITIAL_DELAY_SECONDS)
     public void ccuReport() {
         ccuReport.sample();
     }
 
+    /**
+     * Checks JVM threads for deadlocks.
+     */
     @Scheduled(threadName = "SCAN_FOR_DEADLOCKS", intervalSeconds = METRICS_INTERVAL_SECONDS,
             initialDelaySeconds = INITIAL_DELAY_SECONDS)
     public void deadlockScan() {
         deadlockScan.sample();
     }
 
+    /**
+     * Reports JVM system measurements.
+     */
     @Scheduled(threadName = "REPORT_SYSTEM_METRICS", intervalSeconds = METRICS_INTERVAL_SECONDS,
             initialDelaySeconds = INITIAL_DELAY_SECONDS)
     public void systemMonitoring() {
         systemMonitoring.sample();
     }
 
+    /**
+     * Reports traffic from the configured reader and writer statistics.
+     */
     @Scheduled(threadName = "REPORT_NETWORK_TRAFFIC", intervalSeconds = METRICS_INTERVAL_SECONDS,
             initialDelaySeconds = INITIAL_DELAY_SECONDS)
     public void trafficCounter() {

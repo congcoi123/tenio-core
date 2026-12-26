@@ -44,6 +44,12 @@ import java.nio.ByteBuffer;
  */
 public final class BinaryPacketFramer implements StreamPacketFramer {
 
+  /**
+   * Creates a framer for TenIO packets carried over a byte stream.
+   */
+  public BinaryPacketFramer() {
+  }
+
   private BinaryPacketDecoder binaryPacketDecoder;
   private PacketFramingListener packetFramingListener;
 

@@ -34,6 +34,12 @@ import java.util.Map.Entry;
  */
 public class Configuration extends CoreConfiguration {
 
+    /**
+     * Creates the configuration fixture.
+     */
+    public Configuration() {
+    }
+
   /**
    * Resolves the canonical repository example explicitly; never allows the configuration loader
    * to silently substitute its bundled defaults if the test fixture was not found.

@@ -60,6 +60,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ConnectionEventHandler")
 class ConnectionEventHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ConnectionEventHandlerTest() {
+    }
+
+  /**
+   * Tests initialize with all null event listeners does not throw.
+   */
   @Test
   @DisplayName("Test initialize with all null event listeners does not throw")
   void testInitialize() {
@@ -67,6 +76,11 @@ class ConnectionEventHandlerTest {
     connectionEventHandler.initialize(EventManager.newInstance());
   }
 
+  /**
+   * Tests cONNECTION_REFUSED event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test CONNECTION_REFUSED event dispatches to listener")
   void testConnectionRefusedEvent() throws Exception {
@@ -87,6 +101,11 @@ class ConnectionEventHandlerTest {
     verify(mockEvent).onConnectionRefused(new ConnectionRefusal("rejected-peer", "provider", Optional.empty()), ex);
   }
 
+  /**
+   * Tests cONNECTION_ESTABLISHED_RESULT event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test CONNECTION_ESTABLISHED_RESULT event dispatches to listener")
@@ -108,6 +127,11 @@ class ConnectionEventHandlerTest {
         ConnectionEstablishedResult.SUCCESS);
   }
 
+  /**
+   * Tests cONNECTION_WILL_BE_CLOSED event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test CONNECTION_WILL_BE_CLOSED event dispatches to listener")
   void testConnectionWillBeClosedEvent() throws Exception {
@@ -124,6 +148,11 @@ class ConnectionEventHandlerTest {
     verify(mockEvent).onConnectionWillBeClosed(session, PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
+  /**
+   * Tests sESSION_WRITE_MESSAGE event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test SESSION_WRITE_MESSAGE event dispatches to listener")
   void testSessionWriteMessageEvent() throws Exception {
@@ -141,6 +170,11 @@ class ConnectionEventHandlerTest {
     verify(mockEvent).onWriteMessageToConnection(session, packet);
   }
 
+  /**
+   * Tests aCCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION event dispatches to listener")
@@ -160,6 +194,11 @@ class ConnectionEventHandlerTest {
     verify(mockEvent).onAccessDatagramChannelRequestValidation(message);
   }
 
+  /**
+   * Tests aCCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT event dispatches to listener.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT event dispatches to listener")
@@ -181,6 +220,11 @@ class ConnectionEventHandlerTest {
         AccessDatagramChannelResult.SUCCESS);
   }
 
+  /**
+   * Tests aCCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT event with null player.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @SuppressWarnings("unchecked")
   @Test
   @DisplayName("Test ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT event with null player")

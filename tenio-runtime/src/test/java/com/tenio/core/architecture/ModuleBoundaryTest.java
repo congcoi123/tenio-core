@@ -115,6 +115,12 @@ import org.mockito.Mockito;
  */
 class ModuleBoundaryTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ModuleBoundaryTest() {
+    }
+
     private static final Path REACTOR = findReactor();
 
     private static Path findReactor() {
@@ -138,6 +144,11 @@ class ModuleBoundaryTest {
                 ? REACTOR.resolve("tenio-transport").resolve(module) : REACTOR.resolve(module);
     }
 
+    /**
+     * Tests session exposes metadata but not ownership mutation.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void sessionExposesMetadataButNotOwnershipMutation() throws Exception {
         for (String name : List.of("associate", "transition", "touch")) {
@@ -153,6 +164,11 @@ class ModuleBoundaryTest {
                 () -> Class.forName("com.tenio.core.transport.session.SessionRegistry"));
     }
 
+    /**
+     * Tests public response and physical dispatch contracts are distinct.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void publicResponseAndPhysicalDispatchContractsAreDistinct() throws Exception {
         for (String name : List.of("setRecipientConnection", "setRecipientConnections", "writeThenClose",
@@ -203,6 +219,12 @@ class ModuleBoundaryTest {
         }
     }
 
+    /**
+     * Tests initial module candidates compile on isolated classpaths.
+     *
+     * @param temp temporary directory supplied by JUnit
+     * @throws IOException if the fixture operation fails
+     */
     @Test
     void initialModuleCandidatesCompileOnIsolatedClasspaths(@TempDir Path temp) throws IOException {
         Path empty = Files.createDirectory(temp.resolve("empty"));
@@ -258,6 +280,9 @@ class ModuleBoundaryTest {
 
     /**
      * Compiles the public application examples using the same framework dependencies as an application.
+     *
+     * @param temp temporary directory supplied by JUnit
+     * @throws IOException if the fixture operation fails
      */
     @Test
     void publicApplicationExamplesCompile(@TempDir Path temp) throws IOException {
@@ -281,6 +306,8 @@ class ModuleBoundaryTest {
 
     /**
      * Confirms the reactor puts each representative type in its owning module output.
+     *
+     * @throws Exception if the fixture operation fails
      */
     @Test
     void classesLoadFromSeparateReactorOutputs() throws Exception {
@@ -351,6 +378,8 @@ class ModuleBoundaryTest {
 
     /**
      * Verifies that application recovery and server operations use public contracts, not concrete services.
+     *
+     * @throws Exception if the fixture operation fails
      */
     @Test
     void publicServerOperationsAndRecoveryUseContracts() throws Exception {
@@ -417,6 +446,8 @@ class ModuleBoundaryTest {
 
     /**
      * Verifies that consumer contracts load without the provider-specific connection I/O surface.
+     *
+     * @throws Exception if the fixture operation fails
      */
     @Test
     void publicEntitiesAndConnectionOwnStableContracts() throws Exception {

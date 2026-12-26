@@ -62,6 +62,12 @@ import org.junit.jupiter.api.Test;
  */
 class ManagedTransportEndpointTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ManagedTransportEndpointTest() {
+    }
+
   private static final TransportServerConfig CONFIG =
       new TransportServerConfig("127.0.0.1", 0, Map.of("profile", "fixture"));
   private static final TransportListener LISTENER = new TransportListener() {
@@ -69,6 +75,9 @@ class ManagedTransportEndpointTest {
     @Override public void onFailure(Throwable cause) { }
   };
 
+  /**
+   * Tests listener and exact configuration are applied before start.
+   */
   @Test
   void listenerAndExactConfigurationAreAppliedBeforeStart() {
     Fixture fixture = new Fixture();
@@ -85,6 +94,9 @@ class ManagedTransportEndpointTest {
     assertEquals(ManagedTransportEndpoint.State.RUNNING, fixture.endpoint.state());
   }
 
+  /**
+   * Tests duplicate start shares one provider and the same readiness stage.
+   */
   @Test
   void duplicateStartSharesOneProviderAndTheSameReadinessStage() {
     Fixture fixture = new Fixture();
@@ -95,6 +107,9 @@ class ManagedTransportEndpointTest {
     assertEquals(List.of("create", "listener", "start"), fixture.events);
   }
 
+  /**
+   * Tests stop before start does not create server and prevents restart.
+   */
   @Test
   void stopBeforeStartDoesNotCreateServerAndPreventsRestart() {
     Fixture fixture = new Fixture();
@@ -106,6 +121,9 @@ class ManagedTransportEndpointTest {
     assertTrue(fixture.events.isEmpty());
   }
 
+  /**
+   * Tests stop during startup waits for startup before calling provider stop.
+   */
   @Test
   void stopDuringStartupWaitsForStartupBeforeCallingProviderStop() {
     Fixture fixture = new Fixture();
@@ -125,6 +143,9 @@ class ManagedTransportEndpointTest {
     assertEquals(ManagedTransportEndpoint.State.STOPPED, fixture.endpoint.state());
   }
 
+  /**
+   * Tests duplicate stop calls provider only once and settles after cleanup.
+   */
   @Test
   void duplicateStopCallsProviderOnlyOnceAndSettlesAfterCleanup() {
     Fixture fixture = runningFixture();
@@ -138,6 +159,9 @@ class ManagedTransportEndpointTest {
     assertEquals(List.of("create", "listener", "start", "stop"), fixture.events);
   }
 
+  /**
+   * Tests cancelling start and stop observations does not cancel provider operations.
+   */
   @Test
   void cancellingStartAndStopObservationsDoesNotCancelProviderOperations() {
     Fixture fixture = new Fixture();
@@ -155,6 +179,9 @@ class ManagedTransportEndpointTest {
     assertEquals(ManagedTransportEndpoint.State.STOPPED, fixture.endpoint.state());
   }
 
+  /**
+   * Tests missing provider leaves no resource to stop.
+   */
   @Test
   void missingProviderLeavesNoResourceToStop() {
     var endpoint = endpoint(new DefaultTransportRegistry());
@@ -163,6 +190,9 @@ class ManagedTransportEndpointTest {
     assertEquals(ManagedTransportEndpoint.State.FAILED, endpoint.state());
   }
 
+  /**
+   * Tests throwing factory settles startup and empty cleanup.
+   */
   @Test
   void throwingFactorySettlesStartupAndEmptyCleanup() {
     var error = new IllegalStateException("synthetic factory failure");
@@ -174,6 +204,9 @@ class ManagedTransportEndpointTest {
     assertEquals(ManagedTransportEndpoint.State.FAILED, endpoint.state());
   }
 
+  /**
+   * Tests null factory result is not treated as ready.
+   */
   @Test
   void nullFactoryResultIsNotTreatedAsReady() {
     var endpoint = endpoint(registry(config -> null));
@@ -182,6 +215,9 @@ class ManagedTransportEndpointTest {
     assertEquals(ManagedTransportEndpoint.State.FAILED, endpoint.state());
   }
 
+  /**
+   * Tests listener failure rolls back created server without starting it.
+   */
   @Test
   void listenerFailureRollsBackCreatedServerWithoutStartingIt() {
     Fixture fixture = new Fixture();
@@ -193,6 +229,9 @@ class ManagedTransportEndpointTest {
     assertSame(fixture.listenerFailure, failure(start));
   }
 
+  /**
+   * Tests synchronous start failure rolls back created server.
+   */
   @Test
   void synchronousStartFailureRollsBackCreatedServer() {
     Fixture fixture = new Fixture();
@@ -204,6 +243,9 @@ class ManagedTransportEndpointTest {
     assertSame(fixture.startFailure, failure(start));
   }
 
+  /**
+   * Tests null start stage triggers cleanup.
+   */
   @Test
   void nullStartStageTriggersCleanup() {
     Fixture fixture = new Fixture();
@@ -214,6 +256,9 @@ class ManagedTransportEndpointTest {
     assertInstanceOf(NullPointerException.class, failure(start));
   }
 
+  /**
+   * Tests failed startup includes cleanup failure and stop reports own failure.
+   */
   @Test
   void failedStartupIncludesCleanupFailureAndStopReportsOwnFailure() {
     Fixture fixture = new Fixture();
@@ -230,6 +275,9 @@ class ManagedTransportEndpointTest {
     assertEquals(ManagedTransportEndpoint.State.FAILED, fixture.endpoint.state());
   }
 
+  /**
+   * Tests shared start and cleanup failure is not suppressed onto itself.
+   */
   @Test
   void sharedStartAndCleanupFailureIsNotSuppressedOntoItself() {
     Fixture fixture = new Fixture();
@@ -242,6 +290,9 @@ class ManagedTransportEndpointTest {
     assertEquals(0, same.getSuppressed().length);
   }
 
+  /**
+   * Tests synchronous stop failure is returned and not retried.
+   */
   @Test
   void synchronousStopFailureIsReturnedAndNotRetried() {
     Fixture fixture = runningFixture();
@@ -253,6 +304,9 @@ class ManagedTransportEndpointTest {
     assertEquals(List.of("create", "listener", "start", "stop"), fixture.events);
   }
 
+  /**
+   * Tests null stop stage is not treated as successful cleanup.
+   */
   @Test
   void nullStopStageIsNotTreatedAsSuccessfulCleanup() {
     Fixture fixture = runningFixture();
@@ -261,6 +315,11 @@ class ManagedTransportEndpointTest {
     assertEquals(ManagedTransportEndpoint.State.FAILED, fixture.endpoint.state());
   }
 
+  /**
+   * Tests concurrent caller can request stop while factory is running.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void concurrentCallerCanRequestStopWhileFactoryIsRunning() throws Exception {
     CountDownLatch arrived = new CountDownLatch(1);
@@ -295,6 +354,11 @@ class ManagedTransportEndpointTest {
     }
   }
 
+  /**
+   * Tests real loopback fixture is bound before readiness and released on stop.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void realLoopbackFixtureIsBoundBeforeReadinessAndReleasedOnStop() throws Exception {
     try (ServerSocketChannel socket = ServerSocketChannel.open()) {
@@ -310,6 +374,11 @@ class ManagedTransportEndpointTest {
     }
   }
 
+  /**
+   * Tests real bind conflict closes only the fixture owned socket.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void realBindConflictClosesOnlyTheFixtureOwnedSocket() throws Exception {
     try (ServerSocketChannel occupied = ServerSocketChannel.open();
@@ -357,6 +426,9 @@ class ManagedTransportEndpointTest {
     };
   }
 
+  /**
+   * Tests registry lookup uses the same provider id normalization as registration.
+   */
   @Test
   void registryLookupUsesTheSameProviderIdNormalizationAsRegistration() {
     var registry = registry(config -> null);

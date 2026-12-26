@@ -56,6 +56,15 @@ import static org.mockito.Mockito.when;
  */
 class ServerInspectionTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ServerInspectionTest() {
+    }
+
+    /**
+     * Tests polling stats uses counters without walking entities.
+     */
     @Test
     void pollingStatsUsesCountersWithoutWalkingEntities() {
         var server = mock(Server.class);
@@ -89,6 +98,9 @@ class ServerInspectionTest {
         verify(players, never()).getSnapshotPlayersList();
     }
 
+    /**
+     * Tests missing session and unknown commands are read only.
+     */
     @Test
     void missingSessionAndUnknownCommandsAreReadOnly() {
         var server = mock(Server.class);
@@ -105,6 +117,9 @@ class ServerInspectionTest {
         verifyNoInteractions(server);
     }
 
+    /**
+     * Tests pinned commands have help and run through inspection.
+     */
     @Test
     void pinnedCommandsHaveHelpAndRunThroughInspection() {
         var server = mock(Server.class);
@@ -163,6 +178,9 @@ class ServerInspectionTest {
         }
     }
 
+    /**
+     * Tests full pressure list includes every queue and default reports its cap.
+     */
     @Test
     void fullPressureListIncludesEveryQueueAndDefaultReportsItsCap() {
         var server = mock(Server.class);
@@ -186,6 +204,9 @@ class ServerInspectionTest {
         assertEquals("Showing 51 of 51 matching queue rows", full.values().get(51));
     }
 
+    /**
+     * Tests uptime uses readable units.
+     */
     @Test
     void uptimeUsesReadableUnits() {
         assertEquals("just now", ServerInspection.formatUptime(1));

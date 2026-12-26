@@ -77,6 +77,12 @@ import org.mockito.Mockito;
  */
 class FinalWriteFailureTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    FinalWriteFailureTest() {
+    }
+
     private Connection session() {
         Connection session = mock(HistoricalConnectionContext.class);
         when(session.isActivated()).thenReturn(true);
@@ -91,6 +97,12 @@ class FinalWriteFailureTest {
         return packet;
     }
 
+    /**
+     * Tests rejected final packets close at packet and byte bounds.
+     *
+     * @param byteBound fixture byte bound
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void rejectedFinalPacketsCloseAtPacketAndByteBounds(boolean byteBound) throws Exception {
@@ -113,6 +125,12 @@ class FinalWriteFailureTest {
         verify(statistics).updateWrittenDroppedPacketsByFull(1);
     }
 
+    /**
+     * Tests unexpected admission failure closes only final writes and still propagates.
+     *
+     * @param finalPacket fixture final packet
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void unexpectedAdmissionFailureClosesOnlyFinalWritesAndStillPropagates(boolean finalPacket) throws Exception {
@@ -128,6 +146,11 @@ class FinalWriteFailureTest {
                 .close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
     }
 
+    /**
+     * Tests admitted final packet waits for the writer.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void admittedFinalPacketWaitsForTheWriter() throws Exception {
         var session = session();
@@ -142,6 +165,11 @@ class FinalWriteFailureTest {
         writer.onShutdown();
     }
 
+    /**
+     * Tests tcp encoding failure closes the final session and remains visible to the writer.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void tcpEncodingFailureClosesTheFinalSessionAndRemainsVisibleToTheWriter() throws Exception {
         var session = session();
@@ -162,6 +190,11 @@ class FinalWriteFailureTest {
         verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
     }
 
+    /**
+     * Tests empty encoded final packet still closes the tcp session.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void emptyEncodedFinalPacketStillClosesTheTcpSession() throws Exception {
         var session = session();
@@ -182,6 +215,11 @@ class FinalWriteFailureTest {
         verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
     }
 
+    /**
+     * Tests response failure closes all marked recipients and preserves the original failure.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void responseFailureClosesAllMarkedRecipientsAndPreservesTheOriginalFailure() throws Exception {
         var tcp = session();
@@ -205,6 +243,12 @@ class FinalWriteFailureTest {
         assertEquals(List.of(closeFailure), List.of(failure.getSuppressed()));
     }
 
+    /**
+     * Tests web socket backpressure closes only final writes.
+     *
+     * @param finalPacket fixture final packet
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void webSocketBackpressureClosesOnlyFinalWrites(boolean finalPacket) throws Exception {
@@ -219,6 +263,12 @@ class FinalWriteFailureTest {
                 .close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
     }
 
+    /**
+     * Tests synchronous web socket failures close only final writes and still propagate.
+     *
+     * @param finalPacket fixture final packet
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void synchronousWebSocketFailuresCloseOnlyFinalWritesAndStillPropagate(boolean finalPacket) throws Exception {
@@ -248,6 +298,12 @@ class FinalWriteFailureTest {
         }
     }
 
+    /**
+     * Tests final web socket write closes after either future outcome.
+     *
+     * @param success fixture success
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void finalWebSocketWriteClosesAfterEitherFutureOutcome(boolean success) throws Exception {

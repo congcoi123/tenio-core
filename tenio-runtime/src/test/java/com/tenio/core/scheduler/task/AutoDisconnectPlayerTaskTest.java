@@ -43,9 +43,18 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For AutoDisconnectPlayerTask")
 class AutoDisconnectPlayerTaskTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    AutoDisconnectPlayerTaskTest() {
+    }
+
   private PlayerManager playerManager;
   private AutoDisconnectPlayerTask task;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     playerManager = Mockito.mock(PlayerManager.class);
@@ -53,12 +62,18 @@ class AutoDisconnectPlayerTaskTest {
     task.setPlayerManager(playerManager);
   }
 
+  /**
+   * Tests creating a new instance.
+   */
   @Test
   @DisplayName("Test creating a new instance")
   void testNewInstance() {
     assertNotNull(new AutoDisconnectPlayerTask());
   }
 
+  /**
+   * Tests player manager setter.
+   */
   @Test
   @DisplayName("Test player manager setter")
   void testSetPlayerManager() {
@@ -66,6 +81,9 @@ class AutoDisconnectPlayerTaskTest {
     // No exception means success
   }
 
+  /**
+   * Tests lambda body: a disconnected player is logged out after reconnect grace expires.
+   */
   @Test
   @DisplayName("lambda body: a disconnected player is logged out after reconnect grace expires")
   void testLambdaBodyLogsOutDisconnectedPlayerAfterReconnectGraceExpires() {

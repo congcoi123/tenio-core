@@ -47,6 +47,8 @@ public final class FieldFixtures {
 
   /**
    * Carries {@code name} for {@code FieldFixtures}.
+   *
+   * @param name lookup name used by the fixture
    */
   public record Product(String name) {}
 
@@ -54,13 +56,27 @@ public final class FieldFixtures {
    * Fixture world service type used by {@code FieldFixtures}.
    */
   @Component(profile = "world")
-  public static class WorldService implements Service {}
+  public static class WorldService implements Service {
+
+      /**
+       * Creates the world service fixture.
+       */
+      public WorldService() {
+      }
+  }
 
   /**
    * Fixture game service type used by {@code FieldFixtures}.
    */
   @Component(profile = "game")
-  public static class GameService implements Service {}
+  public static class GameService implements Service {
+
+      /**
+       * Creates the game service fixture.
+       */
+      public GameService() {
+      }
+  }
 
   /**
    * Test named factory used by {@code FieldFixtures}, with {@code defaultProduct}, {@code namedProduct}, {@code
@@ -68,21 +84,48 @@ public final class FieldFixtures {
    */
   @BeanFactory
   public static class NamedFactory {
+
+    /**
+     * Creates the named factory fixture.
+     */
+    public NamedFactory() {
+    }
+
+    /**
+     * Supplies default product for the injection fixture.
+     *
+     * @return the product supplied by the fixture
+     */
     @Bean
     public Product defaultProduct() {
       return new Product("default");
     }
 
+    /**
+     * Supplies named product for the injection fixture.
+     *
+     * @return the product supplied by the fixture
+     */
     @Bean("world")
     public Product namedProduct() {
       return new Product("named-world");
     }
 
+    /**
+     * Supplies game only product for the injection fixture.
+     *
+     * @return the product supplied by the fixture
+     */
     @Bean(value = "game-only", profile = "game")
     public Product gameOnlyProduct() {
       return new Product("named-game");
     }
 
+    /**
+     * Supplies null product for the injection fixture.
+     *
+     * @return the product supplied by the fixture
+     */
     @Bean("null-product")
     public Product nullProduct() {
       return null;
@@ -95,47 +138,89 @@ public final class FieldFixtures {
    */
   @Component
   public static class Consumer {
+
+    /**
+     * Creates the consumer fixture.
+     */
+    public Consumer() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code world}.
+     */
     @Autowired(profile = "world")
     @AutowiredQualifier(clazz = WorldService.class)
     public Service world;
 
+    /**
+     * Dependency injected into this fixture as {@code game}.
+     */
     @Autowired(profile = "game")
     @AutowiredQualifier(clazz = GameService.class)
     public Service game;
 
+    /**
+     * Dependency injected into this fixture as {@code defaultProduct}.
+     */
     @Autowired
     public Product defaultProduct;
 
+    /**
+     * Dependency injected into this fixture as {@code namedProduct}.
+     */
     @Autowired
     @AutowiredQualifier(name = "world", profile = "game")
     public Product namedProduct;
 
+    /**
+     * Dependency injected into this fixture as {@code bothProfiles}.
+     */
     @Autowired(profile = "world")
     @AutowiredQualifier(name = "world", profile = "game")
     public Product bothProfiles;
 
+    /**
+     * Dependency injected into this fixture as {@code inactiveRequired}.
+     */
     @Autowired(profile = "never")
     public MissingService inactiveRequired;
 
+    /**
+     * Dependency injected into this fixture as {@code optionalGame}.
+     */
     @AutowiredAcceptNull(profile = "world")
     public GameService optionalGame;
 
+    /**
+     * Dependency injected into this fixture as {@code optionalQualifiedGame}.
+     */
     @AutowiredAcceptNull
     @AutowiredQualifier(clazz = GameService.class)
     public Service optionalQualifiedGame;
 
+    /**
+     * Dependency injected into this fixture as {@code optionalNamedGame}.
+     */
     @AutowiredAcceptNull
     @AutowiredQualifier(name = "game-only")
     public Product optionalNamedGame;
 
+    /**
+     * Dependency injected into this fixture as {@code optionalNullProduct}.
+     */
     @AutowiredAcceptNull
     @AutowiredQualifier(name = "null-product")
     public Product optionalNullProduct;
 
+    /**
+     * Dependency injected into this fixture as {@code asynchronousGame}.
+     */
     @AutowiredAcceptNull
     @Asynchronous(profile = "game")
     public GameService asynchronousGame;
 
+    /**
+     * Dependency injected into this fixture as {@code optionalMissing}.
+     */
     @AutowiredAcceptNull
     public MissingService optionalMissing;
   }
@@ -145,6 +230,15 @@ public final class FieldFixtures {
    */
   @Component(profile = "require-game")
   public static class RequiredGameConsumer {
+
+    /**
+     * Creates the required game consumer fixture.
+     */
+    public RequiredGameConsumer() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code game}.
+     */
     @Autowired
     @AutowiredQualifier(clazz = GameService.class)
     public Service game;
@@ -155,6 +249,15 @@ public final class FieldFixtures {
    */
   @Component(profile = "require-named-game")
   public static class RequiredNamedGameConsumer {
+
+    /**
+     * Creates the required named game consumer fixture.
+     */
+    public RequiredNamedGameConsumer() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code game}.
+     */
     @Autowired
     @AutowiredQualifier(name = "game-only")
     public Product game;
@@ -165,6 +268,15 @@ public final class FieldFixtures {
    */
   @Component(profile = "require-null-product")
   public static class RequiredNullProductConsumer {
+
+    /**
+     * Creates the required null product consumer fixture.
+     */
+    public RequiredNullProductConsumer() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code product}.
+     */
     @Autowired
     @AutowiredQualifier(name = "null-product")
     public Product product;

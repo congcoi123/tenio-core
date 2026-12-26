@@ -40,6 +40,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For AbstractSystemCommandHandler")
 class AbstractSystemCommandHandlerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    AbstractSystemCommandHandlerTest() {
+    }
+
+  /**
+   * Tests handler annotations.
+   */
   @Test
   @DisplayName("Test handler annotations")
   void testAnnotationBasedMethods() {
@@ -50,6 +59,9 @@ class AbstractSystemCommandHandlerTest {
     assertTrue(handler.isRunningBackground());
   }
 
+  /**
+   * Tests handler getter/setter.
+   */
   @Test
   @DisplayName("Test handler getter/setter")
   void testSetAndGetCommandManager() {
@@ -59,6 +71,9 @@ class AbstractSystemCommandHandlerTest {
     assertEquals(manager, handler.getCommandManager());
   }
 
+  /**
+   * Tests when the CommandManager is set as null, it should throw exception.
+   */
   @Test
   @DisplayName("When the CommandManager is set as null, it should throw exception")
   void testSetCommandManagerNullThrows() {
@@ -66,6 +81,9 @@ class AbstractSystemCommandHandlerTest {
     assertThrows(IllegalArgumentException.class, () -> handler.setCommandManager(null));
   }
 
+  /**
+   * Tests when the CommandManager is not set, it should throw exception.
+   */
   @Test
   @DisplayName("When the CommandManager is not set, it should throw exception")
   void testGetCommandManagerNotSetThrows() {
@@ -73,6 +91,9 @@ class AbstractSystemCommandHandlerTest {
     assertThrows(IllegalStateException.class, handler::getCommandManager);
   }
 
+  /**
+   * Tests handler toString().
+   */
   @Test
   @DisplayName("Test handler toString()")
   void testToString() {

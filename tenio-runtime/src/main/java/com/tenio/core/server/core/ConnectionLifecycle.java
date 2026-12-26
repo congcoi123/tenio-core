@@ -130,6 +130,9 @@ public interface ConnectionLifecycle extends Service {
 
     /**
      * Installs optional recovery before processing begins.
+     *
+     * @param recoveryManager manager that owns recovery claims and retained player state
+     * @param recoveryPolicy policy for player recovery
      */
     void configureRecovery(RecoveryManager recoveryManager, RecoveryPolicy recoveryPolicy);
 }

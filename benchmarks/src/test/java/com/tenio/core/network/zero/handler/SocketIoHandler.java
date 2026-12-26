@@ -55,6 +55,13 @@ public interface SocketIoHandler extends BaseIoHandler {
    */
   void channelActive(SocketChannel socketChannel, SelectionKey selectionKey);
 
+  /**
+   * Channel active.
+   *
+   * @param socketChannel fixture socket channel
+   * @param selectionKey selector registration exercised by the fixture
+   * @param registration fixture registration
+   */
   default void channelActive(SocketChannel socketChannel, SelectionKey selectionKey,
                              ReliableStreamRegistration registration) {
     channelActive(socketChannel, selectionKey);

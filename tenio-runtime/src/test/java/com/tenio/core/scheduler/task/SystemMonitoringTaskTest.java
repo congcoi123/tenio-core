@@ -39,21 +39,36 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For SystemMonitoringTask")
 class SystemMonitoringTaskTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SystemMonitoringTaskTest() {
+    }
+
   private EventManager eventManager;
   private SystemMonitoringTask task;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     eventManager = Mockito.mock(EventManager.class);
     task = SystemMonitoringTask.newInstance(eventManager);
   }
 
+  /**
+   * Tests creating a new instance.
+   */
   @Test
   @DisplayName("Test creating a new instance")
   void testNewInstance() {
     assertNotNull(SystemMonitoringTask.newInstance(eventManager));
   }
 
+  /**
+   * Tests a sample emits SYSTEM_MONITORING with monitoring data.
+   */
   @Test
   @DisplayName("A sample emits SYSTEM_MONITORING with monitoring data")
   void testSampleEmitsSystemMonitoring() {

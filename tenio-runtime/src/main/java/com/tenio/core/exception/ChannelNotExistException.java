@@ -31,6 +31,12 @@ import java.io.Serial;
  */
 public final class ChannelNotExistException extends RuntimeException {
 
+  /**
+   * Creates the exception for a missing channel.
+   */
+  public ChannelNotExistException() {
+  }
+
   @Serial
   private static final long serialVersionUID = -434498401186142787L;
 }

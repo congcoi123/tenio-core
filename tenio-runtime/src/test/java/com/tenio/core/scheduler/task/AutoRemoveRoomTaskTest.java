@@ -45,9 +45,18 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For AutoRemoveRoomTask")
 class AutoRemoveRoomTaskTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    AutoRemoveRoomTaskTest() {
+    }
+
   private RoomManager roomManager;
   private AutoRemoveRoomTask task;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     roomManager = Mockito.mock(RoomManager.class);
@@ -55,12 +64,18 @@ class AutoRemoveRoomTaskTest {
     task.setRoomManager(roomManager);
   }
 
+  /**
+   * Tests creating a new instance.
+   */
   @Test
   @DisplayName("Test creating a new instance")
   void testNewInstance() {
     assertNotNull(new AutoRemoveRoomTask());
   }
 
+  /**
+   * Tests room manager setter.
+   */
   @Test
   @DisplayName("Test room manager setter")
   void testSetRoomManager() {
@@ -68,6 +83,9 @@ class AutoRemoveRoomTaskTest {
     // No exception means success
   }
 
+  /**
+   * Tests lambda body: empty WHEN_EMPTY idle room is removed via server API.
+   */
   @Test
   @DisplayName("lambda body: empty WHEN_EMPTY idle room is removed via server API")
   void testLambdaBodyRemovesEmptyWhenEmptyIdleRoom() {
@@ -84,6 +102,9 @@ class AutoRemoveRoomTaskTest {
     Mockito.verify(scan()).removeRoom(room, RoomRemoveMode.WHEN_EMPTY);
   }
 
+  /**
+   * Tests lambda body: non-empty room is skipped.
+   */
   @Test
   @DisplayName("lambda body: non-empty room is skipped")
   void testLambdaBodySkipsNonEmptyRoom() {
@@ -96,6 +117,9 @@ class AutoRemoveRoomTaskTest {
     Mockito.verifyNoInteractions(scan());
   }
 
+  /**
+   * Tests lambda body: NEVER_REMOVE room is skipped.
+   */
   @Test
   @DisplayName("lambda body: NEVER_REMOVE room is skipped")
   void testLambdaBodySkipsNeverRemoveRoom() {

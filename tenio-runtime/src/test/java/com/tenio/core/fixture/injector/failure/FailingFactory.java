@@ -33,6 +33,17 @@ import com.tenio.core.bootstrap.annotation.BeanFactory;
 @BeanFactory
 public class FailingFactory {
 
+    /**
+     * Creates the failing factory fixture.
+     */
+    public FailingFactory() {
+    }
+
+  /**
+   * Supplies fail for the injection fixture.
+   *
+   * @return the string supplied by the fixture
+   */
   @Bean
   public String fail() {
     throw new IllegalStateException("Expected factory failure");

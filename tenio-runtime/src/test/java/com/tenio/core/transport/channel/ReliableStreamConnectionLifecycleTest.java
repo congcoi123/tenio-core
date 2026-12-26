@@ -44,6 +44,17 @@ import org.mockito.Mockito;
  */
 class ReliableStreamConnectionLifecycleTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ReliableStreamConnectionLifecycleTest() {
+    }
+
+  /**
+   * Tests stale generation cannot retire replacement registration.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void staleGenerationCannotRetireReplacementRegistration() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
@@ -70,6 +81,11 @@ class ReliableStreamConnectionLifecycleTest {
     assertEquals(0, registry.size());
   }
 
+  /**
+   * Tests duplicate and failed registrations leave no lifecycle entry.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void duplicateAndFailedRegistrationsLeaveNoLifecycleEntry() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
@@ -91,6 +107,11 @@ class ReliableStreamConnectionLifecycleTest {
     assertEquals(0, lifecycle.size());
   }
 
+  /**
+   * Tests unversioned unregister keeps lifecycle bookkeeping consistent.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void unversionedUnregisterKeepsLifecycleBookkeepingConsistent() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
@@ -109,6 +130,11 @@ class ReliableStreamConnectionLifecycleTest {
     assertEquals(0, registry.size());
   }
 
+  /**
+   * Tests registry failure does not create lifecycle entry.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void registryFailureDoesNotCreateLifecycleEntry() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
@@ -129,6 +155,11 @@ class ReliableStreamConnectionLifecycleTest {
   }
 
 
+  /**
+   * Tests registration handle retires only once and does not close socket.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void registrationHandleRetiresOnlyOnceAndDoesNotCloseSocket() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);

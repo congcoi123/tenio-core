@@ -50,8 +50,21 @@ import org.junit.jupiter.params.provider.EnumSource;
  */
 class DefaultOutboundQueuePolicyTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DefaultOutboundQueuePolicyTest() {
+    }
+
     private final DefaultOutboundQueuePolicy policy = new DefaultOutboundQueuePolicy();
 
+    /**
+     * Tests transport determines admission for every mode.
+     *
+     * @param transport fixture transport
+     * @param occupancy fixture occupancy
+     * @param rejected fixture rejected
+     */
     @ParameterizedTest
     @CsvSource({
             "DATAGRAM,0,false", "DATAGRAM,74.9,false", "DATAGRAM,75,false", "DATAGRAM,89.9,false", "DATAGRAM,90,true",
@@ -73,6 +86,11 @@ class DefaultOutboundQueuePolicyTest {
         }
     }
 
+    /**
+     * Tests hard capacity rejections are silent only for udp.
+     *
+     * @param transport fixture transport
+     */
     @ParameterizedTest
     @EnumSource(value = TransportKind.class, names = {"STREAM", "DATAGRAM", "MESSAGE"})
     void hardCapacityRejectionsAreSilentOnlyForUdp(TransportKind transport) {
@@ -91,6 +109,9 @@ class DefaultOutboundQueuePolicyTest {
         verifyNoInteractions(queue);
     }
 
+    /**
+     * Tests uncongested queues do not inspect packet metadata.
+     */
     @Test
     void uncongestedQueuesDoNotInspectPacketMetadata() {
         var queue = mock(OutboundQueue.class);
@@ -100,6 +121,9 @@ class DefaultOutboundQueuePolicyTest {
         verifyNoInteractions(packet);
     }
 
+    /**
+     * Tests congested queues do not inspect delivery options.
+     */
     @Test
     void congestedQueuesDoNotInspectDeliveryOptions() {
         var queue = mock(OutboundQueue.class);

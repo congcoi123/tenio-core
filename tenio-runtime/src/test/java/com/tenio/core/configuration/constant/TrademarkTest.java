@@ -40,6 +40,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For Trademark")
 class TrademarkTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    TrademarkTest() {
+    }
+
+  /**
+   * Tests cONTENT array is non-null and non-empty.
+   */
   @Test
   @DisplayName("Test CONTENT array is non-null and non-empty")
   void testContentArrayIsNonNullAndNonEmpty() {
@@ -47,6 +56,9 @@ class TrademarkTest {
     assertTrue(Trademark.CONTENT.length > 0);
   }
 
+  /**
+   * Tests cONTENT array contains TenIO branding.
+   */
   @Test
   @DisplayName("Test CONTENT array contains TenIO branding")
   void testContentArrayContainsTenIoBranding() {
@@ -60,6 +72,11 @@ class TrademarkTest {
     assertTrue(found);
   }
 
+  /**
+   * Tests private constructor throws UnsupportedOperationException.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test private constructor throws UnsupportedOperationException")
   void testPrivateConstructorThrows() throws Exception {

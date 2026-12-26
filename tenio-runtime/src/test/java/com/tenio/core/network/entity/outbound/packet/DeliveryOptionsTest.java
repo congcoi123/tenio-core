@@ -39,6 +39,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 class DeliveryOptionsTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DeliveryOptionsTest() {
+    }
+
+    /**
+     * Tests factories describe queue behavior without selecting admission rules.
+     */
     @Test
     void factoriesDescribeQueueBehaviorWithoutSelectingAdmissionRules() {
         var important = DeliveryOptions.important();
@@ -58,6 +67,9 @@ class DeliveryOptionsTest {
         assertEquals(Duration.ofSeconds(2), bestEffort.timeToLive());
     }
 
+    /**
+     * Tests null mode and lifetime are rejected.
+     */
     @Test
     void nullModeAndLifetimeAreRejected() {
         assertThrows(NullPointerException.class,
@@ -70,6 +82,9 @@ class DeliveryOptionsTest {
                 () -> DeliveryOptions.bestEffort(null));
     }
 
+    /**
+     * Tests modes keep their expiry and replacement constraints.
+     */
     @Test
     void modesKeepTheirExpiryAndReplacementConstraints() {
         assertThrows(IllegalArgumentException.class,

@@ -54,6 +54,12 @@ import java.util.Optional;
 @Component
 public final class ConnectionEventHandler {
 
+  /**
+   * Creates the handler that routes connection lifecycle events.
+   */
+  public ConnectionEventHandler() {
+  }
+
   @AutowiredAcceptNull
   private EventConnectionRefused eventConnectionRefused;
 

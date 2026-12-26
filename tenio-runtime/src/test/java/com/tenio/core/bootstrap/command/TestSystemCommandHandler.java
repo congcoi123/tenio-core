@@ -34,6 +34,12 @@ import java.util.List;
 @SystemCommand(label = "test-sys", description = "Test system command", usage = {"test-sys"})
 public class TestSystemCommandHandler extends AbstractSystemCommandHandler {
 
+  /**
+   * Creates the test system command handler fixture.
+   */
+  public TestSystemCommandHandler() {
+  }
+
   @Override
   public void execute(List<String> arguments) {
     // no-op for testing

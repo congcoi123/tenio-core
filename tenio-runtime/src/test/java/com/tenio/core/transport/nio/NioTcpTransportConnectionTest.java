@@ -57,6 +57,17 @@ import org.junit.jupiter.api.Test;
  */
 class NioTcpTransportConnectionTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    NioTcpTransportConnectionTest() {
+    }
+
+  /**
+   * Tests lifecycle only binding does not advertise data channels.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   void lifecycleOnlyBindingDoesNotAdvertiseDataChannels() throws IOException {
     try (SocketChannel first = SocketChannel.open(); SocketChannel second = SocketChannel.open()) {
@@ -71,6 +82,9 @@ class NioTcpTransportConnectionTest {
     }
   }
 
+  /**
+   * Tests rejects selection key that belongs to another channel.
+   */
   @Test
   void rejectsSelectionKeyThatBelongsToAnotherChannel() {
     SocketChannel channel = mock(SocketChannel.class);
@@ -81,6 +95,11 @@ class NioTcpTransportConnectionTest {
         () -> new NioTcpTransportConnection(channel, key));
   }
 
+  /**
+   * Tests key cancellation failure does not skip socket close or escape the stage.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void keyCancellationFailureDoesNotSkipSocketCloseOrEscapeTheStage() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
@@ -102,6 +121,11 @@ class NioTcpTransportConnectionTest {
     verify(channel).close();
   }
 
+  /**
+   * Tests concurrent close and cancelled observation share one actual close.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void concurrentCloseAndCancelledObservationShareOneActualClose() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
@@ -133,6 +157,11 @@ class NioTcpTransportConnectionTest {
     verify(channel).close();
   }
 
+  /**
+   * Tests real selection registration closes through logical connection wrapper.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void realSelectionRegistrationClosesThroughLogicalConnectionWrapper() throws Exception {
     try (ServerSocketChannel listener = ServerSocketChannel.open();

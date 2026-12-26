@@ -34,6 +34,12 @@ import java.util.List;
     "usage2"}, isBackgroundRunning = true)
 class TestSystemCommandHandler extends AbstractSystemCommandHandler {
 
+  /**
+   * Creates the test system command handler fixture.
+   */
+  TestSystemCommandHandler() {
+  }
+
   @Override
   public void execute(List<String> arguments) {
   }

@@ -42,9 +42,23 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class CoreKeepaliveConfigurationTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    CoreKeepaliveConfigurationTest() {
+    }
+
+  /**
+   * Temporary directory supplied by JUnit.
+   */
   @TempDir
   Path temporaryDirectory;
 
+  /**
+   * Tests embedded defaults disable main connection expiry and scheduling.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void embeddedDefaultsDisableMainConnectionExpiryAndScheduling() throws Exception {
     DefaultCoreConfiguration configuration = new DefaultCoreConfiguration();
@@ -61,6 +75,11 @@ class CoreKeepaliveConfigurationTest {
         CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN));
   }
 
+  /**
+   * Tests custom xml loads both main connection keepalive settings.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void customXmlLoadsBothMainConnectionKeepaliveSettings() throws Exception {
     Path file = temporaryDirectory.resolve("keepalive.xml");
@@ -87,6 +106,11 @@ class CoreKeepaliveConfigurationTest {
         CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN));
   }
 
+  /**
+   * Tests omitted optional settings are absent for server to apply disabled defaults.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void omittedOptionalSettingsAreAbsentForServerToApplyDisabledDefaults() throws Exception {
     Path file = temporaryDirectory.resolve("existing.xml");

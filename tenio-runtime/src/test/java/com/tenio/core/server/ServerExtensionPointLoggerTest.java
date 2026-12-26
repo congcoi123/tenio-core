@@ -66,6 +66,12 @@ import org.junit.jupiter.params.provider.CsvSource;
  */
 class ServerExtensionPointLoggerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ServerExtensionPointLoggerTest() {
+    }
+
     private final CoreConfiguration configuration = mock(CoreConfiguration.class);
     private final BootstrapHandler bootstrap = mock(BootstrapHandler.class);
     private final ClientCommandManager commands = mock(ClientCommandManager.class);
@@ -76,6 +82,9 @@ class ServerExtensionPointLoggerTest {
     private RecordingAppender appender;
 
 
+    /**
+     * Prepares the fixtures used by each test.
+     */
     @BeforeEach
     void captureStartupLogs() {
         context = (LoggerContext) LogManager.getContext(false);
@@ -91,6 +100,9 @@ class ServerExtensionPointLoggerTest {
         when(commands.getHandlers()).thenReturn(Map.of());
     }
 
+    /**
+     * Releases resources allocated by the test.
+     */
     @AfterEach
     void restoreLogging() {
         var config = context.getConfiguration();
@@ -102,6 +114,9 @@ class ServerExtensionPointLoggerTest {
         appender.stop();
     }
 
+    /**
+     * Tests info lists defaults inactive services and override guidance.
+     */
     @Test
     void infoListsDefaultsInactiveServicesAndOverrideGuidance() {
         logger.log(configuration, bootstrap, commands);
@@ -124,6 +139,9 @@ class ServerExtensionPointLoggerTest {
         assertTrue(text.contains("Its active profile must match."));
     }
 
+    /**
+     * Tests info reports actual selected application classes for every extension point.
+     */
     @Test
     void infoReportsActualSelectedApplicationClassesForEveryExtensionPoint() {
         var implementations = Map.of(
@@ -147,6 +165,15 @@ class ServerExtensionPointLoggerTest {
         assertFalse(text.contains("<none>"));
     }
 
+    /**
+     * Tests warnings are conditional.
+     *
+     * @param port listener port used by the fixture
+     * @param hasCommands fixture has commands
+     * @param customDatagram fixture custom datagram
+     * @param customCommands fixture custom commands
+     * @param warningCount fixture warning count
+     */
     @ParameterizedTest
     @CsvSource({
             "-1,false,false,false,0", "0,false,false,false,0", "9001,false,false,false,1",
@@ -185,6 +212,9 @@ class ServerExtensionPointLoggerTest {
         }
     }
 
+    /**
+     * Tests warnings remain visible when info is disabled.
+     */
     @Test
     void warningsRemainVisibleWhenInfoIsDisabled() {
         capture.setLevel(Level.WARN);
@@ -204,6 +234,9 @@ class ServerExtensionPointLoggerTest {
         assertTrue(text.contains("@ClientCommand handlers are not routed automatically"));
     }
 
+    /**
+     * Tests registering the default datagram class still warns about default behavior.
+     */
     @Test
     void registeringTheDefaultDatagramClassStillWarnsAboutDefaultBehavior() {
         when(configuration.configuredDatagrams()).thenReturn(Map.of("test", mock(NamedDatagramPlan.class)));

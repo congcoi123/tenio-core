@@ -56,8 +56,19 @@ import org.junit.jupiter.api.Test;
  * and related scenarios.
  */
 class StreamPacketEndpointTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  StreamPacketEndpointTest() {
+  }
   private static final int TIMEOUT = 4;
 
+  /**
+   * Tests caps concurrent routes and reuses slot after peer eof.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void capsConcurrentRoutesAndReusesSlotAfterPeerEof() throws Exception {
     try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -143,6 +154,11 @@ class StreamPacketEndpointTest {
     }
   }
 
+  /**
+   * Tests stop closes the listener and waits for accepted application work.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stopClosesTheListenerAndWaitsForAcceptedApplicationWork() throws Exception {
     var entered = new CountDownLatch(1);
@@ -179,6 +195,11 @@ class StreamPacketEndpointTest {
     }
   }
 
+  /**
+   * Tests failed application route closes and returns its capacity.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void failedApplicationRouteClosesAndReturnsItsCapacity() throws Exception {
     var original = new IllegalStateException("synthetic application failure");
@@ -200,6 +221,11 @@ class StreamPacketEndpointTest {
     }
   }
 
+  /**
+   * Tests failed factory also releases its slot.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void failedFactoryAlsoReleasesItsSlot() throws Exception {
     var original = new IllegalStateException("synthetic startup callback failure");
@@ -220,6 +246,11 @@ class StreamPacketEndpointTest {
     }
   }
 
+  /**
+   * Tests old handle cannot send on A replacement connection.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void oldHandleCannotSendOnAReplacementConnection() throws Exception {
     var handles = new LinkedBlockingQueue<StreamPacketEndpoint.ApplicationConnection>();
@@ -269,6 +300,11 @@ class StreamPacketEndpointTest {
     }
   }
 
+  /**
+   * Tests stop awaits offloaded application cleanup after socket eof.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void stopAwaitsOffloadedApplicationCleanupAfterSocketEof() throws Exception {
     var cleanupEntered = new CountDownLatch(1);

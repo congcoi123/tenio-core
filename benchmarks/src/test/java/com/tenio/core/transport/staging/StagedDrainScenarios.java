@@ -52,6 +52,11 @@ final class StagedDrainScenarios {
 
   private StagedDrainScenarios() { }
 
+  /**
+   * Verify all.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void verifyAll() throws Exception {
     validatesDurationBeforeBinding();
     rawSocketDeadlineIsNotExtended();
@@ -60,6 +65,9 @@ final class StagedDrainScenarios {
     stoppedQueuedFactoryIsNotInvoked();
   }
 
+  /**
+   * Validates duration before binding.
+   */
   static void validatesDurationBeforeBinding() {
     for (Duration invalid : new Duration[] {
         Duration.ZERO, Duration.ofNanos(-1), Duration.ofSeconds(5).plusNanos(1),
@@ -76,6 +84,11 @@ final class StagedDrainScenarios {
     new StreamPacketEndpoint.DrainPolicy(Duration.ofNanos(1));
   }
 
+  /**
+   * Raw socket deadline is not extended.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void rawSocketDeadlineIsNotExtended() throws Exception {
     withRawConnection((peer, connection) -> {
       connection.beginDrain(SHORT_DRAIN);
@@ -85,6 +98,11 @@ final class StagedDrainScenarios {
     });
   }
 
+  /**
+   * Armed socket can drain an admitted write.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void armedSocketCanDrainAnAdmittedWrite() throws Exception {
     withRawConnection((peer, connection) -> {
       try {
@@ -137,6 +155,11 @@ final class StagedDrainScenarios {
     }
   }
 
+  /**
+   * Blocked factory does not keep socket open.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void blockedFactoryDoesNotKeepSocketOpen() throws Exception {
     var factoryEntered = new CountDownLatch(1);
     var releaseFactory = new CountDownLatch(1);
@@ -197,6 +220,11 @@ final class StagedDrainScenarios {
     }
   }
 
+  /**
+   * Stopped queued factory is not invoked.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void stoppedQueuedFactoryIsNotInvoked() throws Exception {
     var releaseExecutor = new CountDownLatch(1);
     var factoryCalls = new AtomicInteger();

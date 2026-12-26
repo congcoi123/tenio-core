@@ -37,12 +37,24 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For DefaultCoreConfiguration")
 class DefaultCoreConfigurationTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DefaultCoreConfigurationTest() {
+    }
+
+  /**
+   * Tests defaultCoreConfiguration is a CoreConfiguration.
+   */
   @Test
   @DisplayName("DefaultCoreConfiguration is a CoreConfiguration")
   void testIsACoreConfiguration() {
     assertInstanceOf(CoreConfiguration.class, new DefaultCoreConfiguration());
   }
 
+  /**
+   * Tests load with null file path does not throw.
+   */
   @Test
   @DisplayName("load with null file path does not throw")
   void testLoadWithNullFileDoesNotThrow() {
@@ -50,6 +62,9 @@ class DefaultCoreConfigurationTest {
     assertDoesNotThrow(() -> config.load(null));
   }
 
+  /**
+   * Tests two instances are independent objects.
+   */
   @Test
   @DisplayName("Two instances are independent objects")
   void testTwoInstancesAreIndependent() {

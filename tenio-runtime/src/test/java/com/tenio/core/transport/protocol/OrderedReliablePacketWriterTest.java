@@ -53,6 +53,15 @@ import org.junit.jupiter.api.Test;
  */
 class OrderedReliablePacketWriterTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    OrderedReliablePacketWriterTest() {
+    }
+
+  /**
+   * Tests writes are ordered and close waits for final accepted packet.
+   */
   @Test
   void writesAreOrderedAndCloseWaitsForFinalAcceptedPacket() {
     ControlledStream stream = new ControlledStream();
@@ -81,6 +90,9 @@ class OrderedReliablePacketWriterTest {
     assertEquals(1, stream.closeCalls);
   }
 
+  /**
+   * Tests failed write poisons queue and does not close stream out of order.
+   */
   @Test
   void failedWritePoisonsQueueAndDoesNotCloseStreamOutOfOrder() {
     ControlledStream stream = new ControlledStream();
@@ -98,6 +110,9 @@ class OrderedReliablePacketWriterTest {
     assertEquals(0, stream.closeCalls);
   }
 
+  /**
+   * Tests stream receives read only views and caller buffer state is preserved.
+   */
   @Test
   void streamReceivesReadOnlyViewsAndCallerBufferStateIsPreserved() {
     ControlledStream stream = new ControlledStream();
@@ -115,11 +130,17 @@ class OrderedReliablePacketWriterTest {
     assertEquals(2, stream.buffers.get(0).limit());
   }
 
+  /**
+   * Tests constructor rejects null stream.
+   */
   @Test
   void constructorRejectsNullStream() {
     assertThrows(NullPointerException.class, () -> new OrderedReliablePacketWriter(null));
   }
 
+  /**
+   * Tests inline reentrant write cannot pass the write that triggered it.
+   */
   @Test
   void inlineReentrantWriteCannotPassTheWriteThatTriggeredIt() {
     ControlledStream stream = new ControlledStream();
@@ -142,6 +163,9 @@ class OrderedReliablePacketWriterTest {
     next.get().toCompletableFuture().join();
   }
 
+  /**
+   * Tests inline reentrant close waits for the write that triggered it.
+   */
   @Test
   void inlineReentrantCloseWaitsForTheWriteThatTriggeredIt() {
     ControlledStream stream = new ControlledStream();
@@ -161,6 +185,9 @@ class OrderedReliablePacketWriterTest {
     assertEquals(1, stream.closeCalls);
   }
 
+  /**
+   * Tests inline reentrant close during delegate close shares the same stage.
+   */
   @Test
   void inlineReentrantCloseDuringDelegateCloseSharesTheSameStage() {
     ControlledStream stream = new ControlledStream();
@@ -180,6 +207,9 @@ class OrderedReliablePacketWriterTest {
     assertEquals(1, stream.closeCalls);
   }
 
+  /**
+   * Tests cancelling an observation does not cancel the ordered write or its successor.
+   */
   @Test
   void cancellingAnObservationDoesNotCancelTheOrderedWriteOrItsSuccessor() {
     ControlledStream stream = new ControlledStream();
@@ -202,6 +232,11 @@ class OrderedReliablePacketWriterTest {
     assertEquals(1, stream.closeCalls);
   }
 
+  /**
+   * Tests another caller can reserve close while delegate write is running.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void anotherCallerCanReserveCloseWhileDelegateWriteIsRunning() throws Exception {
     ControlledStream stream = new ControlledStream();
@@ -236,6 +271,9 @@ class OrderedReliablePacketWriterTest {
     }
   }
 
+  /**
+   * Tests cancelling close observation does not cancel the actual close.
+   */
   @Test
   void cancellingCloseObservationDoesNotCancelTheActualClose() {
     ControlledStream stream = new ControlledStream();
@@ -253,6 +291,11 @@ class OrderedReliablePacketWriterTest {
     assertEquals(1, stream.closeCalls);
   }
 
+  /**
+   * Tests backlog with inline completions drains in order.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void backlogWithInlineCompletionsDrainsInOrder() throws Exception {
     ControlledStream stream = new ControlledStream();

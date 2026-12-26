@@ -52,6 +52,12 @@ import java.util.Optional;
 @Component
 public final class RoomEventHandler {
 
+  /**
+   * Creates the handler that routes room events.
+   */
+  public RoomEventHandler() {
+  }
+
   @AutowiredAcceptNull
   private EventPlayerAfterLeftRoom<Player, Room> eventPlayerAfterLeftRoom;
 

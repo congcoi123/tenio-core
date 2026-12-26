@@ -82,12 +82,21 @@ import org.mockito.Mockito;
  */
 class SlowQueueWarningLoggingTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SlowQueueWarningLoggingTest() {
+    }
+
     private final List<LoggerConfig> previous = new ArrayList<>();
     private final List<LoggerConfig> captures = new ArrayList<>();
     private final List<String> names = List.of(ConnectionImpl.class.getName(), ZeroWriterImpl.class.getName(), NettyWebSocketImpl.class.getName());
     private LoggerContext context;
     private RecordingAppender appender;
 
+    /**
+     * Prepares the fixtures used by each test.
+     */
     @BeforeEach
     void captureWarnings() {
         context = (LoggerContext) LogManager.getContext(false);
@@ -105,6 +114,9 @@ class SlowQueueWarningLoggingTest {
         context.updateLoggers();
     }
 
+    /**
+     * Releases resources allocated by the test.
+     */
     @AfterEach
     void restoreLogging() {
         var configuration = context.getConfiguration();
@@ -121,6 +133,11 @@ class SlowQueueWarningLoggingTest {
 
 
 
+    /**
+     * Tests outbound warnings are rate limited without consuming diagnostic reads.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void outboundWarningsAreRateLimitedWithoutConsumingDiagnosticReads() throws Exception {
         var session = ConnectionImpl.newInstance();
@@ -142,6 +159,11 @@ class SlowQueueWarningLoggingTest {
         assertEquals(2, ConnectionContext.require(session).pollSlowConsumingOutboundQueueWarning());
     }
 
+    /**
+     * Tests non positive thresholds allocate no gates and do not read outbound queue.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void nonPositiveThresholdsAllocateNoGatesAndDoNotReadOutboundQueue() throws Exception {
         var session = ConnectionImpl.newInstance();
@@ -158,6 +180,11 @@ class SlowQueueWarningLoggingTest {
     }
 
 
+    /**
+     * Tests writer uses the warning gate and skips it when warn is disabled.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void writerUsesTheWarningGateAndSkipsItWhenWarnIsDisabled() throws Exception {
         var session = spy(ConnectionImpl.newInstance());
@@ -189,6 +216,12 @@ class SlowQueueWarningLoggingTest {
     }
 
 
+    /**
+     * Tests full queues log bounded warnings without stack traces and keep all drop counts.
+     *
+     * @param bestEffort fixture best effort
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void fullQueuesLogBoundedWarningsWithoutStackTracesAndKeepAllDropCounts(boolean bestEffort) throws Exception {
@@ -229,6 +262,11 @@ class SlowQueueWarningLoggingTest {
         }
     }
 
+    /**
+     * Tests warn disabled capacity rejections do not allocate warning state.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void warnDisabledCapacityRejectionsDoNotAllocateWarningState() throws Exception {
         for (var capture : captures) {
@@ -254,6 +292,9 @@ class SlowQueueWarningLoggingTest {
         Assertions.assertNotNull(field(session, "fullQueueWarnings"));
     }
 
+    /**
+     * Tests udp policy rejections are silent and remain policy drops.
+     */
     @Test
     void udpPolicyRejectionsAreSilentAndRemainPolicyDrops() {
         var session = spy(ConnectionImpl.newInstance());
@@ -282,6 +323,11 @@ class SlowQueueWarningLoggingTest {
         verify(stats, times(10)).updateWrittenDroppedPacketsByPolicy(1);
     }
 
+    /**
+     * Tests udp capacity drops are silent for packet and byte bounds in every mode.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void udpCapacityDropsAreSilentForPacketAndByteBoundsInEveryMode() throws Exception {
         for (boolean byteBound : new boolean[]{false, true}) {
@@ -320,6 +366,9 @@ class SlowQueueWarningLoggingTest {
         }
     }
 
+    /**
+     * Tests custom tcp policy rejections remain counted and visible without log floods.
+     */
     @Test
     void customTcpPolicyRejectionsRemainCountedAndVisibleWithoutLogFloods() {
         var session = spy(ConnectionImpl.newInstance());
@@ -345,6 +394,12 @@ class SlowQueueWarningLoggingTest {
         assertTrue(appender.events.getFirst().getMessage().getFormattedMessage().contains("Outbound Queue Policy"));
     }
 
+    /**
+     * Tests a custom policy controls rejection visibility for every transport.
+     *
+     * @param silent fixture silent
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void aCustomPolicyControlsRejectionVisibilityForEveryTransport(boolean silent) throws Exception {
@@ -382,6 +437,11 @@ class SlowQueueWarningLoggingTest {
         }
     }
 
+    /**
+     * Tests web socket capacity drops use the same lazy rate limited warning.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void webSocketCapacityDropsUseTheSameLazyRateLimitedWarning() throws Exception {
         var session = spy(ConnectionImpl.newInstance());
@@ -412,6 +472,11 @@ class SlowQueueWarningLoggingTest {
         verify(channel, Mockito.never()).writeAndFlush(any());
     }
 
+    /**
+     * Tests unexpected writer failures still log their stack traces every time.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void unexpectedWriterFailuresStillLogTheirStackTracesEveryTime() throws Exception {
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));

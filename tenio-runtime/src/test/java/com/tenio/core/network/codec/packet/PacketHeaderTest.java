@@ -41,12 +41,24 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For PacketHeader")
 class PacketHeaderTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    PacketHeaderTest() {
+    }
+
+  /**
+   * Tests newInstance returns a non-null PacketHeader.
+   */
   @Test
   @DisplayName("newInstance returns a non-null PacketHeader")
   void testNewInstanceNotNull() {
     assertNotNull(PacketHeader.newInstance(false, false, false, false, DataType.ZERO));
   }
 
+  /**
+   * Tests newInstance with null DataType throws IllegalArgumentException.
+   */
   @Test
   @DisplayName("newInstance with null DataType throws IllegalArgumentException")
   void testNewInstanceNullDataTypeThrows() {
@@ -54,6 +66,9 @@ class PacketHeaderTest {
         () -> PacketHeader.newInstance(false, false, false, false, null));
   }
 
+  /**
+   * Tests hasLengthPrefixed returns true when set.
+   */
   @Test
   @DisplayName("hasLengthPrefixed returns true when set")
   void testHasLengthPrefixed() {
@@ -61,6 +76,9 @@ class PacketHeaderTest {
     assertTrue(header.hasLengthPrefixed());
   }
 
+  /**
+   * Tests hasLengthPrefixed returns false when not set.
+   */
   @Test
   @DisplayName("hasLengthPrefixed returns false when not set")
   void testHasLengthPrefixedFalse() {
@@ -68,6 +86,9 @@ class PacketHeaderTest {
     assertFalse(header.hasLengthPrefixed());
   }
 
+  /**
+   * Tests isCompressed returns true when set.
+   */
   @Test
   @DisplayName("isCompressed returns true when set")
   void testIsCompressed() {
@@ -75,6 +96,9 @@ class PacketHeaderTest {
     assertTrue(header.isCompressed());
   }
 
+  /**
+   * Tests isBigSized returns true when set.
+   */
   @Test
   @DisplayName("isBigSized returns true when set")
   void testIsBigSized() {
@@ -82,6 +106,9 @@ class PacketHeaderTest {
     assertTrue(header.isBigSized());
   }
 
+  /**
+   * Tests isEncrypted returns true when set.
+   */
   @Test
   @DisplayName("isEncrypted returns true when set")
   void testIsEncrypted() {
@@ -89,6 +116,9 @@ class PacketHeaderTest {
     assertTrue(header.isEncrypted());
   }
 
+  /**
+   * Tests getDataType returns the DataType passed at creation.
+   */
   @Test
   @DisplayName("getDataType returns the DataType passed at creation")
   void testGetDataType() {
@@ -96,6 +126,9 @@ class PacketHeaderTest {
     assertEquals(DataType.MSG_PACK, header.getDataType());
   }
 
+  /**
+   * Tests toString contains all field values.
+   */
   @Test
   @DisplayName("toString contains all field values")
   void testToStringContainsFields() {

@@ -82,38 +82,74 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class ServerApiTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ServerApiTest() {
+    }
+
+  /**
+   * Mock server shared by the tests in this fixture.
+   */
   @Mock
   Server server;
 
+  /**
+   * Mock player manager shared by the tests in this fixture.
+   */
   @Mock
   PlayerManager playerManager;
 
+  /**
+   * Mock room manager shared by the tests in this fixture.
+   */
   @Mock
   RoomManager roomManager;
 
+  /**
+   * Mock channel manager shared by the tests in this fixture.
+   */
   @Mock
   ChannelManager channelManager;
 
+  /**
+   * Mock datagram channel manager shared by the tests in this fixture.
+   */
   @Mock
   DatagramChannelManager datagramChannelManager;
 
+  /**
+   * Mock event manager shared by the tests in this fixture.
+   */
   @Mock
   EventManager eventManager;
 
+  /**
+   * Fixture server api.
+   */
   ServerApi serverApi;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void initialization() {
     Mockito.lenient().when(server.getPlayerLifecycleManager()).thenReturn(Mockito.mock(PlayerLifecycleManager.class));
     serverApi = ServerApiImpl.newInstance(server);
   }
 
+  /**
+   * Tests it should create a new instance.
+   */
   @Test
   @DisplayName("It should create a new instance")
   void itShouldCreateNewInstance() {
     ServerApiImpl.newInstance(Mockito.mock(Server.class));
   }
 
+  /**
+   * Tests when a player login without session, and it has no exception.
+   */
   @Test
   @DisplayName("When a player login without session, and it has no exception")
   void playerLoginWithoutSessionShouldHaveNoException() {
@@ -128,6 +164,9 @@ class ServerApiTest {
         .emit(ServerEvent.PLAYER_LOGIN, loginPlayer);
   }
 
+  /**
+   * Tests when a player login without session, and it has duplicated exception.
+   */
   @Test
   @DisplayName("When a player login without session, and it has duplicated exception")
   void playerLoginWithoutSessionShouldHaveDuplicatedException() {
@@ -142,6 +181,9 @@ class ServerApiTest {
         () -> serverApi.login(loginPlayer));
   }
 
+  /**
+   * Tests when a player login with a session, it should have no exception.
+   */
   @Test
   @DisplayName("When a player login with a session, it should have no exception")
   void playerLoginWithSessionShouldHaveNoException() {
@@ -158,6 +200,9 @@ class ServerApiTest {
         .emit(ServerEvent.PLAYER_LOGIN, loginPlayer);
   }
 
+  /**
+   * Tests when a player login with an unavailable player instance, it should have null pointer exception.
+   */
   @Test
   @DisplayName("When a player login with an unavailable player instance, it should have null pointer exception")
   void playerLoginWithPlayerShouldHaveNullPointerException() {
@@ -167,6 +212,9 @@ class ServerApiTest {
     Mockito.verifyNoInteractions(playerManager, eventManager);
   }
 
+  /**
+   * Tests when a player login with an unavailable session, it should have null pointer exception.
+   */
   @Test
   @DisplayName("When a player login with an unavailable session, it should have null pointer exception")
   void playerLoginWithSessionShouldHaveNullPointerException() {
@@ -178,6 +226,9 @@ class ServerApiTest {
         null));
   }
 
+  /**
+   * Tests when a player login with a session, and it has duplicated exception.
+   */
   @Test
   @DisplayName("When a player login with a session, and it has duplicated exception")
   void playerLoginWithSessionShouldHaveDuplicatedException() {
@@ -193,6 +244,9 @@ class ServerApiTest {
         () -> serverApi.login(loginPlayer));
   }
 
+  /**
+   * Tests when it tries to logout a null player, it should not do any further action.
+   */
   @Test
   @DisplayName("When it tries to logout a null player, it should not do any further action")
   void itLogoutNullPlayerShouldDoNothingFurther() {
@@ -200,6 +254,9 @@ class ServerApiTest {
     Mockito.verifyNoMoreInteractions(eventManager, playerManager);
   }
 
+  /**
+   * Tests when it tries to logout a player in a room, the player should leave the room first.
+   */
   @Test
   @DisplayName("When it tries to logout a player in a room, the player should leave the room first")
   void itLogoutPlayerInRoomShouldLeaveRoomFirst() {
@@ -217,6 +274,10 @@ class ServerApiTest {
         .emit(ServerEvent.DISCONNECT_PLAYER, player, PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
+  /**
+   * Tests when it tries to logout a player, and remove him from a nonexistent room, an exception
+   * RemovedNonExistentPlayer should be thrown.
+   */
   @Test
   @DisplayName("When it tries to logout a player, and remove him from a nonexistent room, an " +
       "exception RemovedNonExistentPlayer should be thrown")
@@ -235,6 +296,11 @@ class ServerApiTest {
         .emit(ServerEvent.DISCONNECT_PLAYER, player, PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
+  /**
+   * Tests when it tries to logout a player which has session, the session should be closed.
+   *
+   * @throws IOException if the fixture operation fails
+   */
   @Test
   @DisplayName("When it tries to logout a player which has session, the session should be closed")
   void itLogoutPlayerHasSessionShouldCloseSession() throws IOException {
@@ -248,6 +314,9 @@ class ServerApiTest {
         PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
+  /**
+   * Tests when it tries to logout a player which has session, and the closed session has IO exception.
+   */
   @Test
   @DisplayName("When it tries to logout a player which has session, and the closed session has IO exception")
   void itLogoutPlayerHasSessionShouldHaveClosedSessionIoException() {
@@ -259,6 +328,9 @@ class ServerApiTest {
     serverApi.logout(player, ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
+  /**
+   * Tests when it created successfully a new room without owner.
+   */
   @Test
   @DisplayName("When it created successfully a new room without owner")
   void itCreateRoomWithoutOwnerShouldBeSuccessful() {
@@ -273,6 +345,9 @@ class ServerApiTest {
         RoomCreatedResult.SUCCESS);
   }
 
+  /**
+   * Tests when it failed to create a new room without owner, and throw invalid credentials exception.
+   */
   @Test
   @DisplayName("When it failed to create a new room without owner, and throw invalid credentials exception")
   void itCreateRoomWithoutOwnerShouldThrowInvalidCredentialsException() {
@@ -286,6 +361,9 @@ class ServerApiTest {
         RoomCreatedResult.INVALID_NAME_OR_PASSWORD);
   }
 
+  /**
+   * Tests when it failed to create a new room without owner, and throw exceptions.
+   */
   @Test
   @DisplayName("When it failed to create a new room without owner, and throw exceptions")
   void itCreateRoomWithoutOwnerShouldThrowExceptions() {
@@ -300,6 +378,9 @@ class ServerApiTest {
         RoomCreatedResult.REACHED_MAX_ROOMS);
   }
 
+  /**
+   * Tests when it created successfully a new room with an owner.
+   */
   @Test
   @DisplayName("When it created successfully a new room with an owner")
   void itCreateRoomWithOwnerShouldBeSuccessful() {
@@ -315,6 +396,9 @@ class ServerApiTest {
         RoomCreatedResult.SUCCESS);
   }
 
+  /**
+   * Tests when it failed to create a new room with an owner, and throw invalid credentials exception.
+   */
   @Test
   @DisplayName("When it failed to create a new room with an owner, and throw invalid credentials exception")
   void itCreateRoomWithOwnerShouldThrowInvalidCredentialsException() {
@@ -330,6 +414,9 @@ class ServerApiTest {
         RoomCreatedResult.INVALID_NAME_OR_PASSWORD);
   }
 
+  /**
+   * Tests when it failed to create a new room with an owner, and throw exceptions.
+   */
   @Test
   @DisplayName("When it failed to create a new room with an owner, and throw exceptions")
   void itCreateRoomWithOwnerShouldThrowExceptions() {
@@ -345,6 +432,9 @@ class ServerApiTest {
         RoomCreatedResult.REACHED_MAX_ROOMS);
   }
 
+  /**
+   * Tests all getter methods should give expected results.
+   */
   @Test
   @DisplayName("All getter methods should give expected results")
   @SuppressWarnings("unchecked")
@@ -401,6 +491,9 @@ class ServerApiTest {
     Assertions.assertEquals(10000L, serverApi.getUptime());
   }
 
+  /**
+   * Tests when it tries to join an available player to nonexistent room, it should be failed.
+   */
   @Test
   @DisplayName("When it tries to join an available player to nonexistent room, it should be failed")
   void itJoinNullPlayerOrNullRoomShouldBeFailed() {
@@ -423,6 +516,9 @@ class ServerApiTest {
         null, null, PlayerJoinedRoomResult.PLAYER_OR_ROOM_UNAVAILABLE);
   }
 
+  /**
+   * Tests when a player is already in a room, it cannot join another.
+   */
   @Test
   @DisplayName("When a player is already in a room, it cannot join another")
   void itCannotJoinInRoomPlayerToAnotherRoom() {
@@ -438,6 +534,9 @@ class ServerApiTest {
         player, room, PlayerJoinedRoomResult.PLAYER_IS_IN_ANOTHER_ROOM);
   }
 
+  /**
+   * Tests when a player can join a room, it should be successful.
+   */
   @Test
   @DisplayName("When a player can join a room, it should be successful")
   void whenPlayerJoinRoomSuccessfully() {
@@ -452,6 +551,9 @@ class ServerApiTest {
         player, room, PlayerJoinedRoomResult.SUCCESS);
   }
 
+  /**
+   * Tests when a player failed to join room, it should throw exceptions.
+   */
   @Test
   @DisplayName("When a player failed to join room, it should throw exceptions")
   void whenPlayerFailedToJoinRoomWithAnyReason() {
@@ -468,6 +570,9 @@ class ServerApiTest {
         player, room, PlayerJoinedRoomResult.ROOM_IS_FULL);
   }
 
+  /**
+   * Tests when a player was added twice to a room, it should throw exception.
+   */
   @Test
   @DisplayName("When a player was added twice to a room, it should throw exception")
   void whenPlayerWasAddedTwiceToRoom() {
@@ -483,6 +588,9 @@ class ServerApiTest {
         player, room, PlayerJoinedRoomResult.DUPLICATED_PLAYER);
   }
 
+  /**
+   * Tests when a player is asked to leave from a room, but he is not in any room.
+   */
   @Test
   @DisplayName("When a player is asked to leave from a room, but he is not in any room")
   void whenItRemovePlayerFromRoomWhoIsNotInAnyRoom() {
@@ -497,6 +605,9 @@ class ServerApiTest {
             PlayerLeaveRoomMode.LOG_OUT, PlayerLeftRoomResult.PLAYER_ALREADY_LEFT_ROOM);
   }
 
+  /**
+   * Tests when it tries to remove a null room from from server.
+   */
   @Test
   @DisplayName("When it tries to remove a null room from from server")
   void itRemoveNullRoomFromServerShouldDoNothing() {
@@ -504,6 +615,9 @@ class ServerApiTest {
     Mockito.verifyNoMoreInteractions(roomManager, eventManager);
   }
 
+  /**
+   * Tests when it tries to remove a room from from server.
+   */
   @Test
   @DisplayName("When it tries to remove a room from from server")
   void itRemoveRoomFromServer() {
@@ -541,6 +655,9 @@ class ServerApiTest {
     Mockito.verify(roomManager).removeRoomById(room.getId());
   }
 
+  /**
+   * Tests changeRoom(player, room) default method delegates to 5-arg version.
+   */
   @Test
   @DisplayName("changeRoom(player, room) default method delegates to 5-arg version")
   void changeRoomTwoArgDefaultMethodDelegates() {
@@ -554,6 +671,9 @@ class ServerApiTest {
         player, room, PlayerJoinedRoomResult.SUCCESS);
   }
 
+  /**
+   * Tests changeRoom(player, room, password) default method delegates to 5-arg version.
+   */
   @Test
   @DisplayName("changeRoom(player, room, password) default method delegates to 5-arg version")
   void changeRoomThreeArgDefaultMethodDelegates() {
@@ -567,6 +687,9 @@ class ServerApiTest {
         player, room, PlayerJoinedRoomResult.SUCCESS);
   }
 
+  /**
+   * Tests unsupported methods should not be called.
+   */
   @Test
   @DisplayName("Unsupported methods should not be called")
   void unsupportedMethodsShouldNotBeCalled() {
@@ -589,6 +712,9 @@ class ServerApiTest {
             , Mockito.mock(DataCollection.class)));
   }
 
+  /**
+   * Tests joinRoom(player, room, password) 3-arg default delegates to 5-arg version.
+   */
   @Test
   @DisplayName("joinRoom(player, room, password) 3-arg default delegates to 5-arg version")
   void joinRoomThreeArgDefaultDelegatesToFiveArg() {
@@ -602,6 +728,9 @@ class ServerApiTest {
         player, room, PlayerJoinedRoomResult.SUCCESS);
   }
 
+  /**
+   * Tests addRoom succeeds and emits ROOM_CREATED_RESULT SUCCESS.
+   */
   @Test
   @DisplayName("addRoom succeeds and emits ROOM_CREATED_RESULT SUCCESS")
   void addRoomSuccessEmitsEvent() {
@@ -617,6 +746,9 @@ class ServerApiTest {
         RoomCreatedResult.SUCCESS);
   }
 
+  /**
+   * Tests addRoom throws IllegalArgumentException emits INVALID_NAME_OR_PASSWORD.
+   */
   @Test
   @DisplayName("addRoom throws IllegalArgumentException emits INVALID_NAME_OR_PASSWORD")
   void addRoomIllegalArgumentEmitsInvalidCredentials() {
@@ -633,6 +765,9 @@ class ServerApiTest {
         RoomCreatedResult.INVALID_NAME_OR_PASSWORD);
   }
 
+  /**
+   * Tests addRoom throws CreatedRoomException emits the exception result.
+   */
   @Test
   @DisplayName("addRoom throws CreatedRoomException emits the exception result")
   void addRoomCreatedRoomExceptionEmitsExceptionResult() {
@@ -650,6 +785,9 @@ class ServerApiTest {
         RoomCreatedResult.REACHED_MAX_ROOMS);
   }
 
+  /**
+   * Tests computePlayers delegates to playerManager.
+   */
   @Test
   @DisplayName("computePlayers delegates to playerManager")
   void computePlayersDelegatesToPlayerManager() {
@@ -660,6 +798,9 @@ class ServerApiTest {
     Mockito.verify(playerManager).computePlayers(consumer);
   }
 
+  /**
+   * Tests computeRooms delegates to roomManager.
+   */
   @Test
   @DisplayName("computeRooms delegates to roomManager")
   void computeRoomsDelegatesToRoomManager() {
@@ -670,6 +811,9 @@ class ServerApiTest {
     Mockito.verify(roomManager).computeRooms(consumer);
   }
 
+  /**
+   * Tests getSnapshotRoomCount delegates to roomManager.
+   */
   @Test
   @DisplayName("getSnapshotRoomCount delegates to roomManager")
   void getRoomCountDelegatesToSnapshotRoomManager() {
@@ -678,6 +822,9 @@ class ServerApiTest {
     Assertions.assertEquals(7, serverApi.getSnapshotRoomCount());
   }
 
+  /**
+   * Tests createChannel(id, description) delegates to channelManager.
+   */
   @Test
   @DisplayName("createChannel(id, description) delegates to channelManager")
   void createChannelWithDescriptionDelegates() {
@@ -687,6 +834,9 @@ class ServerApiTest {
     Mockito.verify(channelManager).createChannel("ch1", "desc");
   }
 
+  /**
+   * Tests createChannel(id) default method delegates to createChannel(id, null).
+   */
   @Test
   @DisplayName("createChannel(id) default method delegates to createChannel(id, null)")
   void createChannelOneArgDefaultDelegates() {
@@ -696,6 +846,9 @@ class ServerApiTest {
     Mockito.verify(channelManager).createChannel("ch1", null);
   }
 
+  /**
+   * Tests removeChannel delegates to channelManager.
+   */
   @Test
   @DisplayName("removeChannel delegates to channelManager")
   void removeChannelDelegates() {
@@ -705,6 +858,9 @@ class ServerApiTest {
     Mockito.verify(channelManager).removeChannel("ch1");
   }
 
+  /**
+   * Tests subscribeToChannel delegates to channelManager.
+   */
   @Test
   @DisplayName("subscribeToChannel delegates to channelManager")
   void subscribeToChannelDelegates() {
@@ -716,6 +872,9 @@ class ServerApiTest {
     Mockito.verify(channelManager).subscribe(channel, player);
   }
 
+  /**
+   * Tests unsubscribeFromChannel delegates to channelManager.
+   */
   @Test
   @DisplayName("unsubscribeFromChannel delegates to channelManager")
   void unsubscribeFromChannelDelegates() {
@@ -727,6 +886,9 @@ class ServerApiTest {
     Mockito.verify(channelManager).unsubscribe(channel, player);
   }
 
+  /**
+   * Tests unsubscribeFromAllChannels delegates to channelManager.
+   */
   @Test
   @DisplayName("unsubscribeFromAllChannels delegates to channelManager")
   void unsubscribeFromAllChannelsDelegates() {
@@ -737,6 +899,9 @@ class ServerApiTest {
     Mockito.verify(channelManager).unsubscribe(player);
   }
 
+  /**
+   * Tests broadcastToChannel delegates to channelManager.
+   */
   @Test
   @DisplayName("broadcastToChannel delegates to channelManager")
   void broadcastToChannelDelegates() {
@@ -748,6 +913,9 @@ class ServerApiTest {
     Mockito.verify(channelManager).broadcast(channel, message);
   }
 
+  /**
+   * Tests getSubscribedChannelsForPlayer delegates to channelManager.
+   */
   @Test
   @DisplayName("getSubscribedChannelsForPlayer delegates to channelManager")
   void getSubscribedChannelsForPlayerDelegates() {
@@ -760,6 +928,9 @@ class ServerApiTest {
     Assertions.assertSame(expectedMap, result);
   }
 
+  /**
+   * Tests changeRoom(player, room, password) with player in room calls leaveRoom first.
+   */
   @Test
   @DisplayName("changeRoom(player, room, password) with player in room calls leaveRoom first")
   void changeRoomThreeArgWithPlayerInRoomCallsLeaveRoomFirst() {

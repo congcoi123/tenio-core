@@ -54,6 +54,12 @@ import com.tenio.common.configuration.Configuration;
 @Component
 public final class ConfigurationHandler {
 
+  /**
+   * Creates the handler that loads the server configuration.
+   */
+  public ConfigurationHandler() {
+  }
+
   @AutowiredAcceptNull
   private Configuration configuration;
 

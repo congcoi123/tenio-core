@@ -54,6 +54,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For NettyWsInitializer")
 class NettyWsInitializerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    NettyWsInitializerTest() {
+    }
+
+  /**
+   * Tests newInstance without SSL creates a non-null initializer.
+   */
   @Test
   @DisplayName("newInstance without SSL creates a non-null initializer")
   void testNewInstanceWithoutSslCreatesNonNull() {
@@ -70,6 +79,9 @@ class NettyWsInitializerTest {
     assertNotNull(initializer);
   }
 
+  /**
+   * Tests newInstance with SSL flag creates a non-null initializer.
+   */
   @Test
   @DisplayName("newInstance with SSL flag creates a non-null initializer")
   void testNewInstanceWithSslCreatesNonNull() {
@@ -86,6 +98,9 @@ class NettyWsInitializerTest {
     assertNotNull(initializer);
   }
 
+  /**
+   * Tests initChannel without SSL adds httpServerCodec and http-handshake handlers to pipeline.
+   */
   @Test
   @DisplayName("initChannel without SSL adds httpServerCodec and http-handshake handlers to pipeline")
   void testInitChannelWithoutSslAddsPipelineHandlers() {
@@ -109,6 +124,9 @@ class NettyWsInitializerTest {
     verify(pipeline, atLeast(2)).addLast(anyString(), any(ChannelHandler.class));
   }
 
+  /**
+   * Tests initChannel with SSL adds ssl handler plus httpServerCodec and handshake handlers.
+   */
   @Test
   @DisplayName("initChannel with SSL adds ssl handler plus httpServerCodec and handshake handlers")
   void testInitChannelWithSslAddsSslHandler() {

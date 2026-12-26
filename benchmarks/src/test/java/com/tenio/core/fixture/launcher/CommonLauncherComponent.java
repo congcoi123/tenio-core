@@ -32,6 +32,9 @@ import com.tenio.core.bootstrap.annotation.Component;
 @Component
 public class CommonLauncherComponent {
 
+  /**
+   * Creates the common launcher component fixture.
+   */
   public CommonLauncherComponent() {
     LauncherProfileApplication.recordConstruction("common", false);
   }

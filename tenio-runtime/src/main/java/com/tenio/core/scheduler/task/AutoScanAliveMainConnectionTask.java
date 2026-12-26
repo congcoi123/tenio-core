@@ -44,6 +44,12 @@ import java.util.concurrent.TimeUnit;
  */
 public final class AutoScanAliveMainConnectionTask extends SystemLogger {
 
+    /**
+     * Creates the task that checks primary connection liveness.
+     */
+    public AutoScanAliveMainConnectionTask() {
+    }
+
     private PlayerManager playerManager;
     private volatile long timeoutMillis;
 

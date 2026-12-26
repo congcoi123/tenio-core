@@ -32,6 +32,16 @@ import org.junit.jupiter.api.Test;
  * Exercises connection established result behavior through {@code testValueOf}.
  */
 class ConnectionEstablishedResultTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  ConnectionEstablishedResultTest() {
+  }
+
+  /**
+   * Verifies enum lookup by the declared constant name.
+   */
   @Test
   void testValueOf() {
     assertEquals("SUCCESS", ConnectionEstablishedResult.valueOf("SUCCESS").toString());

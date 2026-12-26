@@ -74,6 +74,15 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For ServerImpl")
 class ServerImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ServerImplTest() {
+    }
+
+  /**
+   * Tests command listing matches the scheduled task log format.
+   */
   @Test
   void commandListingMatchesTheScheduledTaskLogFormat() {
     assertEquals("[\n<empty>\n]", ServerImpl.commandListing(List.<Short>of()));
@@ -83,77 +92,118 @@ class ServerImplTest {
         ServerImpl.commandListing(List.of((short) 10, (short) 2, (short) 1)));
   }
 
+  /**
+   * Tests getInstance returns a non-null server.
+   */
   @Test
   @DisplayName("getInstance returns a non-null server")
   void testGetInstanceReturnsNonNull() {
     assertNotNull(ServerImpl.getInstance());
   }
 
+  /**
+   * Tests getInstance returns the same singleton instance on repeated calls.
+   */
   @Test
   @DisplayName("getInstance returns the same singleton instance on repeated calls")
   void testGetInstanceIsSingleton() {
     assertSame(ServerImpl.getInstance(), ServerImpl.getInstance());
   }
 
+  /**
+   * Tests getApi returns a non-null ServerApi.
+   */
   @Test
   @DisplayName("getApi returns a non-null ServerApi")
   void testGetApiReturnsNonNull() {
     assertNotNull(ServerImpl.getInstance().getApi());
   }
 
+  /**
+   * Tests getEventManager returns a non-null EventManager.
+   */
   @Test
   @DisplayName("getEventManager returns a non-null EventManager")
   void testGetEventManagerReturnsNonNull() {
     assertNotNull(ServerImpl.getInstance().getEventManager());
   }
 
+  /**
+   * Tests getPlayerManager returns a non-null PlayerManager.
+   */
   @Test
   @DisplayName("getPlayerManager returns a non-null PlayerManager")
   void testGetPlayerManagerReturnsNonNull() {
     assertNotNull(ServerImpl.getInstance().getPlayerManager());
   }
 
+  /**
+   * Tests getRoomManager returns a non-null RoomManager.
+   */
   @Test
   @DisplayName("getRoomManager returns a non-null RoomManager")
   void testGetRoomManagerReturnsNonNull() {
     assertNotNull(ServerImpl.getInstance().getRoomManager());
   }
 
+  /**
+   * Tests getChannelManager returns a non-null ChannelManager.
+   */
   @Test
   @DisplayName("getChannelManager returns a non-null ChannelManager")
   void testGetChannelManagerReturnsNonNull() {
     assertNotNull(ServerImpl.getInstance().getChannelManager());
   }
 
+  /**
+   * Tests getDatagramChannelManager returns a non-null DatagramChannelManager.
+   */
   @Test
   @DisplayName("getDatagramChannelManager returns a non-null DatagramChannelManager")
   void testGetDatagramChannelManagerReturnsNonNull() {
     assertNotNull(ServerImpl.getInstance().getDatagramChannelManager());
   }
 
+  /**
+   * Tests getUptime returns a non-negative value before start.
+   */
   @Test
   @DisplayName("getUptime returns a non-negative value before start")
   void testGetUptimeNonNegativeBeforeStart() {
     assertTrue(ServerImpl.getInstance().getUptime() >= 0);
   }
 
+  /**
+   * Tests getStartedTime returns 0 before start is called.
+   */
   @Test
   @DisplayName("getStartedTime returns 0 before start is called")
   void testGetStartedTimeIsZeroBeforeStart() {
     assertTrue(ServerImpl.getInstance().getStartedTime() >= 0);
   }
 
+  /**
+   * Tests getConfiguration returns null before start is called.
+   */
   @Test
   @DisplayName("getConfiguration returns null before start is called")
   void testGetConfigurationIsNullBeforeStart() {
     assertNull(ServerImpl.getInstance().getConfiguration());
   }
 
+  /**
+   * Tests getClientCommandManager returns null before start is called.
+   */
   @Test
   @DisplayName("getClientCommandManager returns null before start is called")
   void testGetClientCommandManagerIsNullBeforeStart() {
     assertNull(ServerImpl.getInstance().getClientCommandManager());
   }
+  /**
+   * Tests startup must reject profile changes before any service is initialized.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Startup must reject profile changes before any service is initialized")
   void startShouldRejectProfilesChangedAfterBootstrap() throws Exception {
@@ -175,6 +225,11 @@ class ServerImplTest {
     assertNull(server.getConfiguration());
   }
 
+  /**
+   * Tests startup compares normalized profile sets, independent of order and duplicates.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Startup compares normalized profile sets, independent of order and duplicates")
   void startShouldAcceptEquivalentNormalizedProfiles() throws Exception {
@@ -197,6 +252,12 @@ class ServerImplTest {
     verify(processor).subscribe(false, false);
   }
 
+  /**
+   * Tests an XML-selected startup cannot continue with a missing or blank loaded profile.
+   *
+   * @param configuredProfiles fixture configured profiles
+   * @throws Exception if the fixture operation fails
+   */
   @ParameterizedTest
   @NullAndEmptySource
   @ValueSource(strings = {" ", ",, "})
@@ -215,18 +276,36 @@ class ServerImplTest {
     assertNull(server.getConfiguration());
   }
 
+  /**
+   * Tests externally assembled handlers with no profile selection retain legacy startup.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Externally assembled handlers with no profile selection retain legacy startup")
   void startShouldAcceptNullSelectionForLegacyHandler() throws Exception {
     assertLegacyStartupContinues(null);
   }
 
+  /**
+   * Tests legacy programmatic bootstrap with an empty profile selection still starts.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Legacy programmatic bootstrap with an empty profile selection still starts")
   void startShouldAcceptEmptySelectionForLegacyHandler() throws Exception {
     assertLegacyStartupContinues(Set.of());
   }
 
+  /**
+   * Tests scheduler setup defaults each omitted keepalive setting to disabled independently.
+   *
+   * @param timeout fixture timeout
+   * @param interval fixture interval
+   * @param expectedTimeout fixture expected timeout
+   * @param expectedInterval fixture expected interval
+   */
   @ParameterizedTest
   @CsvSource({",,0,0", "45,,45,0", ",7,0,7", "45,7,45,7", "0,0,0,0"})
   @DisplayName("Scheduler setup defaults each omitted keepalive setting to disabled independently")
@@ -253,6 +332,9 @@ class ServerImplTest {
     }
   }
 
+  /**
+   * Tests an explicit negative keepalive timeout must remain invalid rather than defaulting.
+   */
   @Test
   @DisplayName("An explicit negative keepalive timeout must remain invalid rather than defaulting")
   void setupScheduleShouldRejectExplicitNegativeTimeout() {
@@ -267,6 +349,9 @@ class ServerImplTest {
     verify(configuration).getInt(CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS);
   }
 
+  /**
+   * Tests malformed explicit keepalive values must not be silently treated as omitted.
+   */
   @Test
   @DisplayName("Malformed explicit keepalive values must not be silently treated as omitted")
   void setupScheduleShouldPreserveMalformedConfigurationFailure() {
@@ -281,6 +366,11 @@ class ServerImplTest {
         () -> new MaintenanceJob().configure(mock(ConnectionManager.class), configuration, mock(ScheduledJobs.class))));
   }
 
+  /**
+   * Tests server starts and stops its own jobs before shutting down network.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void serverStartsAndStopsItsOwnJobsBeforeShuttingDownNetwork() throws Exception {
     var server = newIsolatedServer();
@@ -302,6 +392,11 @@ class ServerImplTest {
     verify(jobs).shutdown();
   }
 
+  /**
+   * Tests server lifetime ends on shutdown with an empty scheduler.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void serverLifetimeEndsOnShutdownWithAnEmptyScheduler() throws Exception {
     var server = newIsolatedServer();
@@ -384,7 +479,11 @@ class ServerImplTest {
     assertThrows(IllegalArgumentException.class, () -> ServerImpl.namedStreamSettings(configuration));
   }
 
-  /** Uses only the exact prepared provider plan and not the raw pilot. */
+  /**
+   * Uses only the exact prepared provider plan and not the raw pilot.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void namedStartupOpensOnlyPreparedStream() throws Exception {
     var server = newIsolatedServer();
@@ -398,7 +497,11 @@ class ServerImplTest {
     verify(network, never()).shutdown();
   }
 
-  /** Named startup must unwind every service on a failed exact bind, with no pilot fallback. */
+  /**
+   * Named startup must unwind every service on a failed exact bind, with no pilot fallback.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void namedStartupBindFailureStopsWithoutFallback() throws Exception {
     var server = newIsolatedServer();

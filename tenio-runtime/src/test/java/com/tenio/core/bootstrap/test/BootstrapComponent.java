@@ -43,6 +43,15 @@ import com.tenio.core.bootstrap.test.inf.TestInterfaceC;
 @Component
 public class BootstrapComponent {
 
+  /**
+   * Creates the bootstrap component fixture.
+   */
+  public BootstrapComponent() {
+  }
+
+  /**
+   * Dependency injected into this fixture as {@code a}.
+   */
   @Autowired
   public TestInterfaceA a;
 
@@ -52,27 +61,45 @@ public class BootstrapComponent {
   @AutowiredAcceptNull
   public TestInterfaceB b;
 
+  /**
+   * Dependency injected into this fixture as {@code c}.
+   */
   @Autowired
   @AutowiredQualifier(
       clazz = TestClassCCopy.class
   )
   public TestInterfaceC c;
 
+  /**
+   * Dependency injected into this fixture as {@code alone}.
+   */
   @Autowired
   public TestClassAlone alone;
 
+  /**
+   * Dependency injected into this fixture as {@code bean}.
+   */
   @Autowired
   public TestBeanClass bean;
 
+  /**
+   * Dependency injected into this fixture as {@code beanCommon}.
+   */
   @Autowired
   public TestBeanCommon beanCommon;
 
+  /**
+   * Dependency injected into this fixture as {@code beanCommonA}.
+   */
   @Autowired
   @AutowiredQualifier(
       name = "commonA"
   )
   public TestBeanCommon beanCommonA;
 
+  /**
+   * Dependency injected into this fixture as {@code beanCommonB}.
+   */
   @Autowired
   @AutowiredQualifier(
       name = "commonB"

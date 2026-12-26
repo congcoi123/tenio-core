@@ -34,16 +34,32 @@ import org.junit.jupiter.api.Test;
  * testGetCpuUsageSecondCall} and related scenarios.
  */
 class SystemMonitoringTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  SystemMonitoringTest() {
+  }
+
+  /**
+   * Verifies that the factory creates an instance.
+   */
   @Test
   void testNewInstance() {
     SystemMonitoring.newInstance();
   }
 
+  /**
+   * Tests get cpu usage.
+   */
   @Test
   void testGetCpuUsage() {
     assertEquals(0.0, SystemMonitoring.newInstance().getCpuUsage());
   }
 
+  /**
+   * Tests get cpu usage second call.
+   */
   @Test
   void testGetCpuUsageSecondCall() {
     SystemMonitoring monitor = SystemMonitoring.newInstance();
@@ -51,28 +67,43 @@ class SystemMonitoringTest {
     monitor.getCpuUsage(); // reads delta
   }
 
+  /**
+   * Tests get free memory.
+   */
   @Test
   void testGetFreeMemory() {
     SystemMonitoring.newInstance().getFreeMemory();
   }
 
+  /**
+   * Tests get used memory.
+   */
   @Test
   void testGetUsedMemory() {
     SystemMonitoring.newInstance().getUsedMemory();
   }
 
+  /**
+   * Tests get total memory.
+   */
   @Test
   void testGetTotalMemory() {
     long totalMemory = SystemMonitoring.newInstance().getTotalMemory();
     assertTrue(totalMemory > 0);
   }
 
+  /**
+   * Tests count running platform threads.
+   */
   @Test
   void testCountRunningPlatformThreads() {
     long threadCount = SystemMonitoring.newInstance().countRunningPlatformThreads();
     assertTrue(threadCount >= 0);
   }
 
+  /**
+   * Tests to string contains keywords.
+   */
   @Test
   void testToStringContainsKeywords() {
     String str = SystemMonitoring.newInstance().toString();

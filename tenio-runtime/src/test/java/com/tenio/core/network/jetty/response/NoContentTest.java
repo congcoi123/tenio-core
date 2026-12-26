@@ -38,12 +38,26 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For NoContent")
 class NoContentTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    NoContentTest() {
+    }
+
+  /**
+   * Tests noContent can be instantiated without exception.
+   */
   @Test
   @DisplayName("Test NoContent can be instantiated without exception")
   void testCanCreateInstance() {
     assertDoesNotThrow(NoContent::new);
   }
 
+  /**
+   * Tests noContent serializes to empty JSON object.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test NoContent serializes to empty JSON object")
   void testSerializesToEmptyJson() throws Exception {

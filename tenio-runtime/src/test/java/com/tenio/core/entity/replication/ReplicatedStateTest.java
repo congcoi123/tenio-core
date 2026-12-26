@@ -43,10 +43,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ReplicatedStateTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ReplicatedStateTest() {
+    }
+
+    /**
+     * Fixture OWNER.
+     */
     static final ReplicatedState.Audience OWNER = new ReplicatedState.Audience("alice", true, false);
+    /**
+     * Fixture MEMBER.
+     */
     static final ReplicatedState.Audience MEMBER = new ReplicatedState.Audience("bob", true, false);
+    /**
+     * Fixture LOBBY.
+     */
     static final ReplicatedState.Audience LOBBY = new ReplicatedState.Audience("carol", false, true);
 
+    /**
+     * Supplies schema for the fixture.
+     *
+     * @return the state definitions keyed by their registered identifiers
+     */
     static Map<String, ReplicatedState.Definition> schema() {
         return Map.of(
                 "secret",
@@ -59,14 +79,29 @@ class ReplicatedStateTest {
                 field(ReplicatedState.Visibility.LOBBY, false));
     }
 
+    /**
+     * Supplies field for the fixture.
+     *
+     * @param visibility fixture visibility
+     * @param writable fixture writable
+     * @return the replicated state.definition supplied by the fixture
+     */
     static ReplicatedState.Definition field(ReplicatedState.Visibility visibility, boolean writable) {
         return new ReplicatedState.Definition(ReplicatedState.Type.STRING, visibility, writable, 32);
     }
 
+    /**
+     * Supplies state for the fixture.
+     *
+     * @return the replicated state supplied by the fixture
+     */
     static ReplicatedState state() {
         return new DefaultReplicatedState("alice", false, schema(), 1024, 5);
     }
 
+    /**
+     * Tests scopes hide secrets and snapshots are immutable.
+     */
     @Test
     void scopesHideSecretsAndSnapshotsAreImmutable() {
         try (var state = state()) {
@@ -81,6 +116,9 @@ class ReplicatedStateTest {
         }
     }
 
+    /**
+     * Tests owner permission and revision checks are atomic.
+     */
     @Test
     void ownerPermissionAndRevisionChecksAreAtomic() {
         try (var state = state()) {
@@ -97,6 +135,9 @@ class ReplicatedStateTest {
         }
     }
 
+    /**
+     * Tests bounded Utf8 values and no op batches do not corrupt state.
+     */
     @Test
     void boundedUtf8ValuesAndNoOpBatchesDoNotCorruptState() {
         try (var state = state()) {
@@ -114,6 +155,9 @@ class ReplicatedStateTest {
         }
     }
 
+    /**
+     * Tests initial snapshot has no gap and poll rechecks current membership.
+     */
     @Test
     void initialSnapshotHasNoGapAndPollRechecksCurrentMembership() {
         try (var state = state()) {
@@ -130,6 +174,9 @@ class ReplicatedStateTest {
         }
     }
 
+    /**
+     * Tests slow subscriber gets reset instead of an incomplete state.
+     */
     @Test
     void slowSubscriberGetsResetInsteadOfAnIncompleteState() {
         try (var state = state()) {
@@ -146,6 +193,9 @@ class ReplicatedStateTest {
         }
     }
 
+    /**
+     * Tests registry cleans removed entities and subscriptions.
+     */
     @Test
     void registryCleansRemovedEntitiesAndSubscriptions() {
         try (var registry = new DefaultStateReplication(2, 1024, 5)) {

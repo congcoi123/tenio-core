@@ -52,6 +52,18 @@ import static org.mockito.Mockito.when;
  */
 class RoomDirectoryTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    RoomDirectoryTest() {
+    }
+
+    /**
+     * Supplies room for the fixture.
+     *
+     * @param id fixture id
+     * @return the room supplied by the fixture
+     */
     static Room room(long id) {
         Room room = mock(Room.class);
         when(room.getId()).thenReturn(id);
@@ -62,6 +74,9 @@ class RoomDirectoryTest {
         return room;
     }
 
+    /**
+     * Tests first publication emits add and identical publication keeps revision.
+     */
     @Test
     void firstPublicationEmitsAddAndIdenticalPublicationKeepsRevision() {
         try (var directory = new DefaultRoomDirectory(Set.of(), 1, 1)) {
@@ -85,6 +100,9 @@ class RoomDirectoryTest {
         }
     }
 
+    /**
+     * Tests changed summary in the same group emits update at capacity.
+     */
     @Test
     void changedSummaryInTheSameGroupEmitsUpdateAtCapacity() {
         try (var directory = new DefaultRoomDirectory(Set.of(), 1, 1)) {
@@ -106,6 +124,9 @@ class RoomDirectoryTest {
         }
     }
 
+    /**
+     * Tests moving between groups emits remove then add and updates both indexes.
+     */
     @Test
     void movingBetweenGroupsEmitsRemoveThenAddAndUpdatesBothIndexes() {
         try (var directory = new DefaultRoomDirectory(Set.of(), 1, 2)) {
@@ -137,6 +158,9 @@ class RoomDirectoryTest {
         }
     }
 
+    /**
+     * Tests group index pagination and allowlisted filters work.
+     */
     @Test
     void groupIndexPaginationAndAllowlistedFiltersWork() {
         try (var directory = new DefaultRoomDirectory(Set.of("rank"), 20, 5)) {
@@ -155,6 +179,9 @@ class RoomDirectoryTest {
         }
     }
 
+    /**
+     * Tests room properties are never copied and subscribers receive only their group.
+     */
     @Test
     void roomPropertiesAreNeverCopiedAndSubscribersReceiveOnlyTheirGroup() {
         try (var directory = new DefaultRoomDirectory(Set.of("public"), 20, 5)) {
@@ -173,6 +200,9 @@ class RoomDirectoryTest {
         }
     }
 
+    /**
+     * Tests refresh is explicit and skips unpublished rooms.
+     */
     @Test
     void refreshIsExplicitAndSkipsUnpublishedRooms() {
         try (var directory = new DefaultRoomDirectory(Set.of(), 5, 5)) {
@@ -189,6 +219,9 @@ class RoomDirectoryTest {
         }
     }
 
+    /**
+     * Tests overflow requires resnapshot and acknowledgement preserves newer changes.
+     */
     @Test
     void overflowRequiresResnapshotAndAcknowledgementPreservesNewerChanges() {
         try (var directory = new DefaultRoomDirectory(Set.of(), 5, 5)) {
@@ -210,6 +243,9 @@ class RoomDirectoryTest {
         }
     }
 
+    /**
+     * Tests resource bounds reject unbounded subscriptions and fields.
+     */
     @Test
     void resourceBoundsRejectUnboundedSubscriptionsAndFields() {
         try (var directory = new DefaultRoomDirectory(Set.of("safe"), 1, 1)) {
@@ -227,6 +263,9 @@ class RoomDirectoryTest {
         }
     }
 
+    /**
+     * Tests room getters run outside the directory monitor.
+     */
     @Test
     void roomGettersRunOutsideTheDirectoryMonitor() {
         try (var directory = new DefaultRoomDirectory(Set.of(), 5, 5)) {
@@ -243,6 +282,11 @@ class RoomDirectoryTest {
         }
     }
 
+    /**
+     * Tests refresh cannot resurrect A removed room.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void refreshCannotResurrectARemovedRoom() throws Exception {
         try (var directory = new DefaultRoomDirectory(Set.of(), 5, 5);

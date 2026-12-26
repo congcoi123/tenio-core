@@ -60,6 +60,18 @@ import static org.mockito.Mockito.when;
  */
 class RecoveryManagerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    RecoveryManagerTest() {
+    }
+
+    /**
+     * Supplies player for the fixture.
+     *
+     * @param identity fixture identity
+     * @return the player supplied by the fixture
+     */
     static Player player(String identity) {
         Player player = mock(PlayerOwnership.class);
         when(player.getIdentity()).thenReturn(identity);
@@ -67,6 +79,9 @@ class RecoveryManagerTest {
         return player;
     }
 
+    /**
+     * Tests token is identity bound single use and rotated after resume.
+     */
     @Test
     void tokenIsIdentityBoundSingleUseAndRotatedAfterResume() {
         var policy = new Policy();
@@ -89,6 +104,9 @@ class RecoveryManagerTest {
         }
     }
 
+    /**
+     * Tests replay eviction rejects gaps and snapshots can recover them.
+     */
     @Test
     void replayEvictionRejectsGapsAndSnapshotsCanRecoverThem() {
         var policy = new Policy();
@@ -107,6 +125,9 @@ class RecoveryManagerTest {
         }
     }
 
+    /**
+     * Tests expires only disconnected players and does not extend grace on repeated close.
+     */
     @Test
     void expiresOnlyDisconnectedPlayersAndDoesNotExtendGraceOnRepeatedClose() {
         var policy = new Policy();
@@ -131,6 +152,9 @@ class RecoveryManagerTest {
         }
     }
 
+    /**
+     * Tests kick ban logout are not recoverable.
+     */
     @Test
     void kickBanLogoutAreNotRecoverable() {
         for (var mode : List.of(
@@ -147,6 +171,11 @@ class RecoveryManagerTest {
         }
     }
 
+    /**
+     * Tests only one concurrent claim wins.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void onlyOneConcurrentClaimWins() throws Exception {
         var p = player("alice");
@@ -167,6 +196,9 @@ class RecoveryManagerTest {
         }
     }
 
+    /**
+     * Tests enforces replay bytes and does not expose mutable buffers or secrets.
+     */
     @Test
     void enforcesReplayBytesAndDoesNotExposeMutableBuffersOrSecrets() {
         var p = player("alice");
@@ -194,6 +226,11 @@ class RecoveryManagerTest {
         }
     }
 
+    /**
+     * Tests replay age and ready barrier are bounded and released by completion.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void replayAgeAndReadyBarrierAreBoundedAndReleasedByCompletion() throws Exception {
         var time = new Time();
@@ -214,6 +251,9 @@ class RecoveryManagerTest {
         }
     }
 
+    /**
+     * Tests snapshots recover when earlier replay has been evicted.
+     */
     @Test
     void snapshotsRecoverWhenEarlierReplayHasBeenEvicted() {
         var policy = new Policy();
@@ -233,6 +273,9 @@ class RecoveryManagerTest {
         }
     }
 
+    /**
+     * Tests player callbacks never execute under the recovery monitor.
+     */
     @Test
     void playerCallbacksNeverExecuteUnderTheRecoveryMonitor() {
         var reference = new AtomicReference<RecoveryManager>();
@@ -263,6 +306,15 @@ class RecoveryManagerTest {
      */
     static class Time extends Clock {
 
+        /**
+         * Creates the time fixture.
+         */
+        Time() {
+        }
+
+        /**
+         * Fixture millis.
+         */
         final AtomicLong millis = new AtomicLong(1000);
 
         @Override
@@ -292,6 +344,15 @@ class RecoveryManagerTest {
      */
     static class Policy implements RecoveryPolicy {
 
+        /**
+         * Creates the policy fixture.
+         */
+        Policy() {
+        }
+
+        /**
+         * Fixture selected.
+         */
         Strategy selected = Strategy.REPLAY;
 
         @Override

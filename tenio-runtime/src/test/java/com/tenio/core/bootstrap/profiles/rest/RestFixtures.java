@@ -31,15 +31,34 @@ import jakarta.servlet.http.HttpServlet;
 /** HTTP mapping methods are inspected without starting an HTTP listener. */
 public final class RestFixtures {
 
+  /**
+   * Fixture world constructions.
+   */
   public static int worldConstructions;
+  /**
+   * Fixture game constructions.
+   */
   public static int gameConstructions;
+  /**
+   * Fixture shared invocations.
+   */
   public static int sharedInvocations;
+  /**
+   * Fixture combined invocations.
+   */
   public static int combinedInvocations;
 
   /**
    * Fixture status servlet type used by {@code RestFixtures}.
    */
-  public static class StatusServlet extends HttpServlet {}
+  public static class StatusServlet extends HttpServlet {
+
+      /**
+       * Creates the status servlet fixture.
+       */
+      public StatusServlet() {
+      }
+  }
 
   /**
    * Test world controller used by {@code RestFixtures}, with {@code status}, {@code combined}, {@code
@@ -47,22 +66,40 @@ public final class RestFixtures {
    */
   @RestController(value = "/api", profile = "world")
   public static class WorldController {
+    /**
+     * Creates the world controller fixture.
+     */
     public WorldController() {
       worldConstructions++;
     }
 
+    /**
+     * Supplies status for the fixture.
+     *
+     * @return the http servlet supplied by the fixture
+     */
     @RestMapping("/status")
     public HttpServlet status() {
       sharedInvocations++;
       return new StatusServlet();
     }
 
+    /**
+     * Supplies combined for the fixture.
+     *
+     * @return the http servlet supplied by the fixture
+     */
     @RestMapping(value = "/combined", profile = "game")
     public HttpServlet combined() {
       combinedInvocations++;
       return new StatusServlet();
     }
 
+    /**
+     * Supplies inactive invalid mapping for the fixture.
+     *
+     * @return the string supplied by the fixture
+     */
     @RestMapping(value = "/invalid", profile = "never")
     public String inactiveInvalidMapping() {
       throw new AssertionError("An inactive mapping must never be invoked");
@@ -74,10 +111,18 @@ public final class RestFixtures {
    */
   @RestController(value = "/game", profile = "game")
   public static class GameController {
+    /**
+     * Creates the game controller fixture.
+     */
     public GameController() {
       gameConstructions++;
     }
 
+    /**
+     * Supplies status for the fixture.
+     *
+     * @return the http servlet supplied by the fixture
+     */
     @RestMapping("/status")
     public HttpServlet status() {
       return new StatusServlet();

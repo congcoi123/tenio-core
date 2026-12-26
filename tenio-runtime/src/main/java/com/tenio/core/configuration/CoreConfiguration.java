@@ -53,6 +53,12 @@ import org.w3c.dom.Node;
  */
 public abstract class CoreConfiguration extends CommonConfiguration {
 
+  /**
+   * Creates configuration storage for a Core configuration implementation.
+   */
+  public CoreConfiguration() {
+  }
+
   private ConfigurationSource startupSource;
   private Map<String, ConfiguredStreamListener> configuredStreams = Map.of();
   private Map<String, NamedDatagramPlan> configuredDatagrams = Map.of();
@@ -96,7 +102,13 @@ public abstract class CoreConfiguration extends CommonConfiguration {
     return namedTransportPlan;
   }
 
-  /** Applies the prepared XML through the application's normal load override. */
+  /**
+   * Applies the prepared XML through the application's normal load override.
+   *
+   * @param file path to the configuration file
+   * @param source configuration source and overrides
+   * @throws Exception if the configuration cannot be loaded or startup fails
+   */
   public final void loadPrepared(String file, ConfigurationSource source) throws Exception {
     startupSource = source;
     try {

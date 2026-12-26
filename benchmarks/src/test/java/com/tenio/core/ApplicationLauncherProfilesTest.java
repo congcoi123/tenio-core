@@ -58,19 +58,43 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("Unit Test Cases For ApplicationLauncher Profiles")
 class ApplicationLauncherProfilesTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ApplicationLauncherProfilesTest() {
+    }
+
+    /**
+     * Temporary directory supplied by JUnit.
+     */
     @TempDir
     Path temporaryDirectory;
 
+    /**
+     * Tests xml selection is normalized and installed before component constructors run.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void xmlSelectionIsNormalizedAndInstalledBeforeComponentConstructorsRun() throws Exception {
         assertSelectedProfile(" world, world, ", "world");
     }
 
+    /**
+     * Tests xml selection excludes components for other profiles.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void xmlSelectionExcludesComponentsForOtherProfiles() throws Exception {
         assertSelectedProfile("game", "game");
     }
 
+    /**
+     * Tests command line profile takes precedence before component discovery.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void commandLineProfileTakesPrecedenceBeforeComponentDiscovery() throws Exception {
         var result = launch("args", writeConfiguration("game").toString(), "--profile=world");
@@ -80,6 +104,12 @@ class ApplicationLauncherProfilesTest {
         assertTrue(result.output().contains("Launcher profile probe completed: world"), result.output());
     }
 
+    /**
+     * Tests comma only profile fails before any application constructor.
+     *
+     * @param selection fixture selection
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(strings = {",", " , , "})
     void commaOnlyProfileFailsBeforeAnyApplicationConstructor(String selection) throws Exception {
@@ -91,6 +121,12 @@ class ApplicationLauncherProfilesTest {
         assertTrue(result.output().contains("Server.profile"), result.output());
     }
 
+    /**
+     * Tests omitted arguments load the embedded default profile before construction.
+     *
+     * @param mode fixture mode
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(strings = {"null", "empty"})
     void omittedArgumentsLoadTheEmbeddedDefaultProfileBeforeConstruction(String mode) throws Exception {
@@ -111,7 +147,11 @@ class ApplicationLauncherProfilesTest {
         assertTrue(result.output().contains("Launcher profile probe completed: " + expected), result.output());
     }
 
-    /** Omitted named XML profiles use the documented default before scanning components. */
+    /**
+     * Omitted named XML profiles use the documented default before scanning components.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void omittedXmlProfileUsesDefaultComponents() throws Exception {
         assertSelectedProfile(null, "default");

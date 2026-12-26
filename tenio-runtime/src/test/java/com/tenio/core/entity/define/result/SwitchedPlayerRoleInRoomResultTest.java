@@ -32,6 +32,16 @@ import org.junit.jupiter.api.Test;
  * Exercises switched player role in room result behavior through {@code testValueOf}.
  */
 class SwitchedPlayerRoleInRoomResultTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  SwitchedPlayerRoleInRoomResultTest() {
+  }
+
+  /**
+   * Verifies enum lookup by the declared constant name.
+   */
   @Test
   void testValueOf() {
     assertEquals("SUCCESS", SwitchedPlayerRoleInRoomResult.valueOf("SUCCESS").toString());

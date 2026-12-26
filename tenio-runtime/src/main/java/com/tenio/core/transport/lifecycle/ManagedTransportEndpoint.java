@@ -44,7 +44,20 @@ public final class ManagedTransportEndpoint {
   /**
    * Lifecycle states of a transport endpoint from creation through shutdown or failure.
    */
-  public enum State { NEW, STARTING, RUNNING, STOPPING, STOPPED, FAILED }
+  public enum State {
+    /** An endpoint has been created and start has not been requested. */
+    NEW,
+    /** The provider bind is in progress. */
+    STARTING,
+    /** The provider endpoint is active. */
+    RUNNING,
+    /** Shutdown of the provider endpoint is in progress. */
+    STOPPING,
+    /** Endpoint shutdown has completed. */
+    STOPPED,
+    /** The endpoint failed to start or stop. */
+    FAILED
+  }
 
   private final TransportRegistry registry;
   private final String providerId;
@@ -55,6 +68,14 @@ public final class ManagedTransportEndpoint {
   private Operation startup;
   private Operation shutdown;
 
+  /**
+   * Creates the owner for a configured provider endpoint.
+   *
+   * @param registry registry used to resolve the provider
+   * @param providerId the configured provider identifier
+   * @param config the endpoint configuration
+   * @param listener callback target for transport events
+   */
   public ManagedTransportEndpoint(TransportRegistry registry, String providerId,
                                   TransportServerConfig config, TransportListener listener) {
     this.registry = Objects.requireNonNull(registry, "registry");
@@ -66,10 +87,20 @@ public final class ManagedTransportEndpoint {
     this.listener = Objects.requireNonNull(listener, "listener");
   }
 
+  /**
+   * Reads the lifecycle state under the endpoint lock.
+   *
+   * @return the current lifecycle state
+   */
   public synchronized State state() {
     return state;
   }
 
+  /**
+   * Requests a provider bind for a new endpoint.
+   *
+   * @return the stage that completes when the endpoint starts or fails to bind
+   */
   public CompletionStage<Void> start() {
     Operation operation;
     synchronized (this) {
@@ -101,6 +132,11 @@ public final class ManagedTransportEndpoint {
     return operation.view();
   }
 
+  /**
+   * Requests shutdown and releases the provider endpoint when available.
+   *
+   * @return the stage that completes when endpoint shutdown finishes
+   */
   public CompletionStage<Void> stop() {
     Operation operation;
     TransportServer toStop;

@@ -54,19 +54,34 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For BinaryPacketFramer")
 class BinaryPacketFramerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    BinaryPacketFramerTest() {
+    }
+
   private BinaryPacketFramer framer;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     framer = new BinaryPacketFramer();
   }
 
+  /**
+   * Tests getBinaryPacketDecoder returns null before being set.
+   */
   @Test
   @DisplayName("getBinaryPacketDecoder returns null before being set")
   void testGetBinaryPacketDecoderIsNullBeforeSet() {
     assertNull(framer.getBinaryPacketDecoder());
   }
 
+  /**
+   * Tests setBinaryPacketDecoder and getBinaryPacketDecoder work correctly.
+   */
   @Test
   @DisplayName("setBinaryPacketDecoder and getBinaryPacketDecoder work correctly")
   void testSetAndGetBinaryPacketDecoder() {
@@ -75,6 +90,9 @@ class BinaryPacketFramerTest {
     assertEquals(decoder, framer.getBinaryPacketDecoder());
   }
 
+  /**
+   * Tests framing with empty byte array does not alter session state.
+   */
   @Test
   @DisplayName("framing with empty byte array does not alter session state")
   void testFramingWithEmptyArrayDoesNothing() {
@@ -88,6 +106,9 @@ class BinaryPacketFramerTest {
     verify(ConnectionContext.require(session), never()).getPendingPacket();
   }
 
+  /**
+   * Tests framing with header missing LENGTH_PREFIXED swallows exception and resets state.
+   */
   @Test
   @DisplayName("framing with header missing LENGTH_PREFIXED swallows exception and resets state")
   void testFramingWithMissingLengthPrefixedFlagResetsState() {
@@ -101,6 +122,9 @@ class BinaryPacketFramerTest {
     verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
   }
 
+  /**
+   * Tests framing with unsupported DataType swallows exception and resets state.
+   */
   @Test
   @DisplayName("framing with unsupported DataType swallows exception and resets state")
   void testFramingWithUnsupportedDataTypeResetsState() {
@@ -113,6 +137,9 @@ class BinaryPacketFramerTest {
     verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
   }
 
+  /**
+   * Tests framing a complete small packet calls onFramedResult on the listener.
+   */
   @Test
   @DisplayName("framing a complete small packet calls onFramedResult on the listener")
   void testFramingCompleteSmallPacketCallsListener() {
@@ -143,6 +170,9 @@ class BinaryPacketFramerTest {
     verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
   }
 
+  /**
+   * Tests framing a complete big-sized packet calls onFramedResult on the listener.
+   */
   @Test
   @DisplayName("framing a complete big-sized packet calls onFramedResult on the listener")
   void testFramingCompleteBigPacketCallsListener() {
@@ -171,6 +201,9 @@ class BinaryPacketFramerTest {
     verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
   }
 
+  /**
+   * Tests framing a big-sized packet with partial size bytes transitions to WAIT_DATA_SIZE_FRAGMENT.
+   */
   @Test
   @DisplayName(
       "framing a big-sized packet with partial size bytes transitions to WAIT_DATA_SIZE_FRAGMENT")
@@ -194,6 +227,9 @@ class BinaryPacketFramerTest {
     verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
   }
 
+  /**
+   * Tests framing in WAIT_DATA_SIZE_FRAGMENT state completes size and calls listener.
+   */
   @Test
   @DisplayName("framing in WAIT_DATA_SIZE_FRAGMENT state completes size and calls listener")
   void testFramingDataSizeFragmentCompletionCallsListener() {
@@ -228,6 +264,9 @@ class BinaryPacketFramerTest {
     verify(ConnectionContext.require(session)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
   }
 
+  /**
+   * Tests framing in WAIT_DATA_SIZE_FRAGMENT with too few bytes stays in fragment state.
+   */
   @Test
   @DisplayName("framing in WAIT_DATA_SIZE_FRAGMENT with too few bytes stays in fragment state")
   void testFramingDataSizeFragmentStillIncompleteContinuesWaiting() {
@@ -256,6 +295,9 @@ class BinaryPacketFramerTest {
     verify(listener, never()).onFramedResult(any(), any());
   }
 
+  /**
+   * Tests framing in WAIT_DATA state with partial data stays in WAIT_DATA.
+   */
   @Test
   @DisplayName("framing in WAIT_DATA state with partial data stays in WAIT_DATA")
   void testFramingPartialDataTransitionsToWaitData() {
@@ -282,6 +324,9 @@ class BinaryPacketFramerTest {
     verify(listener, never()).onFramedResult(any(), any());
   }
 
+  /**
+   * Tests framing two concatenated packets in one call invokes listener twice.
+   */
   @Test
   @DisplayName("framing two concatenated packets in one call invokes listener twice")
   void testFramingTwoConsecutivePacketsInOneCallCallsListenerTwice() {
@@ -310,6 +355,9 @@ class BinaryPacketFramerTest {
     verify(listener, times(2)).onFramedResult(session, decodedMessage);
   }
 
+  /**
+   * Tests big-sized fragment completes size field using getInt and transitions to WAIT_DATA.
+   */
   @Test
   @DisplayName("big-sized fragment completes size field using getInt and transitions to WAIT_DATA")
   void testFramingDataSizeFragmentBigSizedCompletesTransitionsToWaitData() {
@@ -338,6 +386,9 @@ class BinaryPacketFramerTest {
     verify(listener, never()).onFramedResult(any(), any());
   }
 
+  /**
+   * Tests handlePacketData throws IllegalStateException when expectedLength != buffer capacity.
+   */
   @Test
   @DisplayName("handlePacketData throws IllegalStateException when expectedLength != buffer capacity")
   void testHandlePacketDataThrowsWhenExpectedLengthMismatch() {
@@ -366,6 +417,9 @@ class BinaryPacketFramerTest {
     verify(listener, never()).onFramedResult(any(), any());
   }
 
+  /**
+   * Tests framing a packet with only partial size bytes transitions to WAIT_DATA_SIZE_FRAGMENT.
+   */
   @Test
   @DisplayName("framing a packet with only partial size bytes transitions to WAIT_DATA_SIZE_FRAGMENT")
   void testFramingWithPartialSizeBytesTransitionsToWaitDataSizeFragment() {

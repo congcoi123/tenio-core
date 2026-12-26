@@ -55,8 +55,17 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For RoomManagerImpl")
 class RoomManagerImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    RoomManagerImplTest() {
+    }
+
   private RoomManager roomManager;
 
+    /**
+     * Prepares the fixtures used by each test.
+     */
     @BeforeEach
   void setUp() {
     EventManager eventManager = EventManager.newInstance();
@@ -69,18 +78,27 @@ class RoomManagerImplTest {
     return room;
   }
 
+  /**
+   * Tests newInstance creates non-null manager.
+   */
   @Test
   @DisplayName("Test newInstance creates non-null manager")
   void testNewInstance() {
     assertNotNull(RoomManagerImpl.newInstance(EventManager.newInstance()));
   }
 
+  /**
+   * Tests getSnapshotRoomCount is zero initially.
+   */
   @Test
   @DisplayName("Test getSnapshotRoomCount is zero initially")
   void testGetRoomCountInitiallyZero() {
     assertEquals(0, roomManager.getSnapshotRoomCount());
   }
 
+  /**
+   * Tests addRoom increases room count.
+   */
   @Test
   @DisplayName("Test addRoom increases room count")
   void testAddRoomIncreasesCount() {
@@ -89,6 +107,9 @@ class RoomManagerImplTest {
     assertEquals(1, roomManager.getSnapshotRoomCount());
   }
 
+  /**
+   * Tests addRoom duplicate throws AddedDuplicatedRoomException.
+   */
   @Test
   @DisplayName("Test addRoom duplicate throws AddedDuplicatedRoomException")
   void testAddRoomDuplicateThrows() {
@@ -97,6 +118,9 @@ class RoomManagerImplTest {
     assertThrows(AddedDuplicatedRoomException.class, () -> roomManager.addRoom(room));
   }
 
+  /**
+   * Tests containsRoomId returns true when room exists.
+   */
   @Test
   @DisplayName("Test containsRoomId returns true when room exists")
   void testContainsRoomIdTrue() {
@@ -105,12 +129,18 @@ class RoomManagerImplTest {
     assertTrue(roomManager.containsRoomId(room.getId()));
   }
 
+  /**
+   * Tests containsRoomId returns false when room does not exist.
+   */
   @Test
   @DisplayName("Test containsRoomId returns false when room does not exist")
   void testContainsRoomIdFalse() {
     assertFalse(roomManager.containsRoomId(99999L));
   }
 
+  /**
+   * Tests containsRoomName returns true when room with that name exists.
+   */
   @Test
   @DisplayName("Test containsRoomName returns true when room with that name exists")
   void testContainsSnapshotRoomNameTrue() {
@@ -120,12 +150,18 @@ class RoomManagerImplTest {
     assertTrue(roomManager.containsSnapshotRoomName("MyRoom"));
   }
 
+  /**
+   * Tests containsSnapshotRoomName returns false when no such name exists.
+   */
   @Test
   @DisplayName("Test containsSnapshotRoomName returns false when no such name exists")
   void testContainsSnapshotRoomNameFalse() {
     assertFalse(roomManager.containsSnapshotRoomName("NonExistentRoom"));
   }
 
+  /**
+   * Tests getRoomById returns room when it exists.
+   */
   @Test
   @DisplayName("Test getRoomById returns room when it exists")
   void testGetRoomByIdFound() {
@@ -134,18 +170,27 @@ class RoomManagerImplTest {
     assertEquals(room, roomManager.getRoomById(room.getId()));
   }
 
+  /**
+   * Tests getRoomById returns null when room does not exist.
+   */
   @Test
   @DisplayName("Test getRoomById returns null when room does not exist")
   void testGetRoomByIdNotFound() {
     assertNull(roomManager.getRoomById(99999L));
   }
 
+  /**
+   * Tests getSnapshotRoomsList is empty initially.
+   */
   @Test
   @DisplayName("Test getSnapshotRoomsList is empty initially")
   void testGetSnapshotRoomsListInitiallyEmpty() {
     assertTrue(roomManager.getSnapshotRoomsList().isEmpty());
   }
 
+  /**
+   * Tests getSnapshotRoomsList contains added rooms.
+   */
   @Test
   @DisplayName("Test getSnapshotRoomsList contains added rooms")
   void testGetSnapshotRoomsListContainsRooms() {
@@ -156,6 +201,9 @@ class RoomManagerImplTest {
     assertEquals(2, roomManager.getSnapshotRoomsList().size());
   }
 
+  /**
+   * Tests getSnapshotRoomsListByName returns matching rooms.
+   */
   @Test
   @DisplayName("Test getSnapshotRoomsListByName returns matching rooms")
   void testGetSnapshotRoomsListByName() {
@@ -167,12 +215,18 @@ class RoomManagerImplTest {
     assertEquals(room, result.get(0));
   }
 
+  /**
+   * Tests getSnapshotRoomsListByName returns empty for unknown name.
+   */
   @Test
   @DisplayName("Test getSnapshotRoomsListByName returns empty for unknown name")
   void testGetSnapshotRoomsListByNameEmpty() {
     assertTrue(roomManager.getSnapshotRoomsListByName("Unknown").isEmpty());
   }
 
+  /**
+   * Tests computeRooms iterates all rooms.
+   */
   @Test
   @DisplayName("Test computeRooms iterates all rooms")
   void testComputeRooms() {
@@ -188,6 +242,9 @@ class RoomManagerImplTest {
     assertEquals(1, count.get());
   }
 
+  /**
+   * Tests computeRooms allows the callback to remove a room.
+   */
   @Test
   @DisplayName("computeRooms allows the callback to remove a room")
   void testComputeRoomsAllowsCallbackMutation() {
@@ -203,6 +260,9 @@ class RoomManagerImplTest {
     assertEquals(0, roomManager.getSnapshotRoomCount());
   }
 
+  /**
+   * Tests removeRoomById decreases room count.
+   */
   @Test
   @DisplayName("Test removeRoomById decreases room count")
   void testRemoveRoomById() {
@@ -213,6 +273,9 @@ class RoomManagerImplTest {
     assertEquals(0, roomManager.getSnapshotRoomCount());
   }
 
+  /**
+   * Tests configureMaxRooms limits room creation.
+   */
   @Test
   @DisplayName("Test configureMaxRooms limits room creation")
   void testConfigureMaxRooms() {
@@ -228,6 +291,9 @@ class RoomManagerImplTest {
     assertThrows(CreatedRoomException.class, () -> roomManager.createRoomWithOwner(setting, owner));
   }
 
+  /**
+   * Tests createRoomWithOwner creates and adds a room.
+   */
   @Test
   @DisplayName("Test createRoomWithOwner creates and adds a room")
   void testCreateRoomWithOwner() {
@@ -244,6 +310,9 @@ class RoomManagerImplTest {
     assertEquals(1, roomManager.getSnapshotRoomCount());
   }
 
+  /**
+   * Tests changeRoomName updates room name.
+   */
   @Test
   @DisplayName("Test changeRoomName updates room name")
   void testChangeRoomName() {
@@ -254,6 +323,9 @@ class RoomManagerImplTest {
     assertEquals("NewName", room.getName());
   }
 
+  /**
+   * Tests changeRoomPassword updates room password.
+   */
   @Test
   @DisplayName("Test changeRoomPassword updates room password")
   void testChangeRoomPassword() {
@@ -263,6 +335,9 @@ class RoomManagerImplTest {
     assertEquals("newpass", room.getPassword());
   }
 
+  /**
+   * Tests changeRoomCapacity with valid capacity updates room.
+   */
   @Test
   @DisplayName("Test changeRoomCapacity with valid capacity updates room")
   void testChangeRoomCapacityValid() {
@@ -274,6 +349,9 @@ class RoomManagerImplTest {
     assertEquals(10, room.getMaxSpectators());
   }
 
+  /**
+   * Tests changeRoomCapacity with too-small participants throws.
+   */
   @Test
   @DisplayName("Test changeRoomCapacity with too-small participants throws")
   void testChangeRoomCapacityTooSmallParticipantsThrows() {
@@ -283,6 +361,9 @@ class RoomManagerImplTest {
     assertThrows(IllegalArgumentException.class, () -> roomManager.changeRoomCapacity(room, 0, 10));
   }
 
+  /**
+   * Tests changeRoomCapacity with too-small spectators throws.
+   */
   @Test
   @DisplayName("Test changeRoomCapacity with too-small spectators throws")
   void testChangeRoomCapacityTooSmallSpectatorsThrows() {
@@ -292,6 +373,9 @@ class RoomManagerImplTest {
     assertThrows(IllegalArgumentException.class, () -> roomManager.changeRoomCapacity(room, 10, 0));
   }
 
+  /**
+   * Tests createRoom default method creates room without owner.
+   */
   @Test
   @DisplayName("Test createRoom default method creates room without owner")
   void testCreateRoomDefaultMethodCreatesRoomWithoutOwner() {
@@ -307,6 +391,9 @@ class RoomManagerImplTest {
     assertEquals(1, roomManager.getSnapshotRoomCount());
   }
 
+  /**
+   * Tests addRoomWithOwner throws when max rooms exceeded.
+   */
   @Test
   @DisplayName("Test addRoomWithOwner throws when max rooms exceeded")
   void testAddRoomWithOwnerThrowsWhenMaxRoomsExceeded() {
@@ -324,6 +411,9 @@ class RoomManagerImplTest {
     assertThrows(CreatedRoomException.class, () -> roomManager.addRoomWithOwner(room2, setting, owner));
   }
 
+  /**
+   * Tests addRoomWithOwner with non-null properties applies them to room.
+   */
   @Test
   @DisplayName("Test addRoomWithOwner with non-null properties applies them to room")
   void testAddRoomWithOwnerWithProperties() {
@@ -341,6 +431,9 @@ class RoomManagerImplTest {
     assertEquals(42, room.getProperty("key2"));
   }
 
+  /**
+   * Tests createRoomWithOwner with non-null properties applies them to room.
+   */
   @Test
   @DisplayName("Test createRoomWithOwner with non-null properties applies them to room")
   void testCreateRoomWithOwnerWithProperties() {
@@ -357,6 +450,9 @@ class RoomManagerImplTest {
     assertEquals("propVal", room.getProperty("propKey"));
   }
 
+  /**
+   * Tests clear() default method throws UnsupportedOperationException.
+   */
   @Test
   @DisplayName("clear() default method throws UnsupportedOperationException")
   void testClearDefaultMethodThrowsUnsupportedOperation() {

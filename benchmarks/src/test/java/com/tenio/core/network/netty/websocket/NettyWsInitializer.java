@@ -44,8 +44,17 @@ import javax.net.ssl.SSLEngine;
  */
 public final class NettyWsInitializer extends ChannelInitializer<SocketChannel> {
 
+  /**
+   * Fixture MAX HTTP CONTENT LENGTH.
+   */
   static final int MAX_HTTP_CONTENT_LENGTH = 16 * 1024;
+  /**
+   * Fixture MAX FRAME PAYLOAD LENGTH.
+   */
   static final int MAX_FRAME_PAYLOAD_LENGTH = 64 * 1024;
+  /**
+   * Fixture MAX MESSAGE LENGTH.
+   */
   static final int MAX_MESSAGE_LENGTH = 1024 * 1024;
   private static final int HANDSHAKE_TIMEOUT_SECONDS = 10;
 

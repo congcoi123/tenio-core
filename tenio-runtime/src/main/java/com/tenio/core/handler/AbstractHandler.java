@@ -74,6 +74,12 @@ import com.tenio.core.server.ServerImpl;
  */
 public abstract class AbstractHandler extends SystemLogger {
 
+  /**
+   * Creates a base handler with logging support.
+   */
+  public AbstractHandler() {
+  }
+
   private final Server server = ServerImpl.getInstance();
 
   /**

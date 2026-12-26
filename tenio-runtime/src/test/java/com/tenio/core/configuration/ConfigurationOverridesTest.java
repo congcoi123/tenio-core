@@ -53,9 +53,23 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class ConfigurationOverridesTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ConfigurationOverridesTest() {
+    }
+
+    /**
+     * Temporary directory supplied by JUnit.
+     */
     @TempDir
     Path directory;
 
+    /**
+     * Tests overrides every scalar configuration key even when its xml section is missing.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void overridesEveryScalarConfigurationKeyEvenWhenItsXmlSectionIsMissing() throws Exception {
         var file = writeXml("<Server><Network><Transports><Transport name=\"game\" provider=\"nio-tcp\" port=\"8032\"/></Transports></Network></Server>");
@@ -88,6 +102,11 @@ class ConfigurationOverridesTest {
         };
     }
 
+    /**
+     * Tests merges an explicit file and preserves empty values and equals signs.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void mergesAnExplicitFileAndPreservesEmptyValuesAndEqualsSigns() throws Exception {
         var file = writeXml("""
@@ -111,6 +130,11 @@ class ConfigurationOverridesTest {
         assertTrue(Files.readString(file).contains("<Property name=\"welcome\">old</Property>"));
     }
 
+    /**
+     * Tests overrides named endpoints and retains provider identity.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void overridesNamedEndpointsAndRetainsProviderIdentity() throws Exception {
         var config = load(read("--transport.motion.enabled=true", "--transport.motion.port=20005",
@@ -122,6 +146,12 @@ class ConfigurationOverridesTest {
                 config.get(CoreConfigurationType.NETWORK_HTTP));
     }
 
+    /**
+     * Tests labels the supplied scalar and exact socket fields only in the startup log.
+     *
+     * @param newline fixture newline
+     * @throws Exception if the fixture operation fails
+     */
     @ParameterizedTest
     @ValueSource(strings = {"\n", "\r\n"})
     void labelsTheSuppliedScalarAndExactSocketFieldsOnlyInTheStartupLog(String newline) throws Exception {
@@ -139,6 +169,11 @@ class ConfigurationOverridesTest {
         assertFalse(json.contains("[overridden]"), json);
     }
 
+    /**
+     * Tests preserves the original log if no overrides were supplied.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void preservesTheOriginalLogIfNoOverridesWereSupplied() throws Exception {
         var source = read();
@@ -146,6 +181,11 @@ class ConfigurationOverridesTest {
         assertEquals(json, source.formatStartupLog(json));
     }
 
+    /**
+     * Tests rejects invalid overrides.
+     *
+     * @param argument fixture argument
+     */
     @ParameterizedTest
     @ValueSource(strings = {"--unknown=55", "--server-name", "--socket.udp.cache-size=2",
             "--socket.tcp.port=65536", "--socket.udp.enabled=maybe", "--socket.http.port=bad",
@@ -154,12 +194,22 @@ class ConfigurationOverridesTest {
         assertThrows(IllegalArgumentException.class, () -> read(argument));
     }
 
+    /**
+     * Tests transport selection defaults to primary nio when omitted.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void transportSelectionDefaultsToPrimaryNioWhenOmitted() throws Exception {
         var config = load(read());
         assertEquals(2048, config.configuredStreams().get("game").maxConnections());
     }
 
+    /**
+     * Tests rejects duplicate and misplaced transport selection.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void rejectsDuplicateAndMisplacedTransportSelection() throws Exception {
         var property = "<Property name=\"tcp-transport-selection\">nio-default</Property>";
@@ -174,6 +224,11 @@ class ConfigurationOverridesTest {
         }
     }
 
+    /**
+     * Tests reused configuration cannot retain old opt in selection.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void reusedConfigurationCannotRetainOldOptInSelection() throws Exception {
         var config = new DefaultCoreConfiguration();

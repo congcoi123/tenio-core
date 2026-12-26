@@ -51,19 +51,36 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For DeadlockScanTask")
 class DeadlockScanTaskTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DeadlockScanTaskTest() {
+    }
+
   private DeadlockScanTask task;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     task = DeadlockScanTask.newInstance();
   }
 
+  /**
+   * Tests creating a new instance.
+   */
   @Test
   @DisplayName("Test creating a new instance")
   void testNewInstance() {
     assertNotNull(DeadlockScanTask.newInstance());
   }
 
+  /**
+   * Tests checkForDeadlockedThreads via reflection does not throw when no deadlock.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test checkForDeadlockedThreads via reflection does not throw when no deadlock")
   void testCheckForDeadlockedThreadsViaReflection() throws Exception {
@@ -74,6 +91,11 @@ class DeadlockScanTaskTest {
     method.invoke(task);
   }
 
+  /**
+   * Tests findMatchingThread finds the current thread by its ThreadInfo.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("findMatchingThread finds the current thread by its ThreadInfo")
   void testFindMatchingThreadFindsCurrentThread() throws Exception {
@@ -89,6 +111,11 @@ class DeadlockScanTaskTest {
     assertEquals(threadId, ((Thread) result).threadId());
   }
 
+  /**
+   * Tests findMatchingThread throws IllegalStateException when thread ID not found.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("findMatchingThread throws IllegalStateException when thread ID not found")
   void testFindMatchingThreadThrowsWhenNotFound() throws Exception {
@@ -105,6 +132,11 @@ class DeadlockScanTaskTest {
     }
   }
 
+  /**
+   * Tests findDeadlockedThreads uses findMonitorDeadlockedThreads when synchronizer not supported.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("findDeadlockedThreads uses findMonitorDeadlockedThreads when synchronizer not supported")
   void testFindDeadlockedThreadsMonitorOnly() throws Exception {
@@ -123,6 +155,11 @@ class DeadlockScanTaskTest {
     Mockito.verify(mockBean).findMonitorDeadlockedThreads();
   }
 
+  /**
+   * Tests checkForDeadlockedThreads returns early when info logging is disabled.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("checkForDeadlockedThreads returns early when info logging is disabled")
   void testCheckForDeadlockedThreadsReturnsEarlyWhenInfoDisabled() throws Exception {
@@ -136,6 +173,11 @@ class DeadlockScanTaskTest {
     }
   }
 
+  /**
+   * Tests checkForDeadlockedThreads catches IllegalStateException when thread not found.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("checkForDeadlockedThreads catches IllegalStateException when thread not found")
   void testCheckForDeadlockedThreadsCatchesIllegalStateException() throws Exception {
@@ -161,6 +203,11 @@ class DeadlockScanTaskTest {
     method.invoke(task);
   }
 
+  /**
+   * Tests checkForDeadlockedThreads logs info when a deadlocked thread is found.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("checkForDeadlockedThreads logs info when a deadlocked thread is found")
   void testCheckForDeadlockedThreadsWithDeadlockedThread() throws Exception {

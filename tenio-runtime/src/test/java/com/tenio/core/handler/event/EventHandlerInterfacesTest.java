@@ -51,6 +51,15 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For EventHandler Interfaces")
 class EventHandlerInterfacesTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    EventHandlerInterfacesTest() {
+    }
+
+  /**
+   * Tests eventReceivedMessageFromPlayer.
+   */
   @Test
   @DisplayName("Test EventReceivedMessageFromPlayer")
   void testEventReceivedMessageFromPlayer() {
@@ -59,6 +68,9 @@ class EventHandlerInterfacesTest {
     handler.onReceivedMessageFromPlayer(Mockito.mock(Player.class), Mockito.mock(DataCollection.class));
   }
 
+  /**
+   * Tests eventSendMessageToPlayer.
+   */
   @Test
   @DisplayName("Test EventSendMessageToPlayer")
   void testEventSendMessageToPlayer() {
@@ -67,6 +79,9 @@ class EventHandlerInterfacesTest {
     handler.onSendMessageToPlayer(Mockito.mock(Player.class), Mockito.mock(DataCollection.class));
   }
 
+  /**
+   * Tests eventServerInitialization.
+   */
   @Test
   @DisplayName("Test EventServerInitialization")
   void testEventServerInitialization() {
@@ -75,6 +90,9 @@ class EventHandlerInterfacesTest {
     handler.onServerInitialization("server");
   }
 
+  /**
+   * Tests eventDisconnectPlayer.
+   */
   @Test
   @DisplayName("Test EventDisconnectPlayer")
   void testEventDisconnectPlayer() {
@@ -83,6 +101,9 @@ class EventHandlerInterfacesTest {
     handler.onDisconnectPlayer(Mockito.mock(Player.class), PlayerDisconnectMode.IDLE);
   }
 
+  /**
+   * Tests eventWriteMessageToConnection.
+   */
   @Test
   @DisplayName("Test EventWriteMessageToConnection")
   void testEventWriteMessageToConnection() {
@@ -91,6 +112,9 @@ class EventHandlerInterfacesTest {
     handler.onWriteMessageToConnection(Mockito.mock(ConnectionContext.class), Mockito.mock(Packet.class));
   }
 
+  /**
+   * Tests eventBroadcastToChannel.
+   */
   @Test
   @DisplayName("Test EventBroadcastToChannel")
   void testEventBroadcastToChannel() {
@@ -100,6 +124,9 @@ class EventHandlerInterfacesTest {
         Mockito.mock(DataCollection.class));
   }
 
+  /**
+   * Tests eventRoomWillBeRemoved.
+   */
   @Test
   @DisplayName("Test EventRoomWillBeRemoved")
   void testEventRoomWillBeRemoved() {
@@ -108,6 +135,9 @@ class EventHandlerInterfacesTest {
     handler.onRoomWillBeRemoved(Mockito.mock(Room.class), RoomRemoveMode.WHEN_EMPTY);
   }
 
+  /**
+   * Tests eventPlayerLogin.
+   */
   @Test
   @DisplayName("Test EventPlayerLogin")
   void testEventPlayerLogin() {
@@ -116,6 +146,9 @@ class EventHandlerInterfacesTest {
     handler.onPlayerLogin(Mockito.mock(Player.class));
   }
 
+  /**
+   * Tests eventPlayerSubscribedChannel.
+   */
   @Test
   @DisplayName("Test EventPlayerSubscribedChannel")
   void testEventPlayerSubscribedChannel() {
@@ -124,6 +157,9 @@ class EventHandlerInterfacesTest {
     handler.onPlayerSubscribedChannel(Mockito.mock(Channel.class), Mockito.mock(Player.class));
   }
 
+  /**
+   * Tests eventChannelCreated.
+   */
   @Test
   @DisplayName("Test EventChannelCreated")
   void testEventChannelCreated() {
@@ -132,6 +168,9 @@ class EventHandlerInterfacesTest {
     handler.onChannelCreated(Mockito.mock(Channel.class));
   }
 
+  /**
+   * Tests eventServerTeardown.
+   */
   @Test
   @DisplayName("Test EventServerTeardown")
   void testEventServerTeardown() {
@@ -140,6 +179,9 @@ class EventHandlerInterfacesTest {
     handler.onServerTeardown("server");
   }
 
+  /**
+   * Tests eventFetchedCcuInfo.
+   */
   @Test
   @DisplayName("Test EventFetchedCcuInfo")
   void testEventFetchedCcuInfo() {
@@ -148,6 +190,9 @@ class EventHandlerInterfacesTest {
     handler.onFetchedCcuInfo(42);
   }
 
+  /**
+   * Tests eventChannelWillBeRemoved.
+   */
   @Test
   @DisplayName("Test EventChannelWillBeRemoved")
   void testEventChannelWillBeRemoved() {
@@ -156,6 +201,9 @@ class EventHandlerInterfacesTest {
     handler.onChannelWillBeRemoved(Mockito.mock(Channel.class));
   }
 
+  /**
+   * Tests eventPlayerJoinedRoomResult.
+   */
   @Test
   @DisplayName("Test EventPlayerJoinedRoomResult")
   void testEventPlayerJoinedRoomResult() {
@@ -165,6 +213,9 @@ class EventHandlerInterfacesTest {
         PlayerJoinedRoomResult.SUCCESS);
   }
 
+  /**
+   * Tests eventFetchedBandwidthInfo.
+   */
   @Test
   @DisplayName("Test EventFetchedBandwidthInfo")
   void testEventFetchedBandwidthInfo() {
@@ -174,6 +225,9 @@ class EventHandlerInterfacesTest {
     handler.onFetchedBandwidthInfo(1L, 2L, 3L, 4L, 5L, 6L, 7L);
   }
 
+  /**
+   * Tests eventPlayerConnectionRetry.
+   */
   @Test
   @DisplayName("Test EventPlayerConnectionRetry")
   void testEventPlayerConnectionRetry() {
@@ -184,6 +238,9 @@ class EventHandlerInterfacesTest {
     assertTrue(result.isEmpty());
   }
 
+  /**
+   * Tests eventPlayerBeforeLeaveRoom.
+   */
   @Test
   @DisplayName("Test EventPlayerBeforeLeaveRoom")
   void testEventPlayerBeforeLeaveRoom() {
@@ -193,6 +250,9 @@ class EventHandlerInterfacesTest {
         PlayerLeaveRoomMode.SESSION_CLOSED);
   }
 
+  /**
+   * Tests eventConnectionEstablishedResult.
+   */
   @Test
   @DisplayName("Test EventConnectionEstablishedResult")
   void testEventConnectionEstablishedResult() {
@@ -202,6 +262,9 @@ class EventHandlerInterfacesTest {
         ConnectionEstablishedResult.SUCCESS);
   }
 
+  /**
+   * Tests eventConnectionWillBeClosed.
+   */
   @Test
   @DisplayName("Test EventConnectionWillBeClosed")
   void testEventConnectionWillBeClosed() {
@@ -210,6 +273,9 @@ class EventHandlerInterfacesTest {
     handler.onConnectionWillBeClosed(Mockito.mock(ConnectionContext.class), PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
+  /**
+   * Tests eventPlayerUnsubscribedChannel.
+   */
   @Test
   @DisplayName("Test EventPlayerUnsubscribedChannel")
   void testEventPlayerUnsubscribedChannel() {
@@ -218,6 +284,9 @@ class EventHandlerInterfacesTest {
     handler.onPlayerUnsubscribedChannel(Mockito.mock(Channel.class), Mockito.mock(Player.class));
   }
 
+  /**
+   * Tests eventConnectionRefused.
+   */
   @Test
   @DisplayName("Test EventConnectionRefused")
   void testEventConnectionRefused() {

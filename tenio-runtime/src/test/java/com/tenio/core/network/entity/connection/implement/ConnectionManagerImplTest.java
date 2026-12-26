@@ -78,9 +78,18 @@ import org.mockito.ArgumentCaptor;
 @DisplayName("Unit Test Cases For SessionManagerImpl")
 class ConnectionManagerImplTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ConnectionManagerImplTest() {
+    }
+
   private ConnectionManager sessionManager;
   private PlayerIncarnationRegistry sessionRegistry;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     sessionManager = ConnectionManagerImpl.newInstance(EventManager.newInstance());
@@ -88,12 +97,18 @@ class ConnectionManagerImplTest {
     sessionManager.configureConnectionFilter(mock(ConnectionFilter.class));
   }
 
+  /**
+   * Tests newInstance creates a non-null session manager.
+   */
   @Test
   @DisplayName("Test newInstance creates a non-null session manager")
   void testNewInstance() {
     assertNotNull(sessionManager);
   }
 
+  /**
+   * Tests getSnapshotSessionsList returns empty list initially.
+   */
   @Test
   @DisplayName("Test getSnapshotSessionsList returns empty list initially")
   void testGetSnapshotSessionsListInitiallyEmpty() {
@@ -101,12 +116,18 @@ class ConnectionManagerImplTest {
     assertTrue(sessionManager.getSnapshotConnectionsList().isEmpty());
   }
 
+  /**
+   * Tests getSnapshotSessionCount returns 0 initially.
+   */
   @Test
   @DisplayName("Test getSnapshotSessionCount returns 0 initially")
   void testGetSnapshotSessionCountInitiallyZero() {
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
   }
 
+  /**
+   * Tests computeSessions with empty manager calls consumer.
+   */
   @Test
   @DisplayName("Test computeSessions with empty manager calls consumer")
   void testComputeSessionsWithEmptyManager() {
@@ -120,24 +141,36 @@ class ConnectionManagerImplTest {
     assertEquals(0, count.get());
   }
 
+  /**
+   * Tests getSessionBySocket returns null for unknown socket.
+   */
   @Test
   @DisplayName("Test getSessionBySocket returns null for unknown socket")
   void testGetSessionBySocketReturnsNullForUnknown() {
     assertNull(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(null));
   }
 
+  /**
+   * Tests getMessageConnectionById returns null for unknown connection ID.
+   */
   @Test
   @DisplayName("Test getMessageConnectionById returns null for unknown connection ID")
   void testGetMessageConnectionByIdReturnsNullForUnknown() {
     assertNull(sessionManager.getConnectionById(-1L));
   }
 
+  /**
+   * Tests getSessionByDatagram returns null for unknown convey.
+   */
   @Test
   @DisplayName("Test getSessionByDatagram returns null for unknown convey")
   void testGetSessionByDatagramReturnsNullForUnknown() {
     assertNull(sessionManager.getConnectionByDatagram(999));
   }
 
+  /**
+   * Tests addDatagramForSession throws when session is not TCP.
+   */
   @Test
   @DisplayName("Test addDatagramForSession throws when session is not TCP")
   void testAddDatagramForSessionThrowsWhenNotTcp() {
@@ -145,6 +178,9 @@ class ConnectionManagerImplTest {
     assertFalse(sessionManager.attachAuthenticatedDatagram(null, 1, session, null));
   }
 
+  /**
+   * Tests configureConnectionFilter does not throw.
+   */
   @Test
   @DisplayName("Test configureConnectionFilter does not throw")
   void testConfigureConnectionFilter() {
@@ -153,6 +189,9 @@ class ConnectionManagerImplTest {
     // no exception expected
   }
 
+  /**
+   * Tests configureOutboundQueuePolicy does not throw.
+   */
   @Test
   @DisplayName("Test configureOutboundQueuePolicy does not throw")
   void testConfigureOutboundQueuePolicy() {
@@ -161,6 +200,9 @@ class ConnectionManagerImplTest {
   }
 
 
+  /**
+   * Tests configureOutboundQueueSize does not throw.
+   */
   @Test
   @DisplayName("Test configureOutboundQueueSize does not throw")
   void testConfigureOutboundQueueSize() {
@@ -168,24 +210,36 @@ class ConnectionManagerImplTest {
   }
 
 
+  /**
+   * Tests configureSlowConsumingOutboundQueueWarningThreshold does not throw.
+   */
   @Test
   @DisplayName("Test configureSlowConsumingOutboundQueueWarningThreshold does not throw")
   void testConfigureSlowConsumingOutboundQueueWarningThreshold() {
     sessionManager.configureSlowConsumingOutboundQueueWarningThreshold(100);
   }
 
+  /**
+   * Tests configureMaxIdleTimeInSeconds does not throw.
+   */
   @Test
   @DisplayName("Test configureMaxIdleTimeInSeconds does not throw")
   void testConfigureMaxIdleTimeInSeconds() {
     sessionManager.configureMaxIdleTimeInSeconds(60);
   }
 
+  /**
+   * Tests emitEvent does not throw when eventManager has no subscribers.
+   */
   @Test
   @DisplayName("Test emitEvent does not throw when eventManager has no subscribers")
   void testEmitEvent() {
     sessionManager.emitEvent(ServerEvent.SERVER_INITIALIZATION, "test");
   }
 
+  /**
+   * Tests removeSession with UNKNOWN transport type does not throw.
+   */
   @Test
   @DisplayName("Test removeSession with UNKNOWN transport type does not throw")
   void testRemoveSessionWithUnknownTransport() {
@@ -196,6 +250,9 @@ class ConnectionManagerImplTest {
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
   }
 
+  /**
+   * Tests removeSession with TCP transport removes from physical connection index.
+   */
   @Test
   @DisplayName("Test removeSession with TCP transport removes from physical connection index")
   void testRemoveSessionWithTcpTransport() {
@@ -207,6 +264,9 @@ class ConnectionManagerImplTest {
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
   }
 
+  /**
+   * Tests removeSession with TCP+UDP transport removes UDP datagram entry.
+   */
   @Test
   @DisplayName("Test removeSession with TCP+UDP transport removes UDP datagram entry")
   void testRemoveSessionWithTcpAndUdpTransport() {
@@ -219,6 +279,9 @@ class ConnectionManagerImplTest {
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
   }
 
+  /**
+   * Tests removeSession with WEB_SOCKET transport removes from connection index.
+   */
   @Test
   @DisplayName("Test removeSession with WEB_SOCKET transport removes from connection index")
   void testRemoveSessionWithWebSocketTransport() {
@@ -229,6 +292,9 @@ class ConnectionManagerImplTest {
     assertEquals(0, sessionManager.getSnapshotConnectionCount());
   }
 
+  /**
+   * Tests addDatagramForSession happy path when session is TCP.
+   */
   @Test
   @DisplayName("Test addDatagramForSession happy path when session is TCP")
   void testAddDatagramForSessionWhenTcp() {
@@ -236,6 +302,9 @@ class ConnectionManagerImplTest {
     assertEquals(session, sessionManager.getConnectionByDatagram(42));
   }
 
+  /**
+   * Tests createMessageConnection creates an activated WEB_SOCKET session.
+   */
   @Test
   @DisplayName("createMessageConnection creates an activated WEB_SOCKET session")
   void testCreateMessageConnection() {
@@ -250,6 +319,9 @@ class ConnectionManagerImplTest {
     assertEquals(session, sessionManager.getConnectionById(session.getId()));
   }
 
+  /**
+   * Tests removeMessageConnectionById removes the session and decrements count.
+   */
   @Test
   @DisplayName("removeMessageConnectionById removes the session and decrements count")
   void testRemoveMessageConnectionById() {
@@ -346,6 +418,9 @@ class ConnectionManagerImplTest {
     return HistoricalSocketConnections.forManager(sessionManager).createSocketConnection(socket, keyFor(socket));
   }
 
+  /**
+   * Tests createSocketSession creates an activated TCP session.
+   */
   @Test
   @DisplayName("createSocketSession creates an activated TCP session")
   void testCreateSocketSession() {
@@ -361,6 +436,9 @@ class ConnectionManagerImplTest {
     assertEquals(session, HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel));
   }
 
+  /**
+   * Tests removeSessionBySocket removes the session and decrements count.
+   */
   @Test
   @DisplayName("removeSessionBySocket removes the session and decrements count")
   void testRemoveSessionBySocket() {
@@ -375,6 +453,9 @@ class ConnectionManagerImplTest {
     assertNull(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel));
   }
 
+  /**
+   * Tests tCP replacement keeps the logical player session after stale physical removal.
+   */
   @Test
   @DisplayName("TCP replacement keeps the logical player session after stale physical removal")
   void testTcpReplacementKeepsLogicalPlayerSessionAfterStaleRemoval() {
@@ -406,6 +487,9 @@ class ConnectionManagerImplTest {
     assertTrue(sessionRegistry.close("transport-player"));
   }
 
+  /**
+   * Tests tCP plus UDP removal clears the datagram route without closing the player session.
+   */
   @Test
   @DisplayName("TCP plus UDP removal clears the datagram route without closing the player session")
   void testTcpUdpRemovalPreservesPlayerSession() {
@@ -426,6 +510,9 @@ class ConnectionManagerImplTest {
     assertTrue(sessionRegistry.close("tcp-udp-player"));
   }
 
+  /**
+   * Tests webSocket removal closes only its physical placeholder, not the player session.
+   */
   @Test
   @DisplayName("WebSocket removal closes only its physical placeholder, not the player session")
   void testWebSocketRemovalDoesNotClosePlayerSession() {

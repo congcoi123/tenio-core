@@ -31,9 +31,21 @@ import com.tenio.core.bootstrap.annotation.Bootstrap;
 public class BootstrapApplication {
 
   /**
+   * Creates the bootstrap application fixture.
+   */
+  public BootstrapApplication() {
+  }
+
+  /**
    * Fixture world application type used by {@code BootstrapApplication}.
    */
   @Bootstrap(profile = "world")
   public static class WorldApplication {
+
+    /**
+     * Creates the world application fixture.
+     */
+    public WorldApplication() {
+    }
   }
 }

@@ -42,6 +42,15 @@ import org.mockito.ArgumentMatchers;
  */
 class ReliableStreamPacketWriterTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ReliableStreamPacketWriterTest() {
+    }
+
+  /**
+   * Tests delegates read only view and preserves caller buffer state.
+   */
   @Test
   void delegatesReadOnlyViewAndPreservesCallerBufferState() {
     ReliableStream stream = mock(ReliableStream.class);

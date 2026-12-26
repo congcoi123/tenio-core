@@ -45,6 +45,12 @@ public final class CircularDependenciesFixtures {
    */
   @Component
   public static class Leaf {
+
+      /**
+       * Creates the leaf fixture.
+       */
+      public Leaf() {
+      }
   }
 
   /**
@@ -52,8 +58,23 @@ public final class CircularDependenciesFixtures {
    */
   @Component(profile = "self")
   public static class SelfNode {
+
+    /**
+     * Creates the self node fixture.
+     */
+    public SelfNode() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code self}.
+     */
     @Autowired public SelfNode self;
+    /**
+     * Dependency injected into this fixture as {@code leaf}.
+     */
     @Autowired public Leaf leaf;
+    /**
+     * Dependency injected into this fixture as {@code excluded}.
+     */
     @Autowired(profile = "excluded") public Missing excluded;
   }
 
@@ -62,7 +83,19 @@ public final class CircularDependenciesFixtures {
    */
   @Component(profile = "mutual")
   public static class MutualA {
+
+    /**
+     * Creates the mutual A fixture.
+     */
+    public MutualA() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code peer}.
+     */
     @Autowired public MutualB peer;
+    /**
+     * Dependency injected into this fixture as {@code leaf}.
+     */
     @Autowired public Leaf leaf;
   }
 
@@ -71,7 +104,19 @@ public final class CircularDependenciesFixtures {
    */
   @Component(profile = "mutual")
   public static class MutualB {
+
+    /**
+     * Creates the mutual B fixture.
+     */
+    public MutualB() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code peer}.
+     */
     @Autowired public MutualA peer;
+    /**
+     * Dependency injected into this fixture as {@code leaf}.
+     */
     @Autowired public Leaf leaf;
   }
 
@@ -80,7 +125,19 @@ public final class CircularDependenciesFixtures {
    */
   @Component(profile = "three")
   public static class ThreeA {
+
+    /**
+     * Creates the three A fixture.
+     */
+    public ThreeA() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code next}.
+     */
     @Autowired public ThreeB next;
+    /**
+     * Dependency injected into this fixture as {@code leaf}.
+     */
     @Autowired public Leaf leaf;
   }
 
@@ -89,7 +146,19 @@ public final class CircularDependenciesFixtures {
    */
   @Component(profile = "three")
   public static class ThreeB {
+
+    /**
+     * Creates the three B fixture.
+     */
+    public ThreeB() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code next}.
+     */
     @Autowired public ThreeC next;
+    /**
+     * Dependency injected into this fixture as {@code leaf}.
+     */
     @Autowired public Leaf leaf;
   }
 
@@ -98,7 +167,19 @@ public final class CircularDependenciesFixtures {
    */
   @Component(profile = "three")
   public static class ThreeC {
+
+    /**
+     * Creates the three C fixture.
+     */
+    public ThreeC() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code next}.
+     */
     @Autowired public ThreeA next;
+    /**
+     * Dependency injected into this fixture as {@code leaf}.
+     */
     @Autowired public Leaf leaf;
   }
 
@@ -107,8 +188,23 @@ public final class CircularDependenciesFixtures {
    */
   @Component(profile = "optional")
   public static class OptionalA {
+
+    /**
+     * Creates the optional A fixture.
+     */
+    public OptionalA() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code peer}.
+     */
     @AutowiredAcceptNull public OptionalB peer;
+    /**
+     * Dependency injected into this fixture as {@code missing}.
+     */
     @AutowiredAcceptNull public Missing missing;
+    /**
+     * Dependency injected into this fixture as {@code leaf}.
+     */
     @Autowired public Leaf leaf;
   }
 
@@ -117,7 +213,19 @@ public final class CircularDependenciesFixtures {
    */
   @Component(profile = "optional")
   public static class OptionalB {
+
+    /**
+     * Creates the optional B fixture.
+     */
+    public OptionalB() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code peer}.
+     */
     @Autowired public OptionalA peer;
+    /**
+     * Dependency injected into this fixture as {@code leaf}.
+     */
     @Autowired public Leaf leaf;
   }
 
@@ -126,10 +234,22 @@ public final class CircularDependenciesFixtures {
    */
   @Component(profile = "lazy-named")
   public static class LazyNamedNode {
+
+    /**
+     * Creates the lazy named node fixture.
+     */
+    public LazyNamedNode() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code secondary}.
+     */
     @Autowired
     @AutowiredQualifier(name = "secondary")
     public LazyNamedNode secondary;
 
+    /**
+     * Dependency injected into this fixture as {@code leaf}.
+     */
     @Autowired public Leaf leaf;
   }
 
@@ -143,8 +263,19 @@ public final class CircularDependenciesFixtures {
    * Test named parent used by {@code CircularDependenciesFixtures}, with {@code inheritedLeaf} operations.
    */
   public abstract static class NamedParent {
+
+    /**
+     * Creates the named parent fixture.
+     */
+    public NamedParent() {
+    }
     @Autowired private Leaf inheritedLeaf;
 
+    /**
+     * Supplies inherited leaf for the fixture.
+     *
+     * @return the leaf supplied by the fixture
+     */
     public Leaf inheritedLeaf() {
       return inheritedLeaf;
     }
@@ -154,6 +285,15 @@ public final class CircularDependenciesFixtures {
    * Test named blue carrying {@code peer} for {@code CircularDependenciesFixtures}.
    */
   public static class NamedBlue extends NamedParent implements NamedContract {
+
+    /**
+     * Creates the named blue fixture.
+     */
+    public NamedBlue() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code peer}.
+     */
     @Autowired
     @AutowiredQualifier(name = "red")
     public NamedContract peer;
@@ -163,6 +303,15 @@ public final class CircularDependenciesFixtures {
    * Test named red carrying {@code peer} for {@code CircularDependenciesFixtures}.
    */
   public static class NamedRed extends NamedParent implements NamedContract {
+
+    /**
+     * Creates the named red fixture.
+     */
+    public NamedRed() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code peer}.
+     */
     @Autowired
     @AutowiredQualifier(name = "blue")
     public NamedContract peer;
@@ -173,11 +322,28 @@ public final class CircularDependenciesFixtures {
    */
   @BeanFactory(profile = "named-factory")
   public static class NamedFactory {
+
+    /**
+     * Creates the named factory fixture.
+     */
+    public NamedFactory() {
+    }
+
+    /**
+     * Supplies blue for the injection fixture.
+     *
+     * @return the named contract supplied by the fixture
+     */
     @Bean("blue")
     public NamedContract blue() {
       return new NamedBlue();
     }
 
+    /**
+     * Supplies red for the injection fixture.
+     *
+     * @return the named contract supplied by the fixture
+     */
     @Bean("red")
     public NamedContract red() {
       return new NamedRed();
@@ -189,10 +355,22 @@ public final class CircularDependenciesFixtures {
    */
   @Component(profile = "named-factory")
   public static class NamedConsumer {
+
+    /**
+     * Creates the named consumer fixture.
+     */
+    public NamedConsumer() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code blue}.
+     */
     @Autowired
     @AutowiredQualifier(name = "blue")
     public NamedContract blue;
 
+    /**
+     * Dependency injected into this fixture as {@code red}.
+     */
     @Autowired
     @AutowiredQualifier(name = "red")
     public NamedContract red;
@@ -208,8 +386,19 @@ public final class CircularDependenciesFixtures {
    * Test runtime parent used by {@code CircularDependenciesFixtures}, with {@code inheritedLeaf} operations.
    */
   public abstract static class RuntimeParent {
+
+    /**
+     * Creates the runtime parent fixture.
+     */
+    public RuntimeParent() {
+    }
     @Autowired private Leaf inheritedLeaf;
 
+    /**
+     * Supplies inherited leaf for the fixture.
+     *
+     * @return the leaf supplied by the fixture
+     */
     public Leaf inheritedLeaf() {
       return inheritedLeaf;
     }
@@ -219,7 +408,19 @@ public final class CircularDependenciesFixtures {
    * Test runtime product carrying {@code self}, {@code ownLeaf} for {@code CircularDependenciesFixtures}.
    */
   public static class RuntimeProduct extends RuntimeParent implements RuntimeContract {
+
+    /**
+     * Creates the runtime product fixture.
+     */
+    public RuntimeProduct() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code self}.
+     */
     @Autowired public RuntimeContract self;
+    /**
+     * Dependency injected into this fixture as {@code ownLeaf}.
+     */
     @Autowired public Leaf ownLeaf;
   }
 
@@ -228,6 +429,18 @@ public final class CircularDependenciesFixtures {
    */
   @BeanFactory(profile = "runtime-root")
   public static class RuntimeFactory {
+
+    /**
+     * Creates the runtime factory fixture.
+     */
+    public RuntimeFactory() {
+    }
+
+    /**
+     * Supplies product for the injection fixture.
+     *
+     * @return the runtime contract supplied by the fixture
+     */
     @Bean
     public RuntimeContract product() {
       return new RuntimeProduct();
@@ -250,7 +463,19 @@ public final class CircularDependenciesFixtures {
    * Test aliased product carrying {@code self}, {@code leaf} for {@code CircularDependenciesFixtures}.
    */
   public static class AliasedProduct implements AliasContract, AliasView {
+
+    /**
+     * Creates the aliased product fixture.
+     */
+    public AliasedProduct() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code self}.
+     */
     @Autowired public AliasContract self;
+    /**
+     * Dependency injected into this fixture as {@code leaf}.
+     */
     @Autowired public Leaf leaf;
   }
 
@@ -259,13 +484,29 @@ public final class CircularDependenciesFixtures {
    */
   @BeanFactory(profile = "aliases")
   public static class AliasFactory {
+
+    /**
+     * Creates the alias factory fixture.
+     */
+    public AliasFactory() {
+    }
     private final AliasedProduct shared = new AliasedProduct();
 
+    /**
+     * Supplies contract for the injection fixture.
+     *
+     * @return the alias contract supplied by the fixture
+     */
     @Bean
     public AliasContract contract() {
       return shared;
     }
 
+    /**
+     * Supplies view for the injection fixture.
+     *
+     * @return the alias view supplied by the fixture
+     */
     @Bean
     public AliasView view() {
       return shared;
@@ -283,6 +524,15 @@ public final class CircularDependenciesFixtures {
    * operations.
    */
   public static class EqualProduct implements EqualContract {
+
+    /**
+     * Creates the equal product fixture.
+     */
+    public EqualProduct() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code leaf}.
+     */
     @Autowired public Leaf leaf;
 
     @Override
@@ -301,11 +551,28 @@ public final class CircularDependenciesFixtures {
    */
   @BeanFactory(profile = "equal-products")
   public static class EqualFactory {
+
+    /**
+     * Creates the equal factory fixture.
+     */
+    public EqualFactory() {
+    }
+
+    /**
+     * Supplies left for the injection fixture.
+     *
+     * @return the equal contract supplied by the fixture
+     */
     @Bean("left")
     public EqualContract left() {
       return new EqualProduct();
     }
 
+    /**
+     * Supplies right for the injection fixture.
+     *
+     * @return the equal contract supplied by the fixture
+     */
     @Bean("right")
     public EqualContract right() {
       return new EqualProduct();
@@ -316,6 +583,15 @@ public final class CircularDependenciesFixtures {
    * Test null companion carrying {@code leaf} for {@code CircularDependenciesFixtures}.
    */
   public static class NullCompanion {
+
+    /**
+     * Creates the null companion fixture.
+     */
+    public NullCompanion() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code leaf}.
+     */
     @Autowired public Leaf leaf;
   }
 
@@ -325,11 +601,28 @@ public final class CircularDependenciesFixtures {
    */
   @BeanFactory(profile = "null-products")
   public static class NullFactory {
+
+    /**
+     * Creates the null factory fixture.
+     */
+    public NullFactory() {
+    }
+
+    /**
+     * Supplies absent for the injection fixture.
+     *
+     * @return the missing supplied by the fixture
+     */
     @Bean
     public Missing absent() {
       return null;
     }
 
+    /**
+     * Supplies companion for the injection fixture.
+     *
+     * @return the null companion supplied by the fixture
+     */
     @Bean
     public NullCompanion companion() {
       return new NullCompanion();
@@ -341,6 +634,15 @@ public final class CircularDependenciesFixtures {
    */
   @Component(profile = "broken-cycle")
   public static class BrokenA {
+
+    /**
+     * Creates the broken A fixture.
+     */
+    public BrokenA() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code peer}.
+     */
     @Autowired public BrokenB peer;
   }
 
@@ -349,7 +651,19 @@ public final class CircularDependenciesFixtures {
    */
   @Component(profile = "broken-cycle")
   public static class BrokenB {
+
+    /**
+     * Creates the broken B fixture.
+     */
+    public BrokenB() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code peer}.
+     */
     @Autowired public BrokenA peer;
+    /**
+     * Dependency injected into this fixture as {@code missing}.
+     */
     @Autowired public Missing missing;
   }
 
@@ -363,6 +677,15 @@ public final class CircularDependenciesFixtures {
    * Test broken optional product carrying {@code missing} for {@code CircularDependenciesFixtures}.
    */
   public static class BrokenOptionalProduct implements OptionalProductContract {
+
+    /**
+     * Creates the broken optional product fixture.
+     */
+    public BrokenOptionalProduct() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code missing}.
+     */
     @Autowired public Missing missing;
   }
 
@@ -371,6 +694,18 @@ public final class CircularDependenciesFixtures {
    */
   @BeanFactory(profile = "optional-broken-child")
   public static class BrokenOptionalFactory {
+
+    /**
+     * Creates the broken optional factory fixture.
+     */
+    public BrokenOptionalFactory() {
+    }
+
+    /**
+     * Supplies product for the injection fixture.
+     *
+     * @return the optional product contract supplied by the fixture
+     */
     @Bean
     public OptionalProductContract product() {
       return new BrokenOptionalProduct();
@@ -382,6 +717,15 @@ public final class CircularDependenciesFixtures {
    */
   @Component(profile = "optional-broken-child")
   public static class OptionalConsumer {
+
+    /**
+     * Creates the optional consumer fixture.
+     */
+    public OptionalConsumer() {
+    }
+    /**
+     * Dependency injected into this fixture as {@code product}.
+     */
     @AutowiredAcceptNull public OptionalProductContract product;
   }
 

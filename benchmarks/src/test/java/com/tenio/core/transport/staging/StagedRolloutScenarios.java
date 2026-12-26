@@ -68,7 +68,12 @@ public final class StagedRolloutScenarios {
 
   private StagedRolloutScenarios() { }
 
-  /** @param args unused */
+  /**
+   * Runs the staged rollout scenarios in a separate JVM.
+   *
+   * @param args unused command-line arguments
+   * @throws Exception if a workload cannot start or complete
+   */
   public static void main(String[] args) throws Exception {
     boundedWriterKeepsOrderAndRejectsWithoutPoisoningTail();
     passed("transport", "boundedWriterKeepsOrderAndRejectsWithoutPoisoningTail");
@@ -165,6 +170,9 @@ public final class StagedRolloutScenarios {
     System.out.println("benchmark-case category=" + category + " name=" + test);
   }
 
+  /**
+   * Default nio omits local companion.
+   */
   static void defaultNioOmitsLocalCompanion() {
     for (String value : new String[] {null, "nio-default", " nio-default "}) {
       var selection = HistoricalSelection.parse(value);
@@ -179,6 +187,9 @@ public final class StagedRolloutScenarios {
         .localStaged().orElseThrow().maxConnections() == 64, "upper configured bound");
   }
 
+  /**
+   * Invalid transport selections cannot enable A listener.
+   */
   static void invalidTransportSelectionsCannotEnableAListener() {
     for (String value : List.of("", " ", "auto", "local-staged", "nio", "legacy", "legacy-with-local-staged:19005:32",
         "legacy:19005:8", "nio-with-local-staged:0:8", "nio-with-local-staged:65536:8",
@@ -194,6 +205,9 @@ public final class StagedRolloutScenarios {
     }
   }
 
+  /**
+   * Companion selection rejects listener conflicts.
+   */
   static void companionSelectionRejectsListenerConflicts() {
     var selection = HistoricalSelection.parse("nio-with-local-staged:19005:8");
     for (int position = 0; position < 4; position++) {
@@ -214,6 +228,9 @@ public final class StagedRolloutScenarios {
     }
   }
 
+  /**
+   * Replacement selection owns only the configured port.
+   */
   static void replacementSelectionOwnsOnlyTheConfiguredPort() {
     var selection = HistoricalSelection.parse("local-staged-replacement:19005:32");
     require(selection.replacesPrimaryTcp(), "replacement suppresses the primary TCP listener");
@@ -227,6 +244,9 @@ public final class StagedRolloutScenarios {
     require(!HistoricalSelection.parse("nio-default").replacesPrimaryTcp(), "NIO remains default");
   }
 
+  /**
+   * Replacement rejects non local or unsupported configuration.
+   */
   static void replacementRejectsNonLocalOrUnsupportedConfiguration() {
     var selection = HistoricalSelection.parse("local-staged-replacement:19005:8");
     for (String address : new String[] {null, "0.0.0.0", "localhost", "::1", "127.0.0.2"}) {
@@ -243,6 +263,9 @@ public final class StagedRolloutScenarios {
         "127.0.0.1", 19005, false, false, -1));
   }
 
+  /**
+   * Replacement rejects invalid modes and bounds.
+   */
   static void replacementRejectsInvalidModesAndBounds() {
     for (String value : List.of("replacement", "local-staged-replacement",
         "local-staged-replacement:0:8", "local-staged-replacement:65536:8",
@@ -261,6 +284,11 @@ public final class StagedRolloutScenarios {
     }
   }
 
+  /**
+   * Local datagram delivery preserves packet and buffer boundaries.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void localDatagramDeliveryPreservesPacketAndBufferBoundaries() throws Exception {
     var loopback = InetAddress.getByName("127.0.0.1");
     try (var sender = DatagramChannel.open();
@@ -282,6 +310,11 @@ public final class StagedRolloutScenarios {
     }
   }
 
+  /**
+   * Local datagram delivery rejects unsupported peers and buffers.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void localDatagramDeliveryRejectsUnsupportedPeersAndBuffers() throws Exception {
     var loopback = new InetSocketAddress("127.0.0.1", 12345);
     var other = new InetSocketAddress("127.0.0.2", 12345);
@@ -310,6 +343,9 @@ public final class StagedRolloutScenarios {
     }
   }
 
+  /**
+   * Replacement udp requires an independent bounded local configuration.
+   */
   static void replacementUdpRequiresAnIndependentBoundedLocalConfiguration() {
     var selection = HistoricalSelection.parse("local-staged-replacement:19005:32");
     selection.validateReplacementWithUdp("127.0.0.1", 19005, 19006, 1, 1, 1024, false, 19004);
@@ -332,6 +368,9 @@ public final class StagedRolloutScenarios {
         "127.0.0.1", 19005, 19006, 1, 1, 65508, false, -1));
   }
 
+  /**
+   * Replacement http requires distinct fixed endpoint.
+   */
   static void replacementHttpRequiresDistinctFixedEndpoint() {
     var selection = HistoricalSelection.parse("local-staged-replacement:19005:32");
     selection.validateReplacementListeners("127.0.0.1", 19005, 19006, 1, 1, 1024, 19007, 19004);
@@ -352,6 +391,11 @@ public final class StagedRolloutScenarios {
         "127.0.0.1", 19005, 19006, 1, 1, 1024, true, 19004));
   }
 
+  /**
+   * Exclusive local datagram binds and reuses the exact port.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void exclusiveLocalDatagramBindsAndReusesTheExactPort() throws Exception {
     var loopback = InetAddress.getByName("127.0.0.1");
     int port;
@@ -570,6 +614,11 @@ public final class StagedRolloutScenarios {
     }
   }
 
+  /**
+   * Exclusive local datagram refuses existing owner.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void exclusiveLocalDatagramRefusesExistingOwner() throws Exception {
     var loopback = InetAddress.getByName("127.0.0.1");
     try (var occupied = new DatagramSocket(0, loopback);
@@ -599,6 +648,11 @@ public final class StagedRolloutScenarios {
     }
   }
 
+  /**
+   * Independent udp and tcp carry concurrent traffic.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void independentUdpAndTcpCarryConcurrentTraffic() throws Exception {
     var loopback = InetAddress.getByName("127.0.0.1");
     int port;
@@ -699,6 +753,11 @@ public final class StagedRolloutScenarios {
         "exact isolated UDP echo from selected endpoint");
   }
 
+  /**
+   * Bounded writer keeps order and rejects without poisoning tail.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void boundedWriterKeepsOrderAndRejectsWithoutPoisoningTail() throws Exception {
     var stream = new HeldStream();
     var writer = new OrderedReliablePacketWriter(stream, 2, 4);
@@ -726,6 +785,11 @@ public final class StagedRolloutScenarios {
     require(stream.closed, "drained close reaches stream");
   }
 
+  /**
+   * Failed writer drains its represented work.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void failedWriterDrainsItsRepresentedWork() throws Exception {
     var stream = new HeldStream();
     var writer = new OrderedReliablePacketWriter(stream, 3, 5);
@@ -743,6 +807,9 @@ public final class StagedRolloutScenarios {
     require(stream.bytes.equals(List.of(1)), "failed prefix is not skipped");
   }
 
+  /**
+   * Bounded directory retains owners and evicts least recently detached.
+   */
   static void boundedDirectoryRetainsOwnersAndEvictsLeastRecentlyDetached() {
     var directory = new StagedPlayerDirectory(2);
     var one = attach(directory, 1);
@@ -767,6 +834,11 @@ public final class StagedRolloutScenarios {
     three.retire();
   }
 
+  /**
+   * Replacement and explicit forget maintain accounting.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void replacementAndExplicitForgetMaintainAccounting() throws Exception {
     var directory = new StagedPlayerDirectory(1);
     var one = attach(directory, 1);
@@ -794,6 +866,11 @@ public final class StagedRolloutScenarios {
     three.retire();
   }
 
+  /**
+   * Slow factory does not block another connection.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void slowFactoryDoesNotBlockAnotherConnection() throws Exception {
     var entered = new CountDownLatch(1);
     var release = new CountDownLatch(1);
@@ -837,6 +914,11 @@ public final class StagedRolloutScenarios {
     }
   }
 
+  /**
+   * Stopping with an opening binding waits for its cleanup.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void stoppingWithAnOpeningBindingWaitsForItsCleanup() throws Exception {
     var opening = new CountDownLatch(1);
     var allowOpen = new CountDownLatch(1);
@@ -880,6 +962,11 @@ public final class StagedRolloutScenarios {
     }
   }
 
+  /**
+   * Rejected setup releases connection capacity.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void rejectedSetupReleasesConnectionCapacity() throws Exception {
     var errors = new LinkedBlockingQueue<Throwable>();
     var endpoint = new StreamPacketEndpoint(new NioTcpStreamTransportProvider(), 0, 1, 8, 1024,
@@ -903,6 +990,11 @@ public final class StagedRolloutScenarios {
     }
   }
 
+  /**
+   * Fresh endpoint rebinds with no prior ownership.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void freshEndpointRebindsWithNoPriorOwnership() throws Exception {
     var errors = new LinkedBlockingQueue<Throwable>();
     try (var executor = Executors.newSingleThreadExecutor()) {
@@ -949,6 +1041,11 @@ public final class StagedRolloutScenarios {
     }
   }
 
+  /**
+   * Peer close rejects late write without failing the route.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void peerCloseRejectsLateWriteWithoutFailingTheRoute() throws Exception {
     var opened = new LinkedBlockingQueue<StreamPacketEndpoint.ApplicationConnection>();
     var errors = new LinkedBlockingQueue<Throwable>();
@@ -979,6 +1076,11 @@ public final class StagedRolloutScenarios {
     }
   }
 
+  /**
+   * Rejected write during close awaits physical outcome.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void rejectedWriteDuringCloseAwaitsPhysicalOutcome() throws Exception {
     for (boolean broken : List.of(false, true)) {
       var stream = new ClosingStream();
@@ -1025,6 +1127,9 @@ public final class StagedRolloutScenarios {
     }
   }
 
+  /**
+   * Staged traffic statistics have bounded percentiles.
+   */
   static void stagedTrafficStatisticsHaveBoundedPercentiles() {
     var statistics = new StagedTrafficStatistics();
     require(statistics.snapshot().callbackP99UpperNanos() == 0, "empty callback histogram");
@@ -1047,10 +1152,20 @@ public final class StagedRolloutScenarios {
         "close rejection distinguished from other failure");
   }
 
+  /**
+   * Staged capacity workload measures traffic.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void stagedCapacityWorkloadMeasuresTraffic() throws Exception {
     capacityWorkload(HistoricalCapacity.defaults(0), 64, "staged-capacity-workload");
   }
 
+  /**
+   * Staged settings bound and exercise larger capacity.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   static void stagedSettingsBoundAndExerciseLargerCapacity() throws Exception {
     var defaults = HistoricalCapacity.defaults(0);
     require(defaults.maxConnections() == 8, "default remains eight");

@@ -34,4 +34,10 @@ import com.fasterxml.jackson.databind.annotation.JsonSerialize;
  */
 @JsonSerialize
 public class NoContent {
+
+  /**
+   * Creates an HTTP response with no body.
+   */
+  public NoContent() {
+  }
 }

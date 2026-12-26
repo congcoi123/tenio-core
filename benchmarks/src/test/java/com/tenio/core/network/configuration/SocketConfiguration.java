@@ -27,6 +27,11 @@ package com.tenio.core.network.configuration;
 
 /**
  * A configuration for a socket.
+ *
+ * @param name lookup name used by the fixture
+ * @param type transport type selected for the fixture
+ * @param port listener port used by the fixture
+ * @param cacheSize configured cache size
  */
 public record SocketConfiguration(String name, SocketConfigurationType type, int port, int cacheSize) {
 }

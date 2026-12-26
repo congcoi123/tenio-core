@@ -70,8 +70,19 @@ import org.junit.jupiter.api.Test;
 /** Regression tests for complete, finite wiring of cyclic singleton field dependencies. */
 class InjectorCircularDependenciesTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    InjectorCircularDependenciesTest() {
+    }
+
   private final Injector injector = new Injector();
 
+  /**
+   * Prepares the fixtures used by each test.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @BeforeEach
   @AfterEach
   void resetInjector() throws Exception {
@@ -79,6 +90,11 @@ class InjectorCircularDependenciesTest {
     injector.scanPackages(null);
   }
 
+  /**
+   * Tests self reference uses the registered instance and still wires other fields.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void selfReferenceUsesTheRegisteredInstanceAndStillWiresOtherFields() throws Exception {
     scan("self");
@@ -93,6 +109,11 @@ class InjectorCircularDependenciesTest {
         () -> assertNull(node.excluded));
   }
 
+  /**
+   * Tests mutual references reuse both registered instances.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void mutualReferencesReuseBothRegisteredInstances() throws Exception {
     scan("mutual");
@@ -110,6 +131,11 @@ class InjectorCircularDependenciesTest {
         () -> assertSame(leaf, second.leaf));
   }
 
+  /**
+   * Tests three bean cycle wires every member and its shared leaf.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void threeBeanCycleWiresEveryMemberAndItsSharedLeaf() throws Exception {
     scan("three");
@@ -131,6 +157,11 @@ class InjectorCircularDependenciesTest {
         () -> assertSame(leaf, third.leaf));
   }
 
+  /**
+   * Tests optional dependency can complete A cycle and missing optional bean remains null.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void optionalDependencyCanCompleteACycleAndMissingOptionalBeanRemainsNull() throws Exception {
     scan("optional");
@@ -149,6 +180,11 @@ class InjectorCircularDependenciesTest {
         () -> assertNull(first.missing));
   }
 
+  /**
+   * Tests named component created during wiring is also completely wired.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void namedComponentCreatedDuringWiringIsAlsoCompletelyWired() throws Exception {
     scan("lazy-named");
@@ -167,6 +203,11 @@ class InjectorCircularDependenciesTest {
         () -> assertSame(leaf, secondary.leaf));
   }
 
+  /**
+   * Tests named interface factory products form A cycle and receive inherited dependencies.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void namedInterfaceFactoryProductsFormACycleAndReceiveInheritedDependencies() throws Exception {
     scan("named-factory");
@@ -189,6 +230,11 @@ class InjectorCircularDependenciesTest {
         () -> assertNull(injector.getBean(NamedContract.class)));
   }
 
+  /**
+   * Tests unreferenced interface factory product receives its runtime and inherited fields.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void unreferencedInterfaceFactoryProductReceivesItsRuntimeAndInheritedFields() throws Exception {
     scan("runtime-root");
@@ -202,6 +248,11 @@ class InjectorCircularDependenciesTest {
         () -> assertSame(leaf, product.inheritedLeaf()));
   }
 
+  /**
+   * Tests factory aliases retain one completely wired object.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void factoryAliasesRetainOneCompletelyWiredObject() throws Exception {
     scan("aliases");
@@ -215,6 +266,11 @@ class InjectorCircularDependenciesTest {
         () -> assertSame(leaf, product.leaf));
   }
 
+  /**
+   * Tests distinct factory objects that compare equal are both wired.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void distinctFactoryObjectsThatCompareEqualAreBothWired() throws Exception {
     scan("equal-products");
@@ -232,6 +288,11 @@ class InjectorCircularDependenciesTest {
         () -> assertSame(leaf, right.leaf));
   }
 
+  /**
+   * Tests null factory products do not prevent other beans from being wired.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void nullFactoryProductsDoNotPreventOtherBeansFromBeingWired() throws Exception {
     scan("null-products");
@@ -245,6 +306,11 @@ class InjectorCircularDependenciesTest {
         () -> assertSame(leaf, companion.leaf));
   }
 
+  /**
+   * Tests rescanning builds A fresh completely wired cycle.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void rescanningBuildsAFreshCompletelyWiredCycle() throws Exception {
     scan("mutual");
@@ -271,6 +337,11 @@ class InjectorCircularDependenciesTest {
     assertSame(injector.getBean(SelfNode.class), injector.getBean(SelfNode.class).self);
   }
 
+  /**
+   * Tests required failure in A cycle clears previous and partial beans and allows retry.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void requiredFailureInACycleClearsPreviousAndPartialBeansAndAllowsRetry() throws Exception {
     scan("self");
@@ -294,6 +365,9 @@ class InjectorCircularDependenciesTest {
     assertSame(injector.getBean(Leaf.class), current.leaf);
   }
 
+  /**
+   * Tests present optional factory product cannot hide its missing required dependency.
+   */
   @Test
   void presentOptionalFactoryProductCannotHideItsMissingRequiredDependency() {
     var failure = assertThrows(NoImplementedClassFoundException.class,

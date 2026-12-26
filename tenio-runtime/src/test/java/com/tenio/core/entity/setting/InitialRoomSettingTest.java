@@ -45,6 +45,16 @@ import org.junit.jupiter.api.Test;
  * testBuilderNewInstance2} and related scenarios.
  */
 class InitialRoomSettingTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  InitialRoomSettingTest() {
+  }
+
+  /**
+   * Tests builder build.
+   */
   @Test
   void testBuilderBuild() {
     InitialRoomSetting actualBuildResult = InitialRoomSetting.Builder.newInstance().build();
@@ -60,6 +70,9 @@ class InitialRoomSettingTest {
     assertNull(actualBuildResult.getName());
   }
 
+  /**
+   * Tests builder new instance.
+   */
   @Test
   void testBuilderNewInstance() {
     InitialRoomSetting.Builder actualNewInstanceResult = InitialRoomSetting.Builder.newInstance();
@@ -71,11 +84,17 @@ class InitialRoomSettingTest {
     actualNewInstanceResult.setRoomRemoveMode(RoomRemoveMode.WHEN_EMPTY);
   }
 
+  /**
+   * Tests builder new Instance2.
+   */
   @Test
   void testBuilderNewInstance2() {
     InitialRoomSetting.Builder.newInstance();
   }
 
+  /**
+   * Tests builder set room credential validated strategy.
+   */
   @Test
   void testBuilderSetRoomCredentialValidatedStrategy() {
     InitialRoomSetting.Builder newInstanceResult = InitialRoomSetting.Builder.newInstance();
@@ -84,6 +103,9 @@ class InitialRoomSettingTest {
             RoomCredentialValidatedStrategy.class));
   }
 
+  /**
+   * Tests builder set room credential validated Strategy2.
+   */
   @Test
   void testBuilderSetRoomCredentialValidatedStrategy2() {
     InitialRoomSetting.Builder newInstanceResult = InitialRoomSetting.Builder.newInstance();
@@ -92,6 +114,9 @@ class InitialRoomSettingTest {
             DefaultRoomCredentialValidatedStrategy.class));
   }
 
+  /**
+   * Tests builder set room player slot generated strategy.
+   */
   @Test
   void testBuilderSetRoomPlayerSlotGeneratedStrategy() {
     InitialRoomSetting.Builder newInstanceResult = InitialRoomSetting.Builder.newInstance();
@@ -100,6 +125,9 @@ class InitialRoomSettingTest {
             RoomPlayerSlotGeneratedStrategy.class));
   }
 
+  /**
+   * Tests getters return expected values.
+   */
   @Test
   void testGettersReturnExpectedValues() {
     Map<String, Object> props = Map.of("key", "value");
@@ -128,6 +156,9 @@ class InitialRoomSettingTest {
     assertTrue(setting.toString().contains("room1"));
   }
 
+  /**
+   * Tests build when strategies are pre set.
+   */
   @Test
   void testBuildWhenStrategiesArePreSet() {
     InitialRoomSetting setting = InitialRoomSetting.Builder.newInstance()

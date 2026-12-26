@@ -32,6 +32,9 @@ import com.tenio.core.bootstrap.annotation.Component;
 @Component(profile = "world")
 public class WorldLauncherComponent {
 
+  /**
+   * Creates the world launcher component fixture.
+   */
   public WorldLauncherComponent() {
     LauncherProfileApplication.recordConstruction("world", true);
   }

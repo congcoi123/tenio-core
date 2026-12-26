@@ -32,6 +32,16 @@ import org.junit.jupiter.api.Test;
  * Exercises configuration handler behavior through {@code testConstructor}.
  */
 class ConfigurationHandlerTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  ConfigurationHandlerTest() {
+  }
+
+  /**
+   * Tests constructor.
+   */
   @Test
   void testConstructor() {
     assertNull((new ConfigurationHandler()).getConfiguration());

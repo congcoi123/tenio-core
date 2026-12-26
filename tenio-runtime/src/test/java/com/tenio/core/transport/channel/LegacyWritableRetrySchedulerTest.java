@@ -48,6 +48,15 @@ import org.junit.jupiter.api.Test;
  */
 class LegacyWritableRetrySchedulerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    LegacyWritableRetrySchedulerTest() {
+    }
+
+  /**
+   * Tests bounds and deduplicates readiness tickets.
+   */
   @Test
   void boundsAndDeduplicatesReadinessTickets() {
     SelectionKey key = validKey();
@@ -64,6 +73,9 @@ class LegacyWritableRetrySchedulerTest {
     assertEquals(0, scheduler.pendingCount());
   }
 
+  /**
+   * Tests retired generation cannot dispatch queued ticket.
+   */
   @Test
   void retiredGenerationCannotDispatchQueuedTicket() {
     SelectionKey key = validKey();
@@ -79,6 +91,9 @@ class LegacyWritableRetrySchedulerTest {
     assertEquals(0, scheduler.registrationCount());
   }
 
+  /**
+   * Tests reports full queue without leaving registration pending.
+   */
   @Test
   void reportsFullQueueWithoutLeavingRegistrationPending() {
     SelectionKey first = validKey();
@@ -94,6 +109,11 @@ class LegacyWritableRetrySchedulerTest {
   }
 
 
+  /**
+   * Tests concurrent writable signals produce only one pending ticket.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void concurrentWritableSignalsProduceOnlyOnePendingTicket() throws Exception {
     SelectionKey key = validKey();
@@ -124,6 +144,9 @@ class LegacyWritableRetrySchedulerTest {
     assertEquals(1, callbacks.get());
   }
 
+  /**
+   * Tests queued ticket from retired registration cannot reach replacement.
+   */
   @Test
   void queuedTicketFromRetiredRegistrationCannotReachReplacement() {
     SelectionKey key = validKey();
@@ -145,6 +168,11 @@ class LegacyWritableRetrySchedulerTest {
     assertEquals(1, replacementCallbacks.get());
   }
 
+  /**
+   * Tests retirement waits for an already claimed worker callback.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void retirementWaitsForAnAlreadyClaimedWorkerCallback() throws Exception {
     SelectionKey key = validKey();
@@ -180,6 +208,9 @@ class LegacyWritableRetrySchedulerTest {
     assertEquals(LegacyWritableRetryScheduler.SignalResult.STALE, scheduler.signal(key, 30));
   }
 
+  /**
+   * Tests shutdown invalidates queued tickets and rejects new registrations.
+   */
   @Test
   void shutdownInvalidatesQueuedTicketsAndRejectsNewRegistrations() {
     SelectionKey key = validKey();
@@ -200,6 +231,11 @@ class LegacyWritableRetrySchedulerTest {
     assertEquals(0, callbacks.get());
   }
 
+  /**
+   * Tests shutdown waits for in flight worker callback.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void shutdownWaitsForInFlightWorkerCallback() throws Exception {
     SelectionKey key = validKey();
@@ -237,6 +273,11 @@ class LegacyWritableRetrySchedulerTest {
   }
 
 
+  /**
+   * Tests multiple workers drain distinct registrations and shutdown fences remainder.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void multipleWorkersDrainDistinctRegistrationsAndShutdownFencesRemainder() throws Exception {
     LegacyWritableRetryScheduler scheduler = new LegacyWritableRetryScheduler(8);
@@ -279,6 +320,11 @@ class LegacyWritableRetrySchedulerTest {
     assertEquals(8, callbacks.get(), "shutdown must discard tickets not yet dispatched");
   }
 
+  /**
+   * Tests retirement for session close waits for blocked retry callback.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void retirementForSessionCloseWaitsForBlockedRetryCallback() throws Exception {
     SelectionKey key = validKey();
@@ -312,6 +358,9 @@ class LegacyWritableRetrySchedulerTest {
   }
 
 
+  /**
+   * Tests callback failure does not leave registration permanently pending.
+   */
   @Test
   void callbackFailureDoesNotLeaveRegistrationPermanentlyPending() {
     SelectionKey key = validKey();
@@ -331,6 +380,11 @@ class LegacyWritableRetrySchedulerTest {
     assertEquals(2, attempts.get());
   }
 
+  /**
+   * Tests concurrent shutdown callers share the callback quiescence boundary.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void concurrentShutdownCallersShareTheCallbackQuiescenceBoundary() throws Exception {
     SelectionKey key = validKey();
@@ -377,6 +431,11 @@ class LegacyWritableRetrySchedulerTest {
     assertEquals(0, scheduler.pendingCount());
   }
 
+  /**
+   * Tests shutdown does not hold lifecycle lock while waiting for callback.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void shutdownDoesNotHoldLifecycleLockWhileWaitingForCallback() throws Exception {
     SelectionKey key = validKey();
@@ -417,6 +476,11 @@ class LegacyWritableRetrySchedulerTest {
     assertEquals(0, scheduler.registrationCount());
   }
 
+  /**
+   * Tests callbacks can join shutdown without deadlocking each other.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void callbacksCanJoinShutdownWithoutDeadlockingEachOther() throws Exception {
     SelectionKey first = validKey();
@@ -452,6 +516,9 @@ class LegacyWritableRetrySchedulerTest {
     assertEquals(0, scheduler.pendingCount());
   }
 
+  /**
+   * Tests invalid selection key is rejected and does not consume queue capacity.
+   */
   @Test
   void invalidSelectionKeyIsRejectedAndDoesNotConsumeQueueCapacity() {
     SelectionKey invalid = mock(SelectionKey.class);
@@ -465,6 +532,9 @@ class LegacyWritableRetrySchedulerTest {
     assertEquals(1, scheduler.pendingCount());
   }
 
+  /**
+   * Tests repeated shutdown is idempotent and leaves no registrations.
+   */
   @Test
   void repeatedShutdownIsIdempotentAndLeavesNoRegistrations() {
     LegacyWritableRetryScheduler scheduler = new LegacyWritableRetryScheduler(2);
@@ -483,6 +553,9 @@ class LegacyWritableRetrySchedulerTest {
     assertTrue(scheduler.isShutdown());
   }
 
+  /**
+   * Tests stale ticket after replacement does not block replacement ticket.
+   */
   @Test
   void staleTicketAfterReplacementDoesNotBlockReplacementTicket() {
     SelectionKey key = validKey();

@@ -38,6 +38,12 @@ import com.tenio.core.network.entity.outbound.packet.Packet;
  */
 public class DefaultOutboundQueuePolicy implements OutboundQueuePolicy {
 
+    /**
+     * Creates the default outbound queue policy.
+     */
+    public DefaultOutboundQueuePolicy() {
+    }
+
     private static final float NINETY_PERCENT_FULL = 90.0f;
 
     @Override

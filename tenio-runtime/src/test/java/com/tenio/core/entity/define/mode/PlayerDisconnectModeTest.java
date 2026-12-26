@@ -33,6 +33,15 @@ import org.junit.jupiter.api.Test;
  */
 class PlayerDisconnectModeTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    PlayerDisconnectModeTest() {
+    }
+
+  /**
+   * Verifies enum lookup by the declared constant name.
+   */
   @Test
   void testValueOf() {
     assertEquals("CLIENT_REQUEST", PlayerDisconnectMode.valueOf("CLIENT_REQUEST").toString());

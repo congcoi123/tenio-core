@@ -51,9 +51,18 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ConfigurationAssessment")
 class ConfigurationAssessmentTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ConfigurationAssessmentTest() {
+    }
+
   private EventManager eventManager;
   private CoreConfiguration configuration;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     eventManager = mock(EventManager.class);
@@ -61,12 +70,18 @@ class ConfigurationAssessmentTest {
     when(configuration.hasNamedTransportPlan()).thenReturn(true);
   }
 
+  /**
+   * Tests newInstance creates a non-null assessment.
+   */
   @Test
   @DisplayName("newInstance creates a non-null assessment")
   void testNewInstanceCreatesNonNull() {
     assertNotNull(ConfigurationAssessment.newInstance(eventManager, configuration));
   }
 
+  /**
+   * Tests assess passes when keep-player-on-disconnection is false and no network configs.
+   */
   @Test
   @DisplayName("assess passes when keep-player-on-disconnection is false and no network configs")
   void testAssessPassesWhenKeepPlayerOffAndNoNetworkConfigs() {
@@ -79,6 +94,9 @@ class ConfigurationAssessmentTest {
     assertDoesNotThrow(assessment::assess);
   }
 
+  /**
+   * Tests assess throws NotDefinedSubscribersException when reconnection enabled but subscribers missing.
+   */
   @Test
   @DisplayName("assess throws NotDefinedSubscribersException when reconnection enabled but subscribers missing")
   void testAssessThrowsWhenReconnectionSubscribersMissing() {
@@ -92,6 +110,9 @@ class ConfigurationAssessmentTest {
     assertThrows(NotDefinedSubscribersException.class, assessment::assess);
   }
 
+  /**
+   * Tests assess passes when reconnection enabled and both subscribers defined.
+   */
   @Test
   @DisplayName("assess passes when reconnection enabled and both subscribers defined")
   void testAssessPassesWhenReconnectionSubscribersDefined() {
@@ -107,6 +128,9 @@ class ConfigurationAssessmentTest {
     assertDoesNotThrow(assessment::assess);
   }
 
+  /**
+   * Tests assess throws NotDefinedSubscribersException when TCP+UDP configured but datagram subscribers missing.
+   */
   @Test
   @DisplayName("assess throws NotDefinedSubscribersException when TCP+UDP configured but datagram subscribers missing")
   void testAssessThrowsWhenTcpUdpWithoutDatagramSubscribers() {
@@ -123,6 +147,9 @@ class ConfigurationAssessmentTest {
     assertThrows(NotDefinedSubscribersException.class, assessment::assess);
   }
 
+  /**
+   * Tests assess passes when TCP+UDP configured and datagram subscribers defined.
+   */
   @Test
   @DisplayName("assess passes when TCP+UDP configured and datagram subscribers defined")
   void testAssessPassesWhenTcpUdpWithDatagramSubscribersDefined() {
@@ -139,6 +166,9 @@ class ConfigurationAssessmentTest {
     assertDoesNotThrow(assessment::assess);
   }
 
+  /**
+   * Tests assess throws ConfigurationException when UDP configured without TCP.
+   */
   @Test
   @DisplayName("assess throws ConfigurationException when UDP configured without TCP")
   void testAssessThrowsWhenUdpWithoutTcp() {
@@ -151,6 +181,9 @@ class ConfigurationAssessmentTest {
     assertThrows(ConfigurationException.class, assessment::assess);
   }
 
+  /**
+   * Tests assess passes when only TCP is configured.
+   */
   @Test
   @DisplayName("assess passes when only TCP is configured")
   void testAssessPassesWhenOnlyTcpConfigured() {

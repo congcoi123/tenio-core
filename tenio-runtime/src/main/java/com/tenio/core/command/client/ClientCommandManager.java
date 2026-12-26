@@ -51,6 +51,13 @@ public final class ClientCommandManager extends SystemLogger {
 
     /**
      * Coarse lifetime duration diagnostics; p95 is the upper bound of a power-of-two bucket.
+     *
+     * @param completed number of completed invocations
+     * @param failures number of invocations that failed
+     * @param averageNanos mean observed execution time in nanoseconds
+     * @param p95UpperBoundNanos upper bound of the bucket containing the 95th percentile, in nanoseconds
+     * @param maximumNanos maximum observed execution time in nanoseconds
+     * @param outstanding number of queued and running invocations
      */
     public record ExecutionStatistics(
             long completed,

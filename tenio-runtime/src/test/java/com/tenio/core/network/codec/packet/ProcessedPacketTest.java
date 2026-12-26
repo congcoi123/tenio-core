@@ -41,31 +41,52 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ProcessedPacket")
 class ProcessedPacketTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    ProcessedPacketTest() {
+    }
+
   private ProcessedPacket packet;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     packet = ProcessedPacket.newInstance();
   }
 
+  /**
+   * Tests newInstance returns a non-null ProcessedPacket.
+   */
   @Test
   @DisplayName("newInstance returns a non-null ProcessedPacket")
   void testNewInstanceNotNull() {
     assertNotNull(packet);
   }
 
+  /**
+   * Tests initial data is null.
+   */
   @Test
   @DisplayName("initial data is null")
   void testInitialDataIsNull() {
     assertNull(packet.getData());
   }
 
+  /**
+   * Tests initial packetReadState is null.
+   */
   @Test
   @DisplayName("initial packetReadState is null")
   void testInitialPacketReadStateIsNull() {
     assertNull(packet.getPacketReadState());
   }
 
+  /**
+   * Tests setData and getData round-trip.
+   */
   @Test
   @DisplayName("setData and getData round-trip")
   void testSetAndGetData() {
@@ -74,6 +95,9 @@ class ProcessedPacketTest {
     assertArrayEquals(data, packet.getData());
   }
 
+  /**
+   * Tests setPacketReadState and getPacketReadState round-trip.
+   */
   @Test
   @DisplayName("setPacketReadState and getPacketReadState round-trip")
   void testSetAndGetPacketReadState() {
@@ -81,6 +105,9 @@ class ProcessedPacketTest {
     assertEquals(PacketReadState.WAIT_DATA, packet.getPacketReadState());
   }
 
+  /**
+   * Tests toString reports null when data is null.
+   */
   @Test
   @DisplayName("toString reports null when data is null")
   void testToStringWithNullData() {
@@ -88,6 +115,9 @@ class ProcessedPacketTest {
     assertTrue(str.contains("null"));
   }
 
+  /**
+   * Tests toString reports byte count when data is set.
+   */
   @Test
   @DisplayName("toString reports byte count when data is set")
   void testToStringWithData() {
@@ -96,6 +126,9 @@ class ProcessedPacketTest {
     assertTrue(str.contains("5"));
   }
 
+  /**
+   * Tests toString contains packetReadState field.
+   */
   @Test
   @DisplayName("toString contains packetReadState field")
   void testToStringContainsState() {

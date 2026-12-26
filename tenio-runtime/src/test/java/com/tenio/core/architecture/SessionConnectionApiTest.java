@@ -41,6 +41,18 @@ import org.junit.jupiter.api.Test;
 
 /** Checks the new names and role boundary at the start of the 2.0 migration. */
 class SessionConnectionApiTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  SessionConnectionApiTest() {
+  }
+
+  /**
+   * Tests player and connection have distinct public types.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void playerAndConnectionHaveDistinctPublicTypes() throws Exception {
     assertNotEquals(Player.class, Connection.class);
@@ -58,6 +70,9 @@ class SessionConnectionApiTest {
     assertThrows(NoSuchMethodException.class, () -> ConnectionManager.class.getMethod("getPlayerSession", String.class));
   }
 
+  /**
+   * Tests incarnation does not expose raw network channel types.
+   */
   @Test
   void incarnationDoesNotExposeRawNetworkChannelTypes() {
     assertFalse(Arrays.stream(PlayerIncarnation.class.getMethods()).anyMatch(method ->
@@ -65,6 +80,9 @@ class SessionConnectionApiTest {
             || Arrays.stream(method.getParameterTypes()).anyMatch(SessionConnectionApiTest::networkType)));
   }
 
+  /**
+   * Tests old physical and logical type names are not compatibility aliases.
+   */
   @Test
   void oldPhysicalAndLogicalTypeNamesAreNotCompatibilityAliases() {
     for (String name : new String[] {

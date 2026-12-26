@@ -39,31 +39,52 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For Network")
 class NetworkTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    NetworkTest() {
+    }
+
   private Network network;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     network = NetworkImpl.newInstance(EventManager.newInstance());
   }
 
+  /**
+   * Tests newInstance returns a Network implementation.
+   */
   @Test
   @DisplayName("newInstance returns a Network implementation")
   void testNewInstanceIsNetwork() {
     assertInstanceOf(Network.class, network);
   }
 
+  /**
+   * Tests getNetworkReaderStatistic returns non-null.
+   */
   @Test
   @DisplayName("getNetworkReaderStatistic returns non-null")
   void testGetNetworkReaderStatistic() {
     assertNotNull(network.getNetworkReaderStatistic());
   }
 
+  /**
+   * Tests getNetworkWriterStatistic returns non-null.
+   */
   @Test
   @DisplayName("getNetworkWriterStatistic returns non-null")
   void testGetNetworkWriterStatistic() {
     assertNotNull(network.getNetworkWriterStatistic());
   }
 
+  /**
+   * Tests getSessionManager returns non-null.
+   */
   @Test
   @DisplayName("getSessionManager returns non-null")
   void testGetSessionManager() {

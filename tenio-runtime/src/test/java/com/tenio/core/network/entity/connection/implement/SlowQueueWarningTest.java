@@ -44,6 +44,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SlowQueueWarningTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    SlowQueueWarningTest() {
+    }
+
+    /**
+     * Tests threshold and recovery do not read the clock.
+     */
     @Test
     void thresholdAndRecoveryDoNotReadTheClock() {
         var calls = new AtomicInteger();
@@ -64,6 +73,9 @@ class SlowQueueWarningTest {
         assertTrue(gate.shouldWarn(10));
     }
 
+    /**
+     * Tests reminders use the exact interval and recovery rearms immediately.
+     */
     @Test
     void remindersUseTheExactIntervalAndRecoveryRearmsImmediately() {
         var time = new AtomicLong();
@@ -78,6 +90,9 @@ class SlowQueueWarningTest {
         assertTrue(gate.shouldWarn(2));
     }
 
+    /**
+     * Tests gates are independent across sessions and directions.
+     */
     @Test
     void gatesAreIndependentAcrossSessionsAndDirections() {
         var time = new AtomicLong();
@@ -92,6 +107,11 @@ class SlowQueueWarningTest {
         assertFalse(otherSession.shouldWarn(1));
     }
 
+    /**
+     * Tests concurrent enqueues allow one warning per interval.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void concurrentEnqueuesAllowOneWarningPerInterval() throws Exception {
         var time = new AtomicLong();
@@ -102,6 +122,9 @@ class SlowQueueWarningTest {
         assertEquals(1, warningsFromConcurrentCalls(gate));
     }
 
+    /**
+     * Tests monotonic clock wraparound does not skip or repeat reminders.
+     */
     @Test
     void monotonicClockWraparoundDoesNotSkipOrRepeatReminders() {
         var time = new AtomicLong(Long.MAX_VALUE - 10);

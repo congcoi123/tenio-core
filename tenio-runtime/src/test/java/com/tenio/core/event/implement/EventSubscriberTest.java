@@ -40,6 +40,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For EventSubscriber")
 class EventSubscriberTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    EventSubscriberTest() {
+    }
+
+  /**
+   * Tests newInstance creates a non-null EventSubscriber.
+   */
   @Test
   @DisplayName("newInstance creates a non-null EventSubscriber")
   void testNewInstanceNotNull() {
@@ -47,6 +56,9 @@ class EventSubscriberTest {
     assertNotNull(EventSubscriber.newInstance(ServerEvent.PLAYER_LOGIN, sub));
   }
 
+  /**
+   * Tests getEvent returns the event passed to newInstance.
+   */
   @Test
   @DisplayName("getEvent returns the event passed to newInstance")
   void testGetEventReturnsCorrectEvent() {
@@ -55,6 +67,9 @@ class EventSubscriberTest {
     assertEquals(ServerEvent.ROOM_CREATED_RESULT, es.getEvent());
   }
 
+  /**
+   * Tests getSubscriber returns the same subscriber instance passed to newInstance.
+   */
   @Test
   @DisplayName("getSubscriber returns the same subscriber instance passed to newInstance")
   void testGetSubscriberReturnsSameInstance() {
@@ -63,6 +78,9 @@ class EventSubscriberTest {
     assertSame(sub, es.getSubscriber());
   }
 
+  /**
+   * Tests subscriber can be invoked through getSubscriber.
+   */
   @Test
   @DisplayName("subscriber can be invoked through getSubscriber")
   void testSubscriberIsInvocable() {

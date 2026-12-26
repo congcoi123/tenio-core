@@ -36,6 +36,15 @@ import org.junit.jupiter.api.Test;
 /** Integration coverage for selector readiness, bounded scheduling and lifecycle retirement. */
 class LegacyWritableRetryPipelineTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    LegacyWritableRetryPipelineTest() {
+    }
+
+  /**
+   * Tests full scheduler recovers when level triggered writable readiness is dispatched again.
+   */
   @Test
   void fullSchedulerRecoversWhenLevelTriggeredWritableReadinessIsDispatchedAgain() {
     SelectionKey occupyingKey = writableKey();
@@ -66,6 +75,9 @@ class LegacyWritableRetryPipelineTest {
     assertEquals(0, scheduler.pendingCount());
   }
 
+  /**
+   * Tests retirement drops queued retry and prevents old generation from reaching replacement.
+   */
   @Test
   void retirementDropsQueuedRetryAndPreventsOldGenerationFromReachingReplacement() {
     SelectionKey key = writableKey();

@@ -39,6 +39,12 @@ import com.tenio.core.event.implement.EventManager;
 @Component
 public final class EventHandler {
 
+  /**
+   * Creates the handler that registers application event handlers.
+   */
+  public EventHandler() {
+  }
+
   @Autowired
   private ConnectionEventHandler connectionEventHandler;
 

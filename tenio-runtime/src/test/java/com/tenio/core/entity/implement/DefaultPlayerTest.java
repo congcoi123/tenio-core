@@ -51,6 +51,15 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For DefaultPlayer")
 class DefaultPlayerTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    DefaultPlayerTest() {
+    }
+
+  /**
+   * Tests creating a new instance without session.
+   */
   @Test
   @DisplayName("Test creating a new instance without session")
   void testNewInstance() {
@@ -65,6 +74,9 @@ class DefaultPlayerTest {
     assertEquals(0L, actualNewInstanceResult.getLastLoggedInTime());
   }
 
+  /**
+   * Tests creating a new instance with session.
+   */
   @Test
   @DisplayName("Test creating a new instance with session")
   void testNewInstance2() {
@@ -78,6 +90,9 @@ class DefaultPlayerTest {
     assertEquals(0L, actualNewInstanceResult.getLastLoggedInTime());
   }
 
+  /**
+   * Tests transitions of player states.
+   */
   @Test
   @DisplayName("Test transitions of player states")
   void testStateTransitions() {
@@ -93,6 +108,9 @@ class DefaultPlayerTest {
     assertFalse(player.transitionState(stateB, stateA));
   }
 
+  /**
+   * Tests activation and login setter/getter.
+   */
   @Test
   @DisplayName("Test activation and login setter/getter")
   void testActivationAndLogin() {
@@ -106,6 +124,9 @@ class DefaultPlayerTest {
     assertFalse(player.isLoggedIn());
   }
 
+  /**
+   * Tests session setter/getter.
+   */
   @Test
   @DisplayName("Test session setter/getter")
   void testSessionAssignment() {
@@ -117,6 +138,11 @@ class DefaultPlayerTest {
     assertFalse(player.getConnection().isPresent());
   }
 
+  /**
+   * Tests reconnect grace period starts only after a session is detached.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Reconnect grace period starts only after a session is detached")
   void testReconnectGracePeriod() throws Exception {
@@ -134,6 +160,9 @@ class DefaultPlayerTest {
     assertFalse(player.isReconnectGracePeriodExpired());
   }
 
+  /**
+   * Tests room setter/getter.
+   */
   @Test
   @DisplayName("Test room setter/getter")
   void testRoomAssignment() {
@@ -147,6 +176,9 @@ class DefaultPlayerTest {
     assertFalse(player.isInRoom());
   }
 
+  /**
+   * Tests transitions of roles.
+   */
   @Test
   @DisplayName("Test transitions of roles")
   void testRoleTransitions() {
@@ -156,6 +188,9 @@ class DefaultPlayerTest {
     assertFalse(player.transitionRole(PlayerRoleInRoom.SPECTATOR, PlayerRoleInRoom.PARTICIPANT));
   }
 
+  /**
+   * Tests player slot getter/setter.
+   */
   @Test
   @DisplayName("Test player slot getter/setter")
   void testPlayerSlot() {
@@ -164,6 +199,9 @@ class DefaultPlayerTest {
     assertEquals(5, player.getPlayerSlotInCurrentRoom());
   }
 
+  /**
+   * Tests player property getter/setter.
+   */
   @Test
   @DisplayName("Test player property getter/setter")
   void testPropertyMap() {
@@ -178,6 +216,9 @@ class DefaultPlayerTest {
     assertFalse(player.containsProperty("a"));
   }
 
+  /**
+   * Tests equals() and hashCode() methods.
+   */
   @Test
   @DisplayName("Test equals() and hashCode() methods")
   void testEqualsAndHashCode() {
@@ -189,6 +230,9 @@ class DefaultPlayerTest {
     assertEquals(player1.hashCode(), player2.hashCode());
   }
 
+  /**
+   * Tests toString().
+   */
   @Test
   @DisplayName("Test toString()")
   void testToString() {
@@ -196,6 +240,9 @@ class DefaultPlayerTest {
     assertTrue(player.toString().contains("identity='Test'"));
   }
 
+  /**
+   * Tests setLastReadTime and getLastReadTime.
+   */
   @Test
   @DisplayName("Test setLastReadTime and getLastReadTime")
   void testSetAndGetLastReadTime() {
@@ -206,6 +253,9 @@ class DefaultPlayerTest {
     assertEquals(timestamp, player.getLastActivityTime());
   }
 
+  /**
+   * Tests setLastWriteTime and getLastWriteTime.
+   */
   @Test
   @DisplayName("Test setLastWriteTime and getLastWriteTime")
   void testSetAndGetLastWriteTime() {
@@ -216,6 +266,9 @@ class DefaultPlayerTest {
     assertEquals(timestamp, player.getLastActivityTime());
   }
 
+  /**
+   * Tests getLastActivityTime is updated by setLastReadTime.
+   */
   @Test
   @DisplayName("Test getLastActivityTime is updated by setLastReadTime")
   void testGetLastActivityTime() {
@@ -225,6 +278,9 @@ class DefaultPlayerTest {
     assertEquals(timestamp, player.getLastActivityTime());
   }
 
+  /**
+   * Tests getLastJoinedRoomTime returns 0 initially.
+   */
   @Test
   @DisplayName("Test getLastJoinedRoomTime returns 0 initially")
   void testGetLastJoinedRoomTimeInitiallyZero() {
@@ -232,6 +288,9 @@ class DefaultPlayerTest {
     assertEquals(0L, player.getLastJoinedRoomTime());
   }
 
+  /**
+   * Tests setCurrentRoom updates lastJoinedRoomTime.
+   */
   @Test
   @DisplayName("Test setCurrentRoom updates lastJoinedRoomTime")
   void testSetCurrentRoomUpdatesLastJoinedRoomTime() {
@@ -241,6 +300,9 @@ class DefaultPlayerTest {
     assertTrue(player.getLastJoinedRoomTime() > 0);
   }
 
+  /**
+   * Tests onUpdateListener is called on state changes.
+   */
   @Test
   @DisplayName("Test onUpdateListener is called on state changes")
   void testOnUpdateListenerTriggeredOnSetActivated() {
@@ -251,6 +313,9 @@ class DefaultPlayerTest {
     assertNotNull(captured.get());
   }
 
+  /**
+   * Tests onUpdateListener is called on setProperty.
+   */
   @Test
   @DisplayName("Test onUpdateListener is called on setProperty")
   void testOnUpdateListenerTriggeredOnSetProperty() {
@@ -261,6 +326,9 @@ class DefaultPlayerTest {
     assertEquals(Field.PROPERTY, captured.get());
   }
 
+  /**
+   * Tests onUpdateListener is called on setRoleInRoom.
+   */
   @Test
   @DisplayName("Test onUpdateListener is called on setRoleInRoom")
   void testOnUpdateListenerTriggeredOnSetRole() {
@@ -271,6 +339,9 @@ class DefaultPlayerTest {
     assertEquals(Field.ROLE_IN_ROOM, captured.get());
   }
 
+  /**
+   * Tests cleaning property.
+   */
   @Test
   @DisplayName("Test cleaning property")
   void testClean() {
@@ -286,6 +357,9 @@ class DefaultPlayerTest {
     assertFalse(player.containsProperty("a"));
   }
 
+  /**
+   * Tests containsSession returns false when no session is set.
+   */
   @Test
   @DisplayName("containsSession returns false when no session is set")
   void testContainsSessionReturnsFalseWhenNoSession() {
@@ -293,6 +367,9 @@ class DefaultPlayerTest {
     assertFalse(player.containsConnection());
   }
 
+  /**
+   * Tests containsSession returns true after session is set.
+   */
   @Test
   @DisplayName("containsSession returns true after session is set")
   void testContainsSessionReturnsTrueAfterSessionSet() {
@@ -301,6 +378,11 @@ class DefaultPlayerTest {
     assertTrue(player.containsConnection());
   }
 
+  /**
+   * Tests hashCode returns 0 when identity is null.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("hashCode returns 0 when identity is null")
   void testHashCodeWithNullIdentity() throws Exception {
@@ -308,6 +390,9 @@ class DefaultPlayerTest {
     assertEquals(0, player.hashCode());
   }
 
+  /**
+   * Tests describes room and owner with cyclic properties.
+   */
   @Test
   void describesRoomAndOwnerWithCyclicProperties() {
     var player = DefaultPlayer.newInstance("TEST");

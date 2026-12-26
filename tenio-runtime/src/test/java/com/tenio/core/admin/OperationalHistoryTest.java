@@ -41,6 +41,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class OperationalHistoryTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    OperationalHistoryTest() {
+    }
+
+    /**
+     * Tests blocked exporter cannot block recording or grow history.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void blockedExporterCannotBlockRecordingOrGrowHistory() throws Exception {
         var entered = new CountDownLatch(1);
@@ -65,6 +76,12 @@ class OperationalHistoryTest {
         }
     }
 
+    /**
+     * Tests file mode drains events and keeps no snapshot.
+     *
+     * @param directory fixture directory
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void fileModeDrainsEventsAndKeepsNoSnapshot(@TempDir Path directory) throws Exception {
         var history = OperationalHistory.toFile(directory);

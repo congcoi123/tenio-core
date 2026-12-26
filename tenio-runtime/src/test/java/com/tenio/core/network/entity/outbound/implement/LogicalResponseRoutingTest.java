@@ -71,6 +71,12 @@ import org.mockito.MockedStatic;
  */
 class LogicalResponseRoutingTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    LogicalResponseRoutingTest() {
+    }
+
     private static final String IDENTITY = "logical-response-player";
     private static final long FIRST_CONNECTION = 11L;
     private static final long SECOND_CONNECTION = 12L;
@@ -87,6 +93,9 @@ class LogicalResponseRoutingTest {
     private record Physical(Connection connection, ConnectionBinding binding) {
     }
 
+    /**
+     * Prepares the fixtures used by each test.
+     */
     @BeforeEach
     void setUp() {
         singleton = mockStatic(ServerImpl.class);
@@ -97,11 +106,17 @@ class LogicalResponseRoutingTest {
         when(players.getPlayerByIdentity(IDENTITY)).thenReturn(player);
     }
 
+    /**
+     * Releases resources allocated by the test.
+     */
     @AfterEach
     void tearDown() {
         singleton.close();
     }
 
+    /**
+     * Tests player resolves exact authenticated connection.
+     */
     @Test
     void playerResolvesExactAuthenticatedConnection() {
         Physical first = register(player, FIRST_CONNECTION, true, false);
@@ -115,6 +130,9 @@ class LogicalResponseRoutingTest {
         assertSame(player, response.getRecipientPlayers().iterator().next());
     }
 
+    /**
+     * Tests player address is deduplicated across repeated preparation.
+     */
     @Test
     void playerAddressIsDeduplicatedAcrossRepeatedPreparation() {
         Physical first = register(player, FIRST_CONNECTION, true, false);
@@ -127,6 +145,9 @@ class LogicalResponseRoutingTest {
         assertEquals(1, response.getRecipientReliableConnections().size());
     }
 
+    /**
+     * Tests captured response cannot follow physical replacement.
+     */
     @Test
     void capturedResponseCannotFollowPhysicalReplacement() {
         Physical first = register(player, FIRST_CONNECTION, true, false);
@@ -144,6 +165,9 @@ class LogicalResponseRoutingTest {
         assertSame(replacement.connection(), fresh.getRecipientReliableConnections().iterator().next());
     }
 
+    /**
+     * Tests response prepared before replacement is rechecked before physical dispatch.
+     */
     @Test
     void responsePreparedBeforeReplacementIsRecheckedBeforePhysicalDispatch() {
         Physical first = register(player, FIRST_CONNECTION, true, false);
@@ -157,6 +181,9 @@ class LogicalResponseRoutingTest {
         assertNull(response.getRecipientReliableConnections());
     }
 
+    /**
+     * Tests detached address does not acquire A later connection.
+     */
     @Test
     void detachedAddressDoesNotAcquireALaterConnection() {
         PlayerIncarnation logical = sessions.login(player, null, null);
@@ -172,6 +199,9 @@ class LogicalResponseRoutingTest {
         assertNull(response.getRecipientReliableConnections());
     }
 
+    /**
+     * Tests permanently closed incarnation cannot target A new player with same identity.
+     */
     @Test
     void permanentlyClosedIncarnationCannotTargetANewPlayerWithSameIdentity() {
         PlayerIncarnation old = sessions.login(player, null, null);
@@ -190,6 +220,9 @@ class LogicalResponseRoutingTest {
         assertNull(response.getNonConnectionRecipientPlayers());
     }
 
+    /**
+     * Tests only udp never falls back for logical recipients.
+     */
     @Test
     void onlyUdpNeverFallsBackForLogicalRecipients() {
         Physical first = register(player, FIRST_CONNECTION, false, false);
@@ -202,6 +235,9 @@ class LogicalResponseRoutingTest {
         assertTrue(response.getRecipientPlayers().isEmpty());
     }
 
+    /**
+     * Tests logical udp selection uses the current captured physical association.
+     */
     @Test
     void logicalUdpSelectionUsesTheCurrentCapturedPhysicalAssociation() {
         Physical first = register(player, FIRST_CONNECTION, true, true);
@@ -217,6 +253,9 @@ class LogicalResponseRoutingTest {
         assertThrows(NullPointerException.class, () -> response.route(null));
     }
 
+    /**
+     * Tests mixed logical and physical targets are rejected.
+     */
     @Test
     void mixedLogicalAndPhysicalTargetsAreRejected() {
         Physical first = register(player, FIRST_CONNECTION, true, false);
@@ -229,6 +268,9 @@ class LogicalResponseRoutingTest {
         assertThrows(IllegalStateException.class, () -> physical.setRecipientPlayer(player));
     }
 
+    /**
+     * Tests logical targets cannot close A replacement connection.
+     */
     @Test
     void logicalTargetsCannotCloseAReplacementConnection() {
         Physical first = register(player, FIRST_CONNECTION, true, false);
@@ -240,6 +282,9 @@ class LogicalResponseRoutingTest {
         assertTrue(sessions.isCurrent(player, first.connection()));
     }
 
+    /**
+     * Tests explicit final reply remains reliable even with udp preference.
+     */
     @Test
     void explicitFinalReplyRemainsReliableEvenWithUdpPreference() {
         Physical physical = register(player, FIRST_CONNECTION, true, true);
@@ -255,6 +300,9 @@ class LogicalResponseRoutingTest {
         assertThrows(IllegalStateException.class, udpOnly::writeThenClose);
     }
 
+    /**
+     * Tests missing registered physical token never falls back to player connection.
+     */
     @Test
     void missingRegisteredPhysicalTokenNeverFallsBackToPlayerConnection() {
         Physical first = register(player, FIRST_CONNECTION, true, false);
@@ -267,6 +315,11 @@ class LogicalResponseRoutingTest {
         assertTrue(response.getRecipientPlayers().isEmpty());
     }
 
+    /**
+     * Tests running old command cannot retarget A response created after replacement.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void runningOldCommandCannotRetargetAResponseCreatedAfterReplacement() throws Exception {
         Physical first = register(player, FIRST_CONNECTION, true, false);
@@ -317,6 +370,9 @@ class LogicalResponseRoutingTest {
         }
     }
 
+    /**
+     * Tests synchronous event scope keeps reply on the actual sender generation.
+     */
     @Test
     void synchronousEventScopeKeepsReplyOnTheActualSenderGeneration() {
         Physical first = register(player, FIRST_CONNECTION, true, false);

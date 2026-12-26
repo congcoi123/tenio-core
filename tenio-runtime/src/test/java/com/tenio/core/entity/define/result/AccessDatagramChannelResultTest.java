@@ -32,6 +32,16 @@ import org.junit.jupiter.api.Test;
  * Exercises access datagram channel result behavior through {@code testValueOf}.
  */
 class AccessDatagramChannelResultTest {
+
+  /**
+   * Creates a test instance for JUnit.
+   */
+  AccessDatagramChannelResultTest() {
+  }
+
+  /**
+   * Verifies enum lookup by the declared constant name.
+   */
   @Test
   void testValueOf() {
     assertEquals("SUCCESS", AccessDatagramChannelResult.valueOf("SUCCESS").toString());

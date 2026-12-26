@@ -45,9 +45,18 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For HelpCommand")
 class HelpCommandTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    HelpCommandTest() {
+    }
+
   private HelpCommand helpCommand;
   private SystemCommandManager manager;
 
+  /**
+   * Prepares the fixtures used by each test.
+   */
   @BeforeEach
   void setUp() {
     helpCommand = new HelpCommand();
@@ -56,48 +65,72 @@ class HelpCommandTest {
     helpCommand.setCommandManager(manager);
   }
 
+  /**
+   * Tests get label.
+   */
   @Test
   @DisplayName("getLabel returns 'help'")
   void testGetLabel() {
     assertEquals("help", helpCommand.getLabel());
   }
 
+  /**
+   * Tests getDescription returns the help command description.
+   */
   @Test
   @DisplayName("getDescription returns the help command description")
   void testGetDescription() {
     assertEquals("Shows all supporting commands", helpCommand.getDescription());
   }
 
+  /**
+   * Tests getUsage returns usage array.
+   */
   @Test
   @DisplayName("getUsage returns usage array")
   void testGetUsage() {
     assertArrayEquals(new String[]{"[name]", "all"}, helpCommand.getUsage());
   }
 
+  /**
+   * Tests isRunningBackground is false.
+   */
   @Test
   @DisplayName("isRunningBackground is false")
   void testIsRunningBackgroundIsFalse() {
     assertFalse(helpCommand.isRunningBackground());
   }
 
+  /**
+   * Tests execute with empty args lists all registered commands without throwing.
+   */
   @Test
   @DisplayName("execute with empty args lists all registered commands without throwing")
   void testExecuteNoArgsListsAllCommands() {
     assertDoesNotThrow(() -> helpCommand.execute(Collections.emptyList()));
   }
 
+  /**
+   * Tests execute with valid label shows details.
+   */
   @Test
   @DisplayName("execute with valid label shows that command's details")
   void testExecuteWithValidLabelShowsDetails() {
     assertDoesNotThrow(() -> helpCommand.execute(new ArrayList<>(List.of("help"))));
   }
 
+  /**
+   * Tests execute with nonexistent label prints not-found message.
+   */
   @Test
   @DisplayName("execute with nonexistent label prints not-found message")
   void testExecuteWithNonexistentLabelPrintsNotFound() {
     assertDoesNotThrow(() -> helpCommand.execute(new ArrayList<>(List.of("nonexistent"))));
   }
 
+  /**
+   * Tests execute with multiple valid labels.
+   */
   @Test
   @DisplayName("execute with multiple valid labels shows each command's details")
   void testExecuteWithMultipleValidLabels() {

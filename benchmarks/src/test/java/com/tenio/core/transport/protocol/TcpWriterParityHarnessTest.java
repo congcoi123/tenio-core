@@ -43,6 +43,15 @@ import org.junit.jupiter.api.Test;
 /** Test-only comparison harness; it does not replace or invoke production TCP routing. */
 class TcpWriterParityHarnessTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    TcpWriterParityHarnessTest() {
+    }
+
+  /**
+   * Tests spi writer produces same wire bytes as legacy partial write remainder loop.
+   */
   @Test
   void spiWriterProducesSameWireBytesAsLegacyPartialWriteRemainderLoop() {
     byte[] firstPacket = wirePacket(1, 2, 3, 4, 5, 6, 7);
@@ -63,6 +72,9 @@ class TcpWriterParityHarnessTest {
     assertEquals(legacy.bytesWritten(), stream.bytesWritten());
   }
 
+  /**
+   * Tests ordered spi writer does not submit next packet until backpressured write completes.
+   */
   @Test
   void orderedSpiWriterDoesNotSubmitNextPacketUntilBackpressuredWriteCompletes() {
     RecordingReliableStream stream = new RecordingReliableStream();
@@ -85,6 +97,9 @@ class TcpWriterParityHarnessTest {
     assertArrayEquals(wirePacket(1, 2, 3, 4), stream.bytes());
   }
 
+  /**
+   * Tests failed spi write is propagated and later packet is not submitted.
+   */
   @Test
   void failedSpiWriteIsPropagatedAndLaterPacketIsNotSubmitted() {
     RecordingReliableStream stream = new RecordingReliableStream();
@@ -100,6 +115,9 @@ class TcpWriterParityHarnessTest {
     assertEquals(1, stream.submitted.size());
   }
 
+  /**
+   * Tests close after final packet waits for accepted spi write.
+   */
   @Test
   void closeAfterFinalPacketWaitsForAcceptedSpiWrite() {
     RecordingReliableStream stream = new RecordingReliableStream();

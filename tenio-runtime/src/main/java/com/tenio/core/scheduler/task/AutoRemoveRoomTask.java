@@ -38,6 +38,12 @@ import java.util.Iterator;
  */
 public final class AutoRemoveRoomTask extends SystemLogger {
 
+  /**
+   * Creates the task that removes empty rooms.
+   */
+  public AutoRemoveRoomTask() {
+  }
+
   private RoomManager roomManager;
 
   /** Runs one cleanup pass. */

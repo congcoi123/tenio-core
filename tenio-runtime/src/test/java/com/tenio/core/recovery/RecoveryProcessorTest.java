@@ -71,6 +71,17 @@ import org.mockito.ArgumentMatchers;
  */
 class RecoveryProcessorTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    RecoveryProcessorTest() {
+    }
+
+    /**
+     * Tests tcp and web socket use the same validated recovery and event order.
+     *
+     * @param transport fixture transport
+     */
     @ParameterizedTest
     @EnumSource(
             value = TransportKind.class,
@@ -148,6 +159,11 @@ class RecoveryProcessorTest {
         }
     }
 
+    /**
+     * Tests invalid recovery cannot fall back to normal login or legacy retry.
+     *
+     * @throws Exception if the fixture operation fails
+     */
     @Test
     void invalidRecoveryCannotFallBackToNormalLoginOrLegacyRetry() throws Exception {
         var events = mock(EventManager.class);

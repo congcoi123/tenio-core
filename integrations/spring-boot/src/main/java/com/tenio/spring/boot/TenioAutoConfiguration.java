@@ -36,6 +36,12 @@ import org.springframework.context.annotation.Bean;
 @ConditionalOnProperty(name = "tenio.enabled", havingValue = "true")
 public class TenioAutoConfiguration {
 
+    /**
+     * Creates the configuration that Spring uses to register TenIO services.
+     */
+    public TenioAutoConfiguration() {
+    }
+
     @Bean
     TenioLifecycle tenioLifecycle(ConfigurableApplicationContext context) {
         return new TenioLifecycle(context);

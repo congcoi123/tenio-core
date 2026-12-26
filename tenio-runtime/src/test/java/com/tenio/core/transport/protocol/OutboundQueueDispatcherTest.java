@@ -54,6 +54,15 @@ import org.junit.jupiter.api.Test;
  */
 class OutboundQueueDispatcherTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    OutboundQueueDispatcherTest() {
+    }
+
+  /**
+   * Tests acknowledges only after successful write and preserves fifo order.
+   */
   @Test
   void acknowledgesOnlyAfterSuccessfulWriteAndPreservesFifoOrder() {
     var queue = newQueue();
@@ -81,6 +90,9 @@ class OutboundQueueDispatcherTest {
     assertEquals(0, queue.getSize());
   }
 
+  /**
+   * Tests failed write discards connection queue and notifies owner.
+   */
   @Test
   void failedWriteDiscardsConnectionQueueAndNotifiesOwner() {
     var queue = newQueue();
@@ -103,6 +115,9 @@ class OutboundQueueDispatcherTest {
         () -> dispatcher.dispatchNext().toCompletableFuture().join());
   }
 
+  /**
+   * Tests encoding failure releases claim and allows retry.
+   */
   @Test
   void encodingFailureReleasesClaimAndAllowsRetry() {
     var queue = newQueue();
@@ -118,6 +133,9 @@ class OutboundQueueDispatcherTest {
     assertTrue(writer.started.isEmpty());
   }
 
+  /**
+   * Tests final packet waits for write then closes and discards later packets.
+   */
   @Test
   void finalPacketWaitsForWriteThenClosesAndDiscardsLaterPackets() {
     var queue = newQueue();
@@ -152,6 +170,9 @@ class OutboundQueueDispatcherTest {
     assertEquals(1, closes.get());
   }
 
+  /**
+   * Tests final write failure does not request orderly close.
+   */
   @Test
   void finalWriteFailureDoesNotRequestOrderlyClose() {
     var queue = newQueue();
@@ -175,6 +196,9 @@ class OutboundQueueDispatcherTest {
     assertEquals(0, queue.getSize());
   }
 
+  /**
+   * Tests drained close failure is reported without resending the final packet.
+   */
   @Test
   void drainedCloseFailureIsReportedWithoutResendingTheFinalPacket() {
     var queue = newQueue();
@@ -193,6 +217,9 @@ class OutboundQueueDispatcherTest {
     assertEquals(List.of(1), writer.started);
   }
 
+  /**
+   * Tests packet aware writer keeps one claim across reliable and consumed datagram attempts.
+   */
   @Test
   void packetAwareWriterKeepsOneClaimAcrossReliableAndConsumedDatagramAttempts() {
     var queue = newQueue();

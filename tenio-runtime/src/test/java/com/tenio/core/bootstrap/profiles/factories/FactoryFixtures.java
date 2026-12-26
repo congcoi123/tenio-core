@@ -31,13 +31,27 @@ import com.tenio.core.bootstrap.annotation.Component;
 /** Factory, method and return type restrictions each gate factory invocation. */
 public final class FactoryFixtures {
 
+  /**
+   * Fixture factory constructions.
+   */
   public static int factoryConstructions;
+  /**
+   * Fixture world invocations.
+   */
   public static int worldInvocations;
+  /**
+   * Fixture game invocations.
+   */
   public static int gameInvocations;
+  /**
+   * Fixture restricted return invocations.
+   */
   public static int restrictedReturnInvocations;
 
   /**
    * Carries {@code origin} for {@code FactoryFixtures}.
+   *
+   * @param origin origin label carried in the fabricated result
    */
   public record Product(String origin) {}
 
@@ -50,7 +64,14 @@ public final class FactoryFixtures {
   /**
    * Fixture game product impl type used by {@code FactoryFixtures}.
    */
-  public static class GameProductImpl implements GameProduct {}
+  public static class GameProductImpl implements GameProduct {
+
+      /**
+       * Creates the game product impl fixture.
+       */
+      public GameProductImpl() {
+      }
+  }
 
   /**
    * Test world factory used by {@code FactoryFixtures}, with {@code worldProduct}, {@code gameProduct}, {@code
@@ -58,28 +79,51 @@ public final class FactoryFixtures {
    */
   @BeanFactory(profile = "world")
   public static class WorldFactory {
+    /**
+     * Creates the world factory fixture.
+     */
     public WorldFactory() {
       factoryConstructions++;
     }
 
+    /**
+     * Supplies world product for the injection fixture.
+     *
+     * @return the product supplied by the fixture
+     */
     @Bean(profile = "world")
     public Product worldProduct() {
       worldInvocations++;
       return new Product("world");
     }
 
+    /**
+     * Supplies game product for the injection fixture.
+     *
+     * @return the product supplied by the fixture
+     */
     @Bean(value = "game", profile = "game")
     public Product gameProduct() {
       gameInvocations++;
       return new Product("game");
     }
 
+    /**
+     * Supplies restricted return for the injection fixture.
+     *
+     * @return the game product supplied by the fixture
+     */
     @Bean
     public GameProduct restrictedReturn() {
       restrictedReturnInvocations++;
       return new GameProductImpl();
     }
 
+    /**
+     * Supplies inactive invalid return type for the injection fixture.
+     *
+     * @return the int supplied by the fixture
+     */
     @Bean(profile = "invalid")
     public int inactiveInvalidReturnType() {
       throw new AssertionError("An inactive factory method must never be invoked");

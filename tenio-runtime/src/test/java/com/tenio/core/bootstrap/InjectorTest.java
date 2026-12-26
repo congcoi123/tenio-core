@@ -82,8 +82,19 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For Injector")
 class InjectorTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    InjectorTest() {
+    }
+
   private final Injector injector = new Injector();
 
+  /**
+   * Prepares the fixtures used by each test.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @BeforeEach
   @AfterEach
   void resetInjectorState() throws Exception {
@@ -91,6 +102,9 @@ class InjectorTest {
     injector.scanPackages(null);
   }
 
+  /**
+   * Tests registries exist before scanning.
+   */
   @Test
   @DisplayName("Registries exist before scanning")
   void testGettersNotNull() {
@@ -102,6 +116,9 @@ class InjectorTest {
     assertNotNull(injector.getClientCommandManager());
   }
 
+  /**
+   * Tests getBean returns null for unknown class.
+   */
   @Test
   @DisplayName("getBean returns null for unknown class")
   void testGetBeanReturnsNullForUnknownClass() {
@@ -109,6 +126,11 @@ class InjectorTest {
     assertNull(injector.getBean(String.class));
   }
 
+  /**
+   * Tests getBean returns correct instance after scanPackages.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("getBean returns correct instance after scanPackages")
   void testGetBeanAfterScanPackages() throws Exception {
@@ -118,6 +140,9 @@ class InjectorTest {
     assertNotNull(bean);
   }
 
+  /**
+   * Tests getServletBeansMap returns map that can be modified.
+   */
   @Test
   @DisplayName("getServletBeansMap returns map that can be modified")
   void testServletBeansMapModifiable() {
@@ -128,6 +153,16 @@ class InjectorTest {
     assertSame(servlet, injector.getServletBeansMap().get("test"));
   }
 
+  /**
+   * Tests all variables in the BootstrapComponent class should have expected values.
+   *
+   * @throws ClassNotFoundException if the fixture operation fails
+   * @throws InvocationTargetException if the fixture operation fails
+   * @throws InstantiationException if the fixture operation fails
+   * @throws IllegalAccessException if the fixture operation fails
+   * @throws NoSuchMethodException if the fixture operation fails
+   * @throws DuplicatedBeanCreationException if the fixture operation fails
+   */
   @Test
   @DisplayName("All variables in the BootstrapComponent class should have expected values")
   void scanPackageShouldRetrieveExpectedValues()
@@ -149,6 +184,16 @@ class InjectorTest {
     );
   }
 
+  /**
+   * Tests after scanning the package should retrieve an instance of A.
+   *
+   * @throws ClassNotFoundException if the fixture operation fails
+   * @throws InvocationTargetException if the fixture operation fails
+   * @throws InstantiationException if the fixture operation fails
+   * @throws IllegalAccessException if the fixture operation fails
+   * @throws NoSuchMethodException if the fixture operation fails
+   * @throws DuplicatedBeanCreationException if the fixture operation fails
+   */
   @Test
   @DisplayName("After scanning the package should retrieve an instance of A")
   void scanPackageShouldRetrieveInstanceOfA()
@@ -163,6 +208,16 @@ class InjectorTest {
     );
   }
 
+  /**
+   * Tests after scanning the package should not retrieve an instance of B (null).
+   *
+   * @throws ClassNotFoundException if the fixture operation fails
+   * @throws InvocationTargetException if the fixture operation fails
+   * @throws InstantiationException if the fixture operation fails
+   * @throws IllegalAccessException if the fixture operation fails
+   * @throws NoSuchMethodException if the fixture operation fails
+   * @throws DuplicatedBeanCreationException if the fixture operation fails
+   */
   @Test
   @DisplayName("After scanning the package should not retrieve an instance of B (null)")
   void scanPackageShouldRetrieveNullInstanceOfB()
@@ -174,6 +229,17 @@ class InjectorTest {
     assertNull(bean);
   }
 
+  /**
+   * Tests after scanning the package should retrieve an instance of C because of using @AutowiredQualifier in
+   * BootstrapComponent class.
+   *
+   * @throws ClassNotFoundException if the fixture operation fails
+   * @throws InvocationTargetException if the fixture operation fails
+   * @throws InstantiationException if the fixture operation fails
+   * @throws IllegalAccessException if the fixture operation fails
+   * @throws NoSuchMethodException if the fixture operation fails
+   * @throws DuplicatedBeanCreationException if the fixture operation fails
+   */
   @Test
   @DisplayName("After scanning the package should retrieve an instance of C because of using " +
       "@AutowiredQualifier in BootstrapComponent class")
@@ -189,6 +255,17 @@ class InjectorTest {
     );
   }
 
+  /**
+   * Tests after scanning the package should retrieve an instance of alone - a class with @Component and without
+   * implementing any interface.
+   *
+   * @throws ClassNotFoundException if the fixture operation fails
+   * @throws InvocationTargetException if the fixture operation fails
+   * @throws InstantiationException if the fixture operation fails
+   * @throws IllegalAccessException if the fixture operation fails
+   * @throws NoSuchMethodException if the fixture operation fails
+   * @throws DuplicatedBeanCreationException if the fixture operation fails
+   */
   @Test
   @DisplayName("After scanning the package should retrieve an instance of alone - a class with " +
       "@Component and without implementing any interface")
@@ -201,6 +278,10 @@ class InjectorTest {
     assertInstanceOf(TestClassAlone.class, bean);
   }
 
+  /**
+   * Tests after scanning the package should throw an exception because there are more than 2 classes implement same
+   * interface without @AutowiredQualifier declaration.
+   */
   @Test
   @DisplayName("After scanning the package should throw an exception because there are more than " +
       "2 classes implement same interface without @AutowiredQualifier declaration")
@@ -210,6 +291,10 @@ class InjectorTest {
             ".bootstrap.test.inf", "com.tenio.core.bootstrap.exception.one"));
   }
 
+  /**
+   * Tests after scanning the package should throw an exception because there is no class implement declared
+   * interface.
+   */
   @Test
   @DisplayName("After scanning the package should throw an exception because there is no class " +
       "implement declared interface")
@@ -219,6 +304,17 @@ class InjectorTest {
             ".bootstrap.test.inf", "com.tenio.core.bootstrap.exception.two"));
   }
 
+  /**
+   * Tests after scanning the package should retrieve an instance of bean class - a class declared by @Bean and
+   * {@code @BeanFactory} annotations.
+   *
+   * @throws ClassNotFoundException if the fixture operation fails
+   * @throws InvocationTargetException if the fixture operation fails
+   * @throws InstantiationException if the fixture operation fails
+   * @throws IllegalAccessException if the fixture operation fails
+   * @throws NoSuchMethodException if the fixture operation fails
+   * @throws DuplicatedBeanCreationException if the fixture operation fails
+   */
   @Test
   @DisplayName("After scanning the package should retrieve an instance of bean class - a class " +
       "declared by @Bean and @BeanFactory annotations")
@@ -235,12 +331,20 @@ class InjectorTest {
     );
   }
 
+  /**
+   * Tests attempt fetching null bean should return null.
+   */
   @Test
   @DisplayName("Attempt fetching null bean should return null")
   void getNullBeanShouldReturnNull() {
     assertNull(new Injector().getBean(null));
   }
 
+  /**
+   * Tests scanPackages with @SystemCommand class registers it in system command manager.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("scanPackages with @SystemCommand class registers it in system command manager")
   void scanPackageWithSystemCommandRegistersCommand() throws Exception {
@@ -248,6 +352,11 @@ class InjectorTest {
     assertNotNull(injector.getSystemCommandManager().getHandler("test-sys"));
   }
 
+  /**
+   * Tests built-in system commands are created only with the monitor profile.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Built-in system commands are created only with the monitor profile")
   void builtInSystemCommandsRequireMonitorProfile() throws Exception {
@@ -272,6 +381,11 @@ class InjectorTest {
     assertTrue(manager.getHandlers().isEmpty());
   }
 
+  /**
+   * Tests scanPackages with @ClientCommand class registers it in client command manager.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("scanPackages with @ClientCommand class registers it in client command manager")
   void scanPackageWithClientCommandRegistersCommand() throws Exception {
@@ -279,6 +393,11 @@ class InjectorTest {
     assertNotNull(injector.getClientCommandManager().getHandler((short) 42));
   }
 
+  /**
+   * Tests scanPackages with @SystemCommand class stores it in class beans map.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("scanPackages with @SystemCommand class stores it in class beans map")
   void scanPackageWithSystemCommandAddsToBeansMap() throws Exception {
@@ -288,6 +407,11 @@ class InjectorTest {
     assertTrue(found);
   }
 
+  /**
+   * Tests scanPackages with @ClientCommand class stores it in class beans map.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("scanPackages with @ClientCommand class stores it in class beans map")
   void scanPackageWithClientCommandAddsToBeansMap() throws Exception {
@@ -297,6 +421,11 @@ class InjectorTest {
     assertTrue(found);
   }
 
+  /**
+   * Tests scanPackages with @RestController class registers its @RestMapping methods in servletBeansMap.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("scanPackages with @RestController class registers its @RestMapping methods in servletBeansMap")
   void scanPackageWithRestControllerRegistersServlets() throws Exception {
@@ -304,6 +433,11 @@ class InjectorTest {
     assertFalse(injector.getServletBeansMap().isEmpty());
   }
 
+  /**
+   * Tests scanPackages with @RestController adds the controller to classBeansMap.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("scanPackages with @RestController adds the controller to classBeansMap")
   void scanPackageWithRestControllerAddsToClassBeansMap() throws Exception {
@@ -313,6 +447,11 @@ class InjectorTest {
     assertTrue(found);
   }
 
+  /**
+   * Tests scanPackages with @EventHandler class creates bean and stores it in classBeansMap.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("scanPackages with @EventHandler class creates bean and stores it in classBeansMap")
   void scanPackageWithEventHandlerClassCreatesBean() throws Exception {
@@ -322,6 +461,11 @@ class InjectorTest {
     assertTrue(found);
   }
 
+  /**
+   * Tests scanPackages with @Setting class creates bean and stores it in classBeansMap.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("scanPackages with @Setting class creates bean and stores it in classBeansMap")
   void scanPackageWithSettingClassCreatesBean() throws Exception {
@@ -331,6 +475,11 @@ class InjectorTest {
     assertTrue(found);
   }
 
+  /**
+   * Tests getBean retrieves @EventHandler annotated class by its own class.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("getBean retrieves @EventHandler annotated class by its own class")
   void getBeanReturnsEventHandlerClass() throws Exception {
@@ -340,6 +489,11 @@ class InjectorTest {
     assertInstanceOf(TestEventHandlerClass.class, bean);
   }
 
+  /**
+   * Tests getBean retrieves @Setting annotated class by its own class.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("getBean retrieves @Setting annotated class by its own class")
   void getBeanReturnsSettingClass() throws Exception {
@@ -348,6 +502,11 @@ class InjectorTest {
     assertNotNull(bean);
     assertInstanceOf(TestSettingClass.class, bean);
   }
+  /**
+   * Tests initialization lookups should reuse the sole unnamed implementation.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Initialization lookups should reuse the sole unnamed implementation")
   void getBeanShouldReuseUnnamedImplementation() throws Exception {
@@ -359,6 +518,11 @@ class InjectorTest {
     assertSame(implementation, injector.getBean(TestInterfaceA.class));
   }
 
+  /**
+   * Tests initialization lookups should reflect replaced and removed bean registrations.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Initialization lookups should reflect replaced and removed bean registrations")
   void getBeanShouldReflectReplacedAndRemovedRegistrations() throws Exception {
@@ -379,6 +543,11 @@ class InjectorTest {
     assertNull(injector.getBean(TestClassA.class));
   }
 
+  /**
+   * Tests initialization lookups should detect ambiguity introduced after an earlier lookup.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Initialization lookups should detect ambiguity introduced after an earlier lookup")
   void getBeanShouldDetectAmbiguityAfterRegistrationsChange() throws Exception {
@@ -397,6 +566,11 @@ class InjectorTest {
     assertTrue(exception.getMessage().contains(TestInterfaceD.class.getName()));
   }
 
+  /**
+   * Tests initialization lookups should ignore named beans when an unnamed bean exists.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Initialization lookups should ignore named beans when an unnamed bean exists")
   void getBeanShouldExcludeNamedBeans() throws Exception {
@@ -407,6 +581,11 @@ class InjectorTest {
     assertEquals("common", bean.text());
   }
 
+  /**
+   * Tests ambiguous unnamed initialization lookups should fail explicitly.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Ambiguous unnamed initialization lookups should fail explicitly")
   void getBeanShouldRejectAmbiguousUnnamedBeans() throws Exception {
@@ -417,6 +596,11 @@ class InjectorTest {
     assertTrue(exception.getMessage().contains(TestInterfaceD.class.getName()));
   }
 
+  /**
+   * Tests a lookup before scanning should not hide a subsequently created bean.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("A lookup before scanning should not hide a subsequently created bean")
   void getBeanShouldFindBeanAfterScanning() throws Exception {
@@ -427,6 +611,11 @@ class InjectorTest {
     assertNotNull(injector.getBean(TestInterfaceA.class));
   }
 
+  /**
+   * Tests rescanning should replace bean registrations from the previous generation.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Rescanning should replace bean registrations from the previous generation")
   void scanPackagesShouldReplacePreviousGeneration() throws Exception {
@@ -446,6 +635,11 @@ class InjectorTest {
     assertNull(injector.getBean(TestClassA.class));
   }
 
+  /**
+   * Tests discovery should resolve inherited contracts and wire fields on abstract parents.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Discovery should resolve inherited contracts and wire fields on abstract parents")
   void scanPackagesShouldResolveInheritedContractsAndFields() throws Exception {
@@ -464,6 +658,11 @@ class InjectorTest {
                 InheritedContract.class))));
   }
 
+  /**
+   * Tests failed autowiring should discard old beans and all partial registrations.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Failed autowiring should discard old beans and all partial registrations")
   void failedScanShouldDiscardPartialGeneration() throws Exception {
@@ -484,6 +683,9 @@ class InjectorTest {
         () -> assertNull(injector.getBean(BootstrapComponentTwo.class)));
   }
 
+  /**
+   * Tests failed factories should retain the original exception and discard partial beans.
+   */
   @Test
   @DisplayName("Failed factories should retain the original exception and discard partial beans")
   void failedFactoryShouldPreserveCauseAndDiscardPartialGeneration() {
@@ -499,6 +701,11 @@ class InjectorTest {
         () -> assertTrue(injector.getSystemCommandManager().getHandlers().isEmpty()),
         () -> assertNull(injector.getClientCommandManager().getHandler((short) 42)));
   }
+  /**
+   * Tests class qualifiers should resolve interface-returning factories by runtime type and name.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Class qualifiers should resolve interface-returning factories by runtime type and name")
   void classQualifierShouldResolveFactoryRuntimeImplementation() throws Exception {
@@ -520,6 +727,9 @@ class InjectorTest {
         () -> assertNull(consumer.incompatibleContract));
   }
 
+  /**
+   * Tests class qualifier should reject wrong factory runtime implementation.
+   */
   @Test
   @DisplayName("A class-qualified factory lookup must not use another name's matching implementation")
   void classQualifierShouldRejectWrongFactoryRuntimeImplementation() {
@@ -529,6 +739,9 @@ class InjectorTest {
         () -> injector.scanPackages(QualifiedFactoryFixtures.class));
   }
 
+  /**
+   * Tests both the requested name and runtime implementation must match a factory bean.
+   */
   @Test
   @DisplayName("Both the requested name and runtime implementation must match a factory bean")
   void classQualifierShouldNotIgnoreRequestedFactoryName() {
@@ -538,6 +751,9 @@ class InjectorTest {
         () -> injector.scanPackages(QualifiedFactoryFixtures.class));
   }
 
+  /**
+   * Tests a missing factory name cannot fall back to the default qualified implementation.
+   */
   @Test
   @DisplayName("A missing factory name cannot fall back to the default qualified implementation")
   void classQualifierShouldRejectMissingFactoryName() {
@@ -547,6 +763,9 @@ class InjectorTest {
         () -> injector.scanPackages(QualifiedFactoryFixtures.class));
   }
 
+  /**
+   * Tests a null factory value cannot satisfy a required runtime class qualifier.
+   */
   @Test
   @DisplayName("A null factory value cannot satisfy a required runtime class qualifier")
   void classQualifierShouldRejectRequiredNullFactoryValue() {
@@ -556,6 +775,9 @@ class InjectorTest {
         () -> injector.scanPackages(QualifiedFactoryFixtures.class));
   }
 
+  /**
+   * Tests equal but distinct class-qualified factory instances remain ambiguous.
+   */
   @Test
   @DisplayName("Equal but distinct class-qualified factory instances remain ambiguous")
   void classQualifierShouldRejectAmbiguousFactoryInstances() {
@@ -565,6 +787,11 @@ class InjectorTest {
         () -> injector.scanPackages(QualifiedFactoryFixtures.class));
   }
 
+  /**
+   * Tests factory aliases of the same instance should not create class qualifier ambiguity.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Factory aliases of the same instance should not create class qualifier ambiguity")
   void classQualifierShouldAcceptAliasesOfSameFactoryInstance() throws Exception {

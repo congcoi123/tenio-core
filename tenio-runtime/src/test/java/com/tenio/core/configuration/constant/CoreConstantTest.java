@@ -40,66 +40,107 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For CoreConstant")
 class CoreConstantTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    CoreConstantTest() {
+    }
+
+  /**
+   * Tests uTF_8 constant value.
+   */
   @Test
   @DisplayName("Test UTF_8 constant value")
   void testUtf8Constant() {
     assertEquals("UTF-8", CoreConstant.UTF_8);
   }
 
+  /**
+   * Tests cONTENT_TYPE_JSON constant value.
+   */
   @Test
   @DisplayName("Test CONTENT_TYPE_JSON constant value")
   void testContentTypeJsonConstant() {
     assertEquals("application/json", CoreConstant.CONTENT_TYPE_JSON);
   }
 
+  /**
+   * Tests cONTENT_TYPE_TEXT constant value.
+   */
   @Test
   @DisplayName("Test CONTENT_TYPE_TEXT constant value")
   void testContentTypeTextConstant() {
     assertEquals("text/html", CoreConstant.CONTENT_TYPE_TEXT);
   }
 
+  /**
+   * Tests dEFAULT_CONFIGURATION_FILE constant value.
+   */
   @Test
   @DisplayName("Test DEFAULT_CONFIGURATION_FILE constant value")
   void testDefaultConfigurationFileConstant() {
     assertEquals("configuration.tenio.xml", CoreConstant.DEFAULT_CONFIGURATION_FILE);
   }
 
+  /**
+   * Tests dEFAULT_KEY_UDP_CONVEY_ID constant value.
+   */
   @Test
   @DisplayName("Test DEFAULT_KEY_UDP_CONVEY_ID constant value")
   void testDefaultKeyUdpConveyIdConstant() {
     assertEquals("u", CoreConstant.DEFAULT_KEY_UDP_CONVEY_ID);
   }
 
+  /**
+   * Tests dEFAULT_KEY_UDP_MESSAGE_DATA constant value.
+   */
   @Test
   @DisplayName("Test DEFAULT_KEY_UDP_MESSAGE_DATA constant value")
   void testDefaultKeyUdpMessageDataConstant() {
     assertEquals("d", CoreConstant.DEFAULT_KEY_UDP_MESSAGE_DATA);
   }
 
+  /**
+   * Tests nULL_PORT_VALUE constant value.
+   */
   @Test
   @DisplayName("Test NULL_PORT_VALUE constant value")
   void testNullPortValueConstant() {
     assertEquals(-1, CoreConstant.NULL_PORT_VALUE);
   }
 
+  /**
+   * Tests dEFAULT_ENGINE_THREAD_POOL_SIZE constant value.
+   */
   @Test
   @DisplayName("Test DEFAULT_ENGINE_THREAD_POOL_SIZE constant value")
   void testDefaultEngineThreadPoolSizeConstant() {
     assertEquals(1, CoreConstant.DEFAULT_ENGINE_THREAD_POOL_SIZE);
   }
 
+  /**
+   * Tests dEFAULT_NUMBER_HTTP_WORKERS constant value.
+   */
   @Test
   @DisplayName("Test DEFAULT_NUMBER_HTTP_WORKERS constant value")
   void testDefaultNumberHttpWorkersConstant() {
     assertEquals(8, CoreConstant.DEFAULT_NUMBER_HTTP_WORKERS);
   }
 
+  /**
+   * Tests dEFAULT_BOOTSTRAP_PACKAGE constant is non-empty.
+   */
   @Test
   @DisplayName("Test DEFAULT_BOOTSTRAP_PACKAGE constant is non-empty")
   void testDefaultBootstrapPackageConstant() {
     assertTrue(CoreConstant.DEFAULT_BOOTSTRAP_PACKAGE.startsWith("com.tenio"));
   }
 
+  /**
+   * Tests private constructor throws UnsupportedOperationException.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   @DisplayName("Test private constructor throws UnsupportedOperationException")
   void testPrivateConstructorThrows() throws Exception {

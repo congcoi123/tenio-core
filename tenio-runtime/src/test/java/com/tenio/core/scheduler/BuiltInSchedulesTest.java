@@ -43,6 +43,17 @@ import org.junit.jupiter.api.Test;
  */
 class BuiltInSchedulesTest {
 
+    /**
+     * Creates a test instance for JUnit.
+     */
+    BuiltInSchedulesTest() {
+    }
+
+  /**
+   * Tests built in monitoring schedules require metrics and use sixty second defaults.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void builtInMonitoringSchedulesRequireMetricsAndUseSixtySecondDefaults() throws Exception {
     var world = new ProfileSelection(Set.of("world"));
@@ -59,6 +70,11 @@ class BuiltInSchedulesTest {
     }
   }
 
+  /**
+   * Tests maintenance runs with the built in intervals.
+   *
+   * @throws Exception if the fixture operation fails
+   */
   @Test
   void maintenanceRunsWithTheBuiltInIntervals() throws Exception {
     var type = MaintenanceJob.class;
