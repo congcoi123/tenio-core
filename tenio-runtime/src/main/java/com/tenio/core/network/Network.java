@@ -174,6 +174,17 @@ public interface Network extends Service {
   }
 
   /**
+   * Binds each named Stream listener and enables application admission only when all bind.
+   * Any failure is terminal for this startup attempt; the server must unwind its services.
+   *
+   * @param listeners the prepared provider plans indexed by unique listener name
+   * @since 2.0.0
+   */
+  default void openNamedStreams(Map<String, ConfiguredStreamListener> listeners) {
+    throw new UnsupportedOperationException("Named Stream topology is not available");
+  }
+
+  /**
    * Declares a collection of path configurations for the HTTP service.
    *
    * @param threadPoolSize the number of workers in HTTP service

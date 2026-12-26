@@ -17,7 +17,7 @@ the Maven build. Normal verification does not sign, install or publish artifacts
 | Area | Coverage |
 | --- | --- |
 | Modules | Independent compilation of transport and Player-incarnation components; class origins; dependency and physical ownership separation. |
-| Networking | TCP, UDP, WebSocket and HTTP startup; packet framing, ordering, queue limits, exact outbound ownership, native Stream bridge absence, provider-neutral transport kind and coalescing, named startup isolation, provider-owned option/receive bounds, canonical connection queue settings, collision rollback and clean rebind, transport lifecycle and shutdown. |
+| Networking | TCP, UDP, WebSocket and HTTP startup; packet framing, ordering, queue limits, exact outbound ownership, native Stream bridge absence, provider-neutral transport kind and coalescing, named startup isolation, provider-owned option/receive bounds, canonical connection queue settings, multiple named Stream listeners and per-listener capacity, pre-ready admission fencing, collision rollback and clean rebind, transport lifecycle and shutdown. |
 | Player lifecycle | Authentication, replacement, cross-transport recovery, token rotation, bounded replay, stale generation fencing and termination. |
 | Commands | Event/command routing, rate limits, FIFO mailboxes, bounded concurrency and cancellation. |
 | Rooms | Membership, discovery, typed replication, audience visibility and revisioned updates. |

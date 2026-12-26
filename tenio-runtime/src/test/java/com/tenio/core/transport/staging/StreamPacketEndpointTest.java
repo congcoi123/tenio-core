@@ -33,15 +33,19 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.tenio.core.transport.configuration.TransportServerConfig;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.ByteBuffer;
+import java.util.Map;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -89,6 +93,51 @@ class StreamPacketEndpointTest {
         awaitRetired(endpoint);
         assertTrue(errors.isEmpty());
       } finally {
+        get(endpoint.stop());
+      }
+    }
+  }
+
+  /**
+   * A bound Stream port must not open application routes before the topology admission gate opens.
+   * @throws Exception if the local peer exchange or shutdown fails
+   */
+  @Test
+  void configuredAdmissionGateRejectsBeforeReadyWithoutSpendingCapacity() throws Exception {
+    int port;
+    try (var reservation = new ServerSocket(0)) {
+      port = reservation.getLocalPort();
+    }
+    var ready = new AtomicBoolean();
+    var opened = new AtomicInteger();
+    var errors = new LinkedBlockingQueue<Throwable>();
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      var endpoint = StreamPacketEndpoint.configured(new NioTcpStreamTransportProvider(),
+          new TransportServerConfig("127.0.0.1", port, Map.of()), 1, 8, 1024, executor,
+          connection -> {
+            opened.incrementAndGet();
+            return data -> connection.write(ByteBuffer.wrap(data));
+          }, errors::add, ready::get);
+      try {
+        get(endpoint.start());
+        try (var early = connect(endpoint)) {
+          assertEquals(-1, early.getInputStream().read());
+          assertEquals(0, opened.get());
+          assertEquals(0, endpoint.activeRoutes());
+          assertEquals(0, endpoint.routeSnapshot().admitted());
+        }
+        ready.set(true);
+        try (var peer = connect(endpoint)) {
+          peer.getOutputStream().write(21);
+          assertEquals(21, peer.getInputStream().read());
+          assertEquals(1, opened.get());
+          peer.shutdownOutput();
+          assertEquals(-1, peer.getInputStream().read());
+        }
+        awaitRetired(endpoint);
+        assertTrue(errors.isEmpty());
+      } finally {
+        ready.set(false);
         get(endpoint.stop());
       }
     }

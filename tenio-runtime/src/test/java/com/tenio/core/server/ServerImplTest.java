@@ -596,17 +596,18 @@ class ServerImplTest {
 
   /** Validates the presence, binding and absence of raw selection before any listener starts. */
   @Test
-  void namedStreamPlanRejectsMissingSlotAndInjectedRawSelection() {
+  void namedStreamPlanRejectsInjectedSlotAndRawSelection() {
     var configuration = mock(CoreConfiguration.class);
     var plan = namedPlan();
     when(configuration.hasNamedTransportPlan()).thenReturn(true);
-    when(configuration.configuredStream()).thenReturn(Optional.of(plan));
+    when(configuration.configuredStreams()).thenReturn(Map.of("stream", plan));
     when(configuration.getString(CoreConfigurationType.SERVER_ADDRESS)).thenReturn("127.0.0.1");
-    assertThrows(IllegalArgumentException.class, () -> ServerImpl.namedStreamSettings(configuration));
+    assertEquals(Map.of("stream", plan), ServerImpl.namedStreamSettings(configuration));
 
     when(configuration.get(CoreConfigurationType.NETWORK_TCP))
         .thenReturn(new SocketConfiguration("stream", SocketConfigurationType.TCP, 19005, 1));
-    assertSame(plan, ServerImpl.namedStreamSettings(configuration));
+    assertThrows(IllegalArgumentException.class, () -> ServerImpl.namedStreamSettings(configuration));
+    when(configuration.get(CoreConfigurationType.NETWORK_TCP)).thenReturn(null);
     when(configuration.get(LegacyProviderConfigurationType.NETWORK_PROP_SOCKET_READER_BUFFER_SIZE)).thenReturn("1024");
     assertThrows(IllegalArgumentException.class, () -> ServerImpl.namedStreamSettings(configuration));
     when(configuration.get(LegacyProviderConfigurationType.NETWORK_PROP_SOCKET_READER_BUFFER_SIZE)).thenReturn(null);
@@ -621,13 +622,12 @@ class ServerImplTest {
     var server = newIsolatedServer();
     var network = mock(Network.class);
     var plan = namedPlan();
-    var route = mock(StreamEndpoint.class);
-    when(network.openConfiguredStream(plan)).thenReturn(route);
-    when(route.localAddress()).thenReturn(Optional.of(new InetSocketAddress("127.0.0.1", 19005)));
+    var plans = Map.of("stream", plan);
     replaceField(server, "network", network);
-    replaceField(server, "configuredPrimaryListener", plan);
-    server.startNamedStream();
-    verify(network).openConfiguredStream(plan);
+    replaceField(server, "namedStreamListeners", plans);
+    server.startNamedStreams();
+    verify(network).openNamedStreams(plans);
+    verify(network, never()).openConfiguredStream(any());
     verify(network, never()).openLocalStreamPilot(any(LocalStreamPilotSettings.class));
     verify(network, never()).shutdown();
   }
@@ -640,12 +640,14 @@ class ServerImplTest {
     var processor = mock(ZeroProcessor.class);
     var plan = namedPlan();
     var failure = new IllegalStateException("named bind failed");
-    when(network.openConfiguredStream(plan)).thenThrow(failure);
+    var plans = Map.of("stream", plan);
+    doThrow(failure).when(network).openNamedStreams(plans);
     replaceField(server, "network", network);
     replaceField(server, "zeroProcessor", processor);
-    replaceField(server, "configuredPrimaryListener", plan);
-    assertSame(failure, assertThrows(IllegalStateException.class, server::startNamedStream));
-    verify(network).openConfiguredStream(plan);
+    replaceField(server, "namedStreamListeners", plans);
+    assertSame(failure, assertThrows(IllegalStateException.class, server::startNamedStreams));
+    verify(network).openNamedStreams(plans);
+    verify(network, never()).openConfiguredStream(any());
     verify(network, never()).openLocalStreamPilot(any(LocalStreamPilotSettings.class));
     verify(network).shutdown();
     verify(processor).shutdown();

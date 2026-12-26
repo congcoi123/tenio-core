@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.server.setting;
 
 import com.tenio.common.configuration.Configuration;
+import com.tenio.core.configuration.CoreConfiguration;
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
@@ -122,7 +123,7 @@ public final class ConfigurationAssessment {
    */
   private void checkSubscriberRequestAccessingDatagramChannelHandler()
       throws NotDefinedSubscribersException {
-    if (containsTcpSocketConfiguration() && containsUdpChannelConfiguration()) {
+    if (containsStreamConfiguration() && containsUdpChannelConfiguration()) {
       if (!eventManager.hasSubscriber(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION)
           || !eventManager.hasSubscriber(
           ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT)) {
@@ -138,18 +139,20 @@ public final class ConfigurationAssessment {
    * @throws ConfigurationException if no valid socket connection is configured
    */
   private void checkDefinedMainSocketConnection() throws ConfigurationException {
-    if (!containsTcpSocketConfiguration() && containsUdpChannelConfiguration()) {
+    if (!containsStreamConfiguration() && containsUdpChannelConfiguration()) {
       throw new ConfigurationException("TCP connection was not defined");
     }
   }
 
   /**
-   * Checks if TCP socket configuration is present.
+   * Checks if a reliable Stream listener is configured.
    *
-   * @return {@code true} if TCP socket configuration exists
+   * @return {@code true} if a Stream listener exists
    */
-  private boolean containsTcpSocketConfiguration() {
-    return configuration.get(CoreConfigurationType.NETWORK_TCP) != null;
+  private boolean containsStreamConfiguration() {
+    return configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan()
+        ? !core.configuredStreams().isEmpty()
+        : configuration.get(CoreConfigurationType.NETWORK_TCP) != null;
   }
 
   /**

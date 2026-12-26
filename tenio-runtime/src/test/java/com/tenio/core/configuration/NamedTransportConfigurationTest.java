@@ -27,6 +27,7 @@ package com.tenio.core.configuration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -75,8 +76,8 @@ class NamedTransportConfigurationTest {
     var source = source(TCP + UDP + WS, "<Service name=\"rest\" provider=\"jetty-http\" port=\"9999\"/>",
         Map.of());
     var config = load(source);
-    assertEquals(new SocketConfiguration("game-tcp", SocketConfigurationType.TCP, 8032, 1),
-        config.get(CoreConfigurationType.NETWORK_TCP));
+    assertNull(config.get(CoreConfigurationType.NETWORK_TCP));
+    assertEquals(8032, config.configuredStreams().get("game-tcp").config().port());
     assertEquals(new SocketConfiguration("game-udp", SocketConfigurationType.UDP, 20004, 1),
         config.get(CoreConfigurationType.NETWORK_UDP));
     assertEquals(new SocketConfiguration("browser", SocketConfigurationType.WEB_SOCKET, 8033, 1),
@@ -103,11 +104,11 @@ class NamedTransportConfigurationTest {
         "transport.browser.port", "19004",
         "max-connection-request-queue-size", "256"));
     var config = load(source);
-    assertEquals(19003, ((SocketConfiguration) config.get(CoreConfigurationType.NETWORK_TCP)).port());
+    assertEquals(19003, config.configuredStreams().get("game-tcp").config().port());
     assertEquals(19004, ((SocketConfiguration) config.get(CoreConfigurationType.NETWORK_WEBSOCKET)).port());
     assertNull(config.get(CoreConfigurationType.NETWORK_UDP));
     assertNull(config.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
-    assertEquals(256, config.configuredStream().orElseThrow().maxConnections());
+    assertEquals(256, config.configuredStreams().get("game-tcp").maxConnections());
     assertEquals(256, config.getInt(CoreConfigurationType.PROP_MAX_CONNECTION_REQUEST_QUEUE_SIZE));
     assertTrue(source.description().contains("game-udp (nio-udp): disabled"));
     assertTrue(source.formatStartupLog(config.toString()).contains("[overridden]"));
@@ -131,7 +132,7 @@ class NamedTransportConfigurationTest {
     var source = source(tcp + UDP, "", Map.of("transport.game-tcp.property.max-connections", "128"));
     var configuration = load(source);
     assertNull(configuration.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
-    assertEquals(128, configuration.configuredStream().orElseThrow().maxConnections());
+    assertEquals(128, configuration.configuredStreams().get("game-tcp").maxConnections());
     assertTrue(source.description().contains("max-connections=128"));
     assertTrue(source.formatStartupLog(configuration.toString())
         .contains("transport.game-tcp.property.max-connections"));
@@ -187,7 +188,8 @@ class NamedTransportConfigurationTest {
       assertNull(config.get(key), key.name());
       assertFalse(config.toString().contains(key.name()), key.name());
     }
-    assertEquals("4096", config.configuredStream().orElseThrow().config().options().get("reader-buffer-size"));
+    assertEquals("4096",
+        config.configuredStreams().get("game-tcp").config().options().get("reader-buffer-size"));
     assertEquals(4096, config.configuredDatagram().orElseThrow().maxPayloadBytes());
     assertTrue(source.description().contains("game-udp.effective-receive-limit=4096 bytes"));
     assertEquals("2", config.configuredDatagram().orElseThrow().config().options().get("reader-workers"));
@@ -212,6 +214,42 @@ class NamedTransportConfigurationTest {
       assertTrue(failure.getMessage().contains(key));
       assertTrue(failure.getMessage().contains("docs/configuration-overrides.md"));
     }
+  }
+
+  /**
+   * Distinct named provider instances retain their own validated options and declaration order.
+   * @throws Exception if configuration loading fails
+   */
+  @Test
+  void multipleNamedStreamsKeepDistinctImmutablePlans() throws Exception {
+    String secondary = TCP.replace("game-tcp", "secondary").replace("8032", "8035");
+    var source = source(TCP + secondary + WS, "", Map.of(
+        "transport.secondary.port", "19005", "transport.secondary.property.max-connections", "32"));
+    var config = load(source);
+    var plans = config.configuredStreams();
+    assertEquals(List.of("game-tcp", "secondary"), List.copyOf(plans.keySet()));
+    assertEquals(8032, plans.get("game-tcp").config().port());
+    assertEquals(19005, plans.get("secondary").config().port());
+    assertEquals(32, plans.get("secondary").maxConnections());
+    assertSame(plans.get("game-tcp").provider(), plans.get("secondary").provider());
+    assertEquals(source.streamListeners(), plans);
+    assertThrows(UnsupportedOperationException.class, () -> plans.clear());
+    assertNull(config.get(CoreConfigurationType.NETWORK_TCP));
+    assertTrue(source.description().contains("secondary (nio-tcp): 127.0.0.1:19005"));
+    assertTrue(source.formatStartupLog(config.toString()).contains("transport.secondary.port"));
+    var disabled = load(source(TCP + secondary, "",
+        Map.of("transport.secondary.enabled", "false")));
+    assertEquals(Set.of("game-tcp"), disabled.configuredStreams().keySet());
+  }
+
+  /** Refuses ambiguous companion ownership until Datagram association is listener-scoped. */
+  @Test
+  void multipleNamedStreamsCannotShareOneImplicitDatagramAssociation() {
+    String secondary = TCP.replace("game-tcp", "secondary").replace("8032", "8035");
+    var failure = assertThrows(IllegalArgumentException.class,
+        () -> source(TCP + secondary + UDP, "", Map.of()));
+    assertTrue(failure.getMessage().contains("listener-scoped datagram association"));
+    assertTrue(failure.getMessage().contains("docs/configuration-overrides.md"));
   }
 
   @Test
@@ -258,8 +296,9 @@ class NamedTransportConfigurationTest {
         Map.of("transport.tcp.port", "18532"));
     var config = load(source);
     assertNull(config.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
-    assertEquals(2048, config.configuredStream().orElseThrow().maxConnections());
-    assertEquals(18532, ((SocketConfiguration) config.get(CoreConfigurationType.NETWORK_TCP)).port());
+    assertEquals(2048, config.configuredStreams().get("tcp").maxConnections());
+    assertEquals(18532, config.configuredStreams().get("tcp").config().port());
+    assertNull(config.get(CoreConfigurationType.NETWORK_TCP));
     assertNull(config.get(CoreConfigurationType.NETWORK_UDP));
     assertNull(config.get(CoreConfigurationType.NETWORK_WEBSOCKET));
     assertNull(config.get(CoreConfigurationType.NETWORK_HTTP));

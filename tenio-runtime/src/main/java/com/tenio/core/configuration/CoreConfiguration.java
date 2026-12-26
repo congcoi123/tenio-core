@@ -37,6 +37,7 @@ import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import org.w3c.dom.Node;
 
@@ -62,19 +63,19 @@ import org.w3c.dom.Node;
 public abstract class CoreConfiguration extends CommonConfiguration {
 
   private ConfigurationSource startupSource;
-  private Optional<ConfiguredStreamListener> configuredStream = Optional.empty();
+  private Map<String, ConfiguredStreamListener> configuredStreams = Map.of();
   private Optional<ConfiguredDatagramListener> configuredDatagram = Optional.empty();
   private Optional<ConfiguredMessageListener> configuredMessage = Optional.empty();
   private boolean namedTransportPlan;
 
   /**
-   * Returns the validated named primary stream listener carried from configuration parsing.
+   * Returns the immutable validated Stream listener plans in XML declaration order.
    *
-   * @return the listener plan, or empty for configurations without a named stream
+   * @return plans indexed by the exact configured listener names
    * @since 2.0.0
    */
-  public final Optional<ConfiguredStreamListener> configuredStream() {
-    return configuredStream;
+  public final Map<String, ConfiguredStreamListener> configuredStreams() {
+    return configuredStreams;
   }
 
   /**
@@ -222,7 +223,7 @@ public abstract class CoreConfiguration extends CommonConfiguration {
     }
 
     extend(extProperties);
-    configuredStream = source.primaryStream();
+    configuredStreams = source.streamListeners();
     configuredDatagram = source.datagramListener();
     configuredMessage = source.messageListener();
     namedTransportPlan = source.hasNamedProviders();

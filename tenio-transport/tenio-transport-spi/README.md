@@ -62,9 +62,11 @@ and is not forwarded as a native socket option. Unknown provider options
 are forwarded unchanged after normalization. An enabled schema without a
 compatible factory fails startup explicitly.
 
-The configured stream pipeline accepts one active reliable, ordered,
-bidirectional single-stream provider. It does not interpret multiple
-independent streams as separate authenticated Players.
+The runtime can create several independently named listeners from one
+registered Stream provider factory. Each uses a distinct port and its own
+normalized configuration and capacity. The current Stream adapter requires one
+reliable ordered bidirectional byte stream per physical connection; it does not
+interpret multiplexed independent streams as separate authenticated Players.
 
 A connectionless listener implements DatagramListenerProvider and registers
 in META-INF/services/com.tenio.core.transport.api.DatagramListenerProvider.

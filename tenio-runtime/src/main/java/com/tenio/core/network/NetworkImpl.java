@@ -57,6 +57,7 @@ import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -64,6 +65,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The implementation for network service.
@@ -96,6 +98,8 @@ public final class NetworkImpl extends AbstractManager implements Network {
   private boolean stagingShutdown;
   private volatile StreamEndpoint pilotStream;
   private volatile StreamEndpoint configuredStream;
+  private volatile Map<String, StreamEndpoint> namedStreams = Map.of();
+  private final AtomicBoolean namedStreamAdmission = new AtomicBoolean();
 
   private NetworkImpl(EventManager eventManager) {
     super(eventManager);
@@ -178,7 +182,8 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   @Override
   public synchronized StreamEndpoint openLocalStreamPilot(LocalStreamPilotSettings settings) {
-    if (!stagingReady || stagingShutdown || stagedEncoder == null || stagedDecoder == null) {
+    if (!stagingReady || stagingShutdown || stagedEncoder == null || stagedDecoder == null
+        || !namedStreams.isEmpty()) {
       throw new IllegalStateException("Start Core before opening a local stream pilot");
     }
     if (pilotStream != null && !pilotStream.isSuccessfullyRetired()) {
@@ -209,7 +214,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
   @Override
   public synchronized StreamEndpoint openConfiguredStream(ConfiguredStreamListener settings) {
     if (!stagingReady || stagingShutdown || stagedEncoder == null || stagedDecoder == null
-        || configuredStream != null) {
+        || configuredStream != null || !namedStreams.isEmpty()) {
       throw new IllegalStateException("Configured stream cannot start in the current network lifecycle");
     }
     if (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
@@ -221,6 +226,48 @@ public final class NetworkImpl extends AbstractManager implements Network {
         stagedEncoder, networkReaderStatistic, networkWriterStatistic);
     configuredStream = candidate;
     return awaitStreamStart(candidate, "configured stream " + settings.provider().id());
+  }
+
+  @Override
+  public synchronized void openNamedStreams(Map<String, ConfiguredStreamListener> listeners) {
+    if (!stagingReady || stagingShutdown || stagedEncoder == null || stagedDecoder == null
+        || configuredStream != null || pilotStream != null || !namedStreams.isEmpty()) {
+      throw new IllegalStateException(
+          "Named Stream topology cannot start in the current network lifecycle");
+    }
+    if (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
+        || !eventManager.hasSubscriber(ServerEvent.SESSION_WILL_BE_CLOSED)) {
+      throw new IllegalStateException("Configured stream requires Core login and close handlers");
+    }
+    var opened = new LinkedHashMap<String, StreamEndpoint>();
+    try {
+      for (var entry : listeners.entrySet()) {
+        var settings = entry.getValue();
+        var candidate = new StreamEndpoint(settings, eventManager, sessionManager, stagedDecoder,
+            stagedEncoder, networkReaderStatistic, networkWriterStatistic,
+            namedStreamAdmission::get);
+        opened.put(entry.getKey(), candidate);
+        awaitStreamStart(candidate, "configured stream " + settings.provider().id()
+            + " (" + entry.getKey() + ")");
+        var expected = new InetSocketAddress(
+            settings.config().bindAddress(), settings.config().port());
+        if (!expected.equals(candidate.localAddress().orElseThrow())) {
+          throw new IllegalStateException(
+              "Configured Stream bound an unexpected address: " + entry.getKey());
+        }
+      }
+      namedStreams = Collections.unmodifiableMap(new LinkedHashMap<>(opened));
+      namedStreamAdmission.set(true);
+    } catch (RuntimeException | Error failure) {
+      namedStreamAdmission.set(false);
+      // Retain partial owners for shutdown to observe their terminal cleanup again.
+      // The admission gate has never opened, so there are no application routes.
+      namedStreams = Collections.unmodifiableMap(new LinkedHashMap<>(opened));
+      for (var candidate : opened.values()) {
+        stopStreamEndpoint(candidate);
+      }
+      throw failure;
+    }
   }
 
   private StreamEndpoint awaitStreamStart(StreamEndpoint candidate, String description) {
@@ -252,12 +299,19 @@ public final class NetworkImpl extends AbstractManager implements Network {
   private void stopStreamEndpoints() {
     StreamEndpoint primary;
     StreamEndpoint pilot;
+    Map<String, StreamEndpoint> streams;
     synchronized (this) {
       stagingReady = false;
       stagingShutdown = true;
       primary = configuredStream;
       pilot = pilotStream;
+      namedStreamAdmission.set(false);
+      streams = namedStreams;
     }
+    for (var endpoint : streams.values()) {
+      stopStreamEndpoint(endpoint);
+    }
+    namedStreams = Map.of();
     stopStreamEndpoint(primary);
     stopStreamEndpoint(pilot);
   }
@@ -569,7 +623,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
       }
     }
 
-    List<OutboundEndpoint> endpoints = new ArrayList<>();
+    List<OutboundEndpoint> endpoints = new ArrayList<>(namedStreams.values());
     var primary = configuredStream;
     var pilot = pilotStream;
     var messages = messageEndpoint;

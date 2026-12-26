@@ -224,6 +224,76 @@ class ConfiguredTransportLauncherTest {
   }
 
   /**
+   * Two named Stream instances share the processor but not admission capacity or physical routes.
+   * A collision on the second port rolls back the first, and a fresh process binds both.
+   * @throws Exception if the real launcher or network exchanges fail
+   */
+  @Test
+  void multipleNamedStreamsIsolateRoutesCapsAndRollback() throws Exception {
+    var ports = Ports.allocate();
+    Path xml = Files.writeString(directory.resolve("named-multiple-streams.xml"), """
+        <Server schemaVersion="2">
+          <Properties><Property name="profile">default</Property></Properties>
+          <Network>
+            <Transports>
+              <Transport name="primary" provider="nio-tcp" port="8032">
+                <Property name="max-connections">2</Property>
+              </Transport>
+              <Transport name="secondary" provider="nio-tcp" port="8035">
+                <Property name="max-connections">1</Property>
+              </Transport>
+              <Transport name="browser" provider="netty-websocket" port="8033"/>
+            </Transports>
+          </Network>
+        </Server>
+        """);
+    String[] overrides = {
+        "--transport.primary.port=" + ports.tcp(),
+        "--transport.secondary.port=" + ports.staged(),
+        "--transport.browser.port=" + ports.websocket()
+    };
+    try (var occupied = reserveTcp(ports.staged());
+         var blocked = launch(ports, xml, true, overrides)) {
+      blocked.expectFailure("Could not start configured stream nio-tcp (secondary)");
+      assertClosed(ports.tcp());
+      assertClosed(ports.websocket());
+      occupied.setSoTimeout(IO_TIMEOUT);
+      try (var client = connect(occupied.getLocalPort()); var accepted = occupied.accept()) {
+        accepted.setSoTimeout(IO_TIMEOUT);
+        client.getOutputStream().write(42);
+        assertEquals(42, accepted.getInputStream().read());
+        client.shutdownOutput();
+        assertEquals(-1, accepted.getInputStream().read());
+      }
+    }
+    try (var child = launch(ports, xml, true, overrides)) {
+      child.awaitLine(READY + "named-streams:primary,secondary");
+      assertFalse(child.log().contains("\"NETWORK_TCP\""));
+      try (var secondary = connect(ports.staged()); var primary = connect(ports.tcp())) {
+        // The existing fixture recognizes udp-auth-* as an actual Player login,
+        // including Stream-only configurations. Plain proofs only establish a connection.
+        exchangeTcp(secondary, "udp-auth-named-secondary-" + UUID.randomUUID(), "nio-tcp");
+        exchangeTcp(primary, "udp-auth-named-primary-" + UUID.randomUUID(), "nio-tcp");
+        try (var excess = connect(ports.staged())) {
+          assertPeerClosed(excess);
+        }
+        try (var another = connect(ports.tcp())) {
+          exchangeTcp(another, "udp-auth-named-primary-second-" + UUID.randomUUID(), "nio-tcp");
+          exchangeTcpData(secondary, "tcp-data-named-secondary");
+          exchangeTcpData(primary, "tcp-data-named-primary");
+          exchangeTcpData(another, "tcp-data-named-primary-second");
+        }
+        exchangeWebSocket(ports.websocket(), "named-browser");
+      }
+      child.drain();
+      child.stop();
+    }
+    assertClosed(ports.tcp());
+    assertClosed(ports.staged());
+    assertClosed(ports.websocket());
+  }
+
+  /**
    * Observes both providers through one refusal callback and proves that a rejected
    * connection neither releases another peer's address slot nor enters application admission.
    */
@@ -1513,6 +1583,7 @@ class ConfiguredTransportLauncherTest {
     }
     try (var child = launch(ports, null, options.toArray(String[]::new))) {
       child.awaitLine(READY + selection);
+      child.awaitLine("CONFIGURED_TRANSPORT_HTTP=" + (privateHttp ? "enabled" : "disabled"));
       try (var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
            var survivor = connect(ports.tcp());
            var survivorUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
@@ -1572,7 +1643,9 @@ class ConfiguredTransportLauncherTest {
     assertClosed(ports.tcp());
     assertClosed(ports.websocket());
     assertUdpReleased(ports.udp());
-    assertClosed(ports.http());
+    if (privateHttp) {
+      assertClosed(ports.http());
+    }
   }
 
   private static void exchangeHttp(HttpClient client, int port) throws Exception {

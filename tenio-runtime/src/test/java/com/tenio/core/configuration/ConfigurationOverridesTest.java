@@ -205,7 +205,7 @@ class ConfigurationOverridesTest {
     void transportSelectionDefaultsToPrimaryNioWhenOmitted() throws Exception {
         var config = load(read());
         assertNull(config.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
-        assertEquals(2048, config.configuredStream().orElseThrow().maxConnections());
+        assertEquals(2048, config.configuredStreams().get("tcp").maxConnections());
     }
 
     @Test
@@ -233,7 +233,7 @@ class ConfigurationOverridesTest {
         config.clear();
         config.loadPrepared(defaults.path(), defaults);
         assertNull(config.get(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION));
-        assertEquals(2048, config.configuredStream().orElseThrow().maxConnections());
+        assertEquals(2048, config.configuredStreams().get("tcp").maxConnections());
     }
 
     private ConfigurationSource read(String... args) throws Exception {

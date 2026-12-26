@@ -192,11 +192,39 @@ No game transport is implicitly created in a custom file. The bundled
 configuration declares TCP only. Names are user-defined, not protocol names:
 `game-tcp` and `tcp` are both valid, but the override must use the exact
 declared name. Names must be unique across transports and services, even when
-disabled. The current runtime supports one active endpoint per existing
-provider. Multiple independently configured TCP/UDP/WebSocket instances in one
-JVM are not supported yet. TCP, WebSocket and HTTP cannot share a numerical
-port when enabled. UDP can share the number of a stream port because it uses
-a datagram socket.
+disabled. Multiple named Stream listeners can use the same compatible provider
+on distinct ports in one JVM. Each has its own validated options, admission
+capacity and exact physical route. The server-wide connection-per-IP limit
+still applies across all listeners. There is currently at most one Message
+listener, one Datagram companion, and one HTTP service. A Datagram companion
+requires exactly one enabled Stream listener until listener-scoped association
+is implemented; the parser rejects a multi-Stream configuration with a
+Datagram companion rather than guessing ownership. All reliable listeners and
+HTTP require distinct ports. A Datagram port may use the same number as a
+Stream port because it uses a separate socket type.
+
+### Multiple Stream listener example
+
+For two independent TCP endpoints (no Datagram companion), use distinct names:
+
+```xml
+<Network>
+  <Transports>
+    <Transport name="game" provider="nio-tcp" port="8032">
+      <Property name="max-connections">2048</Property>
+    </Transport>
+    <Transport name="spectator" provider="nio-tcp" port="8035">
+      <Property name="max-connections">64</Property>
+    </Transport>
+  </Transports>
+</Network>
+```
+
+For example, `--transport.spectator.property.max-connections=32` changes
+only the spectator admission cap. All Stream binds must succeed before
+Stream application admission is enabled. A failed bind retires already
+started Stream endpoints and shuts down the remaining server services,
+without selecting an alternative route.
 
 ### Provider schema discovery
 
@@ -205,19 +233,22 @@ implementations. Their options, defaults and companion constraints are
 validated before opening listeners. A missing or duplicate schema fails with
 the configuration manual. An enabled schema without a compatible factory or runtime lifecycle
 binding is rejected, rather than silently selecting another transport.
-Named listener provider IDs are distinct from the application TransportKind (Stream, Message, Datagram). Named startup consumes its exact prepared provider plan and does not synthesize or accept a raw `tcp-transport-selection` setting. The provider summary reports normalized max-connections and other options. Provider-specific options are carried only in the validated plan; no socket or WebSocket worker, buffer or TLS settings are generated in the shared runtime configuration. Scope-specific overrides are listed explicitly by their named endpoint keys. Only the temporary single-listener identity slots remain until named multi-listener startup is implemented. Historical scalar keys are isolated in the runtime fixture parser, not the SPI or application API.
+Named listener provider IDs are distinct from the application TransportKind (Stream, Message, Datagram). Named startup consumes its exact prepared provider plan and does not synthesize or accept a raw `tcp-transport-selection` setting. The provider summary reports normalized max-connections and other options. Provider-specific options are carried only in the validated plan; no socket or WebSocket worker, buffer or TLS settings are generated in the shared runtime configuration. Scope-specific overrides are listed explicitly by their named endpoint keys. Stream plans are indexed by their exact configured names; no synthetic Stream socket slot is produced. The temporary Message, Datagram and HTTP identity slots are still present. Historical scalar keys are isolated in the runtime fixture parser, not the SPI or application API.
 
 A compatible `DrainableStreamTransportProvider` registered in a separate
-JAR can supply the one active reliable bidirectional single-stream listener
-using its own provider ID and options. Native datagrams and independent
-additional streams are not accepted by this single-stream adapter. The generic `max-connections`
+JAR can supply one or several separately named reliable Stream listeners
+using its own provider ID and options. Each physical connection still carries
+one reliable bidirectional byte stream. Native datagrams and multiple
+independent streams on a single physical connection are not accepted by
+this adapter. The generic `max-connections`
 admission limit defaults to 2048 when not declared; it is bounded from
 1 to 65535 and is owned by runtime, not passed to the socket factory.
 A connectionless provider registers DatagramListenerProvider with the same
 identifier as its datagram schema. The validated plan carries the provider
 options, common bind address, exact port and receive limit; the provider validates
 before startup and must report the actual bound address. The current runtime
-supports one enabled connectionless companion with an active primary stream.
+supports one enabled connectionless companion with exactly one active Stream
+listener; its named dependency must resolve to that listener.
 The built-in NIO UDP companion still requires nio-tcp by schema, and its
 receive limit follows the stream's reader-buffer-size, as determined by the NIO UDP schema. Other datagram providers must implement their own `datagramReceiveLimit` rule and may declare their own option and companion rules. Runtime never interprets the companion's provider-specific buffer name. Disabled external schemas
 may be validated without starting a listener.
@@ -616,7 +647,8 @@ XML example. It does not silently change a bad port or select another provider.
 | Unknown provider | Use one of the supported providers; QUIC, WebTransport and KCP are not in 2.0.0. |
 | Unknown property or override | Match the exact XML key and provider scope. Check the tables above. |
 | Duplicate endpoint name | Give each transport and HTTP service a unique name. |
-| Multiple active endpoints for one provider | Keep only one active declaration of that provider per instance. |
+| Duplicate reliable port or listener name | Use unique names and distinct reliable ports. Multiple Stream declarations of one provider are valid. |
+| Multiple Stream listeners with a Datagram companion | Disable the companion or keep one active Stream listener until listener-scoped Datagram association is supported. |
 | UDP dependency error | Point `depends-on` to an enabled TCP declaration; disable UDP if TCP is disabled. |
 | Reader count error with UDP | For NIO keep the total channels within 64, readers within 16 and the reader buffer within 65507. |
 | Port conflict in XML | Assign distinct stream ports; UDP may share a numerical stream port. |

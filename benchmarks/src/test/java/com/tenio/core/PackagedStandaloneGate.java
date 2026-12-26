@@ -89,7 +89,7 @@ import org.junit.platform.launcher.listeners.SummaryGeneratingListener;
  */
 public final class PackagedStandaloneGate {
 
-    private static final long EXPECTED_TESTS = 12L;
+    private static final long EXPECTED_TESTS = 13L;
 
     private PackagedStandaloneGate() {
     }
@@ -347,6 +347,8 @@ public final class PackagedStandaloneGate {
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "namedStreamBindCollisionRollsBackOtherEndpoints"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
+                                "multipleNamedStreamsIsolateRoutesCapsAndRollback"),
+                        selectMethod(ConfiguredTransportLauncherTest.class,
                                 "configuredPrimaryUsesNormalPortAndAuthenticatedUdp"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "configuredPrimarySupportsIndependentUdpReadersAndChannels"),
@@ -379,8 +381,8 @@ public final class PackagedStandaloneGate {
             summary.printFailuresTo(new PrintWriter(System.err, true));
             throw new IllegalStateException("Packaged standalone verification did not pass all selected tests");
         }
-        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=12 playerLifecycle=merged"
+        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=13 playerLifecycle=merged"
                 + " deliveryRoute=capability outboundOwner=exact nativeStreamBridge=retired transportKind=capability namedStartup=independent"
-                + " providerOptions=isolated");
+                + " providerOptions=isolated namedStreamTopology=verified");
     }
 }

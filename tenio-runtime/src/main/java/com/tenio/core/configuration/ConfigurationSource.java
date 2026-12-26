@@ -52,7 +52,7 @@ public final class ConfigurationSource {
     private final String path;
     private final Map<String, String> overrideFieldPaths;
     private final boolean namedProviders;
-    private final Optional<ConfiguredStreamListener> primaryStream;
+    private final Map<String, ConfiguredStreamListener> streamListeners;
     private final Optional<ConfiguredDatagramListener> datagramListener;
     private final Optional<ConfiguredMessageListener> messageListener;
 
@@ -63,7 +63,7 @@ public final class ConfigurationSource {
         var remaining = new LinkedHashMap<>(overrides);
         var providers = NamedTransportConfiguration.prepare(document.getDocumentElement(), remaining, loader);
         namedProviders = !providers.summary().isEmpty();
-        primaryStream = providers.primaryStream();
+        streamListeners = providers.streamListeners();
         datagramListener = providers.datagramListener();
         messageListener = providers.messageListener();
         this.description = !namedProviders ? description
@@ -195,13 +195,13 @@ public final class ConfigurationSource {
     }
 
     /**
-     * Returns the named primary stream listener resolved before bootstrap.
+     * Returns the immutable Stream listener plans resolved before bootstrap, in declaration order.
      *
-     * @return provider-owned listener plan, or empty for configurations without one
+     * @return plans indexed by unique configured listener name
      * @since 2.0.0
      */
-    public Optional<ConfiguredStreamListener> primaryStream() {
-        return primaryStream;
+    public Map<String, ConfiguredStreamListener> streamListeners() {
+        return streamListeners;
     }
 
     /**
@@ -221,7 +221,12 @@ public final class ConfigurationSource {
         return messageListener;
     }
 
-    boolean hasNamedProviders() {
+    /**
+     * Indicates whether XML declared the named provider schema.
+     * @return true for named configuration, even when every listener is disabled
+     * @since 2.0.0
+     */
+    public boolean hasNamedProviders() {
         return namedProviders;
     }
 

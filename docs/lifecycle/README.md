@@ -49,9 +49,27 @@ Validate named listener configuration, provider availability, addresses and
 options before activation. Named startup uses only its resolved plans, and a Stream bind failure aborts startup and releases the other owned endpoints without disturbing the current port owner. No application Server method can open a migration pilot. Providers own physical I/O. Stream, Message and
 Datagram capabilities are not additional authenticated Players. A provider can
 bind inactive and activate only when framework setup permits it. The current
-2.0 candidate supports one configured listener per supported capability; multiple
-same-capability listeners and multiplexed/native Datagram combinations are not
-claimed by the current gate.
+2.0 candidate supports multiple independently named Stream listeners and at most
+one Message listener, one Datagram companion and one HTTP service. Each Stream
+listener binds its own port and owns its physical routes and admission capacity.
+An enabled Datagram companion requires exactly one Stream listener. Multiplexed
+streams and native Datagram combinations are not yet supported.
+
+```mermaid
+flowchart TD
+    Plans[Validate named Stream plans] --> Bind[Bind each Stream provider instance]
+    Bind --> All{All Stream binds succeeded?}
+    All -->|Yes| Publish[Publish exact endpoint owners]
+    Publish --> Admit[Open shared Stream admission gate]
+    All -->|No| Rollback[Close partial Stream endpoints]
+    Rollback --> Abort[Abort startup and stop other services]
+    Admit --> Close[Close gate and retire each endpoint on shutdown]
+```
+
+The Stream provider may physically accept a socket during bind; the closed
+topology gate rejects that peer before a runtime Connection or application
+route is created. Message and Datagram keep their separate current activation
+lifecycle. The gate does not imply a cross-provider distributed transaction.
 
 
 Named configuration carries provider worker, buffer and TLS options directly in each validated listener plan. Datagram receive sizing belongs to the provider schema; connection queues use canonical shared configuration keys. The raw fixture scalar settings do not participate in named startup.

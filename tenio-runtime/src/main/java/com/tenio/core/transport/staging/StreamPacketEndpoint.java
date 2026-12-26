@@ -51,6 +51,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /** Bounded Stream admission and ordered packet processing for current configured listeners.
@@ -72,6 +73,7 @@ public final class StreamPacketEndpoint {
     private final int maxChunks;
     private final int maxBytes;
     private final DrainPolicy drainPolicy;
+    private final BooleanSupplier admission;
     private long admitted;
     private long rejectedCapacity;
     private long rejectedStopping;
@@ -232,8 +234,31 @@ public final class StreamPacketEndpoint {
             TransportServerConfig config, int maxConnections, int maxChunks, int maxBytes,
             Executor applicationExecutor, ApplicationLifecycleFactory applicationFactory,
             Consumer<Throwable> errorObserver) {
+        return configured(provider, config, maxConnections, maxChunks, maxBytes,
+                applicationExecutor, applicationFactory, errorObserver, () -> true);
+    }
+
+    /**
+     * Composes a configured Stream endpoint with a shared topology admission gate.
+     * @param provider selected bounded-drain provider
+     * @param config exact configured bind endpoint and options
+     * @param maxConnections maximum concurrent routes
+     * @param maxChunks input chunk budget per route
+     * @param maxBytes input byte budget per route
+     * @param applicationExecutor asynchronous callback executor
+     * @param applicationFactory physical application binding factory
+     * @param errorObserver bounded failure observer
+     * @param admission nonblocking gate that opens only after the complete topology binds
+     * @return endpoint that denies pre-ready peers before creating an application route
+     * @since 2.0.0
+     */
+    public static StreamPacketEndpoint configured(DrainableStreamTransportProvider provider,
+            TransportServerConfig config, int maxConnections, int maxChunks, int maxBytes,
+            Executor applicationExecutor, ApplicationLifecycleFactory applicationFactory,
+            Consumer<Throwable> errorObserver, BooleanSupplier admission) {
         return new StreamPacketEndpoint(provider, config, false, maxConnections, maxChunks, maxBytes,
-                applicationExecutor, applicationFactory, errorObserver, DrainPolicy.defaults());
+                applicationExecutor, applicationFactory, errorObserver, DrainPolicy.defaults(),
+                admission);
     }
 
     /**
@@ -276,13 +301,15 @@ public final class StreamPacketEndpoint {
             Consumer<Throwable> errorObserver,
             DrainPolicy drainPolicy) {
         this(provider, new TransportServerConfig("127.0.0.1", port, Map.of()), true, maxConnections,
-                maxChunks, maxBytes, applicationExecutor, applicationFactory, errorObserver, drainPolicy);
+                maxChunks, maxBytes, applicationExecutor, applicationFactory, errorObserver,
+                drainPolicy, () -> true);
     }
 
     private StreamPacketEndpoint(DrainableStreamTransportProvider provider, TransportServerConfig config,
             boolean loopbackOnly, int maxConnections, int maxChunks, int maxBytes,
             Executor applicationExecutor, ApplicationLifecycleFactory applicationFactory,
-            Consumer<Throwable> errorObserver, DrainPolicy drainPolicy) {
+            Consumer<Throwable> errorObserver, DrainPolicy drainPolicy, BooleanSupplier admission) {
+        this.admission = Objects.requireNonNull(admission, "admission");
         this.drainPolicy = Objects.requireNonNull(drainPolicy, "drainPolicy");
         this.loopbackOnly = loopbackOnly;
         requestedEndpoint = new InetSocketAddress(config.bindAddress(), config.port());
@@ -477,9 +504,13 @@ public final class StreamPacketEndpoint {
         boolean reject;
         boolean invalid = false;
         synchronized (lock) {
-            reject = stopping != null || slots.size() >= maxConnections || !eligible;
+            // A bound socket alone is not permission to publish an application route.
+            boolean ready = admission.getAsBoolean();
+            reject = stopping != null || !ready || slots.size() >= maxConnections || !eligible;
             if (stopping != null) {
                 rejectedStopping++;
+            } else if (!ready) {
+                // No route was admitted, so there is no capacity slot or cleanup callback.
             } else if (slots.size() >= maxConnections) {
                 rejectedCapacity++;
             } else if (!eligible) {

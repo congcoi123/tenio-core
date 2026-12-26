@@ -102,6 +102,7 @@ import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -136,6 +137,7 @@ public final class ServerImpl extends SystemLogger implements Server {
     private SystemCommandManager systemCommandManager;
     private Configuration configuration;
     private ConfiguredStreamListener configuredPrimaryListener;
+    private Map<String, ConfiguredStreamListener> namedStreamListeners = Map.of();
     private ConfiguredMessageListener configuredMessageListener;
     private AdminWindow adminWindow;
     private long startedTime;
@@ -210,15 +212,16 @@ public final class ServerImpl extends SystemLogger implements Server {
         } else if (configuration instanceof CoreConfiguration core) {
             core.loadPrepared(source.path(), source);
         } else {
-            if (source.hasOverrides() || source.primaryStream().isPresent() || source.datagramListener().isPresent() || source.messageListener().isPresent()) {
+            if (source.hasOverrides() || source.hasNamedProviders()) {
                 throw new IllegalArgumentException("TenIO overrides and named transport plans require CoreConfiguration");
             }
             configuration.load(source.path());
         }
 
-        if (source != null && source.primaryStream().isPresent()
+        if (source != null && source.hasNamedProviders()
                 && (!(configuration instanceof CoreConfiguration core)
-                    || !core.configuredStream().equals(source.primaryStream()))) {
+                    || !core.hasNamedTransportPlan()
+                    || !core.configuredStreams().equals(source.streamListeners()))) {
             throw new IllegalArgumentException("The prepared stream provider plan was not loaded");
         }
 
@@ -262,11 +265,12 @@ public final class ServerImpl extends SystemLogger implements Server {
         var namedConfiguration = configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan()
                 ? core : null;
         var transportSelection = namedConfiguration == null ? resolveTcpTransportSelection(configuration) : null;
-        configuredPrimaryListener = namedConfiguration != null
-                ? namedStreamSettings(namedConfiguration)
-                : (!transportSelection.replacesPrimaryTcp()
-                    && configuration.get(CoreConfigurationType.NETWORK_TCP) != null
-                        ? configuredStreamSettings(configuration, transportSelection) : null);
+        namedStreamListeners = namedConfiguration == null
+                ? Map.of() : namedStreamSettings(namedConfiguration);
+        configuredPrimaryListener = namedConfiguration == null
+                && !transportSelection.replacesPrimaryTcp()
+                && configuration.get(CoreConfigurationType.NETWORK_TCP) != null
+                    ? configuredStreamSettings(configuration, transportSelection) : null;
 
         configuredMessageListener = configuredMessageSettings(configuration);
 
@@ -285,7 +289,9 @@ public final class ServerImpl extends SystemLogger implements Server {
         }
 
         // subscribing for processes and handlers
-        zeroProcessor.subscribe(configuration.get(CoreConfigurationType.NETWORK_TCP) != null || configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET) != null,
+        zeroProcessor.subscribe(!namedStreamListeners.isEmpty()
+                || configuration.get(CoreConfigurationType.NETWORK_TCP) != null
+                || configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET) != null,
                 configuration.get(CoreConfigurationType.NETWORK_UDP) != null
         );
 
@@ -297,7 +303,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
         assessment.assess();
         if (((transportSelection != null && transportSelection.localStaged().isPresent())
-                || configuredPrimaryListener != null)
+                || configuredPrimaryListener != null || !namedStreamListeners.isEmpty())
                 && (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
                 || !eventManager.hasSubscriber(ServerEvent.SESSION_WILL_BE_CLOSED))) {
             throw new IllegalStateException("Stream listener requires Core login and close handlers");
@@ -362,7 +368,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         Thread.sleep(totalWaitingTime);
 
         if (namedConfiguration != null) {
-            startNamedStream();
+            startNamedStreams();
         } else {
             startConfiguredTcpTransport(transportSelection);
         }
@@ -465,12 +471,13 @@ public final class ServerImpl extends SystemLogger implements Server {
     }
 
     /**
-     * Obtains the exact prepared single-stream plan without interpreting legacy selector values.
-     * The diagnostic slot must agree with the plan, including when either is missing.
+     * Validates the prepared named Stream plans, without interpreting a historical socket slot.
      * @param configuration loaded named XML configuration
-     * @return configured listener or null when no stream is declared
+     * @return exact provider plans indexed by unique listener name
+     * @since 2.0.0
      */
-    static ConfiguredStreamListener namedStreamSettings(CoreConfiguration configuration) {
+    static Map<String, ConfiguredStreamListener> namedStreamSettings(
+            CoreConfiguration configuration) {
         if (!configuration.hasNamedTransportPlan()) {
             throw new IllegalArgumentException("Expected a named provider plan");
         }
@@ -480,24 +487,30 @@ public final class ServerImpl extends SystemLogger implements Server {
                         + "See docs/configuration-overrides.md.");
             }
         }
-        var listener = configuration.configuredStream().orElse(null);
-        var socket = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_TCP);
-        if ((listener == null) != (socket == null)) {
-            throw new IllegalArgumentException("Prepared stream configuration changed before startup");
+        if (configuration.get(CoreConfigurationType.NETWORK_TCP) != null) {
+            throw new IllegalArgumentException(
+                    "Named Stream plans cannot use a historical socket slot");
         }
-        if (listener == null) {
-            return null;
-        }
+        var plans = configuration.configuredStreams();
         var message = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET);
         var http = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_HTTP);
-        if (socket.port() != listener.config().port()
-                || (message != null && message.port() == socket.port())
-                || (http != null && http.port() == socket.port())
-                || !configuration.getString(CoreConfigurationType.SERVER_ADDRESS)
-                    .equals(listener.config().bindAddress())) {
-            throw new IllegalArgumentException("Prepared stream configuration changed before startup");
+        var ports = new HashSet<Integer>();
+        for (var entry : plans.entrySet()) {
+            var listener = entry.getValue();
+            int port = listener.config().port();
+            if (!ports.add(port) || (message != null && message.port() == port)
+                    || (http != null && http.port() == port)
+                    || !configuration.getString(CoreConfigurationType.SERVER_ADDRESS)
+                        .equals(listener.config().bindAddress())) {
+                throw new IllegalArgumentException(
+                        "Prepared Stream configuration changed: " + entry.getKey());
+            }
         }
-        return listener;
+        if (configuration.configuredDatagram().isPresent() && plans.size() != 1) {
+            throw new IllegalArgumentException(
+                    "Datagram companion requires one active Stream listener");
+        }
+        return plans;
     }
 
     /**
@@ -545,16 +558,28 @@ public final class ServerImpl extends SystemLogger implements Server {
     }
 
     /**
-     * Starts only the already validated named stream plan, if present.
-     * No raw fixture selector or pilot endpoint can participate.
+     * Starts the complete prepared Stream topology without the historical pilot.
+     * The network publishes application admission only after all named binds succeed.
      */
-    void startNamedStream() {
-        if (configuredPrimaryListener == null) {
+    void startNamedStreams() {
+        if (namedStreamListeners.isEmpty()) {
             return;
         }
         try {
-            startPrimaryStream();
-        } catch (RuntimeException failure) {
+            if (stopping.get()) {
+                throw new IllegalStateException("Core is stopping");
+            }
+            network.openNamedStreams(namedStreamListeners);
+            for (var entry : namedStreamListeners.entrySet()) {
+                var plan = entry.getValue();
+                if (isInfoEnabled()) {
+                    info("STREAM TRANSPORT", plan.provider().id() + " "
+                            + new InetSocketAddress(plan.config().bindAddress(),
+                                plan.config().port()) + " maxConnections="
+                            + plan.maxConnections() + " name=" + entry.getKey());
+                }
+            }
+        } catch (RuntimeException | Error failure) {
             abortStreamStartup(failure);
             throw failure;
         }
@@ -577,7 +602,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         }
     }
 
-    private void abortStreamStartup(RuntimeException failure) {
+    private void abortStreamStartup(Throwable failure) {
         // No RUNNING notification or fallback after an explicitly requested bind fails.
         if (stopping.compareAndSet(false, true)) {
             try {

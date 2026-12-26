@@ -67,6 +67,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.function.BooleanSupplier;
 
 /**
  * Provider-managed stream endpoint using the current connection and packet lifecycle.
@@ -97,25 +98,49 @@ public final class StreamEndpoint implements OutboundEndpoint {
     this(TransportProviders.requireDrainableStream(TransportProviders.discover(
         StreamEndpoint.class.getClassLoader()), "nio-tcp"),
         new TransportServerConfig("127.0.0.1", settings.port(), Map.of()), settings.maxConnections(), true,
-        events, sessions, decoder, encoder, readStats, writeStats);
+        events, sessions, decoder, encoder, readStats, writeStats, () -> true);
   }
 
   StreamEndpoint(ConfiguredStreamListener settings, EventManager events, ConnectionManager sessions,
       BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats) {
+    this(settings, events, sessions, decoder, encoder, readStats, writeStats, () -> true);
+  }
+
+  /**
+   * Creates one named physical Stream listener without opening its shared topology admission gate.
+   * @param settings exact provider configuration and route capacity
+   * @param events framework event manager
+   * @param sessions physical connection manager
+   * @param decoder packet decoder
+   * @param encoder packet encoder
+   * @param readStats network read statistics
+   * @param writeStats network write statistics
+   * @param admission nonblocking topology readiness predicate
+   * @since 2.0.0
+   */
+  StreamEndpoint(ConfiguredStreamListener settings, EventManager events, ConnectionManager sessions,
+      BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
+      NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats,
+      BooleanSupplier admission) {
     this(settings.provider(), settings.config(), settings.maxConnections(), false,
-        events, sessions, decoder, encoder, readStats, writeStats);
+        events, sessions, decoder, encoder, readStats, writeStats, admission);
   }
 
   private StreamEndpoint(DrainableStreamTransportProvider provider, TransportServerConfig config, int maxConnections, boolean localOnly,
       EventManager events, ConnectionManager sessions, BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
-      NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats) {
+      NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats,
+      BooleanSupplier admission) {
     this.writeStats = Objects.requireNonNull(writeStats);
     var handler = new StreamIngress(events);
     handler.setPacketDecoder(Objects.requireNonNull(decoder));
     handler.setNetworkReaderStatistic(readStats);
     var framing = new StreamPacketEncoder(Objects.requireNonNull(encoder));
     StreamPacketEndpoint.ApplicationLifecycleFactory bindingFactory = connection -> {
+          if (!admission.getAsBoolean()) {
+            throw new IllegalStateException(
+                "Named Stream topology is not accepting application connections");
+          }
           var remote = connection.remoteAddress().orElseThrow();
           if (!(remote instanceof InetSocketAddress peer)) {
             throw new IllegalStateException("Stream peer has no internet socket address");
@@ -158,7 +183,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
         application, bindingFactory, StreamEndpoint::report)
         : StreamPacketEndpoint.configured(provider, config, maxConnections,
             PRIMARY_INPUT_CHUNKS, PRIMARY_INPUT_BYTES,
-            application, bindingFactory, StreamEndpoint::report);
+            application, bindingFactory, StreamEndpoint::report, admission);
   }
 
   CompletionStage<Void> start() {

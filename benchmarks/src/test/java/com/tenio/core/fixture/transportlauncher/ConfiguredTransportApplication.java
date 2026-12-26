@@ -28,6 +28,7 @@ import com.tenio.core.ApplicationLauncher;
 import com.tenio.core.bootstrap.Bootstrapper;
 import com.tenio.core.bootstrap.annotation.Bootstrap;
 import com.tenio.core.configuration.CoreConfiguration;
+import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.configuration.legacy.LegacyProviderConfigurationType;
 import com.tenio.core.server.Server;
 import java.io.BufferedReader;
@@ -52,10 +53,23 @@ public final class ConfiguredTransportApplication {
     try (var control = new BufferedReader(
         new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
       var configuration = server.getConfiguration();
-      String ready = configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan()
-          ? core.configuredStream().map(plan -> "named-stream:" + plan.provider().id()
-              + ":" + plan.maxConnections()).orElse("named:no-stream")
-          : configuration.getString(LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION);
+      String ready;
+      if (configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan()) {
+        var streams = core.configuredStreams();
+        if (streams.size() == 1) {
+          var plan = streams.values().iterator().next();
+          ready = "named-stream:" + plan.provider().id() + ":" + plan.maxConnections();
+        } else {
+          ready = streams.isEmpty() ? "named:no-stream"
+              : "named-streams:" + String.join(",", streams.keySet());
+        }
+      } else {
+        ready = configuration.getString(
+            LegacyProviderConfigurationType.NETWORK_TCP_TRANSPORT_SELECTION);
+      }
+      // Report HTTP presence from the actual loaded configuration, not an unused port.
+      boolean httpConfigured = configuration.get(CoreConfigurationType.NETWORK_HTTP) != null;
+      System.out.println("CONFIGURED_TRANSPORT_HTTP=" + (httpConfigured ? "enabled" : "disabled"));
       System.out.println("CONFIGURED_TRANSPORT_READY selection=" + ready);
       while (true) {
         String line = control.readLine();

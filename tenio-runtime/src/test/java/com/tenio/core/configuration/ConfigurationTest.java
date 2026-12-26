@@ -59,12 +59,12 @@ class ConfigurationTest {
 
   @Test
   public void getConfigurationSocketsShouldReturnTrueValue() {
-    var tcp = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_TCP);
+    var tcp = configuration.configuredStreams().get("tcp");
     var webSocket = (SocketConfiguration) configuration.get(CoreConfigurationType.NETWORK_WEBSOCKET);
     assertAll("getSocketPortsConfiguration",
-        () -> assertEquals(8032, tcp.port()),
+        () -> assertEquals(8032, tcp.config().port()),
         () -> assertEquals(8033, webSocket.port()),
-        () -> assertEquals(SocketConfigurationType.TCP, tcp.type()),
+        () -> assertEquals("nio-tcp", tcp.provider().id()),
         () -> assertEquals(SocketConfigurationType.WEB_SOCKET, webSocket.type())
     );
   }
