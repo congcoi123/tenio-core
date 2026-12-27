@@ -42,7 +42,6 @@ import com.tenio.core.command.client.ExecutionMode;
 import com.tenio.core.entity.Channel;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
-import com.tenio.core.entity.RoomMembership;
 import com.tenio.core.entity.discovery.RoomDirectory;
 import com.tenio.core.entity.discovery.RoomSummarySource;
 import com.tenio.core.entity.discovery.implement.DefaultRoomDirectory;
@@ -50,7 +49,6 @@ import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.implement.DefaultRoom;
 import com.tenio.core.entity.internal.ConnectionOwnership;
 import com.tenio.core.entity.internal.PlayerOwnership;
-import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.entity.replication.ReplicatedState;
 import com.tenio.core.entity.replication.StateReplication;
 import com.tenio.core.entity.replication.implement.DefaultReplicatedState;
@@ -336,7 +334,7 @@ class ModuleBoundaryTest {
         }
         for (Class<?> contract : List.of(Player.class,
                 Room.class, Channel.class,
-                RoomMembership.class, Connection.class,
+                Connection.class,
                 ServerApi.class, Response.class, ConnectionResponse.class,
                 InitialRoomSetting.class,
                 DefaultRoomCredentialValidatedStrategy.class,
@@ -475,10 +473,8 @@ class ModuleBoundaryTest {
                 .getMethod("setConnection", Connection.class));
         assertThrows(NoSuchMethodException.class, () -> Player.class
                 .getMethod("compareAndSetIncarnation", PlayerIncarnation.class, PlayerIncarnation.class));
-        assertNotNull(Room.class.getMethod("configureMembership",
-                RoomMembership.class));
-        assertTrue(RoomMembership.class.isAssignableFrom(
-                PlayerManager.class));
+        assertFalse(Arrays.stream(Room.class.getMethods())
+                .anyMatch(method -> method.getName().equals("configureMembership")));
         assertEquals(DatagramSender.class,
                 ConnectionContext.class
                         .getMethod("fetchDatagramChannel").getReturnType());

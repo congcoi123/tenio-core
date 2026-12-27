@@ -302,7 +302,9 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
 
         try {
             room.addPlayer(player, roomPassword, asSpectator, slotInRoom);
-            player.setCurrentRoom(room);
+            if (player.getCurrentRoom().orElse(null) != room) {
+                player.setCurrentRoom(room);
+            }
             refreshDiscovery(room);
             getEventManager().emit(ServerEvent.PLAYER_JOINED_ROOM_RESULT, player, room,
                     PlayerJoinedRoomResult.SUCCESS);

@@ -88,6 +88,12 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
 
   @Override
   public void resumed(Player player, Connection connection, RecoveryManager.Result result) {
+    var room = player.getCurrentRoom().orElseThrow();
+    if (room.getOwner().orElseThrow() != player
+        || room.getPlayerByIdentity(player.getIdentity()).orElseThrow() != player
+        || room.getSnapshotParticipantCount() != 1) {
+      throw new IllegalStateException("Recovery lost the retained Player's room membership");
+    }
     var snapshot = result.snapshot();
     var map = (ZeroMap) DataUtility.binariesToCollection(snapshot.type(), snapshot.bytes());
     var binding = ServerImpl.getInstance().getPlayerLifecycleManager()

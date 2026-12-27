@@ -41,7 +41,6 @@ import com.tenio.core.exception.AddedDuplicatedRoomException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 
 /**
  * Exercises player and room behavior through {@code addNewPlayerShouldReturnSuccess}, {@code
@@ -165,7 +164,6 @@ class PlayerAndRoomTest {
   public void createDuplicatedRoomShouldCauseException() {
     assertThrows(AddedDuplicatedRoomException.class, () -> {
       var room = DefaultRoom.newInstance();
-      room.configureMembership(Mockito.mock(PlayerManager.class));
       roomManager.addRoom(room);
       roomManager.addRoom(room);
     });

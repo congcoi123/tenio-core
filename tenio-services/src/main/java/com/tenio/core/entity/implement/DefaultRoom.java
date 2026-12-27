@@ -31,12 +31,14 @@ import com.tenio.core.entity.define.mode.RoomRemoveMode;
 import com.tenio.core.entity.define.result.PlayerJoinedRoomResult;
 import com.tenio.core.entity.define.result.SwitchedPlayerRoleInRoomResult;
 import com.tenio.core.entity.define.room.PlayerRoleInRoom;
-import com.tenio.core.entity.RoomMembership;
 import com.tenio.core.entity.setting.strategy.RoomCredentialValidatedStrategy;
 import com.tenio.core.entity.setting.strategy.RoomPlayerSlotGeneratedStrategy;
+import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.PlayerJoinedRoomException;
+import com.tenio.core.exception.RemovedNonExistentPlayerException;
 import com.tenio.core.exception.SwitchedPlayerRoleInRoomException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +49,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
- * An implemented class is for a room using in the server.
+ * Owns local membership, roles and slots for a room. Membership changes serialize on this
+ * room, and a single immutable set of list snapshots is published after each change.
  */
 public class DefaultRoom implements Room {
 
@@ -60,14 +63,13 @@ public class DefaultRoom implements Room {
   private volatile String name;
   private volatile String password;
   private volatile Player owner;
-  private volatile List<Player> snapshotParticipants;
   private volatile int maxParticipants;
-  private volatile List<Player> snapshotSpectators;
   private volatile int maxSpectators;
   private volatile RoomRemoveMode roomRemoveMode;
   private volatile boolean activated;
 
-  private RoomMembership membership;
+  private final Map<String, Player> members = new HashMap<>();
+  private volatile MembershipSnapshot membership = new MembershipSnapshot(List.of(), List.of(), List.of());
   private RoomCredentialValidatedStrategy roomCredentialValidatedStrategy;
   private RoomPlayerSlotGeneratedStrategy roomPlayerSlotGeneratedStrategy;
 
@@ -92,8 +94,6 @@ public class DefaultRoom implements Room {
     id = assignedId;
     properties = new ConcurrentHashMap<>();
     state = new AtomicReference<>();
-    snapshotSpectators = new ArrayList<>();
-    snapshotParticipants = new ArrayList<>();
     setState(null);
     setRoomRemoveMode(RoomRemoveMode.WHEN_EMPTY);
   }
@@ -216,7 +216,7 @@ public class DefaultRoom implements Room {
 
   @Override
   public int getSnapshotPlayerCount() {
-    return membership.getSnapshotPlayerCount();
+    return membership.players().size();
   }
 
   @Override
@@ -230,33 +230,33 @@ public class DefaultRoom implements Room {
   }
 
   @Override
-  public boolean containsPlayerIdentity(String playerIdentity) {
-    return membership.containsPlayerIdentity(playerIdentity);
+  public synchronized boolean containsPlayerIdentity(String playerIdentity) {
+    return members.containsKey(playerIdentity);
   }
 
   @Override
-  public Optional<Player> getPlayerByIdentity(String playerIdentity) {
-    return Optional.ofNullable(membership.getPlayerByIdentity(playerIdentity));
+  public synchronized Optional<Player> getPlayerByIdentity(String playerIdentity) {
+    return Optional.ofNullable(members.get(playerIdentity));
   }
 
   @Override
   public void computePlayers(Consumer<Iterator<Player>> onComputed) {
-    membership.computePlayers(onComputed);
+    onComputed.accept(new ArrayList<>(membership.players()).iterator());
   }
 
   @Override
   public List<Player> getSnapshotPlayersList() {
-    return membership.getSnapshotPlayersList();
+    return membership.players();
   }
 
   @Override
   public List<Player> getSnapshotParticipantsList() {
-    return snapshotParticipants;
+    return membership.participants();
   }
 
   @Override
   public List<Player> getSnapshotSpectatorsList() {
-    return snapshotSpectators;
+    return membership.spectators();
   }
 
   @Override
@@ -282,32 +282,42 @@ public class DefaultRoom implements Room {
           PlayerJoinedRoomResult.ROOM_IS_FULL);
     }
 
-    if (asSpectator) {
-      player.setRoleInRoom(PlayerRoleInRoom.SPECTATOR);
-      player.setPlayerSlotInCurrentRoom(NIL_SLOT);
-    } else {
-      player.setRoleInRoom(PlayerRoleInRoom.PARTICIPANT);
-      allocateSlotToPlayer(player, targetSlot);
+    if (members.containsKey(player.getIdentity())) {
+      throw new AddedDuplicatedPlayerException(player);
     }
 
+    int previousSlot = player.getPlayerSlotInCurrentRoom();
+    PlayerRoleInRoom previousRole = player.getRoleInRoom();
+    int slot = asSpectator ? NIL_SLOT : reserveParticipantSlot(player, targetSlot);
     try {
-      membership.addPlayer(player);
+      player.setPlayerSlotInCurrentRoom(slot);
+      player.setRoleInRoom(asSpectator ? PlayerRoleInRoom.SPECTATOR : PlayerRoleInRoom.PARTICIPANT);
       player.setCurrentRoom(this);
-      classifyPlayersByRoles();
+      members.put(player.getIdentity(), player);
+      publishMembership();
     } catch (RuntimeException exception) {
+      members.remove(player.getIdentity());
       if (!asSpectator) {
-        roomPlayerSlotGeneratedStrategy.freeSlotWhenPlayerLeft(
-            player.getPlayerSlotInCurrentRoom());
+        roomPlayerSlotGeneratedStrategy.freeSlotWhenPlayerLeft(slot);
       }
-      player.setCurrentRoom(null);
+      if (player.getCurrentRoom().orElse(null) == this) {
+        player.setCurrentRoom(null);
+      }
+      player.setPlayerSlotInCurrentRoom(previousSlot);
+      player.setRoleInRoom(previousRole);
       throw exception;
     }
   }
 
   @Override
   public synchronized void removePlayer(Player player) {
-    roomPlayerSlotGeneratedStrategy.freeSlotWhenPlayerLeft(player.getPlayerSlotInCurrentRoom());
-    membership.removePlayerByIdentity(player.getIdentity());
+    if (members.get(player.getIdentity()) != player) {
+      throw new RemovedNonExistentPlayerException(player.getIdentity());
+    }
+    if (player.getRoleInRoom() == PlayerRoleInRoom.PARTICIPANT) {
+      roomPlayerSlotGeneratedStrategy.freeSlotWhenPlayerLeft(player.getPlayerSlotInCurrentRoom());
+    }
+    members.remove(player.getIdentity());
     player.setCurrentRoom(null);
     getOwner().ifPresent(owner -> {
       if (owner.getIdentity().equals(player.getIdentity())) {
@@ -315,12 +325,12 @@ public class DefaultRoom implements Room {
       }
     });
 
-    classifyPlayersByRoles();
+    publishMembership();
   }
 
   @Override
   public synchronized void switchParticipantToSpectator(Player player) {
-    if (!containsPlayerIdentity(player.getIdentity())) {
+    if (members.get(player.getIdentity()) != player) {
       throw new SwitchedPlayerRoleInRoomException(
           String.format("Player %s was not in room", player.getIdentity()),
           SwitchedPlayerRoleInRoomResult.PLAYER_WAS_NOT_IN_ROOM);
@@ -335,12 +345,12 @@ public class DefaultRoom implements Room {
     player.setPlayerSlotInCurrentRoom(DEFAULT_SLOT);
     player.setRoleInRoom(PlayerRoleInRoom.SPECTATOR);
 
-    classifyPlayersByRoles();
+    publishMembership();
   }
 
   @Override
   public synchronized void switchSpectatorToParticipant(Player player, int targetSlot) {
-    if (!containsPlayerIdentity(player.getIdentity())) {
+    if (members.get(player.getIdentity()) != player) {
       throw new SwitchedPlayerRoleInRoomException(
           String.format("Player %s was not in room", player.getIdentity()),
           SwitchedPlayerRoleInRoomResult.PLAYER_WAS_NOT_IN_ROOM);
@@ -366,43 +376,42 @@ public class DefaultRoom implements Room {
       }
     }
 
-    classifyPlayersByRoles();
+    publishMembership();
   }
 
-  private void classifyPlayersByRoles() {
-    snapshotParticipants = getSnapshotPlayersList().stream()
+  private void publishMembership() {
+    List<Player> players = List.copyOf(members.values());
+    var participants = players.stream()
         .filter(player -> player.getRoleInRoom() == PlayerRoleInRoom.PARTICIPANT)
         .toList();
-    snapshotSpectators = getSnapshotPlayersList().stream()
+    var spectators = players.stream()
         .filter(player -> player.getRoleInRoom() == PlayerRoleInRoom.SPECTATOR)
         .toList();
+    membership = new MembershipSnapshot(players, participants, spectators);
   }
 
-  private void allocateSlotToPlayer(Player player, int targetSlot) {
+  private int reserveParticipantSlot(Player player, int targetSlot) {
     if (targetSlot == DEFAULT_SLOT) {
-      player.setPlayerSlotInCurrentRoom(
-          roomPlayerSlotGeneratedStrategy.getFreePlayerSlotInRoom());
-    } else {
-      try {
-        roomPlayerSlotGeneratedStrategy.tryTakeSlot(targetSlot);
-        player.setPlayerSlotInCurrentRoom(targetSlot);
-      } catch (IllegalArgumentException exception) {
-        player.setPlayerSlotInCurrentRoom(DEFAULT_SLOT);
-        throw new PlayerJoinedRoomException(String
-            .format("Unable to set the target slot: %d for the participant: %s", targetSlot,
-                player.getIdentity()), PlayerJoinedRoomResult.SLOT_UNAVAILABLE_IN_ROOM);
-      }
+      return roomPlayerSlotGeneratedStrategy.getFreePlayerSlotInRoom();
+    }
+    try {
+      roomPlayerSlotGeneratedStrategy.tryTakeSlot(targetSlot);
+      return targetSlot;
+    } catch (IllegalArgumentException exception) {
+      throw new PlayerJoinedRoomException(String
+          .format("Unable to set the target slot: %d for the participant: %s", targetSlot,
+              player.getIdentity()), PlayerJoinedRoomResult.SLOT_UNAVAILABLE_IN_ROOM);
     }
   }
 
   @Override
   public boolean isSnapshotEmpty() {
-    return membership.getSnapshotPlayerCount() == 0;
+    return membership.players().isEmpty();
   }
 
   @Override
   public boolean isSnapshotFull() {
-    return membership.getSnapshotPlayerCount() == getCapacity();
+    return membership.players().size() == getCapacity();
   }
 
   @Override
@@ -457,11 +466,6 @@ public class DefaultRoom implements Room {
   }
 
   @Override
-  public void configureMembership(RoomMembership membership) {
-    this.membership = membership;
-  }
-
-  @Override
   public void configurePlayerSlotGeneratedStrategy(RoomPlayerSlotGeneratedStrategy roomPlayerSlotGeneratedStrategy) {
     this.roomPlayerSlotGeneratedStrategy = roomPlayerSlotGeneratedStrategy;
     roomPlayerSlotGeneratedStrategy.setRoom(this);
@@ -488,6 +492,7 @@ public class DefaultRoom implements Room {
   public String toString() {
     var currentState = state.get();
     var roomOwner = owner;
+    var currentMembership = membership;
     return "DefaultRoom{" +
         "id=" + id +
         ", propertyCount=" + properties.size() +
@@ -495,12 +500,19 @@ public class DefaultRoom implements Room {
         ", stateType=" + (currentState == null ? null : currentState.getClass().getName()) +
         ", name='" + name + '\'' +
         ", passwordProtected=" + (password != null) +
-        ", participantCount=" + snapshotParticipants.size() +
+        ", participantCount=" + currentMembership.participants().size() +
         ", maxParticipants=" + maxParticipants +
-        ", spectatorCount=" + snapshotSpectators.size() +
+        ", spectatorCount=" + currentMembership.spectators().size() +
         ", maxSpectators=" + maxSpectators +
         ", roomRemoveMode=" + roomRemoveMode +
         ", activated=" + activated +
         '}';
+  }
+
+  /**
+   * Publishes the member and role lists together for readers outside the room lock.
+   */
+  private record MembershipSnapshot(List<Player> players, List<Player> participants,
+                                    List<Player> spectators) {
   }
 }

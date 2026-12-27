@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -41,14 +42,13 @@ import com.tenio.core.entity.define.mode.RoomRemoveMode;
 import com.tenio.core.entity.define.result.PlayerJoinedRoomResult;
 import com.tenio.core.entity.define.result.SwitchedPlayerRoleInRoomResult;
 import com.tenio.core.entity.define.room.PlayerRoleInRoom;
-import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.entity.setting.strategy.RoomCredentialValidatedStrategy;
 import com.tenio.core.entity.setting.strategy.RoomPlayerSlotGeneratedStrategy;
+import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.PlayerJoinedRoomException;
+import com.tenio.core.exception.RemovedNonExistentPlayerException;
 import com.tenio.core.exception.SwitchedPlayerRoleInRoomException;
-import java.util.Iterator;
 import java.util.List;
-import java.util.function.Consumer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -89,7 +89,6 @@ class DefaultRoomTest {
   @DisplayName("Test room getters/setters")
   void testSettersAndGetters() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    room.configureMembership(mock(PlayerManager.class));
     room.configureRoomCredentialValidatedStrategy(mock(RoomCredentialValidatedStrategy.class));
     room.configurePlayerSlotGeneratedStrategy(mock(RoomPlayerSlotGeneratedStrategy.class));
     room.setName("Room1");
@@ -195,7 +194,6 @@ class DefaultRoomTest {
   @DisplayName("Test retrieving snapshot participants and spectators lists")
   void testSnapshotParticipantAndSpectatorLists() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    room.configureMembership(mock(PlayerManager.class));
     assertEquals(0, room.getSnapshotParticipantsList().size());
     assertEquals(0, room.getSnapshotSpectatorsList().size());
     assertEquals(0, room.getSnapshotPlayersList().size());
@@ -222,17 +220,16 @@ class DefaultRoomTest {
   @DisplayName("Test room capacity and fullness")
   void testCapacityAndFullness() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
-    room.configureMembership(pm);
     room.setMaxParticipants(2);
     room.setMaxSpectators(1);
     room.setCapacity(2, 1);
-    Mockito.when(pm.getSnapshotPlayerCount()).thenReturn(0);
+    room.configurePlayerSlotGeneratedStrategy(mock(RoomPlayerSlotGeneratedStrategy.class));
     assertFalse(room.isSnapshotFull());
-    Mockito.when(pm.getSnapshotPlayerCount()).thenReturn(3);
-    assertTrue(room.isSnapshotFull());
-    Mockito.when(pm.getSnapshotPlayerCount()).thenReturn(0);
     assertTrue(room.isSnapshotEmpty());
+    room.addPlayer(DefaultPlayer.newInstance("first"));
+    room.addPlayer(DefaultPlayer.newInstance("second"));
+    room.addPlayer(DefaultPlayer.newInstance("spectator"), true);
+    assertTrue(room.isSnapshotFull());
   }
 
   /**
@@ -242,7 +239,6 @@ class DefaultRoomTest {
   @DisplayName("Add a player with invalid password into a room should throw exception")
   void testExceptionOnInvalidAddPlayer() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    room.configureMembership(mock(PlayerManager.class));
     room.configureRoomCredentialValidatedStrategy(mock(RoomCredentialValidatedStrategy.class));
     room.configurePlayerSlotGeneratedStrategy(mock(RoomPlayerSlotGeneratedStrategy.class));
     Player player = mock(Player.class);
@@ -251,60 +247,63 @@ class DefaultRoomTest {
   }
 
   /**
-   * Tests getSnapshotPlayerCount delegates to playerManager.
+   * Tests getSnapshotPlayerCount uses room-owned membership.
    */
   @Test
-  @DisplayName("Test getSnapshotPlayerCount delegates to playerManager")
+  @DisplayName("Test getSnapshotPlayerCount uses room-owned membership")
   void testGetSnapshotPlayerCount() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
-    room.configureMembership(pm);
-    when(pm.getSnapshotPlayerCount()).thenReturn(5);
-    assertEquals(5, room.getSnapshotPlayerCount());
+    room.setMaxSpectators(2);
+    room.addPlayer(DefaultPlayer.newInstance("first"), true);
+    room.addPlayer(DefaultPlayer.newInstance("second"), true);
+    assertEquals(2, room.getSnapshotPlayerCount());
   }
 
   /**
-   * Tests containsPlayerIdentity delegates to playerManager.
+   * Tests containsPlayerIdentity uses room-owned membership.
    */
   @Test
-  @DisplayName("Test containsPlayerIdentity delegates to playerManager")
+  @DisplayName("Test containsPlayerIdentity uses room-owned membership")
   void testContainsPlayerIdentity() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
-    room.configureMembership(pm);
-    when(pm.containsPlayerIdentity("alice")).thenReturn(true);
+    room.setMaxSpectators(1);
+    room.addPlayer(DefaultPlayer.newInstance("alice"), true);
     assertTrue(room.containsPlayerIdentity("alice"));
     assertFalse(room.containsPlayerIdentity("unknown"));
   }
 
   /**
-   * Tests getPlayerByIdentity delegates to playerManager.
+   * Tests getPlayerByIdentity uses room-owned membership.
    */
   @Test
-  @DisplayName("Test getPlayerByIdentity delegates to playerManager")
+  @DisplayName("Test getPlayerByIdentity uses room-owned membership")
   void testGetPlayerByIdentity() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
-    room.configureMembership(pm);
-    Player player = mock(Player.class);
-    when(pm.getPlayerByIdentity("alice")).thenReturn(player);
-    assertTrue(room.getPlayerByIdentity("alice").isPresent());
+    room.setMaxSpectators(1);
+    Player player = DefaultPlayer.newInstance("alice");
+    room.addPlayer(player, true);
+    assertSame(player, room.getPlayerByIdentity("alice").orElseThrow());
     assertFalse(room.getPlayerByIdentity("nobody").isPresent());
   }
 
   /**
-   * Tests computePlayers delegates to playerManager.
+   * Tests computePlayers uses room-owned membership.
    */
-  @SuppressWarnings("unchecked")
   @Test
-  @DisplayName("Test computePlayers delegates to playerManager")
+  @DisplayName("Test computePlayers uses room-owned membership")
   void testComputePlayers() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
-    room.configureMembership(pm);
-    Consumer<Iterator<Player>> consumer = mock(Consumer.class);
-    room.computePlayers(consumer);
-    verify(pm).computePlayers(consumer);
+    room.setMaxSpectators(2);
+    Player first = DefaultPlayer.newInstance("first");
+    room.addPlayer(first, true);
+    room.computePlayers(iterator -> {
+      room.addPlayer(DefaultPlayer.newInstance("second"), true);
+      assertSame(first, iterator.next());
+      iterator.remove();
+      assertFalse(iterator.hasNext());
+      assertTrue(room.containsPlayerIdentity(first.getIdentity()));
+    });
+    assertEquals(2, room.getSnapshotPlayerCount());
   }
 
   /**
@@ -314,18 +313,15 @@ class DefaultRoomTest {
   @DisplayName("Test addPlayer as participant with empty room succeeds")
   void testAddPlayerAsParticipantSuccess() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     Player player = mock(Player.class);
     room.addPlayer(player, null, false, 0);
     verify(player).setRoleInRoom(PlayerRoleInRoom.PARTICIPANT);
-    verify(pm).addPlayer(player);
+    assertSame(player, room.getSnapshotPlayersList().getFirst());
   }
 
   /**
@@ -335,14 +331,11 @@ class DefaultRoomTest {
   @DisplayName("Test addPlayer as spectator with empty room succeeds")
   void testAddPlayerAsSpectatorSuccess() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxSpectators(2);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     Player player = mock(Player.class);
     room.addPlayer(player, null, true, 0);
     verify(player).setRoleInRoom(PlayerRoleInRoom.SPECTATOR);
@@ -356,10 +349,8 @@ class DefaultRoomTest {
   @DisplayName("Test addPlayer throws when room is full for participants")
   void testAddPlayerThrowsWhenRoomFullForParticipants() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(0);
@@ -376,19 +367,19 @@ class DefaultRoomTest {
   @DisplayName("Test removePlayer removes player and clears slot")
   void testRemovePlayer() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     Player player = mock(Player.class);
     when(player.getIdentity()).thenReturn("alice");
+    room.setMaxParticipants(2);
+    room.addPlayer(player, null, false, 1);
     when(player.getPlayerSlotInCurrentRoom()).thenReturn(1);
+    when(player.getRoleInRoom()).thenReturn(PlayerRoleInRoom.PARTICIPANT);
     room.removePlayer(player);
     verify(slotStrategy).freeSlotWhenPlayerLeft(1);
-    verify(pm).removePlayerByIdentity("alice");
+    assertFalse(room.containsPlayerIdentity("alice"));
     verify(player).setCurrentRoom(null);
   }
 
@@ -399,15 +390,12 @@ class DefaultRoomTest {
   @DisplayName("Test switchParticipantToSpectator throws when player not in room")
   void testSwitchParticipantToSpectatorPlayerNotInRoom() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     Player player = mock(Player.class);
     when(player.getIdentity()).thenReturn("alice");
-    when(pm.containsPlayerIdentity("alice")).thenReturn(false);
     SwitchedPlayerRoleInRoomException ex = assertThrows(SwitchedPlayerRoleInRoomException.class,
         () -> room.switchParticipantToSpectator(player));
     assertEquals(SwitchedPlayerRoleInRoomResult.PLAYER_WAS_NOT_IN_ROOM, ex.getResult());
@@ -420,17 +408,15 @@ class DefaultRoomTest {
   @DisplayName("Test switchParticipantToSpectator succeeds when slots available")
   void testSwitchParticipantToSpectatorSuccess() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxSpectators(2);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     Player player = mock(Player.class);
     when(player.getIdentity()).thenReturn("alice");
-    when(pm.containsPlayerIdentity("alice")).thenReturn(true);
+    room.setMaxParticipants(1);
+    room.addPlayer(player, null, false, 1);
     when(player.getPlayerSlotInCurrentRoom()).thenReturn(1);
     room.switchParticipantToSpectator(player);
     verify(player).setRoleInRoom(PlayerRoleInRoom.SPECTATOR);
@@ -444,15 +430,12 @@ class DefaultRoomTest {
   @DisplayName("Test switchSpectatorToParticipant throws when player not in room")
   void testSwitchSpectatorToParticipantPlayerNotInRoom() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     Player player = mock(Player.class);
     when(player.getIdentity()).thenReturn("bob");
-    when(pm.containsPlayerIdentity("bob")).thenReturn(false);
     SwitchedPlayerRoleInRoomException ex = assertThrows(SwitchedPlayerRoleInRoomException.class,
         () -> room.switchSpectatorToParticipant(player, 0));
     assertEquals(SwitchedPlayerRoleInRoomResult.PLAYER_WAS_NOT_IN_ROOM, ex.getResult());
@@ -465,18 +448,16 @@ class DefaultRoomTest {
   @DisplayName("Test switchSpectatorToParticipant succeeds with auto slot")
   void testSwitchSpectatorToParticipantSuccessWithAutoSlot() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     when(slotStrategy.getFreePlayerSlotInRoom()).thenReturn(2);
     Player player = mock(Player.class);
     when(player.getIdentity()).thenReturn("bob");
-    when(pm.containsPlayerIdentity("bob")).thenReturn(true);
+    room.setMaxSpectators(1);
+    room.addPlayer(player, true);
     room.switchSpectatorToParticipant(player, 0);
     verify(player).setRoleInRoom(PlayerRoleInRoom.PARTICIPANT);
     verify(player).setPlayerSlotInCurrentRoom(2);
@@ -489,14 +470,11 @@ class DefaultRoomTest {
   @DisplayName("Test addPlayer(player) default method delegates to addPlayer(player, false)")
   void testAddPlayerDefaultMethodDelegatesToTwoArg() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     Player player = mock(Player.class);
     room.addPlayer(player); // calls addPlayer(player, false) → addPlayer(player, false, 0) → addPlayer(player, null, false, 0)
     verify(player).setRoleInRoom(PlayerRoleInRoom.PARTICIPANT);
@@ -509,14 +487,11 @@ class DefaultRoomTest {
   @DisplayName("Test addPlayer(player, asSpectator) default method delegates to addPlayer with slot")
   void testAddPlayerTwoArgDefaultMethod() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     Player player = mock(Player.class);
     room.addPlayer(player, false); // calls addPlayer(player, false, DEFAULT_SLOT)
     verify(player).setRoleInRoom(PlayerRoleInRoom.PARTICIPANT);
@@ -529,14 +504,11 @@ class DefaultRoomTest {
   @DisplayName("Test addPlayer(player, asSpectator, targetSlot) default method")
   void testAddPlayerThreeArgDefaultMethod() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     Player player = mock(Player.class);
     room.addPlayer(player, false, 0); // calls addPlayer(player, null, false, 0)
     verify(player).setRoleInRoom(PlayerRoleInRoom.PARTICIPANT);
@@ -549,18 +521,16 @@ class DefaultRoomTest {
   @DisplayName("Test switchSpectatorToParticipant(player) default method")
   void testSwitchSpectatorToParticipantDefaultMethod() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     when(slotStrategy.getFreePlayerSlotInRoom()).thenReturn(1);
     Player player = mock(Player.class);
     when(player.getIdentity()).thenReturn("carol");
-    when(pm.containsPlayerIdentity("carol")).thenReturn(true);
+    room.setMaxSpectators(1);
+    room.addPlayer(player, true);
     room.switchSpectatorToParticipant(player); // calls switchSpectatorToParticipant(player, DEFAULT_SLOT=0)
     verify(player).setRoleInRoom(PlayerRoleInRoom.PARTICIPANT);
   }
@@ -582,16 +552,14 @@ class DefaultRoomTest {
   @DisplayName("Test removePlayer clears owner when removed player is the room owner")
   void testRemovePlayerClearsOwnerWhenOwner() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     Player owner = mock(Player.class);
     when(owner.getIdentity()).thenReturn("owner");
-    when(owner.getPlayerSlotInCurrentRoom()).thenReturn(0);
+    room.setMaxSpectators(1);
+    room.addPlayer(owner, true);
     room.setOwner(owner);
     room.removePlayer(owner);
     assertTrue(room.getOwner().isEmpty());
@@ -604,17 +572,15 @@ class DefaultRoomTest {
   @DisplayName("Test switchParticipantToSpectator throws when spectators full")
   void testSwitchParticipantToSpectatorThrowsWhenSpectatorsFull() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxSpectators(0);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     Player player = mock(Player.class);
     when(player.getIdentity()).thenReturn("alice");
-    when(pm.containsPlayerIdentity("alice")).thenReturn(true);
+    room.setMaxParticipants(1);
+    room.addPlayer(player);
     SwitchedPlayerRoleInRoomException ex = assertThrows(SwitchedPlayerRoleInRoomException.class,
         () -> room.switchParticipantToSpectator(player));
     assertEquals(SwitchedPlayerRoleInRoomResult.SWITCH_NO_SPECTATOR_SLOTS_AVAILABLE, ex.getResult());
@@ -627,17 +593,15 @@ class DefaultRoomTest {
   @DisplayName("Test switchSpectatorToParticipant throws when participants full")
   void testSwitchSpectatorToParticipantThrowsWhenParticipantsFull() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(0);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     Player player = mock(Player.class);
     when(player.getIdentity()).thenReturn("bob");
-    when(pm.containsPlayerIdentity("bob")).thenReturn(true);
+    room.setMaxSpectators(1);
+    room.addPlayer(player, true);
     SwitchedPlayerRoleInRoomException ex = assertThrows(SwitchedPlayerRoleInRoomException.class,
         () -> room.switchSpectatorToParticipant(player, 0));
     assertEquals(SwitchedPlayerRoleInRoomResult.SWITCH_NO_PARTICIPANT_SLOTS_AVAILABLE,
@@ -651,14 +615,11 @@ class DefaultRoomTest {
   @DisplayName("Test addPlayer with specific valid slot succeeds")
   void testAddPlayerWithSpecificSlotSuccess() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     Player player = mock(Player.class);
     room.addPlayer(player, null, false, 2);
     verify(slotStrategy).tryTakeSlot(2);
@@ -672,14 +633,11 @@ class DefaultRoomTest {
   @DisplayName("Test addPlayer with specific slot that is unavailable throws")
   void testAddPlayerWithUnavailableSlotThrows() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     Mockito.doThrow(new IllegalArgumentException("slot taken"))
         .when(slotStrategy).tryTakeSlot(3);
     Player player = mock(Player.class);
@@ -695,17 +653,15 @@ class DefaultRoomTest {
   @DisplayName("Test switchSpectatorToParticipant with specific valid slot succeeds")
   void testSwitchSpectatorToParticipantWithSpecificSlotSuccess() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     Player player = mock(Player.class);
     when(player.getIdentity()).thenReturn("carol");
-    when(pm.containsPlayerIdentity("carol")).thenReturn(true);
+    room.setMaxSpectators(1);
+    room.addPlayer(player, true);
     room.switchSpectatorToParticipant(player, 2);
     verify(slotStrategy).tryTakeSlot(2);
     verify(player).setPlayerSlotInCurrentRoom(2);
@@ -719,19 +675,17 @@ class DefaultRoomTest {
   @DisplayName("Test switchSpectatorToParticipant with unavailable specific slot throws")
   void testSwitchSpectatorToParticipantWithUnavailableSlotThrows() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of());
     Mockito.doThrow(new IllegalArgumentException("slot taken"))
         .when(slotStrategy).tryTakeSlot(5);
     Player player = mock(Player.class);
     when(player.getIdentity()).thenReturn("dave");
-    when(pm.containsPlayerIdentity("dave")).thenReturn(true);
+    room.setMaxSpectators(1);
+    room.addPlayer(player, true);
     SwitchedPlayerRoleInRoomException ex = assertThrows(SwitchedPlayerRoleInRoomException.class,
         () -> room.switchSpectatorToParticipant(player, 5));
     assertEquals(SwitchedPlayerRoleInRoomResult.SLOT_UNAVAILABLE_IN_ROOM, ex.getResult());
@@ -744,25 +698,48 @@ class DefaultRoomTest {
   @DisplayName("classifyPlayersByRoles filters participants and spectators from non-empty list")
   void testClassifyPlayersByRolesWithNonEmptyList() {
     DefaultRoom room = (DefaultRoom) DefaultRoom.newInstance();
-    PlayerManager pm = mock(PlayerManager.class);
     RoomPlayerSlotGeneratedStrategy slotStrategy = mock(RoomPlayerSlotGeneratedStrategy.class);
     RoomCredentialValidatedStrategy credStrategy = mock(RoomCredentialValidatedStrategy.class);
-    room.configureMembership(pm);
     room.configurePlayerSlotGeneratedStrategy(slotStrategy);
     room.configureRoomCredentialValidatedStrategy(credStrategy);
     room.setMaxParticipants(4);
     room.setMaxSpectators(2);
 
-    Player participant = mock(Player.class);
-    when(participant.getRoleInRoom()).thenReturn(PlayerRoleInRoom.PARTICIPANT);
-    Player spectator = mock(Player.class);
-    when(spectator.getRoleInRoom()).thenReturn(PlayerRoleInRoom.SPECTATOR);
+    Player participant = DefaultPlayer.newInstance("participant");
+    Player spectator = DefaultPlayer.newInstance("spectator");
+    room.addPlayer(participant);
+    var firstSnapshot = room.getSnapshotPlayersList();
+    room.addPlayer(spectator, true);
+    assertEquals(List.of(participant), firstSnapshot);
+    assertEquals(List.of(participant), room.getSnapshotParticipantsList());
+    assertEquals(List.of(spectator), room.getSnapshotSpectatorsList());
+    assertEquals(2, room.getSnapshotPlayerCount());
+    assertThrows(UnsupportedOperationException.class, firstSnapshot::clear);
+  }
+  /**
+   * Rejects duplicate and stale Player instances before changing slots or room references.
+   */
+  @Test
+  void duplicateAndStalePlayersCannotChangeMembership() {
+    var room = new DefaultRoom();
+    room.setCapacity(2, 2);
+    var slots = mock(RoomPlayerSlotGeneratedStrategy.class);
+    room.configurePlayerSlotGeneratedStrategy(slots);
+    Player member = DefaultPlayer.newInstance("alice");
+    Player stale = DefaultPlayer.newInstance("alice");
+    room.addPlayer(member, false, 1);
 
-    // Return both players so the filter lambdas run over a non-empty stream
-    when(pm.getSnapshotPlayersList()).thenReturn(List.of(participant, spectator));
+    assertThrows(AddedDuplicatedPlayerException.class, () -> room.addPlayer(member, true));
+    assertThrows(AddedDuplicatedPlayerException.class, () -> room.addPlayer(stale, true));
+    assertThrows(RemovedNonExistentPlayerException.class, () -> room.removePlayer(stale));
+    assertThrows(SwitchedPlayerRoleInRoomException.class, () -> room.switchParticipantToSpectator(stale));
 
-    // Triggering addPlayer calls classifyPlayersByRoles internally
-    Player newPlayer = mock(Player.class);
-    room.addPlayer(newPlayer, null, false, 0);
+    assertSame(member, room.getPlayerByIdentity("alice").orElseThrow());
+    assertSame(room, member.getCurrentRoom().orElseThrow());
+    assertEquals(1, member.getPlayerSlotInCurrentRoom());
+    assertEquals(List.of(member), room.getSnapshotParticipantsList());
+    assertTrue(room.getSnapshotSpectatorsList().isEmpty());
+    assertTrue(stale.getCurrentRoom().isEmpty());
+    verify(slots, Mockito.never()).freeSlotWhenPlayerLeft(Mockito.anyInt());
   }
 }

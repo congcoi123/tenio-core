@@ -14,9 +14,10 @@ flowchart TD
     P --> I[Internal Player incarnation]
     I -. current binding: 0 or 1 .-> C
     C -. optional authenticated Datagram path .-> D[Datagram sender/address]
-    S --> R[Rooms]
+    S --> R[Registered Rooms]
+    R --> M[Room-owned membership, roles and slots]
     S --> H[Channels]
-    P -. zero or one membership .-> R
+    M -. retains the original Player reference .-> P
     P -. zero or more subscriptions .-> H
     S --> F[Framework services]
 ```
@@ -25,7 +26,8 @@ flowchart TD
   an incarnation identifies one admitted lifetime. Player owns the admitted lifecycle. The opaque `Player.getIncarnationId()` is optional before login
   and after permanent close; it is not an authentication token or a durable cross-process ID.
 - A Connection is physical and replaceable. It may have no Player before authentication.
-- Rooms and Channels reference Players but do not own authentication or physical I/O.
+- Each room stores its members, roles and slots. The server configures and registers custom rooms through the Room contract. Channels reference Players for subscriptions.
+- The server Player registry owns login and recovery configuration. Room joins, role changes and leaves preserve authentication and the current physical association.
 - Internal binding generation is separate from identity and incarnation. Both are
   needed to fence old commands, responses and close callbacks.
 
@@ -211,7 +213,9 @@ recovery window.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Registered: createRoom or addRoom
+    [*] --> Configuring: reserve ID and capacity
+    Configuring --> [*]: configuration failed; release reservation
+    Configuring --> Registered: publish configured room
     Registered --> Occupied: join participant or spectator
     Occupied --> Occupied: join, leave, switch roles
     Occupied --> Registered: last player leaves
@@ -224,6 +228,8 @@ stateDiagram-v2
 Room state is application-defined. A Player belongs to at most one Room;
 join validates membership, capacity, credentials and role. Leave clears
 membership and participant slot, and clears the owner if the owner leaves.
+Membership snapshots publish the member and role lists together. Old snapshots
+retain their list contents while each Player remains a live reference.
 RoomRemoveMode.WHEN_EMPTY permits periodic removal only when the room is empty
 and its non-null state reports idle. NEVER_REMOVE disables automatic removal
 but does not veto explicit removal. Removing a Room does not log out Players.

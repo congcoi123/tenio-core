@@ -5,6 +5,7 @@
 - Name Player execution lanes and recovery after the authenticated participant. Name physical close events, Datagram results, and operator inspection after the Connection. Keep the existing identity and ownership behavior.
 
 ### Architecture and API
+- Give default and custom rooms ownership of membership, roles and slots. Remove the membership injection API. Preserve Player registration and recovery state across room operations.
 - Add the optional Cluster module with authenticated peer requests and demand-driven snapshots.
 - Require named game listeners. Retire raw socket XML, manual pilot startup, fixed protocol slots and the global UDP port. Migrate launcher coverage to named topologies.
 - Verify the HTTP bind at the configured server address before readiness. Enforce player capacity atomically and protect current owners from stale removal.

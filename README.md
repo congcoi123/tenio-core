@@ -113,7 +113,9 @@ policies, responses, provider-neutral events and recovery contracts are in API.
 Address-policy refusal uses one provider-facade event. The refusal and packet
 write event interfaces still live in runtime because their parameters depend on
 SPI or runtime packet types; other application-facing events live in API.
-Room discovery uses the public summary contract.
+Room discovery uses the public summary contract. Each room owns its membership, roles and slots.
+Register a custom room through `ServerApi.addRoom`; its membership remains under its control.
+The server player registry owns login and recovery state.
 
 Build and test all modules from the repository root with Java 21 and Maven.
 See the [benchmarks](benchmarks/README.md), [installation](#installation) and [validation](docs/validation.md)

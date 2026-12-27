@@ -97,7 +97,7 @@ The Maven test classpath runs three current-runtime suites and three historical 
 
 | Suite | Coverage |
 | --- | --- |
-| ConfiguredTransportLauncherTest | Child-JVM TCP, UDP, WebSocket and HTTP, primary/companion NIO, independent Stream, Message and Datagram SPI providers, unified Stream/Message address-policy refusal with capacity reuse, fragmented binary WebSocket messages with interleaved ping/pong and protocol rejection, retired selector rejection, real connections, replacement, recovery and configured listener isolation |
+| ConfiguredTransportLauncherTest | Child-JVM TCP, UDP, WebSocket and HTTP, primary/companion NIO, independent Stream, Message and Datagram SPI providers, unified Stream/Message address-policy refusal with capacity reuse, fragmented binary WebSocket messages with interleaved ping/pong and protocol rejection, retired selector rejection, real connections, replacement, retained room membership during cross-transport recovery and configured listener isolation |
 | ApplicationLauncherProfilesTest | Standalone launcher profile/component selection |
 | ModuleBoundaryTest | Contract/module isolation, classpath boundaries and reliable/datagram dispatch API separation |
 | SocketReaderWriterRetryLoopbackIntegrationTest | Reader/writer and retry loopback behavior |

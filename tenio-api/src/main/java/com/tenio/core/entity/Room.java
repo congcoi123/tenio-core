@@ -41,7 +41,9 @@ import java.util.function.Consumer;
 /**
  * Represents a game room entity that manages player interactions and game state.
  * This interface defines the core functionality for managing game rooms, including
- * player management, room state control, and room configuration.
+ * local membership, room state control, and room configuration. Each room implementation
+ * owns its membership and references the original Player objects. Membership changes preserve
+ * the Player lifecycle, recovery configuration, and connection association.
  *
  * <p>Key features:
  * <ul>
@@ -506,14 +508,6 @@ public interface Room extends RoomSummarySource {
    * @throws IllegalArgumentException when the new capacity cannot contain current members
    */
   void changeCapacity(int maxParticipants, int maxSpectators) throws IllegalArgumentException;
-
-  /**
-   * Configures the membership storage used by this room.
-   *
-   * @param membership a {@link RoomMembership} instance
-   * @since 2.0.0
-   */
-  void configureMembership(RoomMembership membership);
 
   /**
    * Sets a strategy to generate slot positions in the room.

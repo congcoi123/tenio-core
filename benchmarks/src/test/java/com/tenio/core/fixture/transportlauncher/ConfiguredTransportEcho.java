@@ -30,8 +30,10 @@ import com.tenio.common.data.msgpack.element.MsgPackMap;
 import com.tenio.common.data.zero.ZeroMap;
 import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.entity.Player;
+import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.entity.internal.PlayerOwnership;
+import com.tenio.core.entity.setting.InitialRoomSetting;
 import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.handler.event.EventConnectionEstablishedResult;
 import com.tenio.core.handler.event.EventConnectionRefused;
@@ -227,6 +229,14 @@ public final class ConfiguredTransportEcho
     var server = ServerImpl.getInstance();
     var player = server.getPlayerManager().getPlayerByIdentity(identity);
     player.setProperty(ConfiguredTransportRecovery.SCORE, 0);
+    long lastLogin = player.getLastLoggedInTime();
+    Room room = server.getApi().createRoom(InitialRoomSetting.Builder.newInstance()
+        .setName("Recovery fixture").setMaxParticipants(1).build(), player);
+    server.getApi().joinRoom(player, room, null, Room.DEFAULT_SLOT, false);
+    if (room.getPlayerByIdentity(identity).orElseThrow() != player
+        || player.getCurrentRoom().orElseThrow() != room || player.getLastLoggedInTime() != lastLogin) {
+      throw new IllegalStateException("Room admission changed the authenticated Player lifecycle");
+    }
     var binding = server.getPlayerLifecycleManager().currentBinding(identity).orElseThrow();
     if (binding.physicalConnectionId() != connection.getId()
         || PlayerOwnership.incarnationOf(player).orElseThrow() != binding.incarnation()) {

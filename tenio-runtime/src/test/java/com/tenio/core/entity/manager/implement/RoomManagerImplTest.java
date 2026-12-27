@@ -28,12 +28,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
+import com.tenio.core.api.implement.ServerApiImpl;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
+import com.tenio.core.entity.define.mode.PlayerLeaveRoomMode;
+import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.implement.DefaultRoom;
 import com.tenio.core.entity.manager.RoomManager;
 import com.tenio.core.entity.setting.InitialRoomSetting;
@@ -41,8 +51,12 @@ import com.tenio.core.entity.setting.strategy.implement.DefaultRoomCredentialVal
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.AddedDuplicatedRoomException;
 import com.tenio.core.exception.CreatedRoomException;
+import com.tenio.core.server.Server;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -457,5 +471,102 @@ class RoomManagerImplTest {
   @DisplayName("clear() default method throws UnsupportedOperationException")
   void testClearDefaultMethodThrowsUnsupportedOperation() {
     assertThrows(UnsupportedOperationException.class, roomManager::clear);
+  }
+  /**
+   * Registers a Room implementation with its own existing membership through the configured path.
+   */
+  @Test
+  void configuredRegistrationPreservesCustomMembership() {
+    Room backingRoom = DefaultRoom.newInstance();
+    backingRoom.setMaxSpectators(2);
+    Player member = DefaultPlayer.newInstance("member");
+    backingRoom.addPlayer(member, true);
+    Room customRoom = mock(Room.class, delegatesTo(backingRoom));
+    var setting = InitialRoomSetting.Builder.newInstance().setName("Custom").setMaxSpectators(2).build();
+    Server server = mock(Server.class);
+    when(server.getRoomManager()).thenReturn(roomManager);
+    when(server.getEventManager()).thenReturn(EventManager.newInstance());
+    var api = ServerApiImpl.newInstance(server);
+    assertSame(customRoom, api.addRoom(customRoom, setting, member));
+
+    assertSame(customRoom, roomManager.getRoomById(customRoom.getId()));
+    assertSame(member, customRoom.getOwner().orElseThrow());
+    assertSame(member, customRoom.getPlayerByIdentity(member.getIdentity()).orElseThrow());
+    assertEquals(List.of(member), customRoom.getSnapshotSpectatorsList());
+
+    var duplicate = InitialRoomSetting.Builder.newInstance().setName("Duplicate").build();
+    assertThrows(AddedDuplicatedRoomException.class,
+        () -> roomManager.addRoomWithOwner(customRoom, duplicate, null));
+    assertEquals("Custom", customRoom.getName());
+    assertSame(member, customRoom.getOwner().orElseThrow());
+    assertEquals(List.of(member), customRoom.getSnapshotSpectatorsList());
+    Player guest = DefaultPlayer.newInstance("guest");
+    api.joinRoom(guest, customRoom, null, Room.DEFAULT_SLOT, true);
+    assertSame(customRoom, guest.getCurrentRoom().orElseThrow());
+    assertEquals(2, customRoom.getSnapshotSpectatorCount());
+    api.leaveRoom(guest, PlayerLeaveRoomMode.CHANGE_ROOM);
+    assertTrue(guest.getCurrentRoom().isEmpty());
+    assertEquals(List.of(member), customRoom.getSnapshotSpectatorsList());
+    customRoom.removePlayer(member);
+    assertTrue(customRoom.isSnapshotEmpty());
+    assertTrue(customRoom.getOwner().isEmpty());
+  }
+
+  /**
+   * Reserves capacity while a custom room is configured without publishing it early.
+   *
+   * @throws Exception if a fixture thread fails
+   */
+  @Test
+  void pendingRegistrationReservesCapacity() throws Exception {
+    roomManager.configureMaxRooms(1);
+    Room configuringRoom = mock(Room.class);
+    Room rejectedRoom = mock(Room.class);
+    when(configuringRoom.getId()).thenReturn(101L);
+    when(rejectedRoom.getId()).thenReturn(102L);
+    var setting = InitialRoomSetting.Builder.newInstance().setName("Custom").build();
+    var configuring = new CountDownLatch(1);
+    var readyToPublish = new CountDownLatch(1);
+    doAnswer(call -> {
+      configuring.countDown();
+      assertTrue(readyToPublish.await(5, TimeUnit.SECONDS));
+      return null;
+    }).when(configuringRoom).setName("Custom");
+
+    try (var tasks = Executors.newVirtualThreadPerTaskExecutor()) {
+      var pending = tasks.submit(() -> roomManager.addRoomWithOwner(configuringRoom, setting, null));
+      try {
+        assertTrue(configuring.await(5, TimeUnit.SECONDS));
+        assertNull(roomManager.getRoomById(101L));
+        assertEquals(0, roomManager.getSnapshotRoomCount());
+        assertThrows(AddedDuplicatedRoomException.class, () -> roomManager.addRoom(configuringRoom));
+        assertThrows(CreatedRoomException.class, () -> roomManager.addRoomWithOwner(rejectedRoom, setting, null));
+        verify(rejectedRoom).getId();
+        verifyNoMoreInteractions(rejectedRoom);
+      } finally {
+        readyToPublish.countDown();
+      }
+      pending.get(5, TimeUnit.SECONDS);
+    }
+    assertSame(configuringRoom, roomManager.getRoomById(101L));
+    assertEquals(1, roomManager.getSnapshotRoomCount());
+  }
+
+  /**
+   * A custom setup failure releases the reserved ID and capacity for a subsequent registration.
+   */
+  @Test
+  void failedCustomConfigurationReleasesReservation() {
+    roomManager.configureMaxRooms(1);
+    Room customRoom = mock(Room.class);
+    when(customRoom.getId()).thenReturn(Long.MAX_VALUE);
+    doThrow(new IllegalArgumentException("Invalid name")).doNothing().when(customRoom).setName("Custom");
+    var setting = InitialRoomSetting.Builder.newInstance().setName("Custom").build();
+
+    assertThrows(IllegalArgumentException.class, () -> roomManager.addRoomWithOwner(customRoom, setting, null));
+    assertEquals(0, roomManager.getSnapshotRoomCount());
+    assertNull(roomManager.getRoomById(Long.MAX_VALUE));
+    roomManager.addRoomWithOwner(customRoom, setting, null);
+    assertSame(customRoom, roomManager.getRoomById(Long.MAX_VALUE));
   }
 }

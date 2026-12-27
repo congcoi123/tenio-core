@@ -48,6 +48,9 @@ For a standalone application, depend on this runtime JAR and call
 `ApplicationLauncher.run(MyServer.class, args)` from your main class. See the
 [root installation guide](../README.md#standalone-java-application).
 
+The room registry configures and publishes default and custom Rooms. Each
+Room owns its membership. PlayerManager owns server-side Player registration.
+
 The [lifecycle guide](../docs/lifecycle/README.md) defines Player, Connection, recovery, room and channel ownership, including generation-fenced responses.
 
 ## Installation

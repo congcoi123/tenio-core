@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -41,6 +42,7 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.implement.DefaultPlayer;
+import com.tenio.core.entity.implement.DefaultRoom;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
@@ -334,20 +336,31 @@ class PlayerManagerImplTest {
   }
 
   /**
-   * Tests a room membership manager does not clear the configured reconnect grace period.
+   * Tests a room join and leave preserve the detached Player lifecycle.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("A room membership manager does not clear the configured reconnect grace period")
-  void testRoomMembershipManagerKeepsReconnectGracePeriod() throws Exception {
+  @DisplayName("Room membership does not alter a detached Player")
+  void testRoomMembershipKeepsReconnectGracePeriod() throws Exception {
     playerManager.configureMaxIdleTimeInSeconds(1);
     Player player = DefaultPlayer.newInstance("reconnecting", mock(ConnectionContext.class));
     playerManager.addPlayer(player);
 
-    PlayerManager roomPlayerManager = PlayerManagerImpl.newInstance(EventManager.newInstance());
-    roomPlayerManager.addPlayer(player);
     PlayerOwnership.require(player).setConnection(null);
+    player.setActivated(false);
+    player.setLoggedIn(false);
+    long lastLogin = player.getLastLoggedInTime();
+    var room = DefaultRoom.newInstance();
+    room.setMaxSpectators(1);
+    room.addPlayer(player, true);
+    assertSame(player, room.getPlayerByIdentity(player.getIdentity()).orElseThrow());
+    assertFalse(player.isActivated());
+    assertFalse(player.isLoggedIn());
+    assertEquals(lastLogin, player.getLastLoggedInTime());
+    assertTrue(player.getConnection().isEmpty());
+    room.removePlayer(player);
+    assertSame(player, playerManager.getPlayerByIdentity(player.getIdentity()));
     Field field = DefaultPlayer.class.getDeclaredField("disconnectedTime");
     field.setAccessible(true);
     field.set(player, System.currentTimeMillis() - 2000L);

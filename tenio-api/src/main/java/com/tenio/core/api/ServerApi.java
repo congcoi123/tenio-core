@@ -154,7 +154,8 @@ public interface ServerApi {
     Room createRoom(InitialRoomSetting roomSetting, Player roomOwner);
 
     /**
-     * Adds a new room to the server.
+     * Applies the supplied room settings and registers a custom room. The room
+     * retains ownership of its existing membership.
      *
      * @param room        an instance of {@link Room}
      * @param roomSetting all settings created by a {@link InitialRoomSetting} builder

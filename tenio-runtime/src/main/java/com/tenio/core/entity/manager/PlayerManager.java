@@ -24,7 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.entity.manager;
 
-import com.tenio.core.entity.RoomMembership;
 import com.tenio.core.entity.Player;
 import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.RemovedNonExistentPlayerException;
@@ -63,7 +62,7 @@ import java.util.function.Consumer;
  * @see RemovedNonExistentPlayerException
  * @since 0.5.0
  */
-public interface PlayerManager extends Manager, RoomMembership {
+public interface PlayerManager extends Manager {
 
   /**
    * Bounds registration under the same lock as player publication, including retained players.

@@ -39,6 +39,7 @@ import com.tenio.core.manager.AbstractManager;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +54,7 @@ public final class RoomManagerImpl extends AbstractManager implements RoomManage
 
     private final Map<Long, Room> rooms;
     private final Object roomsLock;
+    private final Set<Long> roomsBeingConfigured = new HashSet<>();
     private volatile RoomDirectory directory;
     private volatile List<Room> snapshotRoomsList;
     private volatile int snapshotRoomCount;
@@ -78,44 +80,61 @@ public final class RoomManagerImpl extends AbstractManager implements RoomManage
 
     @Override
     public void addRoom(Room room) {
+        long roomId = room.getId();
         synchronized (roomsLock) {
-            if (rooms.containsKey(room.getId())) {
-                throw new AddedDuplicatedRoomException(room);
-            }
-            if (rooms.size() >= maxRooms) {
-                throw new CreatedRoomException(
-                        String.format("Unable to create new room, reached limited the maximum room number: %d",
-                                rooms.size()), RoomCreatedResult.REACHED_MAX_ROOMS);
-            }
-            rooms.put(room.getId(), room);
-            snapshotRoomsList = rooms.values().stream().toList();
-            snapshotRoomCount = rooms.size();
+            checkRoomAvailable(room, roomId);
+            publishRoom(room, roomId);
         }
     }
 
     @Override
-    public void addRoomWithOwner(Room room, InitialRoomSetting roomSetting, Player player)
-            throws AddedDuplicatedRoomException {
-        room.configureMembership(PlayerManagerImpl.newInstance(eventManager));
-        room.configurePlayerSlotGeneratedStrategy(roomSetting.getRoomPlayerSlotGeneratedStrategy());
-        room.configureRoomCredentialValidatedStrategy(roomSetting.getRoomCredentialValidatedStrategy());
-        room.setRoomRemoveMode(roomSetting.getRoomRemoveMode());
-        room.setName(roomSetting.getName());
-        room.setPassword(roomSetting.getPassword());
-        room.setActivated(roomSetting.isActivated());
-        room.setCapacity(roomSetting.getMaxParticipants(), roomSetting.getMaxSpectators());
-        room.setOwner(player);
-        if (roomSetting.getProperties() != null) {
-            roomSetting.getProperties().forEach(room::setProperty);
+    public void addRoomWithOwner(Room room, InitialRoomSetting roomSetting, Player player) {
+        long roomId = room.getId();
+        synchronized (roomsLock) {
+            checkRoomAvailable(room, roomId);
+            roomsBeingConfigured.add(roomId);
         }
 
-        addRoom(room);
+        // Custom room methods and strategies run outside the registry lock.
+        boolean configured = false;
+        try {
+            configureRoom(room, roomSetting, player);
+            configured = true;
+        } finally {
+            synchronized (roomsLock) {
+                roomsBeingConfigured.remove(roomId);
+                if (configured) {
+                    publishRoom(room, roomId);
+                }
+            }
+        }
     }
 
     @Override
     public Room createRoomWithOwner(InitialRoomSetting roomSetting, Player player) {
         Room room = DefaultRoom.newInstance();
-        room.configureMembership(PlayerManagerImpl.newInstance(eventManager));
+        addRoomWithOwner(room, roomSetting, player);
+        return room;
+    }
+
+    private void checkRoomAvailable(Room room, long roomId) {
+        if (rooms.containsKey(roomId) || roomsBeingConfigured.contains(roomId)) {
+            throw new AddedDuplicatedRoomException(room);
+        }
+        if (rooms.size() + roomsBeingConfigured.size() >= maxRooms) {
+            throw new CreatedRoomException(
+                    String.format("Unable to create new room, reached limited the maximum room number: %d", maxRooms),
+                    RoomCreatedResult.REACHED_MAX_ROOMS);
+        }
+    }
+
+    private void publishRoom(Room room, long roomId) {
+        rooms.put(roomId, room);
+        snapshotRoomsList = rooms.values().stream().toList();
+        snapshotRoomCount = rooms.size();
+    }
+
+    private void configureRoom(Room room, InitialRoomSetting roomSetting, Player player) {
         room.configurePlayerSlotGeneratedStrategy(roomSetting.getRoomPlayerSlotGeneratedStrategy());
         room.configureRoomCredentialValidatedStrategy(roomSetting.getRoomCredentialValidatedStrategy());
         room.setRoomRemoveMode(roomSetting.getRoomRemoveMode());
@@ -127,10 +146,6 @@ public final class RoomManagerImpl extends AbstractManager implements RoomManage
         if (roomSetting.getProperties() != null) {
             roomSetting.getProperties().forEach(room::setProperty);
         }
-
-        addRoom(room);
-
-        return room;
     }
 
     @Override

@@ -35,8 +35,9 @@
 ## Module boundary
 
 ServerApi, Player, Room, Channel and Connection contracts, room settings,
-membership and default slot/credential policies, responses, provider-neutral event
+default slot/credential policies, responses, provider-neutral event
 callbacks, recovery policy/results, annotations, replication and room discovery.
+Room implementations own their membership through the `Room` contract.
 Uses the JDK and TenIO Common for shared data messages and room-builder logging.
 No runtime or transport-provider dependency.
 
