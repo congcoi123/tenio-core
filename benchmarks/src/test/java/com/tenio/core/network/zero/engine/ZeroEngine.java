@@ -73,9 +73,9 @@ public interface ZeroEngine extends Service, ServiceListener {
   /**
    * Sets a Connection Manager.
    *
-   * @param sessionManager a {@link ConnectionManager} instance
+   * @param connectionManager a {@link ConnectionManager} instance
    */
-  void setConnectionManager(ConnectionManager sessionManager);
+  void setConnectionManager(ConnectionManager connectionManager);
 
   /**
    * Retrieves the thread pool size.

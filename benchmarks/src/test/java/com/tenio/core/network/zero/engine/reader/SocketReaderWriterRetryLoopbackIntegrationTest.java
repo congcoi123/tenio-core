@@ -96,8 +96,8 @@ class SocketReaderWriterRetryLoopbackIntegrationTest {
         server.configureBlocking(false);
         server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
 
-        Connection session = mock(HistoricalConnectionContext.class);
-        ConnectionManager sessionManager = mock(HistoricalSocketConnections.Manager.class);
+        Connection connection = mock(HistoricalConnectionContext.class);
+        ConnectionManager connectionManager = mock(HistoricalSocketConnections.Manager.class);
         SocketIoHandler socketIoHandler = mock(SocketIoHandler.class);
         NetworkReaderStatistic readerStatistic = mock(NetworkReaderStatistic.class);
         NetworkWriterStatistic writerStatistic = mock(NetworkWriterStatistic.class);
@@ -113,12 +113,12 @@ class SocketReaderWriterRetryLoopbackIntegrationTest {
           expected[i] = (byte) (i * 31);
         }
 
-        when(session.getId()).thenReturn(0L);
-        when(session.isActivated()).thenReturn(true);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(outboundQueue);
-        when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
-        when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenAnswer(invocation -> keyRef.get());
-        when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(server)).thenReturn(session);
+        when(connection.getId()).thenReturn(0L);
+        when(connection.isActivated()).thenReturn(true);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(outboundQueue);
+        when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(server);
+        when(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey()).thenAnswer(invocation -> keyRef.get());
+        when(HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(server)).thenReturn(connection);
         when(outboundQueue.peek()).thenAnswer(invocation -> completed.get() ? null : packet);
         when(outboundQueue.isSnapshotEmpty()).thenAnswer(invocation -> completed.get());
         when(outboundQueue.put(packet)).thenReturn(OutboundQueue.Admission.ENQUEUED);
@@ -130,7 +130,7 @@ class SocketReaderWriterRetryLoopbackIntegrationTest {
           completed.set(true);
           return null;
         }).when(outboundQueue).clear();
-        when(packet.getRecipients()).thenReturn(List.of(session));
+        when(packet.getRecipients()).thenReturn(List.of(connection));
         when(packet.isStream()).thenReturn(true);
         when(packet.isFragmented()).thenAnswer(invocation -> remainder.get() != null);
         when(packet.getFragmentBuffer()).thenAnswer(invocation -> remainder.get());
@@ -154,7 +154,7 @@ class SocketReaderWriterRetryLoopbackIntegrationTest {
         writer.initialize();
 
         SocketReaderHandler reader = new SocketReaderHandler(
-            ByteBuffer.allocate(1024), sessionManager, readerStatistic, socketIoHandler, writer);
+            ByteBuffer.allocate(1024), connectionManager, readerStatistic, socketIoHandler, writer);
         AtomicBoolean stopSelector = new AtomicBoolean();
         Thread selectorThread = null;
         try {
@@ -195,7 +195,7 @@ class SocketReaderWriterRetryLoopbackIntegrationTest {
           verify(encoder).encode(packet);
           verify(outboundQueue).take();
           verify(outboundQueue, never()).clear();
-          verify(session, never()).close(any(), any());
+          verify(connection, never()).close(any(), any());
         } finally {
           stopSelector.set(true);
           if (selectorThread != null) {

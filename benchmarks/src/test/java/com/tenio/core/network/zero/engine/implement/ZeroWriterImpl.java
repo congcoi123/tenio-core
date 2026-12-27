@@ -53,7 +53,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWriter {
 
     private final AtomicInteger id;
-    private ConnectionTicketsQueueManager sessionTicketsQueueManager;
+    private ConnectionTicketsQueueManager connectionTicketsQueueManager;
     private NetworkWriterStatistic networkWriterStatistic;
     private BinaryPacketEncoder binaryPacketEncoder;
     private LegacyWritableRetryScheduler writableRetryScheduler;
@@ -77,7 +77,7 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
     private WriterHandler createSocketWriterHandler() {
         var socketWriterHandler = SocketWriterHandler.newInstance();
         socketWriterHandler.setNetworkWriterStatistic(networkWriterStatistic);
-        socketWriterHandler.setSessionTicketsQueueManager(sessionTicketsQueueManager);
+        socketWriterHandler.setConnectionTicketsQueueManager(connectionTicketsQueueManager);
         socketWriterHandler.setPacketEncoder(binaryPacketEncoder);
         socketWriterHandler.allocateBuffer(getMaxBufferSize());
 
@@ -87,14 +87,14 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
     private WriterHandler createDatagramWriterHandler() {
         var datagramWriterHandler = DatagramWriterHandler.newInstance();
         datagramWriterHandler.setNetworkWriterStatistic(networkWriterStatistic);
-        datagramWriterHandler.setSessionTicketsQueueManager(sessionTicketsQueueManager);
+        datagramWriterHandler.setConnectionTicketsQueueManager(connectionTicketsQueueManager);
         datagramWriterHandler.setPacketEncoder(binaryPacketEncoder);
         datagramWriterHandler.allocateBuffer(getMaxBufferSize());
 
         return datagramWriterHandler;
     }
 
-    private void writing(BlockingQueue<Connection> sessionTicketsQueue,
+    private void writing(BlockingQueue<Connection> connectionTicketsQueue,
                          WriterHandler socketWriterHandler,
                          WriterHandler datagramWriterHandler) {
         try {
@@ -102,35 +102,35 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
             if (writableRetryScheduler != null) {
                 writableRetryScheduler.dispatchOne();
             }
-            Connection session = sessionTicketsQueue.poll(50, TimeUnit.MILLISECONDS);
-            if (session != null) {
-                processSessionQueue(session, socketWriterHandler, datagramWriterHandler);
+            Connection connection = connectionTicketsQueue.poll(50, TimeUnit.MILLISECONDS);
+            if (connection != null) {
+                processConnectionQueue(connection, socketWriterHandler, datagramWriterHandler);
             }
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
         } catch (Throwable cause) {
             if (isErrorEnabled()) {
-                error(cause, "Interruption occurred when process a session and its packet");
+                error(cause, "Interruption occurred when process a connection and its packet");
             }
         }
     }
 
-    private void processSessionQueue(Connection session, WriterHandler socketWriterHandler,
+    private void processConnectionQueue(Connection connection, WriterHandler socketWriterHandler,
                                      WriterHandler datagramWriterHandler) {
-        // ignore a null or inactivated session
-        if (session == null) {
+        // ignore a null or inactivated connection
+        if (connection == null) {
             return;
         }
 
         // now we can iterate packets from queue to proceed
-        var outboundQueue = ConnectionContext.require(session).fetchOutboundQueue();
+        var outboundQueue = ConnectionContext.require(connection).fetchOutboundQueue();
         // ignore the empty queue
         if (outboundQueue == null || outboundQueue.isSnapshotEmpty()) {
             return;
         }
 
-        // when the session is in-activated, just ignore its packets
-        if (!session.isActivated()) {
+        // when the connection is in-activated, just ignore its packets
+        if (!connection.isActivated()) {
             outboundQueue.take();
             return;
         }
@@ -147,13 +147,13 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
 
         try {
             if (packet.isStream()) {
-                socketWriterHandler.send(outboundQueue, session, packet);
+                socketWriterHandler.send(outboundQueue, connection, packet);
             } else if (packet.isDatagram()) {
-                datagramWriterHandler.send(outboundQueue, session, packet);
+                datagramWriterHandler.send(outboundQueue, connection, packet);
             }
         } catch (RuntimeException | Error failure) {
             if (packet.isMarkedAsLast()) {
-                closeAfterFailedFinalWrite(session);
+                closeAfterFailedFinalWrite(connection);
             }
             throw failure;
         }
@@ -161,7 +161,7 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
 
     @Override
     public void enqueuePacket(Packet packet) {
-        // retrieve all recipient sessions from the packet
+        // retrieve all recipient connections from the packet
         var recipients = packet.getRecipients();
         if (recipients == null) {
             return;
@@ -171,86 +171,86 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
         if (recipients.size() == 1) {
             enqueuePacket(recipients.iterator().next(), packet);
         } else {
-            var sessionIterator = recipients.iterator();
+            var connectionIterator = recipients.iterator();
 
-            // one session needs one packet in its queue, need to clone the packet
-            while (sessionIterator.hasNext()) {
-                Connection session = sessionIterator.next();
-                enqueuePacket(session, packet.deepCopy());
+            // one connection needs one packet in its queue, need to clone the packet
+            while (connectionIterator.hasNext()) {
+                Connection connection = connectionIterator.next();
+                enqueuePacket(connection, packet.deepCopy());
             }
         }
 
     }
 
-    private void enqueuePacket(Connection session, Packet packet) {
-        // check the session state one more time
-        if (!session.isActivated()) {
+    private void enqueuePacket(Connection connection, Packet packet) {
+        // check the connection state one more time
+        if (!connection.isActivated()) {
             return;
         }
 
         boolean scheduled = false;
         try {
             // loops through the outbound queue and handles its packets
-            var outboundQueue = ConnectionContext.require(session).fetchOutboundQueue();
+            var outboundQueue = ConnectionContext.require(connection).fetchOutboundQueue();
             if (outboundQueue != null) {
                 var result = outboundQueue.put(packet);
                 if (result.isCapacityRejection()) {
-                    ConnectionContext.require(session).addDroppedPackets(1);
+                    ConnectionContext.require(connection).addDroppedPackets(1);
                     networkWriterStatistic.updateWrittenDroppedPacketsByFull(1);
                     if (!result.isSilent()) {
-                        warnQueueRejection(session, outboundQueue, "Full");
+                        warnQueueRejection(connection, outboundQueue, "Full");
                     }
                 } else if (result.isPolicyRejection()) {
-                    ConnectionContext.require(session).addDroppedPackets(1);
+                    ConnectionContext.require(connection).addDroppedPackets(1);
                     networkWriterStatistic.updateWrittenDroppedPacketsByPolicy(1);
                     if (!result.isSilent()) {
-                        warnQueueRejection(session, outboundQueue, "Policy");
+                        warnQueueRejection(connection, outboundQueue, "Policy");
                     }
                 }
                 if (result != OutboundQueue.Admission.ENQUEUED) {
                     packet.setRecipients(null);
                     return;
                 }
-                warnSlowQueue(session);
+                warnSlowQueue(connection);
 
                 // duplicated entries are expected
-                sessionTicketsQueueManager.getQueueByElementId(session.getId()).add(session);
+                connectionTicketsQueueManager.getQueueByElementId(connection.getId()).add(connection);
                 scheduled = true;
 
                 packet.setRecipients(null);
             }
         } finally {
             if (!scheduled && packet.isMarkedAsLast()) {
-                closeAfterFailedFinalWrite(session);
+                closeAfterFailedFinalWrite(connection);
             }
         }
     }
 
-    private void closeAfterFailedFinalWrite(Connection session) {
+    private void closeAfterFailedFinalWrite(Connection connection) {
         try {
-            if (session.isActivated()) {
-                session.close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+            if (connection.isActivated()) {
+                connection.close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
             }
         } catch (IOException | RuntimeException closeFailure) {
             if (isErrorEnabled()) {
-                error(closeFailure, "Unable to close session after a failed final write: ", session.getId());
+                error(closeFailure, "Unable to close connection after a failed final write: ", connection.getId());
             }
         }
     }
 
-    private void warnSlowQueue(Connection session) {
+    private void warnSlowQueue(Connection connection) {
         if (isWarnEnabled()) {
-            int remaining = ConnectionContext.require(session).pollSlowConsumingOutboundQueueWarning();
+            int remaining = ConnectionContext.require(connection).pollSlowConsumingOutboundQueueWarning();
             if (remaining > 0) {
-                warn("[Slow Consuming Outbound Queue] Remaining: ", remaining, " > ", session);
+                warn("[Slow Consuming Outbound Queue] Remaining: ", remaining, " > ", connection);
             }
         }
     }
 
-    private void warnQueueRejection(Connection session, OutboundQueue outboundQueue, String reason) {
-        if (isWarnEnabled() && ConnectionContext.require(session).pollOutboundQueueFullWarning()) {
+    private void warnQueueRejection(Connection connection, OutboundQueue outboundQueue, String reason) {
+        if (isWarnEnabled() && ConnectionContext.require(connection).pollOutboundQueueFullWarning()) {
             warn("[Outbound Queue ", reason, "] Rejected packet; depth: ", outboundQueue.getSnapshotSize(),
-                    ", sessionId: ", session.getId());
+                    ", connectionId: ", connection.getId());
         }
     }
 
@@ -270,23 +270,23 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
     }
 
     /**
-     * Registers a generation-fenced retry for a session whose TCP socket has pending bytes.
+     * Registers a generation-fenced retry for a connection whose TCP socket has pending bytes.
      * The selector callback should call {@link #signalWritableRetry(SelectionKey, long)};
-     * the worker callback only re-enqueues the session ticket.
+     * the worker callback only re-enqueues the connection ticket.
      *
      * @param key lookup key exercised by the test
      * @param generation physical connection generation used by the fixture
-     * @param session connection state used by the fixture
+     * @param connection connection state used by the fixture
      */
-    public void registerWritableRetry(SelectionKey key, long generation, Connection session) {
+    public void registerWritableRetry(SelectionKey key, long generation, Connection connection) {
         if (writableRetryScheduler == null) {
             throw new IllegalStateException("Writer must be initialized before retry registration");
         }
-        if (session == null) {
-            throw new NullPointerException("session");
+        if (connection == null) {
+            throw new NullPointerException("connection");
         }
         writableRetryScheduler.register(key, generation,
-                () -> sessionTicketsQueueManager.getQueueByElementId(session.getId()).offer(session));
+                () -> connectionTicketsQueueManager.getQueueByElementId(connection.getId()).offer(connection));
     }
 
     /**
@@ -316,7 +316,7 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
 
     @Override
     public void onInitialized() {
-        sessionTicketsQueueManager = new ConnectionTicketsQueueManager(getThreadPoolSize());
+        connectionTicketsQueueManager = new ConnectionTicketsQueueManager(getThreadPoolSize());
         writableRetryScheduler = new LegacyWritableRetryScheduler(1024);
     }
 
@@ -329,18 +329,18 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
     public void onRunning() {
         var socketWriterHandler = createSocketWriterHandler();
         var datagramWriterHandler = createDatagramWriterHandler();
-        var sessionTicketsQueue = sessionTicketsQueueManager.getQueueByIndex(id.getAndIncrement());
+        var connectionTicketsQueue = connectionTicketsQueueManager.getQueueByIndex(id.getAndIncrement());
 
         while (!Thread.currentThread().isInterrupted() && !isStopping()) {
             if (isActivated()) {
-                writing(sessionTicketsQueue, socketWriterHandler, datagramWriterHandler);
+                writing(connectionTicketsQueue, socketWriterHandler, datagramWriterHandler);
             }
         }
     }
 
     @Override
     public void onShutdown() {
-        sessionTicketsQueueManager.clear();
+        connectionTicketsQueueManager.clear();
         var retryScheduler = writableRetryScheduler;
         if (retryScheduler != null) {
             retryScheduler.shutdown();

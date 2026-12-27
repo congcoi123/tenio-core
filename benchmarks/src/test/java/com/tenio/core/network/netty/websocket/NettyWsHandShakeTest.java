@@ -70,7 +70,7 @@ class NettyWsHandShakeTest {
 
     private NettyWsHandShake handShake;
     private EventManager eventManager;
-    private HistoricalWebSocketConnections sessionManager;
+    private HistoricalWebSocketConnections connectionManager;
 
     /**
      * Prepares the fixtures used by each test.
@@ -78,10 +78,10 @@ class NettyWsHandShakeTest {
     @BeforeEach
     void setUp() {
         eventManager = mock(EventManager.class);
-        sessionManager = mock(HistoricalWebSocketConnections.class);
+        connectionManager = mock(HistoricalWebSocketConnections.class);
         handShake = NettyWsHandShake.newInstance(
                 eventManager,
-                sessionManager,
+                connectionManager,
                 mock(ConnectionFilter.class),
                 mock(BinaryPacketDecoder.class),
                 mock(NetworkReaderStatistic.class)
@@ -109,7 +109,7 @@ class NettyWsHandShakeTest {
 
         verifyNoInteractions(ctx);
         verifyNoInteractions(eventManager);
-        verifyNoInteractions(sessionManager);
+        verifyNoInteractions(connectionManager);
     }
 
     /**

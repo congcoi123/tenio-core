@@ -39,12 +39,12 @@ import java.nio.channels.SocketChannel;
 public interface SocketIoHandler extends BaseIoHandler {
 
   /**
-   * When a new message comes from a session then this method is invoked.
+   * When a new message comes from a connection then this method is invoked.
    *
-   * @param session  the {@link Connection} using to communicate to client side
+   * @param connection  the {@link Connection} using to communicate to client side
    * @param binaries an array of {@code byte} data sent by client side
    */
-  void sessionRead(Connection session, byte[] binaries);
+  void connectionRead(Connection connection, byte[] binaries);
 
   /**
    * When the first connection signal sent from client side to the server via socket (TCP) channel

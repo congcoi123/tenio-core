@@ -102,7 +102,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
 
-        Connection session = mock(HistoricalConnectionContext.class);
+        Connection connection = mock(HistoricalConnectionContext.class);
         OutboundQueue queue = mock(OutboundQueue.class);
         Packet packet = mock(Packet.class);
         BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
@@ -111,9 +111,9 @@ class SocketWriterHandlerLoopbackIntegrationTest {
 
         byte[] payload = new byte[4 * 1024 * 1024];
         Arrays.fill(payload, (byte) 0x5a);
-        when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
-        when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(key);
-        when(session.isActivated()).thenReturn(true);
+        when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(server);
+        when(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey()).thenReturn(key);
+        when(connection.isActivated()).thenReturn(true);
         when(encoder.encode(packet)).thenReturn(packet);
         when(packet.isFragmented()).thenReturn(false);
         when(packet.getData()).thenReturn(payload);
@@ -122,10 +122,10 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         SocketWriterHandler handler = SocketWriterHandler.newInstance();
         handler.setPacketEncoder(encoder);
         handler.setNetworkWriterStatistic(statistic);
-        handler.setSessionTicketsQueueManager(tickets);
+        handler.setConnectionTicketsQueueManager(tickets);
         handler.allocateBuffer(1024);
 
-        handler.send(queue, session, packet);
+        handler.send(queue, connection, packet);
 
         assertTrue(key.isValid());
         assertTrue((key.interestOps() & SelectionKey.OP_WRITE) != 0,
@@ -155,7 +155,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
 
-        Connection session = mock(HistoricalConnectionContext.class);
+        Connection connection = mock(HistoricalConnectionContext.class);
         OutboundQueue queue = mock(OutboundQueue.class);
         Packet packet = mock(Packet.class);
         BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
@@ -169,10 +169,10 @@ class SocketWriterHandlerLoopbackIntegrationTest {
           expected[i] = (byte) (i * 31);
         }
         AtomicReference<byte[]> remainder = new AtomicReference<>();
-        when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
-        when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(key);
-        when(session.isActivated()).thenReturn(true);
-        when(session.getId()).thenReturn(41L);
+        when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(server);
+        when(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey()).thenReturn(key);
+        when(connection.isActivated()).thenReturn(true);
+        when(connection.getId()).thenReturn(41L);
         when(encoder.encode(packet)).thenReturn(packet);
         when(packet.isFragmented()).thenAnswer(invocation -> remainder.get() != null);
         when(packet.getFragmentBuffer()).thenAnswer(invocation -> remainder.get());
@@ -188,16 +188,16 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         SocketWriterHandler handler = SocketWriterHandler.newInstance();
         handler.setPacketEncoder(encoder);
         handler.setNetworkWriterStatistic(statistic);
-        handler.setSessionTicketsQueueManager(tickets);
+        handler.setConnectionTicketsQueueManager(tickets);
         handler.allocateBuffer(1024);
 
-        handler.send(queue, session, packet);
+        handler.send(queue, connection, packet);
         assertTrue(remainder.get() != null, "first write should leave a fragment under backpressure");
         assertTrue((key.interestOps() & SelectionKey.OP_WRITE) != 0,
             "partial write must enable OP_WRITE");
 
         byte[] received = resumeAndRead(client, key, expected.length, remainder,
-            () -> handler.send(queue, session, packet));
+            () -> handler.send(queue, connection, packet));
 
         assertEquals(null, remainder.get(), "all fragment bytes must eventually be written");
         assertArrayEquals(expected, received);
@@ -209,10 +209,10 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         assertEquals(expected.length,
             byteCounts.getAllValues().stream().mapToLong(Long::longValue).sum());
         verify(statistic).updateWrittenPackets(1);
-        ArgumentCaptor<Long> sessionByteCounts = ArgumentCaptor.forClass(Long.class);
-        verify(ConnectionContext.require(session), atLeastOnce()).addWrittenBytes(sessionByteCounts.capture());
+        ArgumentCaptor<Long> connectionByteCounts = ArgumentCaptor.forClass(Long.class);
+        verify(ConnectionContext.require(connection), atLeastOnce()).addWrittenBytes(connectionByteCounts.capture());
         assertEquals(expected.length,
-            sessionByteCounts.getAllValues().stream().mapToLong(Long::longValue).sum());
+            connectionByteCounts.getAllValues().stream().mapToLong(Long::longValue).sum());
         assertFalse((key.interestOps() & SelectionKey.OP_WRITE) != 0,
             "OP_WRITE must be removed after the packet is fully written");
         verify(encoder).encode(packet);
@@ -239,7 +239,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
 
-        Connection session = mock(HistoricalConnectionContext.class);
+        Connection connection = mock(HistoricalConnectionContext.class);
         OutboundQueue queue = mock(OutboundQueue.class);
         Packet packet = mock(Packet.class);
         BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
@@ -247,9 +247,9 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         byte[] expected = new byte[4 * 1024 * 1024];
         Arrays.fill(expected, (byte) 0x6d);
         AtomicReference<byte[]> remainder = new AtomicReference<>();
-        when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
-        when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(key);
-        when(session.isActivated()).thenReturn(true);
+        when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(server);
+        when(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey()).thenReturn(key);
+        when(connection.isActivated()).thenReturn(true);
         when(packet.isFragmented()).thenAnswer(invocation -> remainder.get() != null);
         when(packet.getFragmentBuffer()).thenAnswer(invocation -> remainder.get());
         when(packet.getData()).thenReturn(expected);
@@ -264,16 +264,16 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         handler.setNetworkWriterStatistic(statistic);
         handler.allocateBuffer(1024);
 
-        handler.send(queue, session, packet);
+        handler.send(queue, connection, packet);
         assertTrue(remainder.get() != null, "initial write must leave an unsent fragment");
         assertTrue((key.interestOps() & SelectionKey.OP_WRITE) != 0);
 
         // Closing the peer with unsent bytes forces the next production write to fail.
         client.close();
         for (int attempt = 0; attempt < 100; attempt++) {
-          handler.send(queue, session, packet);
+          handler.send(queue, connection, packet);
           try {
-            verify(session).close(ConnectionDisconnectMode.LOST_IN_WRITTEN,
+            verify(connection).close(ConnectionDisconnectMode.LOST_IN_WRITTEN,
                 PlayerDisconnectMode.CONNECTION_LOST);
             break;
           } catch (WantedButNotInvoked ignored) {
@@ -281,14 +281,14 @@ class SocketWriterHandlerLoopbackIntegrationTest {
           }
         }
 
-        verify(session).close(ConnectionDisconnectMode.LOST_IN_WRITTEN,
+        verify(connection).close(ConnectionDisconnectMode.LOST_IN_WRITTEN,
             PlayerDisconnectMode.CONNECTION_LOST);
         verify(queue).clear();
         verify(queue, never()).take();
         verify(statistic, never()).updateWrittenPackets(1);
         verify(encoder).encode(packet);
         assertTrue(remainder.get() != null,
-            "failed packet remains unacknowledged; session teardown owns its discarded fragment");
+            "failed packet remains unacknowledged; connection teardown owns its discarded fragment");
       }
     }
   }
@@ -312,7 +312,7 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
 
-        Connection session = mock(HistoricalConnectionContext.class);
+        Connection connection = mock(HistoricalConnectionContext.class);
         OutboundQueue queue = mock(OutboundQueue.class);
         Packet packet = mock(Packet.class);
         BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
@@ -322,11 +322,11 @@ class SocketWriterHandlerLoopbackIntegrationTest {
           expected[i] = (byte) (i * 13 + 7);
         }
         AtomicReference<byte[]> remainder = new AtomicReference<>();
-        when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
-        when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(key);
-        when(session.isActivated()).thenReturn(true);
-        when(session.getId()).thenReturn(73L);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(server);
+        when(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey()).thenReturn(key);
+        when(connection.isActivated()).thenReturn(true);
+        when(connection.getId()).thenReturn(73L);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
         when(queue.isSnapshotEmpty()).thenReturn(false);
         when(queue.peek()).thenReturn(packet);
         when(packet.isStream()).thenReturn(true);
@@ -345,44 +345,44 @@ class SocketWriterHandlerLoopbackIntegrationTest {
         writer.initialize();
         writer.setPacketEncoder(encoder);
         writer.setNetworkWriterStatistic(statistic);
-        when(packet.getRecipients()).thenReturn(List.of(session));
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        when(packet.getRecipients()).thenReturn(List.of(connection));
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
         when(queue.put(packet)).thenReturn(OutboundQueue.Admission.ENQUEUED);
         writer.enqueuePacket(packet);
 
-        Field managerField = ZeroWriterImpl.class.getDeclaredField("sessionTicketsQueueManager");
+        Field managerField = ZeroWriterImpl.class.getDeclaredField("connectionTicketsQueueManager");
         managerField.setAccessible(true);
         ConnectionTicketsQueueManager manager = (ConnectionTicketsQueueManager) managerField.get(writer);
         @SuppressWarnings("unchecked")
         BlockingQueue<Connection> tickets = (BlockingQueue<Connection>) manager.getQueueByElementId(73L);
-        assertEquals(session, tickets.poll(), "accepted final packet must be scheduled");
+        assertEquals(connection, tickets.poll(), "accepted final packet must be scheduled");
 
         SocketWriterHandler handler = SocketWriterHandler.newInstance();
         handler.setPacketEncoder(encoder);
         handler.setNetworkWriterStatistic(statistic);
-        handler.setSessionTicketsQueueManager(manager);
+        handler.setConnectionTicketsQueueManager(manager);
         handler.allocateBuffer(1024);
-        Method process = ZeroWriterImpl.class.getDeclaredMethod("processSessionQueue",
+        Method process = ZeroWriterImpl.class.getDeclaredMethod("processConnectionQueue",
             Connection.class, WriterHandler.class,
             WriterHandler.class);
         process.setAccessible(true);
 
         var datagramHandler = mock(WriterHandler.class);
-        process.invoke(writer, session, handler, datagramHandler);
+        process.invoke(writer, connection, handler, datagramHandler);
         assertTrue(remainder.get() != null, "final packet must remain queued while partially written");
         assertTrue((key.interestOps() & SelectionKey.OP_WRITE) != 0);
-        verify(session, never()).close(ConnectionDisconnectMode.CLIENT_REQUEST,
+        verify(connection, never()).close(ConnectionDisconnectMode.CLIENT_REQUEST,
             PlayerDisconnectMode.CLIENT_REQUEST);
         verify(queue, never()).take();
 
         byte[] received = resumeAndRead(client, key, expected.length, remainder,
-            () -> process.invoke(writer, session, handler, datagramHandler));
+            () -> process.invoke(writer, connection, handler, datagramHandler));
 
         assertEquals(null, remainder.get(), "final fragment must be fully delivered");
         assertArrayEquals(expected, received);
         verify(queue).take();
         verify(queue).clear();
-        verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST,
+        verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST,
             PlayerDisconnectMode.CLIENT_REQUEST);
         assertFalse((key.interestOps() & SelectionKey.OP_WRITE) != 0,
             "write interest must be removed before final close");

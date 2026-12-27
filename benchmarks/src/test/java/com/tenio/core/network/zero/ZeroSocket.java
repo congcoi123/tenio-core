@@ -107,11 +107,11 @@ public interface ZeroSocket extends Service {
   void setConnectionFilter(ConnectionFilter connectionFilter);
 
   /**
-   * Sets a session manager.
+   * Sets a connection manager.
    *
-   * @param sessionManager the {@link ConnectionManager}
+   * @param connectionManager the {@link ConnectionManager}
    */
-  void setConnectionManager(ConnectionManager sessionManager);
+  void setConnectionManager(ConnectionManager connectionManager);
 
   /**
    * Sets a network reader statistic instance which takes responsibility recording the

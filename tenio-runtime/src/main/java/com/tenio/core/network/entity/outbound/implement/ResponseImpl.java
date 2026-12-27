@@ -40,9 +40,9 @@ import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.server.Server;
 import com.tenio.core.server.ServerImpl;
-import com.tenio.core.server.session.PlayerLifecycleManager;
-import com.tenio.core.session.internal.PlayerIncarnation;
-import com.tenio.core.session.internal.PlayerIncarnationRegistry.Binding;
+import com.tenio.core.server.player.PlayerLifecycleManager;
+import com.tenio.core.entity.internal.PlayerIncarnation;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry.Binding;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -74,7 +74,7 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
 
     private DataCollection content;
     private Collection<Player> players;
-    private Collection<Player> nonSessionPlayers;
+    private Collection<Player> disconnectedPlayers;
     private Collection<Connection> reliableConnections;
     private Collection<Connection> datagramConnections;
     private final List<Connection> explicitConnections = new ArrayList<>();
@@ -147,11 +147,11 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
 
     @Override
     public Collection<Player> getNonConnectionRecipientPlayers() {
-        if (nonSessionPlayers == null || preparedOffline.isEmpty()) {
-            return nonSessionPlayers;
+        if (disconnectedPlayers == null || preparedOffline.isEmpty()) {
+            return disconnectedPlayers;
         }
-        List<Player> detached = new ArrayList<>(nonSessionPlayers.size());
-        for (Player player : nonSessionPlayers) {
+        List<Player> detached = new ArrayList<>(disconnectedPlayers.size());
+        for (Player player : disconnectedPlayers) {
             Address address = preparedOffline.get(player);
             if (address != null && isStillDetached(player, address.logical(), preparedManager)) {
                 detached.add(player);
@@ -180,7 +180,7 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
     public ResponseImpl setRecipientPlayer(Player player) {
         Objects.requireNonNull(player, "player");
         requireLogicalMode();
-        PlayerIncarnation logical = AuthenticatedCommandScope.forPlayer(player).map(Binding::session)
+        PlayerIncarnation logical = AuthenticatedCommandScope.forPlayer(player).map(Binding::incarnation)
                 .orElseGet(() -> PlayerOwnership.incarnationOf(player).orElse(null));
         if (logical == null) {
             if (!unassociatedAddresses.containsKey(player)) {
@@ -206,14 +206,14 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
         }
     }
 
-    private void addressIncarnation(Player player, PlayerIncarnation session) {
-        if (logicalAddresses.containsKey(session)) {
+    private void addressIncarnation(Player player, PlayerIncarnation connection) {
+        if (logicalAddresses.containsKey(connection)) {
             return;
         }
         Binding owner = AuthenticatedCommandScope.forPlayer(player).orElseGet(
-                () -> ServerImpl.getInstance().getPlayerLifecycleManager().capture(session).orElse(null));
-        Address address = new Address(player, session, owner);
-        logicalAddresses.put(session, address);
+                () -> ServerImpl.getInstance().getPlayerLifecycleManager().capture(connection).orElse(null));
+        Address address = new Address(player, connection, owner);
+        logicalAddresses.put(connection, address);
         addresses.add(address);
     }
 
@@ -287,7 +287,7 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
         }
         reliableConnections = null;
         datagramConnections = null;
-        nonSessionPlayers = null;
+        disconnectedPlayers = null;
         players = addresses.isEmpty() ? null : new ArrayList<>();
         resolvedOwners.clear();
         preparedOffline.clear();
@@ -343,11 +343,11 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
     }
 
     private void addUnconnectedPlayer(Player player, Address address) {
-        if (nonSessionPlayers == null) {
-            nonSessionPlayers = new ArrayList<>();
+        if (disconnectedPlayers == null) {
+            disconnectedPlayers = new ArrayList<>();
         }
-        if (!containsIdentity(nonSessionPlayers, player)) {
-            nonSessionPlayers.add(player);
+        if (!containsIdentity(disconnectedPlayers, player)) {
+            disconnectedPlayers.add(player);
             preparedOffline.put(player, address);
         }
     }

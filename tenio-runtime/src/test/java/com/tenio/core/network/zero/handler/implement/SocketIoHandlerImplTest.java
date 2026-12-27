@@ -58,7 +58,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Exercises socket io handler impl behavior through {@code testNewInstanceCreatesHandler}, {@code
- * testSetAndGetPacketDecoder}, {@code testChannelActiveCreatesSocketSession} and related scenarios.
+ * testSetAndGetPacketDecoder}, {@code testChannelActiveCreatesSocketConnection} and related scenarios.
  */
 @DisplayName("Unit Test Cases For SocketIoHandlerImpl")
 class SocketIoHandlerImplTest {
@@ -71,7 +71,7 @@ class SocketIoHandlerImplTest {
 
   private SocketIoHandlerImpl handler;
   private EventManager eventManager;
-  private ConnectionManager sessionManager;
+  private ConnectionManager connectionManager;
   private NetworkReaderStatistic readerStatistic;
 
   /**
@@ -80,10 +80,10 @@ class SocketIoHandlerImplTest {
   @BeforeEach
   void setUp() {
     eventManager = mock(EventManager.class);
-    sessionManager = mock(HistoricalSocketConnections.Manager.class);
+    connectionManager = mock(HistoricalSocketConnections.Manager.class);
     readerStatistic = mock(NetworkReaderStatistic.class);
     handler = (SocketIoHandlerImpl) SocketIoHandlerImpl.newInstance(eventManager);
-    handler.setConnectionManager(sessionManager);
+    handler.setConnectionManager(connectionManager);
     handler.setNetworkReaderStatistic(readerStatistic);
     handler.setPacketDecoder(mock(BinaryPacketDecoder.class));
   }
@@ -109,17 +109,17 @@ class SocketIoHandlerImplTest {
   }
 
   /**
-   * Tests channelActive delegates to sessionManager.createSocketSession.
+   * Tests channelActive delegates to connectionManager.createSocketConnection.
    */
   @Test
-  @DisplayName("channelActive delegates to sessionManager.createSocketSession")
-  void testChannelActiveCreatesSocketSession() {
+  @DisplayName("channelActive delegates to connectionManager.createSocketConnection")
+  void testChannelActiveCreatesSocketConnection() {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
 
     handler.channelActive(socketChannel, selectionKey);
 
-    verify(HistoricalSocketConnections.forManager(sessionManager)).createSocketConnection(socketChannel, selectionKey);
+    verify(HistoricalSocketConnections.forManager(connectionManager)).createSocketConnection(socketChannel, selectionKey);
   }
 
   /**
@@ -157,49 +157,49 @@ class SocketIoHandlerImplTest {
   @Test
   @DisplayName("onFramedResult with null message does not update statistics or emit events")
   void testOnFramedResultWithNullMessageDoesNothing() {
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
 
-    handler.onFramedResult(session, null);
+    handler.onFramedResult(connection, null);
 
     verify(readerStatistic, never()).updateReadPackets(1);
-    verify(eventManager, never()).emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, null);
+    verify(eventManager, never()).emit(ServerEvent.CONNECTION_REQUESTED, connection, null);
   }
 
   /**
-   * Tests onFramedResult with NONE state emits SESSION_REQUEST_CONNECTION.
+   * Tests onFramedResult with NONE state emits CONNECTION_REQUESTED.
    */
   @Test
-  @DisplayName("onFramedResult with NONE state emits SESSION_REQUEST_CONNECTION")
-  void testOnFramedResultWithNoneStateEmitsSessionRequestConnection() {
-    Connection session = mock(ConnectionContext.class);
+  @DisplayName("onFramedResult with NONE state emits CONNECTION_REQUESTED")
+  void testOnFramedResultWithNoneStateEmitsConnectionRequestConnection() {
+    Connection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(true);
-    when(ConnectionContext.require(session).tryQueueInitialConnectionRequest()).thenReturn(true);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(false);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(true);
+    when(ConnectionContext.require(connection).tryQueueInitialConnectionRequest()).thenReturn(true);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(false);
 
-    handler.onFramedResult(session, message);
+    handler.onFramedResult(connection, message);
 
     verify(readerStatistic).updateReadPackets(1);
-    verify(eventManager).emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, message);
+    verify(eventManager).emit(ServerEvent.CONNECTION_REQUESTED, connection, message);
   }
 
   /**
-   * Tests onFramedResult with DONE state emits SESSION_READ_MESSAGE.
+   * Tests onFramedResult with DONE state emits CONNECTION_READ_MESSAGE.
    */
   @Test
-  @DisplayName("onFramedResult with DONE state emits SESSION_READ_MESSAGE")
-  void testOnFramedResultWithDoneStateEmitsSessionReadMessage() {
-    Connection session = mock(ConnectionContext.class);
+  @DisplayName("onFramedResult with DONE state emits CONNECTION_READ_MESSAGE")
+  void testOnFramedResultWithDoneStateEmitsConnectionReadMessage() {
+    Connection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(false);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(false);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
 
-    handler.onFramedResult(session, message);
+    handler.onFramedResult(connection, message);
 
     verify(readerStatistic).updateReadPackets(1);
-    verify(eventManager).emit(ServerEvent.SESSION_READ_MESSAGE, session, message);
+    verify(eventManager).emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message);
   }
 
   /**
@@ -208,82 +208,82 @@ class SocketIoHandlerImplTest {
   @Test
   @DisplayName("onFramedResult with DOING state rejects the message without emitting an event")
   void testOnFramedResultWithDoingStateRejectsMessage() {
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(true);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(true);
 
-    handler.onFramedResult(session, message);
+    handler.onFramedResult(connection, message);
 
     verify(readerStatistic).updateReadPackets(1);
-    verify(eventManager, never()).emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, message);
-    verify(eventManager, never()).emit(ServerEvent.SESSION_READ_MESSAGE, session, message);
+    verify(eventManager, never()).emit(ServerEvent.CONNECTION_REQUESTED, connection, message);
+    verify(eventManager, never()).emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message);
   }
 
   /**
-   * Tests sessionException closes session.
+   * Tests connectionException closes connection.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  @DisplayName("sessionException closes session")
-  void testSessionExceptionClosesSession() throws IOException {
-    Connection session = mock(ConnectionContext.class);
+  @DisplayName("connectionException closes connection")
+  void testConnectionExceptionClosesConnection() throws IOException {
+    Connection connection = mock(ConnectionContext.class);
     Exception exception = new RuntimeException("test error");
 
-    handler.sessionException(session, exception);
+    handler.connectionException(connection, exception);
 
-    verify(session).close();
+    verify(connection).close();
   }
 
   /**
-   * Tests channelInactive with no session found closes the socket directly.
+   * Tests channelInactive with no connection found closes the socket directly.
    */
   @Test
-  @DisplayName("channelInactive with no session found closes the socket directly")
-  void testChannelInactiveWithNoSessionClosesSocket() {
+  @DisplayName("channelInactive with no connection found closes the socket directly")
+  void testChannelInactiveWithNoConnectionClosesSocket() {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
-    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel)).thenReturn(null);
+    when(HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(socketChannel)).thenReturn(null);
 
     assertDoesNotThrow(() ->
         handler.channelInactive(socketChannel, selectionKey, ConnectionDisconnectMode.SERVER_DOWN));
   }
 
   /**
-   * Tests channelInactive with inactive session closes the socket directly.
+   * Tests channelInactive with inactive connection closes the socket directly.
    */
   @Test
-  @DisplayName("channelInactive with inactive session closes the socket directly")
-  void testChannelInactiveWithInactiveSessionClosesSocket() {
+  @DisplayName("channelInactive with inactive connection closes the socket directly")
+  void testChannelInactiveWithInactiveConnectionClosesSocket() {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
-    Connection session = mock(ConnectionContext.class);
-    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel)).thenReturn(session);
-    when(session.isActivated()).thenReturn(false);
+    Connection connection = mock(ConnectionContext.class);
+    when(HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(socketChannel)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(false);
 
     assertDoesNotThrow(() ->
         handler.channelInactive(socketChannel, selectionKey, ConnectionDisconnectMode.SERVER_DOWN));
   }
 
   /**
-   * Tests channelInactive with active session delegates close to the session.
+   * Tests channelInactive with active connection delegates close to the connection.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  @DisplayName("channelInactive with active session delegates close to the session")
-  void testChannelInactiveWithActiveSessionCallsSessionClose() throws IOException {
+  @DisplayName("channelInactive with active connection delegates close to the connection")
+  void testChannelInactiveWithActiveConnectionCallsConnectionClose() throws IOException {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
-    Connection session = mock(ConnectionContext.class);
-    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel)).thenReturn(session);
-    when(session.isActivated()).thenReturn(true);
+    Connection connection = mock(ConnectionContext.class);
+    when(HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(socketChannel)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(true);
 
     assertDoesNotThrow(() ->
         handler.channelInactive(socketChannel, selectionKey,
             ConnectionDisconnectMode.CLIENT_REQUEST));
 
-    verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST,
+    verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST,
         PlayerDisconnectMode.CONNECTION_LOST);
   }
 
@@ -293,46 +293,46 @@ class SocketIoHandlerImplTest {
   @Test
   @DisplayName("onFramedResult with DONE state and full inbound queue updates dropped packets")
   void testOnFramedResultWithDoneStateAndFullQueueUpdatesDroppedPackets() {
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(false);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
-    when(eventManager.emit(ServerEvent.SESSION_READ_MESSAGE, session, message)).thenReturn(false);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(false);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+    when(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message)).thenReturn(false);
 
-    handler.onFramedResult(session, message);
+    handler.onFramedResult(connection, message);
 
     verify(readerStatistic).updateReadDroppedPackets(1);
   }
 
   /**
-   * Tests sessionRead delegates framing to the packet framer.
+   * Tests connectionRead delegates framing to the packet framer.
    */
   @Test
-  @DisplayName("sessionRead delegates framing to the packet framer")
-  void testSessionReadDelegatesToPacketFramer() {
-    Connection session = mock(ConnectionContext.class);
-    when(ConnectionContext.require(session).getPacketReadState()).thenReturn(
+  @DisplayName("connectionRead delegates framing to the packet framer")
+  void testConnectionReadDelegatesToPacketFramer() {
+    Connection connection = mock(ConnectionContext.class);
+    when(ConnectionContext.require(connection).getPacketReadState()).thenReturn(
         PacketReadState.WAIT_NEW_PACKET);
 
-    assertDoesNotThrow(() -> handler.sessionRead(session, new byte[]{(byte) 0x80, 0x00, 0x00}));
-    verify(ConnectionContext.require(session)).setLastReliableReadTime(anyLong());
+    assertDoesNotThrow(() -> handler.connectionRead(connection, new byte[]{(byte) 0x80, 0x00, 0x00}));
+    verify(ConnectionContext.require(connection)).setLastReliableReadTime(anyLong());
   }
 
   /**
-   * Tests channelInactive with active session that throws IOException on close does not propagate.
+   * Tests channelInactive with active connection that throws IOException on close does not propagate.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("channelInactive with active session that throws IOException on close does not propagate")
-  void testChannelInactiveWithActiveSessionIOExceptionDoesNotPropagate() throws Exception {
+  @DisplayName("channelInactive with active connection that throws IOException on close does not propagate")
+  void testChannelInactiveWithActiveConnectionIOExceptionDoesNotPropagate() throws Exception {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
-    Connection session = mock(ConnectionContext.class);
-    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel)).thenReturn(session);
-    when(session.isActivated()).thenReturn(true);
-    doThrow(new IOException("close failed")).when(session).close(any(), any());
+    Connection connection = mock(ConnectionContext.class);
+    when(HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(socketChannel)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(true);
+    doThrow(new IOException("close failed")).when(connection).close(any(), any());
 
     assertDoesNotThrow(() ->
         handler.channelInactive(socketChannel, selectionKey,
@@ -340,31 +340,31 @@ class SocketIoHandlerImplTest {
   }
 
   /**
-   * Tests sessionException when session.close() throws IOException does not propagate.
+   * Tests connectionException when connection.close() throws IOException does not propagate.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("sessionException when session.close() throws IOException does not propagate")
-  void testSessionExceptionWithIOExceptionDoesNotPropagate() throws Exception {
-    Connection session = mock(ConnectionContext.class);
-    doThrow(new IOException("close error")).when(session).close();
+  @DisplayName("connectionException when connection.close() throws IOException does not propagate")
+  void testConnectionExceptionWithIOExceptionDoesNotPropagate() throws Exception {
+    Connection connection = mock(ConnectionContext.class);
+    doThrow(new IOException("close error")).when(connection).close();
 
-    assertDoesNotThrow(() -> handler.sessionException(session, new RuntimeException("err")));
+    assertDoesNotThrow(() -> handler.connectionException(connection, new RuntimeException("err")));
   }
 
   /**
-   * Tests channelInactive with no session and closeSocket IOException is caught without propagating.
+   * Tests channelInactive with no connection and closeSocket IOException is caught without propagating.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("channelInactive with no session and closeSocket IOException is caught without propagating")
-  void testChannelInactiveWithNoSessionCloseSocketIOException() throws Exception {
+  @DisplayName("channelInactive with no connection and closeSocket IOException is caught without propagating")
+  void testChannelInactiveWithNoConnectionCloseSocketIOException() throws Exception {
     SocketChannel socketChannel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
     Socket mockSocket = mock(Socket.class);
-    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel)).thenReturn(null);
+    when(HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(socketChannel)).thenReturn(null);
     when(socketChannel.isOpen()).thenReturn(true);
     when(socketChannel.socket()).thenReturn(mockSocket);
     doThrow(new IOException("shutdown failed")).when(mockSocket).shutdownInput();

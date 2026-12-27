@@ -29,17 +29,17 @@ package com.tenio.core.entity.define.mode;
  */
 public enum PlayerBanMode {
 
-  /**
-   * Bans a player by using its IP address.
-   */
-  BY_ADDRESS,
-  /**
-   * Bans a player by using its unique player's name.
-   */
-  BY_NAME;
+    /**
+     * Bans a player by using its IP address.
+     */
+    BY_ADDRESS,
+    /**
+     * Bans a player by using its unique player's identity.
+     */
+    BY_IDENTITY;
 
-  @Override
-  public String toString() {
-    return this.name();
-  }
+    @Override
+    public String toString() {
+        return this.name();
+    }
 }

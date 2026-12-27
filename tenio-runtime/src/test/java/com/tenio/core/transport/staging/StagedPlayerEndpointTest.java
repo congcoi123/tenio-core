@@ -123,7 +123,7 @@ class StagedPlayerEndpointTest {
             var next = attached.poll(TIMEOUT, TimeUnit.SECONDS);
             assertNotNull(next);
             var active = staged.owner(APPROVED_FIXTURE_PLAYER).orElseThrow();
-            assertEquals(earlier.sessionId(), active.sessionId());
+            assertEquals(earlier.incarnationId(), active.incarnationId());
             assertTrue(active.generation() > earlier.generation());
             assertEquals(next.connectionId(), active.connectionId());
 

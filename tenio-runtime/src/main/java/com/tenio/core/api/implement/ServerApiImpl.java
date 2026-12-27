@@ -54,7 +54,7 @@ import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.server.Server;
-import com.tenio.core.transport.session.ConnectionBinding;
+import com.tenio.core.transport.binding.ConnectionBinding;
 import java.io.IOException;
 import java.util.Iterator;
 import java.util.List;
@@ -153,12 +153,12 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
         }
 
         try {
-            var session = player.getConnection().orElse(null);
+            var connection = player.getConnection().orElse(null);
 
             // This closes the physical connection. ConnectionLifecycle may retain the player,
             // depending on keepPlayerOnDisconnection.
-            if (session != null && session.isActivated()) {
-                session.close(connectionDisconnectMode, playerDisconnectMode);
+            if (connection != null && connection.isActivated()) {
+                connection.close(connectionDisconnectMode, playerDisconnectMode);
             }
 
             // An explicit API logout must always remove the logical player.
@@ -168,14 +168,14 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
                     return;
                 }
                 Connection current = player.getConnection().orElse(null);
-                if (current != null && current != session) {
+                if (current != null && current != connection) {
                     return;
                 }
                 var logical = server.getPlayerLifecycleManager();
                 // The synchronous close normally detached this owner already. Handle an inactive
                 // captured connection without ever detaching a different generation.
-                if (logical != null && session != null) {
-                    logical.detach(player, session);
+                if (logical != null && connection != null) {
+                    logical.detach(player, connection);
                 }
                 if (logical != null && PlayerOwnership.incarnationOf(player).isPresent()
                         && logical.currentBinding(player.getIdentity()).isPresent()) {

@@ -59,20 +59,20 @@ public final class NettyWsInitializer extends ChannelInitializer<SocketChannel> 
   private static final int HANDSHAKE_TIMEOUT_SECONDS = 10;
 
   private final EventManager eventManager;
-  private final HistoricalWebSocketConnections sessionManager;
+  private final HistoricalWebSocketConnections connectionManager;
   private final ConnectionFilter connectionFilter;
   private final BinaryPacketDecoder binaryPacketDecoder;
   private final NetworkReaderStatistic networkReaderStatistic;
   private final WebSocketSslContext sslContext;
   private final boolean usingSsl;
 
-  private NettyWsInitializer(EventManager eventManager, HistoricalWebSocketConnections sessionManager,
+  private NettyWsInitializer(EventManager eventManager, HistoricalWebSocketConnections connectionManager,
                              ConnectionFilter connectionFilter,
                              BinaryPacketDecoder binaryPacketDecoder,
                              NetworkReaderStatistic networkReaderStatistic,
                              WebSocketSslContext sslContext, boolean usingSsl) {
     this.eventManager = eventManager;
-    this.sessionManager = sessionManager;
+    this.connectionManager = connectionManager;
     this.connectionFilter = connectionFilter;
     this.binaryPacketDecoder = binaryPacketDecoder;
     this.networkReaderStatistic = networkReaderStatistic;
@@ -84,7 +84,7 @@ public final class NettyWsInitializer extends ChannelInitializer<SocketChannel> 
    * Initialization.
    *
    * @param eventManager           the instance of {@link EventManager}
-   * @param sessionManager         the instance of {@link HistoricalWebSocketConnections}
+   * @param connectionManager         the instance of {@link HistoricalWebSocketConnections}
    * @param connectionFilter       the instance of {@link ConnectionFilter}
    * @param binaryPacketDecoder    the instance of {@link BinaryPacketDecoder}
    * @param networkReaderStatistic the instance of {@link NetworkReaderStatistic}
@@ -93,12 +93,12 @@ public final class NettyWsInitializer extends ChannelInitializer<SocketChannel> 
    * @return an instance
    */
   public static NettyWsInitializer newInstance(EventManager eventManager,
-                                               HistoricalWebSocketConnections sessionManager,
+                                               HistoricalWebSocketConnections connectionManager,
                                                ConnectionFilter connectionFilter,
                                                BinaryPacketDecoder binaryPacketDecoder,
                                                NetworkReaderStatistic networkReaderStatistic,
                                                WebSocketSslContext sslContext, boolean usingSsl) {
-    return new NettyWsInitializer(eventManager, sessionManager, connectionFilter,
+    return new NettyWsInitializer(eventManager, connectionManager, connectionFilter,
         binaryPacketDecoder, networkReaderStatistic, sslContext, usingSsl);
   }
 
@@ -123,7 +123,7 @@ public final class NettyWsInitializer extends ChannelInitializer<SocketChannel> 
 
     // the logic handler
     pipeline.addLast("http-handshake",
-        NettyWsHandShake.newInstance(eventManager, sessionManager, connectionFilter,
+        NettyWsHandShake.newInstance(eventManager, connectionManager, connectionFilter,
             binaryPacketDecoder, networkReaderStatistic));
   }
 }

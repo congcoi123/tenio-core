@@ -51,8 +51,8 @@ import com.tenio.core.manager.AbstractManager;
 import com.tenio.core.service.admission.BoundedAdmission;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.recovery.RecoveryPolicy;
-import com.tenio.core.server.session.PlayerLifecycleManager;
-import com.tenio.core.session.internal.PlayerIncarnationRegistry.RecoveryBinding;
+import com.tenio.core.server.player.PlayerLifecycleManager;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry.RecoveryBinding;
 import com.tenio.core.transport.channel.DatagramSender;
 import java.io.IOException;
 import java.net.SocketAddress;
@@ -70,7 +70,7 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
     private final ServerApi serverApi;
     private final DatagramChannelManager datagramChannelManager;
     private ConnectionManager connectionManager;
-    private PlayerLifecycleManager sessionManager;
+    private PlayerLifecycleManager playerLifecycle;
     private PlayerManager playerManager;
     /** Default maximum live authentication tasks, not a worker count. */
     public static final int DEFAULT_ADMISSION_CAPACITY = 256;
@@ -208,39 +208,39 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
     @Override
     public void subscribe(boolean supportSocketConnection, boolean supportDatagramChannel) {
         if (supportSocketConnection) {
-            eventManager.on(ServerEvent.SESSION_REQUEST_CONNECTION, params -> {
-                var session = (Connection) params[0];
+            eventManager.on(ServerEvent.CONNECTION_REQUESTED, params -> {
+                var connection = (Connection) params[0];
                 var message = (DataCollection) params[1];
                 if (!admit(() -> {
                     try {
-                        processLogin(session, message);
+                        processLogin(connection, message);
                     } catch (RuntimeException | Error failure) {
-                        closeRejectedAdmission(session);
+                        closeRejectedAdmission(connection);
                         throw failure;
                     }
                 })) {
                     accountRejectedAdmission();
                     // Initial admission reservation cannot be left stranded.
-                    closeRejectedAdmission(session);
+                    closeRejectedAdmission(connection);
                 }
                 return null;
             });
 
-            eventManager.on(ServerEvent.SESSION_WILL_BE_CLOSED, params -> {
-                var session = (Connection) params[0];
+            eventManager.on(ServerEvent.CONNECTION_CLOSE_REQUESTED, params -> {
+                var connection = (Connection) params[0];
                 var connectionDisconnectMode = (ConnectionDisconnectMode) params[1];
                 var playerDisconnectMode = (PlayerDisconnectMode) params[2];
                 // The closing process should happen immediately on the caller thread
-                // That's why we DID NOT mark the event SESSION_WILL_BE_CLOSED as @Asynchronous
-                processSessionWillBeClosed(session, connectionDisconnectMode, playerDisconnectMode);
+                // That's why we DID NOT mark the event CONNECTION_CLOSE_REQUESTED as @Asynchronous
+                processConnectionWillBeClosed(connection, connectionDisconnectMode, playerDisconnectMode);
 
                 return null;
             });
 
-            eventManager.on(ServerEvent.SESSION_READ_MESSAGE, params -> {
-                var session = (Connection) params[0];
+            eventManager.on(ServerEvent.CONNECTION_READ_MESSAGE, params -> {
+                var connection = (Connection) params[0];
                 var message = (DataCollection) params[1];
-                return submitIncoming(session, message);
+                return submitIncoming(connection, message);
             });
         }
 
@@ -273,14 +273,14 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
 
     /**
      * Executes the admitted reliable connection authentication or recovery.
-     * @param session exact initiating connection
+     * @param connection exact initiating connection
      * @param message authentication input
      */
-    public void processLogin(Connection session, DataCollection message) {
+    public void processLogin(Connection connection, DataCollection message) {
         // Check if it's a reconnection request first
 
-        // We only consider the fresh session
-        if (admissionClosed() || !session.isActivated() || !ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING)) {
+        // We only consider the fresh connection
+        if (admissionClosed() || !connection.isActivated() || !ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING)) {
             return;
         }
 
@@ -290,26 +290,26 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
         RecoveryBinding logicalRecoveryClaim = null;
         Object reconnectedObject = null;
         try {
-            var credentials = recoveryPolicy == null ? null : recoveryPolicy.credentials(session, message);
+            var credentials = recoveryPolicy == null ? null : recoveryPolicy.credentials(connection, message);
             if (credentials != null) {
                 recoveryClaim = recoveryManager.claim(credentials);
                 if (recoveryClaim == null) {
-                    session.close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
+                    connection.close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
                     return;
                 }
                 Player claimedPlayer = recoveryClaim.player();
-                if (sessionManager != null) {
-                    logicalRecoveryClaim = sessionManager.claimRecovery(claimedPlayer)
+                if (playerLifecycle != null) {
+                    logicalRecoveryClaim = playerLifecycle.claimRecovery(claimedPlayer)
                             .orElse(null);
                     if (logicalRecoveryClaim == null) {
                         recoveryManager.revoke(claimedPlayer);
-                        session.close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
+                        connection.close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
                         return;
                     }
                 }
                 reconnectedObject = Optional.of(claimedPlayer);
             } else {
-                reconnectedObject = eventManager.emit(ServerEvent.PLAYER_CONNECTION_RETRY, session, message);
+                reconnectedObject = eventManager.emit(ServerEvent.PLAYER_CONNECTION_RETRY, connection, message);
             }
         } catch (Exception exception) {
             if (isErrorEnabled()) {
@@ -321,7 +321,7 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
             }
             if (recoveryPolicy != null) {
                 try {
-                    session.close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
+                    connection.close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
                 } catch (IOException closeFailure) {
                     if (isErrorEnabled()) {
                         error(closeFailure);
@@ -332,11 +332,11 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
         }
 
         // An external authentication callback may have outlived transport closure or shutdown.
-        if (admissionClosed() || !session.isActivated()) {
+        if (admissionClosed() || !connection.isActivated()) {
             if (recoveryClaim != null) {
                 recoveryManager.revoke(recoveryClaim.player());
-                if (sessionManager != null && logicalRecoveryClaim != null) {
-                    sessionManager.abortRecovery(logicalRecoveryClaim);
+                if (playerLifecycle != null && logicalRecoveryClaim != null) {
+                    playerLifecycle.abortRecovery(logicalRecoveryClaim);
                 }
             }
             return;
@@ -346,33 +346,33 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
             Optional<?> playerOptional = (Optional<?>) reconnectedObject;
             if (playerOptional.isPresent()) {
                 Player player = (Player) playerOptional.get();
-                Optional<Connection> optionalSession = player.getConnection();
-                if (optionalSession.isPresent()) {
-                    Connection currentSession = optionalSession.get();
-                    // This is to ensure that by any chance, the current session is not the one who is
+                Optional<Connection> optionalConnection = player.getConnection();
+                if (optionalConnection.isPresent()) {
+                    Connection currentConnection = optionalConnection.get();
+                    // This is to ensure that by any chance, the current connection is not the one who is
                     // trying to reconnect
-                    if (currentSession.isActivated() && !currentSession.equals(session)) {
+                    if (currentConnection.isActivated() && !currentConnection.equals(connection)) {
                         try {
                             // Make the previous connection unable to submit or receive normal player traffic
                             // before the application sends its final handover notification.
-                            ConnectionContext.require(currentSession).prepareForReplacement();
+                            ConnectionContext.require(currentConnection).prepareForReplacement();
                             try {
-                                eventManager.emit(ServerEvent.PLAYER_CONNECTION_REPLACING, player, currentSession, session);
+                                eventManager.emit(ServerEvent.PLAYER_CONNECTION_REPLACING, player, currentConnection, connection);
                             } catch (Exception exception) {
                                 if (isErrorEnabled()) {
-                                    error(exception, "Error while notifying about connection replacement: ", currentSession);
+                                    error(exception, "Error while notifying about connection replacement: ", currentConnection);
                                 }
                             }
                             // A duplicate-login handler may have queued a final notification with
                             // ConnectionResponse#writeThenClose(). Let the writer deliver that response before it closes
-                            // the stale session; otherwise the client misses the duplicate-login code and
+                            // the stale connection; otherwise the client misses the duplicate-login code and
                             // starts reconnecting again.
-                            if (!currentSession.isCloseAfterPendingWriteMarked()) {
-                                currentSession.close(ConnectionDisconnectMode.RECONNECTION, PlayerDisconnectMode.RECONNECTION);
+                            if (!currentConnection.isCloseAfterPendingWriteMarked()) {
+                                currentConnection.close(ConnectionDisconnectMode.RECONNECTION, PlayerDisconnectMode.RECONNECTION);
                             }
                         } catch (IOException exception) {
                             if (isErrorEnabled()) {
-                                error(exception, "Error while closing old session: ", currentSession);
+                                error(exception, "Error while closing old connection: ", currentConnection);
                             }
                         }
                     }
@@ -389,22 +389,22 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
                     }
                 }
 
-                // Connect the player to the new session only while this session still owns the
+                // Connect the player to the new connection only while this connection still owns the
                 // DOING state. A concurrent close changes it to NONE and makes this fail.
-                boolean attached = attachPlayerToSession(player, session);
+                boolean attached = attachPlayerToConnection(player, connection);
                 var history = connectionManager == null ? null : connectionManager.getOperationalHistory();
                 if (history != null) {
-                    history.record(session.getId(), String.valueOf(session.getTransportKind()), OperationalHistory.Kind.RECONNECT, attached ? "resumed" : "attachment failed");
+                    history.record(connection.getId(), String.valueOf(connection.getTransportKind()), OperationalHistory.Kind.RECONNECT, attached ? "resumed" : "attachment failed");
                 }
                 if (!attached) {
                     if (recoveryClaim != null) {
                         recoveryManager.revoke(player);
-                        if (sessionManager != null) {
-                            sessionManager.abortRecovery(logicalRecoveryClaim);
+                        if (playerLifecycle != null) {
+                            playerLifecycle.abortRecovery(logicalRecoveryClaim);
                         }
                     }
                     try {
-                        session.close(ConnectionDisconnectMode.REFUSED_CONNECTION,
+                        connection.close(ConnectionDisconnectMode.REFUSED_CONNECTION,
                                 PlayerDisconnectMode.CONNECTION_LOST);
                     } catch (IOException failure) {
                         if (isErrorEnabled()) {
@@ -418,15 +418,15 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
                 if (recoveryClaim != null) {
                     try {
                         var claim = recoveryClaim;
-                        recoveryPolicy.recover(player, session, () -> recoveryManager.complete(claim));
+                        recoveryPolicy.recover(player, connection, () -> recoveryManager.complete(claim));
                         recoveryManager.finish(claim);
-                        if (sessionManager != null && !sessionManager.finishRecovery(logicalRecoveryClaim)) {
-                            throw new IllegalStateException("Logical player session left recovery state during delivery");
+                        if (playerLifecycle != null && !playerLifecycle.finishRecovery(logicalRecoveryClaim)) {
+                            throw new IllegalStateException("Player incarnation left recovery state during delivery");
                         }
                     } catch (RuntimeException failure) {
                         recoveryManager.revoke(player);
-                        if (sessionManager != null) {
-                            sessionManager.abortRecovery(logicalRecoveryClaim);
+                        if (playerLifecycle != null) {
+                            playerLifecycle.abortRecovery(logicalRecoveryClaim);
                         }
                         serverApi.logout(player, ConnectionDisconnectMode.EXCEPTION, PlayerDisconnectMode.CONNECTION_LOST);
                         if (isErrorEnabled()) {
@@ -435,61 +435,61 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
                         return;
                     }
                 }
-                eventManager.emit(ServerEvent.PLAYER_CONNECTION_RESUMED, player, session);
+                eventManager.emit(ServerEvent.PLAYER_CONNECTION_RESUMED, player, connection);
             } else {
-                establishNewPlayerConnection(session, message);
+                establishNewPlayerConnection(connection, message);
             }
         } else {
-            establishNewPlayerConnection(session, message);
+            establishNewPlayerConnection(connection, message);
         }
     }
 
-    private void establishNewPlayerConnection(Connection session, DataCollection message) {
+    private void establishNewPlayerConnection(Connection connection, DataCollection message) {
         // check the number of current players
         if (playerManager.getSnapshotPlayerCount() >= maxNumberPlayers) {
-            eventManager.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, session, message, ConnectionEstablishedResult.REACHED_MAX_CONNECTION);
+            eventManager.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, connection, message, ConnectionEstablishedResult.REACHED_MAX_CONNECTION);
             try {
-                if (session.isActivated()) {
-                    session.close(ConnectionDisconnectMode.REACHED_MAX_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
+                if (connection.isActivated()) {
+                    connection.close(ConnectionDisconnectMode.REACHED_MAX_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
                 }
             } catch (IOException exception) {
                 if (isErrorEnabled()) {
-                    error(exception, "Session closed with error: ", session.toString());
+                    error(exception, "Connection closed with error: ", connection.toString());
                 }
             }
         } else {
-            eventManager.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, session, message, ConnectionEstablishedResult.SUCCESS);
+            eventManager.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, connection, message, ConnectionEstablishedResult.SUCCESS);
         }
     }
 
     // This should be finished quickly because it's processed on the caller thread
-    private void processSessionWillBeClosed(Connection session, ConnectionDisconnectMode connectionDisconnectMode,
+    private void processConnectionWillBeClosed(Connection connection, ConnectionDisconnectMode connectionDisconnectMode,
                                             PlayerDisconnectMode playerDisconnectMode) {
-        boolean wasAssociated = releaseSessionAssociation(session);
+        boolean wasAssociated = releaseConnectionAssociation(connection);
         if (wasAssociated) {
-            // The session is still available to handlers here. Emit before detaching it from the player
+            // The connection is still available to handlers here. Emit before detaching it from the player
             // or removing it, so applications can observe every associated connection close.
-            eventManager.emit(ServerEvent.CONNECTION_WILL_BE_CLOSED, session, playerDisconnectMode);
-            String playerIdentity = session.getName();
+            eventManager.emit(ServerEvent.CONNECTION_WILL_BE_CLOSED, connection, playerDisconnectMode);
+            String playerIdentity = connection.getName();
             var player = playerIdentity == null ? null : playerManager.getPlayerByIdentity(playerIdentity);
-            detachLogicalOwner(session);
+            detachLogicalOwner(connection);
             // the player maybe existed
             if (player != null) {
                 synchronized (player) {
-                    // A reconnect may have bound a newer session already. A stale close must not
+                    // A reconnect may have bound a newer connection already. A stale close must not
                     // unsubscribe, remove, or clear that player.
-                    if (player.getConnection().orElse(null) == session) {
+                    if (player.getConnection().orElse(null) == connection) {
                         boolean retainUnenrolled = shouldKeepPlayerOnDisconnection(keepPlayerOnDisconnection, connectionDisconnectMode, playerDisconnectMode);
                         if (recoveryManager != null
                                 ? recoveryManager.disconnected(player, connectionDisconnectMode, retainUnenrolled)
                                 : retainUnenrolled) {
-                            // Retain room and channel state for reconnection, but detach the closed session.
+                            // Retain room and channel state for reconnection, but detach the closed connection.
                             PlayerOwnership.require(player).setConnection(null);
                         } else {
-                            // Keep the current session bound until all destructive cleanup has completed.
+                            // Keep the current connection bound until all destructive cleanup has completed.
                             serverApi.unsubscribeFromAllChannels(player);
                             if (player.isInRoom()) {
-                                serverApi.leaveRoom(player, PlayerLeaveRoomMode.SESSION_CLOSED);
+                                serverApi.leaveRoom(player, PlayerLeaveRoomMode.CONNECTION_CLOSED);
                             }
                             eventManager.emit(ServerEvent.DISCONNECT_PLAYER, player, playerDisconnectMode);
 
@@ -502,9 +502,9 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
                             if (directory != null) {
                                 directory.release(player.getIdentity());
                             }
-                            if (sessionManager != null) {
-                                sessionManager.detach(player, session);
-                                sessionManager.close(player);
+                            if (playerLifecycle != null) {
+                                playerLifecycle.detach(player, connection);
+                                playerLifecycle.close(player);
                             }
                             playerManager.removePlayerByIdentity(player.getIdentity());
                             player.clean();
@@ -513,20 +513,20 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
                 }
             } else {
                 if (isDebugEnabled()) {
-                    debug("SESSION WILL BE REMOVED", "The player ", session.getName(), " should be presented, but it was not");
+                    debug("PLAYER WILL BE REMOVED", "The player ", connection.getName(), " should be presented, but it was not");
                 }
             }
         } else {
-            detachLogicalOwner(session);
+            detachLogicalOwner(connection);
         }
-        ConnectionContext.require(session).setName(null);
-        ConnectionContext.require(session).remove();
+        ConnectionContext.require(connection).setName(null);
+        ConnectionContext.require(connection).remove();
     }
 
     private void detachLogicalOwner(Connection connection) {
-        if (sessionManager != null && connectionManager != null) {
+        if (playerLifecycle != null && connectionManager != null) {
             connectionManager.getConnectionBinding(connection.getId())
-                    .ifPresent(binding -> sessionManager.detach(connection.getId(), binding));
+                    .ifPresent(binding -> playerLifecycle.detach(connection.getId(), binding));
         }
     }
 
@@ -541,30 +541,30 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
     }
 
     /**
-     * Atomically claims a fresh session for this player. The session owns the association lock, so
-     * DONE is never handled before the player-side session reference is available.
+     * Atomically claims a fresh connection for this player. The connection owns the association lock, so
+     * DONE is never handled before the player-side connection reference is available.
      */
-    private boolean attachPlayerToSession(Player player, Connection connection) {
+    private boolean attachPlayerToConnection(Player player, Connection connection) {
         if (admissionClosed() || !connection.isActivated() || !ConnectionContext.require(connection).associatePlayer(player)) {
             return false;
         }
-        if (sessionManager != null) {
+        if (playerLifecycle != null) {
             var physical = connectionManager == null ? null
                     : connectionManager.getConnectionBinding(connection.getId()).orElse(null);
-            return sessionManager.attach(player, connection, physical);
+            return playerLifecycle.attach(player, connection, physical);
         }
         return true;
     }
 
     /**
-     * Invalidates a session that is either being associated or already associated. CLOSING is a
-     * terminal association state, so an attachment cannot resurrect a session once close has started.
+     * Invalidates a connection that is either being associated or already associated. CLOSING is a
+     * terminal association state, so an attachment cannot resurrect a connection once close has started.
      */
-    private boolean releaseSessionAssociation(Connection session) {
-        return ConnectionContext.require(session).beginPlayerAssociationClose();
+    private boolean releaseConnectionAssociation(Connection connection) {
+        return ConnectionContext.require(connection).beginPlayerAssociationClose();
     }
 
-    // In this phase, the session must be bound with a player, a free session can only be accepted
+    // In this phase, the connection must be bound with a player, a free connection can only be accepted
     // when it is being handled in the connection established phase
     // The common Player execution lane owns decoded message ordering.
     @Override
@@ -586,43 +586,43 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
         if (player == null || player.getConnection().orElse(null) != connection) {
             return true;
         }
-        var owner = sessionManager == null ? null
-                : PlayerOwnership.incarnationOf(player).flatMap(sessionManager::capture).orElse(null);
-        if (sessionManager != null && !sessionManager.isCurrent(player, connection, owner)) {
+        var owner = playerLifecycle == null ? null
+                : PlayerOwnership.incarnationOf(player).flatMap(playerLifecycle::capture).orElse(null);
+        if (playerLifecycle != null && !playerLifecycle.isCurrent(player, connection, owner)) {
             return true;
         }
         return clientCommandManager.submitInbound(player, connection, inboundCapacity, () -> {
             if (!admissionClosed() && connection.isActivated()
                     && player.getConnection().orElse(null) == connection
-                    && (sessionManager == null || sessionManager.isCurrent(player, connection, owner))) {
-                processSessionReadMessage(connection, message);
+                    && (playerLifecycle == null || playerLifecycle.isCurrent(player, connection, owner))) {
+                processConnectionReadMessage(connection, message);
             }
         });
     }
 
-    private void processSessionReadMessage(Connection session, DataCollection message) {
-        ConnectionContext.require(session).setLastReadTime(TimeUtility.currentTimeMillis());
-        ConnectionContext.require(session).increaseReadMessages();
+    private void processConnectionReadMessage(Connection connection, DataCollection message) {
+        ConnectionContext.require(connection).setLastReadTime(TimeUtility.currentTimeMillis());
+        ConnectionContext.require(connection).increaseReadMessages();
 
-        if (session.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
-            var player = playerManager.getPlayerByIdentity(session.getName());
+        if (connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
+            var player = playerManager.getPlayerByIdentity(connection.getName());
             if (player == null) {
                 if (isErrorEnabled()) {
-                    error(new IllegalArgumentException(String.format("Unable to find player for the session: %s", session)));
+                    error(new IllegalArgumentException(String.format("Unable to find player for the connection: %s", connection)));
                 }
                 return;
             }
-            // A player can have moved to a replacement connection after this session queued the
+            // A player can have moved to a replacement connection after this connection queued the
             // message. Never let an older connection mutate the shared game state after that cutover.
-            if (player.getConnection().orElse(null) != session
-                    || (sessionManager != null && !sessionManager.isCurrent(player, session))) {
+            if (player.getConnection().orElse(null) != connection
+                    || (playerLifecycle != null && !playerLifecycle.isCurrent(player, connection))) {
                 return;
             }
             if (recoveryManager != null && recoveryManager.isRecovering(player)) {
                 if (!recoveryManager.awaitReady(player)) {
                     recoveryManager.revoke(player);
                     try {
-                        session.close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
+                        connection.close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
                     } catch (IOException failure) {
                         if (isErrorEnabled()) {
                             error(failure);
@@ -630,20 +630,20 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
                     }
                     return;
                 }
-                if (!session.isActivated() || player.getConnection().orElse(null) != session
-                        || (sessionManager != null && !sessionManager.isCurrent(player, session))) {
+                if (!connection.isActivated() || player.getConnection().orElse(null) != connection
+                        || (playerLifecycle != null && !playerLifecycle.isCurrent(player, connection))) {
                     return;
                 }
             }
             if (automaticClientCommands) {
-                routeClientCommand(player, session, message);
+                routeClientCommand(player, connection, message);
                 return;
             }
-            if (sessionManager == null) {
+            if (playerLifecycle == null) {
                 eventManager.emit(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER, player, message);
             } else {
-                var expected = PlayerOwnership.incarnationOf(player).flatMap(sessionManager::capture).orElse(null);
-                AuthenticatedCommandScope.runIfCurrent(sessionManager, player, session, expected,
+                var expected = PlayerOwnership.incarnationOf(player).flatMap(playerLifecycle::capture).orElse(null);
+                AuthenticatedCommandScope.runIfCurrent(playerLifecycle, player, connection, expected,
                         () -> eventManager.emit(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER, player, message));
             }
         }
@@ -652,9 +652,9 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
     private void routeClientCommand(Player player, Connection connection, DataCollection message) {
         // Capture the ownership of the actual sender, never a later player-side connection.
         var logical = PlayerOwnership.incarnationOf(player).orElse(null);
-        var owner = sessionManager == null || logical == null ? null
-                : sessionManager.capture(logical).orElse(null);
-        if (sessionManager != null && !sessionManager.isCurrent(player, connection, owner)) {
+        var owner = playerLifecycle == null || logical == null ? null
+                : playerLifecycle.capture(logical).orElse(null);
+        if (playerLifecycle != null && !playerLifecycle.isCurrent(player, connection, owner)) {
             return;
         }
         final ClientCommandPolicy.CommandRequest command;
@@ -677,11 +677,11 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
             return;
         }
         try {
-            if (sessionManager == null) {
+            if (playerLifecycle == null) {
                 clientCommandManager.invoke(command.code(), player, command.content());
             } else {
                 clientCommandManager.invokeAuthenticated(command.code(), player, command.content(),
-                        sessionManager, connection, owner);
+                        playerLifecycle, connection, owner);
             }
         } catch (RejectedExecutionException full) {
             accountRejectedAdmission();
@@ -725,33 +725,33 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
             var current = player.getConnection();
             if (!player.containsConnection() || current.isEmpty()) {
                 eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
-                        player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.SESSION_NOT_FOUND);
+                        player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.CONNECTION_NOT_FOUND);
             } else {
-                Connection session = current.orElseThrow();
-                if (sessionManager != null && !sessionManager.isCurrent(player, session)) {
+                Connection connection = current.orElseThrow();
+                if (playerLifecycle != null && !playerLifecycle.isCurrent(player, connection)) {
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
-                            player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.SESSION_NOT_FOUND);
-                } else if (!session.isStream()) {
+                            player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.CONNECTION_NOT_FOUND);
+                } else if (!connection.isStream()) {
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
-                            player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.INVALID_SESSION_PROTOCOL);
-                } else if (ConnectionContext.hasManagedStream(session)) {
+                            player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.INVALID_TRANSPORT_KIND);
+                } else if (ConnectionContext.hasManagedStream(connection)) {
                     int udpConvey = datagramChannelManager.nextDatagramConveyId();
                     boolean attached;
                     synchronized (player) {
-                        attached = !admissionClosed() && player.getConnection().orElse(null) == session
-                                && (sessionManager == null || sessionManager.isCurrent(player, session))
+                        attached = !admissionClosed() && player.getConnection().orElse(null) == connection
+                                && (playerLifecycle == null || playerLifecycle.isCurrent(player, connection))
                                 && connectionManager.attachAuthenticatedDatagram(
                                         datagramChannel, udpConvey,
-                                        session, remoteAddress);
+                                        connection, remoteAddress);
                     }
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
                             player, attached ? udpConvey : Connection.EMPTY_DATAGRAM_CONVEY_ID,
                             attached ? AccessDatagramChannelResult.SUCCESS
-                                    : AccessDatagramChannelResult.INVALID_SESSION_PROTOCOL);
+                                    : AccessDatagramChannelResult.INVALID_TRANSPORT_KIND);
                 } else {
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
                             player, Connection.EMPTY_DATAGRAM_CONVEY_ID,
-                            AccessDatagramChannelResult.INVALID_SESSION_PROTOCOL);
+                            AccessDatagramChannelResult.INVALID_TRANSPORT_KIND);
                 }
             }
         }
@@ -782,8 +782,8 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
     }
 
     @Override
-    public void setPlayerLifecycleManager(PlayerLifecycleManager sessionManager) {
-        this.sessionManager = sessionManager;
+    public void setPlayerLifecycleManager(PlayerLifecycleManager playerLifecycle) {
+        this.playerLifecycle = playerLifecycle;
     }
 
     @Override

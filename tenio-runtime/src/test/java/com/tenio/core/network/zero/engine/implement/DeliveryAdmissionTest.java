@@ -47,7 +47,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Exercises delivery admission behavior through {@code bestEffortCapacityDropsReachSessionAndNetworkTotals}, {@code
+ * Exercises delivery admission behavior through {@code bestEffortCapacityDropsReachConnectionAndNetworkTotals}, {@code
  * udpCongestionRejectionsRemainPolicyDrops}, {@code udpWithOrWithoutImportantModeRemainsASilentPolicyDrop}.
  */
 class DeliveryAdmissionTest {
@@ -59,12 +59,12 @@ class DeliveryAdmissionTest {
     }
 
     /**
-     * Tests best effort capacity drops reach session and network totals.
+     * Tests best effort capacity drops reach connection and network totals.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    void bestEffortCapacityDropsReachSessionAndNetworkTotals() throws Exception {
+    void bestEffortCapacityDropsReachConnectionAndNetworkTotals() throws Exception {
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         var stats = mock(NetworkWriterStatistic.class);
         writer.setNetworkWriterStatistic(stats);
@@ -74,17 +74,17 @@ class DeliveryAdmissionTest {
         var first = PacketImpl.newInstance();
         first.setData(new byte[]{1});
         queue.put(first);
-        Connection session = mock(ConnectionContext.class);
-        when(session.isActivated()).thenReturn(true);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        Connection connection = mock(ConnectionContext.class);
+        when(connection.isActivated()).thenReturn(true);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
         var dropped = PacketImpl.newInstance();
         dropped.setData(new byte[]{2});
         dropped.setDeliveryOptions(DeliveryOptions.bestEffort(Duration.ZERO));
         var method = ZeroWriterImpl.class.getDeclaredMethod("enqueuePacket", Connection.class, Packet.class);
         method.setAccessible(true);
-        method.invoke(writer, session, dropped);
+        method.invoke(writer, connection, dropped);
         assertEquals(1, queue.getSize());
-        verify(ConnectionContext.require(session)).addDroppedPackets(1);
+        verify(ConnectionContext.require(connection)).addDroppedPackets(1);
         verify(stats).updateWrittenDroppedPacketsByFull(1);
     }
 
@@ -104,17 +104,17 @@ class DeliveryAdmissionTest {
         for (int i = 0; i < 9; i++) {
             queue.put(PacketImpl.newInstance());
         }
-        Connection session = mock(ConnectionContext.class);
-        when(session.isActivated()).thenReturn(true);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        Connection connection = mock(ConnectionContext.class);
+        when(connection.isActivated()).thenReturn(true);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
         var dropped = PacketImpl.newInstance();
         dropped.setTransportKind(TransportKind.DATAGRAM);
         dropped.setDeliveryOptions(DeliveryOptions.bestEffort(Duration.ZERO));
         var method = ZeroWriterImpl.class.getDeclaredMethod("enqueuePacket", Connection.class, Packet.class);
         method.setAccessible(true);
-        method.invoke(writer, session, dropped);
+        method.invoke(writer, connection, dropped);
         assertEquals(9, queue.getSize());
-        verify(ConnectionContext.require(session)).addDroppedPackets(1);
+        verify(ConnectionContext.require(connection)).addDroppedPackets(1);
         verify(stats).updateWrittenDroppedPacketsByPolicy(1);
         verify(stats, never()).updateWrittenDroppedPacketsByFull(anyInt());
     }
@@ -138,9 +138,9 @@ class DeliveryAdmissionTest {
         for (int i = 0; i < 9; i++) {
             queue.put(PacketImpl.newInstance());
         }
-        Connection session = mock(ConnectionContext.class);
-        when(session.isActivated()).thenReturn(true);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        Connection connection = mock(ConnectionContext.class);
+        when(connection.isActivated()).thenReturn(true);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
         var udp = PacketImpl.newInstance();
         udp.setTransportKind(TransportKind.DATAGRAM);
         if (explicitOptions) {
@@ -148,11 +148,11 @@ class DeliveryAdmissionTest {
         }
         var method = ZeroWriterImpl.class.getDeclaredMethod("enqueuePacket", Connection.class, Packet.class);
         method.setAccessible(true);
-        method.invoke(writer, session, udp);
+        method.invoke(writer, connection, udp);
         assertEquals(9, queue.getSize());
         assertEquals(1, queue.statistics().policyDrops());
         assertEquals(0, queue.statistics().fullDrops());
-        verify(ConnectionContext.require(session)).addDroppedPackets(1);
+        verify(ConnectionContext.require(connection)).addDroppedPackets(1);
         verify(stats).updateWrittenDroppedPacketsByPolicy(1);
         verify(stats, never()).updateWrittenDroppedPacketsByFull(anyInt());
     }

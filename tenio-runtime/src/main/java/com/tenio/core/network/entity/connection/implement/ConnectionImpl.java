@@ -57,7 +57,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.LongSupplier;
 
 /**
- * The implementation for session.
+ * The implementation for connection.
  * <p>Directional timestamps are visible across network/watchdog threads, and traffic
  * totals use atomic counters. Attached datagrams contribute to general receive statistics;
  * the reliable receive timestamp is reserved for primary reliable receipt.
@@ -83,7 +83,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private final AtomicLong readMessages;
     private final AtomicLong droppedPackets;
     private volatile String name;
-    private ConnectionManager sessionManager;
+    private ConnectionManager connectionManager;
     private ApplicationConnection streamConnection;
     private DatagramAssociationScope namedStreamScope;
     private CompletableFuture<Void> streamCleanup;
@@ -146,7 +146,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     /**
-     * Creates a new session instance.
+     * Creates a new connection instance.
      *
      * @return a new instance of {@link Connection}
      */
@@ -204,7 +204,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
             if (!transitionAssociatedState(AssociatedState.DOING, AssociatedState.DONE)) {
                 return false;
             }
-            // Player ownership owns the player-side monitor. The session lock keeps the association
+            // Player ownership owns the player-side monitor. The connection lock keeps the association
             // state stable until that assignment has completed.
             ownership.setConnection(this);
             return true;
@@ -358,23 +358,23 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
 
     /**
      * Creates a provider-managed Stream connection with the exact named listener scope.
-     * @param connection fresh physical provider route
+     * @param stream fresh physical provider route
      * @param remote transport-observed peer address
      * @param scope exact named Stream ownership
      * @return configured, not yet activated runtime connection
      * @since 2.0.0
      */
-    public static Connection newProviderStream(ApplicationConnection connection,
+    public static Connection newProviderStream(ApplicationConnection stream,
             InetSocketAddress remote, DatagramAssociationScope scope) {
-        if (connection == null || remote == null || remote.getAddress() == null) {
+        if (stream == null || remote == null || remote.getAddress() == null) {
             throw new IllegalArgumentException("Fresh provider stream connection and permitted peer required");
         }
-        var session = new ConnectionImpl();
-        session.namedStreamScope = Objects.requireNonNull(scope, "scope");
-        session.streamConnection = connection;
-        session.streamCleanup = new CompletableFuture<>();
-        session.configureStreamTransport(remote);
-        return session;
+        var connection = new ConnectionImpl();
+        connection.namedStreamScope = Objects.requireNonNull(scope, "scope");
+        connection.streamConnection = stream;
+        connection.streamCleanup = new CompletableFuture<>();
+        connection.configureStreamTransport(remote);
+        return connection;
     }
 
     @Override
@@ -656,13 +656,13 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public void configureConnectionManager(ConnectionManager sessionManager) {
-        this.sessionManager = sessionManager;
+    public void configureConnectionManager(ConnectionManager connectionManager) {
+        this.connectionManager = connectionManager;
     }
 
     @Override
     public void remove() {
-        sessionManager.removeConnection(this);
+        connectionManager.removeConnection(this);
     }
 
     @Override
@@ -689,7 +689,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private void finishClose(ConnectionDisconnectMode connectionDisconnectMode,
                              PlayerDisconnectMode playerDisconnectMode) throws IOException {
         inactivatedTime = now();
-        var history = sessionManager == null ? null : sessionManager.getOperationalHistory();
+        var history = connectionManager == null ? null : connectionManager.getOperationalHistory();
         if (history != null) {
             history.record(id, String.valueOf(transportKind), OperationalHistory.Kind.DISCONNECT,
                     String.valueOf(connectionDisconnectMode));
@@ -722,7 +722,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
                 break;
         }
 
-        sessionManager.emitEvent(ServerEvent.SESSION_WILL_BE_CLOSED, this,
+        connectionManager.emitEvent(ServerEvent.CONNECTION_CLOSE_REQUESTED, this,
                 connectionDisconnectMode, playerDisconnectMode);
     }
 
@@ -747,10 +747,10 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
 
     @Override
     public boolean equals(Object object) {
-        if (!(object instanceof Connection session)) {
+        if (!(object instanceof Connection connection)) {
             return false;
         } else {
-            return getId() == session.getId();
+            return getId() == connection.getId();
         }
     }
 
@@ -768,7 +768,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
 
     @Override
     public String toString() {
-        return "Session{" +
+        return "Connection{" +
                 "id=" + id +
                 ", createdTime=" + createdTime +
                 ", name='" + name + '\'' +

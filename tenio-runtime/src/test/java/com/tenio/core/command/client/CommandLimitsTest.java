@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Exercises command limits behavior through {@code concurrentBurstRefillAndSessionIsolation}.
+ * Exercises command limits behavior through {@code concurrentBurstRefillAndConnectionIsolation}.
  */
 class CommandLimitsTest {
 
@@ -45,10 +45,10 @@ class CommandLimitsTest {
     }
 
     /**
-     * Tests concurrent burst refill and session isolation.
+     * Tests concurrent burst refill and connection isolation.
      */
     @Test
-    void concurrentBurstRefillAndSessionIsolation() {
+    void concurrentBurstRefillAndConnectionIsolation() {
         var time = new AtomicLong();
         var limits = new CommandLimits(time::get);
         short chat = 1;

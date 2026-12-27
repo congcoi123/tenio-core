@@ -83,12 +83,12 @@ class NettyWsProtocolTest {
     NettyWsProtocolTest() {
     }
 
-    private final HistoricalWebSocketConnections sessions = mock(HistoricalWebSocketConnections.class);
+    private final HistoricalWebSocketConnections connections = mock(HistoricalWebSocketConnections.class);
     private final BinaryPacketDecoder decoder = mock(BinaryPacketDecoder.class);
     private final EventManager events = mock(EventManager.class);
 
     private NettyWsHandler handler() {
-        return NettyWsHandler.newInstance(events, sessions,
+        return NettyWsHandler.newInstance(events, connections,
                 mock(ConnectionFilter.class), decoder, mock(NetworkReaderStatistic.class));
     }
 
@@ -96,7 +96,7 @@ class NettyWsProtocolTest {
         var channel = new EmbeddedChannel(new HttpServerCodec(),
                 new HttpObjectAggregator(NettyWsInitializer.MAX_HTTP_CONTENT_LENGTH),
                 new WebSocketFrameAggregator(NettyWsInitializer.MAX_MESSAGE_LENGTH),
-                NettyWsHandShake.newInstance(mock(EventManager.class), sessions,
+                NettyWsHandShake.newInstance(mock(EventManager.class), connections,
                         mock(ConnectionFilter.class), decoder, mock(NetworkReaderStatistic.class)));
         channel.pipeline().addFirst("handshake-timeout", new ReadTimeoutHandler(10));
         return channel;
@@ -151,7 +151,7 @@ class NettyWsProtocolTest {
             channel.advanceTimeBy(11, TimeUnit.SECONDS);
             channel.runScheduledPendingTasks();
             assertFalse(channel.isActive());
-            verifyNoInteractions(sessions, decoder);
+            verifyNoInteractions(connections, decoder);
         } finally {
             channel.finishAndReleaseAll();
         }
@@ -195,10 +195,10 @@ class NettyWsProtocolTest {
     }
 
     /**
-     * Tests ping returns same payload without creating session.
+     * Tests ping returns same payload without creating connection.
      */
     @Test
-    void testPingReturnsSamePayloadWithoutCreatingSession() {
+    void testPingReturnsSamePayloadWithoutCreatingConnection() {
         var channel = new EmbeddedChannel(handler());
         var ping = new PingWebSocketFrame(Unpooled.wrappedBuffer(new byte[]{1, 2, 3}));
         try {
@@ -211,7 +211,7 @@ class NettyWsProtocolTest {
             assertEquals(3, pong.content().readByte());
             pong.release();
             assertEquals(0, ping.refCnt());
-            verifyNoInteractions(sessions, decoder);
+            verifyNoInteractions(connections, decoder);
         } finally {
             channel.finishAndReleaseAll();
         }
@@ -244,16 +244,16 @@ class NettyWsProtocolTest {
      */
     @Test
     void testCloseRecordsClientRequestInsteadOfConnectionLoss() throws Exception {
-        Connection session = mock(ConnectionContext.class);
-        when(sessions.getConnectionByWebSocket(any())).thenReturn(session);
-        when(session.isActivated()).thenReturn(true, false);
+        Connection connection = mock(ConnectionContext.class);
+        when(connections.getConnectionByWebSocket(any())).thenReturn(connection);
+        when(connection.isActivated()).thenReturn(true, false);
         var channel = new EmbeddedChannel(handler());
         try {
             channel.writeInbound(new CloseWebSocketFrame(1000, "finished"));
             CloseWebSocketFrame reply = channel.readOutbound();
             reply.release();
-            verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
-            verify(session, never()).close(ConnectionDisconnectMode.LOST_IN_READ, PlayerDisconnectMode.CONNECTION_LOST);
+            verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+            verify(connection, never()).close(ConnectionDisconnectMode.LOST_IN_READ, PlayerDisconnectMode.CONNECTION_LOST);
             assertFalse(channel.isActive());
         } finally {
             channel.finishAndReleaseAll();
@@ -281,10 +281,10 @@ class NettyWsProtocolTest {
     }
 
     /**
-     * Tests empty packet is rejected before creating session.
+     * Tests empty packet is rejected before creating connection.
      */
     @Test
-    void testEmptyPacketIsRejectedBeforeCreatingSession() {
+    void testEmptyPacketIsRejectedBeforeCreatingConnection() {
         var channel = new EmbeddedChannel(handler());
         try {
             channel.writeInbound(new BinaryWebSocketFrame());
@@ -293,7 +293,7 @@ class NettyWsProtocolTest {
             reply.release();
             assertFalse(channel.isActive());
             verifyNoInteractions(decoder);
-            verify(sessions, never()).createWebSocketConnection(any());
+            verify(connections, never()).createWebSocketConnection(any());
         } finally {
             channel.finishAndReleaseAll();
         }
@@ -306,11 +306,11 @@ class NettyWsProtocolTest {
      */
     @Test
     void testFragmentsAreDecodedOnceWithInterleavedPing() throws Exception {
-        Connection session = mock(ConnectionContext.class);
+        Connection connection = mock(ConnectionContext.class);
         var message = mock(DataCollection.class);
-        when(sessions.getConnectionByWebSocket(any())).thenReturn(session);
-        when(session.isActivated()).thenReturn(true);
-        when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+        when(connections.getConnectionByWebSocket(any())).thenReturn(connection);
+        when(connection.isActivated()).thenReturn(true);
+        when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
         when(decoder.decode(any(byte[].class))).thenReturn(message);
         var channel = new EmbeddedChannel(new WebSocketFrameAggregator(8), handler());
         var first = new BinaryWebSocketFrame(false, 0, Unpooled.wrappedBuffer(new byte[]{1, 2}));
@@ -323,7 +323,7 @@ class NettyWsProtocolTest {
             pong.release();
             channel.writeInbound(last);
             verify(decoder).decode(new byte[]{1, 2, 3, 4});
-            verify(events).emit(ServerEvent.SESSION_READ_MESSAGE, session, message);
+            verify(events).emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message);
             assertEquals(0, first.refCnt());
             assertEquals(0, last.refCnt());
         } finally {

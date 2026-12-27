@@ -37,7 +37,7 @@ import java.util.concurrent.ConcurrentMap;
 /**
  * Thread-safe registry of live physical transport connections.
  *
- * <p>The registry deliberately owns no logical player/session state. Callers
+ * <p>The registry deliberately owns no logical player/connection state. Callers
  * register a connection when the transport accepts it and unregister it when
  * the transport reports closure or the owning runtime detaches it. A duplicate
  * connection identifier is rejected rather than silently replacing a live

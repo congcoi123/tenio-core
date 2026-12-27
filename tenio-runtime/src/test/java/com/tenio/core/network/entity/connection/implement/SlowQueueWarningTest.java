@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Exercises slow queue warning behavior through {@code thresholdAndRecoveryDoNotReadTheClock}, {@code
- * remindersUseTheExactIntervalAndRecoveryRearmsImmediately}, {@code gatesAreIndependentAcrossSessionsAndDirections}
+ * remindersUseTheExactIntervalAndRecoveryRearmsImmediately}, {@code gatesAreIndependentAcrossConnectionsAndDirections}
  * and related scenarios.
  */
 class SlowQueueWarningTest {
@@ -91,20 +91,20 @@ class SlowQueueWarningTest {
     }
 
     /**
-     * Tests gates are independent across sessions and directions.
+     * Tests gates are independent across connections and directions.
      */
     @Test
-    void gatesAreIndependentAcrossSessionsAndDirections() {
+    void gatesAreIndependentAcrossConnectionsAndDirections() {
         var time = new AtomicLong();
         var inbound = new SlowQueueWarning(1, time::get);
         var outbound = new SlowQueueWarning(1, time::get);
-        var otherSession = new SlowQueueWarning(1, time::get);
+        var otherConnection = new SlowQueueWarning(1, time::get);
         assertTrue(inbound.shouldWarn(1));
         assertTrue(outbound.shouldWarn(1));
-        assertTrue(otherSession.shouldWarn(1));
+        assertTrue(otherConnection.shouldWarn(1));
         assertFalse(inbound.shouldWarn(1));
         assertFalse(outbound.shouldWarn(1));
-        assertFalse(otherSession.shouldWarn(1));
+        assertFalse(otherConnection.shouldWarn(1));
     }
 
     /**

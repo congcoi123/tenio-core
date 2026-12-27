@@ -22,10 +22,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.transport.session;
+package com.tenio.core.transport.binding;
 
-import com.tenio.core.session.internal.PlayerIncarnation;
-import com.tenio.core.session.internal.PlayerIncarnationRegistry;
+import com.tenio.core.entity.internal.PlayerIncarnation;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.TransportConnection;
 import java.util.Objects;
@@ -33,7 +33,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Fenced association between a session and its current physical connection.
+ * Fenced association between a incarnation and its current physical connection.
  *
  * @since 2.0.0
  */
@@ -45,25 +45,25 @@ public final class ConnectionBinding {
     private final AtomicReference<Snapshot> current = new AtomicReference<>(new Snapshot(null, 0));
 
     /**
-     * Creates a physical binding without a session. Authentication may associate one later.
+     * Creates a physical binding without a incarnation. Authentication may associate one later.
      * @since 2.0.0
      */
     public ConnectionBinding() {
-        // Pre-authentication connections have no player session.
+        // Pre-authentication connections have no player incarnation.
     }
 
     /**
-     * Returns the authenticated session associated with this connection, if any.
+     * Returns the authenticated incarnation associated with this connection, if any.
      *
-     * @return the associated session or empty before authentication or after retirement
+     * @return the associated incarnation or empty before authentication or after retirement
      * @since 2.0.0
      */
-    public Optional<PlayerIncarnation> session() {
-        return playerAssociation().map(PlayerIncarnationRegistry.Binding::session);
+    public Optional<PlayerIncarnation> incarnation() {
+        return playerAssociation().map(PlayerIncarnationRegistry.Binding::incarnation);
     }
 
     /**
-     * Publishes the player-scoped session and exact registry generation after authentication.
+     * Publishes the player-scoped incarnation and exact registry generation after authentication.
      *
      * @param association the exact logical ownership token
      * @return whether the token was installed or was already current
@@ -109,7 +109,7 @@ public final class ConnectionBinding {
 
     /**
      * Permanently fences this physical binding against later association and clears its token.
-     * This does not close the session, which is independently owned by the registry.
+     * This does not close the incarnation, which is independently owned by the registry.
      * @since 2.0.0
      */
     public synchronized void retire() {

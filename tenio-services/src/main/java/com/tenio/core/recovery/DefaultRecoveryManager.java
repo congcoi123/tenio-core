@@ -358,7 +358,7 @@ public final class DefaultRecoveryManager implements RecoveryManager {
 
     /**
      * Waits for an in-flight recovery delivery before dispatching queued inbound gameplay. Only the
-     * session's virtual reader should call this; never call from a recovery callback. Wait is bounded
+     * connection's virtual reader should call this; never call from a recovery callback. Wait is bounded
      * to five seconds, and interruption/failed delivery terminates admission explicitly.
      *
      * @param player player whose snapshot/replay must precede incoming gameplay

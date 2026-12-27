@@ -45,19 +45,19 @@ public abstract class AbstractWriterHandler extends SystemLogger implements Writ
     public AbstractWriterHandler() {
     }
 
-  private ConnectionTicketsQueueManager sessionTicketsQueueManager;
+  private ConnectionTicketsQueueManager connectionTicketsQueueManager;
   private BinaryPacketEncoder binaryPacketEncoder;
   private NetworkWriterStatistic networkWriterStatistic;
   private ByteBuffer byteBuffer;
 
   @Override
-  public BlockingQueue<Connection> getSessionTicketsQueue(long sessionId) {
-    return sessionTicketsQueueManager.getQueueByElementId(sessionId);
+  public BlockingQueue<Connection> getConnectionTicketsQueue(long connectionId) {
+    return connectionTicketsQueueManager.getQueueByElementId(connectionId);
   }
 
   @Override
-  public void setSessionTicketsQueueManager(ConnectionTicketsQueueManager sessionTicketsQueueManager) {
-    this.sessionTicketsQueueManager = sessionTicketsQueueManager;
+  public void setConnectionTicketsQueueManager(ConnectionTicketsQueueManager connectionTicketsQueueManager) {
+    this.connectionTicketsQueueManager = connectionTicketsQueueManager;
   }
 
   @Override

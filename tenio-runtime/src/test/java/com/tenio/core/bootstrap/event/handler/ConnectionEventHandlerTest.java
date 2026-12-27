@@ -119,11 +119,11 @@ class ConnectionEventHandlerTest {
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
-    em.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, session, message,
+    em.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, connection, message,
         ConnectionEstablishedResult.SUCCESS);
-    verify(mockEvent).onConnectionEstablishedResult(session, message,
+    verify(mockEvent).onConnectionEstablishedResult(connection, message,
         ConnectionEstablishedResult.SUCCESS);
   }
 
@@ -143,19 +143,19 @@ class ConnectionEventHandlerTest {
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    Connection session = mock(ConnectionContext.class);
-    em.emit(ServerEvent.CONNECTION_WILL_BE_CLOSED, session, PlayerDisconnectMode.CLIENT_REQUEST);
-    verify(mockEvent).onConnectionWillBeClosed(session, PlayerDisconnectMode.CLIENT_REQUEST);
+    Connection connection = mock(ConnectionContext.class);
+    em.emit(ServerEvent.CONNECTION_WILL_BE_CLOSED, connection, PlayerDisconnectMode.CLIENT_REQUEST);
+    verify(mockEvent).onConnectionWillBeClosed(connection, PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
   /**
-   * Tests sESSION_WRITE_MESSAGE event dispatches to listener.
+   * Tests connection_WRITE_MESSAGE event dispatches to listener.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("Test SESSION_WRITE_MESSAGE event dispatches to listener")
-  void testSessionWriteMessageEvent() throws Exception {
+  @DisplayName("Test CONNECTION_WRITE_MESSAGE event dispatches to listener")
+  void testConnectionWriteMessageEvent() throws Exception {
     ConnectionEventHandler handler = new ConnectionEventHandler();
     EventManager em = EventManager.newInstance();
     EventWriteMessageToConnection mockEvent = mock(EventWriteMessageToConnection.class);
@@ -164,10 +164,10 @@ class ConnectionEventHandlerTest {
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     Packet packet = mock(Packet.class);
-    em.emit(ServerEvent.SESSION_WRITE_MESSAGE, session, packet);
-    verify(mockEvent).onWriteMessageToConnection(session, packet);
+    em.emit(ServerEvent.CONNECTION_WRITE_MESSAGE, connection, packet);
+    verify(mockEvent).onWriteMessageToConnection(connection, packet);
   }
 
   /**

@@ -29,29 +29,29 @@ package com.tenio.core.entity.define.result;
  */
 public enum SwitchedPlayerRoleInRoomResult {
 
-  /**
-   * Success.
-   */
-  SUCCESS,
-  /**
-   * The player fails to switch its role cause it is not in the room anymore.
-   */
-  PLAYER_WAS_NOT_IN_ROOM,
-  /**
-   * The player fails to switch to be a spectator cause there is no slot available in the room.
-   */
-  SWITCH_NO_SPECTATOR_SLOTS_AVAILABLE,
-  /**
-   * The spectator fails to switch to be a participant cause there is no slot available in the room.
-   */
-  SWITCH_NO_PARTICIPANT_SLOTS_AVAILABLE,
-  /**
-   * The player fails to switch to spectator cause it try to occupy an invalid slot in the room.
-   */
-  SLOT_UNAVAILABLE_IN_ROOM;
+    /**
+     * Success.
+     */
+    SUCCESS,
+    /**
+     * The player fails to switch its role cause it is not in the room anymore.
+     */
+    PLAYER_WAS_NOT_IN_ROOM,
+    /**
+     * The player fails to switch to be a spectator cause there is no slot available in the room.
+     */
+    SWITCH_NO_SPECTATOR_SLOTS_AVAILABLE,
+    /**
+     * The spectator fails to switch to be a participant cause there is no slot available in the room.
+     */
+    SWITCH_NO_PARTICIPANT_SLOTS_AVAILABLE,
+    /**
+     * The player fails to switch to spectator cause it try to occupy an invalid slot in the room.
+     */
+    SLOT_UNAVAILABLE_IN_ROOM;
 
-  @Override
-  public String toString() {
-    return this.name();
-  }
+    @Override
+    public String toString() {
+        return this.name();
+    }
 }

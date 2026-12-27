@@ -124,11 +124,11 @@ class EventManagerTest {
    */
   @Test
   public void emitTracingEventCoversBranch() {
-    // SESSION_READ_MESSAGE is a tracing event — hits the isEventForTracing(true) branch
-    eventManager.on(ServerEvent.SESSION_READ_MESSAGE, params -> null);
+    // CONNECTION_READ_MESSAGE is a tracing event — hits the isEventForTracing(true) branch
+    eventManager.on(ServerEvent.CONNECTION_READ_MESSAGE, params -> null);
     eventManager.subscribe();
     Assertions.assertDoesNotThrow(
-        () -> eventManager.emit(ServerEvent.SESSION_READ_MESSAGE, new Object()));
+        () -> eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, new Object()));
   }
 
   /**

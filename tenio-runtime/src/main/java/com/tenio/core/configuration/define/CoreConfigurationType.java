@@ -142,7 +142,7 @@ public enum CoreConfigurationType implements ConfigurationType {
    */
   PROP_MAX_PLAYER_IDLE_TIME("max-player-idle-time"),
   /**
-   * Maximum main-connection silence for an authenticated player session, in seconds.
+   * Maximum main-connection silence for an authenticated player connection, in seconds.
    */
   PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS("main-connection-keepalive-timeout-seconds"),
   /**

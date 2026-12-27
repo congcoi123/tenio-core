@@ -28,15 +28,16 @@ package com.tenio.core.command.client;
  * Selects how an annotated command executes. Existing handlers remain inline by default.
  */
 public enum ExecutionMode {
+
     /**
      * Execute immediately on the caller, preserving existing behavior.
      */
     INLINE,
     /**
-     * Serialize all opted-in network commands for the same authenticated session.
+     * Serialize all opted-in network commands for the same authenticated Player incarnation.
      * Replacement physical connections share the lane; stale queued generations are rejected.
      */
-    SESSION,
+    PLAYER,
     /**
      * Serialize all opted-in commands for the addressed room. Requires room membership.
      */

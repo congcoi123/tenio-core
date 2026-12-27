@@ -154,10 +154,10 @@ public interface OutboundQueue {
 
     /**
      * Enables queue diagnostics and optionally records queue pressure events.
-     * Call this method before making the session available to other threads.
+     * Call this method before making the connection available to other threads.
      *
      * @param history   the operational history recorder, or {@code null} to skip history recording
-     * @param id        the session ID associated with recorded events
+     * @param id        the connection ID associated with recorded events
      * @param transport the transport name associated with recorded events
      * @see #enableMonitoring(boolean, OperationalHistory, long, String)
      */
@@ -171,7 +171,7 @@ public interface OutboundQueue {
      *
      * @param diagnostics whether to track the high-water mark, packet drops, and pressure duration
      * @param history     the operational history recorder, or {@code null} to skip history recording
-     * @param id          the session ID associated with recorded events
+     * @param id          the connection ID associated with recorded events
      * @param transport   the transport name associated with recorded events
      */
     void enableMonitoring(boolean diagnostics, OperationalHistory history, long id, String transport);

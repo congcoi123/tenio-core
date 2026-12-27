@@ -33,6 +33,7 @@ import org.w3c.dom.Element;
  * @since 2.0.0
  */
 public interface ClusterProvider {
+
     /**
      * Identifies the provider selected by the application.
      * @return the exact XML provider identifier

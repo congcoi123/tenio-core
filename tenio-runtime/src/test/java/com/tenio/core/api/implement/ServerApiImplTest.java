@@ -61,7 +61,7 @@ import com.tenio.core.network.entity.connection.internal.DatagramAssociationScop
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.datagram.DatagramChannelManager;
 import com.tenio.core.server.Server;
-import com.tenio.core.server.session.PlayerLifecycleManager;
+import com.tenio.core.server.player.PlayerLifecycleManager;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.Iterator;
@@ -386,21 +386,21 @@ class ServerApiImplTest {
   // --- logout ---
 
   /**
-   * Tests logout calls session.close() when session is activated.
+   * Tests logout calls connection.close() when connection is activated.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  @DisplayName("logout calls session.close() when session is activated")
-  void testLogoutCallsCloseOnActivatedSession() throws IOException {
+  @DisplayName("logout calls connection.close() when connection is activated")
+  void testLogoutCallsCloseOnActivatedConnection() throws IOException {
     Player player = mock(PlayerOwnership.class);
-    Connection session = mock(ConnectionContext.class);
-    when(player.getConnection()).thenReturn(Optional.of(session));
-    when(session.isActivated()).thenReturn(true);
+    Connection connection = mock(ConnectionContext.class);
+    when(player.getConnection()).thenReturn(Optional.of(connection));
+    when(connection.isActivated()).thenReturn(true);
 
     api.logout(player, ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
 
-    verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+    verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
   /**
@@ -414,11 +414,11 @@ class ServerApiImplTest {
   }
 
   /**
-   * Tests logout with no-session player emits DISCONNECT_PLAYER and removes player.
+   * Tests logout with no-connection player emits DISCONNECT_PLAYER and removes player.
    */
   @Test
-  @DisplayName("logout with no-session player emits DISCONNECT_PLAYER and removes player")
-  void testLogoutWithNoSessionDisconnectsPlayer() {
+  @DisplayName("logout with no-connection player emits DISCONNECT_PLAYER and removes player")
+  void testLogoutWithNoConnectionDisconnectsPlayer() {
     Player player = mock(PlayerOwnership.class);
     when(player.isInRoom()).thenReturn(false);
     when(player.getIdentity()).thenReturn("alice");
@@ -449,16 +449,16 @@ class ServerApiImplTest {
   }
 
   /**
-   * Tests login(String, Session) creates player with session and emits PLAYER_LOGIN.
+   * Tests login(String, Connection) creates player with connection and emits PLAYER_LOGIN.
    */
   @Test
-  @DisplayName("login(String, Session) creates player with session and emits PLAYER_LOGIN")
-  void testLoginWithPlayerNameAndSession() {
+  @DisplayName("login(String, Connection) creates player with connection and emits PLAYER_LOGIN")
+  void testLoginWithPlayerNameAndConnection() {
     Player player = mock(PlayerOwnership.class);
-    Connection session = mock(ConnectionContext.class);
-    when(playerManager.createPlayerWithConnection("alice", session)).thenReturn(player);
-    api.login("alice", session);
-    verify(playerManager).createPlayerWithConnection("alice", session);
+    Connection connection = mock(ConnectionContext.class);
+    when(playerManager.createPlayerWithConnection("alice", connection)).thenReturn(player);
+    api.login("alice", connection);
+    verify(playerManager).createPlayerWithConnection("alice", connection);
     verify(eventManager).emit(ServerEvent.PLAYER_LOGIN, player);
   }
 
@@ -786,18 +786,18 @@ class ServerApiImplTest {
   }
 
   /**
-   * Tests logout catches IOException from session.close without propagating.
+   * Tests logout catches IOException from connection.close without propagating.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  @DisplayName("logout catches IOException from session.close without propagating")
-  void testLogoutHandlesIOExceptionFromSessionClose() throws IOException {
+  @DisplayName("logout catches IOException from connection.close without propagating")
+  void testLogoutHandlesIOExceptionFromConnectionClose() throws IOException {
     Player player = mock(PlayerOwnership.class);
-    Connection session = mock(ConnectionContext.class);
-    when(player.getConnection()).thenReturn(Optional.of(session));
-    when(session.isActivated()).thenReturn(true);
-    doThrow(new IOException("close failed")).when(session).close(
+    Connection connection = mock(ConnectionContext.class);
+    when(player.getConnection()).thenReturn(Optional.of(connection));
+    when(connection.isActivated()).thenReturn(true);
+    doThrow(new IOException("close failed")).when(connection).close(
         ArgumentMatchers.any(), ArgumentMatchers.any());
     Assertions.assertDoesNotThrow(
         () -> api.logout(player, ConnectionDisconnectMode.CLIENT_REQUEST,
@@ -805,11 +805,11 @@ class ServerApiImplTest {
   }
 
   /**
-   * Tests logout without session emits DISCONNECT_PLAYER and removes player.
+   * Tests logout without connection emits DISCONNECT_PLAYER and removes player.
    */
   @Test
-  @DisplayName("logout without session emits DISCONNECT_PLAYER and removes player")
-  void testLogoutWithoutSessionEmitsDisconnectAndRemovesPlayer() {
+  @DisplayName("logout without connection emits DISCONNECT_PLAYER and removes player")
+  void testLogoutWithoutConnectionEmitsDisconnectAndRemovesPlayer() {
     Player player = mock(PlayerOwnership.class);
     when(player.getConnection()).thenReturn(Optional.empty());
     when(player.isInRoom()).thenReturn(false);
@@ -821,24 +821,24 @@ class ServerApiImplTest {
   }
 
   /**
-   * Tests logout removes an active player even when session close retains it.
+   * Tests logout removes an active player even when connection close retains it.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  @DisplayName("logout removes an active player even when session close retains it")
-  void testLogoutRemovesActivePlayerAfterSessionClose() throws IOException {
+  @DisplayName("logout removes an active player even when connection close retains it")
+  void testLogoutRemovesActivePlayerAfterConnectionClose() throws IOException {
     Player player = mock(PlayerOwnership.class);
-    Connection session = mock(ConnectionContext.class);
-    when(player.getConnection()).thenReturn(Optional.of(session));
-    when(session.isActivated()).thenReturn(true);
+    Connection connection = mock(ConnectionContext.class);
+    when(player.getConnection()).thenReturn(Optional.of(connection));
+    when(connection.isActivated()).thenReturn(true);
     when(player.isInRoom()).thenReturn(false);
     when(player.getIdentity()).thenReturn("retained-player");
     when(playerManager.getPlayerByIdentity("retained-player")).thenReturn(player);
 
     api.logout(player, ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
 
-    verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST,
+    verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST,
         PlayerDisconnectMode.CLIENT_REQUEST);
     verify(eventManager).emit(ServerEvent.DISCONNECT_PLAYER, player,
         PlayerDisconnectMode.CLIENT_REQUEST);

@@ -33,8 +33,8 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.exception.AddedDuplicatedClientCommandException;
 import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.server.session.PlayerLifecycleManager;
-import com.tenio.core.session.internal.PlayerIncarnationRegistry.Binding;
+import com.tenio.core.server.player.PlayerLifecycleManager;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry.Binding;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -134,7 +134,7 @@ public final class ClientCommandManager extends SystemLogger {
             if (binding.mailboxCapacity() <= 0) {
                 throw new IllegalArgumentException("Command mailbox capacity must be positive");
             }
-            if (binding.execution() == ExecutionMode.SESSION) {
+            if (binding.execution() == ExecutionMode.PLAYER) {
                 playerLaneCapacity = Math.min(playerLaneCapacity, binding.mailboxCapacity());
             }
             if (binding.execution() != ExecutionMode.INLINE && dispatcher == null) {
@@ -280,14 +280,14 @@ public final class ClientCommandManager extends SystemLogger {
 
     /**
      * Admits a network command using the ownership generation captured from its actual sending
-     * connection. Queued work is checked again on execution, and SESSION lanes use the stable
-     * session identity, including across physical reconnects. A running handler is not
+     * connection. Queued work is checked again on execution, and PLAYER lanes use the stable
+     * connection identity, including across physical reconnects. A running handler is not
      * retroactively interrupted and remains responsible for application-level atomic state changes.
      *
      * @param code the registered command code
      * @param player the authenticated player
      * @param message the decoded command payload
-     * @param manager the runtime session authority
+     * @param manager the runtime connection authority
      * @param connection the actual sending connection
      * @param binding the exact authenticated ownership generation captured on admission
      * @since 2.0.0
@@ -343,7 +343,7 @@ public final class ClientCommandManager extends SystemLogger {
             return false;
         }
         var incarnation = PlayerOwnership.incarnationOf(player).orElse(null);
-        return active.submit(new Lane(ExecutionMode.SESSION,
+        return active.submit(new Lane(ExecutionMode.PLAYER,
                 incarnation == null ? connection.getId() : incarnation),
                 Math.min(capacity, playerLaneCapacity), work);
     }
@@ -400,22 +400,22 @@ public final class ClientCommandManager extends SystemLogger {
             }
             return;
         }
-        var session = owner == null ? (player == null ? null : player.getConnection().orElse(null))
+        var connection = owner == null ? (player == null ? null : player.getConnection().orElse(null))
                 : owner.connection();
         var room = player == null ? null : player.getCurrentRoom().orElse(null);
         var mode = binding.execution();
-        if ((mode == ExecutionMode.SESSION && session == null)
-                || (mode == ExecutionMode.ROOM && (room == null || session == null))) {
+        if ((mode == ExecutionMode.PLAYER && connection == null)
+                || (mode == ExecutionMode.ROOM && (room == null || connection == null))) {
             if (isDebugEnabled()) {
                 debug("CLIENT_COMMAND", "Rejected command ", binding.value(),
-                        ": required session/room context is unavailable for ", mode);
+                        ": required connection/room context is unavailable for ", mode);
             }
             return;
         }
         Object logicalLane = owner == null ? (player == null ? null : PlayerOwnership.incarnationOf(player).orElse(null))
-                : owner.binding().session();
+                : owner.binding().incarnation();
         Object key = switch (mode) {
-            case SESSION -> new Lane(mode, logicalLane == null ? session.getId() : logicalLane);
+            case PLAYER -> new Lane(mode, logicalLane == null ? connection.getId() : logicalLane);
             case ROOM -> new Lane(mode, room.getId());
             default -> null;
         };
@@ -435,9 +435,9 @@ public final class ClientCommandManager extends SystemLogger {
                 () -> {
                     // A replacement connection or room change invalidates previously admitted mutations.
                     if ((owner != null && !owner.current(player)) || (player != null
-                            && ((session != null
-                            && (!session.isActivated()
-                            || player.getConnection().orElse(null) != session))
+                            && ((connection != null
+                            && (!connection.isActivated()
+                            || player.getConnection().orElse(null) != connection))
                             || (mode == ExecutionMode.ROOM
                             && player.getCurrentRoom().orElse(null) != room)))) {
                         return;

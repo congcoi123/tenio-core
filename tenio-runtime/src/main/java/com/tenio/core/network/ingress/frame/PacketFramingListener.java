@@ -28,16 +28,16 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.core.network.entity.connection.Connection;
 
 /**
- * The listener for receiving data from sessions.
+ * The listener for receiving data from connections.
  */
 public interface PacketFramingListener {
 
   /**
-   * The final binary data processed by the session.
+   * The final binary data processed by the connection.
    *
-   * @param session the processing {@link Connection}
+   * @param connection the processing {@link Connection}
    * @param message the processed {@link DataCollection} result
    * @since 0.6.7
    */
-  void onFramedResult(Connection session, DataCollection message);
+  void onFramedResult(Connection connection, DataCollection message);
 }

@@ -201,7 +201,7 @@ class NetworkImplTest {
    */
   @Test
   @DisplayName("Test getPlayerLifecycleManager() returns non-null")
-  void testGetSessionManager() {
+  void testGetConnectionManager() {
     assertNotNull(service.getConnectionManager());
   }
 
@@ -406,12 +406,12 @@ class NetworkImplTest {
   }
 
   /**
-   * Tests setSessionMaxIdleTimeInSeconds() does not throw.
+   * Tests setConnectionIdleTimeoutSeconds() does not throw.
    */
   @Test
-  @DisplayName("Test setSessionMaxIdleTimeInSeconds() does not throw")
-  void testSetSessionMaxIdleTimeInSeconds() {
-    assertDoesNotThrow(() -> service.setSessionMaxIdleTimeInSeconds(30));
+  @DisplayName("Test setConnectionIdleTimeoutSeconds() does not throw")
+  void testSetConnectionMaxIdleTimeInSeconds() {
+    assertDoesNotThrow(() -> service.setConnectionIdleTimeoutSeconds(30));
   }
 
 
@@ -420,7 +420,7 @@ class NetworkImplTest {
    */
   @Test
   @DisplayName("Test setConnectionSlowConsumingOutboundQueueWarningThreshold() does not throw")
-  void testSetSessionSlowConsumingOutboundQueueWarningThreshold() {
+  void testSetConnectionSlowConsumingOutboundQueueWarningThreshold() {
     assertDoesNotThrow(() -> service.setConnectionSlowConsumingOutboundQueueWarningThreshold(100));
   }
 
@@ -429,7 +429,7 @@ class NetworkImplTest {
    */
   @Test
   @DisplayName("Test setConnectionOutboundQueuePolicy() does not throw")
-  void testSetSessionOutboundQueuePolicy() {
+  void testSetConnectionOutboundQueuePolicy() {
     OutboundQueuePolicy policy = mock(OutboundQueuePolicy.class);
     assertDoesNotThrow(() -> service.setConnectionOutboundQueuePolicy(policy));
   }
@@ -440,7 +440,7 @@ class NetworkImplTest {
    */
   @Test
   @DisplayName("Test setConnectionOutboundQueueSize() does not throw")
-  void testSetSessionOutboundQueueSize() {
+  void testSetConnectionOutboundQueueSize() {
     assertDoesNotThrow(() -> service.setConnectionOutboundQueueSize(256));
   }
 
@@ -496,10 +496,10 @@ class NetworkImplTest {
    */
   @Test
   @DisplayName("Test write() with unowned TCP cannot fall back")
-  void testWriteWithTcpSession() {
-    Connection session = mock(ConnectionContext.class);
-    Mockito.when(session.hasReliableRoute()).thenReturn(true);
-    Mockito.when(session.hasDatagramRoute()).thenReturn(false);
+  void testWriteWithTcpConnection() {
+    Connection connection = mock(ConnectionContext.class);
+    Mockito.when(connection.hasReliableRoute()).thenReturn(true);
+    Mockito.when(connection.hasDatagramRoute()).thenReturn(false);
 
     DataCollection content = mock(DataCollection.class);
     Mockito.when(content.getType()).thenReturn(DataType.ZERO);
@@ -507,23 +507,23 @@ class NetworkImplTest {
 
     ResponseImpl response = ResponseImpl.newInstance();
     response.setContent(content);
-    response.setRecipientConnection(session);
+    response.setRecipientConnection(connection);
 
     assertDoesNotThrow(() -> service.write(response, false));
     verify(messageEndpoint, Mockito.never()).write(Mockito.any());
   }
 
   /**
-   * Tests write() with WebSocket session adds to websocket sessions.
+   * Tests write() with WebSocket connection adds to websocket connections.
    */
   @Test
-  @DisplayName("Test write() with WebSocket session adds to websocket sessions")
-  void testWriteWithWebSocketSession() {
-    Connection session = mock(ConnectionContext.class);
+  @DisplayName("Test write() with WebSocket connection adds to websocket connections")
+  void testWriteWithWebSocketConnection() {
+    Connection connection = mock(ConnectionContext.class);
 
-    Mockito.when(session.hasReliableRoute()).thenReturn(true);
+    Mockito.when(connection.hasReliableRoute()).thenReturn(true);
 
-    when(messageEndpoint.owns(session, DeliveryRoute.RELIABLE)).thenReturn(true);
+    when(messageEndpoint.owns(connection, DeliveryRoute.RELIABLE)).thenReturn(true);
     Mockito.doCallRealMethod().when(messageEndpoint).dispatch(Mockito.any(), Mockito.anyList(),
         Mockito.any(), Mockito.anyBoolean(), Mockito.any());
 
@@ -533,7 +533,7 @@ class NetworkImplTest {
 
     ResponseImpl response = ResponseImpl.newInstance();
     response.setContent(content);
-    response.setRecipientConnection(session);
+    response.setRecipientConnection(connection);
 
     assertDoesNotThrow(() -> service.write(response, false));
     verify(messageEndpoint).write(Mockito.any());
@@ -590,11 +590,11 @@ class NetworkImplTest {
   }
 
   /**
-   * Tests write() with no sessions does not call any service write.
+   * Tests write() with no connections does not call any service write.
    */
   @Test
-  @DisplayName("Test write() with no sessions does not call any service write")
-  void testWriteWithNoSessions() {
+  @DisplayName("Test write() with no connections does not call any service write")
+  void testWriteWithNoConnections() {
     DataCollection content = mock(DataCollection.class);
     Mockito.when(content.getType()).thenReturn(DataType.ZERO);
 
@@ -626,18 +626,18 @@ class NetworkImplTest {
    */
   @Test
   @DisplayName("write() with unowned UDP cannot fall back")
-  void testWriteWithDatagramSession() {
+  void testWriteWithDatagramConnection() {
     DataCollection content = mock(DataCollection.class);
     Mockito.when(content.getType()).thenReturn(DataType.ZERO);
     Mockito.when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
-    Connection session = mock(ConnectionContext.class);
-    Mockito.when(session.hasReliableRoute()).thenReturn(true);
-    Mockito.when(session.hasDatagramRoute()).thenReturn(true);
+    Connection connection = mock(ConnectionContext.class);
+    Mockito.when(connection.hasReliableRoute()).thenReturn(true);
+    Mockito.when(connection.hasDatagramRoute()).thenReturn(true);
 
     ResponseImpl response = ResponseImpl.newInstance();
     response.setContent(content);
     response.route(DeliveryRoute.PREFER_DATAGRAM);
-    response.setRecipientConnection(session);
+    response.setRecipientConnection(connection);
 
     assertDoesNotThrow(() -> service.write(response, false));
     verify(messageEndpoint, Mockito.never()).write(Mockito.any());
@@ -690,8 +690,8 @@ class NetworkImplTest {
   void unownedRoutesRemainIsolatedDuringNamedStreamRetirement() throws Exception {
     service.setPacketEncoder(mock(BinaryPacketEncoder.class));
     service.setPacketDecoder(mock(BinaryPacketDecoder.class));
-    eventManager.on(ServerEvent.SESSION_REQUEST_CONNECTION, args -> null);
-    eventManager.on(ServerEvent.SESSION_WILL_BE_CLOSED, args -> null);
+    eventManager.on(ServerEvent.CONNECTION_REQUESTED, args -> null);
+    eventManager.on(ServerEvent.CONNECTION_CLOSE_REQUESTED, args -> null);
     eventManager.subscribe();
     service.initialize();
     service.activate();
@@ -757,16 +757,16 @@ class NetworkImplTest {
     DataCollection content = mock(DataCollection.class);
     Mockito.when(content.getType()).thenReturn(DataType.ZERO);
     Mockito.when(content.toBinaries()).thenReturn(new byte[]{1});
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
 
-    Mockito.when(session.hasReliableRoute()).thenReturn(true);
-    when(messageEndpoint.owns(session, DeliveryRoute.RELIABLE)).thenReturn(true);
+    Mockito.when(connection.hasReliableRoute()).thenReturn(true);
+    when(messageEndpoint.owns(connection, DeliveryRoute.RELIABLE)).thenReturn(true);
     Mockito.doCallRealMethod().when(messageEndpoint).dispatch(Mockito.any(), Mockito.anyList(),
         Mockito.any(), Mockito.anyBoolean(), Mockito.any());
 
     ResponseImpl response = ResponseImpl.newInstance();
     response.setContent(content);
-    response.setRecipientConnection(session);
+    response.setRecipientConnection(connection);
 
     assertDoesNotThrow(() -> service.write(response, true));
     var packet = ArgumentCaptor.forClass(Packet.class);
@@ -787,13 +787,13 @@ class NetworkImplTest {
   }
 
   /**
-   * Tests write() with non-session recipients emits SEND_MESSAGE_TO_PLAYER.
+   * Tests write() with non-connection recipients emits SEND_MESSAGE_TO_PLAYER.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("write() with non-session recipients emits SEND_MESSAGE_TO_PLAYER")
-  void testWriteWithNonSessionRecipientPlayers() throws Exception {
+  @DisplayName("write() with non-connection recipients emits SEND_MESSAGE_TO_PLAYER")
+  void testWriteWithNonConnectionRecipientPlayers() throws Exception {
     DataCollection content = mock(DataCollection.class);
     Mockito.when(content.getType()).thenReturn(DataType.ZERO);
     Player player = mock(Player.class);
@@ -802,12 +802,12 @@ class NetworkImplTest {
     response.setContent(content);
     response.setRecipientPlayer(player);
 
-    // Inject nonSessionPlayers directly via reflection
-    Field nonSessionField = ResponseImpl.class.getDeclaredField("nonSessionPlayers");
-    nonSessionField.setAccessible(true);
-    Collection<Player> nonSessionPlayers = new ArrayList<>();
-    nonSessionPlayers.add(player);
-    nonSessionField.set(response, nonSessionPlayers);
+    // Inject disconnectedPlayers directly via reflection
+    Field nonConnectionField = ResponseImpl.class.getDeclaredField("disconnectedPlayers");
+    nonConnectionField.setAccessible(true);
+    Collection<Player> disconnectedPlayers = new ArrayList<>();
+    disconnectedPlayers.add(player);
+    nonConnectionField.set(response, disconnectedPlayers);
 
     AtomicInteger messageSent = new AtomicInteger();
     AtomicBoolean messageReceived = new AtomicBoolean();

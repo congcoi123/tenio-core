@@ -321,12 +321,12 @@ class LegacyWritableRetrySchedulerTest {
   }
 
   /**
-   * Tests retirement for session close waits for blocked retry callback.
+   * Tests retirement for connection close waits for blocked retry callback.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  void retirementForSessionCloseWaitsForBlockedRetryCallback() throws Exception {
+  void retirementForConnectionCloseWaitsForBlockedRetryCallback() throws Exception {
     SelectionKey key = validKey();
     CountDownLatch callbackEntered = new CountDownLatch(1);
     CountDownLatch releaseCallback = new CountDownLatch(1);
@@ -345,13 +345,13 @@ class LegacyWritableRetrySchedulerTest {
     try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
       Future<Boolean> worker = executor.submit(scheduler::dispatchOne);
       assertTrue(callbackEntered.await(5, TimeUnit.SECONDS));
-      Future<Boolean> sessionCloseRetirement = executor.submit(() -> scheduler.retire(key, 51));
+      Future<Boolean> connectionCloseRetirement = executor.submit(() -> scheduler.retire(key, 51));
       Thread.sleep(50);
-      assertFalse(sessionCloseRetirement.isDone(),
-          "session close must not pass an in-flight retry callback");
+      assertFalse(connectionCloseRetirement.isDone(),
+          "connection close must not pass an in-flight retry callback");
       releaseCallback.countDown();
       assertTrue(worker.get(5, TimeUnit.SECONDS));
-      assertTrue(sessionCloseRetirement.get(5, TimeUnit.SECONDS));
+      assertTrue(connectionCloseRetirement.get(5, TimeUnit.SECONDS));
     }
     assertEquals(LegacyWritableRetryScheduler.SignalResult.STALE, scheduler.signal(key, 51));
     assertEquals(0, scheduler.registrationCount());

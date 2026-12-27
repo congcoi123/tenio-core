@@ -376,7 +376,7 @@ public interface ConnectionContext extends ConnectionOwnership {
     /**
      * Sets a connection manager instance.
      *
-     * @param sessionManager a {@link ConnectionManager} instance
+     * @param connectionManager a {@link ConnectionManager} instance
      */
-    void configureConnectionManager(ConnectionManager sessionManager);
+    void configureConnectionManager(ConnectionManager connectionManager);
 }

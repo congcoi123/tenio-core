@@ -41,7 +41,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Read-only views. Only an explicit pressure query scans the session snapshot.
+ * Read-only views. Only an explicit pressure query scans the connection snapshot.
  */
 public final class ServerInspection {
 
@@ -101,7 +101,7 @@ public final class ServerInspection {
             return AdminCommands.help();
         }
         var rows = new Rows();
-        var sessions = network.getConnectionManager();
+        var connections = network.getConnectionManager();
         if (fullList && input.equals("info player")) {
             var players = server.getPlayerManager().getSnapshotPlayersList();
             players.forEach(player -> rows.add("Player", player.getIdentity()));
@@ -110,9 +110,9 @@ public final class ServerInspection {
             var rooms = server.getRoomManager().getSnapshotRoomsList();
             rooms.forEach(room -> rows.add("Room " + room.getId(), room.getName()));
             rows.add("Rooms", rooms.size());
-        } else if (words[0].equals("session") || words[0].equals("room")) {
+        } else if (words[0].equals("connection") || words[0].equals("room")) {
             if (words.length != 2) {
-                return InspectionResult.message(words[0].equals("room") ? "Usage: room <id> [all]" : "Usage: session <id>");
+                return InspectionResult.message(words[0].equals("room") ? "Usage: room <id> [all]" : "Usage: connection <id>");
             }
             long id;
             try {
@@ -136,36 +136,36 @@ public final class ServerInspection {
                     rows.add("Members shown", shown(rowLimit, members.size(), "members", input + " all"));
                 }
             } else {
-                var session = sessions.getConnectionById(id);
-                if (session == null) {
-                    return InspectionResult.message("Session no longer exists");
+                var connection = connections.getConnectionById(id);
+                if (connection == null) {
+                    return InspectionResult.message("Connection no longer exists");
                 }
-                rows.add("Session ID", id);
-                var name = session.getName();
+                rows.add("Connection ID", id);
+                var name = connection.getName();
                 var player = name == null ? null : server.getPlayerManager().getPlayerByIdentity(name);
-                if (player != null && player.getConnection().orElse(null) == session) {
+                if (player != null && player.getConnection().orElse(null) == connection) {
                     rows.add("Player", name);
                     rows.add("Room ID", player.getCurrentRoom().map(Room::getId).orElse(null));
                 }
-                rows.add("Transport", session.getTransportKind());
-                rows.add("Datagram attached", session.hasDatagramAssociation());
-                if (session.hasDatagramAssociation()) {
+                rows.add("Transport", connection.getTransportKind());
+                rows.add("Datagram attached", connection.hasDatagramAssociation());
+                if (connection.hasDatagramAssociation()) {
                     rows.add("Last datagram read age (ms)", "unavailable");
                 }
-                rows.add("Last read age (ms)", age(session.getLastReadTime()));
-                if (session.isStream()) {
-                    rows.add("Last reliable stream read age (ms)", age(session.getLastReliableReadTime()));
+                rows.add("Last read age (ms)", age(connection.getLastReadTime()));
+                if (connection.isStream()) {
+                    rows.add("Last reliable stream read age (ms)", age(connection.getLastReliableReadTime()));
                 }
-                rows.add("Last write age (ms)", age(session.getLastWriteTime()));
+                rows.add("Last write age (ms)", age(connection.getLastWriteTime()));
                 if (queueDiagnostics) {
-                    addQueueDetails(rows, session);
+                    addQueueDetails(rows, connection);
                 }
             }
         } else if (input.equals("stats") || input.equals("server stats")) {
             rows.add("Uptime", formatUptime(server.getUptime()));
             rows.add("Players", server.getPlayerManager().getSnapshotPlayerCount());
             rows.add("Rooms", server.getRoomManager().getSnapshotRoomCount());
-            rows.add("Sessions", sessions.getSnapshotConnectionCount());
+            rows.add("Connections", connections.getSnapshotConnectionCount());
             var reader = network.getNetworkReaderStatistic();
             rows.add("Bytes read", reader.getReadBytes());
             rows.add("Packets read", reader.getReadPackets());
@@ -190,7 +190,7 @@ public final class ServerInspection {
             if (!queueDiagnostics) {
                 return InspectionResult.message("Network pressure requires the monitor profile.");
             }
-            addNetworkPressure(rows, sessions.getSnapshotConnectionsList(), rowLimit);
+            addNetworkPressure(rows, connections.getSnapshotConnectionsList(), rowLimit);
         } else if (input.equals("limits")) {
             var commands = server.getClientCommandManager();
             if (commands == null || !commands.hasLimits()) {
@@ -250,13 +250,13 @@ public final class ServerInspection {
             if (words.length > 2) {
                 return InspectionResult.message("Usage: history [id] [all]");
             }
-            Long sessionId;
+            Long connectionId;
             try {
-                sessionId = words.length == 2 ? Long.valueOf(words[1]) : null;
+                connectionId = words.length == 2 ? Long.valueOf(words[1]) : null;
             } catch (NumberFormatException invalid) {
-                return InspectionResult.message("Expected a numeric session ID");
+                return InspectionResult.message("Expected a numeric connection ID");
             }
-            var history = sessions.getOperationalHistory();
+            var history = connections.getOperationalHistory();
             if (history == null) {
                 return InspectionResult.message(
                         "History is disabled. Add history to the configuration profile (for example,"
@@ -266,15 +266,15 @@ public final class ServerInspection {
                 return InspectionResult.message("History is written to " + history.file().toAbsolutePath());
             }
             var events = history.snapshot().reversed().stream()
-                    .filter(event -> sessionId == null || sessionId == event.sessionId())
+                    .filter(event -> connectionId == null || connectionId == event.connectionId())
                     .toList();
             if (events.isEmpty()) {
-                rows.add("History", sessionId == null ? "No events recorded yet."
-                        : "No events recorded for session #" + sessionId + ".");
+                rows.add("History", connectionId == null ? "No events recorded yet."
+                        : "No events recorded for connection #" + connectionId + ".");
             }
             var time = EVENT_TIME.withZone(ZoneId.systemDefault());
             for (var event : events.subList(0, Math.min(events.size(), rowLimit))) {
-                String label = time.format(Instant.ofEpochMilli(event.timestamp())) + " | Session #" + event.sessionId();
+                String label = time.format(Instant.ofEpochMilli(event.timestamp())) + " | Connection #" + event.connectionId();
                 String description = switch (event.kind()) {
                     case DISCONNECT -> "Disconnected";
                     case RECONNECT -> "Reconnect attempt";
@@ -299,8 +299,8 @@ public final class ServerInspection {
         return rows.result();
     }
 
-    private static void addQueueDetails(Rows rows, Connection session) {
-        var queue = ConnectionContext.require(session).fetchOutboundQueue();
+    private static void addQueueDetails(Rows rows, Connection connection) {
+        var queue = ConnectionContext.require(connection).fetchOutboundQueue();
         if (queue != null) {
             var delivery = queue.deliveryStatistics();
             if (delivery != null && delivery.queuedBytes() >= 0) {
@@ -322,16 +322,16 @@ public final class ServerInspection {
                 ? "unavailable" : outbound.policyDrops());
     }
 
-    private static void addNetworkPressure(Rows rows, List<Connection> sessions, int rowLimit) {
+    private static void addNetworkPressure(Rows rows, List<Connection> connections, int rowLimit) {
         int outboundCount = 0;
-        for (Connection session : sessions) {
-            var queue = ConnectionContext.require(session).fetchOutboundQueue();
+        for (Connection connection : connections) {
+            var queue = ConnectionContext.require(connection).fetchOutboundQueue();
             if (queue != null) {
                 var outbound = queue.statistics();
                 if (outbound.capacity() != Integer.MAX_VALUE && underPressure(outbound.depth(), outbound.capacity())) {
                     outboundCount++;
                     if (rows.size() < rowLimit) {
-                        rows.add("Session " + session.getId() + " outbound", outbound.depth() + "/" + outbound.capacity()
+                        rows.add("Connection " + connection.getId() + " outbound", outbound.depth() + "/" + outbound.capacity()
                                 + " for " + outbound.pressureAgeMillis() + " ms");
                     }
                 }
@@ -339,7 +339,7 @@ public final class ServerInspection {
         }
         rows.add("Matching queues", shown(rows.size(), (long) outboundCount,
                 "matching queue rows", "network pressure all"));
-        rows.add("Sessions under outbound pressure", outboundCount);
+        rows.add("Connections under outbound pressure", outboundCount);
     }
 
     private static String shown(int displayed, long total, String unit, String fullCommand) {

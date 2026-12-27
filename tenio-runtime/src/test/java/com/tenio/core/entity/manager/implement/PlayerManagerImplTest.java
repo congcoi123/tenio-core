@@ -172,28 +172,28 @@ class PlayerManagerImplTest {
   }
 
   /**
-   * Tests createPlayerWithSession with null session throws NullPointerException.
+   * Tests createPlayerWithConnection with null connection throws NullPointerException.
    */
   @Test
-  @DisplayName("Test createPlayerWithSession with null session throws NullPointerException")
-  void testCreatePlayerWithSessionNullThrows() {
+  @DisplayName("Test createPlayerWithConnection with null connection throws NullPointerException")
+  void testCreatePlayerWithConnectionNullThrows() {
     assertThrows(NullPointerException.class,
         () -> playerManager.createPlayerWithConnection("dave", null));
   }
 
   /**
-   * Tests createPlayerWithSession binds an active fresh session after registering player.
+   * Tests createPlayerWithConnection binds an active fresh connection after registering player.
    */
   @Test
-  @DisplayName("Test createPlayerWithSession binds an active fresh session after registering player")
-  void testCreatePlayerWithSession() {
-    Connection session = mock(ConnectionContext.class);
-    when(ConnectionContext.require(session).associatePlayer(ArgumentMatchers.any(Player.class))).thenReturn(true);
+  @DisplayName("Test createPlayerWithConnection binds an active fresh connection after registering player")
+  void testCreatePlayerWithConnection() {
+    Connection connection = mock(ConnectionContext.class);
+    when(ConnectionContext.require(connection).associatePlayer(ArgumentMatchers.any(Player.class))).thenReturn(true);
 
-    Player player = playerManager.createPlayerWithConnection("dave", session);
+    Player player = playerManager.createPlayerWithConnection("dave", connection);
 
     assertEquals(player, playerManager.getPlayerByIdentity("dave"));
-    verify(ConnectionContext.require(session)).associatePlayer(player);
+    verify(ConnectionContext.require(connection)).associatePlayer(player);
   }
 
   /**

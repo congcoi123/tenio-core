@@ -39,8 +39,8 @@ import com.tenio.core.entity.setting.InitialRoomSetting;
 import com.tenio.core.exception.AddedDuplicatedRoomException;
 import com.tenio.core.exception.CreatedDuplicatedChannelException;
 import com.tenio.core.handler.event.EventPlayerLogin;
-import com.tenio.core.network.entity.outbound.ConnectionResponse;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.outbound.ConnectionResponse;
 import com.tenio.core.recovery.RecoveryManager;
 
 import java.util.Iterator;
@@ -58,7 +58,7 @@ public interface ServerApi {
 
     /**
      * Allows creating an instance of a player in the server. The player does not contain
-     * session, it should act like a server's bot.
+     * connection, it should act like a server's bot.
      *
      * @param playerName a unique player's name ({@link String} value) on the server
      * @see Connection
@@ -493,8 +493,8 @@ public interface ServerApi {
     /**
      * Enables explicit public room discovery; invoke during application initialization.
      *
-     * @param fields selected public fields
-     * @param maximumRooms maximum published rooms
+     * @param fields               selected public fields
+     * @param maximumRooms         maximum published rooms
      * @param maximumSubscriptions maximum subscriptions
      * @return room directory service
      */
@@ -510,8 +510,8 @@ public interface ServerApi {
     /**
      * Enables explicitly replicated state during startup; never copies existing property maps.
      *
-     * @param maximumEntities maximum replicated entities
-     * @param maximumBytes maximum encoded state bytes
+     * @param maximumEntities    maximum replicated entities
+     * @param maximumBytes       maximum encoded state bytes
      * @param maximumSubscribers maximum subscribers
      * @return state replication service
      */

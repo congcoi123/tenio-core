@@ -44,6 +44,6 @@ class PlayerLeaveRoomModeTest {
    */
   @Test
   void testValueOf() {
-    assertEquals("SESSION_CLOSED", PlayerLeaveRoomMode.valueOf("SESSION_CLOSED").toString());
+    assertEquals("CONNECTION_CLOSED", PlayerLeaveRoomMode.valueOf("CONNECTION_CLOSED").toString());
   }
 }

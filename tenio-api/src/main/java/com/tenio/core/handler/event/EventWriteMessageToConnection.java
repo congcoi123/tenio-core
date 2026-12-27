@@ -36,8 +36,8 @@ public interface EventWriteMessageToConnection {
   /**
    * When the server sends a packet to a connection.
    *
-   * @param session the {@link Connection} which is connecting to the server
+   * @param connection the {@link Connection} which is connecting to the server
    * @param packet  the sending {@link Packet}
    */
-  void onWriteMessageToConnection(Connection session, Packet packet);
+  void onWriteMessageToConnection(Connection connection, Packet packet);
 }

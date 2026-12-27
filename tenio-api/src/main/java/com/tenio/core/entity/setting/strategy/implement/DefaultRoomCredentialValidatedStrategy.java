@@ -29,18 +29,19 @@ import com.tenio.core.entity.setting.strategy.RoomCredentialValidatedStrategy;
 /**
  * Creates the default strategy, which imposes no extra credential restrictions.
  */
-public final class DefaultRoomCredentialValidatedStrategy
-    implements RoomCredentialValidatedStrategy {
+public final class DefaultRoomCredentialValidatedStrategy implements RoomCredentialValidatedStrategy {
 
-  /** Creates the default strategy, which imposes no extra credential restrictions. */
-  public DefaultRoomCredentialValidatedStrategy() {
-  }
+    /**
+     * Creates the default strategy, which imposes no extra credential restrictions.
+     */
+    public DefaultRoomCredentialValidatedStrategy() {
+    }
 
-  @Override
-  public void validateName(String name) {
-  }
+    @Override
+    public void validateName(String name) {
+    }
 
-  @Override
-  public void validatePassword(String password) {
-  }
+    @Override
+    public void validatePassword(String password) {
+    }
 }

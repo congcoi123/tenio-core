@@ -33,19 +33,22 @@ import java.util.concurrent.Flow;
  * @since 2.0.0
  */
 public interface ClusterClient extends ClusterMessaging {
+
     /**
      * Creates a cold publisher of complete application snapshots. Each unit of demand
      * permits one request. A subscription holds at most one outstanding request and
      * terminates on failure. Resubscription starts with a fresh snapshot.
-     * @param peerId configured peer
+     *
+     * @param peerId   configured peer
      * @param snapshot read-only operation that returns a complete current view
-     * @param timeout per-request deadline
+     * @param timeout  per-request deadline
      * @return the publisher for this peer and operation
      */
     Flow.Publisher<ClusterPayload> snapshots(String peerId, ClusterRequest snapshot, Duration timeout);
 
     /**
      * Samples outbound counters for a configured peer.
+     *
      * @param peerId exact peer identifier
      * @return aggregate counters
      * @throws IllegalArgumentException if the peer is unknown

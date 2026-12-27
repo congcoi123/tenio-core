@@ -53,9 +53,9 @@ import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.datagram.DatagramChannelManager;
 import com.tenio.core.server.core.ConnectionLifecycleImpl;
-import com.tenio.core.server.session.PlayerLifecycleManager;
-import com.tenio.core.session.internal.PlayerIncarnation;
-import com.tenio.core.transport.session.ConnectionBinding;
+import com.tenio.core.server.player.PlayerLifecycleManager;
+import com.tenio.core.entity.internal.PlayerIncarnation;
+import com.tenio.core.transport.binding.ConnectionBinding;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -91,25 +91,25 @@ class RecoveryProcessorTest {
         var events = mock(EventManager.class);
         var api = mock(ServerApi.class);
         var player = RecoveryManagerTest.player("alice");
-        Connection session = mock(ConnectionContext.class);
+        Connection connection = mock(ConnectionContext.class);
         var playerConnection = new AtomicReference<Connection>();
-        var playerSession = new AtomicReference<PlayerIncarnation>();
+        var playerIncarnation = new AtomicReference<PlayerIncarnation>();
         when(player.getConnection()).thenAnswer(call -> Optional.ofNullable(playerConnection.get()));
-        when(PlayerOwnership.require(player).getIncarnation()).thenAnswer(call -> Optional.ofNullable(playerSession.get()));
+        when(PlayerOwnership.require(player).getIncarnation()).thenAnswer(call -> Optional.ofNullable(playerIncarnation.get()));
         when(PlayerOwnership.require(player).compareAndSetIncarnation(ArgumentMatchers.nullable(PlayerIncarnation.class),
                 ArgumentMatchers.nullable(PlayerIncarnation.class))).thenAnswer(call ->
-                playerSession.compareAndSet(call.getArgument(0), call.getArgument(1)));
-        when(session.isActivated()).thenReturn(true);
-        when(session.getTransportKind()).thenReturn(transport);
-        when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING))
+                playerIncarnation.compareAndSet(call.getArgument(0), call.getArgument(1)));
+        when(connection.isActivated()).thenReturn(true);
+        when(connection.getTransportKind()).thenReturn(transport);
+        when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING))
                 .thenReturn(true);
-        when(ConnectionContext.require(session).associatePlayer(player)).thenAnswer(call -> {
-            playerConnection.set(session);
+        when(ConnectionContext.require(connection).associatePlayer(player)).thenAnswer(call -> {
+            playerConnection.set(connection);
             return true;
         });
-        when(session.getName()).thenReturn("alice");
-        when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
-        when(session.getId()).thenReturn(2L);
+        when(connection.getName()).thenReturn("alice");
+        when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+        when(connection.getId()).thenReturn(2L);
         var order = new ArrayList<String>();
         var token = new String[1];
         var policy = new RecoveryManagerTest.Policy() {
@@ -126,7 +126,7 @@ class RecoveryProcessorTest {
                     @Override
                     public void resumed(Player p, Connection s, RecoveryManager.Result result) {
                         assertSame(player, p);
-                        assertSame(session, s);
+                        assertSame(connection, s);
                         assertNotNull(result.snapshot());
                         order.add("snapshot");
                     }
@@ -136,25 +136,25 @@ class RecoveryProcessorTest {
             var processor = ConnectionLifecycleImpl.newInstance(events, api, mock(DatagramChannelManager.class));
             var connections = mock(ConnectionManager.class);
             when(connections.getConnectionBinding(2L)).thenReturn(Optional.of(new ConnectionBinding()));
-            var sessions = new PlayerLifecycleManager();
-            var prior = sessions.login(player, null, null);
+            var playerLifecycle = new PlayerLifecycleManager();
+            var prior = playerLifecycle.login(player, null, null);
             processor.setConnectionManager(connections);
-            processor.setPlayerLifecycleManager(sessions);
+            processor.setPlayerLifecycleManager(playerLifecycle);
             processor.configureRecovery(manager, policy);
             doAnswer(call -> {
                         order.add("resumed");
                         return null;
                     })
                     .when(events)
-                    .emit(eq(ServerEvent.PLAYER_CONNECTION_RESUMED), same(player), same(session));
-            processor.processLogin(session, ZeroUtility.newZeroMap());
+                    .emit(eq(ServerEvent.PLAYER_CONNECTION_RESUMED), same(player), same(connection));
+            processor.processLogin(connection, ZeroUtility.newZeroMap());
             assertEquals(List.of("snapshot", "resumed"), order);
             assertFalse(manager.isRecovering(player));
-            var current = sessions.currentBinding(player.getIdentity()).orElseThrow();
-            assertSame(prior, current.session());
+            var current = playerLifecycle.currentBinding(player.getIdentity()).orElseThrow();
+            assertSame(prior, current.incarnation());
             assertSame(prior, PlayerOwnership.incarnationOf(player).orElseThrow());
             assertEquals(2L, current.physicalConnectionId());
-            assertEquals(PlayerIncarnation.State.ACTIVE, current.session().state());
+            assertEquals(PlayerIncarnation.State.ACTIVE, current.incarnation().state());
             verify(events, never()).emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), any(), any());
         }
     }
@@ -168,9 +168,9 @@ class RecoveryProcessorTest {
     void invalidRecoveryCannotFallBackToNormalLoginOrLegacyRetry() throws Exception {
         var events = mock(EventManager.class);
         var api = mock(ServerApi.class);
-        Connection session = mock(ConnectionContext.class);
-        when(session.isActivated()).thenReturn(true);
-        when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING))
+        Connection connection = mock(ConnectionContext.class);
+        when(connection.isActivated()).thenReturn(true);
+        when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING))
                 .thenReturn(true);
         var policy = new RecoveryManagerTest.Policy() {
                     @Override
@@ -181,8 +181,8 @@ class RecoveryProcessorTest {
         try (var manager = new DefaultRecoveryManager(policy, ignored -> {})) {
             var processor = ConnectionLifecycleImpl.newInstance(events, api, mock(DatagramChannelManager.class));
             processor.configureRecovery(manager, policy);
-            processor.processLogin(session, ZeroUtility.newZeroMap());
-            verify(session).close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
+            processor.processLogin(connection, ZeroUtility.newZeroMap());
+            verify(connection).close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
             verifyNoInteractions(events);
         }
     }

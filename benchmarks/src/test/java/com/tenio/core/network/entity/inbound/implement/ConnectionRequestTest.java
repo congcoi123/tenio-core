@@ -46,7 +46,7 @@ import org.junit.jupiter.api.Test;
  * Exercises connection request behavior through {@code testNewInstanceCreatesNonNull}, {@code
  * testGetIdReturnsPositiveValue}, {@code testTwoInstancesHaveDifferentIds} and related scenarios.
  */
-@DisplayName("Unit Test Cases For SessionRequest")
+@DisplayName("Unit Test Cases For ConnectionRequest")
 class ConnectionRequestTest {
 
     /**
@@ -112,14 +112,14 @@ class ConnectionRequestTest {
   }
 
   /**
-   * Tests setSender stores the Session and getSender returns it.
+   * Tests setSender stores the Connection and getSender returns it.
    */
   @Test
-  @DisplayName("setSender stores the Session and getSender returns it")
+  @DisplayName("setSender stores the Connection and getSender returns it")
   void testSetAndGetSender() {
-    Connection session = mock(ConnectionContext.class);
-    request.setSender(session);
-    assertEquals(session, request.getSender());
+    Connection connection = mock(ConnectionContext.class);
+    request.setSender(connection);
+    assertEquals(connection, request.getSender());
   }
 
   /**

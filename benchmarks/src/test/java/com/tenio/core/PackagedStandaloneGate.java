@@ -58,8 +58,8 @@ import com.tenio.core.network.ingress.implement.StreamIngress;
 import com.tenio.core.recovery.DefaultRecoveryManager;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.server.Server;
-import com.tenio.core.session.internal.PlayerIncarnation;
-import com.tenio.core.session.internal.PlayerIncarnationRegistry;
+import com.tenio.core.entity.internal.PlayerIncarnation;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.api.MessageListenerProviders;
 import com.tenio.core.transport.api.TransportProvider;
@@ -376,11 +376,11 @@ public final class PackagedStandaloneGate {
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "recoverySwitchesBetweenWebSocketAndStagedTcpWithoutLosingLogicalState"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
-                                "independentStreamProviderJarSupportsRealSessionAndRebind"),
+                                "independentStreamProviderJarSupportsRealConnectionAndRebind"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "independentDatagramProviderJarSupportsAuthenticatedCompanionAndRebind"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
-                                "independentMessageProviderJarSupportsRealSessionAndRebind"),
+                                "independentMessageProviderJarSupportsRealConnectionAndRebind"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "namedMessageProviderRecoversAcrossStreamAndMessage"),
                         selectMethod(ConfiguredTransportLauncherTest.class,

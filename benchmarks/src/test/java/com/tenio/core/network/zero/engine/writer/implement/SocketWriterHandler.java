@@ -53,24 +53,24 @@ public final class SocketWriterHandler extends AbstractWriterHandler {
   }
 
   @Override
-  public void send(OutboundQueue outboundQueue, Connection session, Packet packet) {
-    var channel = HistoricalConnectionContext.socketOf(session);
+  public void send(OutboundQueue outboundQueue, Connection connection, Packet packet) {
+    var channel = HistoricalConnectionContext.socketOf(connection);
 
     // this channel can be deactivated by some reasons, no need to throw an exception here
     if (channel == null || !channel.isOpen() || !channel.isConnected()) {
       if (isDebugEnabled()) {
-        debug("SOCKET CHANNEL SEND", "Skipping this packet, found null/closed socket for session ",
-            session);
+        debug("SOCKET CHANNEL SEND", "Skipping this packet, found null/closed socket for connection ",
+            connection);
       }
-      // in this case, just disconnect the session if possible, it's no longer help writing data
+      // in this case, just disconnect the connection if possible, it's no longer help writing data
       try {
         outboundQueue.clear();
-        if (session.isActivated()) {
-          session.close(ConnectionDisconnectMode.LOST_IN_WRITTEN, PlayerDisconnectMode.CONNECTION_LOST);
+        if (connection.isActivated()) {
+          connection.close(ConnectionDisconnectMode.LOST_IN_WRITTEN, PlayerDisconnectMode.CONNECTION_LOST);
         }
       } catch (IOException exception) {
         if (isErrorEnabled()) {
-          error(exception, "Error occurred in writing on session: ", session.toString());
+          error(exception, "Error occurred in writing on connection: ", connection.toString());
         }
         return;
       }
@@ -86,12 +86,12 @@ public final class SocketWriterHandler extends AbstractWriterHandler {
     byte[] sendingData = packet.isFragmented() ? packet.getFragmentBuffer() : packet.getData();
     if (sendingData == null || sendingData.length == 0) {
       if (isDebugEnabled()) {
-        debug("SOCKET CHANNEL SEND", "Empty data, nothing to write for session: ", session);
+        debug("SOCKET CHANNEL SEND", "Empty data, nothing to write for connection: ", connection);
       }
       // now the packet can be safely removed
       outboundQueue.take();
       if (packet.isMarkedAsLast()) {
-        closeAfterFinalPacket(outboundQueue, session);
+        closeAfterFinalPacket(outboundQueue, connection);
       }
       return;
     }
@@ -121,7 +121,7 @@ public final class SocketWriterHandler extends AbstractWriterHandler {
     // but it's up to the channel, so it's possible to get left unsent bytes
     try {
       realWrittenBytes = channel.write(getBuffer());
-      var selectionKey = HistoricalConnectionContext.keyOf(session);
+      var selectionKey = HistoricalConnectionContext.keyOf(connection);
       int currentOps = selectionKey.interestOps();
       // in this case, the channel is not interested in writing, so we are asking for it
       if (getBuffer().hasRemaining()) {
@@ -140,17 +140,17 @@ public final class SocketWriterHandler extends AbstractWriterHandler {
     } catch (IOException exception) {
       if (isErrorEnabled() && !ExceptionUtility.messageContains(exception,
           ExceptionUtility.IGNORE_LOGGING_EXCEPTIONS)) {
-        error(exception, "Error occurred in writing on session: ", session.toString());
+        error(exception, "Error occurred in writing on connection: ", connection.toString());
       }
-      // in this case, just disconnect the session, it's no longer help writing data
+      // in this case, just disconnect the connection, it's no longer help writing data
       try {
         outboundQueue.clear();
-        if (session.isActivated()) {
-          session.close(ConnectionDisconnectMode.LOST_IN_WRITTEN, PlayerDisconnectMode.CONNECTION_LOST);
+        if (connection.isActivated()) {
+          connection.close(ConnectionDisconnectMode.LOST_IN_WRITTEN, PlayerDisconnectMode.CONNECTION_LOST);
         }
       } catch (IOException exception1) {
         if (isErrorEnabled()) {
-          error(exception1, "Error occurred in writing on session: ", session.toString());
+          error(exception1, "Error occurred in writing on connection: ", connection.toString());
         }
         return;
       }
@@ -160,8 +160,8 @@ public final class SocketWriterHandler extends AbstractWriterHandler {
     // update statistic data
     getNetworkWriterStatistic().updateWrittenBytes(realWrittenBytes);
 
-    // update statistic data for the session too
-    ConnectionContext.require(session).addWrittenBytes(realWrittenBytes);
+    // update statistic data for the connection too
+    ConnectionContext.require(connection).addWrittenBytes(realWrittenBytes);
 
     // the left unwritten bytes should be remained to the queue for next process
     if (realWrittenBytes < expectedWritingBytes) {
@@ -184,16 +184,16 @@ public final class SocketWriterHandler extends AbstractWriterHandler {
       // now the packet can be safely removed
       outboundQueue.take();
 
-      // in case this packet is the last one, it closes the session
+      // in case this packet is the last one, it closes the connection
       if (packet.isMarkedAsLast()) {
-        closeAfterFinalPacket(outboundQueue, session);
+        closeAfterFinalPacket(outboundQueue, connection);
         return;
       }
 
-      // if the outbound queue still contains more packets, session is activated, and its channel
-      // is alive, then put the session back to the tickets queue
-      if (session.isActivated() && channel.isOpen() && channel.isConnected() && !outboundQueue.isSnapshotEmpty()) {
-        getSessionTicketsQueue(session.getId()).add(session);
+      // if the outbound queue still contains more packets, connection is activated, and its channel
+      // is alive, then put the connection back to the tickets queue
+      if (connection.isActivated() && channel.isOpen() && channel.isConnected() && !outboundQueue.isSnapshotEmpty()) {
+        getConnectionTicketsQueue(connection.getId()).add(connection);
       }
     }
   }
@@ -206,15 +206,15 @@ public final class SocketWriterHandler extends AbstractWriterHandler {
     }
   }
 
-  private void closeAfterFinalPacket(OutboundQueue outboundQueue, Connection session) {
+  private void closeAfterFinalPacket(OutboundQueue outboundQueue, Connection connection) {
     outboundQueue.clear();
     try {
-      if (session.isActivated()) {
-        session.close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+      if (connection.isActivated()) {
+        connection.close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
       }
     } catch (IOException exception) {
       if (isErrorEnabled()) {
-        error(exception, "Error occurred in writing on session: ", session.toString());
+        error(exception, "Error occurred in writing on connection: ", connection.toString());
       }
     }
   }

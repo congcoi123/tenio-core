@@ -407,7 +407,7 @@ Path: Server/Configuration/Properties/Property.
 | Name | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
 | max-concurrent-admissions | 256 | Positive integer, active tasks | Maximum live authentication, recovery and Datagram companion access tasks. Each accepted task runs on an on-demand virtual thread; excess work is explicitly rejected without waiting in a request queue. |
-| max-pending-player-commands | 100 | Positive integer, admitted queued plus running | Shared authenticated Player incarnation execution lane limit; the stricter registered Session command mailbox capacity also applies. |
+| max-pending-player-commands | 100 | Positive integer, admitted queued plus running | Shared authenticated Player incarnation execution lane limit; the stricter registered Player command mailbox capacity also applies. |
 
 The old Configuration/Workers processor, RequestPolicy priority queue and
 Connection-owned inbound queue settings are retired for named configuration.
@@ -642,7 +642,7 @@ configuration prints the effective provider names, addresses/ports, enabled
 state, worker allocation and option values. `Defaults applied` lists omitted
 settings resolved by the parser. The effective runtime log labels overridden
 fields with `[overridden]` where those fields have runtime log paths; the
-provider summary also shows disabled endpoints and the derived effective datagram receive limit in bytes. Application admission and Player execution limits are separate from outbound delivery (PROP_MAX_CONCURRENT_ADMISSIONS, PROP_MAX_PENDING_PLAYER_COMMANDS, PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE and the outbound warning threshold). Retired request-queue and historical session-prefixed names are rejected for named configuration. Provider options are not represented by artificial global scalar values.
+provider summary also shows disabled endpoints and the derived effective datagram receive limit in bytes. Application admission and Player execution limits are separate from outbound delivery (PROP_MAX_CONCURRENT_ADMISSIONS, PROP_MAX_PENDING_PLAYER_COMMANDS, PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE and the outbound warning threshold). Retired request-queue settings and legacy queue property names are rejected for named configuration. Provider options are not represented by artificial global scalar values.
 
 For an invalid named provider configuration, startup fails with the offending
 field, the allowed value or range and a reference to this manual and the full

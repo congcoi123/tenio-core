@@ -32,15 +32,15 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
 /**
- * Manages a collection of ticket queues for sessions, partitioned by session ID.
+ * Manages a collection of ticket queues for connections, partitioned by connection ID.
  *
  * <p>This manager creates a fixed number of {@link Queue}s or {@link BlockingQueue}s (based on
  * the provided {@code cacheSize}), and maps each {@link Connection} to a specific queue using a
- * hashing mechanism based on {@code session.getId()}. This is useful for distributing session
+ * hashing mechanism based on {@code connection.getId()}. This is useful for distributing connection
  * processing work across multiple queues to reduce contention and improve scalability.</p>
  *
- * <p>Use this when you want to decouple session processing into separate threads or workers
- * that pull sessions from specific queues.</p>
+ * <p>Use this when you want to decouple connection processing into separate threads or workers
+ * that pull connections from specific queues.</p>
  *
  * <p>Thread-safe: The use of {@link ConcurrentLinkedQueue} or {@link LinkedBlockingQueue} ensures
  * thread-safe access to each individual queue.</p>

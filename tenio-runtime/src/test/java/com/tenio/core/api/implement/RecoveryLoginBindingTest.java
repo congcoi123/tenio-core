@@ -48,8 +48,8 @@ import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.server.Server;
-import com.tenio.core.server.session.PlayerLifecycleManager;
-import com.tenio.core.transport.session.ConnectionBinding;
+import com.tenio.core.server.player.PlayerLifecycleManager;
+import com.tenio.core.transport.binding.ConnectionBinding;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -70,9 +70,9 @@ class RecoveryLoginBindingTest {
   private final Server server = mock(Server.class);
   private final PlayerManager players = mock(PlayerManager.class);
   private final EventManager events = mock(EventManager.class);
-  private final ConnectionManager sessions = mock(ConnectionManager.class);
+  private final ConnectionManager connections = mock(ConnectionManager.class);
   private final Player player = DefaultPlayer.newInstance("alice");
-  private final Connection session = mock(ConnectionContext.class);
+  private final Connection connection = mock(ConnectionContext.class);
   private final PlayerLifecycleManager registry = new PlayerLifecycleManager();
   private final ConnectionBinding physical = new ConnectionBinding();
 
@@ -83,17 +83,17 @@ class RecoveryLoginBindingTest {
   void setUp() {
     when(server.getPlayerManager()).thenReturn(players);
     when(server.getEventManager()).thenReturn(events);
-    when(server.getConnectionManager()).thenReturn(sessions);
+    when(server.getConnectionManager()).thenReturn(connections);
     when(server.getPlayerLifecycleManager()).thenReturn(registry);
     var recovery = mock(RecoveryManager.class);
     when(server.getRecoveryManager()).thenReturn(recovery);
-    when(players.createPlayerWithConnection("alice", session)).thenReturn(player);
-    PlayerOwnership.require(player).setConnection(session);
-    when(session.getId()).thenReturn(7L);
-    when(session.getName()).thenReturn("alice");
-    when(session.isActivated()).thenReturn(true);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
-    when(sessions.getConnectionBinding(7L)).thenReturn(Optional.of(physical));
+    when(players.createPlayerWithConnection("alice", connection)).thenReturn(player);
+    PlayerOwnership.require(player).setConnection(connection);
+    when(connection.getId()).thenReturn(7L);
+    when(connection.getName()).thenReturn("alice");
+    when(connection.isActivated()).thenReturn(true);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+    when(connections.getConnectionBinding(7L)).thenReturn(Optional.of(physical));
 
   }
 
@@ -106,13 +106,13 @@ class RecoveryLoginBindingTest {
       var association = physical.playerAssociation().orElseThrow();
       var bound = registry.currentBinding("alice").orElseThrow();
       assertEquals(7L, bound.physicalConnectionId());
-      assertSame(bound.session(), association.session());
-      assertSame(bound.session(), PlayerOwnership.incarnationOf(player).orElseThrow());
+      assertSame(bound.incarnation(), association.incarnation());
+      assertSame(bound.incarnation(), PlayerOwnership.incarnationOf(player).orElseThrow());
       assertEquals(bound.generation(), association.generation());
       return null;
     }).when(events).emit(ServerEvent.PLAYER_LOGIN, player);
 
-    ServerApiImpl.newInstance(server).login("alice", session);
+    ServerApiImpl.newInstance(server).login("alice", connection);
     verify(events).emit(ServerEvent.PLAYER_LOGIN, player);
   }
 
@@ -123,7 +123,7 @@ class RecoveryLoginBindingTest {
   void customPlayerLoginHasSameRecoveryBinding() {
     ServerApiImpl.newInstance(server).login(player);
     verify(players).addPlayer(player);
-    assertSame(registry.find("alice").orElseThrow(), physical.session().orElseThrow());
+    assertSame(registry.find("alice").orElseThrow(), physical.incarnation().orElseThrow());
     verify(events).emit(ServerEvent.PLAYER_LOGIN, player);
   }
 
@@ -134,15 +134,15 @@ class RecoveryLoginBindingTest {
    */
   @Test
   void racingCloseCannotPublishSuccessfulLoginOrLeaveCurrentOwner() throws Exception {
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true, true, false);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true, true, false);
     assertThrows(IllegalStateException.class,
-        () -> ServerApiImpl.newInstance(server).login("alice", session));
+        () -> ServerApiImpl.newInstance(server).login("alice", connection));
     assertFalse(registry.currentBinding("alice").isPresent());
     assertFalse(physical.playerAssociation().isPresent());
     assertTrue(PlayerOwnership.incarnationOf(player).isEmpty());
     assertTrue(registry.find("alice").isEmpty());
     verify(events, never()).emit(ServerEvent.PLAYER_LOGIN, player);
-    verify(session).close(ConnectionDisconnectMode.REFUSED_CONNECTION,
+    verify(connection).close(ConnectionDisconnectMode.REFUSED_CONNECTION,
         PlayerDisconnectMode.CONNECTION_LOST);
   }
 
@@ -152,17 +152,17 @@ class RecoveryLoginBindingTest {
   @Test
   void ordinaryLoginWithoutRecoveryHasTheSameLogicalOwner() {
     when(server.getRecoveryManager()).thenReturn(null);
-    ServerApiImpl.newInstance(server).login("alice", session);
+    ServerApiImpl.newInstance(server).login("alice", connection);
     assertSame(PlayerOwnership.incarnationOf(player).orElseThrow(), registry.find("alice").orElseThrow());
-    assertSame(PlayerOwnership.incarnationOf(player).orElseThrow(), physical.session().orElseThrow());
+    assertSame(PlayerOwnership.incarnationOf(player).orElseThrow(), physical.incarnation().orElseThrow());
     verify(events).emit(ServerEvent.PLAYER_LOGIN, player);
   }
 
   /**
-   * Tests server side login has A session without A physical owner.
+   * Tests server side login has A connection without A physical owner.
    */
   @Test
-  void serverSideLoginHasASessionWithoutAPhysicalOwner() {
+  void serverSideLoginHasAConnectionWithoutAPhysicalOwner() {
     Player bot = DefaultPlayer.newInstance("bot");
     when(players.createPlayer("bot")).thenReturn(bot);
     ServerApiImpl.newInstance(server).login("bot");

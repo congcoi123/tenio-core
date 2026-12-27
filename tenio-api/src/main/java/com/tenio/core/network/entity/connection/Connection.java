@@ -33,8 +33,8 @@ import java.net.SocketAddress;
 
 /**
  * A physical connection to the server, independent of any concrete transport provider.
- * A retained player session may survive replacement of this endpoint. Use game responses
- * for player/session addressing and connection responses only for explicitly addressed
+ * A retained Player can survive replacement of this endpoint. Use game responses
+ * to address the Player and connection responses for explicitly addressed
  * protocol replies.
  *
  * <p>Connection metadata and lifecycle operations do not expose native handles, packet

@@ -94,7 +94,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
    * Creates one named physical Stream listener without opening its shared topology admission gate.
    * @param settings exact provider configuration and route capacity
    * @param events framework event manager
-   * @param sessions physical connection manager
+   * @param connections physical connection manager
    * @param decoder packet decoder
    * @param encoder packet encoder
    * @param readStats network read statistics
@@ -103,16 +103,16 @@ public final class StreamEndpoint implements OutboundEndpoint {
    * @param scope exact named Stream companion identity
    * @since 2.0.0
    */
-  StreamEndpoint(ConfiguredStreamListener settings, EventManager events, ConnectionManager sessions,
+  StreamEndpoint(ConfiguredStreamListener settings, EventManager events, ConnectionManager connections,
       BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats,
       BooleanSupplier admission, DatagramAssociationScope scope) {
     this(settings.provider(), settings.config(), settings.maxConnections(),
-        events, sessions, decoder, encoder, readStats, writeStats, admission, scope);
+        events, connections, decoder, encoder, readStats, writeStats, admission, scope);
   }
 
   private StreamEndpoint(DrainableStreamTransportProvider provider, TransportServerConfig config, int maxConnections,
-      EventManager events, ConnectionManager sessions, BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
+      EventManager events, ConnectionManager connections, BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats,
       BooleanSupplier admission, DatagramAssociationScope scope) {
     this.writeStats = Objects.requireNonNull(writeStats);
@@ -120,23 +120,23 @@ public final class StreamEndpoint implements OutboundEndpoint {
     handler.setPacketDecoder(Objects.requireNonNull(decoder));
     handler.setNetworkReaderStatistic(readStats);
     var framing = new StreamPacketEncoder(Objects.requireNonNull(encoder));
-    StreamPacketEndpoint.ApplicationLifecycleFactory bindingFactory = connection -> {
+    StreamPacketEndpoint.ApplicationLifecycleFactory bindingFactory = stream -> {
           if (!admission.getAsBoolean()) {
             throw new IllegalStateException(
                 "Named Stream topology is not accepting application connections");
           }
-          var remote = connection.remoteAddress().orElseThrow();
+          var remote = stream.remoteAddress().orElseThrow();
           if (!(remote instanceof InetSocketAddress peer)) {
             throw new IllegalStateException("Stream peer has no internet socket address");
           }
-          Connection session = sessions.createNamedStreamConnection(connection, peer, provider.id(), scope);
+          Connection connection = connections.createNamedStreamConnection(stream, peer, provider.id(), scope);
           final Route route;
           try {
-            route = new Route(session, connection, framing, encoder);
-            routes.put(session.getId(), route);
+            route = new Route(connection, stream, framing, encoder);
+            routes.put(connection.getId(), route);
           } catch (RuntimeException | Error failure) {
             try {
-              closeSession(session, false);
+              closeConnection(connection, false);
             } catch (RuntimeException cleanup) {
               failure.addSuppressed(cleanup);
             }
@@ -145,19 +145,19 @@ public final class StreamEndpoint implements OutboundEndpoint {
           return new StreamPacketEndpoint.ApplicationBinding() {
             @Override
             public void onBytes(byte[] bytes) {
-              ConnectionContext.require(session).addReadBytes(bytes.length);
+              ConnectionContext.require(connection).addReadBytes(bytes.length);
               readStats.updateReadBytes(bytes.length);
-              handler.sessionRead(session, bytes);
+              handler.connectionRead(connection, bytes);
             }
 
             @Override
             public void onClosed(Throwable cause) {
-              routes.remove(session.getId(), route);
+              routes.remove(connection.getId(), route);
               route.finish();
-              closeSession(session, false);
+              closeConnection(connection, false);
               // A final reply or replacement can have already won Connection.close on
               // another thread. EOF is not proof that its Core callbacks have returned.
-              ConnectionContext.require(session).streamCleanup().toCompletableFuture().join();
+              ConnectionContext.require(connection).streamCleanup().toCompletableFuture().join();
             }
           };
         };
@@ -190,7 +190,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
 
   /**
    * Observes only reliable stream and datagram offers handled by owned routes, not application requests, work
-   * expired after admission, or packets offered to sessions whose route is gone.
+   * expired after admission, or packets offered to connections whose route is gone.
    * Counters are sampled independently of transport traffic and route counters.
    *
    * @return cumulative staged outbound queue admission observations
@@ -239,7 +239,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
   }
 
   /**
-   * Stops the route; waits for session cleanup and dedicated application executor termination.
+   * Stops the route; waits for connection cleanup and dedicated application executor termination.
    *
    * @return the real drain and cleanup outcome
    */
@@ -252,8 +252,8 @@ public final class StreamEndpoint implements OutboundEndpoint {
   }
 
   @Override
-  public boolean owns(Connection session, DeliveryRoute path) {
-    return path != DeliveryRoute.PREFER_DATAGRAM && owns(session);
+  public boolean owns(Connection connection, DeliveryRoute path) {
+    return path != DeliveryRoute.PREFER_DATAGRAM && owns(connection);
   }
 
   @Override
@@ -266,18 +266,18 @@ public final class StreamEndpoint implements OutboundEndpoint {
       }
       var packet = OutboundPackets.create(response, null, type, markedAsLast);
       send(connection, packet);
-      events.emit(ServerEvent.SESSION_WRITE_MESSAGE, connection, packet);
+      events.emit(ServerEvent.CONNECTION_WRITE_MESSAGE, connection, packet);
     }
   }
 
-  boolean owns(Connection session) {
-    var route = routes.get(session.getId());
-    return route != null && route.session == session;
+  boolean owns(Connection connection) {
+    var route = routes.get(connection.getId());
+    return route != null && route.connection == connection;
   }
 
-  void send(Connection session, Packet packet) {
-    var route = routes.get(session.getId());
-    if (route != null && route.session == session) {
+  void send(Connection connection, Packet packet) {
+    var route = routes.get(connection.getId());
+    if (route != null && route.connection == connection) {
       route.offer(packet);
     }
   }
@@ -297,13 +297,13 @@ public final class StreamEndpoint implements OutboundEndpoint {
     return completion;
   }
 
-  private static void closeSession(Connection session, boolean requested) {
+  private static void closeConnection(Connection connection, boolean requested) {
     try {
-      session.close(requested ? ConnectionDisconnectMode.CLIENT_REQUEST
+      connection.close(requested ? ConnectionDisconnectMode.CLIENT_REQUEST
               : ConnectionDisconnectMode.LOST_IN_READ,
           requested ? PlayerDisconnectMode.CLIENT_REQUEST : PlayerDisconnectMode.CONNECTION_LOST);
     } catch (IOException failure) {
-      throw new UncheckedIOException("Staged session cleanup failed", failure);
+      throw new UncheckedIOException("Staged connection cleanup failed", failure);
     }
   }
 
@@ -332,19 +332,19 @@ public final class StreamEndpoint implements OutboundEndpoint {
    * Owns a staged connection application route, its queue and serialized dispatch and retirement.
    */
   private final class Route {
-    private final Connection session;
-    private final StreamPacketEndpoint.ApplicationConnection connection;
+    private final Connection connection;
+    private final StreamPacketEndpoint.ApplicationConnection stream;
     private final OutboundQueue queue;
     private final OutboundQueueDispatcher dispatcher;
     private boolean scheduled;
     private boolean closed;
     private boolean finalQueued;
 
-    Route(Connection session, StreamPacketEndpoint.ApplicationConnection connection,
+    Route(Connection connection, StreamPacketEndpoint.ApplicationConnection stream,
         StreamPacketEncoder framing, BinaryPacketEncoder encoder) {
-      this.session = session;
       this.connection = connection;
-      queue = ConnectionContext.require(session).fetchOutboundQueue();
+      this.stream = stream;
+      queue = ConnectionContext.require(connection).fetchOutboundQueue();
       dispatcher = OutboundQueueDispatcher.withPacketWriterAndFinalPacketClose(queue, packet -> {
         if (packet.isDatagram()) {
           sendOneDatagram(packet, encoder);
@@ -352,14 +352,14 @@ public final class StreamEndpoint implements OutboundEndpoint {
         }
         var bytes = framing.apply(packet);
         int length = bytes.remaining();
-        return writePacket(connection, bytes).thenRun(() -> {
+        return writePacket(stream, bytes).thenRun(() -> {
           writeStats.updateWrittenBytes(length);
           writeStats.updateWrittenPackets(1);
-          ConnectionContext.require(session).addWrittenBytes(length);
+          ConnectionContext.require(connection).addWrittenBytes(length);
         });
       }, ignored -> { }, () -> {
-        closeSession(session, true);
-        return connection.closeAsync();
+        closeConnection(connection, true);
+        return stream.closeAsync();
       });
     }
 
@@ -369,13 +369,13 @@ public final class StreamEndpoint implements OutboundEndpoint {
         copy.hasLengthPrefixed(false);
         var encoded = encoder.encode(copy).getData();
         synchronized (this) {
-          if (!closed && session.isActivated() && session.hasDatagramAssociation()
+          if (!closed && connection.isActivated() && connection.hasDatagramAssociation()
               && encoded != null && encoded.length > 0
               && sendDatagram(encoded)) {
             datagramsSent.increment();
             writeStats.updateWrittenBytes(encoded.length);
             writeStats.updateWrittenPackets(1);
-            ConnectionContext.require(session).addWrittenBytes(encoded.length);
+            ConnectionContext.require(connection).addWrittenBytes(encoded.length);
             return;
           }
         }
@@ -383,14 +383,14 @@ public final class StreamEndpoint implements OutboundEndpoint {
         // A datagram failure must not close or corrupt the reliable stream.
       }
       datagramsDropped.increment();
-      ConnectionContext.require(session).addDroppedPackets(1);
+      ConnectionContext.require(connection).addDroppedPackets(1);
     }
 
     private boolean sendDatagram(byte[] encoded) throws IOException {
-      var sender = ConnectionContext.require(session).fetchDatagramChannel();
-      var peer = session.getDatagramRemoteAddress();
+      var sender = ConnectionContext.require(connection).fetchDatagramChannel();
+      var peer = connection.getDatagramRemoteAddress();
       return sender != null && sender.isAvailable()
-          && DatagramAssociationPolicy.matchesPeer(session.getReliableRemoteAddress(), peer)
+          && DatagramAssociationPolicy.matchesPeer(connection.getReliableRemoteAddress(), peer)
           && sender.send(ByteBuffer.wrap(encoded), peer) == encoded.length;
     }
 
@@ -398,7 +398,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
       boolean schedule = false;
       boolean rejectedFinal = false;
       synchronized (this) {
-        if (closed || finalQueued || !session.isActivated()) {
+        if (closed || finalQueued || !connection.isActivated()) {
           ignoredClosing.increment();
           return;
         }
@@ -412,7 +412,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
           }
         } else {
           rejectedFinal = packet.isMarkedAsLast();
-          ConnectionContext.require(session).addDroppedPackets(1);
+          ConnectionContext.require(connection).addDroppedPackets(1);
           if (result.isCapacityRejection()) {
             rejectedCapacity.increment();
             writeStats.updateWrittenDroppedPacketsByFull(1);
@@ -425,7 +425,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
         }
       }
       if (rejectedFinal) {
-        closeSession(session, true);
+        closeConnection(connection, true);
       } else if (schedule) {
         submit();
       }
@@ -441,7 +441,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
 
     private void drainOne() {
       synchronized (this) {
-        if (closed || !session.isActivated()) {
+        if (closed || !connection.isActivated()) {
           scheduled = false;
           return;
         }
@@ -454,7 +454,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
           }
           boolean more;
           synchronized (this) {
-            more = !closed && session.isActivated() && !queue.isSnapshotEmpty();
+            more = !closed && connection.isActivated() && !queue.isSnapshotEmpty();
             if (!more) {
               scheduled = false;
             }
@@ -471,7 +471,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
     private void fail(Throwable failure) {
       finish();
       report(outboundWarningCause(failure));
-      connection.closeAsync();
+      stream.closeAsync();
     }
 
     synchronized void finish() {

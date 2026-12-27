@@ -79,9 +79,9 @@ public final class ConfiguredTransportApplication {
         } else if ("RELEASE_GAMEPLAY".equals(line)) {
           ConfiguredTransportEcho.releaseGameplay();
         } else if ("DRAIN".equals(line)) {
-          awaitSessions(server, 0, "CONFIGURED_TRANSPORT_SESSIONS_DRAINED");
-        } else if ("AWAIT_TWO_SESSIONS".equals(line)) {
-          awaitSessions(server, 2, "CONFIGURED_TRANSPORT_TWO_SESSIONS");
+          awaitConnections(server, 0, "CONFIGURED_TRANSPORT_CONNECTIONS_DRAINED");
+        } else if ("AWAIT_TWO_CONNECTIONS".equals(line)) {
+          awaitConnections(server, 2, "CONFIGURED_TRANSPORT_TWO_CONNECTIONS");
         } else {
           throw new IllegalStateException("Unknown fixture control command");
         }
@@ -92,7 +92,7 @@ public final class ConfiguredTransportApplication {
     System.out.println("CONFIGURED_TRANSPORT_STOPPED");
   }
 
-  private static void awaitSessions(Server server, int count, String marker)
+  private static void awaitConnections(Server server, int count, String marker)
       throws InterruptedException {
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
     while (server.getConnectionManager().getConnectionCount() != count
@@ -100,7 +100,7 @@ public final class ConfiguredTransportApplication {
       Thread.sleep(25);
     }
     if (server.getConnectionManager().getConnectionCount() != count) {
-      throw new IllegalStateException("Fixture Core sessions failed to reach " + count);
+      throw new IllegalStateException("Fixture Core connections failed to reach " + count);
     }
     System.out.println(marker);
   }

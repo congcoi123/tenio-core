@@ -64,18 +64,18 @@ class SocketReaderSelectionRegressionTest {
      */
     @Test
     void drainsAlreadyReadableBytesWithoutNeedingAnotherClientWrite() throws Exception {
-        var sessions = mock(HistoricalSocketConnections.Manager.class);
+        var connections = mock(HistoricalSocketConnections.Manager.class);
         var io = mock(SocketIoHandler.class);
         // Force one TCP write to require several reader iterations without relying on OS timing.
-        var reader = new SocketReaderHandler(ByteBuffer.allocate(1), sessions, mock(NetworkReaderStatistic.class), io);
+        var reader = new SocketReaderHandler(ByteBuffer.allocate(1), connections, mock(NetworkReaderStatistic.class), io);
         try (var listener = ServerSocketChannel.open()) {
             listener.bind(new InetSocketAddress("127.0.0.1", 0));
             try (var client = SocketChannel.open(listener.getLocalAddress());
                  var server = listener.accept()) {
                 server.configureBlocking(false);
-                Connection session = mock(ConnectionContext.class);
-                when(HistoricalSocketConnections.forManager(sessions).getConnectionBySocket(server)).thenReturn(session);
-                when(session.isActivated()).thenReturn(true);
+                Connection connection = mock(ConnectionContext.class);
+                when(HistoricalSocketConnections.forManager(connections).getConnectionBySocket(server)).thenReturn(connection);
+                when(connection.isActivated()).thenReturn(true);
                 reader.registerClientSocketChannel(server, (key, registration) -> {}, () -> {});
                 reader.running();
                 client.write(ByteBuffer.wrap(new byte[]{1, 2, 3, 4}));
@@ -87,7 +87,7 @@ class SocketReaderSelectionRegressionTest {
                             }
                         }
                 );
-                verify(io, timeout(1000).times(4)).sessionRead(eq(session), any(byte[].class));
+                verify(io, timeout(1000).times(4)).connectionRead(eq(connection), any(byte[].class));
             }
         } finally {
             reader.shutdown();

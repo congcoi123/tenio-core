@@ -214,11 +214,11 @@ class NettyWebSocketImplTest {
   }
 
   /**
-   * Tests setSessionManager does not throw.
+   * Tests setConnectionManager does not throw.
    */
   @Test
-  @DisplayName("setSessionManager does not throw")
-  void testSetSessionManagerDoesNotThrow() {
+  @DisplayName("setConnectionManager does not throw")
+  void testSetConnectionManagerDoesNotThrow() {
     assertDoesNotThrow(() -> webSocket.setConnectionManager(mock(HistoricalWebSocketConnections.class)));
   }
 
@@ -263,17 +263,17 @@ class NettyWebSocketImplTest {
   }
 
   /**
-   * Tests write skips inactive sessions.
+   * Tests write skips inactive connections.
    */
   @Test
-  @DisplayName("write skips inactive sessions")
-  void testWriteSkipsInactiveSession() {
-    Connection session = mock(ConnectionContext.class);
+  @DisplayName("write skips inactive connections")
+  void testWriteSkipsInactiveConnection() {
+    Connection connection = mock(ConnectionContext.class);
     Packet packet = mock(Packet.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    when(packet.getRecipients()).thenReturn(List.of(session));
+    when(packet.getRecipients()).thenReturn(List.of(connection));
     when(packet.isMarkedAsLast()).thenReturn(false);
-    when(session.isActivated()).thenReturn(false);
+    when(connection.isActivated()).thenReturn(false);
 
     webSocket.setPacketEncoder(encoder);
     webSocket.setNetworkWriterStatistic(mock(NetworkWriterStatistic.class));
@@ -290,19 +290,19 @@ class NettyWebSocketImplTest {
   @Test
   @DisplayName("write with packet marked as last closes only after write completion")
   void testWriteWithLastPacketClosesAfterWriteCompletion() throws IOException {
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     Packet packet = mock(Packet.class);
     Packet packetCopy = mock(Packet.class);
     Packet encodedPacket = mock(Packet.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
     Channel channel = mock(Channel.class);
     ChannelFuture future = mock(ChannelFuture.class);
-    when(packet.getRecipients()).thenReturn(List.of(session));
+    when(packet.getRecipients()).thenReturn(List.of(connection));
     when(packet.isMarkedAsLast()).thenReturn(true);
     when(packet.deepCopy()).thenReturn(packetCopy);
     when(encoder.encode(packetCopy)).thenReturn(encodedPacket);
     when(encodedPacket.getData()).thenReturn(new byte[]{1});
-    when(session.isActivated()).thenReturn(true);
+    when(connection.isActivated()).thenReturn(true);
     webSocket.setChannelLookup(ignored -> channel);
     when(channel.isWritable()).thenReturn(true);
     when(channel.writeAndFlush(any())).thenReturn(future);
@@ -313,7 +313,7 @@ class NettyWebSocketImplTest {
     webSocket.write(packet);
 
     verify(future).addListener(any());
-    verify(session, never()).close(ConnectionDisconnectMode.CLIENT_REQUEST,
+    verify(connection, never()).close(ConnectionDisconnectMode.CLIENT_REQUEST,
         PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
@@ -339,7 +339,7 @@ class NettyWebSocketImplTest {
   @Test
   @DisplayName("write with active non-last packet encodes and writes to websocket channel")
   void testWriteWithActiveNonLastPacketEncodesAndWrites() {
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     Packet packet = mock(Packet.class);
     Packet packetCopy = mock(Packet.class);
     Packet encodedPacket = mock(Packet.class);
@@ -347,11 +347,11 @@ class NettyWebSocketImplTest {
     NetworkWriterStatistic writerStatistic = mock(NetworkWriterStatistic.class);
     Channel nettyChannel = mock(Channel.class);
 
-    when(packet.getRecipients()).thenReturn(List.of(session));
+    when(packet.getRecipients()).thenReturn(List.of(connection));
     when(packet.isMarkedAsLast()).thenReturn(false);
     when(packet.deepCopy()).thenReturn(packetCopy);
     when(packet.getOriginalSize()).thenReturn(3);
-    when(session.isActivated()).thenReturn(true);
+    when(connection.isActivated()).thenReturn(true);
     when(encoder.encode(packetCopy)).thenReturn(encodedPacket);
     when(encodedPacket.getData()).thenReturn(new byte[]{1, 2, 3});
     when(encodedPacket.getOriginalSize()).thenReturn(3);
@@ -367,7 +367,7 @@ class NettyWebSocketImplTest {
 
     verify(encoder).encode(packetCopy);
     verify(nettyChannel).writeAndFlush(any());
-    verify(ConnectionContext.require(session)).addWrittenBytes(3L);
+    verify(ConnectionContext.require(connection)).addWrittenBytes(3L);
     verify(writerStatistic).updateWrittenBytes(3L);
     verify(writerStatistic).updateWrittenPackets(1);
   }
@@ -396,19 +396,19 @@ class NettyWebSocketImplTest {
   @Test
   @DisplayName("write with last packet does not close before future completion")
   void testWriteWithLastPacketDoesNotCloseEarly() {
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     Packet packet = mock(Packet.class);
     Packet packetCopy = mock(Packet.class);
     Packet encodedPacket = mock(Packet.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
     Channel channel = mock(Channel.class);
     ChannelFuture future = mock(ChannelFuture.class);
-    when(packet.getRecipients()).thenReturn(List.of(session));
+    when(packet.getRecipients()).thenReturn(List.of(connection));
     when(packet.isMarkedAsLast()).thenReturn(true);
     when(packet.deepCopy()).thenReturn(packetCopy);
     when(encoder.encode(packetCopy)).thenReturn(encodedPacket);
     when(encodedPacket.getData()).thenReturn(new byte[]{1});
-    when(session.isActivated()).thenReturn(true);
+    when(connection.isActivated()).thenReturn(true);
     webSocket.setChannelLookup(ignored -> channel);
     when(channel.isWritable()).thenReturn(true);
     when(channel.writeAndFlush(any())).thenReturn(future);

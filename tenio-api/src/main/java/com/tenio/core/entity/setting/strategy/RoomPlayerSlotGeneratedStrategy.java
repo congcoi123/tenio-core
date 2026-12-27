@@ -31,45 +31,45 @@ import com.tenio.core.entity.Room;
  */
 public interface RoomPlayerSlotGeneratedStrategy {
 
-  /**
-   * Initializes default data if needed.
-   */
-  void initialize();
+    /**
+     * Initializes default data if needed.
+     */
+    void initialize();
 
-  /**
-   * Retrieves a free slot available for a participant in the room.
-   *
-   * @return a position ({@code integer} value) of slot if available, otherwise
-   * {@code -1} should be used
-   */
-  int getFreePlayerSlotInRoom();
+    /**
+     * Retrieves a free slot available for a participant in the room.
+     *
+     * @return a position ({@code integer} value) of slot if available, otherwise
+     * {@code -1} should be used
+     */
+    int getFreePlayerSlotInRoom();
 
-  /**
-   * Frees a participant's slot when the player left the room.
-   *
-   * @param slot the player's slot position ({@code integer} value) before it leave the room
-   */
-  void freeSlotWhenPlayerLeft(int slot);
+    /**
+     * Frees a participant's slot when the player left the room.
+     *
+     * @param slot the player's slot position ({@code integer} value) before it leave the room
+     */
+    void freeSlotWhenPlayerLeft(int slot);
 
-  /**
-   * When a new player wants to join the room, and it tries to acquire a slot.
-   *
-   * @param slot an {@code integer} value of slot position
-   * @throws IllegalArgumentException when the required slot value is invalid
-   */
-  void tryTakeSlot(int slot) throws IllegalArgumentException;
+    /**
+     * When a new player wants to join the room, and it tries to acquire a slot.
+     *
+     * @param slot an {@code integer} value of slot position
+     * @throws IllegalArgumentException when the required slot value is invalid
+     */
+    void tryTakeSlot(int slot) throws IllegalArgumentException;
 
-  /**
-   * Retrieves the room which is applying this strategy.
-   *
-   * @return an instance of {@link Room}
-   */
-  Room getRoom();
+    /**
+     * Retrieves the room which is applying this strategy.
+     *
+     * @return an instance of {@link Room}
+     */
+    Room getRoom();
 
-  /**
-   * Sets a room that applies the strategy.
-   *
-   * @param room an instance of {@link Room}
-   */
-  void setRoom(Room room);
+    /**
+     * Sets a room that applies the strategy.
+     *
+     * @param room an instance of {@link Room}
+     */
+    void setRoom(Room room);
 }

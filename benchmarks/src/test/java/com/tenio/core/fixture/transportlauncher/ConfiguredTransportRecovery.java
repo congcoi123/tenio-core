@@ -58,7 +58,7 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
   static final String LOGICAL_MARKER = "fixture-logical-marker";
 
   @Override
-  public Credentials credentials(Connection session, DataCollection message) {
+  public Credentials credentials(Connection connection, DataCollection message) {
     if (message instanceof ZeroMap map && "recover-resume".equals(map.getString("proof"))) {
       return new Credentials(map.getString("identity"), map.getString("token"),
           map.getInteger("cursor"));
@@ -80,29 +80,29 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
   }
 
   @Override
-  public void recover(Player player, Connection session, Supplier<RecoveryManager.Result> capture) {
+  public void recover(Player player, Connection connection, Supplier<RecoveryManager.Result> capture) {
     synchronized (player) {
-      resumed(player, session, capture.get());
+      resumed(player, connection, capture.get());
     }
   }
 
   @Override
-  public void resumed(Player player, Connection session, RecoveryManager.Result result) {
+  public void resumed(Player player, Connection connection, RecoveryManager.Result result) {
     var snapshot = result.snapshot();
     var map = (ZeroMap) DataUtility.binariesToCollection(snapshot.type(), snapshot.bytes());
     var binding = ServerImpl.getInstance().getPlayerLifecycleManager()
         .currentBinding(player.getIdentity()).orElseThrow();
-    if (binding.physicalConnectionId() != session.getId()
-        || PlayerOwnership.incarnationOf(player).orElseThrow() != binding.session()) {
+    if (binding.physicalConnectionId() != connection.getId()
+        || PlayerOwnership.incarnationOf(player).orElseThrow() != binding.incarnation()) {
       throw new IllegalStateException("Recovery reply has no current physical owner");
     }
     String marker = map.getString("logical");
     String physical = Long.toString(binding.physicalConnectionId());
-    if (!Objects.equals(marker, binding.session().attributes().get(LOGICAL_MARKER))) {
-      throw new IllegalStateException("Recovery snapshot lost the original session");
+    if (!Objects.equals(marker, binding.incarnation().attributes().get(LOGICAL_MARKER))) {
+      throw new IllegalStateException("Recovery snapshot lost the original connection");
     }
     DataCollection reply;
-    if (session.isMessage()) {
+    if (connection.isMessage()) {
       var webReply = DataUtility.newMsgMap().putString("proof", "recover-resumed")
           .putString("token", result.token()).putString("identity", player.getIdentity())
           .putString("logical", marker).putString("physical", physical);
@@ -117,6 +117,6 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
           .putString("physical", physical);
     }
     ServerImpl.getInstance().write(ResponseImpl.newInstance()
-        .setContent(reply).setRecipientConnection(session), false);
+        .setContent(reply).setRecipientConnection(connection), false);
   }
 }

@@ -43,7 +43,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Exercises abstract writer handler behavior through {@code testSetAndGetSessionTicketsQueueManager}, {@code
+ * Exercises abstract writer handler behavior through {@code testSetAndGetConnectionTicketsQueueManager}, {@code
  * testSetAndGetNetworkWriterStatistic}, {@code testSetAndGetPacketEncoder} and related scenarios.
  */
 @DisplayName("Unit Test Cases For AbstractWriterHandler")
@@ -66,7 +66,7 @@ class AbstractWriterHandlerTest {
   void setUp() {
     handler = new AbstractWriterHandler() {
       @Override
-      public void send(OutboundQueue outboundQueue, Connection session, Packet packet) {
+      public void send(OutboundQueue outboundQueue, Connection connection, Packet packet) {
         // no-op for test
       }
     };
@@ -75,15 +75,15 @@ class AbstractWriterHandlerTest {
   }
 
   /**
-   * Tests session tickets queue manager setter/getter.
+   * Tests connection tickets queue manager setter/getter.
    */
   @Test
-  @DisplayName("Test session tickets queue manager setter/getter")
-  void testSetAndGetSessionTicketsQueueManager() {
+  @DisplayName("Test connection tickets queue manager setter/getter")
+  void testSetAndGetConnectionTicketsQueueManager() {
     BlockingQueue<Connection> queue = new LinkedBlockingQueue<>();
     when(queueManager.getQueueByElementId(42L)).thenReturn(queue);
-    handler.setSessionTicketsQueueManager(queueManager);
-    assertEquals(queue, handler.getSessionTicketsQueue(42L));
+    handler.setConnectionTicketsQueueManager(queueManager);
+    assertEquals(queue, handler.getConnectionTicketsQueue(42L));
   }
 
   /**

@@ -35,7 +35,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Exercises abstract io handler behavior through {@code testSetSessionManager}, {@code
+ * Exercises abstract io handler behavior through {@code testSetConnectionManager}, {@code
  * testSetNetworkReaderStatistic}.
  */
 @DisplayName("Unit Test Cases For AbstractIoHandler")
@@ -48,7 +48,7 @@ class AbstractIoHandlerTest {
     }
 
   private AbstractIoHandler handler;
-  private ConnectionManager sessionManager;
+  private ConnectionManager connectionManager;
   private NetworkReaderStatistic readerStatistic;
 
   /**
@@ -57,20 +57,20 @@ class AbstractIoHandlerTest {
   @BeforeEach
   void setUp() {
     EventManager eventManager = mock(EventManager.class);
-    sessionManager = mock(ConnectionManager.class);
+    connectionManager = mock(ConnectionManager.class);
     readerStatistic = mock(NetworkReaderStatistic.class);
     handler = new AbstractIoHandler(eventManager) {
     };
   }
 
   /**
-   * Tests session manager setter.
+   * Tests connection manager setter.
    */
   @Test
-  @DisplayName("Test session manager setter")
-  void testSetSessionManager() {
-    handler.setConnectionManager(sessionManager);
-    assertEquals(sessionManager, handler.sessionManager);
+  @DisplayName("Test connection manager setter")
+  void testSetConnectionManager() {
+    handler.setConnectionManager(connectionManager);
+    assertEquals(connectionManager, handler.connectionManager);
   }
 
   /**

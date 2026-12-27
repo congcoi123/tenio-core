@@ -22,21 +22,21 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.transport.session;
+package com.tenio.core.transport.binding;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.tenio.core.session.internal.PlayerIncarnationRegistry;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Exercises connection binding association behavior through {@code publishesPlayerSession}, {@code
+ * Exercises connection binding association behavior through {@code publishesPlayerIncarnation}, {@code
  * delayedOlderAssociationCannotOverwriteReplacement}, {@code staleAssociationCannotClearReplacement}.
  */
-@DisplayName("Physical session binding association")
+@DisplayName("Physical incarnation binding association")
 class ConnectionBindingAssociationTest {
 
     /**
@@ -46,19 +46,19 @@ class ConnectionBindingAssociationTest {
     }
 
   /**
-   * Tests publishes the player-scoped session without replacing physical identity.
+   * Tests publishes the player-scoped incarnation without replacing physical identity.
    */
   @Test
-  @DisplayName("Publishes the player-scoped session without replacing physical identity")
-  void publishesPlayerSession() {
+  @DisplayName("Publishes the player-scoped incarnation without replacing physical identity")
+  void publishesPlayerIncarnation() {
     var binding = new ConnectionBinding();
     var registry = new PlayerIncarnationRegistry();
     var association = registry.bind("player-1", 10L);
 
-    assertTrue(binding.session().isEmpty());
+    assertTrue(binding.incarnation().isEmpty());
     binding.associate(association);
 
-    assertSame(association.session(), binding.session().orElseThrow());
+    assertSame(association.incarnation(), binding.incarnation().orElseThrow());
     assertSame(association, binding.playerAssociation().orElseThrow());
   }
 
@@ -76,7 +76,7 @@ class ConnectionBindingAssociationTest {
     assertTrue(binding.associate(newer));
     assertFalse(binding.associate(older));
     assertSame(newer, binding.playerAssociation().orElseThrow());
-    assertSame(newer.session(), binding.session().orElseThrow());
+    assertSame(newer.incarnation(), binding.incarnation().orElseThrow());
   }
 
   /**
@@ -98,6 +98,6 @@ class ConnectionBindingAssociationTest {
     assertTrue(binding.clearAssociation(replacement));
     assertFalse(binding.associate(first));
     assertFalse(binding.associate(replacement));
-    assertTrue(binding.session().isEmpty());
+    assertTrue(binding.incarnation().isEmpty());
   }
 }

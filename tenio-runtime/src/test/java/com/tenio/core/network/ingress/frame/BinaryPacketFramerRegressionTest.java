@@ -56,10 +56,10 @@ class BinaryPacketFramerRegressionTest {
   BinaryPacketFramerRegressionTest() {
   }
   /**
-   * Fixture framing session type used by {@code BinaryPacketFramerRegressionTest}.
+   * Fixture framing connection type used by {@code BinaryPacketFramerRegressionTest}.
    */
-  private static final class FramingSession extends ConnectionImpl {
-    FramingSession() { createPacketSocketHandler(); }
+  private static final class FramingConnection extends ConnectionImpl {
+    FramingConnection() { createPacketSocketHandler(); }
   }
 
   private byte[] frame(byte[] data) {
@@ -74,7 +74,7 @@ class BinaryPacketFramerRegressionTest {
    */
   @Test
   void fragmentedBodyAndCoalescedNextFrameDecodeOnlyTheirOwnPayload() {
-    var session = new FramingSession();
+    var connection = new FramingConnection();
     var framer = new BinaryPacketFramer();
     var decoder = mock(BinaryPacketDecoder.class);
     var decoded = new ArrayList<byte[]>();
@@ -86,10 +86,10 @@ class BinaryPacketFramerRegressionTest {
     framer.setPacketFramingResult((it, message) -> { });
     byte[] first = frame(new byte[] {1, 2, 3, 4});
     byte[] next = frame(new byte[] {5, 6});
-    framer.framing(session, Arrays.copyOf(first, 5));
+    framer.framing(connection, Arrays.copyOf(first, 5));
     assertTrue(decoded.isEmpty());
     byte[] rest = ByteBuffer.allocate(2 + next.length).put(first, 5, 2).put(next).array();
-    framer.framing(session, rest);
+    framer.framing(connection, rest);
     assertEquals(2, decoded.size());
     assertArrayEquals(new byte[] {1, 2, 3, 4}, decoded.get(0));
     assertArrayEquals(new byte[] {5, 6}, decoded.get(1));
@@ -101,7 +101,7 @@ class BinaryPacketFramerRegressionTest {
   @Test
   void unsignedNormalLengthWorksForWholeAndFragmentedHeaders() {
     for (boolean fragmented : new boolean[] {false, true}) {
-      var session = new FramingSession();
+      var connection = new FramingConnection();
         var framer = new BinaryPacketFramer();
       var decoder = mock(BinaryPacketDecoder.class);
       var lengths = new ArrayList<Integer>();
@@ -113,10 +113,10 @@ class BinaryPacketFramerRegressionTest {
       framer.setPacketFramingResult((it, message) -> { });
       byte[] data = frame(new byte[40000]);
       if (fragmented) {
-        framer.framing(session, Arrays.copyOf(data, 2));
-        framer.framing(session, Arrays.copyOfRange(data, 2, data.length));
+        framer.framing(connection, Arrays.copyOf(data, 2));
+        framer.framing(connection, Arrays.copyOfRange(data, 2, data.length));
       } else {
-        framer.framing(session, data);
+        framer.framing(connection, data);
       }
       assertEquals(List.of(40000), lengths);
     }

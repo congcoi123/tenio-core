@@ -139,20 +139,20 @@ class NettyWebSocketIntegrationTest {
         System.setProperty("keystore.file.password", "changeit");
         var events = mock(EventManager.class);
         var service = service(0, events);
-        Connection session = mock(ConnectionContext.class);
-        var sessions = mock(HistoricalWebSocketConnections.class);
+        Connection admittedConnection = mock(ConnectionContext.class);
+        var connections = mock(HistoricalWebSocketConnections.class);
         var decoder = mock(BinaryPacketDecoder.class);
         var message = mock(DataCollection.class);
         var delivered = new CompletableFuture<Void>();
-        when(sessions.getConnectionByWebSocket(any())).thenReturn(session);
-        when(session.isActivated()).thenReturn(true);
-        when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+        when(connections.getConnectionByWebSocket(any())).thenReturn(admittedConnection);
+        when(admittedConnection.isActivated()).thenReturn(true);
+        when(admittedConnection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
         when(decoder.decode(any(byte[].class))).thenReturn(message);
         doAnswer(invocation -> {
             delivered.complete(null);
             return true;
-        }).when(events).emit(ServerEvent.SESSION_READ_MESSAGE, session, message);
-        service.setConnectionManager(sessions);
+        }).when(events).emit(ServerEvent.CONNECTION_READ_MESSAGE, admittedConnection, message);
+        service.setConnectionManager(connections);
         service.setPacketDecoder(decoder);
         service.setUsingSsl(tls);
         try {
@@ -273,17 +273,17 @@ class NettyWebSocketIntegrationTest {
     void legacyWebSocketCarriesMessagePackAcrossLocalTcpPilotStop() throws Exception {
         var events = mock(EventManager.class);
         var service = service(0, events);
-        Connection session = mock(ConnectionContext.class);
-        var sessions = mock(HistoricalWebSocketConnections.class);
+        Connection admittedConnection = mock(ConnectionContext.class);
+        var connections = mock(HistoricalWebSocketConnections.class);
         var received = new LinkedBlockingQueue<DataCollection>();
-        when(sessions.getConnectionByWebSocket(any())).thenReturn(session);
-        when(session.isActivated()).thenReturn(true);
-        when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+        when(connections.getConnectionByWebSocket(any())).thenReturn(admittedConnection);
+        when(admittedConnection.isActivated()).thenReturn(true);
+        when(admittedConnection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
         doAnswer(call -> {
             received.add(call.getArgument(2));
             return true;
-        }).when(events).emit(eq(ServerEvent.SESSION_READ_MESSAGE), eq(session), any(DataCollection.class));
-        service.setConnectionManager(sessions);
+        }).when(events).emit(eq(ServerEvent.CONNECTION_READ_MESSAGE), eq(admittedConnection), any(DataCollection.class));
+        service.setConnectionManager(connections);
         service.setPacketDecoder(new BinaryPacketDecoderImpl());
         service.setUsingSsl(false);
 
@@ -329,7 +329,7 @@ class NettyWebSocketIntegrationTest {
         var encoded = new BinaryPacketEncoderImpl().encode(packet);
         connection.sendBinary(ByteBuffer.wrap(encoded.getData()), true).get(5, TimeUnit.SECONDS);
         var delivered = received.poll(5, TimeUnit.SECONDS);
-        assertNotNull(delivered, "message did not reach session");
+        assertNotNull(delivered, "message did not reach admittedConnection");
         assertEquals(expected.getType(), delivered.getType());
         assertArrayEquals(expected.toBinaries(), delivered.toBinaries());
     }

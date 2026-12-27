@@ -74,16 +74,16 @@ public final class ConfiguredTransportDatagram
       return;
     }
     // Access results use the current reliable route's format. WebSocket is never a UDP owner.
-    var session = player.getConnection().orElse(null);
-    if (session == null) {
+    var connection = player.getConnection().orElse(null);
+    if (connection == null) {
       if (udpConv != Connection.EMPTY_DATAGRAM_CONVEY_ID
-          || result != AccessDatagramChannelResult.SESSION_NOT_FOUND) {
+          || result != AccessDatagramChannelResult.CONNECTION_NOT_FOUND) {
         throw new IllegalStateException("Unexpected detached UDP fixture result");
       }
       return;
     }
     DataCollection response;
-    if (session.isMessage()) {
+    if (connection.isMessage()) {
       var web = DataUtility.newMsgMap().putString("result", result.name());
       web.putInteger("convey", udpConv);
       response = web;
@@ -92,6 +92,6 @@ public final class ConfiguredTransportDatagram
           .putString("result", result.name());
     }
     ServerImpl.getInstance().write(ResponseImpl.newInstance().setContent(response)
-        .setRecipientConnection(session), false);
+        .setRecipientConnection(connection), false);
   }
 }

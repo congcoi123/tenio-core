@@ -68,26 +68,26 @@ public enum ServerEvent {
    */
   CONNECTION_REFUSED,
   /**
-   * When a new session requests to connect to the server.
+   * When a new connection requests to connect to the server.
    */
   @Asynchronous
-  SESSION_REQUEST_CONNECTION,
+  CONNECTION_REQUESTED,
   /**
-   * When a session is going to disconnect to the server.
+   * When a connection is going to disconnect to the server.
    */
-  SESSION_WILL_BE_CLOSED,
+  CONNECTION_CLOSE_REQUESTED,
   /**
-   * When a message from client side sent to a session.
+   * When a message from client side sent to a connection.
    */
   @Asynchronous
-  SESSION_READ_MESSAGE,
+  CONNECTION_READ_MESSAGE,
   /**
-   * When a message sent to a session.
+   * When a message sent to a connection.
    *
    * @see EventWriteMessageToConnection
    */
   @Asynchronous
-  SESSION_WRITE_MESSAGE,
+  CONNECTION_WRITE_MESSAGE,
   /**
    * When a message sent to the sever from client side via datagram channel at the first time,
    * this event is triggered. The system will check if the client's datagram channel was already
@@ -109,7 +109,7 @@ public enum ServerEvent {
    */
   CONNECTION_ESTABLISHED_RESULT,
   /**
-   * When a connection is about to be closed and its session is still available.
+   * Before the current physical connection is detached from its Player.
    *
    * @see EventConnectionWillBeClosed
    */

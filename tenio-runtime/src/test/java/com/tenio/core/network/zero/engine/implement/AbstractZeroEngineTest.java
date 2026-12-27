@@ -164,14 +164,14 @@ class AbstractZeroEngineTest {
   }
 
   /**
-   * Tests setSessionManager and getSessionManager work correctly.
+   * Tests setConnectionManager and getConnectionManager work correctly.
    */
   @Test
-  @DisplayName("setSessionManager and getSessionManager work correctly")
-  void testSetAndGetSessionManager() {
-    ConnectionManager sessionManager = mock(ConnectionManager.class);
-    engine.setConnectionManager(sessionManager);
-    assertEquals(sessionManager, engine.getConnectionManager());
+  @DisplayName("setConnectionManager and getConnectionManager work correctly")
+  void testSetAndGetConnectionManager() {
+    ConnectionManager connectionManager = mock(ConnectionManager.class);
+    engine.setConnectionManager(connectionManager);
+    assertEquals(connectionManager, engine.getConnectionManager());
   }
 
   /**

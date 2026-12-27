@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.session.internal;
+package com.tenio.core.entity.internal;
 
 
 import java.time.Instant;
@@ -33,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Thread-safe default session implementation.
+ * Thread-safe default incarnation implementation.
  *
  * <p>Individual lifecycle, association and activity operations are atomic. Metadata is concurrent
  * and returned by value. Composite ownership operations belong to the coordinating registry.
@@ -49,7 +49,7 @@ final class DefaultPlayerIncarnation implements PlayerIncarnation {
     private final AtomicReference<Instant> lastActivity = new AtomicReference<>(Instant.now());
 
     /**
-     * Creates an unassociated session in the CREATED state.
+     * Creates an unassociated incarnation in the CREATED state.
      *
      * @param id the nonblank logical identifier
      * @throws IllegalArgumentException if the identifier is blank
@@ -73,7 +73,7 @@ final class DefaultPlayerIncarnation implements PlayerIncarnation {
         Objects.requireNonNull(expected, "expected");
         Objects.requireNonNull(next, "next");
         if (!allowed(expected, next)) {
-            throw new IllegalArgumentException("Illegal session transition: " + expected + " -> " + next);
+            throw new IllegalArgumentException("Illegal incarnation transition: " + expected + " -> " + next);
         }
         return state.compareAndSet(expected, next);
     }

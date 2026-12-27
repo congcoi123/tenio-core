@@ -70,7 +70,7 @@ class OperationalHistoryTest {
             history.record(2, "TCP", OperationalHistory.Kind.RECONNECT, "resumed");
             history.record(3, "TCP", OperationalHistory.Kind.DISCONNECT, "idle");
             assertEquals(1, history.droppedExports());
-            assertEquals(2, history.snapshot().getFirst().sessionId());
+            assertEquals(2, history.snapshot().getFirst().connectionId());
         } finally {
             release.countDown();
         }

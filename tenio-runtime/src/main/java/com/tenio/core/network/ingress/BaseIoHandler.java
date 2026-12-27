@@ -31,7 +31,7 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
 /**
  * Base interface for I/O handlers that manage network communication.
  * This interface defines the core functionality for handling network events,
- * session management, and network statistics tracking.
+ * connection management, and network statistics tracking.
  *
  * <p>Key features:
  * <ul>
@@ -52,19 +52,19 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
 public interface BaseIoHandler {
 
   /**
-   * When any exception occurred on a session then this method is invoked.
+   * When any exception occurred on a connection then this method is invoked.
    *
-   * @param session   the {@link Connection} using to communicate to client side
+   * @param connection   the {@link Connection} using to communicate to client side
    * @param exception an {@link Exception} emerging
    */
-  void sessionException(Connection session, Exception exception);
+  void connectionException(Connection connection, Exception exception);
 
   /**
-   * Set a session manager.
+   * Set a connection manager.
    *
-   * @param sessionManager the {@link ConnectionManager}
+   * @param connectionManager the {@link ConnectionManager}
    */
-  void setConnectionManager(ConnectionManager sessionManager);
+  void setConnectionManager(ConnectionManager connectionManager);
 
   /**
    * Sets a network reader statistic instance which takes responsibility recording the

@@ -89,7 +89,7 @@ public final class SocketReaderHandler extends SystemLogger {
    */
   private final Selector readableSelector;
   private final ByteBuffer readerBuffer;
-  private final ConnectionManager sessionManager;
+  private final ConnectionManager connectionManager;
   private final NetworkReaderStatistic networkReaderStatistic;
   private final SocketIoHandler socketIoHandler;
   private final ZeroWriterImpl zeroWriter;
@@ -109,34 +109,34 @@ public final class SocketReaderHandler extends SystemLogger {
    * Constructor.
    *
    * @param readerBuffer           instance of {@link ByteBuffer}
-   * @param sessionManager         instance of {@link ConnectionManager}
+   * @param connectionManager         instance of {@link ConnectionManager}
    * @param networkReaderStatistic instance of {@link NetworkReaderStatistic}
    * @param socketIoHandler        instance of {@link SocketIoHandler}
    * @throws IOException whenever any IO exception thrown
    */
   public SocketReaderHandler(ByteBuffer readerBuffer,
-                             ConnectionManager sessionManager,
+                             ConnectionManager connectionManager,
                              NetworkReaderStatistic networkReaderStatistic,
                              SocketIoHandler socketIoHandler) throws IOException {
-    this(readerBuffer, sessionManager, networkReaderStatistic, socketIoHandler, null);
+    this(readerBuffer, connectionManager, networkReaderStatistic, socketIoHandler, null);
   }
 
   /**
    * Creates a reader handler connected to the legacy writer retry scheduler.
    *
    * @param readerBuffer buffer supplying the bytes to the reader fixture
-   * @param sessionManager fixture session manager
+   * @param connectionManager fixture connection manager
    * @param networkReaderStatistic fixture network reader statistic
    * @param socketIoHandler fixture socket io handler
    * @param zeroWriter fixture zero writer
    * @throws IOException if the fixture operation fails
    */
   public SocketReaderHandler(ByteBuffer readerBuffer,
-                             ConnectionManager sessionManager,
+                             ConnectionManager connectionManager,
                              NetworkReaderStatistic networkReaderStatistic,
                              SocketIoHandler socketIoHandler, ZeroWriterImpl zeroWriter) throws IOException {
     this.readerBuffer = readerBuffer;
-    this.sessionManager = sessionManager;
+    this.connectionManager = connectionManager;
     this.networkReaderStatistic = networkReaderStatistic;
     this.socketIoHandler = socketIoHandler;
     this.zeroWriter = zeroWriter;
@@ -232,12 +232,12 @@ public final class SocketReaderHandler extends SystemLogger {
    *
    * @param selectionKey selector registration exercised by the fixture
    * @param generation physical connection generation used by the fixture
-   * @param session connection state used by the fixture
+   * @param connection connection state used by the fixture
    * @param writer writer used by the test
    */
   public void registerLegacyWritableRetry(SelectionKey selectionKey, long generation,
-                                          Connection session, ZeroWriterImpl writer) {
-    writer.registerWritableRetry(selectionKey, generation, session);
+                                          Connection connection, ZeroWriterImpl writer) {
+    writer.registerWritableRetry(selectionKey, generation, connection);
     try {
       legacyWritableReadinessRegistry.register(selectionKey, generation,
           () -> writer.signalWritableRetry(selectionKey, generation));
@@ -330,11 +330,11 @@ public final class SocketReaderHandler extends SystemLogger {
             reliableStreamLifecycle, selectionKey, stream, generation);
         try {
           pendingSocketChannel.onSuccess().accept(selectionKey, registration);
-          Connection session = HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(pendingSocketChannel.channel());
-          if (session != null && zeroWriter != null) {
-            registerLegacyWritableRetry(selectionKey, generation, session, zeroWriter);
+          Connection connection = HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(pendingSocketChannel.channel());
+          if (connection != null && zeroWriter != null) {
+            registerLegacyWritableRetry(selectionKey, generation, connection, zeroWriter);
             writableRetryGenerations.put(selectionKey, generation);
-            ConnectionContext.require(session).attachRetirementAction(
+            ConnectionContext.require(connection).attachRetirementAction(
                 () -> retireLegacyWritableRetry(selectionKey, generation, zeroWriter));
           }
         } catch (RuntimeException exception) {
@@ -381,20 +381,20 @@ public final class SocketReaderHandler extends SystemLogger {
 
   private void readTcpData(SocketChannel socketChannel, SelectionKey selectionKey,
                            ByteBuffer readerBuffer) {
-    // retrieves session by its socket channel
-    var session = HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel);
+    // retrieves connection by its socket channel
+    var connection = HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(socketChannel);
 
-    if (session == null) {
+    if (connection == null) {
       if (isDebugEnabled()) {
-        debug("READ TCP CHANNEL", "Reader handle a null session with the socket channel: ",
+        debug("READ TCP CHANNEL", "Reader handle a null connection with the socket channel: ",
             socketChannel.toString());
       }
       return;
     }
 
-    if (!session.isActivated()) {
+    if (!connection.isActivated()) {
       if (isDebugEnabled()) {
-        debug("READ TCP CHANNEL", "Session is inactivated: ", session.toString());
+        debug("READ TCP CHANNEL", "Connection is inactivated: ", connection.toString());
       }
       return;
     }
@@ -422,11 +422,11 @@ public final class SocketReaderHandler extends SystemLogger {
                 ExceptionUtility.IGNORE_LOGGING_EXCEPTIONS)) {
           error(exception, "An exception was occurred on channel: ", socketChannel.toString());
         }
-        socketIoHandler.sessionException(session, exception);
+        socketIoHandler.connectionException(connection, exception);
       }
       if (byteCount > 0) {
         // update statistic data
-        ConnectionContext.require(session).addReadBytes(byteCount);
+        ConnectionContext.require(connection).addReadBytes(byteCount);
         networkReaderStatistic.updateReadBytes(byteCount);
         // ready to read data from buffer
         readerBuffer.flip();
@@ -435,7 +435,7 @@ public final class SocketReaderHandler extends SystemLogger {
         readerBuffer.get(binaries);
 
         // offload process
-        internalQueue.add(new Info(session, binaries));
+        internalQueue.add(new Info(connection, binaries));
       }
     }
   }
@@ -445,7 +445,7 @@ public final class SocketReaderHandler extends SystemLogger {
       try {
         Info info = internalQueue.take();
 
-        socketIoHandler.sessionRead(info.session, info.binaries);
+        socketIoHandler.connectionRead(info.connection, info.binaries);
       } catch (InterruptedException exception) {
         // InterruptedException is not an error
         // It’s a signal to stop the thread
@@ -461,5 +461,5 @@ public final class SocketReaderHandler extends SystemLogger {
   /**
    * Captures the connection and incoming byte batches for the socket reader.
    */
-  private record Info(Connection session, byte[] binaries) {}
+  private record Info(Connection connection, byte[] binaries) {}
 }

@@ -80,6 +80,6 @@ class BuiltInSchedulesTest {
     var type = MaintenanceJob.class;
     assertEquals(30L, type.getMethod("emptyRooms").getAnnotation(Scheduled.class).intervalSeconds());
     assertEquals(45L, type.getMethod("idlePlayers").getAnnotation(Scheduled.class).intervalSeconds());
-    assertEquals(45L, type.getMethod("orphanSessions").getAnnotation(Scheduled.class).intervalSeconds());
+    assertEquals(45L, type.getMethod("orphanConnections").getAnnotation(Scheduled.class).intervalSeconds());
   }
 }

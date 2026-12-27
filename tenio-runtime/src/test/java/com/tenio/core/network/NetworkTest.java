@@ -83,11 +83,11 @@ class NetworkTest {
   }
 
   /**
-   * Tests getSessionManager returns non-null.
+   * Tests getConnectionManager returns non-null.
    */
   @Test
-  @DisplayName("getSessionManager returns non-null")
-  void testGetSessionManager() {
+  @DisplayName("getConnectionManager returns non-null")
+  void testGetConnectionManager() {
     assertNotNull(network.getConnectionManager());
   }
 }

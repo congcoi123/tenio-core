@@ -124,56 +124,56 @@ class ZeroWriterImplTest {
     }
 
     /**
-     * Tests enqueuePacket with single inactive session skips the session.
+     * Tests enqueuePacket with single inactive connection skips the connection.
      */
     @Test
-    @DisplayName("enqueuePacket with single inactive session skips the session")
-    void testEnqueuePacketWithSingleInactiveSessionSkipsIt() {
-        Connection session = mock(ConnectionContext.class);
+    @DisplayName("enqueuePacket with single inactive connection skips the connection")
+    void testEnqueuePacketWithSingleInactiveConnectionSkipsIt() {
+        Connection connection = mock(ConnectionContext.class);
         Packet packet = mock(Packet.class);
-        when(packet.getRecipients()).thenReturn(List.of(session));
-        when(session.isActivated()).thenReturn(false);
+        when(packet.getRecipients()).thenReturn(List.of(connection));
+        when(connection.isActivated()).thenReturn(false);
 
         assertDoesNotThrow(() -> writer.enqueuePacket(packet));
 
         // outboundQueue.put() should never be called
-        verify(ConnectionContext.require(session), never()).fetchOutboundQueue();
+        verify(ConnectionContext.require(connection), never()).fetchOutboundQueue();
     }
 
     /**
-     * Tests enqueuePacket with active session but null outbound queue does nothing.
+     * Tests enqueuePacket with active connection but null outbound queue does nothing.
      */
     @Test
-    @DisplayName("enqueuePacket with active session but null outbound queue does nothing")
+    @DisplayName("enqueuePacket with active connection but null outbound queue does nothing")
     void testEnqueuePacketWithNullOutboundQueueDoesNothing() {
-        Connection session = mock(ConnectionContext.class);
+        Connection connection = mock(ConnectionContext.class);
         Packet packet = mock(Packet.class);
-        when(packet.getRecipients()).thenReturn(List.of(session));
-        when(session.isActivated()).thenReturn(true);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(null);
+        when(packet.getRecipients()).thenReturn(List.of(connection));
+        when(connection.isActivated()).thenReturn(true);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(null);
 
         assertDoesNotThrow(() -> writer.enqueuePacket(packet));
 
-        verify(ConnectionContext.require(session)).fetchOutboundQueue();
+        verify(ConnectionContext.require(connection)).fetchOutboundQueue();
     }
 
     /**
-     * Tests enqueuePacket with active session adds packet to outbound queue.
+     * Tests enqueuePacket with active connection adds packet to outbound queue.
      */
     @Test
-    @DisplayName("enqueuePacket with active session adds packet to outbound queue")
-    void testEnqueuePacketWithActiveSessionAddsPacketToQueue() {
-        // Initialize so sessionTicketsQueueManager is available
+    @DisplayName("enqueuePacket with active connection adds packet to outbound queue")
+    void testEnqueuePacketWithActiveConnectionAddsPacketToQueue() {
+        // Initialize so connectionTicketsQueueManager is available
         writer.initialize();
 
-        Connection session = mock(ConnectionContext.class);
+        Connection connection = mock(ConnectionContext.class);
         OutboundQueue outboundQueue = mock(OutboundQueue.class);
         when(outboundQueue.put(any())).thenReturn(OutboundQueue.Admission.ENQUEUED);
         Packet packet = mock(Packet.class);
-        when(packet.getRecipients()).thenReturn(List.of(session));
-        when(session.isActivated()).thenReturn(true);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(outboundQueue);
-        when(session.getId()).thenReturn(0L);
+        when(packet.getRecipients()).thenReturn(List.of(connection));
+        when(connection.isActivated()).thenReturn(true);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(outboundQueue);
+        when(connection.getId()).thenReturn(0L);
 
         writer.enqueuePacket(packet);
 
@@ -184,24 +184,24 @@ class ZeroWriterImplTest {
     }
 
     /**
-     * Tests enqueuePacket with multiple recipients deep-copies the packet per session.
+     * Tests enqueuePacket with multiple recipients deep-copies the packet per connection.
      */
     @Test
-    @DisplayName("enqueuePacket with multiple recipients deep-copies the packet per session")
+    @DisplayName("enqueuePacket with multiple recipients deep-copies the packet per connection")
     void testEnqueuePacketWithMultipleRecipientsDeepCopiesPacket() {
-        Connection session1 = mock(ConnectionContext.class);
-        Connection session2 = mock(ConnectionContext.class);
+        Connection connection1 = mock(ConnectionContext.class);
+        Connection connection2 = mock(ConnectionContext.class);
         Packet packet = mock(Packet.class);
         Packet packetCopy = mock(Packet.class);
-        when(packet.getRecipients()).thenReturn(List.of(session1, session2));
+        when(packet.getRecipients()).thenReturn(List.of(connection1, connection2));
         when(packet.deepCopy()).thenReturn(packetCopy);
-        // Both sessions are inactive so we can avoid initializing sessionTicketsQueueManager
-        when(session1.isActivated()).thenReturn(false);
-        when(session2.isActivated()).thenReturn(false);
+        // Both connections are inactive so we can avoid initializing connectionTicketsQueueManager
+        when(connection1.isActivated()).thenReturn(false);
+        when(connection2.isActivated()).thenReturn(false);
 
         writer.enqueuePacket(packet);
 
-        // deepCopy() is called once per session in the multi-recipient path (2 sessions = 2 calls)
+        // deepCopy() is called once per connection in the multi-recipient path (2 connections = 2 calls)
         verify(packet, times(2)).deepCopy();
     }
 
@@ -211,21 +211,21 @@ class ZeroWriterImplTest {
     @Test
     @DisplayName("enqueuePacket with policy rejection increments dropped packets by policy")
     void testEnqueuePacketWithPolicyRejection() {
-        Connection session = mock(ConnectionContext.class);
+        Connection connection = mock(ConnectionContext.class);
         OutboundQueue outboundQueue = mock(OutboundQueue.class);
         when(outboundQueue.put(any())).thenReturn(OutboundQueue.Admission.ENQUEUED);
         Packet packet = mock(Packet.class);
         NetworkWriterStatistic statistic = mock(NetworkWriterStatistic.class);
         writer.setNetworkWriterStatistic(statistic);
 
-        when(packet.getRecipients()).thenReturn(List.of(session));
-        when(session.isActivated()).thenReturn(true);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(outboundQueue);
+        when(packet.getRecipients()).thenReturn(List.of(connection));
+        when(connection.isActivated()).thenReturn(true);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(outboundQueue);
         when(outboundQueue.put(packet)).thenReturn(OutboundQueue.Admission.POLICY_REJECTED);
 
         assertDoesNotThrow(() -> writer.enqueuePacket(packet));
 
-        verify(ConnectionContext.require(session)).addDroppedPackets(1);
+        verify(ConnectionContext.require(connection)).addDroppedPackets(1);
         verify(statistic).updateWrittenDroppedPacketsByPolicy(1);
     }
 
@@ -235,21 +235,21 @@ class ZeroWriterImplTest {
     @Test
     @DisplayName("enqueuePacket with capacity rejection increments dropped packets by full")
     void testEnqueuePacketWithCapacityRejection() {
-        Connection session = mock(ConnectionContext.class);
+        Connection connection = mock(ConnectionContext.class);
         OutboundQueue outboundQueue = mock(OutboundQueue.class);
         when(outboundQueue.put(any())).thenReturn(OutboundQueue.Admission.ENQUEUED);
         Packet packet = mock(Packet.class);
         NetworkWriterStatistic statistic = mock(NetworkWriterStatistic.class);
         writer.setNetworkWriterStatistic(statistic);
 
-        when(packet.getRecipients()).thenReturn(List.of(session));
-        when(session.isActivated()).thenReturn(true);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(outboundQueue);
+        when(packet.getRecipients()).thenReturn(List.of(connection));
+        when(connection.isActivated()).thenReturn(true);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(outboundQueue);
         when(outboundQueue.put(packet)).thenReturn(OutboundQueue.Admission.DROPPED);
 
         assertDoesNotThrow(() -> writer.enqueuePacket(packet));
 
-        verify(ConnectionContext.require(session)).addDroppedPackets(1);
+        verify(ConnectionContext.require(connection)).addDroppedPackets(1);
         verify(statistic).updateWrittenDroppedPacketsByFull(1);
     }
 
@@ -265,22 +265,22 @@ class ZeroWriterImplTest {
         });
     }
 
-    private Method getProcessSessionQueueMethod() throws NoSuchMethodException {
+    private Method getProcessConnectionQueueMethod() throws NoSuchMethodException {
         Method m = ZeroWriterImpl.class.getDeclaredMethod(
-                "processSessionQueue", Connection.class, WriterHandler.class, WriterHandler.class);
+                "processConnectionQueue", Connection.class, WriterHandler.class, WriterHandler.class);
         m.setAccessible(true);
         return m;
     }
 
     /**
-     * Tests processSessionQueue with null session returns immediately without side effects.
+     * Tests processConnectionQueue with null connection returns immediately without side effects.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    @DisplayName("processSessionQueue with null session returns immediately without side effects")
-    void testProcessSessionQueueNullSessionReturnsImmediately() throws Exception {
-        Method m = getProcessSessionQueueMethod();
+    @DisplayName("processConnectionQueue with null connection returns immediately without side effects")
+    void testProcessConnectionQueueNullConnectionReturnsImmediately() throws Exception {
+        Method m = getProcessConnectionQueueMethod();
         WriterHandler socketHandler = mock(WriterHandler.class);
         WriterHandler datagramHandler = mock(WriterHandler.class);
 
@@ -291,131 +291,131 @@ class ZeroWriterImplTest {
     }
 
     /**
-     * Tests processSessionQueue with null outbound queue returns immediately.
+     * Tests processConnectionQueue with null outbound queue returns immediately.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    @DisplayName("processSessionQueue with null outbound queue returns immediately")
-    void testProcessSessionQueueNullOutboundQueueReturnsImmediately() throws Exception {
-        Method m = getProcessSessionQueueMethod();
-        Connection session = mock(ConnectionContext.class);
+    @DisplayName("processConnectionQueue with null outbound queue returns immediately")
+    void testProcessConnectionQueueNullOutboundQueueReturnsImmediately() throws Exception {
+        Method m = getProcessConnectionQueueMethod();
+        Connection connection = mock(ConnectionContext.class);
         WriterHandler socketHandler = mock(WriterHandler.class);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(null);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(null);
 
-        assertDoesNotThrow(() -> m.invoke(writer, session, socketHandler, mock(WriterHandler.class)));
+        assertDoesNotThrow(() -> m.invoke(writer, connection, socketHandler, mock(WriterHandler.class)));
 
         verify(socketHandler, never()).send(any(), any(), any());
     }
 
     /**
-     * Tests processSessionQueue with almost empty outbound queue returns immediately.
+     * Tests processConnectionQueue with almost empty outbound queue returns immediately.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    @DisplayName("processSessionQueue with almost empty outbound queue returns immediately")
-    void testProcessSessionQueueEmptyOutboundQueueReturnsImmediately() throws Exception {
-        Method m = getProcessSessionQueueMethod();
-        Connection session = mock(ConnectionContext.class);
+    @DisplayName("processConnectionQueue with almost empty outbound queue returns immediately")
+    void testProcessConnectionQueueEmptyOutboundQueueReturnsImmediately() throws Exception {
+        Method m = getProcessConnectionQueueMethod();
+        Connection connection = mock(ConnectionContext.class);
         OutboundQueue queue = mock(OutboundQueue.class);
         WriterHandler socketHandler = mock(WriterHandler.class);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
         when(queue.isSnapshotEmpty()).thenReturn(true);
 
-        assertDoesNotThrow(() -> m.invoke(writer, session, socketHandler, mock(WriterHandler.class)));
+        assertDoesNotThrow(() -> m.invoke(writer, connection, socketHandler, mock(WriterHandler.class)));
 
         verify(socketHandler, never()).send(any(), any(), any());
     }
 
     /**
-     * Tests processSessionQueue with inactive session takes one packet from queue and returns.
+     * Tests processConnectionQueue with inactive connection takes one packet from queue and returns.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    @DisplayName("processSessionQueue with inactive session takes one packet from queue and returns")
-    void testProcessSessionQueueInactiveSessionTakesFromQueue() throws Exception {
-        Method m = getProcessSessionQueueMethod();
-        Connection session = mock(ConnectionContext.class);
+    @DisplayName("processConnectionQueue with inactive connection takes one packet from queue and returns")
+    void testProcessConnectionQueueInactiveConnectionTakesFromQueue() throws Exception {
+        Method m = getProcessConnectionQueueMethod();
+        Connection connection = mock(ConnectionContext.class);
         OutboundQueue queue = mock(OutboundQueue.class);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
         when(queue.isSnapshotEmpty()).thenReturn(false);
-        when(session.isActivated()).thenReturn(false);
+        when(connection.isActivated()).thenReturn(false);
 
-        assertDoesNotThrow(() -> m.invoke(writer, session, mock(WriterHandler.class), mock(WriterHandler.class)));
+        assertDoesNotThrow(() -> m.invoke(writer, connection, mock(WriterHandler.class), mock(WriterHandler.class)));
 
         verify(queue).take();
     }
 
     /**
-     * Tests processSessionQueue with null packet takes from queue and returns.
+     * Tests processConnectionQueue with null packet takes from queue and returns.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    @DisplayName("processSessionQueue with null packet takes from queue and returns")
-    void testProcessSessionQueueNullPacketTakesFromQueue() throws Exception {
-        Method m = getProcessSessionQueueMethod();
-        Connection session = mock(ConnectionContext.class);
+    @DisplayName("processConnectionQueue with null packet takes from queue and returns")
+    void testProcessConnectionQueueNullPacketTakesFromQueue() throws Exception {
+        Method m = getProcessConnectionQueueMethod();
+        Connection connection = mock(ConnectionContext.class);
         OutboundQueue queue = mock(OutboundQueue.class);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
         when(queue.isSnapshotEmpty()).thenReturn(false);
-        when(session.isActivated()).thenReturn(true);
+        when(connection.isActivated()).thenReturn(true);
         when(queue.peek()).thenReturn(null);
 
-        assertDoesNotThrow(() -> m.invoke(writer, session, mock(WriterHandler.class), mock(WriterHandler.class)));
+        assertDoesNotThrow(() -> m.invoke(writer, connection, mock(WriterHandler.class), mock(WriterHandler.class)));
 
         verify(queue).take();
     }
 
     /**
-     * Tests processSessionQueue with TCP packet delegates to socketWriterHandler.send.
+     * Tests processConnectionQueue with TCP packet delegates to socketWriterHandler.send.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    @DisplayName("processSessionQueue with TCP packet delegates to socketWriterHandler.send")
-    void testProcessSessionQueueTcpPacketDelegatesToSocketHandler() throws Exception {
-        Method m = getProcessSessionQueueMethod();
-        Connection session = mock(ConnectionContext.class);
+    @DisplayName("processConnectionQueue with TCP packet delegates to socketWriterHandler.send")
+    void testProcessConnectionQueueTcpPacketDelegatesToSocketHandler() throws Exception {
+        Method m = getProcessConnectionQueueMethod();
+        Connection connection = mock(ConnectionContext.class);
         OutboundQueue queue = mock(OutboundQueue.class);
         Packet packet = mock(Packet.class);
         WriterHandler socketHandler = mock(WriterHandler.class);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
         when(queue.isSnapshotEmpty()).thenReturn(false);
-        when(session.isActivated()).thenReturn(true);
+        when(connection.isActivated()).thenReturn(true);
         when(queue.peek()).thenReturn(packet);
         when(packet.isStream()).thenReturn(true);
 
-        assertDoesNotThrow(() -> m.invoke(writer, session, socketHandler, mock(WriterHandler.class)));
+        assertDoesNotThrow(() -> m.invoke(writer, connection, socketHandler, mock(WriterHandler.class)));
 
-        verify(socketHandler).send(queue, session, packet);
+        verify(socketHandler).send(queue, connection, packet);
     }
 
     /**
-     * Tests processSessionQueue with UDP packet delegates to datagramWriterHandler.send.
+     * Tests processConnectionQueue with UDP packet delegates to datagramWriterHandler.send.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    @DisplayName("processSessionQueue with UDP packet delegates to datagramWriterHandler.send")
-    void testProcessSessionQueueUdpPacketDelegatesToDatagramHandler() throws Exception {
-        Method m = getProcessSessionQueueMethod();
-        Connection session = mock(ConnectionContext.class);
+    @DisplayName("processConnectionQueue with UDP packet delegates to datagramWriterHandler.send")
+    void testProcessConnectionQueueUdpPacketDelegatesToDatagramHandler() throws Exception {
+        Method m = getProcessConnectionQueueMethod();
+        Connection connection = mock(ConnectionContext.class);
         OutboundQueue queue = mock(OutboundQueue.class);
         Packet packet = mock(Packet.class);
         WriterHandler datagramHandler = mock(WriterHandler.class);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
         when(queue.isSnapshotEmpty()).thenReturn(false);
-        when(session.isActivated()).thenReturn(true);
+        when(connection.isActivated()).thenReturn(true);
         when(queue.peek()).thenReturn(packet);
         when(packet.isStream()).thenReturn(false);
         when(packet.isDatagram()).thenReturn(true);
 
-        assertDoesNotThrow(() -> m.invoke(writer, session, mock(WriterHandler.class), datagramHandler));
+        assertDoesNotThrow(() -> m.invoke(writer, connection, mock(WriterHandler.class), datagramHandler));
 
-        verify(datagramHandler).send(queue, session, packet);
+        verify(datagramHandler).send(queue, connection, packet);
     }
 
     /**
@@ -450,21 +450,21 @@ class ZeroWriterImplTest {
     }
 
     /**
-     * Tests writing() with a queued session processes and returns without throwing.
+     * Tests writing() with a queued connection processes and returns without throwing.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    @DisplayName("writing() with a queued session processes and returns without throwing")
-    void testWritingWithQueuedSessionProcessesWithoutThrowing() throws Exception {
+    @DisplayName("writing() with a queued connection processes and returns without throwing")
+    void testWritingWithQueuedConnectionProcessesWithoutThrowing() throws Exception {
         writer.initialize();
         Method m = ZeroWriterImpl.class.getDeclaredMethod("writing", BlockingQueue.class, WriterHandler.class, WriterHandler.class);
         m.setAccessible(true);
 
-        Connection session = mock(ConnectionContext.class);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(null);
+        Connection connection = mock(ConnectionContext.class);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(null);
         LinkedBlockingQueue<Connection> queue = new LinkedBlockingQueue<>();
-        queue.add(session);
+        queue.add(connection);
 
         WriterHandler socketHandler = mock(WriterHandler.class);
         WriterHandler datagramHandler = mock(WriterHandler.class);
@@ -535,57 +535,57 @@ class ZeroWriterImplTest {
     }
 
     /**
-     * Tests enqueuePacket schedules the accepted session on its deterministic ticket queue.
+     * Tests enqueuePacket schedules the accepted connection on its deterministic ticket queue.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    @DisplayName("enqueuePacket schedules the accepted session on its deterministic ticket queue")
-    void testEnqueuePacketSchedulesAcceptedSessionTicket() throws Exception {
+    @DisplayName("enqueuePacket schedules the accepted connection on its deterministic ticket queue")
+    void testEnqueuePacketSchedulesAcceptedConnectionTicket() throws Exception {
         writer.initialize();
-        Connection session = mock(ConnectionContext.class);
+        Connection connection = mock(ConnectionContext.class);
         OutboundQueue outboundQueue = mock(OutboundQueue.class);
         Packet packet = mock(Packet.class);
-        when(packet.getRecipients()).thenReturn(List.of(session));
-        when(session.isActivated()).thenReturn(true);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(outboundQueue);
-        when(session.getId()).thenReturn(17L);
+        when(packet.getRecipients()).thenReturn(List.of(connection));
+        when(connection.isActivated()).thenReturn(true);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(outboundQueue);
+        when(connection.getId()).thenReturn(17L);
         when(outboundQueue.put(packet)).thenReturn(OutboundQueue.Admission.ENQUEUED);
 
         writer.enqueuePacket(packet);
 
-        var managerField = ZeroWriterImpl.class.getDeclaredField("sessionTicketsQueueManager");
+        var managerField = ZeroWriterImpl.class.getDeclaredField("connectionTicketsQueueManager");
         managerField.setAccessible(true);
         ConnectionTicketsQueueManager manager = (ConnectionTicketsQueueManager) managerField.get(writer);
-        assertEquals(session, manager.getQueueByElementId(17L).poll(),
-                "accepted packet must make its session eligible for writer processing");
+        assertEquals(connection, manager.getQueueByElementId(17L).poll(),
+                "accepted packet must make its connection eligible for writer processing");
         writer.shutdown();
     }
 
     /**
-     * Tests rejected final packet closes the active session without scheduling a ticket.
+     * Tests rejected final packet closes the active connection without scheduling a ticket.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    @DisplayName("rejected final packet closes the active session without scheduling a ticket")
-    void testRejectedFinalPacketClosesSessionWithoutTicket() throws Exception {
+    @DisplayName("rejected final packet closes the active connection without scheduling a ticket")
+    void testRejectedFinalPacketClosesConnectionWithoutTicket() throws Exception {
         writer.initialize();
-        Connection session = mock(ConnectionContext.class);
+        Connection connection = mock(ConnectionContext.class);
         OutboundQueue outboundQueue = mock(OutboundQueue.class);
         Packet packet = mock(Packet.class);
-        when(packet.getRecipients()).thenReturn(List.of(session));
+        when(packet.getRecipients()).thenReturn(List.of(connection));
         when(packet.isMarkedAsLast()).thenReturn(true);
-        when(session.isActivated()).thenReturn(true);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(outboundQueue);
-        when(session.getId()).thenReturn(19L);
+        when(connection.isActivated()).thenReturn(true);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(outboundQueue);
+        when(connection.getId()).thenReturn(19L);
         when(outboundQueue.put(packet)).thenReturn(OutboundQueue.Admission.DROPPED);
 
         writer.enqueuePacket(packet);
 
-        verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST,
+        verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST,
                 PlayerDisconnectMode.CLIENT_REQUEST);
-        var managerField = ZeroWriterImpl.class.getDeclaredField("sessionTicketsQueueManager");
+        var managerField = ZeroWriterImpl.class.getDeclaredField("connectionTicketsQueueManager");
         managerField.setAccessible(true);
         ConnectionTicketsQueueManager manager = (ConnectionTicketsQueueManager) managerField.get(writer);
         assertEquals(0, manager.getQueueByElementId(19L).size(),
@@ -594,32 +594,32 @@ class ZeroWriterImplTest {
     }
 
     /**
-     * Tests failed final TCP write closes the session and propagates the writer failure.
+     * Tests failed final TCP write closes the connection and propagates the writer failure.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    @DisplayName("failed final TCP write closes the session and propagates the writer failure")
-    void testFailedFinalTcpWriteClosesSession() throws Exception {
-        Method m = getProcessSessionQueueMethod();
-        Connection session = mock(ConnectionContext.class);
+    @DisplayName("failed final TCP write closes the connection and propagates the writer failure")
+    void testFailedFinalTcpWriteClosesConnection() throws Exception {
+        Method m = getProcessConnectionQueueMethod();
+        Connection connection = mock(ConnectionContext.class);
         OutboundQueue queue = mock(OutboundQueue.class);
         Packet packet = mock(Packet.class);
         WriterHandler socketHandler = mock(WriterHandler.class);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
-        when(session.isActivated()).thenReturn(true);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
+        when(connection.isActivated()).thenReturn(true);
         when(queue.isSnapshotEmpty()).thenReturn(false);
         when(queue.peek()).thenReturn(packet);
         when(packet.isStream()).thenReturn(true);
         when(packet.isMarkedAsLast()).thenReturn(true);
         Mockito.doThrow(new IllegalStateException("write failed"))
-                .when(socketHandler).send(queue, session, packet);
+                .when(socketHandler).send(queue, connection, packet);
 
         var invocation = Assertions.assertThrows(
                 InvocationTargetException.class,
-                () -> m.invoke(writer, session, socketHandler, mock(WriterHandler.class)));
+                () -> m.invoke(writer, connection, socketHandler, mock(WriterHandler.class)));
         assertTrue(invocation.getCause() instanceof IllegalStateException);
-        verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST,
+        verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST,
                 PlayerDisconnectMode.CLIENT_REQUEST);
     }
 

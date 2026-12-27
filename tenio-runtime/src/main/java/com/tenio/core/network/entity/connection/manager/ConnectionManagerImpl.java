@@ -40,7 +40,7 @@ import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.DefaultClientConnection;
 import com.tenio.core.transport.channel.DatagramSender;
-import com.tenio.core.transport.session.ConnectionBinding;
+import com.tenio.core.transport.binding.ConnectionBinding;
 import com.tenio.core.transport.staging.StreamPacketEndpoint.ApplicationConnection;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -65,12 +65,12 @@ import java.util.function.LongConsumer;
  */
 public final class ConnectionManagerImpl extends AbstractManager implements ConnectionManager {
 
-  private final Map<Long, Connection> sessionByIds;
-  private final Map<Integer, Connection> sessionByDatagrams;
+  private final Map<Long, Connection> connectionByIds;
+  private final Map<Integer, Connection> connectionByDatagrams;
   private final ReentrantReadWriteLock lock;
   private final Map<Long, ConnectionBinding> bindingsByConnectionId;
-  private volatile List<Connection> snapshotSessionsList;
-  private volatile int snapshotSessionCount;
+  private volatile List<Connection> snapshotConnectionsList;
+  private volatile int snapshotConnectionCount;
   private OutboundQueuePolicy outboundQueuePolicy;
   private ConnectionFilter connectionFilter;
   private int outboundQueueSize;
@@ -82,17 +82,17 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
 
   private ConnectionManagerImpl(EventManager eventManager) {
     super(eventManager);
-    sessionByIds = new HashMap<>();
-    sessionByDatagrams = new HashMap<>();
+    connectionByIds = new HashMap<>();
+    connectionByDatagrams = new HashMap<>();
     lock = new ReentrantReadWriteLock();
     bindingsByConnectionId = new HashMap<>();
-    snapshotSessionsList = new ArrayList<>();
+    snapshotConnectionsList = new ArrayList<>();
     outboundQueueSize = DEFAULT_MAX_OUTBOUND_QUEUE_SIZE;
     slowConsumingOutboundQueueWarningThreshold = DEFAULT_SLOW_CONSUMING_OUTBOUND_QUEUE_WARNING_THRESHOLD;
   }
 
   /**
-   * Creates a new instance of the session manager.
+   * Creates a new instance of the connection manager.
    *
    * @param eventManager the instance of {@link EventManager}
    * @return a new instance of {@link ConnectionManager}
@@ -103,14 +103,14 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
 
   @Override
   public void computeConnections(Consumer<Iterator<Connection>> onComputed) {
-    List<Connection> sessions;
+    List<Connection> connections;
     lock.readLock().lock();
     try {
-      sessions = new ArrayList<>(sessionByIds.values());
+      connections = new ArrayList<>(connectionByIds.values());
     } finally {
       lock.readLock().unlock();
     }
-    onComputed.accept(sessions.iterator());
+    onComputed.accept(connections.iterator());
   }
 
   @Override
@@ -126,37 +126,37 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
       throw new IllegalArgumentException("Provider stream requires an active filter and permitted peer");
     }
     String address = remote.getAddress().getHostAddress();
-    var session = ConnectionImpl.newProviderStream(route, remote, scope);
+    var connection = ConnectionImpl.newProviderStream(route, remote, scope);
     var provider = new DefaultClientConnection(providerId, new StreamConnectionAdapter(route, remote));
     validateAddress(provider, address);
-    return registerAdmittedConnection(session, provider);
+    return registerAdmittedConnection(connection, provider);
   }
 
   @Override
   public boolean attachAuthenticatedDatagram(DatagramSender datagramChannel, int datagramConvey,
-      Connection session, SocketAddress remote) {
-    if (session == null || !ConnectionContext.hasManagedStream(session) || datagramChannel == null
+      Connection connection, SocketAddress remote) {
+    if (connection == null || !ConnectionContext.hasManagedStream(connection) || datagramChannel == null
         || !datagramChannel.isAvailable()
-        || !DatagramAssociationScope.matches(ConnectionContext.require(session).namedStreamScope(),
+        || !DatagramAssociationScope.matches(ConnectionContext.require(connection).namedStreamScope(),
             datagramChannel)
-        || datagramConvey < 0 || !DatagramAssociationPolicy.matchesPeer(session.getReliableRemoteAddress(), remote)) {
+        || datagramConvey < 0 || !DatagramAssociationPolicy.matchesPeer(connection.getReliableRemoteAddress(), remote)) {
       return false;
     }
     lock.writeLock().lock();
     try {
       // Serialize attachment with removal, and reject reattachment and convey collisions.
-      if (sessionByIds.get(session.getId()) != session || !session.isActivated()
-          || !session.isAssociatedToPlayer(Connection.AssociatedState.DONE)
-          || sessionByDatagrams.containsKey(datagramConvey)
-          || !DatagramAssociationScope.matches(ConnectionContext.require(session).namedStreamScope(),
+      if (connectionByIds.get(connection.getId()) != connection || !connection.isActivated()
+          || !connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)
+          || connectionByDatagrams.containsKey(datagramConvey)
+          || !DatagramAssociationScope.matches(ConnectionContext.require(connection).namedStreamScope(),
               datagramChannel)
-          || session.hasDatagramAssociation()) {
+          || connection.hasDatagramAssociation()) {
         return false;
       }
 
-      ConnectionContext.require(session).setDatagramRemoteAddress(remote);
-      ConnectionContext.require(session).configureDatagramChannel(datagramChannel, datagramConvey);
-      sessionByDatagrams.put(datagramConvey, session);
+      ConnectionContext.require(connection).setDatagramRemoteAddress(remote);
+      ConnectionContext.require(connection).configureDatagramChannel(datagramChannel, datagramConvey);
+      connectionByDatagrams.put(datagramConvey, connection);
       return true;
     } finally {
       lock.writeLock().unlock();
@@ -167,7 +167,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   public Connection getConnectionByDatagram(int datagramConvey) {
     lock.readLock().lock();
     try {
-      return sessionByDatagrams.get(datagramConvey);
+      return connectionByDatagrams.get(datagramConvey);
     } finally {
       lock.readLock().unlock();
     }
@@ -177,7 +177,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   public Connection getConnectionById(long id) {
     lock.readLock().lock();
     try {
-      return sessionByIds.get(id);
+      return connectionByIds.get(id);
     } finally {
       lock.readLock().unlock();
     }
@@ -220,11 +220,11 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     String address = remote.getAddress().getHostAddress();
     boolean registered = false;
     try {
-      configureSession(connection);
+      configureConnection(connection);
       registerConnectionBinding(connection, provider);
       lock.writeLock().lock();
       try {
-        sessionByIds.put(connection.getId(), connection);
+        connectionByIds.put(connection.getId(), connection);
         registered = true;
         updateSnapshot();
         ConnectionContext.require(connection).activate();
@@ -284,40 +284,40 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public void removeConnection(Connection session) {
-    if (session == null) {
+  public void removeConnection(Connection connection) {
+    if (connection == null) {
       return;
     }
     lock.writeLock().lock();
     try {
-      if (session.hasDatagramAssociation()) {
-        sessionByDatagrams.remove(session.getDatagramConveyId(), session);
-        ConnectionContext.require(session).configureDatagramChannel(null, Connection.EMPTY_DATAGRAM_CONVEY_ID);
+      if (connection.hasDatagramAssociation()) {
+        connectionByDatagrams.remove(connection.getDatagramConveyId(), connection);
+        ConnectionContext.require(connection).configureDatagramChannel(null, Connection.EMPTY_DATAGRAM_CONVEY_ID);
       }
-      if (sessionByIds.get(session.getId()) != session) {
+      if (connectionByIds.get(connection.getId()) != connection) {
         return;
       }
-      sessionByIds.remove(session.getId());
+      connectionByIds.remove(connection.getId());
       updateSnapshot();
     } finally {
       lock.writeLock().unlock();
     }
-    retireConnectionBinding(session);
+    retireConnectionBinding(connection);
     if (onConnectionRemoved != null) {
-      onConnectionRemoved.accept(session.getId());
+      onConnectionRemoved.accept(connection.getId());
     }
   }
 
   @Override
   public List<Connection> getSnapshotConnectionsList() {
-    return snapshotSessionsList;
+    return snapshotConnectionsList;
   }
 
   @Override
   public List<Connection> getConnectionsList() {
     lock.readLock().lock();
     try {
-      return new ArrayList<>(sessionByIds.values());
+      return new ArrayList<>(connectionByIds.values());
     } finally {
       lock.readLock().unlock();
     }
@@ -325,14 +325,14 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
 
   @Override
   public int getSnapshotConnectionCount() {
-    return snapshotSessionCount;
+    return snapshotConnectionCount;
   }
 
   @Override
   public int getConnectionCount() {
     lock.readLock().lock();
     try {
-      return sessionByIds.size();
+      return connectionByIds.size();
     } finally {
       lock.readLock().unlock();
     }
@@ -412,28 +412,28 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   private void updateSnapshot() {
-    snapshotSessionsList = List.copyOf(sessionByIds.values());
-    snapshotSessionCount = snapshotSessionsList.size();
+    snapshotConnectionsList = List.copyOf(connectionByIds.values());
+    snapshotConnectionCount = snapshotConnectionsList.size();
   }
 
-  private OutboundQueue configureNewOutboundQueue(Connection session) {
+  private OutboundQueue configureNewOutboundQueue(Connection connection) {
     var outboundQueue = OutboundQueueImpl.newInstance();
     var operationalHistory = history;
     boolean diagnostics = monitoring;
     if (diagnostics || operationalHistory != null) {
-      outboundQueue.enableMonitoring(diagnostics, operationalHistory, session.getId(), String.valueOf(session.getTransportKind()));
+      outboundQueue.enableMonitoring(diagnostics, operationalHistory, connection.getId(), String.valueOf(connection.getTransportKind()));
     }
     outboundQueue.configureMaxSize(outboundQueueSize);
     outboundQueue.configureOutboundQueuePolicy(outboundQueuePolicy);
     return outboundQueue;
   }
 
-  private void configureSession(Connection session) {
-    var context = ConnectionContext.require(session);
+  private void configureConnection(Connection connection) {
+    var context = ConnectionContext.require(connection);
     context.configureConnectionManager(this);
-    context.configureOutboundQueue(configureNewOutboundQueue(session));
+    context.configureOutboundQueue(configureNewOutboundQueue(connection));
     context.configureSlowConsumingOutboundQueueWarningThreshold(slowConsumingOutboundQueueWarningThreshold);
     context.configureConnectionFilter(connectionFilter);
-    ConnectionContext.require(session).configureMaxIdleTimeInSeconds(maxIdleTimeInSeconds);
+    ConnectionContext.require(connection).configureMaxIdleTimeInSeconds(maxIdleTimeInSeconds);
   }
 }

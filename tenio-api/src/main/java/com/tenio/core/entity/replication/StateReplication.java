@@ -37,7 +37,7 @@ public interface StateReplication extends AutoCloseable {
      * Registers empty state for a player.
      *
      * @param identity authenticated identity
-     * @param schema declared fields
+     * @param schema   declared fields
      * @return newly registered state
      */
     ReplicatedState createPlayer(String identity, Map<String, ReplicatedState.Definition> schema);
@@ -45,8 +45,8 @@ public interface StateReplication extends AutoCloseable {
     /**
      * Registers empty state for a room.
      *
-     * @param id room identifier
-     * @param owner optional authenticated owner
+     * @param id     room identifier
+     * @param owner  optional authenticated owner
      * @param schema declared fields
      * @return newly registered state
      */
@@ -82,7 +82,9 @@ public interface StateReplication extends AutoCloseable {
      */
     void removeRoom(long id);
 
-    /** Closes the registry and releases all state. */
+    /**
+     * Closes the registry and releases all state.
+     */
     @Override
     void close();
 }

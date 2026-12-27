@@ -22,8 +22,7 @@ flowchart TD
 ```
 
 - A Player is the public authenticated participant. Identity is application-defined;
-  an incarnation identifies one admitted lifetime. There is no separate public
-  Session object. The opaque `Player.getIncarnationId()` is optional before login
+  an incarnation identifies one admitted lifetime. Player owns the admitted lifecycle. The opaque `Player.getIncarnationId()` is optional before login
   and after permanent close; it is not an authentication token or a durable cross-process ID.
 - A Connection is physical and replaceable. It may have no Player before authentication.
 - Rooms and Channels reference Players but do not own authentication or physical I/O.

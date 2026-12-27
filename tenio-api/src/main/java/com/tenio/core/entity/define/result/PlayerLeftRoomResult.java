@@ -29,17 +29,17 @@ package com.tenio.core.entity.define.result;
  */
 public enum PlayerLeftRoomResult {
 
-  /**
-   * Success.
-   */
-  SUCCESS,
-  /**
-   * The player already left the room. It is considered as a successful result.
-   */
-  PLAYER_ALREADY_LEFT_ROOM;
+    /**
+     * Success.
+     */
+    SUCCESS,
+    /**
+     * The player already left the room. It is considered as a successful result.
+     */
+    PLAYER_ALREADY_LEFT_ROOM;
 
-  @Override
-  public String toString() {
-    return this.name();
-  }
+    @Override
+    public String toString() {
+        return this.name();
+    }
 }

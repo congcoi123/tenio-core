@@ -83,15 +83,15 @@ class FinalWriteFailureTest {
     FinalWriteFailureTest() {
     }
 
-    private Connection session() {
-        Connection session = mock(HistoricalConnectionContext.class);
-        when(session.isActivated()).thenReturn(true);
-        return session;
+    private Connection connection() {
+        Connection connection = mock(HistoricalConnectionContext.class);
+        when(connection.isActivated()).thenReturn(true);
+        return connection;
     }
 
-    private Packet packet(Connection session, boolean finalPacket) {
+    private Packet packet(Connection connection, boolean finalPacket) {
         var packet = PacketImpl.newInstance();
-        packet.setRecipients(List.of(session));
+        packet.setRecipients(List.of(connection));
         packet.setMarkedAsLast(finalPacket);
         packet.setData(new byte[]{1, 2});
         return packet;
@@ -106,7 +106,7 @@ class FinalWriteFailureTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void rejectedFinalPacketsCloseAtPacketAndByteBounds(boolean byteBound) throws Exception {
-        var session = session();
+        var connection = connection();
         var queue = OutboundQueueImpl.newInstance();
         queue.configureMaxSize(1);
         queue.configureOutboundQueuePolicy(new DefaultOutboundQueuePolicy());
@@ -115,13 +115,13 @@ class FinalWriteFailureTest {
         } else {
             queue.put(PacketImpl.newInstance());
         }
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         var statistics = mock(NetworkWriterStatistic.class);
         writer.setNetworkWriterStatistic(statistics);
-        writer.enqueuePacket(packet(session, true));
-        verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
-        verify(ConnectionContext.require(session)).addDroppedPackets(1);
+        writer.enqueuePacket(packet(connection, true));
+        verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+        verify(ConnectionContext.require(connection)).addDroppedPackets(1);
         verify(statistics).updateWrittenDroppedPacketsByFull(1);
     }
 
@@ -134,15 +134,15 @@ class FinalWriteFailureTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void unexpectedAdmissionFailureClosesOnlyFinalWritesAndStillPropagates(boolean finalPacket) throws Exception {
-        var session = session();
+        var connection = connection();
         var queue = mock(OutboundQueue.class);
         var failure = new IllegalStateException("queue failure");
         when(queue.put(any())).thenThrow(failure);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         assertSame(failure, assertThrows(IllegalStateException.class,
-                () -> writer.enqueuePacket(packet(session, finalPacket))));
-        verify(session, finalPacket ? Mockito.times(1) : never())
+                () -> writer.enqueuePacket(packet(connection, finalPacket))));
+        verify(connection, finalPacket ? Mockito.times(1) : never())
                 .close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
     }
 
@@ -153,66 +153,66 @@ class FinalWriteFailureTest {
      */
     @Test
     void admittedFinalPacketWaitsForTheWriter() throws Exception {
-        var session = session();
+        var connection = connection();
         var queue = mock(OutboundQueue.class);
         when(queue.put(any())).thenReturn(OutboundQueue.Admission.ENQUEUED);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
         writer.setThreadPoolSize(1);
         writer.onInitialized();
-        writer.enqueuePacket(packet(session, true));
-        verify(session, never()).close(any(), any());
+        writer.enqueuePacket(packet(connection, true));
+        verify(connection, never()).close(any(), any());
         writer.onShutdown();
     }
 
     /**
-     * Tests tcp encoding failure closes the final session and remains visible to the writer.
+     * Tests tcp encoding failure closes the final connection and remains visible to the writer.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    void tcpEncodingFailureClosesTheFinalSessionAndRemainsVisibleToTheWriter() throws Exception {
-        var session = session();
+    void tcpEncodingFailureClosesTheFinalConnectionAndRemainsVisibleToTheWriter() throws Exception {
+        var connection = connection();
         var queue = mock(OutboundQueue.class);
-        var packet = packet(session, true);
+        var packet = packet(connection, true);
         packet.setTransportKind(TransportKind.STREAM);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
         when(queue.peek()).thenReturn(packet);
         var socketWriter = mock(WriterHandler.class);
         var failure = new IllegalArgumentException("encoding failure");
-        doThrow(failure).when(socketWriter).send(queue, session, packet);
+        doThrow(failure).when(socketWriter).send(queue, connection, packet);
         var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
-        var method = ZeroWriterImpl.class.getDeclaredMethod("processSessionQueue", Connection.class, WriterHandler.class, WriterHandler.class);
+        var method = ZeroWriterImpl.class.getDeclaredMethod("processConnectionQueue", Connection.class, WriterHandler.class, WriterHandler.class);
         method.setAccessible(true);
         var thrown = assertThrows(InvocationTargetException.class,
-                () -> method.invoke(writer, session, socketWriter, mock(WriterHandler.class)));
+                () -> method.invoke(writer, connection, socketWriter, mock(WriterHandler.class)));
         assertSame(failure, thrown.getCause());
-        verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+        verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
     }
 
     /**
-     * Tests empty encoded final packet still closes the tcp session.
+     * Tests empty encoded final packet still closes the tcp connection.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    void emptyEncodedFinalPacketStillClosesTheTcpSession() throws Exception {
-        var session = session();
+    void emptyEncodedFinalPacketStillClosesTheTcpConnection() throws Exception {
+        var connection = connection();
         var channel = mock(SocketChannel.class);
         when(channel.isOpen()).thenReturn(true);
         when(channel.isConnected()).thenReturn(true);
-        when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
-        var packet = packet(session, true);
+        when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(channel);
+        var packet = packet(connection, true);
         packet.setData(new byte[0]);
         var encoder = mock(BinaryPacketEncoder.class);
         when(encoder.encode(packet)).thenReturn(packet);
         var handler = SocketWriterHandler.newInstance();
         handler.setPacketEncoder(encoder);
         var queue = mock(OutboundQueue.class);
-        handler.send(queue, session, packet);
+        handler.send(queue, connection, packet);
         verify(queue).take();
         verify(queue).clear();
-        verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+        verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
     }
 
     /**
@@ -222,8 +222,8 @@ class FinalWriteFailureTest {
      */
     @Test
     void responseFailureClosesAllMarkedRecipientsAndPreservesTheOriginalFailure() throws Exception {
-        var tcp = session();
-        var ws = session();
+        var tcp = connection();
+        var ws = connection();
         when(tcp.hasReliableRoute()).thenReturn(true);
         when(ws.hasReliableRoute()).thenReturn(true);
         var response = ResponseImpl.newInstance().setRecipientConnections(List.of(tcp, ws));
@@ -252,14 +252,14 @@ class FinalWriteFailureTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void webSocketBackpressureClosesOnlyFinalWrites(boolean finalPacket) throws Exception {
-        var session = session();
+        var connection = connection();
         var webSocket = NettyWebSocketImpl.newInstance(mock(EventManager.class));
         webSocket.setChannelLookup(ignored -> mock(Channel.class));
         var statistics = mock(NetworkWriterStatistic.class);
         webSocket.setNetworkWriterStatistic(statistics);
-        webSocket.write(packet(session, finalPacket));
+        webSocket.write(packet(connection, finalPacket));
         verify(statistics).updateWrittenDroppedPacketsByFull(1);
-        verify(session, finalPacket ? Mockito.times(1) : never())
+        verify(connection, finalPacket ? Mockito.times(1) : never())
                 .close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
     }
 
@@ -273,7 +273,7 @@ class FinalWriteFailureTest {
     @ValueSource(booleans = {false, true})
     void synchronousWebSocketFailuresCloseOnlyFinalWritesAndStillPropagate(boolean finalPacket) throws Exception {
         for (boolean encodingFailure : new boolean[]{false, true}) {
-            var session = session();
+            var connection = connection();
             var channel = mock(Channel.class);
             when(channel.isWritable()).thenReturn(true);
             var encoder = mock(BinaryPacketEncoder.class);
@@ -281,7 +281,7 @@ class FinalWriteFailureTest {
             if (encodingFailure) {
                 when(encoder.encode(any())).thenThrow(failure);
             } else {
-                when(encoder.encode(any())).thenReturn(packet(session, finalPacket));
+                when(encoder.encode(any())).thenReturn(packet(connection, finalPacket));
                 doAnswer(call -> {
                     ReferenceCountUtil.release(call.getArgument(0));
                     throw failure;
@@ -292,8 +292,8 @@ class FinalWriteFailureTest {
             webSocket.setNetworkWriterStatistic(mock(NetworkWriterStatistic.class));
             webSocket.setPacketEncoder(encoder);
             assertSame(failure, assertThrows(IllegalArgumentException.class,
-                    () -> webSocket.write(packet(session, finalPacket))));
-            verify(session, finalPacket ? Mockito.times(1) : never())
+                    () -> webSocket.write(packet(connection, finalPacket))));
+            verify(connection, finalPacket ? Mockito.times(1) : never())
                     .close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
         }
     }
@@ -307,7 +307,7 @@ class FinalWriteFailureTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void finalWebSocketWriteClosesAfterEitherFutureOutcome(boolean success) throws Exception {
-        var session = session();
+        var connection = connection();
         var channel = mock(Channel.class);
         when(channel.isWritable()).thenReturn(true);
         var promise = new DefaultChannelPromise(channel, ImmediateEventExecutor.INSTANCE);
@@ -316,18 +316,18 @@ class FinalWriteFailureTest {
             return promise;
         }).when(channel).writeAndFlush(any());
         var encoder = mock(BinaryPacketEncoder.class);
-        when(encoder.encode(any())).thenReturn(packet(session, true));
+        when(encoder.encode(any())).thenReturn(packet(connection, true));
         var webSocket = NettyWebSocketImpl.newInstance(mock(EventManager.class));
         webSocket.setChannelLookup(ignored -> channel);
         webSocket.setPacketEncoder(encoder);
         webSocket.setNetworkWriterStatistic(mock(NetworkWriterStatistic.class));
-        webSocket.write(packet(session, true));
-        verify(session, never()).close(any(), any());
+        webSocket.write(packet(connection, true));
+        verify(connection, never()).close(any(), any());
         if (success) {
             promise.setSuccess();
         } else {
             promise.setFailure(new IOException("asynchronous failure"));
         }
-        verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+        verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
     }
 }

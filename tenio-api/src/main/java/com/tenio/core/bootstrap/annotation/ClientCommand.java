@@ -81,7 +81,9 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
 @Documented
 public @interface ClientCommand {
 
-    /** Default maximum outstanding ordered requests. */
+    /**
+     * Default maximum outstanding ordered requests.
+     */
     int DEFAULT_MAILBOX_CAPACITY = 128;
 
     /**
@@ -113,7 +115,7 @@ public @interface ClientCommand {
     /**
      * Configures the ordered lane bound.
      *
-     * @return maximum outstanding requests for this session/room lane; must be positive
+     * @return maximum outstanding requests for this Player or room lane; must be positive
      */
     int mailboxCapacity() default DEFAULT_MAILBOX_CAPACITY;
 

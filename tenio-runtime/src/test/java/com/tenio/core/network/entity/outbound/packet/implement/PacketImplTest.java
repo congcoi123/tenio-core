@@ -200,10 +200,10 @@ class PacketImplTest {
      */
     @Test
     void testSetAndGetRecipients() {
-        Connection session = mock(ConnectionContext.class);
-        packet.setRecipients(List.of(session));
+        Connection connection = mock(ConnectionContext.class);
+        packet.setRecipients(List.of(connection));
         assertEquals(1, packet.getRecipients().size());
-        assertTrue(packet.getRecipients().contains(session));
+        assertTrue(packet.getRecipients().contains(connection));
     }
 
     /**

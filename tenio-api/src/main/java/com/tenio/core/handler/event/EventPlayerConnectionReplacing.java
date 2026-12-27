@@ -33,7 +33,7 @@ import com.tenio.core.network.entity.connection.Connection;
  *
  * <p>The existing connection is fenced against normal player traffic before this
  * callback. The proposed replacement has not yet been associated; attachment can
- * still fail. This event is not a session lifecycle transition and does
+ * still fail. This event is not a connection lifecycle transition and does
  * not indicate successful recovery or login.
  *
  * <p>Keep this callback for application-specific final messages, for example a

@@ -72,7 +72,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class NetworkImpl extends AbstractManager implements Network {
 
-  private final ConnectionManager sessionManager;
+  private final ConnectionManager connectionManager;
   private final JettyHttp httpService;
   private final NetworkReaderStatistic networkReaderStatistic;
   private final NetworkWriterStatistic networkWriterStatistic;
@@ -101,7 +101,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
     httpServiceInitialized = false;
 
-    sessionManager = ConnectionManagerImpl.newInstance(eventManager);
+    connectionManager = ConnectionManagerImpl.newInstance(eventManager);
     networkReaderStatistic = NetworkReaderStatistic.newInstance();
     networkWriterStatistic = NetworkWriterStatistic.newInstance();
 
@@ -180,8 +180,8 @@ public final class NetworkImpl extends AbstractManager implements Network {
       throw new IllegalStateException(
           "Named Stream topology cannot start in the current network lifecycle");
     }
-    if (!listeners.isEmpty() && (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
-        || !eventManager.hasSubscriber(ServerEvent.SESSION_WILL_BE_CLOSED))) {
+    if (!listeners.isEmpty() && (!eventManager.hasSubscriber(ServerEvent.CONNECTION_REQUESTED)
+        || !eventManager.hasSubscriber(ServerEvent.CONNECTION_CLOSE_REQUESTED))) {
       throw new IllegalStateException("Configured stream requires Core login and close handlers");
     }
     var opened = new LinkedHashMap<String, StreamEndpoint>();
@@ -195,7 +195,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
         if (scope == null) {
           scope = new DatagramAssociationScope(entry.getKey(), 0);
         }
-        var candidate = new StreamEndpoint(settings, eventManager, sessionManager, stagedDecoder,
+        var candidate = new StreamEndpoint(settings, eventManager, connectionManager, stagedDecoder,
             stagedEncoder, networkReaderStatistic, networkWriterStatistic,
             namedStreamAdmission::get, scope);
         opened.put(entry.getKey(), candidate);
@@ -302,7 +302,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
     try {
       for (var entry : configuredMessages.entrySet()) {
         var plan = entry.getValue();
-        var bridge = new MessageEndpoint(sessionManager,
+        var bridge = new MessageEndpoint(connectionManager,
             new MessageIngress(eventManager, stagedDecoder, networkReaderStatistic),
             stagedEncoder, networkWriterStatistic,
             namedStreamAdmission::get);
@@ -362,9 +362,9 @@ public final class NetworkImpl extends AbstractManager implements Network {
       DatagramAssociationScope scope) {
     try {
       var handler = DatagramIoHandlerImpl.newInstance(eventManager);
-      handler.setConnectionManager(sessionManager);
+      handler.setConnectionManager(connectionManager);
       handler.setNetworkReaderStatistic(networkReaderStatistic);
-      var ingress = new DatagramIngress(sessionManager, stagedDecoder, datagramPolicy,
+      var ingress = new DatagramIngress(connectionManager, stagedDecoder, datagramPolicy,
           networkReaderStatistic, handler, scope);
       var endpoint = plan.provider().bind(plan.config(), plan.maxPayloadBytes(), ingress);
       datagramServers.put(name, endpoint);
@@ -435,27 +435,27 @@ public final class NetworkImpl extends AbstractManager implements Network {
   public void setConnectionFilterClass(ConnectionFilter connectionFilter, int maxConnectionsPerIp) {
     connectionFilter.configureMaxConnectionsPerIp(maxConnectionsPerIp);
 
-    sessionManager.configureConnectionFilter(connectionFilter);
+    connectionManager.configureConnectionFilter(connectionFilter);
   }
 
   @Override
-  public void setSessionMaxIdleTimeInSeconds(int seconds) {
-    sessionManager.configureMaxIdleTimeInSeconds(seconds);
+  public void setConnectionIdleTimeoutSeconds(int seconds) {
+    connectionManager.configureMaxIdleTimeInSeconds(seconds);
   }
 
   @Override
   public void setConnectionSlowConsumingOutboundQueueWarningThreshold(int threshold) {
-    sessionManager.configureSlowConsumingOutboundQueueWarningThreshold(threshold);
+    connectionManager.configureSlowConsumingOutboundQueueWarningThreshold(threshold);
   }
 
   @Override
   public void setConnectionOutboundQueuePolicy(OutboundQueuePolicy outboundQueuePolicy) {
-    sessionManager.configureOutboundQueuePolicy(outboundQueuePolicy);
+    connectionManager.configureOutboundQueuePolicy(outboundQueuePolicy);
   }
 
   @Override
   public void setConnectionOutboundQueueSize(int queueSize) {
-    sessionManager.configureOutboundQueueSize(queueSize);
+    connectionManager.configureOutboundQueueSize(queueSize);
   }
 
   @Override
@@ -475,7 +475,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   @Override
   public ConnectionManager getConnectionManager() {
-    return sessionManager;
+    return connectionManager;
   }
 
   @Override

@@ -36,7 +36,7 @@ import java.util.concurrent.BlockingQueue;
 /**
  * Interface for handling network packet writing operations.
  * This interface defines the core functionality for managing packet transmission,
- * session management, and network statistics tracking.
+ * connection management, and network statistics tracking.
  *
  * <p>Key features:
  * <ul>
@@ -59,32 +59,32 @@ import java.util.concurrent.BlockingQueue;
 public interface WriterHandler {
 
   /**
-   * Sends a packet to a session.
+   * Sends a packet to a connection.
    *
    * @param outboundQueue the {@link OutboundQueue}
-   * @param session     the {@link Connection}
+   * @param connection     the {@link Connection}
    * @param packet      the {@link Packet}
    */
-  void send(OutboundQueue outboundQueue, Connection session, Packet packet);
+  void send(OutboundQueue outboundQueue, Connection connection, Packet packet);
 
   /**
-   * Retrieves a blocking queue of all sessions.
+   * Retrieves a blocking queue of all connections.
    *
-   * @param sessionId the session id of which is used to determine which queue it should belong to
+   * @param connectionId the connection id of which is used to determine which queue it should belong to
    * @return the blocking queue of all {@link Connection}s
    * @see BlockingQueue
    * @see ConnectionTicketsQueueManager
    */
-  BlockingQueue<Connection> getSessionTicketsQueue(long sessionId);
+  BlockingQueue<Connection> getConnectionTicketsQueue(long connectionId);
 
   /**
    * Sets a blocking queues manager.
    *
-   * @param sessionTicketsQueueManager an instance of {@link ConnectionTicketsQueueManager} which
+   * @param connectionTicketsQueueManager an instance of {@link ConnectionTicketsQueueManager} which
    *                                   manages blocking queues of all {@link Connection}s
    * @see BlockingQueue
    */
-  void setSessionTicketsQueueManager(ConnectionTicketsQueueManager sessionTicketsQueueManager);
+  void setConnectionTicketsQueueManager(ConnectionTicketsQueueManager connectionTicketsQueueManager);
 
   /**
    * Retrieves a packet encoder.

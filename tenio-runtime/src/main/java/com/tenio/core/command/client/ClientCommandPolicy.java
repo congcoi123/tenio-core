@@ -59,7 +59,7 @@ public interface ClientCommandPolicy {
      * Unknown resolved codes are also rejected. Command mode never emits
      * RECEIVED_MESSAGE_FROM_PLAYER, including on rejection. Resolved commands go through the
      * manager's rate limits and execution mode. Without a policy or registered commands at startup,
-     * event mode remains active instead. This method may run concurrently across sessions;
+     * event mode remains active instead. This method may run concurrently across connections;
      * implementations must be thread-safe and should not mutate data.
      *
      * @param message decoded application message, with the UDP envelope already removed

@@ -26,12 +26,12 @@ package com.tenio.core.entity.internal;
 
 import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.session.internal.PlayerIncarnation;
+import com.tenio.core.entity.internal.PlayerIncarnation;
 import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Internal player binding capability. The framework publishes the session reference
+ * Internal player binding capability. The framework publishes the incarnation reference
  * and changes its physical owner using the player instance itself. Application
  * handlers receive Player; custom player implementations should extend DefaultPlayer
  * or implement this contract with equivalent atomic ownership behavior.
@@ -53,7 +53,7 @@ public interface PlayerOwnership extends Player {
     if (player instanceof PlayerOwnership ownership) {
       return ownership;
     }
-    throw new IllegalArgumentException("Player has no session ownership capability");
+    throw new IllegalArgumentException("Player has no incarnation ownership capability");
   }
 
   /**
@@ -76,10 +76,10 @@ public interface PlayerOwnership extends Player {
   }
 
   /**
-   * Publishes or clears the exact session reference. Intended for runtime ownership
+   * Publishes or clears the exact incarnation reference. Intended for runtime ownership
    * management, not for authenticating a player or changing a physical connection.
    *
-   * @param expected the current reference, or null when no session is published
+   * @param expected the current reference, or null when no incarnation is published
    * @param replacement the new reference, or null to clear the expected reference
    * @return whether the expected reference was replaced
    * @since 2.0.0

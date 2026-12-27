@@ -49,7 +49,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Exercises datagram io handler impl behavior through {@code testNewInstanceCreatesHandler}, {@code
- * testChannelReadEmitsDatagramChannelReadMessageFirstTime}, {@code testSessionReadEmitsSessionReadMessage} and
+ * testChannelReadEmitsDatagramChannelReadMessageFirstTime}, {@code testConnectionReadEmitsConnectionReadMessage} and
  * related scenarios.
  */
 @DisplayName("Unit Test Cases For DatagramIoHandlerImpl")
@@ -101,17 +101,17 @@ class DatagramIoHandlerImplTest {
   }
 
   /**
-   * Tests sessionRead emits SESSION_READ_MESSAGE.
+   * Tests connectionRead emits CONNECTION_READ_MESSAGE.
    */
   @Test
-  @DisplayName("sessionRead emits SESSION_READ_MESSAGE")
-  void testSessionReadEmitsSessionReadMessage() {
-    Connection session = mock(ConnectionContext.class);
+  @DisplayName("connectionRead emits CONNECTION_READ_MESSAGE")
+  void testConnectionReadEmitsConnectionReadMessage() {
+    Connection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
 
-    handler.sessionRead(session, message);
+    handler.connectionRead(connection, message);
 
-    verify(eventManager).emit(ServerEvent.SESSION_READ_MESSAGE, session, message);
+    verify(eventManager).emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message);
   }
 
   /**
@@ -127,49 +127,49 @@ class DatagramIoHandlerImplTest {
   }
 
   /**
-   * Tests sessionException closes session.
+   * Tests connectionException closes connection.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  @DisplayName("sessionException closes session")
-  void testSessionExceptionEmitsSessionOccurredException() throws IOException {
-    Connection session = mock(ConnectionContext.class);
-    Exception exception = new RuntimeException("session error");
+  @DisplayName("connectionException closes connection")
+  void testConnectionExceptionEmitsConnectionOccurredException() throws IOException {
+    Connection connection = mock(ConnectionContext.class);
+    Exception exception = new RuntimeException("connection error");
 
-    handler.sessionException(session, exception);
+    handler.connectionException(connection, exception);
 
-    verify(session).close();
+    verify(connection).close();
   }
 
   /**
-   * Tests sessionRead with InboundQueueFullException updates dropped packets statistic.
+   * Tests connectionRead with InboundQueueFullException updates dropped packets statistic.
    */
   @Test
-  @DisplayName("sessionRead with InboundQueueFullException updates dropped packets statistic")
-  void testSessionReadWithFullQueueUpdatesDroppedPackets() {
-    Connection session = mock(ConnectionContext.class);
+  @DisplayName("connectionRead with InboundQueueFullException updates dropped packets statistic")
+  void testConnectionReadWithFullQueueUpdatesDroppedPackets() {
+    Connection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     ((AbstractIoHandler) handler).setNetworkReaderStatistic(statistic);
-    when(eventManager.emit(ServerEvent.SESSION_READ_MESSAGE, session, message)).thenReturn(false);
+    when(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message)).thenReturn(false);
 
-    assertDoesNotThrow(() -> handler.sessionRead(session, message));
+    assertDoesNotThrow(() -> handler.connectionRead(connection, message));
 
     verify(statistic).updateReadDroppedPackets(1);
   }
 
   /**
-   * Tests sessionException when session.close() throws IOException does not propagate.
+   * Tests connectionException when connection.close() throws IOException does not propagate.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  @DisplayName("sessionException when session.close() throws IOException does not propagate")
-  void testSessionExceptionWithIOExceptionDoesNotPropagate() throws IOException {
-    Connection session = mock(ConnectionContext.class);
-    doThrow(new IOException("close error")).when(session).close();
+  @DisplayName("connectionException when connection.close() throws IOException does not propagate")
+  void testConnectionExceptionWithIOExceptionDoesNotPropagate() throws IOException {
+    Connection connection = mock(ConnectionContext.class);
+    doThrow(new IOException("close error")).when(connection).close();
 
-    assertDoesNotThrow(() -> handler.sessionException(session, new RuntimeException("err")));
+    assertDoesNotThrow(() -> handler.connectionException(connection, new RuntimeException("err")));
   }
 }

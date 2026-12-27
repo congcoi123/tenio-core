@@ -34,7 +34,7 @@ import java.util.concurrent.CompletionStage;
 
 /**
  * One physical connection. It is deliberately separate from a TenIO player
- * session and contains no transport-library-specific objects.
+ * connection and contains no transport-library-specific objects.
  *
  * @since 2.0.0
  */

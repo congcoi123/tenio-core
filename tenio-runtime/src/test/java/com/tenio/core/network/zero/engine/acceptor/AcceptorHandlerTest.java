@@ -44,6 +44,7 @@ import com.tenio.core.network.utility.SocketUtility;
 import com.tenio.core.network.zero.engine.listener.ZeroReaderListener;
 import com.tenio.core.network.zero.handler.SocketIoHandler;
 import com.tenio.core.transport.channel.ReliableStreamRegistration;
+import com.tenio.core.transport.api.ClientConnection;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
@@ -186,7 +187,7 @@ class AcceptorHandlerTest {
     try {
       client.connect(new InetSocketAddress("127.0.0.1", port));
       assertDoesNotThrow(() -> handler.running());
-      verify(ioHandler, timeout(1000)).connectionException(any(), any());
+      verify(ioHandler, timeout(1000)).connectionException(any(ClientConnection.class), any());
       verify(ioHandler, timeout(1000)).channelInactive(any(), any(),
           eq(ConnectionDisconnectMode.REFUSED_CONNECTION));
     } finally {

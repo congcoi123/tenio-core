@@ -133,7 +133,7 @@ public interface Response {
     DeliveryOptions getDeliveryOptions();
 
     /**
-     * Writes down the content data to sessions for sending to client sides.
+     * Writes down the content data to connections for sending to client sides.
      */
     void write();
 

@@ -87,12 +87,12 @@ class RecoveryRetentionTest {
     void enrollmentSelectsRecoveryOrLegacyRetention(boolean enrolled, boolean legacyKeep,
                                                     ConnectionDisconnectMode reason, boolean retained) throws Exception {
         var player = RecoveryManagerTest.player("alice");
-        Connection session = mock(ConnectionContext.class);
+        Connection connection = mock(ConnectionContext.class);
         var players = mock(PlayerManager.class);
         var api = mock(ServerApi.class);
-        when(session.getName()).thenReturn("alice");
-        when(ConnectionContext.require(session).beginPlayerAssociationClose()).thenReturn(true);
-        when(player.getConnection()).thenReturn(Optional.of(session));
+        when(connection.getName()).thenReturn("alice");
+        when(ConnectionContext.require(connection).beginPlayerAssociationClose()).thenReturn(true);
+        when(player.getConnection()).thenReturn(Optional.of(connection));
         when(players.getPlayerByIdentity("alice")).thenReturn(player);
         var policy = new RecoveryManagerTest.Policy();
         try (var manager = new DefaultRecoveryManager(policy, ignored -> {})) {
@@ -101,15 +101,15 @@ class RecoveryRetentionTest {
             processor.setPlayerManager(players);
             processor.setKeepPlayerOnDisconnection(legacyKeep);
             processor.configureRecovery(manager, policy);
-            var method = ConnectionLifecycleImpl.class.getDeclaredMethod("processSessionWillBeClosed",
+            var method = ConnectionLifecycleImpl.class.getDeclaredMethod("processConnectionWillBeClosed",
                     Connection.class, ConnectionDisconnectMode.class, PlayerDisconnectMode.class);
             method.setAccessible(true);
             var playerReason = reason == ConnectionDisconnectMode.CLIENT_REQUEST
                     ? PlayerDisconnectMode.CLIENT_REQUEST
                     : reason == ConnectionDisconnectMode.IDLE ? PlayerDisconnectMode.IDLE : PlayerDisconnectMode.CONNECTION_LOST;
-            method.invoke(processor, session, reason, playerReason);
+            method.invoke(processor, connection, reason, playerReason);
             verify(PlayerOwnership.require(player)).setConnection(null);
-            verify(ConnectionContext.require(session)).remove();
+            verify(ConnectionContext.require(connection)).remove();
             if (retained) {
                 verify(player, never()).clean();
                 verify(players, never()).removePlayerByIdentity(any());
@@ -133,11 +133,11 @@ class RecoveryRetentionTest {
     @Test
     void replacementFenceStillPreventsCleanupOfThePlayerBeingHandedOver() throws Exception {
         var player = RecoveryManagerTest.player("alice");
-        var session = ConnectionImpl.newInstance();
-        ConnectionContext.require(session).configureConnectionManager(mock(ConnectionManager.class));
-        ConnectionContext.require(session).setAssociatedToPlayer(Connection.AssociatedState.DONE);
-        ConnectionContext.require(session).prepareForReplacement();
-        assertFalse(ConnectionContext.require(session).beginPlayerAssociationClose());
+        var connection = ConnectionImpl.newInstance();
+        ConnectionContext.require(connection).configureConnectionManager(mock(ConnectionManager.class));
+        ConnectionContext.require(connection).setAssociatedToPlayer(Connection.AssociatedState.DONE);
+        ConnectionContext.require(connection).prepareForReplacement();
+        assertFalse(ConnectionContext.require(connection).beginPlayerAssociationClose());
         var players = mock(PlayerManager.class);
         var api = mock(ServerApi.class);
         var policy = new RecoveryManagerTest.Policy();
@@ -146,10 +146,10 @@ class RecoveryRetentionTest {
             var processor = ConnectionLifecycleImpl.newInstance(mock(EventManager.class), api, mock(DatagramChannelManager.class));
             processor.setPlayerManager(players);
             processor.configureRecovery(manager, policy);
-            var method = ConnectionLifecycleImpl.class.getDeclaredMethod("processSessionWillBeClosed",
+            var method = ConnectionLifecycleImpl.class.getDeclaredMethod("processConnectionWillBeClosed",
                     Connection.class, ConnectionDisconnectMode.class, PlayerDisconnectMode.class);
             method.setAccessible(true);
-            method.invoke(processor, session, ConnectionDisconnectMode.RECONNECTION, PlayerDisconnectMode.RECONNECTION);
+            method.invoke(processor, connection, ConnectionDisconnectMode.RECONNECTION, PlayerDisconnectMode.RECONNECTION);
             verify(player, never()).clean();
             verify(players, never()).getPlayerByIdentity(any());
             verify(api, never()).unsubscribeFromAllChannels(any());

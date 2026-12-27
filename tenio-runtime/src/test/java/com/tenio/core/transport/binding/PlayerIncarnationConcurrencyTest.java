@@ -22,15 +22,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.transport.session;
+package com.tenio.core.transport.binding;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.tenio.core.session.internal.PlayerIncarnation;
-import com.tenio.core.session.internal.PlayerIncarnationRegistry;
+import com.tenio.core.entity.internal.PlayerIncarnation;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -41,13 +41,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /** Deterministic start-barrier tests for lifecycle operations that may race in production. */
-@DisplayName("Logical player session lifecycle concurrency")
-class SessionConcurrencyTest {
+@DisplayName("Logical player incarnation lifecycle concurrency")
+class PlayerIncarnationConcurrencyTest {
 
     /**
      * Creates a test instance for JUnit.
      */
-    SessionConcurrencyTest() {
+    PlayerIncarnationConcurrencyTest() {
     }
 
   private static final String PLAYER_ID = "concurrent-player";
@@ -90,18 +90,18 @@ class SessionConcurrencyTest {
 
     var current = registry.currentBinding(PLAYER_ID).orElseThrow();
     assertNotNull(replacement.get());
-    assertSame(first.session(), current.session());
+    assertSame(first.incarnation(), current.incarnation());
     assertTrue(current.physicalConnectionId() == 2L);
     assertFalse(registry.unbind(PLAYER_ID, first.physicalConnectionId(), first.generation()));
   }
 
   /**
-   * Tests recovery completion racing permanent close cannot resurrect a closed session.
+   * Tests recovery completion racing permanent close cannot resurrect a closed incarnation.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("Recovery completion racing permanent close cannot resurrect a closed session")
+  @DisplayName("Recovery completion racing permanent close cannot resurrect a closed incarnation")
   void recoveryVersusClose() throws Exception {
     var registry = new PlayerIncarnationRegistry();
     var physical = registry.bind(PLAYER_ID, 1L);
@@ -111,7 +111,7 @@ class SessionConcurrencyTest {
     race(() -> registry.finishRecovery(claim), () -> registry.close(PLAYER_ID));
 
     assertTrue(registry.find(PLAYER_ID).isEmpty());
-    assertTrue(physical.session().state() == PlayerIncarnation.State.CLOSED);
+    assertTrue(physical.incarnation().state() == PlayerIncarnation.State.CLOSED);
     assertFalse(registry.finishRecovery(claim));
   }
 
@@ -133,10 +133,10 @@ class SessionConcurrencyTest {
     var current = registry.currentBinding(PLAYER_ID);
     if (current.isPresent()) {
       assertNotNull(rebound.get());
-      assertSame(rebound.get().session(), current.orElseThrow().session());
-      assertTrue(current.orElseThrow().session().state() == PlayerIncarnation.State.ACTIVE);
+      assertSame(rebound.get().incarnation(), current.orElseThrow().incarnation());
+      assertTrue(current.orElseThrow().incarnation().state() == PlayerIncarnation.State.ACTIVE);
     } else {
-      assertTrue(initial.session().state() == PlayerIncarnation.State.CLOSED);
+      assertTrue(initial.incarnation().state() == PlayerIncarnation.State.CLOSED);
     }
   }
 

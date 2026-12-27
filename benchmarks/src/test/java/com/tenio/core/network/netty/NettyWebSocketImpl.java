@@ -70,7 +70,7 @@ public final class NettyWebSocketImpl extends AbstractManager implements NettyWe
     private int consumerWorkerSize;
 
     private ConnectionFilter connectionFilter;
-    private HistoricalWebSocketConnections sessionManager;
+    private HistoricalWebSocketConnections connectionManager;
     private Function<Connection, Channel> channelLookup = connection -> null;
     private BinaryPacketEncoder binaryPacketEncoder;
     private BinaryPacketDecoder binaryPacketDecoder;
@@ -116,7 +116,7 @@ public final class NettyWebSocketImpl extends AbstractManager implements NettyWe
         }
 
         listener.prepare(producerWorkerSize, consumerWorkerSize, senderBufferSize, receiverBufferSize,
-                NettyWsInitializer.newInstance(eventManager, sessionManager, connectionFilter,
+                NettyWsInitializer.newInstance(eventManager, connectionManager, connectionFilter,
                         binaryPacketDecoder, networkReaderStatistic, sslContext, usingSsl));
     }
 
@@ -257,8 +257,8 @@ public final class NettyWebSocketImpl extends AbstractManager implements NettyWe
     }
 
     @Override
-    public void setConnectionManager(HistoricalWebSocketConnections sessionManager) {
-        this.sessionManager = sessionManager;
+    public void setConnectionManager(HistoricalWebSocketConnections connectionManager) {
+        this.connectionManager = connectionManager;
     }
 
     @Override
@@ -292,17 +292,17 @@ public final class NettyWebSocketImpl extends AbstractManager implements NettyWe
         byte[] encodedData = null;
         var iterator = packet.getRecipients().iterator();
         while (iterator.hasNext()) {
-            var session = iterator.next();
-            if (session.isActivated()) {
+            var connection = iterator.next();
+            if (connection.isActivated()) {
                 boolean scheduled = false;
                 try {
-                    Channel channel = channelLookup.apply(session);
+                    Channel channel = channelLookup.apply(connection);
                     if (!channel.isWritable()) {
-                        ConnectionContext.require(session).addDroppedPackets(1);
+                        ConnectionContext.require(connection).addDroppedPackets(1);
                         networkWriterStatistic.updateWrittenDroppedPacketsByFull(1);
-                        if (isWarnEnabled() && ConnectionContext.require(session).pollOutboundQueueFullWarning()) {
+                        if (isWarnEnabled() && ConnectionContext.require(connection).pollOutboundQueueFullWarning()) {
                             warn("[Outbound Queue Full] Rejected WebSocket packet; channel is not writable; "
-                                    + "sessionId: ", session.getId());
+                                    + "connectionId: ", connection.getId());
                         }
                         continue;
                     }
@@ -312,34 +312,34 @@ public final class NettyWebSocketImpl extends AbstractManager implements NettyWe
                     }
                     ChannelFuture writeFuture = channel
                             .writeAndFlush(new BinaryWebSocketFrame(Unpooled.wrappedBuffer(encodedData)));
-                    ConnectionContext.require(session).addWrittenBytes(originalSize);
+                    ConnectionContext.require(connection).addWrittenBytes(originalSize);
                     networkWriterStatistic.updateWrittenBytes(originalSize);
                     networkWriterStatistic.updateWrittenPackets(1);
                     if (packet.isMarkedAsLast()) {
-                        writeFuture.addListener(future -> closeAfterFinalWrite(session));
+                        writeFuture.addListener(future -> closeAfterFinalWrite(connection));
                     }
                     scheduled = true;
                 } finally {
                     if (!scheduled && packet.isMarkedAsLast()) {
-                        closeAfterFinalWrite(session);
+                        closeAfterFinalWrite(connection);
                     }
                 }
             } else {
                 if (isDebugEnabled()) {
-                    debug("WRITE WEBSOCKET CHANNEL", "Session is inactivated: ", session.toString());
+                    debug("WRITE WEBSOCKET CHANNEL", "Connection is inactivated: ", connection.toString());
                 }
             }
         }
     }
 
-    private void closeAfterFinalWrite(Connection session) {
+    private void closeAfterFinalWrite(Connection connection) {
         try {
-            if (session.isActivated()) {
-                session.close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+            if (connection.isActivated()) {
+                connection.close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
             }
         } catch (IOException | RuntimeException closeFailure) {
             if (isErrorEnabled()) {
-                error(closeFailure, "Unable to close WebSocket session after final write: ", session.getId());
+                error(closeFailure, "Unable to close WebSocket connection after final write: ", connection.getId());
             }
         }
     }

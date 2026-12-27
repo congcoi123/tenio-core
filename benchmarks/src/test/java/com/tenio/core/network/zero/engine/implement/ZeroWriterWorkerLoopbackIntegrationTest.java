@@ -75,12 +75,12 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
     }
 
   /**
-   * Tests worker consumes the real session ticket and dispatches a partial TCP write.
+   * Tests worker consumes the real connection ticket and dispatches a partial TCP write.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("worker consumes the real session ticket and dispatches a partial TCP write")
+  @DisplayName("worker consumes the real connection ticket and dispatches a partial TCP write")
   void workerConsumesTicketAndDispatchesPartialWrite() throws Exception {
     try (ServerSocketChannel listener = ServerSocketChannel.open();
          SocketChannel client = SocketChannel.open();
@@ -93,7 +93,7 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
         server.setOption(StandardSocketOptions.SO_SNDBUF, 1024);
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
 
-        Connection session = mock(HistoricalConnectionContext.class);
+        Connection connection = mock(HistoricalConnectionContext.class);
         OutboundQueue outboundQueue = mock(OutboundQueue.class);
         Packet packet = mock(Packet.class);
         BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
@@ -102,15 +102,15 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
         Arrays.fill(payload, (byte) 0x6d);
         AtomicReference<byte[]> remainder = new AtomicReference<>();
 
-        when(session.getId()).thenReturn(0L);
-        when(session.isActivated()).thenReturn(true);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(outboundQueue);
-        when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(server);
-        when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(key);
+        when(connection.getId()).thenReturn(0L);
+        when(connection.isActivated()).thenReturn(true);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(outboundQueue);
+        when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(server);
+        when(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey()).thenReturn(key);
         when(outboundQueue.put(packet)).thenReturn(OutboundQueue.Admission.ENQUEUED);
         when(outboundQueue.isSnapshotEmpty()).thenReturn(false);
         when(outboundQueue.peek()).thenReturn(packet);
-        when(packet.getRecipients()).thenReturn(List.of(session));
+        when(packet.getRecipients()).thenReturn(List.of(connection));
         when(packet.isStream()).thenReturn(true);
         when(packet.isFragmented()).thenAnswer(invocation -> remainder.get() != null);
         when(packet.getFragmentBuffer()).thenAnswer(invocation -> remainder.get());
@@ -148,7 +148,7 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
           assertFalse(remainder.get().length == 0, "pending fragment must contain unsent bytes");
           verify(encoder).encode(packet);
           verify(outboundQueue, never()).take();
-          verify(session, never()).close(any(), any());
+          verify(connection, never()).close(any(), any());
 
           ConnectionTicketsQueueManager manager = getTicketManager(writer);
           assertTrue(manager.getQueueByElementId(0L).isEmpty(),
@@ -192,9 +192,9 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
         writer.initialize();
         try {
           for (int i = 0; i < keys.size(); i++) {
-            Connection session = mock(HistoricalConnectionContext.class);
-            when(session.getId()).thenReturn((long) i);
-            writer.registerWritableRetry(keys.get(i), i + 1L, session);
+            Connection connection = mock(HistoricalConnectionContext.class);
+            when(connection.getId()).thenReturn((long) i);
+            writer.registerWritableRetry(keys.get(i), i + 1L, connection);
             assertEquals(LegacyWritableRetryScheduler.SignalResult.ENQUEUED,
                 writer.signalWritableRetry(keys.get(i), i + 1L));
           }
@@ -239,8 +239,8 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
         SelectionKey key = server.register(selector, SelectionKey.OP_READ);
         var callbackEntered = new CountDownLatch(1);
         var releaseCallback = new CountDownLatch(1);
-        Connection session = mock(HistoricalConnectionContext.class);
-        when(session.getId()).thenAnswer(invocation -> {
+        Connection connection = mock(HistoricalConnectionContext.class);
+        when(connection.getId()).thenAnswer(invocation -> {
           callbackEntered.countDown();
           if (!releaseCallback.await(5, TimeUnit.SECONDS)) {
             throw new IllegalStateException("test did not release worker callback");
@@ -256,7 +256,7 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
         writer.initialize();
         Thread shutdownThread = null;
         try {
-          writer.registerWritableRetry(key, 77L, session);
+          writer.registerWritableRetry(key, 77L, connection);
           writer.start();
           writer.activate();
           assertEquals(LegacyWritableRetryScheduler.SignalResult.ENQUEUED,
@@ -316,15 +316,15 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
         Thread shutdownThread = null;
         try {
           for (int i = 0; i < 3; i++) {
-            Connection session = mock(HistoricalConnectionContext.class);
-            when(session.getId()).thenAnswer(invocation -> {
+            Connection connection = mock(HistoricalConnectionContext.class);
+            when(connection.getId()).thenAnswer(invocation -> {
               callbackEntered.countDown();
               if (!releaseCallbacks.await(5, TimeUnit.SECONDS)) {
                 throw new IllegalStateException("test did not release concurrent callbacks");
               }
               return invocation.getMock().hashCode() & 0x7fffffff;
             });
-            writer.registerWritableRetry(keys.get(i), i + 101L, session);
+            writer.registerWritableRetry(keys.get(i), i + 101L, connection);
           }
           writer.start();
           writer.activate();
@@ -363,7 +363,7 @@ class ZeroWriterWorkerLoopbackIntegrationTest {
   }
 
   private ConnectionTicketsQueueManager getTicketManager(ZeroWriterImpl writer) throws Exception {
-    var field = ZeroWriterImpl.class.getDeclaredField("sessionTicketsQueueManager");
+    var field = ZeroWriterImpl.class.getDeclaredField("connectionTicketsQueueManager");
     field.setAccessible(true);
     return (ConnectionTicketsQueueManager) field.get(writer);
   }

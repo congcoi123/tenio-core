@@ -136,7 +136,7 @@ public interface Packet {
     void hasLengthPrefixed(boolean lengthPrefixed);
 
     /**
-     * Retrieves a collection of sessions which play roles as recipients.
+     * Retrieves a collection of connections which play roles as recipients.
      *
      * @return an unmodifiable collection of {@link Connection}s and this can be empty
      * @see Collection
@@ -144,7 +144,7 @@ public interface Packet {
     Collection<Connection> getRecipients();
 
     /**
-     * Sets a collection of sessions which play roles as recipients.
+     * Sets a collection of connections which play roles as recipients.
      *
      * @param recipients a collection of {@link Connection}s and this can be empty
      * @see Collection
@@ -214,7 +214,7 @@ public interface Packet {
     boolean isMarkedAsLast();
 
     /**
-     * Marks this packet as the last one. After sending it, the session will be closed.
+     * Marks this packet as the last one. After sending it, the connection will be closed.
      *
      * @param markedAsLast determines if the packet is the last one or not
      * @since 0.5.0

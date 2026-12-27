@@ -50,7 +50,7 @@ import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.jetty.engine.JettyHttpServer;
-import com.tenio.core.session.internal.PlayerIncarnationRegistry;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.TransportProvider;
 import com.tenio.core.transport.netty.NettyWebSocketServer;
 import com.tenio.core.transport.nio.LocalDatagramDelivery;
@@ -164,7 +164,7 @@ class ConfiguredTransportLauncherTest {
         assertTrue(configLog.contains(queueSetting),
             () -> "Named startup did not report " + queueSetting + "\n" + configLog);
       }
-      for (String retired : List.of("PROP_MAX_SESSION_REQUEST_QUEUE_SIZE", "WORKER_SOCKET_READER",
+      for (String retired : List.of("PROP_MAX_CONNECTION_REQUEST_QUEUE_SIZE", "WORKER_SOCKET_READER",
           "WORKER_SOCKET_WRITER", "WORKER_WEBSOCKET_PRODUCER", "WORKER_WEBSOCKET_CONSUMER",
           "NETWORK_PROP_SOCKET_READER_BUFFER_SIZE", "NETWORK_PROP_WEBSOCKET_USING_SSL",
           "NETWORK_TCP_TRANSPORT_SELECTION")) {
@@ -352,7 +352,7 @@ class ConfiguredTransportLauncherTest {
 
         sendUdp(firstUdp, ports.udp(), -1, firstIdentity);
         var rejected = readTcpMap(first);
-        assertEquals("INVALID_SESSION_PROTOCOL", rejected.getString("result"));
+        assertEquals("INVALID_TRANSPORT_KIND", rejected.getString("result"));
         assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, rejected.getInteger("convey"));
         retiredConvey = authenticateUdp(paired, pairedUdp, ports.udp(), pairedIdentity);
         // Larger than the first Stream's reader buffer; the second defines the receive ceiling.
@@ -379,7 +379,7 @@ class ConfiguredTransportLauncherTest {
         assertEquals("nio-tcp", reply.getString("route"));
         assertEquals(-1, reply.getInteger("datagramPort"));
         sendUdp(pairedUdp, ports.udp(), -1, pairedIdentity);
-        assertEquals("INVALID_SESSION_PROTOCOL", readTcpMap(unpaired).getString("result"));
+        assertEquals("INVALID_TRANSPORT_KIND", readTcpMap(unpaired).getString("result"));
         int offset = child.log().length();
         sendUdp(pairedUdp, ports.udp(), retiredConvey, "udp-data-retired-scope");
         child.awaitLineAfter("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN", offset);
@@ -455,7 +455,7 @@ class ConfiguredTransportLauncherTest {
         String secondIdentity = loginStreamPlayer(second, "shared-b", "nio-tcp", ports.udp());
         String otherIdentity = loginStreamPlayer(other, "isolated-c", "nio-tcp", secondUdp);
         sendUdp(firstUdp, secondUdp, -1, firstIdentity);
-        assertEquals("INVALID_SESSION_PROTOCOL", readTcpMap(first).getString("result"));
+        assertEquals("INVALID_TRANSPORT_KIND", readTcpMap(first).getString("result"));
         int a = authenticateUdp(first, firstUdp, ports.udp(), firstIdentity);
         int b = authenticateUdp(second, secondPeer, ports.udp(), secondIdentity);
         int c = authenticateUdp(other, otherUdp, secondUdp, otherIdentity);
@@ -788,10 +788,10 @@ class ConfiguredTransportLauncherTest {
    * same application launcher with an unknown provider ID and setting. The packaged
    * invocation also checks the immutable framework artifacts before and after the test.
    *
-   * @throws Exception if compilation, admission, real session traffic, shutdown or a rejection fails
+   * @throws Exception if compilation, admission, real connection traffic, shutdown or a rejection fails
    */
   @Test
-  void independentStreamProviderJarSupportsRealSessionAndRebind() throws Exception {
+  void independentStreamProviderJarSupportsRealConnectionAndRebind() throws Exception {
     var before = packagedCoreHashes();
     var jars = buildExternalProbeJars();
     var ports = Ports.allocate();
@@ -923,7 +923,7 @@ class ConfiguredTransportLauncherTest {
    * @throws Exception if provider installation or application acceptance fails
    */
   @Test
-  void independentMessageProviderJarSupportsRealSessionAndRebind() throws Exception {
+  void independentMessageProviderJarSupportsRealConnectionAndRebind() throws Exception {
     var before = packagedCoreHashes();
     var jars = buildExternalProbeJars();
     var ports = Ports.allocate();
@@ -1363,7 +1363,7 @@ class ConfiguredTransportLauncherTest {
         // Even a repeated explicit authentication cannot replace the staged physical UDP binding.
         sendUdp(rival, ports.udp(), -1, stagedIdentity);
         var duplicate = readTcpMap(staged);
-        assertEquals("INVALID_SESSION_PROTOCOL", duplicate.getString("result"));
+        assertEquals("INVALID_TRANSPORT_KIND", duplicate.getString("result"));
         assertEquals(-1, duplicate.getInteger("convey"));
 
         // TCP remains usable after both accepted and rejected UDP traffic.
@@ -1586,7 +1586,7 @@ class ConfiguredTransportLauncherTest {
           start.await(8, TimeUnit.SECONDS);
           first.shutdownOutput();
           assertPeerClosed(first);
-          child.awaitTwoSessions();
+          child.awaitTwoConnections();
           firstUdp.setSoTimeout(750);
           sendUdp(firstUdp, ports.udp(), firstConvey, "udp-data-retired-recovery");
           child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
@@ -1701,14 +1701,14 @@ class ConfiguredTransportLauncherTest {
             // A WebSocket owner cannot inherit or authenticate a TCP-only UDP association.
             sendUdp(oldUdp, ports.udp(), -1, identity);
             var rejectedUdp = nextWeb.readMap();
-            assertEquals("INVALID_SESSION_PROTOCOL", rejectedUdp.getString("result"));
+            assertEquals("INVALID_TRANSPORT_KIND", rejectedUdp.getString("result"));
             assertEquals(-1, rejectedUdp.getInteger("convey"));
             assertThrows(SocketTimeoutException.class, () -> readUdp(oldUdp));
             mutateRecoveredWebPlayer(nextWeb, 3);
 
             // Now detach the physical browser connection, then recover to a fresh TCP route.
             nextWeb.disconnect();
-            child.awaitTwoSessions();
+            child.awaitTwoConnections();
             try (var finalTcp = connect(ports.tcp());
                  var finalUdp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
               sendRecovery(finalTcp, identity, webToken, 3);
@@ -1744,7 +1744,7 @@ class ConfiguredTransportLauncherTest {
   }
 
   /**
-   * Verifies session recovery in both directions between the named stream and message providers.
+   * Verifies connection recovery in both directions between the named stream and message providers.
    *
    * @throws Exception if a connection, ownership fence or recovered application state fails
    */
@@ -1999,7 +1999,7 @@ class ConfiguredTransportLauncherTest {
         // Explicit TCP EOF retires the authenticated UDP mapping while the other routes stay up.
         departing.shutdownOutput();
         assertPeerClosed(departing);
-        child.awaitTwoSessions();
+        child.awaitTwoConnections();
         departingUdp.setSoTimeout(750);
         sendUdp(departingUdp, ports.udp(), departingConvey, "udp-data-retired-mixed");
         child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
@@ -2722,13 +2722,13 @@ class ConfiguredTransportLauncherTest {
     private void drain() throws Exception {
       control.write("DRAIN\n");
       control.flush();
-      awaitLine("CONFIGURED_TRANSPORT_SESSIONS_DRAINED");
+      awaitLine("CONFIGURED_TRANSPORT_CONNECTIONS_DRAINED");
     }
 
-    private void awaitTwoSessions() throws Exception {
-      control.write("AWAIT_TWO_SESSIONS\n");
+    private void awaitTwoConnections() throws Exception {
+      control.write("AWAIT_TWO_CONNECTIONS\n");
       control.flush();
-      awaitLine("CONFIGURED_TRANSPORT_TWO_SESSIONS");
+      awaitLine("CONFIGURED_TRANSPORT_TWO_CONNECTIONS");
     }
 
     private void stop() throws Exception {

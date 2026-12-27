@@ -34,7 +34,7 @@ import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.service.Service;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.recovery.RecoveryPolicy;
-import com.tenio.core.server.session.PlayerLifecycleManager;
+import com.tenio.core.server.player.PlayerLifecycleManager;
 
 /**
  * The internal connection authentication, recovery and message lifecycle service.
@@ -76,19 +76,19 @@ public interface ConnectionLifecycle extends Service {
     void setKeepPlayerOnDisconnection(boolean keepPlayerOnDisconnection);
 
     /**
-     * Sets a session manager instance.
+     * Sets a connection manager instance.
      *
-     * @param sessionManager a {@link ConnectionManager} instance
+     * @param connectionManager a {@link ConnectionManager} instance
      */
-    void setConnectionManager(ConnectionManager sessionManager);
+    void setConnectionManager(ConnectionManager connectionManager);
 
     /**
-     * Sets the authenticated session manager before processing starts.
+     * Sets the authenticated connection manager before processing starts.
      *
-     * @param sessionManager the server-owned session authority
+     * @param connectionManager the server-owned connection authority
      * @since 2.0.0
      */
-    void setPlayerLifecycleManager(PlayerLifecycleManager sessionManager);
+    void setPlayerLifecycleManager(PlayerLifecycleManager connectionManager);
 
     /**
      * Sets a player manager for the server which is used to manage all players.

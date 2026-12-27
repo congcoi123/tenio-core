@@ -58,17 +58,17 @@ import java.util.Base64;
 public final class NettyWsHandShake extends ChannelInboundHandlerAdapter {
 
     private final EventManager eventManager;
-    private final HistoricalWebSocketConnections sessionManager;
+    private final HistoricalWebSocketConnections connectionManager;
     private final ConnectionFilter connectionFilter;
     private final BinaryPacketDecoder binaryPacketDecoder;
     private final NetworkReaderStatistic networkReaderStatistic;
 
-    private NettyWsHandShake(EventManager eventManager, HistoricalWebSocketConnections sessionManager,
+    private NettyWsHandShake(EventManager eventManager, HistoricalWebSocketConnections connectionManager,
                              ConnectionFilter connectionFilter,
                              BinaryPacketDecoder binaryPacketDecoder,
                              NetworkReaderStatistic networkReaderStatistic) {
         this.eventManager = eventManager;
-        this.sessionManager = sessionManager;
+        this.connectionManager = connectionManager;
         this.connectionFilter = connectionFilter;
         this.binaryPacketDecoder = binaryPacketDecoder;
         this.networkReaderStatistic = networkReaderStatistic;
@@ -78,18 +78,18 @@ public final class NettyWsHandShake extends ChannelInboundHandlerAdapter {
      * Creates a new instance of the websocket handshaker.
      *
      * @param eventManager           the instance of {@link EventManager}
-     * @param sessionManager         the instance of {@link HistoricalWebSocketConnections}
+     * @param connectionManager         the instance of {@link HistoricalWebSocketConnections}
      * @param connectionFilter       the instance of {@link ConnectionFilter}
      * @param binaryPacketDecoder    the instance of {@link BinaryPacketDecoder}
      * @param networkReaderStatistic the instance of {@link NetworkReaderStatistic}
      * @return a new instance of {@link NettyWsHandShake}
      */
     public static NettyWsHandShake newInstance(EventManager eventManager,
-                                               HistoricalWebSocketConnections sessionManager,
+                                               HistoricalWebSocketConnections connectionManager,
                                                ConnectionFilter connectionFilter,
                                                BinaryPacketDecoder binaryPacketDecoder,
                                                NetworkReaderStatistic networkReaderStatistic) {
-        return new NettyWsHandShake(eventManager, sessionManager, connectionFilter, binaryPacketDecoder, networkReaderStatistic);
+        return new NettyWsHandShake(eventManager, connectionManager, connectionFilter, binaryPacketDecoder, networkReaderStatistic);
     }
 
     @Override
@@ -150,7 +150,7 @@ public final class NettyWsHandShake extends ChannelInboundHandlerAdapter {
             WebSocketServerHandshakerFactory.sendUnsupportedVersionResponse(ctx.channel()).addListener(ChannelFutureListener.CLOSE);
         } else {
             ctx.pipeline().replace(this, "handler",
-                    NettyWsHandler.newInstance(eventManager, sessionManager, connectionFilter, binaryPacketDecoder, networkReaderStatistic));
+                    NettyWsHandler.newInstance(eventManager, connectionManager, connectionFilter, binaryPacketDecoder, networkReaderStatistic));
             handshake.handshake(ctx.channel(), req).addListener(future -> {
                 if (!future.isSuccess()) {
                     ctx.close();

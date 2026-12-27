@@ -48,25 +48,25 @@ public final class DatagramWriterHandler extends AbstractWriterHandler {
   }
 
   @Override
-  public void send(OutboundQueue outboundQueue, Connection session, Packet packet) {
-    // retrieve the datagram channel instance from session
-    var datagramChannel = ConnectionContext.require(session).fetchDatagramChannel();
+  public void send(OutboundQueue outboundQueue, Connection connection, Packet packet) {
+    // retrieve the datagram channel instance from connection
+    var datagramChannel = ConnectionContext.require(connection).fetchDatagramChannel();
 
     // the InetSocketAddress should be saved and updated when the datagram channel receive
     // messages from the client
-    var remoteAddress = session.getDatagramRemoteAddress();
+    var remoteAddress = connection.getDatagramRemoteAddress();
 
     // the datagram need to be declared first, something went wrong here, need to
     // log the exception content
     if (datagramChannel == null) {
       if (isErrorEnabled()) {
-        error("{DATAGRAM CHANNEL SEND} ", "UDP Packet cannot be sent to ", session.toString(),
+        error("{DATAGRAM CHANNEL SEND} ", "UDP Packet cannot be sent to ", connection.toString(),
             ", no DatagramChannel was set");
       }
       return;
     } else if (remoteAddress == null) {
       if (isErrorEnabled()) {
-        error("{DATAGRAM CHANNEL SEND} ", "UDP Packet cannot be sent to ", session.toString(),
+        error("{DATAGRAM CHANNEL SEND} ", "UDP Packet cannot be sent to ", connection.toString(),
             ", no InetSocketAddress was set");
       }
       return;
@@ -78,7 +78,7 @@ public final class DatagramWriterHandler extends AbstractWriterHandler {
     byte[] sendingData = packet.getData();
     if (sendingData == null || sendingData.length == 0) {
       if (isDebugEnabled()) {
-        debug("DATAGRAM CHANNEL SEND", "Empty data, nothing to write for session: ", session);
+        debug("DATAGRAM CHANNEL SEND", "Empty data, nothing to write for connection: ", connection);
       }
       // now the packet can be safely removed
       outboundQueue.take();
@@ -109,7 +109,7 @@ public final class DatagramWriterHandler extends AbstractWriterHandler {
       writtenBytes = datagramChannel.send(getBuffer(), remoteAddress);
     } catch (IOException exception) {
       if (isErrorEnabled()) {
-        error(exception, "Error occurred in writing on session: ", session.toString());
+        error(exception, "Error occurred in writing on connection: ", connection.toString());
       }
       return;
     }
@@ -118,16 +118,16 @@ public final class DatagramWriterHandler extends AbstractWriterHandler {
     getNetworkWriterStatistic().updateWrittenBytes(writtenBytes);
     getNetworkWriterStatistic().updateWrittenPackets(1);
 
-    // update statistic data for session
-    ConnectionContext.require(session).addWrittenBytes(writtenBytes);
+    // update statistic data for connection
+    ConnectionContext.require(connection).addWrittenBytes(writtenBytes);
 
     // it is always safe to remove the packet from queue hence it should be sent
     outboundQueue.take();
 
-    // if the outbound queue still contains more packets, session is activated, then put the
-    // session back to the tickets queue
-    if (session.isActivated() && !outboundQueue.isSnapshotEmpty()) {
-      getSessionTicketsQueue(session.getId()).add(session);
+    // if the outbound queue still contains more packets, connection is activated, then put the
+    // connection back to the tickets queue
+    if (connection.isActivated() && !outboundQueue.isSnapshotEmpty()) {
+      getConnectionTicketsQueue(connection.getId()).add(connection);
     }
   }
 }

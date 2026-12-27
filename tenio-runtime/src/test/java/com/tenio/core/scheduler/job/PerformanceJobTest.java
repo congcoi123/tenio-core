@@ -73,18 +73,18 @@ class PerformanceJobTest {
         var network = mock(Network.class);
         var players = mock(PlayerManager.class);
         var rooms = mock(RoomManager.class);
-        var sessions = mock(ConnectionManager.class);
+        var connections = mock(ConnectionManager.class);
         var reader = mock(NetworkReaderStatistic.class);
         var writer = mock(NetworkWriterStatistic.class);
         when(server.getPlayerManager()).thenReturn(players);
         when(server.getRoomManager()).thenReturn(rooms);
-        when(network.getConnectionManager()).thenReturn(sessions);
+        when(network.getConnectionManager()).thenReturn(connections);
         when(server.getClientCommandManager()).thenReturn(new ClientCommandManager());
         when(network.getNetworkReaderStatistic()).thenReturn(reader);
         when(network.getNetworkWriterStatistic()).thenReturn(writer);
         when(players.getSnapshotPlayerCount()).thenReturn(2);
         when(rooms.getSnapshotRoomCount()).thenReturn(1);
-        when(sessions.getSnapshotConnectionCount()).thenReturn(3);
+        when(connections.getSnapshotConnectionCount()).thenReturn(3);
         when(reader.getReadBytes()).thenReturn(100L, 200L);
         when(writer.getWrittenBytes()).thenReturn(200L, 500L);
         try (var history = new PerformanceHistory(directory, true)) {
@@ -96,12 +96,12 @@ class PerformanceJobTest {
             assertEquals(2, samples.size());
             assertEquals(2, samples.getFirst().players());
             assertEquals(1, samples.getFirst().rooms());
-            assertEquals(3, samples.getFirst().sessions());
+            assertEquals(3, samples.getFirst().connections());
             assertEquals(0, samples.getFirst().readBytesPerSecond());
             assertTrue(samples.getLast().readBytesPerSecond() > 0);
             assertTrue(samples.getLast().writtenBytesPerSecond() > 0);
             assertTrue(samples.getLast().heapBytes() > 0);
-            verify(sessions, never()).getSnapshotConnectionsList();
+            verify(connections, never()).getSnapshotConnectionsList();
             verify(rooms, never()).getSnapshotRoomsList();
         }
     }

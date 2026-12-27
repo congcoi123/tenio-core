@@ -30,13 +30,17 @@ package com.tenio.core.cluster;
  * @since 2.0.0
  */
 public interface ClusterService extends ClusterClient, AutoCloseable {
+
     /**
      * Binds the validated local endpoint.
+     *
      * @throws IllegalStateException if the endpoint cannot start
      */
     void start();
 
-    /** Enables authenticated exchanges after the remaining server listeners have bound. */
+    /**
+     * Enables authenticated exchanges after the remaining server listeners have bound.
+     */
     void activate();
 
     /**

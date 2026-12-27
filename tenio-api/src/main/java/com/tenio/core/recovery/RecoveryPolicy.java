@@ -32,7 +32,7 @@ import java.time.Duration;
 import java.util.function.Supplier;
 
 /**
- * Optional application bean enabling authenticated recovery for TCP and WebSocket sessions. The
+ * Optional application bean enabling authenticated Player recovery across reliable connections. The
  * application defines its handshake and response envelopes; no wire fields are reserved. Tokens
  * must be delivered over an authenticated, encrypted connection and must not be logged.
  */

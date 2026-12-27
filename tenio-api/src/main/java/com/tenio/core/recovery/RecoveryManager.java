@@ -31,7 +31,7 @@ import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import java.util.List;
 
 /**
- * Coordinates authenticated session recovery and bounded replay.
+ * Coordinates authenticated Player recovery and bounded replay.
  * Applications issue credentials and record replayable updates; runtime owns attachment,
  * expiry and claim completion.
  *

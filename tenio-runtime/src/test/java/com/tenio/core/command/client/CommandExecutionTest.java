@@ -43,8 +43,8 @@ import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.server.session.PlayerLifecycleManager;
-import com.tenio.core.transport.session.ConnectionBinding;
+import com.tenio.core.server.player.PlayerLifecycleManager;
+import com.tenio.core.transport.binding.ConnectionBinding;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -56,8 +56,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 /**
- * Exercises command execution behavior through {@code detachesQueuedInputAndPreservesSessionOrder}, {@code
- * queuedCommandsFromReplacedSessionAreSuppressed}, {@code
+ * Exercises command execution behavior through {@code detachesQueuedInputAndPreservesConnectionOrder}, {@code
+ * queuedCommandsFromReplacedConnectionAreSuppressed}, {@code
  * authenticatedReplacementUsesTheSameLogicalLaneAndDropsOldQueuedWork} and related scenarios.
  */
 class CommandExecutionTest {
@@ -69,17 +69,17 @@ class CommandExecutionTest {
     }
 
     /**
-     * Tests detaches queued input and preserves session order.
+     * Tests detaches queued input and preserves connection order.
      */
     @Test
-    void detachesQueuedInputAndPreservesSessionOrder() {
+    void detachesQueuedInputAndPreservesConnectionOrder() {
         var manager = new ClientCommandManager();
         var handler = new Ordered();
         Player player = mock(PlayerOwnership.class);
-        Connection session = mock(ConnectionContext.class);
-        when(player.getConnection()).thenReturn(Optional.of(session));
-        when(session.isActivated()).thenReturn(true);
-        when(session.getId()).thenReturn(1L);
+        Connection connection = mock(ConnectionContext.class);
+        when(player.getConnection()).thenReturn(Optional.of(connection));
+        when(connection.isActivated()).thenReturn(true);
+        when(connection.getId()).thenReturn(1L);
         try {
             manager.registerCommand((short) 10, handler);
             manager.invoke((short) 10, player, ZeroUtility.newZeroMap());
@@ -97,18 +97,18 @@ class CommandExecutionTest {
     }
 
     /**
-     * Tests queued commands from replaced session are suppressed.
+     * Tests queued commands from replaced connection are suppressed.
      */
     @Test
-    void queuedCommandsFromReplacedSessionAreSuppressed() {
+    void queuedCommandsFromReplacedConnectionAreSuppressed() {
         var manager = new ClientCommandManager();
         var handler = new Ordered();
         Player player = mock(PlayerOwnership.class);
-        Connection session = mock(ConnectionContext.class);
-        var bound = new AtomicReference<>(session);
+        Connection connection = mock(ConnectionContext.class);
+        var bound = new AtomicReference<>(connection);
         when(player.getConnection()).thenAnswer(call -> Optional.ofNullable(bound.get()));
-        when(session.isActivated()).thenReturn(true);
-        when(session.getId()).thenReturn(3L);
+        when(connection.isActivated()).thenReturn(true);
+        when(connection.getId()).thenReturn(3L);
         try {
             manager.registerCommand((short) 10, handler);
             manager.invoke((short) 10, player, ZeroUtility.newZeroMap());
@@ -136,24 +136,24 @@ class CommandExecutionTest {
     @Test
     void authenticatedReplacementUsesTheSameLogicalLaneAndDropsOldQueuedWork() throws Exception {
         var commands = new ClientCommandManager();
-        var sessions = new PlayerLifecycleManager();
+        var connections = new PlayerLifecycleManager();
         var handler = new LogicalOrdered();
         Player player = DefaultPlayer.newInstance("alice");
         Connection first = connect(player, 11L);
         var oldPhysical = new ConnectionBinding();
-        var logical = sessions.login(player, first, oldPhysical);
-        var old = sessions.capture(logical).orElseThrow();
+        var logical = connections.login(player, first, oldPhysical);
+        var old = connections.capture(logical).orElseThrow();
         try {
             commands.registerCommand((short) 61, handler);
             commands.invokeAuthenticated((short) 61, player, ZeroUtility.newZeroMap().putString("value", "first"),
-                    sessions, first, old);
+                    connections, first, old);
             CommandDispatcherTest.await(handler.entered);
             commands.invokeAuthenticated((short) 61, player, ZeroUtility.newZeroMap().putString("value", "stale"),
-                    sessions, first, old);
+                    connections, first, old);
             Connection replacement = connect(player, 12L);
-            assertTrue(sessions.attach(player, replacement, new ConnectionBinding()));
+            assertTrue(connections.attach(player, replacement, new ConnectionBinding()));
             commands.invokeAuthenticated((short) 61, player, ZeroUtility.newZeroMap().putString("value", "new"),
-                    sessions, replacement, sessions.capture(logical).orElseThrow());
+                    connections, replacement, connections.capture(logical).orElseThrow());
             assertFalse(handler.newEntered.await(250, TimeUnit.MILLISECONDS));
             handler.release.countDown();
             CommandDispatcherTest.await(handler.newEntered);
@@ -175,15 +175,15 @@ class CommandExecutionTest {
     @Test
     void staleGenerationIsRejectedEvenOnTheSamePhysicalConnection() {
         var commands = new ClientCommandManager();
-        var sessions = new PlayerLifecycleManager();
+        var connections = new PlayerLifecycleManager();
         var calls = new AtomicInteger();
         Player player = DefaultPlayer.newInstance("alice");
         Connection connection = connect(player, 21L);
         var physical = new ConnectionBinding();
-        var logical = sessions.login(player, connection, physical);
-        var old = sessions.capture(logical).orElseThrow();
-        assertTrue(sessions.attach(player, connection, physical));
-        var current = sessions.capture(logical).orElseThrow();
+        var logical = connections.login(player, connection, physical);
+        var old = connections.capture(logical).orElseThrow();
+        assertTrue(connections.attach(player, connection, physical));
+        var current = connections.capture(logical).orElseThrow();
         try {
             commands.registerCommand((short) 62, new AbstractClientCommandHandler<>() {
                 @Override
@@ -191,9 +191,9 @@ class CommandExecutionTest {
                     calls.incrementAndGet();
                 }
             });
-            commands.invokeAuthenticated((short) 62, player, null, sessions, connection, old);
+            commands.invokeAuthenticated((short) 62, player, null, connections, connection, old);
             assertEquals(0, calls.get());
-            commands.invokeAuthenticated((short) 62, player, null, sessions, connection, current);
+            commands.invokeAuthenticated((short) 62, player, null, connections, connection, current);
             assertEquals(1, calls.get());
         } finally {
             commands.clear();
@@ -272,7 +272,7 @@ class CommandExecutionTest {
     /**
      * Test logical ordered used by {@code CommandExecutionTest}, with {@code execute} operations.
      */
-    @ClientCommand(value = 61, execution = ExecutionMode.SESSION, mailboxCapacity = 4)
+    @ClientCommand(value = 61, execution = ExecutionMode.PLAYER, mailboxCapacity = 4)
     static class LogicalOrdered extends AbstractClientCommandHandler<Player, DataCollection> {
 
         /**
@@ -376,7 +376,7 @@ class CommandExecutionTest {
     /**
      * Test ordered used by {@code CommandExecutionTest}, with {@code execute} operations.
      */
-    @ClientCommand(value = 10, execution = ExecutionMode.SESSION, mailboxCapacity = 2)
+    @ClientCommand(value = 10, execution = ExecutionMode.PLAYER, mailboxCapacity = 2)
     static class Ordered extends AbstractClientCommandHandler<Player, DataCollection> {
 
         /**

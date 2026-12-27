@@ -166,26 +166,26 @@ class DatagramReaderHandlerTest {
   }
 
   /**
-   * Tests running() reads UDP data and calls datagramIoHandler.channelRead when no session found.
+   * Tests running() reads UDP data and calls datagramIoHandler.channelRead when no connection found.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("running() reads UDP data and calls datagramIoHandler.channelRead when no session found")
+  @DisplayName("running() reads UDP data and calls datagramIoHandler.channelRead when no connection found")
   void testRunningWithRealUdpDataCallsChannelRead() throws Exception {
     DatagramIoHandler ioHandler = mock(DatagramIoHandler.class);
     DatagramPacketPolicy policy = mock(DatagramPacketPolicy.class);
-    ConnectionManager sessionManager = mock(ConnectionManager.class);
+    ConnectionManager connectionManager = mock(ConnectionManager.class);
     BinaryPacketDecoder decoder = mock(BinaryPacketDecoder.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     DataCollection dataCollection = mock(DataCollection.class);
 
     when(decoder.decode(any(byte[].class))).thenReturn(dataCollection);
     when(policy.applyPolicy(dataCollection)).thenReturn(Pair.of(0, dataCollection));
-    when(sessionManager.getConnectionByDatagram(0)).thenReturn(null);
+    when(connectionManager.getConnectionByDatagram(0)).thenReturn(null);
 
     DatagramReaderHandler udpHandler = new DatagramReaderHandler(
-        ByteBuffer.allocate(512), sessionManager, decoder, statistic, ioHandler, policy);
+        ByteBuffer.allocate(512), connectionManager, decoder, statistic, ioHandler, policy);
     udpHandler.openDatagramChannels("127.0.0.1", 0, 1);
 
     Field f = DatagramReaderHandler.class.getDeclaredField("readableSelector");
@@ -210,13 +210,13 @@ class DatagramReaderHandlerTest {
   }
 
   private DatagramReaderHandler createUdpHandler(DatagramIoHandler ioHandler,
-      DatagramPacketPolicy policy, ConnectionManager sessionManager,
+      DatagramPacketPolicy policy, ConnectionManager connectionManager,
       BinaryPacketDecoder decoder, NetworkReaderStatistic statistic,
       DataCollection dataCollection, int conveyId) throws Exception {
     when(decoder.decode(any(byte[].class))).thenReturn(dataCollection);
     when(policy.applyPolicy(dataCollection)).thenReturn(Pair.of(conveyId, dataCollection));
     DatagramReaderHandler udpHandler = new DatagramReaderHandler(
-        ByteBuffer.allocate(512), sessionManager, decoder, statistic, ioHandler, policy);
+        ByteBuffer.allocate(512), connectionManager, decoder, statistic, ioHandler, policy);
     udpHandler.openDatagramChannels("127.0.0.1", 0, 1);
     return udpHandler;
   }
@@ -234,25 +234,25 @@ class DatagramReaderHandlerTest {
   }
 
   /**
-   * Tests running() reads UDP data and calls datagramIoHandler.sessionRead when activated session found.
+   * Tests running() reads UDP data and calls datagramIoHandler.connectionRead when activated connection found.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("running() reads UDP data and calls datagramIoHandler.sessionRead when activated session found")
-  void testRunningWithActivatedSessionCallsSessionRead() throws Exception {
+  @DisplayName("running() reads UDP data and calls datagramIoHandler.connectionRead when activated connection found")
+  void testRunningWithActivatedConnectionCallsConnectionRead() throws Exception {
     DatagramIoHandler ioHandler = mock(DatagramIoHandler.class);
     DatagramPacketPolicy policy = mock(DatagramPacketPolicy.class);
-    ConnectionManager sessionManager = mock(ConnectionManager.class);
+    ConnectionManager connectionManager = mock(ConnectionManager.class);
     BinaryPacketDecoder decoder = mock(BinaryPacketDecoder.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     DataCollection dataCollection = mock(DataCollection.class);
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
 
     DatagramReaderHandler udpHandler = createUdpHandler(
-        ioHandler, policy, sessionManager, decoder, statistic, dataCollection, 42);
-    when(sessionManager.getConnectionByDatagram(42)).thenReturn(session);
-    when(session.isActivated()).thenReturn(true);
+        ioHandler, policy, connectionManager, decoder, statistic, dataCollection, 42);
+    when(connectionManager.getConnectionByDatagram(42)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(true);
 
     int port = getUdpPort(udpHandler);
     DatagramChannel sender = DatagramChannel.open();
@@ -261,30 +261,30 @@ class DatagramReaderHandlerTest {
 
     udpHandler.running();
 
-    verify(ioHandler, timeout(1000)).sessionRead(session, dataCollection);
+    verify(ioHandler, timeout(1000)).connectionRead(connection, dataCollection);
     udpHandler.shutdown();
   }
 
   /**
-   * Tests running() reads UDP data and skips sessionRead when session is inactive.
+   * Tests running() reads UDP data and skips connectionRead when connection is inactive.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("running() reads UDP data and skips sessionRead when session is inactive")
-  void testRunningWithInactiveSessionSkipsSessionRead() throws Exception {
+  @DisplayName("running() reads UDP data and skips connectionRead when connection is inactive")
+  void testRunningWithInactiveConnectionSkipsConnectionRead() throws Exception {
     DatagramIoHandler ioHandler = mock(DatagramIoHandler.class);
     DatagramPacketPolicy policy = mock(DatagramPacketPolicy.class);
-    ConnectionManager sessionManager = mock(ConnectionManager.class);
+    ConnectionManager connectionManager = mock(ConnectionManager.class);
     BinaryPacketDecoder decoder = mock(BinaryPacketDecoder.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     DataCollection dataCollection = mock(DataCollection.class);
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
 
     DatagramReaderHandler udpHandler = createUdpHandler(
-        ioHandler, policy, sessionManager, decoder, statistic, dataCollection, 99);
-    when(sessionManager.getConnectionByDatagram(99)).thenReturn(session);
-    when(session.isActivated()).thenReturn(false);
+        ioHandler, policy, connectionManager, decoder, statistic, dataCollection, 99);
+    when(connectionManager.getConnectionByDatagram(99)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(false);
 
     int port = getUdpPort(udpHandler);
     DatagramChannel sender = DatagramChannel.open();
@@ -293,7 +293,7 @@ class DatagramReaderHandlerTest {
 
     udpHandler.running();
 
-    verify(ioHandler, never()).sessionRead(any(), any());
+    verify(ioHandler, never()).connectionRead(any(), any());
     udpHandler.shutdown();
   }
 

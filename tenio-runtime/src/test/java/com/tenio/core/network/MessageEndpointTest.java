@@ -42,7 +42,7 @@ import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.channel.ReliableMessageChannel;
-import com.tenio.core.transport.session.ConnectionBinding;
+import com.tenio.core.transport.binding.ConnectionBinding;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Optional;
@@ -108,7 +108,7 @@ class MessageEndpointTest {
   }
 
   /**
-   * A final response waits for its own physical message write, not a later session owner.
+   * A final response waits for its own physical message write, not a later connection owner.
    *
    * @throws Exception if the fixture operation fails
    */

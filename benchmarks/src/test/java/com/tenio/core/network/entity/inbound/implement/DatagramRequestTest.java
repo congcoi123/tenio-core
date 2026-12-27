@@ -199,8 +199,8 @@ class DatagramRequestTest {
   @Test
   @DisplayName("setEvent stores the event and getEvent returns it")
   void testSetAndGetEvent() {
-    request.setEvent(ServerEvent.SESSION_READ_MESSAGE);
-    assertEquals(ServerEvent.SESSION_READ_MESSAGE, request.getEvent());
+    request.setEvent(ServerEvent.CONNECTION_READ_MESSAGE);
+    assertEquals(ServerEvent.CONNECTION_READ_MESSAGE, request.getEvent());
   }
 
   /**

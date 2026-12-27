@@ -157,7 +157,7 @@ class ZeroEngineShutdownRegressionTest {
         };
         var queues = mock(ConnectionTicketsQueueManager.class);
         when(queues.getQueueByIndex(0)).thenReturn(queue);
-        field(ZeroWriterImpl.class, "sessionTicketsQueueManager").set(writer, queues);
+        field(ZeroWriterImpl.class, "connectionTicketsQueueManager").set(writer, queues);
         writer.activate();
         writer.start();
         try {

@@ -51,7 +51,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * Exercises server inspection behavior through {@code pollingStatsUsesCountersWithoutWalkingEntities}, {@code
- * missingSessionAndUnknownCommandsAreReadOnly}, {@code pinnedCommandsHaveHelpAndRunThroughInspection} and related
+ * missingConnectionAndUnknownCommandsAreReadOnly}, {@code pinnedCommandsHaveHelpAndRunThroughInspection} and related
  * scenarios.
  */
 class ServerInspectionTest {
@@ -69,12 +69,12 @@ class ServerInspectionTest {
     void pollingStatsUsesCountersWithoutWalkingEntities() {
         var server = mock(Server.class);
         var network = mock(Network.class);
-        var sessions = mock(ConnectionManager.class);
+        var connections = mock(ConnectionManager.class);
         var rooms = mock(RoomManager.class);
         var players = mock(PlayerManager.class);
         when(server.getPlayerManager()).thenReturn(players);
         when(server.getRoomManager()).thenReturn(rooms);
-        when(network.getConnectionManager()).thenReturn(sessions);
+        when(network.getConnectionManager()).thenReturn(connections);
         var reader = NetworkReaderStatistic.newInstance();
         reader.updateReadBytes(120302);
         when(network.getNetworkReaderStatistic()).thenReturn(reader);
@@ -84,36 +84,36 @@ class ServerInspectionTest {
         writer.updateWrittenDroppedPacketsByFull(12);
         writer.updateWrittenDroppedPacketsByPolicy(3);
         when(network.getNetworkWriterStatistic()).thenReturn(writer);
-        when(sessions.getSnapshotConnectionCount()).thenReturn(23);
+        when(connections.getSnapshotConnectionCount()).thenReturn(23);
 
         var result = new ServerInspection(server, network).query("stats");
-        assertEquals("23", result.values().get(result.labels().indexOf("Sessions")));
+        assertEquals("23", result.values().get(result.labels().indexOf("Connections")));
         assertEquals("1,203", result.values().get(result.labels().indexOf("Rooms")));
         assertEquals("120,302", result.values().get(result.labels().indexOf("Bytes read")));
         assertEquals("2 minutes", result.values().get(result.labels().indexOf("Uptime")));
         assertEquals("12", result.values().get(result.labels().indexOf("Outbound packets dropped due to congestion")));
         assertEquals("3", result.values().get(result.labels().indexOf("Outbound packets rejected by queue policy")));
-        verify(sessions, never()).getSnapshotConnectionsList();
+        verify(connections, never()).getSnapshotConnectionsList();
         verify(rooms, never()).getSnapshotRoomsList();
         verify(players, never()).getSnapshotPlayersList();
     }
 
     /**
-     * Tests missing session and unknown commands are read only.
+     * Tests missing connection and unknown commands are read only.
      */
     @Test
-    void missingSessionAndUnknownCommandsAreReadOnly() {
+    void missingConnectionAndUnknownCommandsAreReadOnly() {
         var server = mock(Server.class);
         var network = mock(Network.class);
-        var sessions = mock(ConnectionManager.class);
-        when(network.getConnectionManager()).thenReturn(sessions);
+        var connections = mock(ConnectionManager.class);
+        when(network.getConnectionManager()).thenReturn(connections);
         var inspection = new ServerInspection(server, network);
 
-        assertEquals(InspectionResult.message("Session no longer exists"), inspection.query("session 7"));
+        assertEquals(InspectionResult.message("Connection no longer exists"), inspection.query("connection 7"));
         assertTrue(inspection.query("server stop").values().getFirst().startsWith("Commands"));
         assertTrue(inspection.query("history 7").values().getFirst().contains("restart TenIO"));
         assertEquals(InspectionResult.message("Network pressure requires the monitor profile."), inspection.query("network pressure"));
-        verify(sessions, never()).getSnapshotConnectionsList();
+        verify(connections, never()).getSnapshotConnectionsList();
         verifyNoInteractions(server);
     }
 
@@ -124,47 +124,47 @@ class ServerInspectionTest {
     void pinnedCommandsHaveHelpAndRunThroughInspection() {
         var server = mock(Server.class);
         var network = mock(Network.class);
-        var sessions = mock(ConnectionManager.class);
+        var connections = mock(ConnectionManager.class);
         var rooms = mock(RoomManager.class);
-        Connection session = mock(ConnectionContext.class);
+        Connection connection = mock(ConnectionContext.class);
         var queue = mock(OutboundQueue.class);
         var room = mock(Room.class);
         try (var history = new OperationalHistory(4)) {
-            when(network.getConnectionManager()).thenReturn(sessions);
+            when(network.getConnectionManager()).thenReturn(connections);
             when(server.getRoomManager()).thenReturn(rooms);
             when(rooms.getRoomById(42)).thenReturn(room);
             when(room.getOwner()).thenReturn(Optional.empty());
             when(room.getSnapshotPlayersList()).thenReturn(List.of());
-            when(sessions.getConnectionById(7)).thenReturn(session);
-            when(sessions.getSnapshotConnectionsList()).thenReturn(List.of(session));
-            when(session.getId()).thenReturn(7L);
+            when(connections.getConnectionById(7)).thenReturn(connection);
+            when(connections.getSnapshotConnectionsList()).thenReturn(List.of(connection));
+            when(connection.getId()).thenReturn(7L);
 
-            when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+            when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
             when(queue.statistics()).thenReturn(new OutboundQueue.Statistics(8, 10, 8, 0, 0, 12));
-            when(sessions.getOperationalHistory()).thenReturn(history);
+            when(connections.getOperationalHistory()).thenReturn(history);
             history.record(7, "TCP", OperationalHistory.Kind.DISCONNECT, "EXCEPTION");
             history.record(8, "TCP", OperationalHistory.Kind.RECONNECT, "resumed");
 
             var inspection = new ServerInspection(server, network, true);
             assertEquals(
-                    "help | stats | room <id> | session <id> | network pressure | limits | history [id] | performance [minutes] | clear",
+                    "help | stats | room <id> | connection <id> | network pressure | limits | history [id] | performance [minutes] | clear",
                     AdminCommands.shortcuts()
             );
             assertEquals(
-                    List.of("stats", "room <id>", "session <id>", "network pressure", "limits", "history [id]", "performance [minutes]", "clear"),
+                    List.of("stats", "room <id>", "connection <id>", "network pressure", "limits", "history [id]", "performance [minutes]", "clear"),
                     inspection.query("help").labels()
             );
             assertTrue(inspection.query("ROOM  42").labels().contains("Room ID"));
             assertEquals(inspection.query("room 42"), inspection.query("room 42 all"));
             assertEquals(inspection.query("history"), inspection.query("history all"));
             assertEquals(inspection.query("history 7"), inspection.query("history 7 all"));
-            var details = inspection.query("session 7");
+            var details = inspection.query("connection 7");
 
             assertEquals("0", details.values().get(details.labels().indexOf("Outbound packets dropped (queue full)")));
             assertEquals("0", details.values().get(details.labels().indexOf("Outbound packets dropped (queue policy)")));
             var pressure = inspection.query("network pressure");
             assertEquals(
-                    List.of("Session 7 outbound", "Matching queues", "Sessions under outbound pressure"),
+                    List.of("Connection 7 outbound", "Matching queues", "Connections under outbound pressure"),
                     pressure.labels()
             );
             assertEquals(List.of("8/10 for 12 ms", "Showing 1 of 1 matching queue rows", "1"), pressure.values());
@@ -172,9 +172,9 @@ class ServerInspectionTest {
             var result = inspection.query("history 7");
             assertTrue(result.labels().getFirst().matches(
                     "\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{3} (Z|[+-]\\d{2}:\\d{2}) \\|"
-                            + " Session #7"));
+                            + " Connection #7"));
             assertEquals(List.of("Disconnected (TCP) — Connection error"), result.values());
-            assertEquals(List.of("No events recorded for session #99."), inspection.query("history 99").values());
+            assertEquals(List.of("No events recorded for connection #99."), inspection.query("history 99").values());
         }
     }
 
@@ -185,12 +185,12 @@ class ServerInspectionTest {
     void fullPressureListIncludesEveryQueueAndDefaultReportsItsCap() {
         var server = mock(Server.class);
         var network = mock(Network.class);
-        var sessions = mock(ConnectionManager.class);
-        Connection session = mock(ConnectionContext.class);
-        when(network.getConnectionManager()).thenReturn(sessions);
-        when(sessions.getSnapshotConnectionsList()).thenReturn(Collections.nCopies(51, session));
+        var connections = mock(ConnectionManager.class);
+        Connection connection = mock(ConnectionContext.class);
+        when(network.getConnectionManager()).thenReturn(connections);
+        when(connections.getSnapshotConnectionsList()).thenReturn(Collections.nCopies(51, connection));
         var queue = mock(OutboundQueue.class);
-        when(ConnectionContext.require(session).fetchOutboundQueue()).thenReturn(queue);
+        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
         when(queue.statistics()).thenReturn(new OutboundQueue.Statistics(8, 10, 8, 0, 0, 12));
 
 

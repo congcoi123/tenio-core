@@ -29,25 +29,25 @@ package com.tenio.core.entity.define.result;
  */
 public enum AccessDatagramChannelResult {
 
-  /**
-   * Success.
-   */
-  SUCCESS,
-  /**
-   * Accessing to a datagram channel is failed cause the player was not found.
-   */
-  PLAYER_NOT_FOUND,
-  /**
-   * Accessing to a datagram channel is failed cause the session was not found.
-   */
-  SESSION_NOT_FOUND,
-  /**
-   * Accessing to a datagram channel is failed cause the session protocol is invalid.
-   */
-  INVALID_SESSION_PROTOCOL;
+    /**
+     * Success.
+     */
+    SUCCESS,
+    /**
+     * Accessing to a datagram channel is failed cause the player was not found.
+     */
+    PLAYER_NOT_FOUND,
+    /**
+     * Accessing to a datagram channel is failed cause the connection was not found.
+     */
+    CONNECTION_NOT_FOUND,
+    /**
+     * Accessing to a datagram channel is failed cause the connection protocol is invalid.
+     */
+    INVALID_TRANSPORT_KIND;
 
-  @Override
-  public String toString() {
-    return this.name();
-  }
+    @Override
+    public String toString() {
+        return this.name();
+    }
 }

@@ -44,12 +44,12 @@ public interface EventConnectionEstablishedResult<D extends DataCollection> {
    *                the server, then an instance of {@link Connection} is created.
    * @param message the message {@link D} sent by client side. The information it carries is used
    *                to decide the following actions. In case the connection does not fulfill any
-   *                condition, then the session should be closed manually, otherwise, let the
+   *                condition, then the connection should be closed manually, otherwise, let the
    *                client login the server and becomes a player.
    * @param result  the returned {@link ConnectionEstablishedResult} from the server. In any case
    *                if the result does not equal to {@link ConnectionEstablishedResult#SUCCESS}
-   *                then the established session should close. However, before it is closed, the
-   *                session could be used to send responses to the client side.
+   *                then the established connection should close. However, before it is closed, the
+   *                connection could be used to send responses to the client side.
    * @see ConnectionResponse#setRecipientConnection(Connection)
    * @see Connection#close()
    */

@@ -47,7 +47,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Optional bounded asynchronous performance export. Files contain no player/session identities.
+ * Optional bounded asynchronous performance export. Files contain no player/connection identities.
  * Rotation retains at most seven completed/current files in the configured dedicated directory. A
  * writer is created only when the performance profile is selected. Querying never runs on the EDT.
  */
@@ -60,7 +60,7 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
      * @param bootId                unique server-start identifier
      * @param players               current players
      * @param rooms                 current rooms
-     * @param sessions              current connection count (archive field name)
+     * @param connections              current connection count (archive field name)
      * @param cpuPercent            process CPU percentage, or -1 if unavailable
      * @param heapBytes             used JVM heap
      * @param gcMillis              cumulative GC time
@@ -78,7 +78,7 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
             String bootId,
             int players,
             int rooms,
-            int sessions,
+            int connections,
             double cpuPercent,
             long heapBytes,
             long gcMillis,
@@ -98,7 +98,7 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
          * @param bootId server-start identifier
          * @param players current player count
          * @param rooms current room count
-         * @param sessions current connection count
+         * @param connections current connection count
          * @param cpuPercent process CPU percentage
          * @param heapBytes used heap bytes
          * @param gcMillis cumulative GC time
@@ -113,7 +113,7 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
                 String bootId,
                 int players,
                 int rooms,
-                int sessions,
+                int connections,
                 double cpuPercent,
                 long heapBytes,
                 long gcMillis,
@@ -128,7 +128,7 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
                     bootId,
                     players,
                     rooms,
-                    sessions,
+                    connections,
                     cpuPercent,
                     heapBytes,
                     gcMillis,
@@ -152,7 +152,7 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
                     + "\t"
                     + rooms
                     + "\t"
-                    + sessions
+                    + connections
                     + "\t"
                     + cpuPercent
                     + "\t"
@@ -390,7 +390,7 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
         var file = directory.resolve(PREFIX + bootId + "-" + fileIndex++ + ".tsv");
         output = Files.newBufferedWriter(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         String header =
-                "# epochMillis\tbootId\tplayers\trooms\tsessions\tcpuPercent\theapBytes\tgcMillis"
+                "# epochMillis\tbootId\tplayers\trooms\tconnections\tcpuPercent\theapBytes\tgcMillis"
                         + "\treadBytesPerSecond\twrittenBytesPerSecond\tinboundDrops\toutboundDrops"
                         + "\tcommandOutstanding\tcommandP95Nanos\tcommandMaximumNanos\tcommandFailures";
         output.write(header);

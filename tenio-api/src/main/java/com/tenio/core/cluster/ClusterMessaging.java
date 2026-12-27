@@ -41,12 +41,12 @@ public interface ClusterMessaging {
      * may occur after the peer has processed the request. The caller owns retry and idempotency
      * decisions for its application operation.
      *
-     * @param peerId exact configured identifier of the destination peer
+     * @param peerId  exact configured identifier of the destination peer
      * @param request the route and encoded request
      * @param timeout positive limit for the request lifetime
      * @return a stage for the peer's application response
      * @throws IllegalArgumentException if the peer identifier is blank or the timeout is not positive
-     * @throws NullPointerException if any argument is null
+     * @throws NullPointerException     if any argument is null
      */
     CompletionStage<ClusterPayload> request(String peerId, ClusterRequest request, Duration timeout);
 }

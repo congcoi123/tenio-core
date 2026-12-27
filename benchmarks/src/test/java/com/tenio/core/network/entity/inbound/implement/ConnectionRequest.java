@@ -32,7 +32,7 @@ import com.tenio.core.network.entity.connection.Connection;
 import java.net.SocketAddress;
 
 /**
- * Request implementation for Sessions.
+ * Request implementation for Connections.
  *
  * @since 2.0.0
  */
@@ -41,7 +41,7 @@ public class ConnectionRequest implements Request {
   private final long id;
   private final long timestamp;
   private ServerEvent event;
-  private Connection session;
+  private Connection connection;
   private DataCollection message;
   private int priority;
 
@@ -66,12 +66,12 @@ public class ConnectionRequest implements Request {
 
   @Override
   public Connection getSender() {
-    return session;
+    return connection;
   }
 
   @Override
   public Request setSender(Object sender) {
-    session = (Connection) sender;
+    connection = (Connection) sender;
     return this;
   }
 
@@ -146,11 +146,11 @@ public class ConnectionRequest implements Request {
 
   @Override
   public String toString() {
-    return "SessionRequest{" +
+    return "ConnectionRequest{" +
         "id=" + id +
         ", timestamp=" + timestamp +
         ", event=" + event +
-        ", sessionId=" + (session == null ? null : session.getId()) +
+        ", connectionId=" + (connection == null ? null : connection.getId()) +
         ", messageType=" + (message == null ? null : message.getClass().getName()) +
         ", priority=" + priority +
         '}';

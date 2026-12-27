@@ -78,8 +78,8 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 /**
- * Exercises connection lifecycle behavior through {@code processSessionWillBeClosed}, {@code
- * processSessionWillBeClosed}, {@code processSessionReadMessage} and related scenarios.
+ * Exercises connection lifecycle behavior through {@code processConnectionWillBeClosed}, {@code
+ * processConnectionWillBeClosed}, {@code processConnectionReadMessage} and related scenarios.
  */
 @DisplayName("Unit Test Cases For ConnectionLifecycleImpl")
 @ExtendWith(MockitoExtension.class)
@@ -102,11 +102,11 @@ public class ConnectionLifecycleTest {
   @Mock
   private DatagramChannelManager datagramChannelManager;
   @Mock
-  private ConnectionManager sessionManager;
+  private ConnectionManager playerLifecycle;
   @Mock
   private PlayerManager playerManager;
   @Mock
-  private ConnectionContext session;
+  private ConnectionContext connection;
   @Mock
   private PlayerOwnership player;
   @Mock
@@ -125,7 +125,7 @@ public class ConnectionLifecycleTest {
   @BeforeEach
   public void setUp() {
     processor = ConnectionLifecycleImpl.newInstance(eventManager, serverApi, datagramChannelManager);
-    processor.setConnectionManager(sessionManager);
+    processor.setConnectionManager(playerLifecycle);
     processor.setPlayerManager(playerManager);
     processor.setMaxNumberPlayers(MAX_PLAYERS);
     processor.setKeepPlayerOnDisconnection(false);
@@ -134,44 +134,44 @@ public class ConnectionLifecycleTest {
     processor.initialize();
     processor.subscribe(true, true);
 
-    // Set up common session behavior
-    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
+    // Set up common connection behavior
+    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING))
         .thenReturn(true);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE))
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE))
         .thenReturn(true);
-    when(ConnectionContext.require(session).beginPlayerAssociationClose()).thenReturn(true);
-    when(ConnectionContext.require(session).associatePlayer(player))
+    when(ConnectionContext.require(connection).beginPlayerAssociationClose()).thenReturn(true);
+    when(ConnectionContext.require(connection).associatePlayer(player))
         .thenReturn(true);
-    when(session.getName())
+    when(connection.getName())
         .thenReturn(PLAYER_IDENTITY);
-    when(session.isStream())
+    when(connection.isStream())
         .thenReturn(true);
     when(player.getConnection())
-        .thenReturn(Optional.of(session));
+        .thenReturn(Optional.of(connection));
   }
 
-  private void processSessionWillBeClosed(Connection session) throws Exception {
-    processSessionWillBeClosed(session, ConnectionDisconnectMode.CLIENT_REQUEST,
+  private void processConnectionWillBeClosed(Connection connection) throws Exception {
+    processConnectionWillBeClosed(connection, ConnectionDisconnectMode.CLIENT_REQUEST,
         PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
-  private void processSessionWillBeClosed(Connection session,
+  private void processConnectionWillBeClosed(Connection connection,
                                           ConnectionDisconnectMode connectionDisconnectMode,
                                           PlayerDisconnectMode playerDisconnectMode) throws Exception {
     Method method =
-        ConnectionLifecycleImpl.class.getDeclaredMethod("processSessionWillBeClosed",
+        ConnectionLifecycleImpl.class.getDeclaredMethod("processConnectionWillBeClosed",
             Connection.class, ConnectionDisconnectMode.class, PlayerDisconnectMode.class);
     method.setAccessible(true);
-    method.invoke(processor, session, connectionDisconnectMode, playerDisconnectMode);
+    method.invoke(processor, connection, connectionDisconnectMode, playerDisconnectMode);
   }
 
-  private void processSessionReadMessage(Connection session, DataCollection message) throws Exception {
+  private void processConnectionReadMessage(Connection connection, DataCollection message) throws Exception {
     Method method =
-            ConnectionLifecycleImpl.class.getDeclaredMethod("processSessionReadMessage",
+            ConnectionLifecycleImpl.class.getDeclaredMethod("processConnectionReadMessage",
                     Connection.class, DataCollection.class);
     method.setAccessible(true);
-    method.invoke(processor, session, message);
+    method.invoke(processor, connection, message);
   }
 
   /**
@@ -183,14 +183,14 @@ public class ConnectionLifecycleTest {
   void shutdownFencesLateRetryResult() throws Exception {
     var entered = new CountDownLatch(1);
     var resume = new CountDownLatch(1);
-    when(session.isActivated()).thenReturn(true);
-    when(eventManager.emit(ServerEvent.PLAYER_CONNECTION_RETRY, session, message)).thenAnswer(invocation -> {
+    when(connection.isActivated()).thenReturn(true);
+    when(eventManager.emit(ServerEvent.PLAYER_CONNECTION_RETRY, connection, message)).thenAnswer(invocation -> {
       entered.countDown();
       assertTrue(resume.await(5, TimeUnit.SECONDS));
       return Optional.of(player);
     });
     try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-      var pending = executor.submit(() -> processor.processLogin(session, message));
+      var pending = executor.submit(() -> processor.processLogin(connection, message));
       try {
         assertTrue(entered.await(5, TimeUnit.SECONDS));
         processor.shutdown();
@@ -199,8 +199,8 @@ public class ConnectionLifecycleTest {
       }
       pending.get(5, TimeUnit.SECONDS);
     }
-    verify(session, never()).associatePlayer(player);
-    verify(eventManager, never()).emit(ServerEvent.PLAYER_CONNECTION_RESUMED, player, session);
+    verify(connection, never()).associatePlayer(player);
+    verify(eventManager, never()).emit(ServerEvent.PLAYER_CONNECTION_RESUMED, player, connection);
   }
 
   // Connection Handling Tests
@@ -210,15 +210,15 @@ public class ConnectionLifecycleTest {
   @Test
   public void shouldEstablishNewConnectionWhenBelowMax() {
     when(playerManager.getSnapshotPlayerCount()).thenReturn(MAX_PLAYERS - 1);
-    when(session.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(connection.isActivated()).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING))
         .thenReturn(true);
 
-    processor.processLogin(session, message);
+    processor.processLogin(connection, message);
 
     verify(eventManager).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
-        eq(session), eq(message), eq(ConnectionEstablishedResult.SUCCESS));
+        eq(connection), eq(message), eq(ConnectionEstablishedResult.SUCCESS));
   }
 
   /**
@@ -229,16 +229,16 @@ public class ConnectionLifecycleTest {
   @Test
   public void shouldRejectConnectionWhenReachedMax() throws Exception {
     when(playerManager.getSnapshotPlayerCount()).thenReturn(MAX_PLAYERS);
-    when(session.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(connection.isActivated()).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING))
         .thenReturn(true);
 
-    processor.processLogin(session, message);
+    processor.processLogin(connection, message);
 
     verify(eventManager).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
-        eq(session), eq(message), eq(ConnectionEstablishedResult.REACHED_MAX_CONNECTION));
-    verify(session).close(eq(ConnectionDisconnectMode.REACHED_MAX_CONNECTION),
+        eq(connection), eq(message), eq(ConnectionEstablishedResult.REACHED_MAX_CONNECTION));
+    verify(connection).close(eq(ConnectionDisconnectMode.REACHED_MAX_CONNECTION),
         eq(PlayerDisconnectMode.CONNECTION_LOST));
   }
 
@@ -247,84 +247,84 @@ public class ConnectionLifecycleTest {
    */
   @Test
   public void shouldHandlePlayerReconnectionSuccessfully() {
-    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING))
         .thenReturn(true);
-    when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(session),
+    when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(connection),
         eq(message)))
         .thenReturn(Optional.of(player));
-    when(player.getConnection()).thenReturn(Optional.of(session));
-    when(session.isActivated()).thenReturn(true);
+    when(player.getConnection()).thenReturn(Optional.of(connection));
+    when(connection.isActivated()).thenReturn(true);
     when(player.isInRoom()).thenReturn(false);
 
-    processor.processLogin(session, message);
+    processor.processLogin(connection, message);
 
-    verify(ConnectionContext.require(session)).associatePlayer(player);
-    verify(eventManager).emit(eq(ServerEvent.PLAYER_CONNECTION_RESUMED), eq(player), eq(session));
+    verify(ConnectionContext.require(connection)).associatePlayer(player);
+    verify(eventManager).emit(eq(ServerEvent.PLAYER_CONNECTION_RESUMED), eq(player), eq(connection));
   }
 
   // Connection Management Tests
   /**
-   * Tests handle session will be closed.
+   * Tests handle connection will be closed.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  public void shouldHandleSessionWillBeClosed() throws Exception {
-    when(session.getName()).thenReturn(PLAYER_IDENTITY);
+  public void shouldHandleConnectionWillBeClosed() throws Exception {
+    when(connection.getName()).thenReturn(PLAYER_IDENTITY);
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(player);
     when(player.isInRoom()).thenReturn(false);
     when(player.getIdentity()).thenReturn(PLAYER_IDENTITY);
 
-    processSessionWillBeClosed(session);
+    processConnectionWillBeClosed(connection);
 
     verify(serverApi).unsubscribeFromAllChannels(player);
     verify(playerManager).removePlayerByIdentity(PLAYER_IDENTITY);
     verify(player).clean();
-    verify(ConnectionContext.require(session)).setName(null);
-    verify(ConnectionContext.require(session)).remove();
+    verify(ConnectionContext.require(connection)).setName(null);
+    verify(ConnectionContext.require(connection)).remove();
     verify(eventManager).emit(eq(ServerEvent.DISCONNECT_PLAYER), eq(player),
         eq(PlayerDisconnectMode.CLIENT_REQUEST));
-    verify(eventManager).emit(eq(ServerEvent.CONNECTION_WILL_BE_CLOSED), eq(session),
+    verify(eventManager).emit(eq(ServerEvent.CONNECTION_WILL_BE_CLOSED), eq(connection),
         eq(PlayerDisconnectMode.CLIENT_REQUEST));
   }
 
   /**
-   * Tests not disconnect player when closing stale session.
+   * Tests not disconnect player when closing stale connection.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  public void shouldNotDisconnectPlayerWhenClosingStaleSession() throws Exception {
-    Connection newerSession = mock(ConnectionContext.class);
-    when(session.getName()).thenReturn(PLAYER_IDENTITY);
+  public void shouldNotDisconnectPlayerWhenClosingStaleConnection() throws Exception {
+    Connection newerConnection = mock(ConnectionContext.class);
+    when(connection.getName()).thenReturn(PLAYER_IDENTITY);
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(player);
-    when(player.getConnection()).thenReturn(Optional.of(newerSession));
+    when(player.getConnection()).thenReturn(Optional.of(newerConnection));
 
-    processSessionWillBeClosed(session);
+    processConnectionWillBeClosed(connection);
 
     verify(serverApi, never()).unsubscribeFromAllChannels(player);
     verify(serverApi, never()).leaveRoom(eq(player), any());
     verify(eventManager, never()).emit(eq(ServerEvent.DISCONNECT_PLAYER), any(), any());
     verify(PlayerOwnership.require(player), never()).setConnection(null);
     verify(playerManager, never()).removePlayerByIdentity(any());
-    verify(ConnectionContext.require(session)).remove();
+    verify(ConnectionContext.require(connection)).remove();
   }
 
   /**
-   * Tests process session read message.
+   * Tests process connection read message.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  public void shouldProcessSessionReadMessage() throws Exception {
-    when(session.getName()).thenReturn(PLAYER_IDENTITY);
+  public void shouldProcessConnectionReadMessage() throws Exception {
+    when(connection.getName()).thenReturn(PLAYER_IDENTITY);
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(player);
 
-    processSessionReadMessage(session, message);
+    processConnectionReadMessage(connection, message);
 
-    verify(ConnectionContext.require(session)).setLastReadTime(any(Long.class));
-    verify(ConnectionContext.require(session)).increaseReadMessages();
+    verify(ConnectionContext.require(connection)).setLastReadTime(any(Long.class));
+    verify(ConnectionContext.require(connection)).increaseReadMessages();
     verify(eventManager, atLeastOnce()).emit(eq(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER),
         eq(player), eq(message));
   }
@@ -338,10 +338,10 @@ public class ConnectionLifecycleTest {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
-    when(player.getConnection()).thenReturn(Optional.of(session));
-    when(session.isStream()).thenReturn(true);
-    when(ConnectionContext.require(session).hasManagedStream()).thenReturn(true);
-    when(sessionManager.attachAuthenticatedDatagram(datagramChannel, 1, session, REMOTE_ADDRESS)).thenReturn(true);
+    when(player.getConnection()).thenReturn(Optional.of(connection));
+    when(connection.isStream()).thenReturn(true);
+    when(ConnectionContext.require(connection).hasManagedStream()).thenReturn(true);
+    when(playerLifecycle.attachAuthenticatedDatagram(datagramChannel, 1, connection, REMOTE_ADDRESS)).thenReturn(true);
     when(datagramChannelManager.nextDatagramConveyId()).thenReturn(1);
 
     processor.processDatagramAccess(datagramChannel, REMOTE_ADDRESS, message);
@@ -358,14 +358,14 @@ public class ConnectionLifecycleTest {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
-    when(player.getConnection()).thenReturn(Optional.of(session));
-    when(session.isStream()).thenReturn(true);
-    when(ConnectionContext.require(session).hasManagedStream()).thenReturn(true);
+    when(player.getConnection()).thenReturn(Optional.of(connection));
+    when(connection.isStream()).thenReturn(true);
+    when(ConnectionContext.require(connection).hasManagedStream()).thenReturn(true);
     when(datagramChannelManager.nextDatagramConveyId()).thenReturn(5);
-    when(sessionManager.attachAuthenticatedDatagram(datagramChannel, 5, session, REMOTE_ADDRESS))
+    when(playerLifecycle.attachAuthenticatedDatagram(datagramChannel, 5, connection, REMOTE_ADDRESS))
         .thenReturn(true);
     processor.processDatagramAccess(datagramChannel, REMOTE_ADDRESS, message);
-    verify(sessionManager).attachAuthenticatedDatagram(datagramChannel, 5, session, REMOTE_ADDRESS);
+    verify(playerLifecycle).attachAuthenticatedDatagram(datagramChannel, 5, connection, REMOTE_ADDRESS);
     verify(eventManager).emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT),
         eq(player), eq(5), eq(AccessDatagramChannelResult.SUCCESS));
   }
@@ -378,16 +378,16 @@ public class ConnectionLifecycleTest {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
-    when(player.getConnection()).thenReturn(Optional.of(session));
-    when(session.isStream()).thenReturn(true);
-    when(ConnectionContext.require(session).hasManagedStream()).thenReturn(true);
+    when(player.getConnection()).thenReturn(Optional.of(connection));
+    when(connection.isStream()).thenReturn(true);
+    when(ConnectionContext.require(connection).hasManagedStream()).thenReturn(true);
     when(datagramChannelManager.nextDatagramConveyId()).thenReturn(5);
-    when(sessionManager.attachAuthenticatedDatagram(datagramChannel, 5, session, REMOTE_ADDRESS))
+    when(playerLifecycle.attachAuthenticatedDatagram(datagramChannel, 5, connection, REMOTE_ADDRESS))
         .thenReturn(false);
     processor.processDatagramAccess(datagramChannel, REMOTE_ADDRESS, message);
     verify(eventManager).emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT),
         eq(player), eq(Connection.EMPTY_DATAGRAM_CONVEY_ID),
-        eq(AccessDatagramChannelResult.INVALID_SESSION_PROTOCOL));
+        eq(AccessDatagramChannelResult.INVALID_TRANSPORT_KIND));
   }
 
   /**
@@ -414,15 +414,15 @@ public class ConnectionLifecycleTest {
     int newMaxPlayers = 200;
     processor.setMaxNumberPlayers(newMaxPlayers);
     when(playerManager.getSnapshotPlayerCount()).thenReturn(newMaxPlayers);
-    when(session.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(connection.isActivated()).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING))
         .thenReturn(true);
 
-    processor.processLogin(session, message);
+    processor.processLogin(connection, message);
 
     verify(eventManager).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
-        eq(session), eq(message), eq(ConnectionEstablishedResult.REACHED_MAX_CONNECTION));
+        eq(connection), eq(message), eq(ConnectionEstablishedResult.REACHED_MAX_CONNECTION));
   }
 
   /**
@@ -433,11 +433,11 @@ public class ConnectionLifecycleTest {
   @Test
   public void shouldKeepPlayerOnDisconnection() throws Exception {
     processor.setKeepPlayerOnDisconnection(true);
-    when(session.getName()).thenReturn(PLAYER_IDENTITY);
+    when(connection.getName()).thenReturn(PLAYER_IDENTITY);
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(player);
     reset(eventManager); // Clear previous interactions
 
-    processSessionWillBeClosed(session, ConnectionDisconnectMode.LOST_IN_READ,
+    processConnectionWillBeClosed(connection, ConnectionDisconnectMode.LOST_IN_READ,
         PlayerDisconnectMode.CONNECTION_LOST);
 
     verify(PlayerOwnership.require(player)).setConnection(null);
@@ -449,12 +449,12 @@ public class ConnectionLifecycleTest {
   }
 
   /**
-   * Tests return early when session not activated.
+   * Tests return early when connection not activated.
    */
   @Test
-  public void shouldReturnEarlyWhenSessionNotActivated() {
-    // session.isActivated() returns false by default in Mockito
-    processor.processLogin(session, message);
+  public void shouldReturnEarlyWhenConnectionNotActivated() {
+    // connection.isActivated() returns false by default in Mockito
+    processor.processLogin(connection, message);
     verify(eventManager, never()).emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), any(), any());
     verify(eventManager, never()).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
         any(), any(), any());
@@ -465,103 +465,103 @@ public class ConnectionLifecycleTest {
    */
   @Test
   public void shouldReturnEarlyWhenTransitionStateFails() {
-    when(session.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(connection.isActivated()).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING)).thenReturn(false);
-    processor.processLogin(session, message);
+    processor.processLogin(connection, message);
     verify(eventManager, never()).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
         any(), any(), any());
   }
 
   /**
-   * Tests handle session will be closed when not associated to done.
+   * Tests handle connection will be closed when not associated to done.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  public void shouldHandleSessionWillBeClosedWhenNotAssociatedToDone() throws Exception {
-    when(ConnectionContext.require(session).beginPlayerAssociationClose()).thenReturn(false);
-    processSessionWillBeClosed(session);
+  public void shouldHandleConnectionWillBeClosedWhenNotAssociatedToDone() throws Exception {
+    when(ConnectionContext.require(connection).beginPlayerAssociationClose()).thenReturn(false);
+    processConnectionWillBeClosed(connection);
     verify(playerManager, never()).getPlayerByIdentity(any());
-    verify(ConnectionContext.require(session)).setName(null);
-    verify(ConnectionContext.require(session), never()).setAssociatedToPlayer(any());
-    verify(ConnectionContext.require(session)).remove();
+    verify(ConnectionContext.require(connection)).setName(null);
+    verify(ConnectionContext.require(connection), never()).setAssociatedToPlayer(any());
+    verify(ConnectionContext.require(connection)).remove();
   }
 
   /**
-   * Tests handle session will be closed when player is in room.
+   * Tests handle connection will be closed when player is in room.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  public void shouldHandleSessionWillBeClosedWhenPlayerIsInRoom() throws Exception {
-    when(session.getName()).thenReturn(PLAYER_IDENTITY);
+  public void shouldHandleConnectionWillBeClosedWhenPlayerIsInRoom() throws Exception {
+    when(connection.getName()).thenReturn(PLAYER_IDENTITY);
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(player);
     when(player.isInRoom()).thenReturn(true);
     when(player.getIdentity()).thenReturn(PLAYER_IDENTITY);
-    processSessionWillBeClosed(session);
+    processConnectionWillBeClosed(connection);
     verify(serverApi).leaveRoom(eq(player), any());
   }
 
   /**
-   * Tests handle session will be closed when player is null.
+   * Tests handle connection will be closed when player is null.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  public void shouldHandleSessionWillBeClosedWhenPlayerIsNull() throws Exception {
-    when(session.getName()).thenReturn(PLAYER_IDENTITY);
+  public void shouldHandleConnectionWillBeClosedWhenPlayerIsNull() throws Exception {
+    when(connection.getName()).thenReturn(PLAYER_IDENTITY);
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(null);
-    processSessionWillBeClosed(session);
+    processConnectionWillBeClosed(connection);
     verify(eventManager, never()).emit(eq(ServerEvent.DISCONNECT_PLAYER), any(), any());
-    verify(ConnectionContext.require(session)).setName(null);
-    verify(ConnectionContext.require(session)).remove();
+    verify(ConnectionContext.require(connection)).setName(null);
+    verify(ConnectionContext.require(connection)).remove();
   }
 
   /**
-   * Tests handle session read message when not associated.
+   * Tests handle connection read message when not associated.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  public void shouldHandleSessionReadMessageWhenNotAssociated() throws Exception {
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(false);
-    processSessionReadMessage(session, message);
-    verify(ConnectionContext.require(session)).setLastReadTime(any(Long.class));
-    verify(ConnectionContext.require(session)).increaseReadMessages();
+  public void shouldHandleConnectionReadMessageWhenNotAssociated() throws Exception {
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(false);
+    processConnectionReadMessage(connection, message);
+    verify(ConnectionContext.require(connection)).setLastReadTime(any(Long.class));
+    verify(ConnectionContext.require(connection)).increaseReadMessages();
     verify(eventManager, never()).emit(eq(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER), any(), any());
   }
 
   /**
-   * Tests handle session read message when player is null.
+   * Tests handle connection read message when player is null.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  public void shouldHandleSessionReadMessageWhenPlayerIsNull() throws Exception {
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
-    when(session.getName()).thenReturn(PLAYER_IDENTITY);
+  public void shouldHandleConnectionReadMessageWhenPlayerIsNull() throws Exception {
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+    when(connection.getName()).thenReturn(PLAYER_IDENTITY);
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(null);
-    processSessionReadMessage(session, message);
-    verify(ConnectionContext.require(session)).setLastReadTime(any(Long.class));
-    verify(ConnectionContext.require(session)).increaseReadMessages();
+    processConnectionReadMessage(connection, message);
+    verify(ConnectionContext.require(connection)).setLastReadTime(any(Long.class));
+    verify(ConnectionContext.require(connection)).increaseReadMessages();
     verify(eventManager, never()).emit(eq(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER), any(), any());
   }
 
   /**
-   * Tests ignore message from superseded session.
+   * Tests ignore message from superseded connection.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  public void shouldIgnoreMessageFromSupersededSession() throws Exception {
-    Connection replacementSession = mock(ConnectionContext.class);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
-    when(session.getName()).thenReturn(PLAYER_IDENTITY);
+  public void shouldIgnoreMessageFromSupersededConnection() throws Exception {
+    Connection replacementConnection = mock(ConnectionContext.class);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+    when(connection.getName()).thenReturn(PLAYER_IDENTITY);
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(player);
-    when(player.getConnection()).thenReturn(Optional.of(replacementSession));
+    when(player.getConnection()).thenReturn(Optional.of(replacementConnection));
 
-    processSessionReadMessage(session, message);
+    processConnectionReadMessage(connection, message);
 
     verify(eventManager, never()).emit(eq(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER), any(), any());
   }
@@ -579,82 +579,82 @@ public class ConnectionLifecycleTest {
   }
 
   /**
-   * Tests handle datagram access when player has no session.
+   * Tests handle datagram access when player has no connection.
    */
   @Test
-  public void shouldHandleDatagramAccessWhenPlayerHasNoSession() {
+  public void shouldHandleDatagramAccessWhenPlayerHasNoConnection() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(false);
     processor.processDatagramAccess(datagramChannel, REMOTE_ADDRESS, message);
     verify(eventManager).emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT),
         eq(player), eq(Connection.EMPTY_DATAGRAM_CONVEY_ID),
-        eq(AccessDatagramChannelResult.SESSION_NOT_FOUND));
+        eq(AccessDatagramChannelResult.CONNECTION_NOT_FOUND));
   }
 
   /**
-   * Tests handle datagram access when session is not tcp.
+   * Tests handle datagram access when connection is not tcp.
    */
   @Test
-  public void shouldHandleDatagramAccessWhenSessionIsNotTcp() {
+  public void shouldHandleDatagramAccessWhenConnectionIsNotTcp() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
-    when(player.getConnection()).thenReturn(Optional.of(session));
-    when(session.isStream()).thenReturn(false);
+    when(player.getConnection()).thenReturn(Optional.of(connection));
+    when(connection.isStream()).thenReturn(false);
     processor.processDatagramAccess(datagramChannel, REMOTE_ADDRESS, message);
     verify(eventManager).emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT),
         eq(player), eq(Connection.EMPTY_DATAGRAM_CONVEY_ID),
-        eq(AccessDatagramChannelResult.INVALID_SESSION_PROTOCOL));
+        eq(AccessDatagramChannelResult.INVALID_TRANSPORT_KIND));
   }
 
   /**
-   * Tests close old session on reconnection when current session is activated.
+   * Tests close old connection on reconnection when current connection is activated.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  public void shouldCloseOldSessionOnReconnectionWhenCurrentSessionIsActivated() throws Exception {
-    Connection currentSession = mock(ConnectionContext.class);
-    when(currentSession.isActivated()).thenReturn(true);
-    when(session.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
+  public void shouldCloseOldConnectionOnReconnectionWhenCurrentConnectionIsActivated() throws Exception {
+    Connection currentConnection = mock(ConnectionContext.class);
+    when(currentConnection.isActivated()).thenReturn(true);
+    when(connection.isActivated()).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING)).thenReturn(true);
-    when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(session), eq(message)))
+    when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(connection), eq(message)))
         .thenReturn(Optional.of(player));
-    when(player.getConnection()).thenReturn(Optional.of(currentSession));
+    when(player.getConnection()).thenReturn(Optional.of(currentConnection));
     when(player.isInRoom()).thenReturn(false);
-    processor.processLogin(session, message);
-    verify(currentSession).close(
+    processor.processLogin(connection, message);
+    verify(currentConnection).close(
         eq(ConnectionDisconnectMode.RECONNECTION), eq(PlayerDisconnectMode.RECONNECTION));
   }
 
   /**
-   * Tests let writer close old session after final response on reconnection.
+   * Tests let writer close old connection after final response on reconnection.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  public void shouldLetWriterCloseOldSessionAfterFinalResponseOnReconnection() throws Exception {
-    Connection currentSession = mock(ConnectionContext.class);
-    when(currentSession.isActivated()).thenReturn(true);
-    when(currentSession.isCloseAfterPendingWriteMarked()).thenReturn(true);
-    when(session.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
+  public void shouldLetWriterCloseOldConnectionAfterFinalResponseOnReconnection() throws Exception {
+    Connection currentConnection = mock(ConnectionContext.class);
+    when(currentConnection.isActivated()).thenReturn(true);
+    when(currentConnection.isCloseAfterPendingWriteMarked()).thenReturn(true);
+    when(connection.isActivated()).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING)).thenReturn(true);
-    when(ConnectionContext.require(session).associatePlayer(player)).thenReturn(true);
-    when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(session), eq(message)))
+    when(ConnectionContext.require(connection).associatePlayer(player)).thenReturn(true);
+    when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(connection), eq(message)))
         .thenReturn(Optional.of(player));
-    when(player.getConnection()).thenReturn(Optional.of(currentSession));
+    when(player.getConnection()).thenReturn(Optional.of(currentConnection));
     when(player.isInRoom()).thenReturn(false);
-    processor.processLogin(session, message);
+    processor.processLogin(connection, message);
 
-    var replacementOrder = inOrder(currentSession, eventManager, session);
-    replacementOrder.verify(ConnectionContext.require(currentSession)).prepareForReplacement();
+    var replacementOrder = inOrder(currentConnection, eventManager, connection);
+    replacementOrder.verify(ConnectionContext.require(currentConnection)).prepareForReplacement();
     replacementOrder.verify(eventManager).emit(eq(ServerEvent.PLAYER_CONNECTION_REPLACING), eq(player),
-        eq(currentSession), eq(session));
-    replacementOrder.verify(ConnectionContext.require(session)).associatePlayer(player);
-    verify(currentSession, never()).close(
+        eq(currentConnection), eq(connection));
+    replacementOrder.verify(ConnectionContext.require(connection)).associatePlayer(player);
+    verify(currentConnection, never()).close(
         eq(ConnectionDisconnectMode.RECONNECTION), eq(PlayerDisconnectMode.RECONNECTION));
   }
 
@@ -663,26 +663,26 @@ public class ConnectionLifecycleTest {
    */
   @Test
   public void shouldLeaveRoomOnReconnectionWhenPlayerIsInRoom() {
-    when(session.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(connection.isActivated()).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING)).thenReturn(true);
-    when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(session), eq(message)))
+    when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(connection), eq(message)))
         .thenReturn(Optional.of(player));
     when(player.getConnection()).thenReturn(Optional.empty());
     when(player.isInRoom()).thenReturn(true);
-    processor.processLogin(session, message);
+    processor.processLogin(connection, message);
     verify(serverApi).leaveRoom(eq(player), eq(PlayerLeaveRoomMode.RECONNECTION));
   }
 
   /**
-   * Tests cover subscribe lambda for session request connection.
+   * Tests cover subscribe lambda for connection request connection.
    */
   @Test
-  public void shouldCoverSubscribeLambdaForSessionRequestConnection() {
+  public void shouldCoverSubscribeLambdaForConnectionRequestConnection() {
     var realEventManager = EventManager.newInstance();
     var realProcessor = ConnectionLifecycleImpl.newInstance(
         realEventManager, serverApi, datagramChannelManager);
-    realProcessor.setConnectionManager(sessionManager);
+    realProcessor.setConnectionManager(playerLifecycle);
     realProcessor.setPlayerManager(playerManager);
     realProcessor.setMaxNumberPlayers(MAX_PLAYERS);
     realProcessor.setKeepPlayerOnDisconnection(false);
@@ -691,19 +691,19 @@ public class ConnectionLifecycleTest {
     realProcessor.initialize();
     realProcessor.subscribe(true, true);
     realEventManager.subscribe();
-    realEventManager.emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, message);
+    realEventManager.emit(ServerEvent.CONNECTION_REQUESTED, connection, message);
     realProcessor.shutdown();
   }
 
   /**
-   * Tests cover subscribe lambda for session will be closed.
+   * Tests cover subscribe lambda for connection will be closed.
    */
   @Test
-  public void shouldCoverSubscribeLambdaForSessionWillBeClosed() {
+  public void shouldCoverSubscribeLambdaForConnectionWillBeClosed() {
     var realEventManager = EventManager.newInstance();
     var realProcessor = ConnectionLifecycleImpl.newInstance(
         realEventManager, serverApi, datagramChannelManager);
-    realProcessor.setConnectionManager(sessionManager);
+    realProcessor.setConnectionManager(playerLifecycle);
     realProcessor.setPlayerManager(playerManager);
     realProcessor.setMaxNumberPlayers(MAX_PLAYERS);
     realProcessor.setKeepPlayerOnDisconnection(false);
@@ -712,21 +712,21 @@ public class ConnectionLifecycleTest {
     realProcessor.initialize();
     realProcessor.subscribe(true, true);
     realEventManager.subscribe();
-    // SESSION_WILL_BE_CLOSED lambda calls processSessionWillBeClosed synchronously
-    realEventManager.emit(ServerEvent.SESSION_WILL_BE_CLOSED, session,
+    // CONNECTION_CLOSE_REQUESTED lambda calls processConnectionWillBeClosed synchronously
+    realEventManager.emit(ServerEvent.CONNECTION_CLOSE_REQUESTED, connection,
         null, PlayerDisconnectMode.CLIENT_REQUEST);
     realProcessor.shutdown();
   }
 
   /**
-   * Tests cover subscribe lambda for session read message.
+   * Tests cover subscribe lambda for connection read message.
    */
   @Test
-  public void shouldCoverSubscribeLambdaForSessionReadMessage() {
+  public void shouldCoverSubscribeLambdaForConnectionReadMessage() {
     var realEventManager = EventManager.newInstance();
     var realProcessor = ConnectionLifecycleImpl.newInstance(
         realEventManager, serverApi, datagramChannelManager);
-    realProcessor.setConnectionManager(sessionManager);
+    realProcessor.setConnectionManager(playerLifecycle);
     realProcessor.setPlayerManager(playerManager);
     realProcessor.setMaxNumberPlayers(MAX_PLAYERS);
     realProcessor.setKeepPlayerOnDisconnection(false);
@@ -735,7 +735,7 @@ public class ConnectionLifecycleTest {
     realProcessor.initialize();
     realProcessor.subscribe(true, true);
     realEventManager.subscribe();
-    realEventManager.emit(ServerEvent.SESSION_READ_MESSAGE, session, message);
+    realEventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message);
     realProcessor.shutdown();
   }
 
@@ -747,7 +747,7 @@ public class ConnectionLifecycleTest {
     var realEventManager = EventManager.newInstance();
     var realProcessor = ConnectionLifecycleImpl.newInstance(
         realEventManager, serverApi, datagramChannelManager);
-    realProcessor.setConnectionManager(sessionManager);
+    realProcessor.setConnectionManager(playerLifecycle);
     realProcessor.setPlayerManager(playerManager);
     realProcessor.setMaxNumberPlayers(MAX_PLAYERS);
     realProcessor.setKeepPlayerOnDisconnection(false);
@@ -795,8 +795,8 @@ public class ConnectionLifecycleTest {
     lifecycle.initialize();
     lifecycle.subscribe(true, false);
     realEvents.subscribe();
-    realEvents.emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, message);
-    verify(session).close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
+    realEvents.emit(ServerEvent.CONNECTION_REQUESTED, connection, message);
+    verify(connection).close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
     lifecycle.shutdown();
   }
 
@@ -805,58 +805,58 @@ public class ConnectionLifecycleTest {
    */
   @Test
   public void shouldHandleExceptionThrownByPlayerConnectionRetryEmit() {
-    when(session.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(connection.isActivated()).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING)).thenReturn(true);
     when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), any(), any()))
         .thenThrow(new RuntimeException("retry failed"));
     when(playerManager.getSnapshotPlayerCount()).thenReturn(0);
 
-    processor.processLogin(session, message);
+    processor.processLogin(connection, message);
 
     verify(eventManager).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
-        eq(session), eq(message), any());
+        eq(connection), eq(message), any());
   }
 
   /**
-   * Tests handle IO exception from current session close on reconnection.
+   * Tests handle IO exception from current connection close on reconnection.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  public void shouldHandleIOExceptionFromCurrentSessionCloseOnReconnection() throws Exception {
-    Connection currentSession = mock(ConnectionContext.class);
-    when(currentSession.isActivated()).thenReturn(true);
-    when(session.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
+  public void shouldHandleIOExceptionFromCurrentConnectionCloseOnReconnection() throws Exception {
+    Connection currentConnection = mock(ConnectionContext.class);
+    when(currentConnection.isActivated()).thenReturn(true);
+    when(connection.isActivated()).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING)).thenReturn(true);
-    when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(session), eq(message)))
+    when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(connection), eq(message)))
         .thenReturn(Optional.of(player));
-    when(player.getConnection()).thenReturn(Optional.of(currentSession));
+    when(player.getConnection()).thenReturn(Optional.of(currentConnection));
     when(player.isInRoom()).thenReturn(false);
     Mockito.doThrow(new IOException("close error"))
-        .when(currentSession).close(any(), any());
+        .when(currentConnection).close(any(), any());
 
-    processor.processLogin(session, message);
-    verify(ConnectionContext.require(session)).associatePlayer(player);
+    processor.processLogin(connection, message);
+    verify(ConnectionContext.require(connection)).associatePlayer(player);
   }
 
   /**
-   * Tests handle IO exception from session close at max capacity.
+   * Tests handle IO exception from connection close at max capacity.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  public void shouldHandleIOExceptionFromSessionCloseAtMaxCapacity() throws Exception {
+  public void shouldHandleIOExceptionFromConnectionCloseAtMaxCapacity() throws Exception {
     when(playerManager.getSnapshotPlayerCount()).thenReturn(MAX_PLAYERS);
-    when(session.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(session).transitionAssociatedState(Connection.AssociatedState.NONE,
+    when(connection.isActivated()).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING)).thenReturn(true);
-    Mockito.doThrow(new IOException("close error")).when(session).close(any(), any());
+    Mockito.doThrow(new IOException("close error")).when(connection).close(any(), any());
 
-    processor.processLogin(session, message);
+    processor.processLogin(connection, message);
     verify(eventManager).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
-        eq(session), eq(message), eq(ConnectionEstablishedResult.REACHED_MAX_CONNECTION));
+        eq(connection), eq(message), eq(ConnectionEstablishedResult.REACHED_MAX_CONNECTION));
   }
 
   /**
@@ -873,10 +873,10 @@ public class ConnectionLifecycleTest {
   }
 
   /**
-   * Tests handle datagram access when player contains session but session is empty.
+   * Tests handle datagram access when player contains connection but connection is empty.
    */
   @Test
-  public void shouldHandleDatagramAccessWhenPlayerContainsSessionButSessionIsEmpty() {
+  public void shouldHandleDatagramAccessWhenPlayerContainsConnectionButConnectionIsEmpty() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
@@ -885,7 +885,7 @@ public class ConnectionLifecycleTest {
     processor.processDatagramAccess(datagramChannel, REMOTE_ADDRESS, message);
     verify(eventManager).emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT),
         eq(player), eq(Connection.EMPTY_DATAGRAM_CONVEY_ID),
-        eq(AccessDatagramChannelResult.SESSION_NOT_FOUND));
+        eq(AccessDatagramChannelResult.CONNECTION_NOT_FOUND));
   }
 
   /**

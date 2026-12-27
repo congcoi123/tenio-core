@@ -161,18 +161,18 @@ class SocketReaderHandlerTest {
   }
 
   /**
-   * Tests running() reads TCP data and delegates to socketIoHandler.sessionRead.
+   * Tests running() reads TCP data and delegates to socketIoHandler.connectionRead.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("running() reads TCP data and delegates to socketIoHandler.sessionRead")
-  void testRunningReadsTcpDataAndDelegatesToSessionRead() throws Exception {
-    ConnectionManager sessionManager = mock(HistoricalSocketConnections.Manager.class);
+  @DisplayName("running() reads TCP data and delegates to socketIoHandler.connectionRead")
+  void testRunningReadsTcpDataAndDelegatesToConnectionRead() throws Exception {
+    ConnectionManager connectionManager = mock(HistoricalSocketConnections.Manager.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     SocketIoHandler ioHandler = mock(SocketIoHandler.class);
     SocketReaderHandler h = new SocketReaderHandler(
-        ByteBuffer.allocate(512), sessionManager, statistic, ioHandler);
+        ByteBuffer.allocate(512), connectionManager, statistic, ioHandler);
 
     ServerSocketChannel serverSocketChannel = ServerSocketChannel.open();
     serverSocketChannel.bind(new InetSocketAddress("127.0.0.1", 0));
@@ -183,18 +183,18 @@ class SocketReaderHandlerTest {
     serverSocketChannel.close();
     serverChannel.configureBlocking(false);
 
-    Connection session = mock(ConnectionContext.class);
-    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(serverChannel)).thenReturn(session);
-    when(session.isActivated()).thenReturn(true);
+    Connection connection = mock(ConnectionContext.class);
+    when(HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(serverChannel)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(true);
 
     h.registerClientSocketChannel(serverChannel, (key, registration) -> {}, () -> {});
     h.running(); // processes pending channel, registers it for OP_READ
 
     clientChannel.write(ByteBuffer.wrap(new byte[]{1, 2, 3}));
 
-    h.running(); // reads data and calls sessionRead
+    h.running(); // reads data and calls connectionRead
 
-    verify(ioHandler, timeout(1000)).sessionRead(eq(session), any(byte[].class));
+    verify(ioHandler, timeout(1000)).connectionRead(eq(connection), any(byte[].class));
     clientChannel.close();
     serverChannel.close();
     h.shutdown();
@@ -222,18 +222,18 @@ class SocketReaderHandlerTest {
   }
 
   /**
-   * Tests running() with null session for a readable channel returns without calling sessionRead.
+   * Tests running() with null connection for a readable channel returns without calling connectionRead.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("running() with null session for a readable channel returns without calling sessionRead")
-  void testRunningReadsTcpDataWithNullSessionDoesNotCallSessionRead() throws Exception {
-    ConnectionManager sessionManager = mock(HistoricalSocketConnections.Manager.class);
+  @DisplayName("running() with null connection for a readable channel returns without calling connectionRead")
+  void testRunningReadsTcpDataWithNullConnectionDoesNotCallConnectionRead() throws Exception {
+    ConnectionManager connectionManager = mock(HistoricalSocketConnections.Manager.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     SocketIoHandler ioHandler = mock(SocketIoHandler.class);
     SocketReaderHandler h = new SocketReaderHandler(
-        ByteBuffer.allocate(512), sessionManager, statistic, ioHandler);
+        ByteBuffer.allocate(512), connectionManager, statistic, ioHandler);
 
     ServerSocketChannel serverSocketChannel = ServerSocketChannel.open();
     serverSocketChannel.bind(new InetSocketAddress("127.0.0.1", 0));
@@ -244,33 +244,33 @@ class SocketReaderHandlerTest {
     serverSocketChannel.close();
     serverChannel.configureBlocking(false);
 
-    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(serverChannel)).thenReturn(null);
+    when(HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(serverChannel)).thenReturn(null);
 
     h.registerClientSocketChannel(serverChannel, (key, registration) -> {}, () -> {});
     h.running(); // registers channel
 
     clientChannel.write(ByteBuffer.wrap(new byte[]{1, 2, 3}));
-    h.running(); // reads but session is null, should not call sessionRead
+    h.running(); // reads but connection is null, should not call connectionRead
 
-    verify(ioHandler, never()).sessionRead(any(), any());
+    verify(ioHandler, never()).connectionRead(any(), any());
     clientChannel.close();
     serverChannel.close();
     h.shutdown();
   }
 
   /**
-   * Tests running() with inactive session for a readable channel returns early.
+   * Tests running() with inactive connection for a readable channel returns early.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("running() with inactive session for a readable channel returns early")
-  void testRunningReadsTcpDataWithInactiveSessionReturnsEarly() throws Exception {
-    ConnectionManager sessionManager = mock(HistoricalSocketConnections.Manager.class);
+  @DisplayName("running() with inactive connection for a readable channel returns early")
+  void testRunningReadsTcpDataWithInactiveConnectionReturnsEarly() throws Exception {
+    ConnectionManager connectionManager = mock(HistoricalSocketConnections.Manager.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     SocketIoHandler ioHandler = mock(SocketIoHandler.class);
     SocketReaderHandler h = new SocketReaderHandler(
-        ByteBuffer.allocate(512), sessionManager, statistic, ioHandler);
+        ByteBuffer.allocate(512), connectionManager, statistic, ioHandler);
 
     ServerSocketChannel serverSocketChannel = ServerSocketChannel.open();
     serverSocketChannel.bind(new InetSocketAddress("127.0.0.1", 0));
@@ -281,17 +281,17 @@ class SocketReaderHandlerTest {
     serverSocketChannel.close();
     serverChannel.configureBlocking(false);
 
-    Connection session = mock(ConnectionContext.class);
-    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(serverChannel)).thenReturn(session);
-    when(session.isActivated()).thenReturn(false);
+    Connection connection = mock(ConnectionContext.class);
+    when(HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(serverChannel)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(false);
 
     h.registerClientSocketChannel(serverChannel, (key, registration) -> {}, () -> {});
     h.running(); // registers channel
 
     clientChannel.write(ByteBuffer.wrap(new byte[]{1, 2, 3}));
-    h.running(); // reads but session is inactive, should return early
+    h.running(); // reads but connection is inactive, should return early
 
-    verify(ioHandler, never()).sessionRead(any(), any());
+    verify(ioHandler, never()).connectionRead(any(), any());
     clientChannel.close();
     serverChannel.close();
     h.shutdown();
@@ -305,11 +305,11 @@ class SocketReaderHandlerTest {
   @Test
   @DisplayName("running() when client closes triggers byteCount==-1 path calling channelInactive")
   void testRunningDetectsClientCloseAndCallsChannelInactive() throws Exception {
-    ConnectionManager sessionManager = mock(HistoricalSocketConnections.Manager.class);
+    ConnectionManager connectionManager = mock(HistoricalSocketConnections.Manager.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     SocketIoHandler ioHandler = mock(SocketIoHandler.class);
     SocketReaderHandler h = new SocketReaderHandler(
-        ByteBuffer.allocate(512), sessionManager, statistic, ioHandler);
+        ByteBuffer.allocate(512), connectionManager, statistic, ioHandler);
 
     ServerSocketChannel serverSocketChannel = ServerSocketChannel.open();
     serverSocketChannel.bind(new InetSocketAddress("127.0.0.1", 0));
@@ -320,9 +320,9 @@ class SocketReaderHandlerTest {
     serverSocketChannel.close();
     serverChannel.configureBlocking(false);
 
-    Connection session = mock(ConnectionContext.class);
-    when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(serverChannel)).thenReturn(session);
-    when(session.isActivated()).thenReturn(true);
+    Connection connection = mock(ConnectionContext.class);
+    when(HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(serverChannel)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(true);
 
     AtomicReference<ReliableStreamRegistration>
         registrationRef = new AtomicReference<>();
@@ -381,11 +381,11 @@ class SocketReaderHandlerTest {
   @Test
   @DisplayName("repeated loopback connect and disconnect retires every registration")
   void testRepeatedLoopbackConnectionsRetireRegistrations() throws Exception {
-    ConnectionManager sessionManager = mock(HistoricalSocketConnections.Manager.class);
+    ConnectionManager connectionManager = mock(HistoricalSocketConnections.Manager.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     SocketIoHandler ioHandler = mock(SocketIoHandler.class);
     SocketReaderHandler h = new SocketReaderHandler(
-        ByteBuffer.allocate(512), sessionManager, statistic, ioHandler);
+        ByteBuffer.allocate(512), connectionManager, statistic, ioHandler);
 
     try {
       for (int attempt = 0; attempt < 8; attempt++) {
@@ -396,9 +396,9 @@ class SocketReaderHandlerTest {
               new InetSocketAddress("127.0.0.1", port));
                SocketChannel accepted = listener.accept()) {
             accepted.configureBlocking(false);
-            Connection session = mock(ConnectionContext.class);
-            when(session.isActivated()).thenReturn(true);
-            when(HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(accepted)).thenReturn(session);
+            Connection connection = mock(ConnectionContext.class);
+            when(connection.isActivated()).thenReturn(true);
+            when(HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(accepted)).thenReturn(connection);
             AtomicReference<ReliableStreamRegistration>
                 registrationRef = new AtomicReference<>();
             h.registerClientSocketChannel(accepted,

@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.session.internal;
+package com.tenio.core.entity.internal;
 
 import java.time.Instant;
 import java.util.Map;
@@ -102,7 +102,7 @@ public interface PlayerIncarnation {
     enum State {
         /** Newly created, before activation. */
         CREATED,
-        /** Activated session; it may be physically detached. */
+        /** Activated incarnation; it may be physically detached. */
         ACTIVE,
         /** Recovery claim is in progress. */
         RECOVERING,

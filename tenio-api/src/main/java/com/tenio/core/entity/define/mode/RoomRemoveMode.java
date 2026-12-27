@@ -29,17 +29,17 @@ package com.tenio.core.entity.define.mode;
  */
 public enum RoomRemoveMode {
 
-  /**
-   * Condition: Room is empty.
-   */
-  WHEN_EMPTY,
-  /**
-   * Condition: Room is never removed.
-   */
-  NEVER_REMOVE;
+    /**
+     * Condition: Room is empty.
+     */
+    WHEN_EMPTY,
+    /**
+     * Condition: Room is never removed.
+     */
+    NEVER_REMOVE;
 
-  @Override
-  public String toString() {
-    return this.name();
-  }
+    @Override
+    public String toString() {
+        return this.name();
+    }
 }

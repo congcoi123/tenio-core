@@ -57,9 +57,10 @@ def main():
         parser.error("missing test JARs: " + ", ".join(missing))
 
     sources = sorted(path for part in ("api", "capability", "channel", "configuration",
-                                  "lifecycle", "nio", "session", "staging")
+                                  "lifecycle", "nio", "binding", "staging")
                      for path in main_sources("transport/" + part))
-    sources += main_sources("session/internal")
+    sources += [path for path in main_sources("entity/internal") if path.stem in {
+            "PlayerIncarnation", "DefaultPlayerIncarnation", "PlayerIncarnationRegistry"}]
     sources += [ROOT / "benchmarks/src/test/java/com/tenio/core/transport/staging" / name
                 for name in ("HistoricalCapacity.java", "HistoricalSelection.java",
                              "LocalStagingPilot.java", "StagedPlayerEndpoint.java", "StagedPlayerDirectory.java")]
@@ -68,7 +69,7 @@ def main():
                              "SerialPacketIngress", "StagedPacketRoute")]
     tests = [TEST / "TransportSpiTest.java", TEST / "TransportConnectionRegistryTest.java"]
     tests += sorted(path for root in (TEST, BENCHMARK)
-                    for part in ("channel", "lifecycle", "nio", "session", "staging")
+                    for part in ("channel", "lifecycle", "nio", "binding", "staging")
                     for path in (root / part).glob("*Test.java"))
     tests += [TEST / "protocol" / (name + "Test.java")
               for name in (*WRITERS, "ReliablePacketStream", "SerialPacketIngress", "StagedPacketRoute")]

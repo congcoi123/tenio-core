@@ -38,10 +38,10 @@ public interface RoomDirectory extends AutoCloseable {
     /**
      * Publishes selected room data and safe scalar attributes.
      *
-     * @param room source of public room fields
-     * @param group discovery group
-     * @param gameType application game type
-     * @param state application discovery state
+     * @param room       source of public room fields
+     * @param group      discovery group
+     * @param gameType   application game type
+     * @param state      application discovery state
      * @param attributes allowlisted public attributes
      */
     void publish(RoomSummarySource room, String group, String gameType, String state,
@@ -73,7 +73,7 @@ public interface RoomDirectory extends AutoCloseable {
      * Opens a bounded revision stream for an authenticated identity.
      *
      * @param identity authenticated subscriber
-     * @param group subscribed group
+     * @param group    subscribed group
      * @return subscription
      */
     Subscription subscribe(String identity, String group);
@@ -85,105 +85,16 @@ public interface RoomDirectory extends AutoCloseable {
      */
     void release(String identity);
 
-    /** Closes the directory and releases all subscriptions. */
+    /**
+     * Closes the directory and releases all subscriptions.
+     */
     @Override
     void close();
 
     /**
-     * Public room data, detached from mutable Room objects.
-     *
-     * @param id room identifier
-     * @param name public room name
-     * @param group discovery group
-     * @param gameType game type
-     * @param state discovery state
-     * @param availableSlots free participant slots
-     * @param active whether room is active
-     * @param attributes explicit public attributes
-     */
-    public record Summary(
-            long id,
-            String name,
-            String group,
-            String gameType,
-            String state,
-            int availableSlots,
-            boolean active,
-            Map<String, Object> attributes) {
-        /** Validates and copies immutable public data. */
-        public Summary {
-            attributes = Map.copyOf(attributes);
-        }
-    }
-
-    /**
-     * Bounded equality query; all custom attributes must have been allowlisted at construction.
-     *
-     * @param group discovery group
-     * @param gameType optional game type
-     * @param state optional discovery state
-     * @param minimumSlots minimum free participant slots
-     * @param attributes required public attribute values
-     * @param offset page offset
-     * @param limit bounded page size
-     */
-    public record Query(
-            String group,
-            String gameType,
-            String state,
-            int minimumSlots,
-            Map<String, Object> attributes,
-            int offset,
-            int limit) {
-        /** Validates and copies immutable public data. */
-        public Query {
-            Objects.requireNonNull(group);
-            attributes = Map.copyOf(attributes);
-            if (group.isBlank() || minimumSlots < 0 || offset < 0 || limit < 1 || limit > 100) {
-                throw new IllegalArgumentException("Invalid room query; page limit is 1–100");
-            }
-        }
-
-        /**
-         * Creates an unfiltered first page for one group.
-         *
-         * @param group requested group
-         * @return first-page query
-         */
-        public static Query group(String group) {
-            return new Query(group, null, null, 0, Map.of(), 0, 50);
-        }
-    }
-
-    /**
-     * Versioned query result. A changed revision between pages requires restarting pagination.
-     *
-     * @param revision exact directory revision
-     * @param total number of matching rooms
-     * @param rooms immutable page contents
-     */
-    public record Page(long revision, int total, List<Summary> rooms) {
-        /** Validates and copies immutable public data. */
-        public Page {
-            rooms = List.copyOf(rooms);
-        }
-    }
-
-    /**
-     * Subscription delta; RESET requires querying a new snapshot and discarding older deltas.
-     *
-     * @param revision directory revision
-     * @param kind event type
-     * @param roomId room identifier
-     * @param summary public room summary, if present
-     */
-    public record Change(long revision, Kind kind, long roomId, Summary summary) {
-    }
-
-    /**
      * Public directory event types.
      */
-    public enum Kind {
+    enum Kind {
         /**
          * Newly visible room.
          */
@@ -221,8 +132,109 @@ public interface RoomDirectory extends AutoCloseable {
          */
         void acknowledgeSnapshot(long cursor);
 
-        /** Closes the subscription and discards queued updates. */
+        /**
+         * Closes the subscription and discards queued updates.
+         */
         @Override
         void close();
+    }
+
+    /**
+     * Public room data, detached from mutable Room objects.
+     *
+     * @param id             room identifier
+     * @param name           public room name
+     * @param group          discovery group
+     * @param gameType       game type
+     * @param state          discovery state
+     * @param availableSlots free participant slots
+     * @param active         whether room is active
+     * @param attributes     explicit public attributes
+     */
+    record Summary(
+        long id,
+        String name,
+        String group,
+        String gameType,
+        String state,
+        int availableSlots,
+        boolean active,
+        Map<String, Object> attributes) {
+
+        /**
+         * Validates and copies immutable public data.
+         */
+        public Summary {
+            attributes = Map.copyOf(attributes);
+        }
+    }
+
+    /**
+     * Bounded equality query; all custom attributes must have been allowlisted at construction.
+     *
+     * @param group        discovery group
+     * @param gameType     optional game type
+     * @param state        optional discovery state
+     * @param minimumSlots minimum free participant slots
+     * @param attributes   required public attribute values
+     * @param offset       page offset
+     * @param limit        bounded page size
+     */
+    record Query(
+        String group,
+        String gameType,
+        String state,
+        int minimumSlots,
+        Map<String, Object> attributes,
+        int offset,
+        int limit) {
+
+        /**
+         * Validates and copies immutable public data.
+         */
+        public Query {
+            Objects.requireNonNull(group);
+            attributes = Map.copyOf(attributes);
+            if (group.isBlank() || minimumSlots < 0 || offset < 0 || limit < 1 || limit > 100) {
+                throw new IllegalArgumentException("Invalid room query; page limit is 1–100");
+            }
+        }
+
+        /**
+         * Creates an unfiltered first page for one group.
+         *
+         * @param group requested group
+         * @return first-page query
+         */
+        public static Query group(String group) {
+            return new Query(group, null, null, 0, Map.of(), 0, 50);
+        }
+    }
+
+    /**
+     * Versioned query result. A changed revision between pages requires restarting pagination.
+     *
+     * @param revision exact directory revision
+     * @param total    number of matching rooms
+     * @param rooms    immutable page contents
+     */
+    record Page(long revision, int total, List<Summary> rooms) {
+        /**
+         * Validates and copies immutable public data.
+         */
+        public Page {
+            rooms = List.copyOf(rooms);
+        }
+    }
+
+    /**
+     * Subscription delta; RESET requires querying a new snapshot and discarding older deltas.
+     *
+     * @param revision directory revision
+     * @param kind     event type
+     * @param roomId   room identifier
+     * @param summary  public room summary, if present
+     */
+    record Change(long revision, Kind kind, long roomId, Summary summary) {
     }
 }

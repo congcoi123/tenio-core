@@ -24,12 +24,12 @@ THE SOFTWARE.
 
 package com.tenio.core.bootstrap.annotation;
 
-import static java.lang.annotation.ElementType.METHOD;
-import static java.lang.annotation.RetentionPolicy.RUNTIME;
-
 import java.lang.annotation.Documented;
 import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
+
+import static java.lang.annotation.ElementType.METHOD;
+import static java.lang.annotation.RetentionPolicy.RUNTIME;
 
 /**
  * Annotation used to mark methods that create and configure beans in the application. This
@@ -82,21 +82,21 @@ import java.lang.annotation.Target;
 @Documented
 public @interface Bean {
 
-  /**
-   * Startup profiles allowing this annotated element to participate. An empty array or blank
-   * restriction is unrestricted. Values are trimmed, case-sensitive OR alternatives; each entry may
-   * also contain comma-separated names. Java supports a single string shorthand or an array, but
-   * annotation defaults cannot be null. Selection precedes construction, factory invocation,
-   * registration and injection and does not replace bean qualifiers.
-   *
-   * @return accepted startup names, or an empty array for every profile
-   */
-  String[] profile() default {};
+    /**
+     * Startup profiles allowing this annotated element to participate. An empty array or blank
+     * restriction is unrestricted. Values are trimmed, case-sensitive OR alternatives; each entry may
+     * also contain comma-separated names. Java supports a single string shorthand or an array, but
+     * annotation defaults cannot be null. Selection precedes construction, factory invocation,
+     * registration and injection and does not replace bean qualifiers.
+     *
+     * @return accepted startup names, or an empty array for every profile
+     */
+    String[] profile() default {};
 
-  /**
-   * The name of the bean. If not specified, the bean will be registered with its default name ("").
-   *
-   * @return the bean name
-   */
-  String value() default "";
+    /**
+     * The name of the bean. If not specified, the bean will be registered with its default name ("").
+     *
+     * @return the bean name
+     */
+    String value() default "";
 }

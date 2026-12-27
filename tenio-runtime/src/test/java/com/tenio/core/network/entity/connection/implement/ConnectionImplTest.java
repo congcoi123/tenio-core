@@ -83,7 +83,7 @@ import org.junit.jupiter.api.Test;
  * initialConnectionRequestReservationIsOneShotAcrossThreads}, {@code testActivateTransitionsToActivatedState} and
  * related scenarios.
  */
-@DisplayName("Unit Test Cases For SessionImpl")
+@DisplayName("Unit Test Cases For ConnectionImpl")
 class ConnectionImplTest {
 
     /**
@@ -111,14 +111,14 @@ class ConnectionImplTest {
    */
   @Test
   void initialConnectionRequestReservationIsOneShotAcrossThreads() throws Exception {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     var start = new CountDownLatch(1);
     try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
       var attempts = new ArrayList<Future<Boolean>>();
       for (int i = 0; i < 16; i++) {
         attempts.add(workers.submit(() -> {
           start.await();
-          return ConnectionContext.require(session).tryQueueInitialConnectionRequest();
+          return ConnectionContext.require(connection).tryQueueInitialConnectionRequest();
         }));
       }
       start.countDown();
@@ -130,8 +130,8 @@ class ConnectionImplTest {
       }
       assertEquals(1, accepted);
     }
-    assertTrue(session.isAssociatedToPlayer(AssociatedState.NONE));
-    assertFalse(ConnectionContext.require(session).tryQueueInitialConnectionRequest());
+    assertTrue(connection.isAssociatedToPlayer(AssociatedState.NONE));
+    assertFalse(ConnectionContext.require(connection).tryQueueInitialConnectionRequest());
     assertTrue(ConnectionContext.require(ConnectionImpl.newInstance()).tryQueueInitialConnectionRequest());
   }
 
@@ -140,10 +140,10 @@ class ConnectionImplTest {
    */
   @Test
   void testActivateTransitionsToActivatedState() {
-    Connection session = ConnectionImpl.newInstance();
-    assertFalse(session.isActivated());
-    ConnectionContext.require(session).activate();
-    assertTrue(session.isActivated());
+    Connection connection = ConnectionImpl.newInstance();
+    assertFalse(connection.isActivated());
+    ConnectionContext.require(connection).activate();
+    assertTrue(connection.isActivated());
   }
 
   /**
@@ -151,10 +151,10 @@ class ConnectionImplTest {
    */
   @Test
   void testSecondActivateCallIsNoOp() {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).activate();
-    ConnectionContext.require(session).activate(); // second call: already ACTIVATED, transition INITIALIZED->ACTIVATED fails
-    assertTrue(session.isActivated());
+    Connection connection = ConnectionImpl.newInstance();
+    ConnectionContext.require(connection).activate();
+    ConnectionContext.require(connection).activate(); // second call: already ACTIVATED, transition INITIALIZED->ACTIVATED fails
+    assertTrue(connection.isActivated());
   }
 
   /**
@@ -163,8 +163,8 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test getId returns a non-negative id")
   void testGetId() {
-    Connection session = ConnectionImpl.newInstance();
-    assertTrue(session.getId() >= 0);
+    Connection connection = ConnectionImpl.newInstance();
+    assertTrue(connection.getId() >= 0);
   }
 
   /**
@@ -173,8 +173,8 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test getName returns null by default")
   void testGetNameDefaultNull() {
-    Connection session = ConnectionImpl.newInstance();
-    assertNull(session.getName());
+    Connection connection = ConnectionImpl.newInstance();
+    assertNull(connection.getName());
   }
 
   /**
@@ -183,9 +183,9 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test setName updates name")
   void testSetName() {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).setName("player-session");
-    assertEquals("player-session", session.getName());
+    Connection connection = ConnectionImpl.newInstance();
+    ConnectionContext.require(connection).setName("player-connection");
+    assertEquals("player-connection", connection.getName());
   }
 
   /**
@@ -194,9 +194,9 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test isAssociatedToPlayer NONE by default")
   void testIsAssociatedToPlayerDefaultNone() {
-    Connection session = ConnectionImpl.newInstance();
-    assertTrue(session.isAssociatedToPlayer(AssociatedState.NONE));
-    assertFalse(session.isAssociatedToPlayer(AssociatedState.DONE));
+    Connection connection = ConnectionImpl.newInstance();
+    assertTrue(connection.isAssociatedToPlayer(AssociatedState.NONE));
+    assertFalse(connection.isAssociatedToPlayer(AssociatedState.DONE));
   }
 
   /**
@@ -205,9 +205,9 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test setAssociatedToPlayer updates association state")
   void testSetAssociatedToPlayer() {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).setAssociatedToPlayer(AssociatedState.DONE);
-    assertTrue(session.isAssociatedToPlayer(AssociatedState.DONE));
+    Connection connection = ConnectionImpl.newInstance();
+    ConnectionContext.require(connection).setAssociatedToPlayer(AssociatedState.DONE);
+    assertTrue(connection.isAssociatedToPlayer(AssociatedState.DONE));
   }
 
   /**
@@ -216,9 +216,9 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test setAssociatedToPlayer same state is a no-op")
   void testSetAssociatedToPlayerSameStateIsNoOp() {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).setAssociatedToPlayer(AssociatedState.NONE); // already NONE
-    assertTrue(session.isAssociatedToPlayer(AssociatedState.NONE));
+    Connection connection = ConnectionImpl.newInstance();
+    ConnectionContext.require(connection).setAssociatedToPlayer(AssociatedState.NONE); // already NONE
+    assertTrue(connection.isAssociatedToPlayer(AssociatedState.NONE));
   }
 
   /**
@@ -227,10 +227,10 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test transitionAssociatedState succeeds when expected state matches")
   void testTransitionAssociatedStateSuccess() {
-    Connection session = ConnectionImpl.newInstance();
-    boolean result = ConnectionContext.require(session).transitionAssociatedState(AssociatedState.NONE, AssociatedState.DONE);
+    Connection connection = ConnectionImpl.newInstance();
+    boolean result = ConnectionContext.require(connection).transitionAssociatedState(AssociatedState.NONE, AssociatedState.DONE);
     assertTrue(result);
-    assertTrue(session.isAssociatedToPlayer(AssociatedState.DONE));
+    assertTrue(connection.isAssociatedToPlayer(AssociatedState.DONE));
   }
 
   /**
@@ -239,25 +239,25 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test transitionAssociatedState fails when expected state does not match")
   void testTransitionAssociatedStateFailure() {
-    Connection session = ConnectionImpl.newInstance();
-    boolean result = ConnectionContext.require(session).transitionAssociatedState(AssociatedState.DONE, AssociatedState.NONE);
+    Connection connection = ConnectionImpl.newInstance();
+    boolean result = ConnectionContext.require(connection).transitionAssociatedState(AssociatedState.DONE, AssociatedState.NONE);
     assertFalse(result);
-    assertTrue(session.isAssociatedToPlayer(AssociatedState.NONE)); // unchanged
+    assertTrue(connection.isAssociatedToPlayer(AssociatedState.NONE)); // unchanged
   }
 
   /**
-   * Tests associatePlayer binds a fresh session and publishes DONE.
+   * Tests associatePlayer binds a fresh connection and publishes DONE.
    */
   @Test
-  @DisplayName("Test associatePlayer binds a fresh session and publishes DONE")
+  @DisplayName("Test associatePlayer binds a fresh connection and publishes DONE")
   void testAssociatePlayer() {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     Player player = DefaultPlayer.newInstance("player-1");
 
-    assertTrue(ConnectionContext.require(session).associatePlayer(player));
-    assertEquals(session, player.getConnection().orElseThrow());
-    assertEquals("player-1", session.getName());
-    assertTrue(session.isAssociatedToPlayer(AssociatedState.DONE));
+    assertTrue(ConnectionContext.require(connection).associatePlayer(player));
+    assertEquals(connection, player.getConnection().orElseThrow());
+    assertEquals("player-1", connection.getName());
+    assertTrue(connection.isAssociatedToPlayer(AssociatedState.DONE));
   }
 
   /**
@@ -266,13 +266,13 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test beginPlayerAssociationClose makes the association terminal")
   void testBeginPlayerAssociationClose() {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     Player player = DefaultPlayer.newInstance("player-1");
-    assertTrue(ConnectionContext.require(session).associatePlayer(player));
+    assertTrue(ConnectionContext.require(connection).associatePlayer(player));
 
-    assertTrue(ConnectionContext.require(session).beginPlayerAssociationClose());
-    assertTrue(session.isAssociatedToPlayer(AssociatedState.CLOSING));
-    assertFalse(ConnectionContext.require(session).associatePlayer(player));
+    assertTrue(ConnectionContext.require(connection).beginPlayerAssociationClose());
+    assertTrue(connection.isAssociatedToPlayer(AssociatedState.CLOSING));
+    assertFalse(ConnectionContext.require(connection).associatePlayer(player));
   }
 
   /**
@@ -281,38 +281,38 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test prepareForReplacement blocks input and discards queued output")
   void testPrepareForReplacement() {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     Player player = DefaultPlayer.newInstance("player-1");
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
-    ConnectionContext.require(session).configureOutboundQueue(outboundQueue);
-    assertTrue(ConnectionContext.require(session).associatePlayer(player));
+    ConnectionContext.require(connection).configureOutboundQueue(outboundQueue);
+    assertTrue(ConnectionContext.require(connection).associatePlayer(player));
 
-    ConnectionContext.require(session).prepareForReplacement();
+    ConnectionContext.require(connection).prepareForReplacement();
 
-    assertTrue(session.isAssociatedToPlayer(AssociatedState.CLOSING));
+    assertTrue(connection.isAssociatedToPlayer(AssociatedState.CLOSING));
     verify(outboundQueue).clear();
   }
 
   /**
-   * Tests isOrphan returns false for a freshly created session.
+   * Tests isOrphan returns false for a freshly created connection.
    */
   @Test
-  @DisplayName("Test isOrphan returns false for a freshly created session")
-  void testIsOrphanReturnsFalseForFreshSession() {
-    Connection session = ConnectionImpl.newInstance();
-    // A fresh session was just created, so it is not old enough to be orphan
-    assertFalse(session.isOrphan());
+  @DisplayName("Test isOrphan returns false for a freshly created connection")
+  void testIsOrphanReturnsFalseForFreshConnection() {
+    Connection connection = ConnectionImpl.newInstance();
+    // A fresh connection was just created, so it is not old enough to be orphan
+    assertFalse(connection.isOrphan());
   }
 
   /**
-   * Tests isOrphan returns false when session is associated to player.
+   * Tests isOrphan returns false when connection is associated to player.
    */
   @Test
-  @DisplayName("Test isOrphan returns false when session is associated to player")
+  @DisplayName("Test isOrphan returns false when connection is associated to player")
   void testIsOrphanReturnsFalseWhenAssociated() {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).setAssociatedToPlayer(AssociatedState.DONE);
-    assertFalse(session.isOrphan());
+    Connection connection = ConnectionImpl.newInstance();
+    ConnectionContext.require(connection).setAssociatedToPlayer(AssociatedState.DONE);
+    assertFalse(connection.isOrphan());
   }
 
   /**
@@ -321,8 +321,8 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test getTransportKind returns UNKNOWN by default")
   void testGetTransportKindDefault() {
-    Connection session = ConnectionImpl.newInstance();
-    assertEquals(TransportKind.UNKNOWN, session.getTransportKind());
+    Connection connection = ConnectionImpl.newInstance();
+    assertEquals(TransportKind.UNKNOWN, connection.getTransportKind());
   }
 
   /**
@@ -331,8 +331,8 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test isStream returns false when transport type is UNKNOWN")
   void testIsTcpDefaultFalse() {
-    Connection session = ConnectionImpl.newInstance();
-    assertFalse(session.isStream());
+    Connection connection = ConnectionImpl.newInstance();
+    assertFalse(connection.isStream());
   }
 
   /**
@@ -341,8 +341,8 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test isMessage returns false when transport type is UNKNOWN")
   void testIsWebSocketDefaultFalse() {
-    Connection session = ConnectionImpl.newInstance();
-    assertFalse(session.isMessage());
+    Connection connection = ConnectionImpl.newInstance();
+    assertFalse(connection.isMessage());
   }
 
   /**
@@ -351,8 +351,8 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test hasDatagramAssociation returns false by default")
   void testContainsUdpDefaultFalse() {
-    Connection session = ConnectionImpl.newInstance();
-    assertFalse(session.hasDatagramAssociation());
+    Connection connection = ConnectionImpl.newInstance();
+    assertFalse(connection.hasDatagramAssociation());
   }
 
   /**
@@ -361,11 +361,11 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test configureDatagramChannel with null clears UDP")
   void testConfigureDatagramChannelWithNullClearsUdp() {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).configureDatagramChannel(null, 0);
-    assertFalse(session.hasDatagramAssociation());
-    assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, session.getDatagramConveyId());
-    assertNull(ConnectionContext.require(session).fetchDatagramChannel());
+    Connection connection = ConnectionImpl.newInstance();
+    ConnectionContext.require(connection).configureDatagramChannel(null, 0);
+    assertFalse(connection.hasDatagramAssociation());
+    assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, connection.getDatagramConveyId());
+    assertNull(ConnectionContext.require(connection).fetchDatagramChannel());
   }
 
   /**
@@ -374,8 +374,8 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test getDatagramConveyId returns EMPTY_DATAGRAM_CONVEY_ID by default")
   void testGetUdpConveyIdDefault() {
-    Connection session = ConnectionImpl.newInstance();
-    assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, session.getDatagramConveyId());
+    Connection connection = ConnectionImpl.newInstance();
+    assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, connection.getDatagramConveyId());
   }
 
   /**
@@ -384,8 +384,8 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test getCreatedTime returns a positive timestamp")
   void testGetCreatedTime() {
-    Connection session = ConnectionImpl.newInstance();
-    assertTrue(session.getCreatedTime() > 0);
+    Connection connection = ConnectionImpl.newInstance();
+    assertTrue(connection.getCreatedTime() > 0);
   }
 
   /**
@@ -394,10 +394,10 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test setLastWriteTime updates last activity time")
   void testSetLastWriteTimeUpdatesActivityTime() {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     long timestamp = System.currentTimeMillis() + 10000L;
-    ConnectionContext.require(session).setLastWriteTime(timestamp);
-    assertEquals(timestamp, session.getLastActivityTime());
+    ConnectionContext.require(connection).setLastWriteTime(timestamp);
+    assertEquals(timestamp, connection.getLastActivityTime());
   }
 
   /**
@@ -406,10 +406,10 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test setLastReadTime updates last activity time")
   void testSetLastReadTimeUpdatesActivityTime() {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     long timestamp = System.currentTimeMillis() + 20000L;
-    ConnectionContext.require(session).setLastReadTime(timestamp);
-    assertEquals(timestamp, session.getLastActivityTime());
+    ConnectionContext.require(connection).setLastReadTime(timestamp);
+    assertEquals(timestamp, connection.getLastActivityTime());
   }
 
   /**
@@ -417,10 +417,10 @@ class ConnectionImplTest {
    */
   @Test
   void testTimestampInitialization() {
-    Connection session = ConnectionImpl.newInstance();
-    assertEquals(session.getCreatedTime(), session.getLastReadTime());
-    assertEquals(session.getCreatedTime(), session.getLastWriteTime());
-    assertEquals(session.getCreatedTime(), session.getLastReliableReadTime());
+    Connection connection = ConnectionImpl.newInstance();
+    assertEquals(connection.getCreatedTime(), connection.getLastReadTime());
+    assertEquals(connection.getCreatedTime(), connection.getLastWriteTime());
+    assertEquals(connection.getCreatedTime(), connection.getLastReliableReadTime());
   }
 
   /**
@@ -428,21 +428,21 @@ class ConnectionImplTest {
    */
   @Test
   void testReadWriteAndReliableTimesAreIndependent() {
-    Connection session = ConnectionImpl.newInstance();
-    long created = session.getCreatedTime();
-    ConnectionContext.require(session).setLastReliableReadTime(created + 10);
-    assertEquals(created + 10, session.getLastReadTime());
-    assertEquals(created + 10, session.getLastReliableReadTime());
-    assertEquals(created, session.getLastWriteTime());
-    ConnectionContext.require(session).setLastWriteTime(created + 20);
-    assertEquals(created + 20, session.getLastWriteTime());
-    assertEquals(created + 10, session.getLastReadTime());
-    assertEquals(created + 10, session.getLastReliableReadTime());
-    ConnectionContext.require(session).setLastReadTime(created + 30);
-    assertEquals(created + 30, session.getLastReadTime());
-    assertEquals(created + 20, session.getLastWriteTime());
-    assertEquals(created + 10, session.getLastReliableReadTime());
-    assertEquals(created + 30, session.getLastActivityTime());
+    Connection connection = ConnectionImpl.newInstance();
+    long created = connection.getCreatedTime();
+    ConnectionContext.require(connection).setLastReliableReadTime(created + 10);
+    assertEquals(created + 10, connection.getLastReadTime());
+    assertEquals(created + 10, connection.getLastReliableReadTime());
+    assertEquals(created, connection.getLastWriteTime());
+    ConnectionContext.require(connection).setLastWriteTime(created + 20);
+    assertEquals(created + 20, connection.getLastWriteTime());
+    assertEquals(created + 10, connection.getLastReadTime());
+    assertEquals(created + 10, connection.getLastReliableReadTime());
+    ConnectionContext.require(connection).setLastReadTime(created + 30);
+    assertEquals(created + 30, connection.getLastReadTime());
+    assertEquals(created + 20, connection.getLastWriteTime());
+    assertEquals(created + 10, connection.getLastReliableReadTime());
+    assertEquals(created + 30, connection.getLastActivityTime());
   }
 
   /**
@@ -450,24 +450,24 @@ class ConnectionImplTest {
    */
   @Test
   void testTrafficCountersStartAtZeroAndAccumulate() {
-    Connection session = ConnectionImpl.newInstance();
-    assertEquals(0, session.getReadBytes());
-    assertEquals(0, session.getWrittenBytes());
-    assertEquals(0, session.getReadMessages());
-    assertEquals(0, session.getDroppedPackets());
-    long readTime = session.getLastReliableReadTime();
-    ConnectionContext.require(session).addReadBytes(1024);
-    ConnectionContext.require(session).addReadBytes(512);
-    ConnectionContext.require(session).addWrittenBytes(2048);
-    ConnectionContext.require(session).increaseReadMessages();
-    ConnectionContext.require(session).increaseReadMessages();
-    ConnectionContext.require(session).addDroppedPackets(3);
-    ConnectionContext.require(session).addDroppedPackets(2);
-    assertEquals(1536, session.getReadBytes());
-    assertEquals(2048, session.getWrittenBytes());
-    assertEquals(2, session.getReadMessages());
-    assertEquals(5, session.getDroppedPackets());
-    assertEquals(readTime, session.getLastReliableReadTime());
+    Connection connection = ConnectionImpl.newInstance();
+    assertEquals(0, connection.getReadBytes());
+    assertEquals(0, connection.getWrittenBytes());
+    assertEquals(0, connection.getReadMessages());
+    assertEquals(0, connection.getDroppedPackets());
+    long readTime = connection.getLastReliableReadTime();
+    ConnectionContext.require(connection).addReadBytes(1024);
+    ConnectionContext.require(connection).addReadBytes(512);
+    ConnectionContext.require(connection).addWrittenBytes(2048);
+    ConnectionContext.require(connection).increaseReadMessages();
+    ConnectionContext.require(connection).increaseReadMessages();
+    ConnectionContext.require(connection).addDroppedPackets(3);
+    ConnectionContext.require(connection).addDroppedPackets(2);
+    assertEquals(1536, connection.getReadBytes());
+    assertEquals(2048, connection.getWrittenBytes());
+    assertEquals(2, connection.getReadMessages());
+    assertEquals(5, connection.getDroppedPackets());
+    assertEquals(readTime, connection.getLastReliableReadTime());
   }
 
   /**
@@ -475,10 +475,10 @@ class ConnectionImplTest {
    */
   @Test
   void testTrafficCountersRejectNegativeIncrements() {
-    Connection session = ConnectionImpl.newInstance();
-    assertEquals(0, session.getReadBytes());
-    assertEquals(0, session.getWrittenBytes());
-    assertEquals(0, session.getDroppedPackets());
+    Connection connection = ConnectionImpl.newInstance();
+    assertEquals(0, connection.getReadBytes());
+    assertEquals(0, connection.getWrittenBytes());
+    assertEquals(0, connection.getDroppedPackets());
   }
 
   /**
@@ -488,16 +488,16 @@ class ConnectionImplTest {
    */
   @Test
   void testConcurrentTrafficAccounting() throws Exception {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     try (var executor = Executors.newFixedThreadPool(4)) {
       var futures = new ArrayList<Future<?>>();
       for (int worker = 0; worker < 4; worker++) {
         futures.add(executor.submit(() -> {
           for (int update = 0; update < 1000; update++) {
-            ConnectionContext.require(session).addReadBytes(2);
-            ConnectionContext.require(session).addWrittenBytes(3);
-            ConnectionContext.require(session).increaseReadMessages();
-            ConnectionContext.require(session).addDroppedPackets(1);
+            ConnectionContext.require(connection).addReadBytes(2);
+            ConnectionContext.require(connection).addWrittenBytes(3);
+            ConnectionContext.require(connection).increaseReadMessages();
+            ConnectionContext.require(connection).addDroppedPackets(1);
           }
         }));
       }
@@ -505,10 +505,10 @@ class ConnectionImplTest {
         future.get();
       }
     }
-    assertEquals(8000, session.getReadBytes());
-    assertEquals(12000, session.getWrittenBytes());
-    assertEquals(4000, session.getReadMessages());
-    assertEquals(4000, session.getDroppedPackets());
+    assertEquals(8000, connection.getReadBytes());
+    assertEquals(12000, connection.getWrittenBytes());
+    assertEquals(4000, connection.getReadMessages());
+    assertEquals(4000, connection.getDroppedPackets());
   }
 
   /**
@@ -516,13 +516,13 @@ class ConnectionImplTest {
    */
   @Test
   void testDiagnosticsIncludeSupportedTimestampAndCounterValues() {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).addReadBytes(17);
-    ConnectionContext.require(session).addWrittenBytes(19);
-    String details = session.toString();
-    assertTrue(details.contains("lastReadTime=" + session.getLastReadTime()));
-    assertTrue(details.contains("lastWriteTime=" + session.getLastWriteTime()));
-    assertTrue(details.contains("lastReliableReadTime=" + session.getLastReliableReadTime()));
+    Connection connection = ConnectionImpl.newInstance();
+    ConnectionContext.require(connection).addReadBytes(17);
+    ConnectionContext.require(connection).addWrittenBytes(19);
+    String details = connection.toString();
+    assertTrue(details.contains("lastReadTime=" + connection.getLastReadTime()));
+    assertTrue(details.contains("lastWriteTime=" + connection.getLastWriteTime()));
+    assertTrue(details.contains("lastReliableReadTime=" + connection.getLastReliableReadTime()));
     assertTrue(details.contains("readBytes=17"));
     assertTrue(details.contains("writtenBytes=19"));
   }
@@ -533,20 +533,20 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test isIdle returns false when maxIdleTime is 0")
   void testIsIdleReturnsFalseWhenMaxIdleTimeIsZero() {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).configureMaxIdleTimeInSeconds(0);
-    assertFalse(session.isIdle());
+    Connection connection = ConnectionImpl.newInstance();
+    ConnectionContext.require(connection).configureMaxIdleTimeInSeconds(0);
+    assertFalse(connection.isIdle());
   }
 
   /**
-   * Tests isIdle returns false for a fresh session with maxIdleTime set.
+   * Tests isIdle returns false for a fresh connection with maxIdleTime set.
    */
   @Test
-  @DisplayName("Test isIdle returns false for a fresh session with maxIdleTime set")
-  void testIsIdleReturnsFalseForFreshSession() {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).configureMaxIdleTimeInSeconds(3600); // 1 hour
-    assertFalse(session.isIdle()); // just created, not idle yet
+  @DisplayName("Test isIdle returns false for a fresh connection with maxIdleTime set")
+  void testIsIdleReturnsFalseForFreshConnection() {
+    Connection connection = ConnectionImpl.newInstance();
+    ConnectionContext.require(connection).configureMaxIdleTimeInSeconds(3600); // 1 hour
+    assertFalse(connection.isIdle()); // just created, not idle yet
   }
 
   /**
@@ -555,10 +555,10 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test configureOutboundQueue sets outbound queue")
   void testConfigureOutboundQueue() {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     OutboundQueue queue = mock(OutboundQueue.class);
-    ConnectionContext.require(session).configureOutboundQueue(queue);
-    assertEquals(queue, ConnectionContext.require(session).fetchOutboundQueue());
+    ConnectionContext.require(connection).configureOutboundQueue(queue);
+    assertEquals(queue, ConnectionContext.require(connection).fetchOutboundQueue());
   }
 
   /**
@@ -567,9 +567,9 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test getRemainingSlowConsumingOutboundQueue returns 0 when threshold is 0")
   void testGetRemainingSlowConsumingOutboundQueueThresholdZero() {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).configureSlowConsumingOutboundQueueWarningThreshold(0);
-    assertEquals(0, ConnectionContext.require(session).getRemainingSlowConsumingOutboundQueue());
+    Connection connection = ConnectionImpl.newInstance();
+    ConnectionContext.require(connection).configureSlowConsumingOutboundQueueWarningThreshold(0);
+    assertEquals(0, ConnectionContext.require(connection).getRemainingSlowConsumingOutboundQueue());
   }
 
 
@@ -581,35 +581,35 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test configureConnectionFilter does not throw")
   void testConfigureConnectionFilter() {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     ConnectionFilter filter = mock(ConnectionFilter.class);
-    ConnectionContext.require(session).configureConnectionFilter(filter);
+    ConnectionContext.require(connection).configureConnectionFilter(filter);
     // no exception expected
   }
 
   /**
-   * Tests configureSessionManager does not throw.
+   * Tests configureConnectionManager does not throw.
    */
   @Test
-  @DisplayName("Test configureSessionManager does not throw")
-  void testConfigureSessionManager() {
-    Connection session = ConnectionImpl.newInstance();
+  @DisplayName("Test configureConnectionManager does not throw")
+  void testConfigureConnectionManager() {
+    Connection connection = ConnectionImpl.newInstance();
     ConnectionManager manager = mock(ConnectionManager.class);
-    ConnectionContext.require(session).configureConnectionManager(manager);
+    ConnectionContext.require(connection).configureConnectionManager(manager);
     // no exception expected
   }
 
   /**
-   * Tests remove delegates to session manager.
+   * Tests remove delegates to connection manager.
    */
   @Test
-  @DisplayName("Test remove delegates to session manager")
-  void testRemoveDelegatesToSessionManager() {
-    Connection session = ConnectionImpl.newInstance();
+  @DisplayName("Test remove delegates to connection manager")
+  void testRemoveDelegatesToConnectionManager() {
+    Connection connection = ConnectionImpl.newInstance();
     ConnectionManager manager = mock(ConnectionManager.class);
-    ConnectionContext.require(session).configureConnectionManager(manager);
-    ConnectionContext.require(session).remove();
-    verify(manager).removeConnection(session);
+    ConnectionContext.require(connection).configureConnectionManager(manager);
+    ConnectionContext.require(connection).remove();
+    verify(manager).removeConnection(connection);
   }
 
   /**
@@ -618,29 +618,29 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test equals returns true for same instance")
   void testEqualsSameInstance() {
-    Connection session = ConnectionImpl.newInstance();
-    assertEquals(session, session);
+    Connection connection = ConnectionImpl.newInstance();
+    assertEquals(connection, connection);
   }
 
   /**
-   * Tests equals returns false for different sessions.
+   * Tests equals returns false for different connections.
    */
   @Test
-  @DisplayName("Test equals returns false for different sessions")
-  void testEqualsDifferentSessions() {
-    Connection session1 = ConnectionImpl.newInstance();
-    Connection session2 = ConnectionImpl.newInstance();
-      assertNotEquals(session1, session2);
+  @DisplayName("Test equals returns false for different connections")
+  void testEqualsDifferentConnections() {
+    Connection connection1 = ConnectionImpl.newInstance();
+    Connection connection2 = ConnectionImpl.newInstance();
+      assertNotEquals(connection1, connection2);
   }
 
   /**
-   * Tests hashCode is consistent for same session.
+   * Tests hashCode is consistent for same connection.
    */
   @Test
-  @DisplayName("Test hashCode is consistent for same session")
+  @DisplayName("Test hashCode is consistent for same connection")
   void testHashCodeConsistent() {
-    Connection session = ConnectionImpl.newInstance();
-    assertEquals(session.hashCode(), session.hashCode());
+    Connection connection = ConnectionImpl.newInstance();
+    assertEquals(connection.hashCode(), connection.hashCode());
   }
 
   /**
@@ -649,9 +649,9 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test configureSocketChannel with null throws IllegalArgumentException")
   void testConfigureSocketChannelNullThrows() {
-    Connection session = HistoricalConnection.newInstance();
+    Connection connection = HistoricalConnection.newInstance();
     assertThrows(IllegalArgumentException.class,
-        () -> HistoricalConnectionContext.require(session).configureSocketChannel(null, null));
+        () -> HistoricalConnectionContext.require(connection).configureSocketChannel(null, null));
   }
 
   /**
@@ -660,79 +660,79 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test configureMessageConnection with null throws IllegalArgumentException")
   void testConfigureMessageConnectionNullThrows() {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     assertThrows(IllegalArgumentException.class,
-        () -> ConnectionContext.require(session).configureMessageConnection(null, null));
+        () -> ConnectionContext.require(connection).configureMessageConnection(null, null));
   }
 
   /**
-   * Tests getReliableRemoteAddress is null for new session.
+   * Tests getReliableRemoteAddress is null for new connection.
    */
   @Test
-  @DisplayName("Test getReliableRemoteAddress is null for new session")
+  @DisplayName("Test getReliableRemoteAddress is null for new connection")
   void testGetSocketRemoteAddressNullByDefault() {
-    Connection session = ConnectionImpl.newInstance();
-    assertNull(session.getReliableRemoteAddress());
+    Connection connection = ConnectionImpl.newInstance();
+    assertNull(connection.getReliableRemoteAddress());
   }
 
   /**
-   * Tests fetchSocketChannel is null for new session.
+   * Tests fetchSocketChannel is null for new connection.
    */
   @Test
-  @DisplayName("Test fetchSocketChannel is null for new session")
+  @DisplayName("Test fetchSocketChannel is null for new connection")
   void testFetchSocketChannelNullByDefault() {
-    Connection session = HistoricalConnection.newInstance();
-    assertNull(HistoricalConnectionContext.require(session).fetchSocketChannel());
+    Connection connection = HistoricalConnection.newInstance();
+    assertNull(HistoricalConnectionContext.require(connection).fetchSocketChannel());
   }
 
   /**
-   * Tests fetchMessageConnection is null for new session.
+   * Tests fetchMessageConnection is null for new connection.
    */
   @Test
-  @DisplayName("Test fetchMessageConnection is null for new session")
+  @DisplayName("Test fetchMessageConnection is null for new connection")
   void testFetchMessageConnectionNullByDefault() {
-    Connection session = ConnectionImpl.newInstance();
-    assertNull(ConnectionContext.require(session).fetchMessageConnection());
+    Connection connection = ConnectionImpl.newInstance();
+    assertNull(ConnectionContext.require(connection).fetchMessageConnection());
   }
 
   /**
-   * Tests getDatagramRemoteAddress is null for new session.
+   * Tests getDatagramRemoteAddress is null for new connection.
    */
   @Test
-  @DisplayName("Test getDatagramRemoteAddress is null for new session")
+  @DisplayName("Test getDatagramRemoteAddress is null for new connection")
   void testGetDatagramRemoteAddressNullByDefault() {
-    Connection session = ConnectionImpl.newInstance();
-    assertNull(session.getDatagramRemoteAddress());
+    Connection connection = ConnectionImpl.newInstance();
+    assertNull(connection.getDatagramRemoteAddress());
   }
 
   /**
-   * Tests getPacketReadState is null for new session.
+   * Tests getPacketReadState is null for new connection.
    */
   @Test
-  @DisplayName("Test getPacketReadState is null for new session")
+  @DisplayName("Test getPacketReadState is null for new connection")
   void testGetPacketReadStateNullByDefault() {
-    Connection session = ConnectionImpl.newInstance();
-    assertNull(ConnectionContext.require(session).getPacketReadState());
+    Connection connection = ConnectionImpl.newInstance();
+    assertNull(ConnectionContext.require(connection).getPacketReadState());
   }
 
   /**
-   * Tests getProcessedPacket is null for new session.
+   * Tests getProcessedPacket is null for new connection.
    */
   @Test
-  @DisplayName("Test getProcessedPacket is null for new session")
+  @DisplayName("Test getProcessedPacket is null for new connection")
   void testGetProcessedPacketNullByDefault() {
-    Connection session = ConnectionImpl.newInstance();
-    assertNull(ConnectionContext.require(session).getProcessedPacket());
+    Connection connection = ConnectionImpl.newInstance();
+    assertNull(ConnectionContext.require(connection).getProcessedPacket());
   }
 
   /**
-   * Tests getPendingPacket is null for new session.
+   * Tests getPendingPacket is null for new connection.
    */
   @Test
-  @DisplayName("Test getPendingPacket is null for new session")
+  @DisplayName("Test getPendingPacket is null for new connection")
   void testGetPendingPacketNullByDefault() {
-    Connection session = ConnectionImpl.newInstance();
-    assertNull(ConnectionContext.require(session).getPendingPacket());
+    Connection connection = ConnectionImpl.newInstance();
+    assertNull(ConnectionContext.require(connection).getPendingPacket());
   }
 
   /**
@@ -741,12 +741,12 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test getRemainingSlowConsumingOutboundQueue when threshold above zero")
   void testGetRemainingSlowConsumingOutboundQueueAboveThreshold() {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     OutboundQueue queue = mock(OutboundQueue.class);
     when(queue.getSnapshotSize()).thenReturn(200);
-    ConnectionContext.require(session).configureOutboundQueue(queue);
-    ConnectionContext.require(session).configureSlowConsumingOutboundQueueWarningThreshold(100);
-    assertEquals(200, ConnectionContext.require(session).getRemainingSlowConsumingOutboundQueue());
+    ConnectionContext.require(connection).configureOutboundQueue(queue);
+    ConnectionContext.require(connection).configureSlowConsumingOutboundQueueWarningThreshold(100);
+    assertEquals(200, ConnectionContext.require(connection).getRemainingSlowConsumingOutboundQueue());
   }
 
   /**
@@ -755,12 +755,12 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test getRemainingSlowConsumingOutboundQueue below threshold returns 0")
   void testGetRemainingSlowConsumingOutboundQueueBelowThreshold() {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     OutboundQueue queue = mock(OutboundQueue.class);
     when(queue.getSnapshotSize()).thenReturn(50);
-    ConnectionContext.require(session).configureOutboundQueue(queue);
-    ConnectionContext.require(session).configureSlowConsumingOutboundQueueWarningThreshold(100);
-    assertEquals(0, ConnectionContext.require(session).getRemainingSlowConsumingOutboundQueue());
+    ConnectionContext.require(connection).configureOutboundQueue(queue);
+    ConnectionContext.require(connection).configureSlowConsumingOutboundQueueWarningThreshold(100);
+    assertEquals(0, ConnectionContext.require(connection).getRemainingSlowConsumingOutboundQueue());
   }
 
   /**
@@ -771,12 +771,12 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test configureSocketChannel duplicate transport throws IllegalCallerException")
   void testConfigureSocketChannelDuplicateTransportThrows() throws Exception {
-    Connection session = HistoricalConnection.newInstance();
+    Connection connection = HistoricalConnection.newInstance();
     // First configure as TCP would need a real socket channel, so instead verify
     // the IllegalArgumentException for null check happens before transport check
     // (because the null check is after the transport check, we test directly with mock)
     assertThrows(IllegalArgumentException.class,
-        () -> HistoricalConnectionContext.require(session).configureSocketChannel(null, null));
+        () -> HistoricalConnectionContext.require(connection).configureSocketChannel(null, null));
   }
 
   /**
@@ -787,20 +787,20 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test configureMessageConnection duplicate transport throws IllegalCallerException")
   void testConfigureMessageConnectionDuplicateTransportThrows() throws Exception {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     // Verify null check path
     assertThrows(IllegalArgumentException.class,
-        () -> ConnectionContext.require(session).configureMessageConnection(null, null));
+        () -> ConnectionContext.require(connection).configureMessageConnection(null, null));
   }
 
   /**
-   * Tests fectchSocketSelectionKey returns null for new session.
+   * Tests fectchSocketSelectionKey returns null for new connection.
    */
   @Test
-  @DisplayName("Test fectchSocketSelectionKey returns null for new session")
+  @DisplayName("Test fectchSocketSelectionKey returns null for new connection")
   void testFetchSocketSelectionKeyNullByDefault() {
-    Connection session = HistoricalConnection.newInstance();
-    assertNull(HistoricalConnectionContext.require(session).fectchSocketSelectionKey());
+    Connection connection = HistoricalConnection.newInstance();
+    assertNull(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey());
   }
 
   /**
@@ -809,11 +809,11 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test setPacketReadState updates packet read state")
   void testSetPacketReadState() {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).setPacketReadState(
+    Connection connection = ConnectionImpl.newInstance();
+    ConnectionContext.require(connection).setPacketReadState(
         PacketReadState.WAIT_NEW_PACKET);
     assertEquals(PacketReadState.WAIT_NEW_PACKET,
-        ConnectionContext.require(session).getPacketReadState());
+        ConnectionContext.require(connection).getPacketReadState());
   }
 
   /**
@@ -822,11 +822,11 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test getLastActivityTime is updated via setLastWriteTime")
   void testGetLastActivityTimeAfterWrite() {
-    Connection session = ConnectionImpl.newInstance();
-    long before = session.getLastActivityTime();
+    Connection connection = ConnectionImpl.newInstance();
+    long before = connection.getLastActivityTime();
     long newTime = before + 1000L;
-    ConnectionContext.require(session).setLastWriteTime(newTime);
-    assertEquals(newTime, session.getLastActivityTime());
+    ConnectionContext.require(connection).setLastWriteTime(newTime);
+    assertEquals(newTime, connection.getLastActivityTime());
   }
 
 
@@ -838,21 +838,21 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test configureDatagramChannel with non-null channel sets datagramAssociated true")
   void testConfigureDatagramChannelWithNonNullSetsHasUdp() throws Exception {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     DatagramChannel dc = DatagramChannel.open();
     dc.configureBlocking(false);
     dc.bind(new InetSocketAddress("127.0.0.1", 0));
-    ConnectionContext.require(session).configureDatagramChannel(new NioDatagramSender(dc), 7);
-    assertTrue(session.hasDatagramAssociation());
-    assertFalse(session.hasDatagramRoute());
-    ConnectionContext.require(session).setDatagramRemoteAddress(new InetSocketAddress("127.0.0.1", 9999));
-    assertTrue(session.hasDatagramRoute());
-    assertEquals(7, session.getDatagramConveyId());
-    assertNotNull(ConnectionContext.require(session).fetchDatagramChannel());
+    ConnectionContext.require(connection).configureDatagramChannel(new NioDatagramSender(dc), 7);
+    assertTrue(connection.hasDatagramAssociation());
+    assertFalse(connection.hasDatagramRoute());
+    ConnectionContext.require(connection).setDatagramRemoteAddress(new InetSocketAddress("127.0.0.1", 9999));
+    assertTrue(connection.hasDatagramRoute());
+    assertEquals(7, connection.getDatagramConveyId());
+    assertNotNull(ConnectionContext.require(connection).fetchDatagramChannel());
     dc.close();
-    assertFalse(session.hasDatagramRoute());
+    assertFalse(connection.hasDatagramRoute());
     // Clear it back
-    ConnectionContext.require(session).configureDatagramChannel(null, 0);
+    ConnectionContext.require(connection).configureDatagramChannel(null, 0);
   }
 
   /**
@@ -861,10 +861,10 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test setDatagramRemoteAddress stores the address")
   void testSetDatagramRemoteAddress() {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     InetSocketAddress addr = new InetSocketAddress("127.0.0.1", 9999);
-    ConnectionContext.require(session).setDatagramRemoteAddress(addr);
-    assertEquals(addr, session.getDatagramRemoteAddress());
+    ConnectionContext.require(connection).setDatagramRemoteAddress(addr);
+    assertEquals(addr, connection.getDatagramRemoteAddress());
   }
 
   /**
@@ -873,8 +873,8 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test getInactivatedTime returns a non-negative value")
   void testGetInactivatedTimeNonNegative() {
-    Connection session = ConnectionImpl.newInstance();
-    assertTrue(session.getInactivatedTime() >= 0);
+    Connection connection = ConnectionImpl.newInstance();
+    assertTrue(connection.getInactivatedTime() >= 0);
   }
 
   /**
@@ -883,11 +883,11 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test toString is not null when outboundQueue is configured")
   void testToStringWithOutboundQueue() {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     OutboundQueue queue = mock(OutboundQueue.class);
     when(queue.getSnapshotSize()).thenReturn(0);
-    ConnectionContext.require(session).configureOutboundQueue(queue);
-    assertNotNull(session.toString());
+    ConnectionContext.require(connection).configureOutboundQueue(queue);
+    assertNotNull(connection.toString());
   }
 
   /**
@@ -896,43 +896,43 @@ class ConnectionImplTest {
   @Test
   @DisplayName("configureMessageConnection with non-null sets transport type to WEB_SOCKET")
   void testConfigureMessageConnectionWithNonNull() {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     ClientConnection channel = newMessageConnection(8080);
 
-    ConnectionContext.require(session).configureMessageConnection(channel,
+    ConnectionContext.require(connection).configureMessageConnection(channel,
         (InetSocketAddress) channel.remoteAddress().orElseThrow());
 
-    assertEquals(TransportKind.MESSAGE, session.getTransportKind());
-    assertTrue(session.isMessage());
-    assertTrue(session.hasReliableRoute());
-    assertEquals(channel, ConnectionContext.require(session).fetchMessageConnection());
-    assertNotNull(session.getReliableRemoteAddress());
+    assertEquals(TransportKind.MESSAGE, connection.getTransportKind());
+    assertTrue(connection.isMessage());
+    assertTrue(connection.hasReliableRoute());
+    assertEquals(channel, ConnectionContext.require(connection).fetchMessageConnection());
+    assertNotNull(connection.getReliableRemoteAddress());
   }
 
   /**
-   * Tests close from INITIALIZED state via WEB_SOCKET path notifies filter and session manager.
+   * Tests close from INITIALIZED state via WEB_SOCKET path notifies filter and connection manager.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("close from INITIALIZED state via WEB_SOCKET path notifies filter and session manager")
+  @DisplayName("close from INITIALIZED state via WEB_SOCKET path notifies filter and connection manager")
   void testCloseFromInitializedStateWebSocketPath() throws Exception {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     ClientConnection channel = newMessageConnection(9090);
 
-    ConnectionContext.require(session).configureMessageConnection(channel,
+    ConnectionContext.require(connection).configureMessageConnection(channel,
         (InetSocketAddress) channel.remoteAddress().orElseThrow());
 
     ConnectionFilter filter = mock(ConnectionFilter.class);
-    ConnectionContext.require(session).configureConnectionFilter(filter);
+    ConnectionContext.require(connection).configureConnectionFilter(filter);
     ConnectionManager manager = mock(ConnectionManager.class);
-    ConnectionContext.require(session).configureConnectionManager(manager);
+    ConnectionContext.require(connection).configureConnectionManager(manager);
 
-    session.close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+    connection.close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
 
     verify(filter).removeAddress("127.0.0.1");
     assertEquals(ClientConnection.State.CLOSED, channel.state());
-    verify(manager).emitEvent(ServerEvent.SESSION_WILL_BE_CLOSED, session,
+    verify(manager).emitEvent(ServerEvent.CONNECTION_CLOSE_REQUESTED, connection,
         ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
@@ -980,29 +980,29 @@ class ConnectionImplTest {
     SocketChannel serverSide = server.accept();
     server.close();
 
-    Connection session = HistoricalConnection.newInstance();
+    Connection connection = HistoricalConnection.newInstance();
     SelectionKey selectionKey = mock(SelectionKey.class);
 
-    assertDoesNotThrow(() -> HistoricalConnectionContext.require(session).configureSocketChannel(serverSide, selectionKey));
+    assertDoesNotThrow(() -> HistoricalConnectionContext.require(connection).configureSocketChannel(serverSide, selectionKey));
 
-    assertEquals(TransportKind.STREAM, session.getTransportKind());
-    assertTrue(session.isStream());
-    assertTrue(session.hasReliableRoute());
-    assertNotNull(session.getReliableRemoteAddress());
-    assertNotNull(ConnectionContext.require(session).getPacketReadState());
+    assertEquals(TransportKind.STREAM, connection.getTransportKind());
+    assertTrue(connection.isStream());
+    assertTrue(connection.hasReliableRoute());
+    assertNotNull(connection.getReliableRemoteAddress());
+    assertNotNull(ConnectionContext.require(connection).getPacketReadState());
 
     client.close();
     serverSide.close();
   }
 
   /**
-   * Tests close via TCP path closes the socket and notifies session manager.
+   * Tests close via TCP path closes the socket and notifies connection manager.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("close via TCP path closes the socket and notifies session manager")
-  void testCloseViaTcpPathNotifiesSessionManager() throws Exception {
+  @DisplayName("close via TCP path closes the socket and notifies connection manager")
+  void testCloseViaTcpPathNotifiesConnectionManager() throws Exception {
     ServerSocketChannel server = ServerSocketChannel.open();
     server.bind(new InetSocketAddress("127.0.0.1", 0));
     int port = ((InetSocketAddress) server.getLocalAddress()).getPort();
@@ -1010,24 +1010,24 @@ class ConnectionImplTest {
     SocketChannel serverSide = server.accept();
     server.close();
 
-    Connection session = HistoricalConnection.newInstance();
+    Connection connection = HistoricalConnection.newInstance();
     SelectionKey selectionKey = mock(SelectionKey.class);
-    HistoricalConnectionContext.require(session).configureSocketChannel(serverSide, selectionKey);
+    HistoricalConnectionContext.require(connection).configureSocketChannel(serverSide, selectionKey);
 
     ConnectionFilter filter = mock(ConnectionFilter.class);
-    ConnectionContext.require(session).configureConnectionFilter(filter);
+    ConnectionContext.require(connection).configureConnectionFilter(filter);
     ConnectionManager manager = mock(ConnectionManager.class);
-    ConnectionContext.require(session).configureConnectionManager(manager);
+    ConnectionContext.require(connection).configureConnectionManager(manager);
 
     OutboundQueue queue = mock(OutboundQueue.class);
-    ConnectionContext.require(session).configureOutboundQueue(queue);
+    ConnectionContext.require(connection).configureOutboundQueue(queue);
 
     assertDoesNotThrow(() ->
-        session.close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST));
+        connection.close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST));
 
     verify(filter).removeAddress(anyString());
     verify(queue).clear();
-    verify(manager).emitEvent(ServerEvent.SESSION_WILL_BE_CLOSED, session,
+    verify(manager).emitEvent(ServerEvent.CONNECTION_CLOSE_REQUESTED, connection,
         ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
 
     client.close();
@@ -1041,13 +1041,13 @@ class ConnectionImplTest {
   @Test
   @DisplayName("configureSocketChannel throws IllegalCallerException if transport already set")
   void testConfigureSocketChannelThrowsIfTransportAlreadySet() throws Exception {
-    Connection session = HistoricalConnection.newInstance();
+    Connection connection = HistoricalConnection.newInstance();
     ClientConnection wsChannel = newMessageConnection(9090);
-    ConnectionContext.require(session).configureMessageConnection(wsChannel,
+    ConnectionContext.require(connection).configureMessageConnection(wsChannel,
         (InetSocketAddress) wsChannel.remoteAddress().orElseThrow());
 
     assertThrows(IllegalCallerException.class,
-        () -> HistoricalConnectionContext.require(session).configureSocketChannel(mock(SocketChannel.class), null));
+        () -> HistoricalConnectionContext.require(connection).configureSocketChannel(mock(SocketChannel.class), null));
   }
 
   /**
@@ -1065,11 +1065,11 @@ class ConnectionImplTest {
     SocketChannel serverSide = server.accept();
     server.close();
 
-    Connection session = HistoricalConnection.newInstance();
-    HistoricalConnectionContext.require(session).configureSocketChannel(serverSide, null);
+    Connection connection = HistoricalConnection.newInstance();
+    HistoricalConnectionContext.require(connection).configureSocketChannel(serverSide, null);
 
     assertThrows(IllegalCallerException.class,
-        () -> ConnectionContext.require(session).configureMessageConnection(null, null));
+        () -> ConnectionContext.require(connection).configureMessageConnection(null, null));
 
     client.close();
     serverSide.close();
@@ -1091,14 +1091,14 @@ class ConnectionImplTest {
     SocketChannel serverSide = server.accept();
     server.close();
 
-    Connection session = HistoricalConnection.newInstance();
-    HistoricalConnectionContext.require(session).configureSocketChannel(serverSide, mock(SelectionKey.class));
-    ConnectionContext.require(session).setDatagramRemoteAddress(new InetSocketAddress("127.0.0.1", 9999));
+    Connection connection = HistoricalConnection.newInstance();
+    HistoricalConnectionContext.require(connection).configureSocketChannel(serverSide, mock(SelectionKey.class));
+    ConnectionContext.require(connection).setDatagramRemoteAddress(new InetSocketAddress("127.0.0.1", 9999));
     OutboundQueue queue = mock(OutboundQueue.class);
     when(queue.getSnapshotSize()).thenReturn(0);
-    ConnectionContext.require(session).configureOutboundQueue(queue);
+    ConnectionContext.require(connection).configureOutboundQueue(queue);
 
-    String str = session.toString();
+    String str = connection.toString();
     assertNotNull(str);
     assertTrue(str.contains("127.0.0.1"));
 
@@ -1109,18 +1109,18 @@ class ConnectionImplTest {
 
 
   /**
-   * Tests isOrphan returns true when session is old and not associated to player.
+   * Tests isOrphan returns true when connection is old and not associated to player.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("isOrphan returns true when session is old and not associated to player")
+  @DisplayName("isOrphan returns true when connection is old and not associated to player")
   void testIsOrphanReturnsTrueWhenOldAndUnassociated() throws Exception {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     Field createdTimeField = ConnectionImpl.class.getDeclaredField("createdTime");
     createdTimeField.setAccessible(true);
-    createdTimeField.set(session, System.currentTimeMillis() - 5000L);
-    assertTrue(session.isOrphan());
+    createdTimeField.set(connection, System.currentTimeMillis() - 5000L);
+    assertTrue(connection.isOrphan());
   }
 
   /**
@@ -1131,47 +1131,47 @@ class ConnectionImplTest {
   @Test
   @DisplayName("isIdle returns true when idle time exceeds configured maximum")
   void testIsIdleReturnsTrueWhenExceedsMaxIdleTime() throws Exception {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionContext.require(session).configureMaxIdleTimeInSeconds(1);
+    Connection connection = ConnectionImpl.newInstance();
+    ConnectionContext.require(connection).configureMaxIdleTimeInSeconds(1);
     Field lastActivityField = ConnectionImpl.class.getDeclaredField("lastActivityTime");
     lastActivityField.setAccessible(true);
-    lastActivityField.set(session, System.currentTimeMillis() - 3000L);
-    assertTrue(session.isIdle());
+    lastActivityField.set(connection, System.currentTimeMillis() - 3000L);
+    assertTrue(connection.isIdle());
   }
 
 
   /**
-   * Tests session.close() no-arg default method delegates to the two-arg close.
+   * Tests connection.close() no-arg default method delegates to the two-arg close.
    */
   @Test
-  @DisplayName("Session.close() no-arg default method delegates to the two-arg close")
-  void testSessionDefaultCloseNoArgDelegatesToTwoArgClose() {
-    Connection session = ConnectionImpl.newInstance();
+  @DisplayName("Connection.close() no-arg default method delegates to the two-arg close")
+  void testConnectionDefaultCloseNoArgDelegatesToTwoArgClose() {
+    Connection connection = ConnectionImpl.newInstance();
     // The no-arg close() delegates to close(EXCEPTION, EXCEPTION); it may throw since no
     // channel is configured — that's acceptable for this coverage test
     try {
-      session.close();
+      connection.close();
     } catch (Exception e) {
       // expected when no channel is set up
     }
   }
 
   /**
-   * Tests close retires session-owned writable retry registration exactly once.
+   * Tests close retires connection-owned writable retry registration exactly once.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("Test close retires session-owned writable retry registration exactly once")
+  @DisplayName("Test close retires connection-owned writable retry registration exactly once")
   void testCloseRetiresLegacyWritableRetryExactlyOnce() throws Exception {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionManager sessionManager = mock(ConnectionManager.class);
-    ConnectionContext.require(session).configureConnectionManager(sessionManager);
+    Connection connection = ConnectionImpl.newInstance();
+    ConnectionManager connectionManager = mock(ConnectionManager.class);
+    ConnectionContext.require(connection).configureConnectionManager(connectionManager);
     AtomicInteger retirements = new AtomicInteger();
-    ConnectionContext.require(session).attachRetirementAction(retirements::incrementAndGet);
+    ConnectionContext.require(connection).attachRetirementAction(retirements::incrementAndGet);
 
-    session.close(ConnectionDisconnectMode.SERVER_DOWN, PlayerDisconnectMode.CONNECTION_LOST);
-    session.close(ConnectionDisconnectMode.SERVER_DOWN, PlayerDisconnectMode.CONNECTION_LOST);
+    connection.close(ConnectionDisconnectMode.SERVER_DOWN, PlayerDisconnectMode.CONNECTION_LOST);
+    connection.close(ConnectionDisconnectMode.SERVER_DOWN, PlayerDisconnectMode.CONNECTION_LOST);
 
     assertEquals(1, retirements.get());
   }
@@ -1182,12 +1182,12 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test replacing retry registration retires the previous generation")
   void testReplacingLegacyWritableRetryRetiresPreviousRegistration() {
-    Connection session = ConnectionImpl.newInstance();
+    Connection connection = ConnectionImpl.newInstance();
     AtomicInteger firstRetirements = new AtomicInteger();
     AtomicInteger secondRetirements = new AtomicInteger();
 
-    ConnectionContext.require(session).attachRetirementAction(firstRetirements::incrementAndGet);
-    ConnectionContext.require(session).attachRetirementAction(secondRetirements::incrementAndGet);
+    ConnectionContext.require(connection).attachRetirementAction(firstRetirements::incrementAndGet);
+    ConnectionContext.require(connection).attachRetirementAction(secondRetirements::incrementAndGet);
 
     assertEquals(1, firstRetirements.get());
     assertEquals(0, secondRetirements.get());
@@ -1201,13 +1201,13 @@ class ConnectionImplTest {
   @Test
   @DisplayName("Test attaching retry retirement after close retires immediately")
   void testAttachLegacyWritableRetryAfterCloseRetiresImmediately() throws Exception {
-    Connection session = ConnectionImpl.newInstance();
-    ConnectionManager sessionManager = mock(ConnectionManager.class);
-    ConnectionContext.require(session).configureConnectionManager(sessionManager);
-    session.close(ConnectionDisconnectMode.SERVER_DOWN, PlayerDisconnectMode.CONNECTION_LOST);
+    Connection connection = ConnectionImpl.newInstance();
+    ConnectionManager connectionManager = mock(ConnectionManager.class);
+    ConnectionContext.require(connection).configureConnectionManager(connectionManager);
+    connection.close(ConnectionDisconnectMode.SERVER_DOWN, PlayerDisconnectMode.CONNECTION_LOST);
 
     AtomicInteger retirements = new AtomicInteger();
-    ConnectionContext.require(session).attachRetirementAction(retirements::incrementAndGet);
+    ConnectionContext.require(connection).attachRetirementAction(retirements::incrementAndGet);
 
     assertEquals(1, retirements.get());
   }

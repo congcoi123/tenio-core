@@ -71,7 +71,7 @@ class MessageIngressTest {
     ingress.receive(connection, packet);
     ingress.receive(connection, packet);
 
-    verify(events).emit(ServerEvent.SESSION_REQUEST_CONNECTION, connection, message);
+    verify(events).emit(ServerEvent.CONNECTION_REQUESTED, connection, message);
     verify(statistics, times(2)).updateReadPackets(1);
     verify(connection, times(2)).addReadBytes(packet.length);
   }
@@ -110,12 +110,12 @@ class MessageIngressTest {
     when(connection.isActivated()).thenReturn(true);
     when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
     when(decoder.decode(packet)).thenReturn(message);
-    when(events.emit(ServerEvent.SESSION_READ_MESSAGE, connection, message)).thenReturn(false);
+    when(events.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message)).thenReturn(false);
 
     new MessageIngress(events, decoder, statistics).receive(connection, packet);
 
     verify(decoder).decode(packet);
-    verify(events).emit(ServerEvent.SESSION_READ_MESSAGE, connection, message);
+    verify(events).emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message);
     verify(statistics).updateReadBytes(packet.length);
     verify(statistics).updateReadDroppedPackets(1);
     verifyNoMoreInteractions(events);

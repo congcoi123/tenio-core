@@ -61,8 +61,8 @@ public final class DatagramIoHandlerImpl extends AbstractIoHandler implements Da
   }
 
   @Override
-  public void sessionRead(Connection session, DataCollection message) {
-    if (Boolean.FALSE.equals(eventManager.emit(ServerEvent.SESSION_READ_MESSAGE, session, message))) {
+  public void connectionRead(Connection connection, DataCollection message) {
+    if (Boolean.FALSE.equals(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message))) {
           networkReaderStatistic.updateReadDroppedPackets(1);
         }
   }
@@ -73,12 +73,12 @@ public final class DatagramIoHandlerImpl extends AbstractIoHandler implements Da
   }
 
   @Override
-  public void sessionException(Connection session, Exception exception) {
+  public void connectionException(Connection connection, Exception exception) {
       try {
-          session.close();
+          connection.close();
       } catch (IOException exception1) {
         if (isErrorEnabled()) {
-          error(exception1, "Session closed with error: ", session.toString());
+          error(exception1, "Connection closed with error: ", connection.toString());
         }
       }
   }

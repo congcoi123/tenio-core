@@ -204,13 +204,13 @@ public final class ZeroSocketImpl extends AbstractManager implements ZeroSocket 
   }
 
   @Override
-  public void setConnectionManager(ConnectionManager sessionManager) {
-    acceptor.setConnectionManager(sessionManager);
-    reader.setConnectionManager(sessionManager);
-    writer.setConnectionManager(sessionManager);
+  public void setConnectionManager(ConnectionManager connectionManager) {
+    acceptor.setConnectionManager(connectionManager);
+    reader.setConnectionManager(connectionManager);
+    writer.setConnectionManager(connectionManager);
 
-    datagramIoHandler.setConnectionManager(sessionManager);
-    socketIoHandler.setConnectionManager(sessionManager);
+    datagramIoHandler.setConnectionManager(connectionManager);
+    socketIoHandler.setConnectionManager(connectionManager);
   }
 
   @Override

@@ -44,77 +44,76 @@ import java.util.Map;
  * as they may be accessed from multiple threads concurrently.
  *
  * @see Player
-
  * @since 0.6.3
  */
 public interface Channel {
 
-  /**
-   * Retrieves the channel's id.
-   *
-   * @return the channel's id
-   */
-  String getId();
+    /**
+     * Retrieves the channel's id.
+     *
+     * @return the channel's id
+     */
+    String getId();
 
-  /**
-   * Retrieves the channel's description.
-   *
-   * @return the channel's description
-   */
-  String getDescription();
+    /**
+     * Retrieves the channel's description.
+     *
+     * @return the channel's description
+     */
+    String getDescription();
 
-  /**
-   * Sets description to the channel.
-   *
-   * @param description the description
-   */
-  void setDescription(String description);
+    /**
+     * Sets description to the channel.
+     *
+     * @param description the description
+     */
+    void setDescription(String description);
 
-  /**
-   * Retrieves the players who are subscribing the channel.
-   *
-   * @return a {@link Map} of {@link Player} instances
-   */
-  Map<String, Player> getPlayers();
+    /**
+     * Retrieves the players who are subscribing the channel.
+     *
+     * @return a {@link Map} of {@link Player} instances
+     */
+    Map<String, Player> getPlayers();
 
-  /**
-   * Retrieves the snapshot of subscribing players.
-   *
-   * @return a {@link List} of {@link Player} instance
-   */
-  List<Player> getReadonlyPlayers();
+    /**
+     * Retrieves the snapshot of subscribing players.
+     *
+     * @return a {@link List} of {@link Player} instance
+     */
+    List<Player> getReadonlyPlayers();
 
-  /**
-   * Retrieves the current number of subscribing players.
-   *
-   * @return the current number of subscribing players
-   */
-  int countPlayer();
+    /**
+     * Retrieves the current number of subscribing players.
+     *
+     * @return the current number of subscribing players
+     */
+    int countPlayer();
 
-  /**
-   * Determines whether a player is subscribing the channel.
-   *
-   * @param playerIdentity the player's identity value
-   * @return {@code true} if the player is subscribing the channel, otherwise returns {@code false}
-   */
-  boolean containsPlayer(String playerIdentity);
+    /**
+     * Determines whether a player is subscribing the channel.
+     *
+     * @param playerIdentity the player's identity value
+     * @return {@code true} if the player is subscribing the channel, otherwise returns {@code false}
+     */
+    boolean containsPlayer(String playerIdentity);
 
-  /**
-   * Adds a player into the subscribing management.
-   *
-   * @param player an instance of {@link Player}
-   */
-  void addPlayer(Player player);
+    /**
+     * Adds a player into the subscribing management.
+     *
+     * @param player an instance of {@link Player}
+     */
+    void addPlayer(Player player);
 
-  /**
-   * Removes a player from the subscribing management.
-   *
-   * @param player an instance of {@link Player}
-   */
-  void removePlayer(Player player);
+    /**
+     * Removes a player from the subscribing management.
+     *
+     * @param player an instance of {@link Player}
+     */
+    void removePlayer(Player player);
 
-  /**
-   * Removes all players from the subscribing management.
-   */
-  void removePlayers();
+    /**
+     * Removes all players from the subscribing management.
+     */
+    void removePlayers();
 }

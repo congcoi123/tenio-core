@@ -70,7 +70,7 @@ class CommandContextRejectionTest {
     @ValueSource(shorts = {41, 42})
     void missingContextIsRejectedBeforeCopyingOrDispatch(short code) {
         var manager = new ClientCommandManager();
-        var handler = code == 41 ? new SessionCommand() : new RoomCommand();
+        var handler = code == 41 ? new ConnectionCommand() : new RoomCommand();
         Player player = mock(PlayerOwnership.class);
         var message = mock(DataCollection.class);
         try {
@@ -99,13 +99,13 @@ class CommandContextRejectionTest {
         var manager = new ClientCommandManager();
         var handler = new RoomCommand();
         Player player = mock(PlayerOwnership.class);
-        Connection session = mock(ConnectionContext.class);
+        Connection connection = mock(ConnectionContext.class);
         var players = mock(PlayerManager.class);
         var events = mock(EventManager.class);
         var message = mock(DataCollection.class);
-        when(player.getConnection()).thenReturn(Optional.of(session));
-        when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
-        when(session.getName()).thenReturn("alice");
+        when(player.getConnection()).thenReturn(Optional.of(connection));
+        when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+        when(connection.getName()).thenReturn("alice");
         when(players.getPlayerByIdentity("alice")).thenReturn(player);
         var processor = ConnectionLifecycleImpl.newInstance(events, mock(ServerApi.class), mock(DatagramChannelManager.class));
         processor.setPlayerManager(players);
@@ -115,10 +115,10 @@ class CommandContextRejectionTest {
                 manager.enableExecutionMonitoring();
             }
             processor.configureClientCommands(manager, input -> new ClientCommandPolicy.CommandRequest((short) 42, input));
-            var receive = ConnectionLifecycleImpl.class.getDeclaredMethod("processSessionReadMessage", Connection.class, DataCollection.class);
+            var receive = ConnectionLifecycleImpl.class.getDeclaredMethod("processConnectionReadMessage", Connection.class, DataCollection.class);
             receive.setAccessible(true);
             for (int i = 0; i < 20; i++) {
-                assertDoesNotThrow(() -> receive.invoke(processor, session, message));
+                assertDoesNotThrow(() -> receive.invoke(processor, connection, message));
             }
             assertEquals(0, handler.calls.get());
             assertEquals(0, manager.outstandingCommands());
@@ -149,15 +149,15 @@ class CommandContextRejectionTest {
     }
 
     /**
-     * Test session command used by {@code CommandContextRejectionTest}, with {@code execute} operations.
+     * Test connection command used by {@code CommandContextRejectionTest}, with {@code execute} operations.
      */
-    @ClientCommand(value = 41, execution = ExecutionMode.SESSION)
-    static class SessionCommand extends AbstractClientCommandHandler<Player, DataCollection> {
+    @ClientCommand(value = 41, execution = ExecutionMode.PLAYER)
+    static class ConnectionCommand extends AbstractClientCommandHandler<Player, DataCollection> {
 
         /**
-         * Creates the session command fixture.
+         * Creates the connection command fixture.
          */
-        SessionCommand() {
+        ConnectionCommand() {
         }
         /**
          * Fixture calls.
@@ -174,7 +174,7 @@ class CommandContextRejectionTest {
      * Fixture room command type used by {@code CommandContextRejectionTest}.
      */
     @ClientCommand(value = 42, execution = ExecutionMode.ROOM)
-    static class RoomCommand extends SessionCommand {
+    static class RoomCommand extends ConnectionCommand {
 
         /**
          * Creates the room command fixture.

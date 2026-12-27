@@ -24,7 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.staging;
 
-import com.tenio.core.session.internal.PlayerIncarnationRegistry;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.ConnectionId;
 import com.tenio.core.transport.protocol.ReliablePacketWriter;
 import java.nio.ByteBuffer;
@@ -193,7 +193,7 @@ public final class StagedPlayerDirectory {
     }
 
     private static Owner ownerOf(Attachment attachment, PlayerIncarnationRegistry.Binding binding) {
-        return new Owner(attachment.connectionId, binding.generation(), binding.session().id());
+        return new Owner(attachment.connectionId, binding.generation(), binding.incarnation().id());
     }
 
     /**
@@ -201,9 +201,9 @@ public final class StagedPlayerDirectory {
      *
      * @param connectionId exact physical connection identifier
      * @param generation positive generation fencing a registration or connection binding
-     * @param sessionId stable session identifier
+     * @param incarnationId stable connection identifier
      */
-    public record Owner(ConnectionId connectionId, long generation, String sessionId) { }
+    public record Owner(ConnectionId connectionId, long generation, String incarnationId) { }
 
     /** Physical ownership handle; a retired or superseded handle never reassociates. */
     public final class Attachment implements ReliablePacketWriter {

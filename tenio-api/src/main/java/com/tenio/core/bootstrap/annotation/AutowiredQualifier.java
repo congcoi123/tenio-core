@@ -24,12 +24,12 @@ THE SOFTWARE.
 
 package com.tenio.core.bootstrap.annotation;
 
-import static java.lang.annotation.ElementType.FIELD;
-import static java.lang.annotation.RetentionPolicy.RUNTIME;
-
 import java.lang.annotation.Documented;
 import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
+
+import static java.lang.annotation.ElementType.FIELD;
+import static java.lang.annotation.RetentionPolicy.RUNTIME;
 
 /**
  * Annotation used to specify which implementation should be injected when multiple implementations
@@ -73,35 +73,39 @@ import java.lang.annotation.Target;
 @Documented
 public @interface AutowiredQualifier {
 
-  /**
-   * Startup profiles allowing this annotated element to participate. An empty array or blank
-   * restriction is unrestricted. Values are trimmed, case-sensitive OR alternatives; each entry may
-   * also contain comma-separated names. Java supports a single string shorthand or an array, but
-   * annotation defaults cannot be null. Selection precedes construction, factory invocation,
-   * registration and injection and does not replace bean qualifiers.
-   *
-   * @return accepted startup names, or an empty array for every profile
-   */
-  String[] profile() default {};
+    /**
+     * Startup profiles allowing this annotated element to participate. An empty array or blank
+     * restriction is unrestricted. Values are trimmed, case-sensitive OR alternatives; each entry may
+     * also contain comma-separated names. Java supports a single string shorthand or an array, but
+     * annotation defaults cannot be null. Selection precedes construction, factory invocation,
+     * registration and injection and does not replace bean qualifiers.
+     *
+     * @return accepted startup names, or an empty array for every profile
+     */
+    String[] profile() default {};
 
-  /**
-   * Declares the name should be used to distinguish implementations.
-   *
-   * @return the qualifier name for an implementation
-   */
-  String name() default "";
+    /**
+     * Declares the name should be used to distinguish implementations.
+     *
+     * @return the qualifier name for an implementation
+     */
+    String name() default "";
 
-  /**
-   * Declares the name should be used to distinguish implementations.
-   *
-   * @return the qualifier name for an implementation
-   */
-  Class<?> clazz() default DEFAULT.class;
+    /**
+     * Declares the name should be used to distinguish implementations.
+     *
+     * @return the qualifier name for an implementation
+     */
+    Class<?> clazz() default DEFAULT.class;
 
-  /** Dummy default class */
-  final class DEFAULT {
-    /** Creates the default type marker. */
-    public DEFAULT() {
+    /**
+     * Dummy default class
+     */
+    final class DEFAULT {
+        /**
+         * Creates the default type marker.
+         */
+        public DEFAULT() {
+        }
     }
-  }
 }

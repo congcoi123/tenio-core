@@ -29,73 +29,73 @@ package com.tenio.core.entity.define.mode;
  */
 public enum ConnectionDisconnectMode {
 
-  /**
-   * When the server is down, all connections must be disconnected.
-   *
-   * @since 0.6.6
-   */
-  SERVER_DOWN,
-  /**
-   * When the player manually disconnect the connection.
-   */
-  CLIENT_REQUEST,
-  /**
-   * When the connection is lost while reading and its caused by the client side.
-   *
-   * @since 0.6.6
-   */
-  LOST_IN_READ,
-  /**
-   * When the connection is lost while writing and its caused by the client side.
-   *
-   * @since 0.6.6
-   */
-  LOST_IN_WRITTEN,
-  /**
-   * When the number of connection reaches limitation and the server decides to refuse a
-   * new one.
-   */
-  REACHED_MAX_CONNECTION,
-  /**
-   * When a connection gets refused to connect.
-   *
-   * @since 0.6.6
-   */
-  REFUSED_CONNECTION,
-  /**
-   * When a connection falls in IDLE state for a long time enough to be disconnected.
-   */
-  IDLE,
-  /**
-   * When a connection is removed from the server in purpose.
-   */
-  KICK,
-  /**
-   * When a connection is removed from the server in purpose and its IP address is also listed in
-   * the black list.
-   */
-  BAN,
-  /**
-   * When the connection is orphan and is cleaned up by schedule tasks.
-   *
-   * @since 0.5.0
-   */
-  ORPHAN,
-  /**
-   * Disconnected due to exceptions occurred.
-   *
-   * @since 0.7.0
-   */
-  EXCEPTION,
-  /**
-   * There is another session will connect to the player, so this session must be closed.
-   *
-   * @since 0.5.0
-   */
-  RECONNECTION;
+    /**
+     * When the server is down, all connections must be disconnected.
+     *
+     * @since 0.6.6
+     */
+    SERVER_DOWN,
+    /**
+     * When the player manually disconnect the connection.
+     */
+    CLIENT_REQUEST,
+    /**
+     * When the connection is lost while reading and its caused by the client side.
+     *
+     * @since 0.6.6
+     */
+    LOST_IN_READ,
+    /**
+     * When the connection is lost while writing and its caused by the client side.
+     *
+     * @since 0.6.6
+     */
+    LOST_IN_WRITTEN,
+    /**
+     * When the number of connection reaches limitation and the server decides to refuse a
+     * new one.
+     */
+    REACHED_MAX_CONNECTION,
+    /**
+     * When a connection gets refused to connect.
+     *
+     * @since 0.6.6
+     */
+    REFUSED_CONNECTION,
+    /**
+     * When a connection falls in IDLE state for a long time enough to be disconnected.
+     */
+    IDLE,
+    /**
+     * When a connection is removed from the server in purpose.
+     */
+    KICK,
+    /**
+     * When a connection is removed from the server in purpose and its IP address is also listed in
+     * the black list.
+     */
+    BAN,
+    /**
+     * When the connection is orphan and is cleaned up by schedule tasks.
+     *
+     * @since 0.5.0
+     */
+    ORPHAN,
+    /**
+     * Disconnected due to exceptions occurred.
+     *
+     * @since 0.7.0
+     */
+    EXCEPTION,
+    /**
+     * There is another connection will connect to the player, so this connection must be closed.
+     *
+     * @since 0.5.0
+     */
+    RECONNECTION;
 
-  @Override
-  public String toString() {
-    return this.name();
-  }
+    @Override
+    public String toString() {
+        return this.name();
+    }
 }

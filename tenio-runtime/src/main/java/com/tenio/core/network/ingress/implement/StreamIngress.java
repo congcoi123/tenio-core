@@ -54,36 +54,36 @@ public class StreamIngress extends AbstractIoHandler implements PacketFramingLis
   }
 
   @Override
-  public void onFramedResult(Connection session, DataCollection message) {
+  public void onFramedResult(Connection connection, DataCollection message) {
     if (message == null) {
       if (isDebugEnabled()) {
-        debug("READ STREAM", "Trying to decode a null message on session: ",
-            session.toString());
+        debug("READ STREAM", "Trying to decode a null message on connection: ",
+            connection.toString());
       }
       return;
     }
 
     networkReaderStatistic.updateReadPackets(1);
 
-    if (session.isAssociatedToPlayer(Connection.AssociatedState.DOING)) {
+    if (connection.isAssociatedToPlayer(Connection.AssociatedState.DOING)) {
       if (isDebugEnabled()) {
-        debug("READ STREAM", "Session is associating to a player: ", session.toString(),
+        debug("READ STREAM", "Connection is associating to a player: ", connection.toString(),
             " Rejected message: ", message);
       }
       return;
     }
 
-    if (session.isAssociatedToPlayer(Connection.AssociatedState.NONE)) {
+    if (connection.isAssociatedToPlayer(Connection.AssociatedState.NONE)) {
       // Reserve before the asynchronous event; a second pre-admission frame
       // must not compete with the first connection request.
-      if (ConnectionContext.require(session).tryQueueInitialConnectionRequest()) {
-        eventManager.emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, message);
+      if (ConnectionContext.require(connection).tryQueueInitialConnectionRequest()) {
+        eventManager.emit(ServerEvent.CONNECTION_REQUESTED, connection, message);
       }
-    } else if (session.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
-      if (Boolean.FALSE.equals(eventManager.emit(ServerEvent.SESSION_READ_MESSAGE, session, message))) {
+    } else if (connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
+      if (Boolean.FALSE.equals(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message))) {
           networkReaderStatistic.updateReadDroppedPackets(1);
           try {
-            session.close();
+            connection.close();
           } catch (IOException failure) {
             if (isErrorEnabled()) {
               error(failure, "Reliable input execution capacity exhausted");
@@ -95,15 +95,15 @@ public class StreamIngress extends AbstractIoHandler implements PacketFramingLis
 
   /**
    * Receives ordered bytes on the exact accepted connection.
-   * @param session current connection
+   * @param connection current connection
    * @param binaries received bytes
    */
-  public void sessionRead(Connection session, byte[] binaries) {
+  public void connectionRead(Connection connection, byte[] binaries) {
     if (binaries.length > 0) {
       // Record stream receipt before decoding; datagrams share the inbound processor.
-      ConnectionContext.require(session).setLastReliableReadTime(TimeUtility.currentTimeMillis());
+      ConnectionContext.require(connection).setLastReliableReadTime(TimeUtility.currentTimeMillis());
     }
-    binaryPacketFramer.framing(session, binaries);
+    binaryPacketFramer.framing(connection, binaries);
   }
 
   /**

@@ -88,7 +88,7 @@ public final class OutboundQueueDispatcher {
    * <p>After the marked packet is written and acknowledged, this dispatcher stops taking
    * packets, clears entries behind it and requests a drained close. The final dispatch
    * completes after close. The owner must use a dedicated queue and stop producers when
-   * closing; this dispatcher does not own application session teardown.
+   * closing; this dispatcher does not own application connection teardown.
    *
    * @param queue source outbound queue
    * @param writer ordered reliable writer for that queue
@@ -111,7 +111,7 @@ public final class OutboundQueueDispatcher {
   }
 
   /**
-   * Opts a single queue into packet-aware writing, for a physical session with
+   * Opts a single queue into packet-aware writing, for a physical connection with
    * more than one transport. An unreliable delivery implementation must consume
    * a locally dropped datagram as a completed attempt and account for that drop;
    * an exceptional write remains terminal to this dispatcher.

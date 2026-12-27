@@ -63,8 +63,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Exercises netty ws handler behavior through {@code testChannelInactiveWithNoSessionClosesChannel}, {@code
- * testChannelInactiveWithInactiveSessionClosesChannel}, {@code testChannelReadWithNonBinaryFrameDoesNothing} and
+ * Exercises netty ws handler behavior through {@code testChannelInactiveWithNoConnectionClosesChannel}, {@code
+ * testChannelInactiveWithInactiveConnectionClosesChannel}, {@code testChannelReadWithNonBinaryFrameDoesNothing} and
  * related scenarios.
  */
 @DisplayName("Unit Test Cases For NettyWsHandler")
@@ -78,7 +78,7 @@ class NettyWsHandlerTest {
 
   private NettyWsHandler handler;
   private EventManager eventManager;
-  private HistoricalWebSocketConnections sessionManager;
+  private HistoricalWebSocketConnections connectionManager;
   private BinaryPacketDecoder binaryPacketDecoder;
   private NetworkReaderStatistic networkReaderStatistic;
 
@@ -88,24 +88,24 @@ class NettyWsHandlerTest {
   @BeforeEach
   void setUp() {
     eventManager = mock(EventManager.class);
-    sessionManager = mock(HistoricalWebSocketConnections.class);
+    connectionManager = mock(HistoricalWebSocketConnections.class);
     binaryPacketDecoder = mock(BinaryPacketDecoder.class);
     networkReaderStatistic = mock(NetworkReaderStatistic.class);
     handler = NettyWsHandler.newInstance(
-        eventManager, sessionManager, mock(ConnectionFilter.class),
+        eventManager, connectionManager, mock(ConnectionFilter.class),
         binaryPacketDecoder, networkReaderStatistic);
   }
 
   /**
-   * Tests channelInactive with no session closes the channel directly.
+   * Tests channelInactive with no connection closes the channel directly.
    */
   @Test
-  @DisplayName("channelInactive with no session closes the channel directly")
-  void testChannelInactiveWithNoSessionClosesChannel() {
+  @DisplayName("channelInactive with no connection closes the channel directly")
+  void testChannelInactiveWithNoConnectionClosesChannel() {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
     when(ctx.channel()).thenReturn(channel);
-    when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(null);
+    when(connectionManager.getConnectionByWebSocket(channel)).thenReturn(null);
 
     assertDoesNotThrow(() -> handler.channelInactive(ctx));
 
@@ -113,17 +113,17 @@ class NettyWsHandlerTest {
   }
 
   /**
-   * Tests channelInactive with inactive session closes the channel directly.
+   * Tests channelInactive with inactive connection closes the channel directly.
    */
   @Test
-  @DisplayName("channelInactive with inactive session closes the channel directly")
-  void testChannelInactiveWithInactiveSessionClosesChannel() {
+  @DisplayName("channelInactive with inactive connection closes the channel directly")
+  void testChannelInactiveWithInactiveConnectionClosesChannel() {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     when(ctx.channel()).thenReturn(channel);
-    when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
-    when(session.isActivated()).thenReturn(false);
+    when(connectionManager.getConnectionByWebSocket(channel)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(false);
 
     assertDoesNotThrow(() -> handler.channelInactive(ctx));
 
@@ -146,122 +146,122 @@ class NettyWsHandlerTest {
   }
 
   /**
-   * Tests channelInactive with activated session closes the session.
+   * Tests channelInactive with activated connection closes the connection.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  @DisplayName("channelInactive with activated session closes the session")
-  void testChannelInactiveWithActivatedSessionClosesSession() throws IOException {
+  @DisplayName("channelInactive with activated connection closes the connection")
+  void testChannelInactiveWithActivatedConnectionClosesConnection() throws IOException {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     when(ctx.channel()).thenReturn(channel);
-    when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
-    when(session.isActivated()).thenReturn(true);
+    when(connectionManager.getConnectionByWebSocket(channel)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(true);
 
     assertDoesNotThrow(() -> handler.channelInactive(ctx));
 
-    verify(session).close(ConnectionDisconnectMode.LOST_IN_READ, PlayerDisconnectMode.CONNECTION_LOST);
+    verify(connection).close(ConnectionDisconnectMode.LOST_IN_READ, PlayerDisconnectMode.CONNECTION_LOST);
   }
 
   /**
-   * Tests exceptionCaught with session found closes session.
+   * Tests exceptionCaught with connection found closes connection.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  @DisplayName("exceptionCaught with session found closes session")
-  void testExceptionCaughtWithSessionClosesSession() throws IOException {
+  @DisplayName("exceptionCaught with connection found closes connection")
+  void testExceptionCaughtWithConnectionClosesConnection() throws IOException {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     Throwable cause = new RuntimeException("ws error");
     when(ctx.channel()).thenReturn(channel);
-    when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
+    when(connectionManager.getConnectionByWebSocket(channel)).thenReturn(connection);
 
     handler.exceptionCaught(ctx, cause);
 
-    verify(session).close();
+    verify(connection).close();
   }
 
   /**
-   * Tests exceptionCaught with no session does not throw.
+   * Tests exceptionCaught with no connection does not throw.
    */
   @Test
-  @DisplayName("exceptionCaught with no session does not throw")
-  void testExceptionCaughtWithNoSessionDoesNotThrow() {
+  @DisplayName("exceptionCaught with no connection does not throw")
+  void testExceptionCaughtWithNoConnectionDoesNotThrow() {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
     when(ctx.channel()).thenReturn(channel);
-    when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(null);
+    when(connectionManager.getConnectionByWebSocket(channel)).thenReturn(null);
 
-    assertDoesNotThrow(() -> handler.exceptionCaught(ctx, new RuntimeException("no session")));
+    assertDoesNotThrow(() -> handler.exceptionCaught(ctx, new RuntimeException("no connection")));
   }
 
   /**
-   * Tests channelRead with BinaryWebSocketFrame and activated DONE session enqueues message.
+   * Tests channelRead with BinaryWebSocketFrame and activated DONE connection enqueues message.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("channelRead with BinaryWebSocketFrame and activated DONE session enqueues message")
-  void testChannelReadWithBinaryFrameActivatedDoneSessionEnqueuesMessage() throws Exception {
+  @DisplayName("channelRead with BinaryWebSocketFrame and activated DONE connection enqueues message")
+  void testChannelReadWithBinaryFrameActivatedDoneConnectionEnqueuesMessage() throws Exception {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
     BinaryWebSocketFrame frame = mock(BinaryWebSocketFrame.class);
     ByteBuf byteBuf = mock(ByteBuf.class);
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
 
     when(ctx.channel()).thenReturn(channel);
     when(frame.content()).thenReturn(byteBuf);
     when(byteBuf.readableBytes()).thenReturn(3);
     when(byteBuf.readerIndex()).thenReturn(0);
-    when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
-    when(session.isActivated()).thenReturn(true);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(false);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+    when(connectionManager.getConnectionByWebSocket(channel)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(true);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(false);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
     when(binaryPacketDecoder.decode(any(byte[].class))).thenReturn(message);
 
     assertDoesNotThrow(() -> handler.channelRead(ctx, frame));
 
-    verify(ConnectionContext.require(session)).setLastReliableReadTime(anyLong());
-    verify(eventManager).emit(ServerEvent.SESSION_READ_MESSAGE, session, message);
+    verify(ConnectionContext.require(connection)).setLastReliableReadTime(anyLong());
+    verify(eventManager).emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message);
     verify(networkReaderStatistic).updateReadBytes(3);
     verify(networkReaderStatistic).updateReadPackets(1);
   }
 
   /**
-   * Tests channelRead with BinaryWebSocketFrame and activated NONE session emits connection request.
+   * Tests channelRead with BinaryWebSocketFrame and activated NONE connection emits connection request.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("channelRead with BinaryWebSocketFrame and activated NONE session emits connection request")
-  void testChannelReadWithBinaryFrameActivatedNoneSessionEmitsConnectionRequest() throws Exception {
+  @DisplayName("channelRead with BinaryWebSocketFrame and activated NONE connection emits connection request")
+  void testChannelReadWithBinaryFrameActivatedNoneConnectionEmitsConnectionRequest() throws Exception {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
     BinaryWebSocketFrame frame = mock(BinaryWebSocketFrame.class);
     ByteBuf byteBuf = mock(ByteBuf.class);
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
 
     when(ctx.channel()).thenReturn(channel);
     when(frame.content()).thenReturn(byteBuf);
     when(byteBuf.readableBytes()).thenReturn(3);
     when(byteBuf.readerIndex()).thenReturn(0);
-    when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
-    when(session.isActivated()).thenReturn(true);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(true);
-    when(ConnectionContext.require(session).tryQueueInitialConnectionRequest()).thenReturn(true);
+    when(connectionManager.getConnectionByWebSocket(channel)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(true);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(true);
+    when(ConnectionContext.require(connection).tryQueueInitialConnectionRequest()).thenReturn(true);
     when(binaryPacketDecoder.decode(any(byte[].class))).thenReturn(message);
 
     assertDoesNotThrow(() -> handler.channelRead(ctx, frame));
 
-    verify(eventManager).emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, message);
+    verify(eventManager).emit(ServerEvent.CONNECTION_REQUESTED, connection, message);
   }
 
   /**
@@ -274,10 +274,10 @@ class NettyWsHandlerTest {
   void onlyFirstPreAdmissionFrameIsDispatched() throws Exception {
     var ctx = mock(ChannelHandlerContext.class);
     var channel = newChannel();
-    var session = spy(ConnectionImpl.newInstance());
-    doReturn(true).when(session).isActivated();
+    var connection = spy(ConnectionImpl.newInstance());
+    doReturn(true).when(connection).isActivated();
     when(ctx.channel()).thenReturn(channel);
-    when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
+    when(connectionManager.getConnectionByWebSocket(channel)).thenReturn(connection);
 
     var first = mock(DataCollection.class);
     var early = mock(DataCollection.class);
@@ -290,29 +290,29 @@ class NettyWsHandlerTest {
       when(buffer.readerIndex()).thenReturn(0);
       handler.channelRead(ctx, frame);
     }
-    verify(eventManager).emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, first);
-    verify(eventManager, never()).emit(ServerEvent.SESSION_REQUEST_CONNECTION, session, early);
-    verify(eventManager, never()).emit(ServerEvent.SESSION_READ_MESSAGE, session, early);
+    verify(eventManager).emit(ServerEvent.CONNECTION_REQUESTED, connection, first);
+    verify(eventManager, never()).emit(ServerEvent.CONNECTION_REQUESTED, connection, early);
+    verify(eventManager, never()).emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, early);
   }
 
   /**
-   * Tests channelRead with BinaryWebSocketFrame and inactive session returns early.
+   * Tests channelRead with BinaryWebSocketFrame and inactive connection returns early.
    */
   @Test
-  @DisplayName("channelRead with BinaryWebSocketFrame and inactive session returns early")
-  void testChannelReadWithBinaryFrameInactiveSessionReturnsEarly() {
+  @DisplayName("channelRead with BinaryWebSocketFrame and inactive connection returns early")
+  void testChannelReadWithBinaryFrameInactiveConnectionReturnsEarly() {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
     BinaryWebSocketFrame frame = mock(BinaryWebSocketFrame.class);
     ByteBuf byteBuf = mock(ByteBuf.class);
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
 
     when(ctx.channel()).thenReturn(channel);
     when(frame.content()).thenReturn(byteBuf);
     when(byteBuf.readableBytes()).thenReturn(3);
     when(byteBuf.readerIndex()).thenReturn(0);
-    when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
-    when(session.isActivated()).thenReturn(false);
+    when(connectionManager.getConnectionByWebSocket(channel)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(false);
 
     assertDoesNotThrow(() -> handler.channelRead(ctx, frame));
 
@@ -320,52 +320,52 @@ class NettyWsHandlerTest {
   }
 
   /**
-   * Tests channelRead with no existing session creates a new session.
+   * Tests channelRead with no existing connection creates a new connection.
    */
   @Test
-  @DisplayName("channelRead with no existing session creates a new session")
-  void testChannelReadWithNoExistingSessionCreatesNewSession() {
+  @DisplayName("channelRead with no existing connection creates a new connection")
+  void testChannelReadWithNoExistingConnectionCreatesNewConnection() {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
     BinaryWebSocketFrame frame = mock(BinaryWebSocketFrame.class);
     ByteBuf byteBuf = mock(ByteBuf.class);
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
 
     when(ctx.channel()).thenReturn(channel);
     when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 1234));
     when(frame.content()).thenReturn(byteBuf);
     when(byteBuf.readableBytes()).thenReturn(3);
     when(byteBuf.readerIndex()).thenReturn(0);
-    when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(null);
-    when(sessionManager.createWebSocketConnection(channel)).thenReturn(session);
-    when(session.isActivated()).thenReturn(true);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(true);
+    when(connectionManager.getConnectionByWebSocket(channel)).thenReturn(null);
+    when(connectionManager.createWebSocketConnection(channel)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(true);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(true);
 
     assertDoesNotThrow(() -> handler.channelRead(ctx, frame));
 
-    verify(sessionManager).createWebSocketConnection(channel);
+    verify(connectionManager).createWebSocketConnection(channel);
   }
 
   /**
-   * Tests channelRead with session in DOING state returns early without emitting events.
+   * Tests channelRead with connection in DOING state returns early without emitting events.
    */
   @Test
-  @DisplayName("channelRead with session in DOING state returns early without emitting events")
-  void testChannelReadWithDOINGSessionReturnsEarly() {
+  @DisplayName("channelRead with connection in DOING state returns early without emitting events")
+  void testChannelReadWithDOINGConnectionReturnsEarly() {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
     BinaryWebSocketFrame frame = mock(BinaryWebSocketFrame.class);
     ByteBuf byteBuf = mock(ByteBuf.class);
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
 
     when(ctx.channel()).thenReturn(channel);
     when(frame.content()).thenReturn(byteBuf);
     when(byteBuf.readableBytes()).thenReturn(3);
     when(byteBuf.readerIndex()).thenReturn(0);
-    when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
-    when(session.isActivated()).thenReturn(true);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(true);
+    when(connectionManager.getConnectionByWebSocket(channel)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(true);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(true);
 
     assertDoesNotThrow(() -> handler.channelRead(ctx, frame));
 
@@ -373,50 +373,50 @@ class NettyWsHandlerTest {
   }
 
   /**
-   * Tests channelInactive with activated session that throws IOException on close does not propagate.
+   * Tests channelInactive with activated connection that throws IOException on close does not propagate.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  @DisplayName("channelInactive with activated session that throws IOException on close does not propagate")
-  void testChannelInactiveWithSessionCloseIOExceptionDoesNotPropagate() throws IOException {
+  @DisplayName("channelInactive with activated connection that throws IOException on close does not propagate")
+  void testChannelInactiveWithConnectionCloseIOExceptionDoesNotPropagate() throws IOException {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     when(ctx.channel()).thenReturn(channel);
-    when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
-    when(session.isActivated()).thenReturn(true);
-    doThrow(new IOException("close failed")).when(session).close(any(), any());
+    when(connectionManager.getConnectionByWebSocket(channel)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(true);
+    doThrow(new IOException("close failed")).when(connection).close(any(), any());
 
     assertDoesNotThrow(() -> handler.channelInactive(ctx));
   }
 
   /**
-   * Tests exceptionCaught with session that throws IOException on close does not propagate.
+   * Tests exceptionCaught with connection that throws IOException on close does not propagate.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  @DisplayName("exceptionCaught with session that throws IOException on close does not propagate")
-  void testExceptionCaughtWithSessionCloseIOExceptionDoesNotPropagate() throws IOException {
+  @DisplayName("exceptionCaught with connection that throws IOException on close does not propagate")
+  void testExceptionCaughtWithConnectionCloseIOExceptionDoesNotPropagate() throws IOException {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     when(ctx.channel()).thenReturn(channel);
     when(channel.toString()).thenReturn("MockChannel");
-    when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
-    doThrow(new IOException("close failed")).when(session).close();
+    when(connectionManager.getConnectionByWebSocket(channel)).thenReturn(connection);
+    doThrow(new IOException("close failed")).when(connection).close();
 
     assertDoesNotThrow(() -> handler.exceptionCaught(ctx, new RuntimeException("err")));
   }
 
   /**
-   * Tests channelRead with null session and refused connection emits CONNECTION_REFUSED and closes channel.
+   * Tests channelRead with null connection and refused connection emits CONNECTION_REFUSED and closes channel.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("channelRead with null session and refused connection emits CONNECTION_REFUSED and closes channel")
+  @DisplayName("channelRead with null connection and refused connection emits CONNECTION_REFUSED and closes channel")
   void testChannelReadWithRefusedConnectionEmitsEventAndClosesChannel() throws Exception {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
@@ -424,10 +424,10 @@ class NettyWsHandlerTest {
     BinaryWebSocketFrame frame = mock(BinaryWebSocketFrame.class);
     ByteBuf byteBuf = mock(ByteBuf.class);
     ConnectionFilter filter = mock(ConnectionFilter.class);
-    Connection newSession = mock(ConnectionContext.class);
+    Connection newConnection = mock(ConnectionContext.class);
 
     NettyWsHandler localHandler = NettyWsHandler.newInstance(
-        eventManager, sessionManager, filter, binaryPacketDecoder, networkReaderStatistic);
+        eventManager, connectionManager, filter, binaryPacketDecoder, networkReaderStatistic);
 
     when(ctx.channel()).thenReturn(channel);
     when(channel.remoteAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 9999));
@@ -435,10 +435,10 @@ class NettyWsHandlerTest {
     when(frame.content()).thenReturn(byteBuf);
     when(byteBuf.readableBytes()).thenReturn(3);
     when(byteBuf.readerIndex()).thenReturn(0);
-    when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(null);
+    when(connectionManager.getConnectionByWebSocket(channel)).thenReturn(null);
     // Refused admission must never create a connection.
-    when(sessionManager.createWebSocketConnection(channel)).thenReturn(newSession);
-    when(newSession.isActivated()).thenReturn(false);
+    when(connectionManager.createWebSocketConnection(channel)).thenReturn(newConnection);
+    when(newConnection.isActivated()).thenReturn(false);
     doThrow(new RefusedConnectionAddressException("refused", "127.0.0.1"))
         .when(filter).validateAndAddAddress(any());
 
@@ -449,7 +449,7 @@ class NettyWsHandlerTest {
         eq(provider),
         any(RefusedConnectionAddressException.class));
     verify(channel).close();
-    verify(sessionManager, never()).createWebSocketConnection(channel);
+    verify(connectionManager, never()).createWebSocketConnection(channel);
   }
 
   /**
@@ -464,20 +464,20 @@ class NettyWsHandlerTest {
     Channel channel = newChannel();
     BinaryWebSocketFrame frame = mock(BinaryWebSocketFrame.class);
     ByteBuf byteBuf = mock(ByteBuf.class);
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
 
     when(ctx.channel()).thenReturn(channel);
     when(frame.content()).thenReturn(byteBuf);
     when(byteBuf.readableBytes()).thenReturn(3);
     when(byteBuf.readerIndex()).thenReturn(0);
-    when(sessionManager.getConnectionByWebSocket(channel)).thenReturn(session);
-    when(session.isActivated()).thenReturn(true);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(false);
-    when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+    when(connectionManager.getConnectionByWebSocket(channel)).thenReturn(connection);
+    when(connection.isActivated()).thenReturn(true);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(false);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
     when(binaryPacketDecoder.decode(any(byte[].class))).thenReturn(message);
-    when(eventManager.emit(ServerEvent.SESSION_READ_MESSAGE, session, message)).thenReturn(false);
+    when(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message)).thenReturn(false);
 
     assertDoesNotThrow(() -> handler.channelRead(ctx, frame));
 

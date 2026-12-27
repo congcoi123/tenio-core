@@ -2,11 +2,13 @@
 
 ## Unreleased (2.0.0)
 
+- Name Player execution lanes and recovery after the authenticated participant. Name physical close events, Datagram results, and operator inspection after the Connection. Keep the existing identity and ownership behavior.
+
 ### Architecture and API
 - Add the optional Cluster module with authenticated peer requests and demand-driven snapshots.
 - Require named game listeners. Retire raw socket XML, manual pilot startup, fixed protocol slots and the global UDP port. Migrate launcher coverage to named topologies.
 - Verify the HTTP bind at the configured server address before readiness. Enforce player capacity atomically and protect current owners from stale removal.
-- Consolidate the public authenticated lifecycle into Player. Remove the separate Session contract and Session-addressed response methods; preserve exact incarnation and physical binding generation for recovery and stale-work fencing.
+- Consolidate the public authenticated lifecycle into Player. Preserve the exact incarnation and physical binding generation for recovery and stale-work fencing.
 - Replace protocol-named UDP response methods with `DeliveryRoute` (reliable, prefer Datagram, Datagram only), independent of queued-message delivery options. Document object lifecycles and continuity in the dedicated lifecycle guide.
 - Resolve reliable and datagram delivery through exact physical endpoint ownership. Retain endpoint framing, queue and write completion semantics; reject ambiguous ownership and skip unavailable paths without retry.
 - Unify Stream and Message address-policy rejections in `EventConnectionRefused`, exposing immutable ConnectionRefusal metadata before player admission. Keep the datagram companion-access validation contract separate.
@@ -50,7 +52,7 @@
 - Preserved standalone application startup with TCP, UDP, WebSocket and HTTP; retained host lifecycle adapters for Spring Boot, Micronaut, Quarkus and Vert.x.
 - Added bounded stream ingress, ordered writes, explicit cancellation and drain deadlines, admission limits and transport diagnostics.
 - Improved connection replacement, recovery fencing, shutdown ordering and cleanup after disconnect.
-- Fenced recovery completion/abort with session incarnation and recovery-generation tokens; added stale-claim regression coverage.
+- Fenced recovery completion/abort with Player incarnation and recovery-generation tokens; added stale-claim regression coverage.
 - Kept QUIC, WebTransport and KCP outside this release.
 
 ### Build and documentation

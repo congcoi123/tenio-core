@@ -33,7 +33,7 @@ import java.util.function.Supplier;
 
 /**
  * A generic manager for distributing elements across a fixed number of
- * {@link BlockingQueue}s based on a long identifier (e.g., an entity or session ID).
+ * {@link BlockingQueue}s based on a long identifier (e.g., an entity or connection ID).
  *
  * <p>This class is useful for load balancing or concurrent processing where
  * items (of type {@code T}) are grouped by an ID and each group is assigned
@@ -43,7 +43,7 @@ import java.util.function.Supplier;
  * and suitable for high throughput scenarios.</p>
  *
  * <p>Typical use cases include event dispatching, game entity updates,
- * session handling, or message routing across multiple worker threads.</p>
+ * connection handling, or message routing across multiple worker threads.</p>
  *
  * @param <T> the type of elements stored in the queues
  * @since 0.6.6

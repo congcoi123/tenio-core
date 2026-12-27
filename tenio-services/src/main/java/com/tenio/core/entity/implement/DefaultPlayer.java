@@ -32,7 +32,7 @@ import com.tenio.core.entity.define.room.PlayerRoleInRoom;
 import com.tenio.core.entity.internal.ConnectionOwnership;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.session.internal.PlayerIncarnation;
+import com.tenio.core.entity.internal.PlayerIncarnation;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;

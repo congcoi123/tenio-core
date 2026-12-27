@@ -50,7 +50,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Exercises auto scan alive main connection task behavior through {@code closesAtDeadlineUsingConnectionLostPolicy},
- * {@code verifyNoInteractionsExceptRead}, {@code recentTcpTrafficKeepsSessionAlive} and related scenarios.
+ * {@code verifyNoInteractionsExceptRead}, {@code recentTcpTrafficKeepsConnectionAlive} and related scenarios.
  */
 class AutoScanAliveMainConnectionTaskTest {
 
@@ -63,7 +63,7 @@ class AutoScanAliveMainConnectionTaskTest {
   private AutoScanAliveMainConnectionTask task;
   private PlayerManager players;
   private Player player;
-  private Connection session;
+  private Connection connection;
 
   /**
    * Prepares the fixtures used by each test.
@@ -73,14 +73,14 @@ class AutoScanAliveMainConnectionTaskTest {
     task = new AutoScanAliveMainConnectionTask();
     players = mock(PlayerManager.class);
     player = mock(PlayerOwnership.class);
-    session = mock(ConnectionContext.class);
+    connection = mock(ConnectionContext.class);
     task.setPlayerManager(players);
     task.setTimeoutSeconds(30);
     when(players.getSnapshotPlayersList()).thenReturn(List.of(player));
-    when(player.getConnection()).thenReturn(Optional.of(session));
-    when(session.isStream()).thenReturn(true);
-    when(session.isActivated()).thenReturn(true);
-    when(session.getLastReliableReadTime()).thenReturn(1000L);
+    when(player.getConnection()).thenReturn(Optional.of(connection));
+    when(connection.isStream()).thenReturn(true);
+    when(connection.isActivated()).thenReturn(true);
+    when(connection.getLastReliableReadTime()).thenReturn(1000L);
   }
 
   /**
@@ -91,7 +91,7 @@ class AutoScanAliveMainConnectionTaskTest {
   @Test
   void closesAtDeadlineUsingConnectionLostPolicy() throws IOException {
     task.scan(31000L);
-    verify(session).close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);
+    verify(connection).close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);
     verifyNoInteractionsExceptRead();
   }
 
@@ -102,14 +102,14 @@ class AutoScanAliveMainConnectionTaskTest {
   }
 
   /**
-   * Tests recent tcp traffic keeps session alive.
+   * Tests recent tcp traffic keeps connection alive.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  void recentTcpTrafficKeepsSessionAlive() throws IOException {
+  void recentTcpTrafficKeepsConnectionAlive() throws IOException {
     task.scan(30999L);
-    verify(session, never()).close(any(), any());
+    verify(connection, never()).close(any(), any());
   }
 
   /**
@@ -119,9 +119,9 @@ class AutoScanAliveMainConnectionTaskTest {
    */
   @Test
   void renewedReliableTimestampExtendsDeadline() throws IOException {
-    when(session.getLastReliableReadTime()).thenReturn(30000L);
+    when(connection.getLastReliableReadTime()).thenReturn(30000L);
     task.scan(31000L);
-    verify(session, never()).close(any(), any());
+    verify(connection, never()).close(any(), any());
   }
 
   /**
@@ -131,12 +131,12 @@ class AutoScanAliveMainConnectionTaskTest {
    */
   @Test
   void generalReadsAndOutboundWritesCannotConcealSilentTcp() throws IOException {
-    when(session.getLastReadTime()).thenReturn(31000L);
-    when(session.getLastWriteTime()).thenReturn(31000L);
+    when(connection.getLastReadTime()).thenReturn(31000L);
+    when(connection.getLastWriteTime()).thenReturn(31000L);
     task.scan(31000L);
-    verify(session).close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);
-    verify(session, never()).getLastReadTime();
-    verify(session, never()).getLastWriteTime();
+    verify(connection).close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);
+    verify(connection, never()).getLastReadTime();
+    verify(connection, never()).getLastWriteTime();
   }
 
   /**
@@ -146,44 +146,44 @@ class AutoScanAliveMainConnectionTaskTest {
   void skipsDetachedPlayer() {
     when(player.getConnection()).thenReturn(Optional.empty());
     task.scan(31000L);
-    verifyNoInteractions(session);
+    verifyNoInteractions(connection);
   }
 
   /**
-   * Tests skips inactive session.
+   * Tests skips inactive connection.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  void skipsInactiveSession() throws IOException {
-    when(session.isActivated()).thenReturn(false);
+  void skipsInactiveConnection() throws IOException {
+    when(connection.isActivated()).thenReturn(false);
     task.scan(31000L);
-    verify(session, never()).close(any(), any());
+    verify(connection, never()).close(any(), any());
   }
 
   /**
-   * Tests skips non tcp primary session.
+   * Tests skips non tcp primary connection.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  void skipsNonTcpPrimarySession() throws IOException {
-    when(session.isStream()).thenReturn(false);
+  void skipsNonTcpPrimaryConnection() throws IOException {
+    when(connection.isStream()).thenReturn(false);
     task.scan(31000L);
-    verify(session, never()).close(any(), any());
+    verify(connection, never()).close(any(), any());
   }
 
   /**
-   * Tests skips replaced session.
+   * Tests skips replaced connection.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  void skipsReplacedSession() throws IOException {
+  void skipsReplacedConnection() throws IOException {
     Connection replacement = mock(ConnectionContext.class);
-    when(player.getConnection()).thenReturn(Optional.of(session), Optional.of(replacement));
+    when(player.getConnection()).thenReturn(Optional.of(connection), Optional.of(replacement));
     task.scan(31000L);
-    verify(session, never()).close(any(), any());
+    verify(connection, never()).close(any(), any());
     verifyNoInteractions(replacement);
   }
 
@@ -194,9 +194,9 @@ class AutoScanAliveMainConnectionTaskTest {
    */
   @Test
   void skipsFutureReadTimestampAfterClockAdjustment() throws IOException {
-    when(session.getLastReliableReadTime()).thenReturn(40000L);
+    when(connection.getLastReliableReadTime()).thenReturn(40000L);
     task.scan(31000L);
-    verify(session, never()).close(any(), any());
+    verify(connection, never()).close(any(), any());
   }
 
   /**
@@ -207,14 +207,14 @@ class AutoScanAliveMainConnectionTaskTest {
   @Test
   void continuesAfterOneCloseFails() throws IOException {
     Player other = mock(PlayerOwnership.class);
-    Connection otherSession = mock(ConnectionContext.class);
-    when(other.getConnection()).thenReturn(Optional.of(otherSession));
-    when(otherSession.isStream()).thenReturn(true);
-    when(otherSession.isActivated()).thenReturn(true);
+    Connection otherConnection = mock(ConnectionContext.class);
+    when(other.getConnection()).thenReturn(Optional.of(otherConnection));
+    when(otherConnection.isStream()).thenReturn(true);
+    when(otherConnection.isActivated()).thenReturn(true);
     when(players.getSnapshotPlayersList()).thenReturn(List.of(player, other));
-    doThrow(new IOException("failed close")).when(session).close(any(), any());
+    doThrow(new IOException("failed close")).when(connection).close(any(), any());
     task.scan(31000L);
-    verify(otherSession).close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);
+    verify(otherConnection).close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);
   }
 
   /**
@@ -244,7 +244,7 @@ class AutoScanAliveMainConnectionTaskTest {
   void supportsLargeTimeoutWithoutIntegerOverflow() throws IOException {
     task.setTimeoutSeconds(Integer.MAX_VALUE);
     task.scan(31000L);
-    verify(session, never()).close(any(), any());
+    verify(connection, never()).close(any(), any());
   }
 
   /**
@@ -260,6 +260,6 @@ class AutoScanAliveMainConnectionTaskTest {
 
     assertDoesNotThrow(() -> task.scan(31000L));
 
-    verify(session).close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);
+    verify(connection).close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);
   }
 }

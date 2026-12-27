@@ -29,7 +29,7 @@ import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 
 /**
- * Shared datagram return route owned by the listening provider, never by a session.
+ * Shared datagram return route owned by the listening provider, never by a connection.
  *
  * @since 2.0.0
  */

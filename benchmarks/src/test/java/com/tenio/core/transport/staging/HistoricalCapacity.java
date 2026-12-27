@@ -26,7 +26,7 @@ package com.tenio.core.transport.staging;
 
 /**
  * Explicit local Core TCP staging settings. The route remains loopback-only.
- * Existing application/session/IP limits are independent and are not raised.
+ * Existing application/connection/IP limits are independent and are not raised.
  *
  * @param port loopback port, or zero to bind an ephemeral port
  * @param maxConnections maximum simultaneous physical staged connections

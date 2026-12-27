@@ -75,9 +75,9 @@ import com.tenio.core.network.jetty.engine.JettyHttpServer;
 import com.tenio.core.recovery.DefaultRecoveryManager;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.recovery.RecoveryPolicy;
-import com.tenio.core.server.session.PlayerLifecycleManager;
-import com.tenio.core.session.internal.PlayerIncarnation;
-import com.tenio.core.session.internal.PlayerIncarnationRegistry;
+import com.tenio.core.server.player.PlayerLifecycleManager;
+import com.tenio.core.entity.internal.PlayerIncarnation;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.DrainableStreamTransportProvider;
 import com.tenio.core.transport.api.DrainableTransportConnection;
 import com.tenio.core.transport.channel.DatagramSender;
@@ -145,18 +145,18 @@ class ModuleBoundaryTest {
     }
 
     /**
-     * Tests session exposes metadata but not ownership mutation.
+     * Tests connection exposes metadata but not ownership mutation.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    void sessionExposesMetadataButNotOwnershipMutation() throws Exception {
+    void connectionExposesMetadataButNotOwnershipMutation() throws Exception {
         for (String name : List.of("associate", "transition", "touch")) {
             assertFalse(Arrays.stream(PlayerIncarnation.class.getMethods()).anyMatch(method -> method.getName().equals(name)));
         }
         assertNotNull(PlayerIncarnation.class.getMethod("putAttribute", String.class, String.class));
         assertNotNull(PlayerIncarnation.class.getMethod("removeAttribute", String.class));
-        assertFalse(Modifier.isPublic(Class.forName("com.tenio.core.session.internal.DefaultPlayerIncarnation").getModifiers()));
+        assertFalse(Modifier.isPublic(Class.forName("com.tenio.core.entity.internal.DefaultPlayerIncarnation").getModifiers()));
         assertThrows(ClassNotFoundException.class, () -> Class.forName("com.tenio.core.transport.session.Session"));
         assertThrows(ClassNotFoundException.class,
                 () -> Class.forName("com.tenio.core.transport.session.DefaultSession"));
@@ -229,7 +229,7 @@ class ModuleBoundaryTest {
     void initialModuleCandidatesCompileOnIsolatedClasspaths(@TempDir Path temp) throws IOException {
         Path empty = Files.createDirectory(temp.resolve("empty"));
         Path api = Files.createDirectory(temp.resolve("api"));
-        Path session = Files.createDirectory(temp.resolve("session"));
+        Path connection = Files.createDirectory(temp.resolve("connection"));
         Path spi = Files.createDirectory(temp.resolve("spi"));
         Path nio = Files.createDirectory(temp.resolve("nio"));
         Path protocol = Files.createDirectory(temp.resolve("protocol"));
@@ -246,7 +246,7 @@ class ModuleBoundaryTest {
         compile("public API", files(main("tenio-api"), ""), common, empty, api);
         String serviceClasspath = String.join(File.pathSeparator, api.toString(), common.toString());
         compile("services without runtime or transport providers", files(main("tenio-services"), ""),
-                serviceClasspath, empty, session);
+                serviceClasspath, empty, connection);
 
         List<Path> spiSources = new ArrayList<>();
         for (String part : List.of("api", "capability", "channel", "configuration")) {
@@ -256,7 +256,7 @@ class ModuleBoundaryTest {
         compile("NIO provider", files(main("tenio-transport-nio").resolve("transport/nio"), ""), spi, empty, nio);
         compile("stream protocol", files(main("tenio-runtime").resolve("transport/protocol"), ""), spi, empty, protocol);
         String stagingClasspath = String.join(File.pathSeparator,
-                api.toString(), common.toString(), session.toString(), spi.toString(), protocol.toString());
+                api.toString(), common.toString(), connection.toString(), spi.toString(), protocol.toString());
         compile("staging orchestration", files(main("tenio-runtime").resolve("transport/staging"), ""),
                 stagingClasspath, empty, staging);
 
@@ -491,7 +491,7 @@ class ModuleBoundaryTest {
     }
 
     /**
-     * Rejects metadata-only implementations before publishing a connection or session owner.
+     * Rejects metadata-only implementations before publishing a connection or connection owner.
      */
     @Test
     void ownershipRequiresManagedCapabilitiesBeforeMutation() {

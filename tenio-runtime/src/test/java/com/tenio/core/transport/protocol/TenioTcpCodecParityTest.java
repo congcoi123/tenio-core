@@ -128,14 +128,14 @@ class TenioTcpCodecParityTest {
     assertEquals(big, CodecUtility.decodeFirstHeaderByte(first[0]).isBigSized());
 
     var baseline = new ArrayList<DataCollection>();
-    var legacySession = new FramingSession();
-    legacyFramer(baseline::add).framing(legacySession, wire);
+    var legacyConnection = new FramingConnection();
+    legacyFramer(baseline::add).framing(legacyConnection, wire);
 
     var observed = new ArrayList<DataCollection>();
-    var candidateSession = new FramingSession();
+    var candidateConnection = new FramingConnection();
     var parser = legacyFramer(observed::add);
     var chunkSource = new ChunkSource();
-    ReliablePacketStream.attach(chunkSource, bytes -> parser.frame(candidateSession, bytes),
+    ReliablePacketStream.attach(chunkSource, bytes -> parser.frame(candidateConnection, bytes),
         ignored -> { });
 
     int headerLength = 1 + (big ? Integer.BYTES : Short.BYTES);
@@ -156,8 +156,8 @@ class TenioTcpCodecParityTest {
       assertArrayEquals(payload, decoded.getByteArray("payload"));
       assertEquals("second", ((MsgPackMap) result.get(1)).getString("name"));
     }
-    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(legacySession).getPacketReadState());
-    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(candidateSession).getPacketReadState());
+    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(legacyConnection).getPacketReadState());
+    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(candidateConnection).getPacketReadState());
   }
 
   /**
@@ -183,10 +183,10 @@ class TenioTcpCodecParityTest {
     assertArrayEquals(join(expectedPrefix, body), packet);
 
     var output = new ArrayList<DataCollection>();
-    var session = new FramingSession();
+    var admittedConnection = new FramingConnection();
     var parser = legacyFramer(output::add);
     var chunks = new ChunkSource();
-    ReliablePacketStream.attach(chunks, bytes -> parser.frame(session, bytes), ignored -> { });
+    ReliablePacketStream.attach(chunks, bytes -> parser.frame(admittedConnection, bytes), ignored -> { });
     int split = expectedPrefix.length - 1;
     chunks.deliver(packet, 0, split);
     assertTrue(output.isEmpty());
@@ -196,10 +196,10 @@ class TenioTcpCodecParityTest {
   }
 
   /**
-   * Tests compressed and plain frames keep their own state across interleaved sessions.
+   * Tests compressed and plain frames keep their own state across interleaved connections.
    */
   @Test
-  void compressedAndPlainFramesKeepTheirOwnStateAcrossInterleavedSessions() {
+  void compressedAndPlainFramesKeepTheirOwnStateAcrossInterleavedConnections() {
     var compressor = new TestGzipCompressor();
     var encoder = new BinaryPacketEncoderImpl();
     encoder.setCompressor(compressor);
@@ -215,21 +215,21 @@ class TenioTcpCodecParityTest {
     decoder.setCompressor(compressor);
     var framer = new BinaryPacketFramer();
     framer.setBinaryPacketDecoder(decoder);
-    var sessionA = new FramingSession();
-    var sessionB = new FramingSession();
+    var connectionA = new FramingConnection();
+    var connectionB = new FramingConnection();
     var outputA = new ArrayList<DataCollection>();
     var outputB = new ArrayList<DataCollection>();
-    framer.setPacketFramingResult((session, frame) -> {
-      if (session == sessionA) {
+    framer.setPacketFramingResult((admittedConnection, frame) -> {
+      if (admittedConnection == connectionA) {
         outputA.add(frame);
-      } else if (session == sessionB) {
+      } else if (admittedConnection == connectionB) {
         outputB.add(frame);
       }
     });
     var routeA = new ChunkSource();
     var routeB = new ChunkSource();
-    ReliablePacketStream.attach(routeA, bytes -> framer.frame(sessionA, bytes), ignored -> { });
-    ReliablePacketStream.attach(routeB, bytes -> framer.frame(sessionB, bytes), ignored -> { });
+    ReliablePacketStream.attach(routeA, bytes -> framer.frame(connectionA, bytes), ignored -> { });
+    ReliablePacketStream.attach(routeB, bytes -> framer.frame(connectionB, bytes), ignored -> { });
 
     routeA.deliver(compressed, 0, 2);
     routeB.deliver(plain, 0, 4);
@@ -248,8 +248,8 @@ class TenioTcpCodecParityTest {
     assertEquals(expected, ((ZeroMap) outputA.getFirst()).getString("name"));
     assertEquals("plain", ((MsgPackMap) outputA.get(1)).getString("name"));
     assertEquals(1, outputB.size());
-    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(sessionA).getPacketReadState());
-    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(sessionB).getPacketReadState());
+    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(connectionA).getPacketReadState());
+    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(connectionB).getPacketReadState());
   }
 
   /**
@@ -265,9 +265,9 @@ class TenioTcpCodecParityTest {
     withOptInSocket((peer, stream) -> {
       var inbox = new LinkedBlockingQueue<DataCollection>();
       var terminated = new CompletableFuture<Throwable>();
-      var session = new FramingSession();
+      var admittedConnection = new FramingConnection();
       var parser = legacyFramer(inbox::add);
-      var bridge = ReliablePacketStream.attach(stream, bytes -> parser.frame(session, bytes),
+      var bridge = ReliablePacketStream.attach(stream, bytes -> parser.frame(admittedConnection, bytes),
           terminated::complete);
       peer.getOutputStream().write(wire);
       peer.getOutputStream().flush();
@@ -298,12 +298,12 @@ class TenioTcpCodecParityTest {
   void legacyHandlerRoutesMessagesAndRealOutboundQueueWritesInOrder(boolean associated)
       throws Exception {
     var events = routingEvents();
-    var session = new RoutingSession(associated);
+    var admittedConnection = new RoutingConnection(associated);
     var loginRequests = new LinkedBlockingQueue<DataCollection>();
     doAnswer(call -> {
       loginRequests.add(call.getArgument(2));
       return null;
-    }).when(events).emit(eq(ServerEvent.SESSION_REQUEST_CONNECTION), same(session),
+    }).when(events).emit(eq(ServerEvent.CONNECTION_REQUESTED), same(admittedConnection),
         any(DataCollection.class));
 
     var stats = NetworkReaderStatistic.newInstance();
@@ -330,7 +330,7 @@ class TenioTcpCodecParityTest {
     withOptInSocket((peer, stream) -> {
       try (var application = Executors.newVirtualThreadPerTaskExecutor()) {
         var ingress = new SerialPacketIngress(application,
-            bytes -> handler.sessionRead(session, bytes), 16, 64 * 1024);
+            bytes -> handler.connectionRead(admittedConnection, bytes), 16, 64 * 1024);
         ingress.termination().whenComplete((ignored, failure) -> {
           if (failure != null) {
             stream.closeAsync();
@@ -342,7 +342,7 @@ class TenioTcpCodecParityTest {
             bridge::closeAsync);
         peer.getOutputStream().write(encode(input));
         peer.getOutputStream().flush();
-        var request = (ZeroMap) take(associated ? session.inbound : loginRequests);
+        var request = (ZeroMap) take(associated ? admittedConnection.inbound : loginRequests);
         assertEquals("request", request.getString("name"));
 
         assertTrue(get(dispatcher.dispatchNext()));
@@ -356,10 +356,10 @@ class TenioTcpCodecParityTest {
     });
 
     assertEquals(1L, stats.getReadPackets());
-    assertTrue(associated ? loginRequests.isEmpty() : session.inbound.isEmpty(),
+    assertTrue(associated ? loginRequests.isEmpty() : admittedConnection.inbound.isEmpty(),
         "the message must not reach both routes");
     if (associated) {
-      verify(events, never()).emit(eq(ServerEvent.SESSION_REQUEST_CONNECTION), same(session),
+      verify(events, never()).emit(eq(ServerEvent.CONNECTION_REQUESTED), same(admittedConnection),
           any(DataCollection.class));
     }
     assertArrayEquals(response1.toBinaries(), firstPacket.getData());
@@ -373,12 +373,12 @@ class TenioTcpCodecParityTest {
   @Test
   void coalescedEarlyMessageCannotCompeteWithFirstLoginBeforeAssociation() {
     var events = routingEvents();
-    var session = new RoutingSession(false);
+    var admittedConnection = new RoutingConnection(false);
     var loginRequests = new LinkedBlockingQueue<DataCollection>();
     doAnswer(call -> {
       loginRequests.add(call.getArgument(2));
       return null;
-    }).when(events).emit(eq(ServerEvent.SESSION_REQUEST_CONNECTION), same(session),
+    }).when(events).emit(eq(ServerEvent.CONNECTION_REQUESTED), same(admittedConnection),
         any(DataCollection.class));
 
     var stats = NetworkReaderStatistic.newInstance();
@@ -389,12 +389,12 @@ class TenioTcpCodecParityTest {
     // Keep association at NONE until the asynchronous admission consumer runs.
     var first = DataUtility.newZeroMap().putString("name", "login");
     var early = DataUtility.newZeroMap().putString("name", "premature snapshot");
-    handler.sessionRead(session, join(encode(first), encode(early)));
+    handler.connectionRead(admittedConnection, join(encode(first), encode(early)));
 
     assertEquals(2L, stats.getReadPackets());
     assertEquals(1, loginRequests.size(), "only the first decoded login may be dispatched");
     assertEquals("login", ((ZeroMap) loginRequests.remove()).getString("name"));
-    assertTrue(session.inbound.isEmpty(), "an unauthenticated command must not enter the queue");
+    assertTrue(admittedConnection.inbound.isEmpty(), "an unauthenticated command must not enter the queue");
   }
 
   /**
@@ -404,7 +404,7 @@ class TenioTcpCodecParityTest {
    */
   @Test
   void stagedEndpointUsesTheRealHandlerQueueAndApplicationCleanup() throws Exception {
-    var applicationSession = new RoutingSession(true);
+    var applicationConnection = new RoutingConnection(true);
     var events = routingEvents();
     var handler = new StreamIngress(events);
     handler.setPacketDecoder(new BinaryPacketDecoderImpl());
@@ -426,7 +426,7 @@ class TenioTcpCodecParityTest {
                 failure -> connection.closeAsync(), connection::closeAsync));
             return new StreamPacketEndpoint.ApplicationBinding() {
               @Override public void onBytes(byte[] bytes) {
-                handler.sessionRead(applicationSession, bytes);
+                handler.connectionRead(applicationConnection, bytes);
               }
 
               @Override public void onClosed(Throwable cause) {
@@ -441,7 +441,7 @@ class TenioTcpCodecParityTest {
           peer.connect(endpoint.localAddress().orElseThrow(), TIMEOUT_SECONDS * 1000);
           peer.setSoTimeout(TIMEOUT_SECONDS * 1000);
           peer.getOutputStream().write(encode(DataUtility.newZeroMap().putString("name", "request")));
-          assertEquals("request", ((ZeroMap) take(applicationSession.inbound)).getString("name"));
+          assertEquals("request", ((ZeroMap) take(applicationConnection.inbound)).getString("name"));
 
           var data = DataUtility.newMsgMap().putString("name", "final response");
           byte[] expected = encode(data);
@@ -484,10 +484,10 @@ class TenioTcpCodecParityTest {
           (connection, player) -> {
             // Fixed, out-of-band approval for the test only; bytes do not select identity.
             player.associate(approvedId);
-            var session = new RoutingSession(true);
-            accepted.add(new TestPlayerConnection(session, connection, player));
+            var admittedConnection = new RoutingConnection(true);
+            accepted.add(new TestPlayerConnection(admittedConnection, connection, player));
             return new StreamPacketEndpoint.ApplicationBinding() {
-              @Override public void onBytes(byte[] bytes) { handler.sessionRead(session, bytes); }
+              @Override public void onBytes(byte[] bytes) { handler.connectionRead(admittedConnection, bytes); }
               @Override public void onClosed(Throwable cause) { stopped.add(player); }
             };
           }, failures::add).orElseThrow();
@@ -499,14 +499,14 @@ class TenioTcpCodecParityTest {
           var old = accepted.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS);
           assertNotNull(old);
           oldPeer.getOutputStream().write(encode(DataUtility.newZeroMap().putString("name", "old")));
-          assertEquals("old", ((ZeroMap) take(old.session().inbound)).getString("name"));
+          assertEquals("old", ((ZeroMap) take(old.admittedConnection().inbound)).getString("name"));
           var originalOwner = staged.owner(approvedId).orElseThrow();
 
           try (var newPeer = connectedPeer(address)) {
             var next = accepted.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             assertNotNull(next);
             var replacement = staged.owner(approvedId).orElseThrow();
-            assertEquals(originalOwner.sessionId(), replacement.sessionId());
+            assertEquals(originalOwner.incarnationId(), replacement.incarnationId());
             assertTrue(replacement.generation() > originalOwner.generation());
             assertThrows(ExecutionException.class,
                 () -> get(old.player().write(ByteBuffer.wrap(new byte[] {1}))));
@@ -514,11 +514,11 @@ class TenioTcpCodecParityTest {
             oldPeer.getOutputStream().write(encode(DataUtility.newZeroMap().putString("name", "stale")));
             assertEquals(-1, oldPeer.getInputStream().read());
             assertEquals(old.player(), stopped.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS));
-            assertTrue(old.session().inbound.isEmpty());
+            assertTrue(old.admittedConnection().inbound.isEmpty());
             assertEquals(replacement, staged.owner(approvedId).orElseThrow());
 
             newPeer.getOutputStream().write(encode(DataUtility.newMsgMap().putString("name", "new")));
-            assertEquals("new", ((MsgPackMap) take(next.session().inbound)).getString("name"));
+            assertEquals("new", ((MsgPackMap) take(next.admittedConnection().inbound)).getString("name"));
             var queue = OutboundQueueImpl.newInstance();
             queue.configureMaxSize(4);
             queue.configureOutboundQueuePolicy((ignored, packet, capacityExceeded) -> Decision.ACCEPT);
@@ -574,15 +574,15 @@ class TenioTcpCodecParityTest {
       var pilot = new LocalStagingPilot(new NioTcpStreamTransportProvider(),
               plan, application, (connection, player) -> {
         player.associate("approved-test-fixture");
-        var session = new RoutingSession(true);
+        var admittedConnection = new RoutingConnection(true);
         var queue = OutboundQueueImpl.newInstance();
         queue.configureMaxSize(4);
         queue.configureOutboundQueuePolicy((ignored, packet, capacityExceeded) -> Decision.ACCEPT);
         var dispatcher = OutboundQueueDispatcher.withFinalPacketClose(queue, player,
             new StreamPacketEncoder(new BinaryPacketEncoderImpl()), errors::add,
             connection::closeAsync);
-        routes.add(new PilotWireRoute(session, queue, dispatcher));
-        return bytes -> handler.sessionRead(session, bytes);
+        routes.add(new PilotWireRoute(admittedConnection, queue, dispatcher));
+        return bytes -> handler.connectionRead(admittedConnection, bytes);
       }, errors::add);
       try {
         get(pilot.start());
@@ -592,7 +592,7 @@ class TenioTcpCodecParityTest {
           byte[] encodedRequest = encode(approvedRequest);
           peer.getOutputStream().write(encodedRequest, 0, 1);
           peer.getOutputStream().write(encodedRequest, 1, encodedRequest.length - 1);
-          DataCollection accepted = take(route.session().inbound);
+          DataCollection accepted = take(route.admittedConnection().inbound);
           assertEquals(approvedRequest.getType(), accepted.getType());
           assertArrayEquals(approvedRequest.toBinaries(), accepted.toBinaries());
 
@@ -619,9 +619,9 @@ class TenioTcpCodecParityTest {
   }
 
   /**
-   * Carries {@code session}, {@code queue}, {@code dispatcher} for {@code TenioTcpCodecParityTest}.
+   * Carries {@code admittedConnection}, {@code queue}, {@code dispatcher} for {@code TenioTcpCodecParityTest}.
    */
-  private record PilotWireRoute(RoutingSession session, OutboundQueue queue,
+  private record PilotWireRoute(RoutingConnection admittedConnection, OutboundQueue queue,
                                 OutboundQueueDispatcher dispatcher) { }
 
   private static Socket connectedPeer(InetSocketAddress address) throws Exception {
@@ -637,9 +637,9 @@ class TenioTcpCodecParityTest {
   }
 
   /**
-   * Carries {@code session}, {@code connection}, {@code player} for {@code TenioTcpCodecParityTest}.
+   * Carries {@code admittedConnection}, {@code connection}, {@code player} for {@code TenioTcpCodecParityTest}.
    */
-  private record TestPlayerConnection(RoutingSession session,
+  private record TestPlayerConnection(RoutingConnection admittedConnection,
       StreamPacketEndpoint.ApplicationConnection connection,
       StagedPlayerDirectory.Attachment player) { }
 
@@ -719,15 +719,15 @@ class TenioTcpCodecParityTest {
   private static BinaryPacketFramer legacyFramer(Consumer<DataCollection> packets) {
     var framer = new BinaryPacketFramer();
     framer.setBinaryPacketDecoder(new BinaryPacketDecoderImpl());
-    framer.setPacketFramingResult((session, packet) -> packets.accept(packet));
+    framer.setPacketFramingResult((admittedConnection, packet) -> packets.accept(packet));
     return framer;
   }
 
   /**
-   * Fixture framing session type used by {@code TenioTcpCodecParityTest}.
+   * Fixture framing admittedConnection type used by {@code TenioTcpCodecParityTest}.
    */
-  private static final class FramingSession extends ConnectionImpl {
-    FramingSession() {
+  private static final class FramingConnection extends ConnectionImpl {
+    FramingConnection() {
       createPacketSocketHandler();
     }
   }
@@ -735,23 +735,23 @@ class TenioTcpCodecParityTest {
   private static EventManager routingEvents() {
     var events = mock(EventManager.class);
     doAnswer(call -> {
-      RoutingSession session = call.getArgument(1);
-      session.inbound.add(call.getArgument(2));
+      RoutingConnection admittedConnection = call.getArgument(1);
+      admittedConnection.inbound.add(call.getArgument(2));
       return true;
-    }).when(events).emit(eq(ServerEvent.SESSION_READ_MESSAGE), any(RoutingSession.class),
+    }).when(events).emit(eq(ServerEvent.CONNECTION_READ_MESSAGE), any(RoutingConnection.class),
         any(DataCollection.class));
     return events;
   }
 
   /**
-   * Test routing session used by {@code TenioTcpCodecParityTest}, with {@code isAssociatedToPlayer}, {@code
+   * Test routing admittedConnection used by {@code TenioTcpCodecParityTest}, with {@code isAssociatedToPlayer}, {@code
    * observed request delivery} operations.
    */
-  private static final class RoutingSession extends ConnectionImpl {
+  private static final class RoutingConnection extends ConnectionImpl {
     private final AssociatedState state;
     private final LinkedBlockingQueue<DataCollection> inbound = new LinkedBlockingQueue<>();
 
-    RoutingSession(boolean associated) {
+    RoutingConnection(boolean associated) {
       state = associated ? AssociatedState.DONE : AssociatedState.NONE;
       createPacketSocketHandler();
     }

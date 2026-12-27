@@ -96,7 +96,7 @@ import java.util.Map;
  * authenticated incarnation and application state. A Stream, Message or Datagram
  * does not by itself create a Player. A transport may support multiple
  * delivery semantics on one connection. Cross-channel order is not guaranteed,
- * and application acknowledgement, authentication, session recovery and queue
+ * and application acknowledgement, authentication, connection recovery and queue
  * policy remain runtime responsibilities. HTTP servlet services have a separate
  * request/response lifecycle and are not an ordinary player delivery channel.
  *
@@ -169,13 +169,13 @@ public interface Network extends Service {
   void setConnectionFilterClass(ConnectionFilter connectionFilter, int maxConnectionsPerIp);
 
   /**
-   * Sets the maximum time in seconds which allows the session to get in IDLE state (Do not
+   * Sets the maximum time in seconds which allows the connection to get in IDLE state (Do not
    * perform any action, such as reading or writing data).
    *
    * @param seconds the maximum time in seconds ({@code integer} value) which allows the
-   *                session to get in IDLE state
+   *                connection to get in IDLE state
    */
-  void setSessionMaxIdleTimeInSeconds(int seconds);
+  void setConnectionIdleTimeoutSeconds(int seconds);
 
 
 
@@ -231,7 +231,7 @@ public interface Network extends Service {
   void setDatagramPacketPolicy(DatagramPacketPolicy datagramPacketPolicy);
 
   /**
-   * Retrieves the session manager instance.
+   * Retrieves the connection manager instance.
    *
    * @return an instance of {@link ConnectionManager}
    */

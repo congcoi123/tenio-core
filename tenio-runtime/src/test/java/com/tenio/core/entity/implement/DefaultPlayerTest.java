@@ -58,10 +58,10 @@ class DefaultPlayerTest {
     }
 
   /**
-   * Tests creating a new instance without session.
+   * Tests creating a new instance without connection.
    */
   @Test
-  @DisplayName("Test creating a new instance without session")
+  @DisplayName("Test creating a new instance without connection")
   void testNewInstance() {
     Player actualNewInstanceResult = DefaultPlayer.newInstance("Name");
     assertTrue(actualNewInstanceResult.getCurrentRoom().isEmpty());
@@ -75,10 +75,10 @@ class DefaultPlayerTest {
   }
 
   /**
-   * Tests creating a new instance with session.
+   * Tests creating a new instance with connection.
    */
   @Test
-  @DisplayName("Test creating a new instance with session")
+  @DisplayName("Test creating a new instance with connection")
   void testNewInstance2() {
     Player actualNewInstanceResult = DefaultPlayer.newInstance("Name", mock(ConnectionContext.class));
     assertTrue(actualNewInstanceResult.getCurrentRoom().isEmpty());
@@ -125,26 +125,26 @@ class DefaultPlayerTest {
   }
 
   /**
-   * Tests session setter/getter.
+   * Tests connection setter/getter.
    */
   @Test
-  @DisplayName("Test session setter/getter")
-  void testSessionAssignment() {
+  @DisplayName("Test connection setter/getter")
+  void testConnectionAssignment() {
     Player player = DefaultPlayer.newInstance("Test");
-    Connection session = mock(ConnectionContext.class);
-    PlayerOwnership.require(player).setConnection(session);
+    Connection connection = mock(ConnectionContext.class);
+    PlayerOwnership.require(player).setConnection(connection);
     assertTrue(player.getConnection().isPresent());
     PlayerOwnership.require(player).setConnection(null);
     assertFalse(player.getConnection().isPresent());
   }
 
   /**
-   * Tests reconnect grace period starts only after a session is detached.
+   * Tests reconnect grace period starts only after a connection is detached.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("Reconnect grace period starts only after a session is detached")
+  @DisplayName("Reconnect grace period starts only after a connection is detached")
   void testReconnectGracePeriod() throws Exception {
     Player player = DefaultPlayer.newInstance("Test", mock(ConnectionContext.class));
     player.configureMaxIdleTimeInSeconds(1);
@@ -358,21 +358,21 @@ class DefaultPlayerTest {
   }
 
   /**
-   * Tests containsSession returns false when no session is set.
+   * Tests containsConnection returns false when no connection is set.
    */
   @Test
-  @DisplayName("containsSession returns false when no session is set")
-  void testContainsSessionReturnsFalseWhenNoSession() {
+  @DisplayName("containsConnection returns false when no connection is set")
+  void testContainsConnectionReturnsFalseWhenNoConnection() {
     Player player = DefaultPlayer.newInstance("Test");
     assertFalse(player.containsConnection());
   }
 
   /**
-   * Tests containsSession returns true after session is set.
+   * Tests containsConnection returns true after connection is set.
    */
   @Test
-  @DisplayName("containsSession returns true after session is set")
-  void testContainsSessionReturnsTrueAfterSessionSet() {
+  @DisplayName("containsConnection returns true after connection is set")
+  void testContainsConnectionReturnsTrueAfterConnectionSet() {
     Player player = DefaultPlayer.newInstance("Test");
     PlayerOwnership.require(player).setConnection(mock(ConnectionContext.class));
     assertTrue(player.containsConnection());

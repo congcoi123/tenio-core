@@ -33,19 +33,19 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.server.Server;
-import com.tenio.core.server.session.PlayerLifecycleManager;
-import com.tenio.core.session.internal.PlayerIncarnation;
+import com.tenio.core.server.player.PlayerLifecycleManager;
+import com.tenio.core.entity.internal.PlayerIncarnation;
 import java.lang.reflect.ParameterizedType;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 /** Checks the new names and role boundary at the start of the 2.0 migration. */
-class SessionConnectionApiTest {
+class PlayerConnectionApiTest {
 
   /**
    * Creates a test instance for JUnit.
    */
-  SessionConnectionApiTest() {
+  PlayerConnectionApiTest() {
   }
 
   /**
@@ -77,7 +77,7 @@ class SessionConnectionApiTest {
   void incarnationDoesNotExposeRawNetworkChannelTypes() {
     assertFalse(Arrays.stream(PlayerIncarnation.class.getMethods()).anyMatch(method ->
         networkType(method.getReturnType())
-            || Arrays.stream(method.getParameterTypes()).anyMatch(SessionConnectionApiTest::networkType)));
+            || Arrays.stream(method.getParameterTypes()).anyMatch(PlayerConnectionApiTest::networkType)));
   }
 
   /**

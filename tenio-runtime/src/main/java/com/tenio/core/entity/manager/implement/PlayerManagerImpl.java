@@ -107,22 +107,22 @@ public final class PlayerManagerImpl extends AbstractManager implements PlayerMa
   }
 
   @Override
-  public Player createPlayerWithConnection(String playerName, Connection session) {
-    if (session == null) {
-      throw new NullPointerException("Unable to assign a null session to the player");
+  public Player createPlayerWithConnection(String playerName, Connection connection) {
+    if (connection == null) {
+      throw new NullPointerException("Unable to assign a null connection to the player");
     }
 
-    // Register the player before publishing the session association. The close handler can then
+    // Register the player before publishing the connection association. The close handler can then
     // always find the player after it observes DONE.
     Player player = DefaultPlayer.newInstance(playerName);
     addPlayer(player);
-    if (!associateSession(player, session)) {
+    if (!associateConnection(player, connection)) {
       synchronized (playersLock) {
         if (players.get(playerName) == player) {
           removePlayerByIdentity(playerName);
         }
       }
-      throw new IllegalStateException("Unable to associate a closing session with player: "
+      throw new IllegalStateException("Unable to associate a closing connection with player: "
           + playerName);
     }
     return player;
@@ -221,10 +221,10 @@ public final class PlayerManagerImpl extends AbstractManager implements PlayerMa
   }
 
   /**
-   * The session owns the synchronization for association publication, so close cannot change the
+   * The connection owns the synchronization for association publication, so close cannot change the
    * association to CLOSING between the state transition and the player-side reference update.
    */
-  private boolean associateSession(Player player, Connection session) {
-    return ConnectionContext.require(session).associatePlayer(player);
+  private boolean associateConnection(Player player, Connection connection) {
+    return ConnectionContext.require(connection).associatePlayer(player);
   }
 }

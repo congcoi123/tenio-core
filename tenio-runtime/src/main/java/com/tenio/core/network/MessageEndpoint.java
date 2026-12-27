@@ -157,7 +157,7 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
     }
     var packet = OutboundPackets.create(response, current, TransportKind.MESSAGE, markedAsLast);
     write(packet);
-    current.forEach(connection -> events.emit(ServerEvent.SESSION_WRITE_MESSAGE, connection, packet));
+    current.forEach(connection -> events.emit(ServerEvent.CONNECTION_WRITE_MESSAGE, connection, packet));
   }
 
   /**

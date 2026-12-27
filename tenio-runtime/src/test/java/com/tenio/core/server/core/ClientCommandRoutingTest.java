@@ -73,7 +73,7 @@ class ClientCommandRoutingTest {
     private final EventManager events = mock(EventManager.class);
     private final ClientCommandManager commands = mock(ClientCommandManager.class);
     private final ClientCommandPolicy policy = mock(ClientCommandPolicy.class);
-    private final Connection session = mock(ConnectionContext.class);
+    private final Connection connection = mock(ConnectionContext.class);
     private final Player player = mock(PlayerOwnership.class);
     private final PlayerManager players = mock(PlayerManager.class);
     private final DataCollection message = DataUtility.newZeroMap().putShort("op", (short) 42);
@@ -86,16 +86,16 @@ class ClientCommandRoutingTest {
     void setUp() {
         processor = ConnectionLifecycleImpl.newInstance(events, mock(ServerApi.class), mock(DatagramChannelManager.class));
         processor.setPlayerManager(players);
-        when(session.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
-        when(session.getName()).thenReturn("alice");
+        when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+        when(connection.getName()).thenReturn("alice");
         when(players.getPlayerByIdentity("alice")).thenReturn(player);
-        when(player.getConnection()).thenReturn(Optional.of(session));
+        when(player.getConnection()).thenReturn(Optional.of(connection));
     }
 
     private void receive() throws Exception {
-        var method = ConnectionLifecycleImpl.class.getDeclaredMethod("processSessionReadMessage", Connection.class, DataCollection.class);
+        var method = ConnectionLifecycleImpl.class.getDeclaredMethod("processConnectionReadMessage", Connection.class, DataCollection.class);
         method.setAccessible(true);
-        method.invoke(processor, session, message);
+        method.invoke(processor, connection, message);
     }
 
     @SuppressWarnings("unchecked")
@@ -213,12 +213,12 @@ class ClientCommandRoutingTest {
     }
 
     /**
-     * Tests stale session never reaches policy.
+     * Tests stale connection never reaches policy.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    void staleSessionNeverReachesPolicy() throws Exception {
+    void staleConnectionNeverReachesPolicy() throws Exception {
         configureCommands();
         when(player.getConnection()).thenReturn(Optional.of(mock(ConnectionContext.class)));
         receive();
@@ -239,7 +239,7 @@ class ClientCommandRoutingTest {
         var method = ConnectionLifecycleImpl.class.getDeclaredMethod("submitIncoming", Connection.class,
                 DataCollection.class);
         method.setAccessible(true);
-        assertFalse((boolean) method.invoke(processor, session, message));
+        assertFalse((boolean) method.invoke(processor, connection, message));
         verify(commands).stopDispatching();
         verifyNoInteractions(policy, events);
     }

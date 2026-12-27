@@ -78,7 +78,7 @@ class SocketWriterHandlerTest {
     handler = SocketWriterHandler.newInstance();
     writerStatistic = mock(NetworkWriterStatistic.class);
     handler.setNetworkWriterStatistic(writerStatistic);
-    handler.setSessionTicketsQueueManager(mock(ConnectionTicketsQueueManager.class));
+    handler.setConnectionTicketsQueueManager(mock(ConnectionTicketsQueueManager.class));
     handler.allocateBuffer(512);
   }
 
@@ -106,14 +106,14 @@ class SocketWriterHandlerTest {
   @Test
   @DisplayName("send with null socket channel skips writing and does not throw")
   void testSendWithNullSocketChannelSkipsWriting() {
-    Connection session = mock(HistoricalConnectionContext.class);
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(null);
-    when(session.isActivated()).thenReturn(false);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(null);
+    when(connection.isActivated()).thenReturn(false);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
     verify(outboundQueue).clear();
   }
 
@@ -124,16 +124,16 @@ class SocketWriterHandlerTest {
   @DisplayName("send with closed socket channel skips writing and clears queue")
   void testSendWithClosedSocketChannelClearsQueue() {
     var closedChannel = mock(SocketChannel.class);
-    Connection session = mock(HistoricalConnectionContext.class);
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(closedChannel);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(closedChannel);
     when(closedChannel.isOpen()).thenReturn(false);
     when(closedChannel.isConnected()).thenReturn(false);
-    when(session.isActivated()).thenReturn(false);
+    when(connection.isActivated()).thenReturn(false);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
     verify(outboundQueue).clear();
   }
 
@@ -143,14 +143,14 @@ class SocketWriterHandlerTest {
   @Test
   @DisplayName("send with null packet encoder does not throw when channel is null")
   void testSendWithNullEncoderDoesNotThrowForNullChannel() {
-    Connection session = mock(HistoricalConnectionContext.class);
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(null);
-    when(session.isActivated()).thenReturn(false);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(null);
+    when(connection.isActivated()).thenReturn(false);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
   }
 
   /**
@@ -161,19 +161,19 @@ class SocketWriterHandlerTest {
   void testSendWithEmptyDataRemovesPacketFromQueue() {
     SocketChannel channel = mock(SocketChannel.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(HistoricalConnectionContext.class);
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(channel);
     when(channel.isOpen()).thenReturn(true);
     when(channel.isConnected()).thenReturn(true);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.isFragmented()).thenReturn(false);
     when(packet.getData()).thenReturn(new byte[0]);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
     verify(outboundQueue).take();
   }
 
@@ -188,106 +188,106 @@ class SocketWriterHandlerTest {
     SocketChannel channel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(HistoricalConnectionContext.class);
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(channel);
     when(channel.isOpen()).thenReturn(true);
     when(channel.isConnected()).thenReturn(true);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.isFragmented()).thenReturn(false);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
     when(channel.write(any(ByteBuffer.class))).thenReturn(3);
-    when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(selectionKey);
+    when(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey()).thenReturn(selectionKey);
     when(selectionKey.interestOps()).thenReturn(SelectionKey.OP_READ);
     when(packet.isMarkedAsLast()).thenReturn(false);
-    when(session.isActivated()).thenReturn(false);
+    when(connection.isActivated()).thenReturn(false);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
     verify(outboundQueue).take();
     verify(writerStatistic).updateWrittenPackets(1);
   }
 
   /**
-   * Tests send with last packet closes session after writing.
+   * Tests send with last packet closes connection after writing.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("send with last packet closes session after writing")
-  void testSendWithLastPacketClosesSession() throws Exception {
+  @DisplayName("send with last packet closes connection after writing")
+  void testSendWithLastPacketClosesConnection() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(HistoricalConnectionContext.class);
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(channel);
     when(channel.isOpen()).thenReturn(true);
     when(channel.isConnected()).thenReturn(true);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.isFragmented()).thenReturn(false);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
     when(channel.write(any(ByteBuffer.class))).thenReturn(3);
-    when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(selectionKey);
+    when(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey()).thenReturn(selectionKey);
     when(selectionKey.interestOps()).thenReturn(SelectionKey.OP_READ);
     when(packet.isMarkedAsLast()).thenReturn(true);
-    when(session.isActivated()).thenReturn(true);
+    when(connection.isActivated()).thenReturn(true);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
-    verify(session).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
+    verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
   /**
-   * Tests send with IOException clears queue and closes session if activated.
+   * Tests send with IOException clears queue and closes connection if activated.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("send with IOException clears queue and closes session if activated")
-  void testSendWithIOExceptionClearsQueueAndClosesSession() throws Exception {
+  @DisplayName("send with IOException clears queue and closes connection if activated")
+  void testSendWithIOExceptionClearsQueueAndClosesConnection() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(HistoricalConnectionContext.class);
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(channel);
     when(channel.isOpen()).thenReturn(true);
     when(channel.isConnected()).thenReturn(true);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.isFragmented()).thenReturn(false);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
     when(channel.write(any(ByteBuffer.class))).thenThrow(new IOException("write error"));
-    when(session.isActivated()).thenReturn(false);
+    when(connection.isActivated()).thenReturn(false);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
     verify(outboundQueue).clear();
   }
 
   /**
-   * Tests send with null channel and activated session closes session.
+   * Tests send with null channel and activated connection closes connection.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("send with null channel and activated session closes session")
-  void testSendWithNullChannelAndActivatedSessionClosesSession() throws Exception {
-    Connection session = mock(HistoricalConnectionContext.class);
+  @DisplayName("send with null channel and activated connection closes connection")
+  void testSendWithNullChannelAndActivatedConnectionClosesConnection() throws Exception {
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(null);
-    when(session.isActivated()).thenReturn(true);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(null);
+    when(connection.isActivated()).thenReturn(true);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
     verify(outboundQueue).clear();
-    verify(session).close(ConnectionDisconnectMode.LOST_IN_WRITTEN, PlayerDisconnectMode.CONNECTION_LOST);
+    verify(connection).close(ConnectionDisconnectMode.LOST_IN_WRITTEN, PlayerDisconnectMode.CONNECTION_LOST);
   }
 
   /**
@@ -301,24 +301,24 @@ class SocketWriterHandlerTest {
     SocketChannel channel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(HistoricalConnectionContext.class);
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(channel);
     when(channel.isOpen()).thenReturn(true);
     when(channel.isConnected()).thenReturn(true);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.isFragmented()).thenReturn(true);
     when(packet.getFragmentBuffer()).thenReturn(new byte[]{9, 8, 7});
     when(channel.write(any(ByteBuffer.class))).thenReturn(3);
-    when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(selectionKey);
+    when(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey()).thenReturn(selectionKey);
     when(selectionKey.interestOps()).thenReturn(SelectionKey.OP_READ);
     when(packet.isMarkedAsLast()).thenReturn(false);
-    when(session.isActivated()).thenReturn(false);
+    when(connection.isActivated()).thenReturn(false);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
     verify(outboundQueue).take();
   }
 
@@ -333,12 +333,12 @@ class SocketWriterHandlerTest {
     SocketChannel channel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(HistoricalConnectionContext.class);
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(channel);
     when(channel.isOpen()).thenReturn(true);
     when(channel.isConnected()).thenReturn(true);
     when(encoder.encode(packet)).thenReturn(packet);
@@ -350,39 +350,39 @@ class SocketWriterHandlerTest {
       buf.position(buf.position() + written);
       return written;
     });
-    when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(selectionKey);
+    when(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey()).thenReturn(selectionKey);
     when(selectionKey.interestOps()).thenReturn(SelectionKey.OP_READ);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
     verify(packet).setFragmentBuffer(any(byte[].class));
   }
 
   /**
-   * Tests send with IOException and activated session closes session.
+   * Tests send with IOException and activated connection closes connection.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("send with IOException and activated session closes session")
-  void testSendWithIOExceptionAndActivatedSessionClosesSession() throws Exception {
+  @DisplayName("send with IOException and activated connection closes connection")
+  void testSendWithIOExceptionAndActivatedConnectionClosesConnection() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(HistoricalConnectionContext.class);
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(channel);
     when(channel.isOpen()).thenReturn(true);
     when(channel.isConnected()).thenReturn(true);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.isFragmented()).thenReturn(false);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
     when(channel.write(any(ByteBuffer.class))).thenThrow(new IOException("write error"));
-    when(session.isActivated()).thenReturn(true);
+    when(connection.isActivated()).thenReturn(true);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
-    verify(session).close(ConnectionDisconnectMode.LOST_IN_WRITTEN, PlayerDisconnectMode.CONNECTION_LOST);
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
+    verify(connection).close(ConnectionDisconnectMode.LOST_IN_WRITTEN, PlayerDisconnectMode.CONNECTION_LOST);
   }
 
   /**
@@ -396,12 +396,12 @@ class SocketWriterHandlerTest {
     SocketChannel channel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(HistoricalConnectionContext.class);
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(channel);
     when(channel.isOpen()).thenReturn(true);
     when(channel.isConnected()).thenReturn(true);
     when(encoder.encode(packet)).thenReturn(packet);
@@ -414,121 +414,121 @@ class SocketWriterHandlerTest {
       buf.position(buf.limit());
       return remaining;
     });
-    when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(selectionKey);
+    when(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey()).thenReturn(selectionKey);
     // Return OP_READ | OP_WRITE so the "remove OP_WRITE" branch is taken
     when(selectionKey.interestOps()).thenReturn(SelectionKey.OP_READ | SelectionKey.OP_WRITE);
     when(packet.isMarkedAsLast()).thenReturn(false);
-    when(session.isActivated()).thenReturn(false);
+    when(connection.isActivated()).thenReturn(false);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
     verify(selectionKey).interestOps(SelectionKey.OP_READ); // OP_WRITE removed
   }
 
   /**
-   * Tests send with IOException on write and session.close() also throws does not propagate.
+   * Tests send with IOException on write and connection.close() also throws does not propagate.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("send with IOException on write and session.close() also throws does not propagate")
-  void testSendWithIOExceptionOnWriteAndSessionCloseAlsoThrows() throws Exception {
+  @DisplayName("send with IOException on write and connection.close() also throws does not propagate")
+  void testSendWithIOExceptionOnWriteAndConnectionCloseAlsoThrows() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(HistoricalConnectionContext.class);
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(channel);
     when(channel.isOpen()).thenReturn(true);
     when(channel.isConnected()).thenReturn(true);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.isFragmented()).thenReturn(false);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
     when(channel.write(any(ByteBuffer.class))).thenThrow(new IOException("write error"));
-    when(session.isActivated()).thenReturn(true);
-    doThrow(new IOException("close error")).when(session)
+    when(connection.isActivated()).thenReturn(true);
+    doThrow(new IOException("close error")).when(connection)
         .close(ConnectionDisconnectMode.LOST_IN_WRITTEN, PlayerDisconnectMode.CONNECTION_LOST);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
   }
 
   /**
-   * Tests send adds session back to tickets queue when queue is not empty.
+   * Tests send adds connection back to tickets queue when queue is not empty.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("send adds session back to tickets queue when queue is not empty")
-  void testSendAddsSessionBackToTicketsQueue() throws Exception {
+  @DisplayName("send adds connection back to tickets queue when queue is not empty")
+  void testSendAddsConnectionBackToTicketsQueue() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(HistoricalConnectionContext.class);
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
     ConnectionTicketsQueueManager queueManager = mock(ConnectionTicketsQueueManager.class);
-    BlockingQueue<Connection> sessionQueue = new LinkedBlockingQueue<>();
+    BlockingQueue<Connection> connectionQueue = new LinkedBlockingQueue<>();
 
     handler.setPacketEncoder(encoder);
-    handler.setSessionTicketsQueueManager(queueManager);
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
+    handler.setConnectionTicketsQueueManager(queueManager);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(channel);
     when(channel.isOpen()).thenReturn(true);
     when(channel.isConnected()).thenReturn(true);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.isFragmented()).thenReturn(false);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
     when(channel.write(any(ByteBuffer.class))).thenReturn(3);
-    when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(selectionKey);
+    when(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey()).thenReturn(selectionKey);
     when(selectionKey.interestOps()).thenReturn(SelectionKey.OP_READ);
     when(packet.isMarkedAsLast()).thenReturn(false);
-    when(session.isActivated()).thenReturn(true);
-    when(session.getId()).thenReturn(1L);
+    when(connection.isActivated()).thenReturn(true);
+    when(connection.getId()).thenReturn(1L);
     when(outboundQueue.isSnapshotEmpty()).thenReturn(false);
-    when(queueManager.getQueueByElementId(1L)).thenReturn(sessionQueue);
+    when(queueManager.getQueueByElementId(1L)).thenReturn(connectionQueue);
 
-    handler.send(outboundQueue, session, packet);
+    handler.send(outboundQueue, connection, packet);
 
-    assertTrue(sessionQueue.contains(session));
+    assertTrue(connectionQueue.contains(connection));
   }
 
   /**
-   * Tests send with null channel, active session, and IOException on close does not throw.
+   * Tests send with null channel, active connection, and IOException on close does not throw.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("send with null channel, active session, and IOException on close does not throw")
-  void testSendWithNullChannelActiveSessionCloseIOExceptionDoesNotThrow() throws Exception {
-    Connection session = mock(HistoricalConnectionContext.class);
+  @DisplayName("send with null channel, active connection, and IOException on close does not throw")
+  void testSendWithNullChannelActiveConnectionCloseIOExceptionDoesNotThrow() throws Exception {
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(null);
-    when(session.isActivated()).thenReturn(true);
-    doThrow(new IOException("close failed")).when(session)
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(null);
+    when(connection.isActivated()).thenReturn(true);
+    doThrow(new IOException("close failed")).when(connection)
         .close(ConnectionDisconnectMode.LOST_IN_WRITTEN, PlayerDisconnectMode.CONNECTION_LOST);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
   }
 
   /**
-   * Tests send with last packet and IOException on session.close does not throw.
+   * Tests send with last packet and IOException on connection.close does not throw.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("send with last packet and IOException on session.close does not throw")
-  void testSendWithLastPacketAndSessionCloseIOExceptionDoesNotThrow() throws Exception {
+  @DisplayName("send with last packet and IOException on connection.close does not throw")
+  void testSendWithLastPacketAndConnectionCloseIOExceptionDoesNotThrow() throws Exception {
     SocketChannel channel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(HistoricalConnectionContext.class);
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(channel);
     when(channel.isOpen()).thenReturn(true);
     when(channel.isConnected()).thenReturn(true);
     when(encoder.encode(packet)).thenReturn(packet);
@@ -540,14 +540,14 @@ class SocketWriterHandlerTest {
       buf.position(buf.limit());
       return remaining;
     });
-    when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(selectionKey);
+    when(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey()).thenReturn(selectionKey);
     when(selectionKey.interestOps()).thenReturn(SelectionKey.OP_READ);
     when(packet.isMarkedAsLast()).thenReturn(true);
-    when(session.isActivated()).thenReturn(true);
-    doThrow(new IOException("close failed")).when(session)
+    when(connection.isActivated()).thenReturn(true);
+    doThrow(new IOException("close failed")).when(connection)
         .close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
   }
 
   /**
@@ -561,12 +561,12 @@ class SocketWriterHandlerTest {
     SocketChannel channel = mock(SocketChannel.class);
     SelectionKey selectionKey = mock(SelectionKey.class);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(HistoricalConnectionContext.class);
+    Connection connection = mock(HistoricalConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(HistoricalConnectionContext.require(session).fetchSocketChannel()).thenReturn(channel);
+    when(HistoricalConnectionContext.require(connection).fetchSocketChannel()).thenReturn(channel);
     when(channel.isOpen()).thenReturn(true);
     when(channel.isConnected()).thenReturn(true);
     when(encoder.encode(packet)).thenReturn(packet);
@@ -578,12 +578,12 @@ class SocketWriterHandlerTest {
       buf.position(buf.limit());
       return remaining;
     });
-    when(HistoricalConnectionContext.require(session).fectchSocketSelectionKey()).thenReturn(selectionKey);
+    when(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey()).thenReturn(selectionKey);
     when(selectionKey.interestOps()).thenReturn(SelectionKey.OP_READ);
     when(packet.isMarkedAsLast()).thenReturn(false);
-    when(session.isActivated()).thenReturn(false);
+    when(connection.isActivated()).thenReturn(false);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, connection, packet));
     verify(outboundQueue).take();
     verify(writerStatistic).updateWrittenPackets(1);
   }

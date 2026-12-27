@@ -29,7 +29,7 @@ import java.util.Objects;
 /**
  * Encoded application request addressed to a case-sensitive cluster route.
  *
- * @param route the application's exact route identifier
+ * @param route   the application's exact route identifier
  * @param payload immutable bytes encoded by the application
  * @since 2.0.0
  */
@@ -38,10 +38,10 @@ public record ClusterRequest(String route, ClusterPayload payload) {
     /**
      * Creates a request without altering the route identifier.
      *
-     * @param route the application's exact route identifier
+     * @param route   the application's exact route identifier
      * @param payload immutable bytes encoded by the application
      * @throws IllegalArgumentException if the route is blank or has leading or trailing whitespace
-     * @throws NullPointerException if either argument is null
+     * @throws NullPointerException     if either argument is null
      */
     public ClusterRequest {
         Objects.requireNonNull(route, "route");

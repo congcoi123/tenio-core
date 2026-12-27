@@ -84,7 +84,7 @@ public final class DatagramReaderHandler extends SystemLogger {
    */
   private final Selector readableSelector;
   private final ByteBuffer readerBuffer;
-  private final ConnectionManager sessionManager;
+  private final ConnectionManager connectionManager;
   private final BinaryPacketDecoder binaryPacketDecoder;
   private final NetworkReaderStatistic networkReaderStatistic;
   private final DatagramIoHandler datagramIoHandler;
@@ -96,7 +96,7 @@ public final class DatagramReaderHandler extends SystemLogger {
    * Constructor.
    *
    * @param readerBuffer           instance of {@link ByteBuffer}
-   * @param sessionManager         instance of {@link ConnectionManager}
+   * @param connectionManager         instance of {@link ConnectionManager}
    * @param binaryPacketDecoder    instance of {@link BinaryPacketDecoder}
    * @param networkReaderStatistic instance of {@link NetworkReaderStatistic}
    * @param datagramIoHandler      instance of {@link DatagramIoHandler}
@@ -104,13 +104,13 @@ public final class DatagramReaderHandler extends SystemLogger {
    * @throws IOException whenever any IO exception thrown
    */
   public DatagramReaderHandler(ByteBuffer readerBuffer,
-                               ConnectionManager sessionManager,
+                               ConnectionManager connectionManager,
                                BinaryPacketDecoder binaryPacketDecoder,
                                NetworkReaderStatistic networkReaderStatistic,
                                DatagramIoHandler datagramIoHandler,
                                DatagramPacketPolicy datagramPacketPolicy) throws IOException {
     this.readerBuffer = readerBuffer;
-    this.sessionManager = sessionManager;
+    this.connectionManager = connectionManager;
     this.binaryPacketDecoder = binaryPacketDecoder;
     this.networkReaderStatistic = networkReaderStatistic;
     this.datagramIoHandler = datagramIoHandler;
@@ -263,19 +263,19 @@ public final class DatagramReaderHandler extends SystemLogger {
         // convert binary to dataCollection object
         var dataCollection = binaryPacketDecoder.decode(info.binaries);
 
-        // retrieves session by its datagram channel, hence we are using only one
-        // datagram channel for all sessions, we use incoming request convey ID to
+        // retrieves connection by its datagram channel, hence we are using only one
+        // datagram channel for all connections, we use incoming request convey ID to
         // distinguish them
         var processedDataCollection = datagramPacketPolicy.applyPolicy(dataCollection);
         int udpConvey = processedDataCollection.getLeft();
         DataCollection message = processedDataCollection.getRight();
 
-        Connection session = sessionManager.getConnectionByDatagram(udpConvey);
+        Connection connection = connectionManager.getConnectionByDatagram(udpConvey);
 
-        if (session == null) {
+        if (connection == null) {
           datagramIoHandler.channelRead(new NioDatagramSender(info.datagramChannel), info.remoteAddress, message);
         } else {
-          if (session.isActivated()) {
+          if (connection.isActivated()) {
             // When a client (like A or B) is behind a NAT (Network Address Translation), its
             // private/internal IP and port are not directly visible to your server.
             // Instead, the NAT device assigns a temporary public IP + port mapping like:
@@ -289,22 +289,22 @@ public final class DatagramReaderHandler extends SystemLogger {
             // The effects:
             // - Keeps the NAT mapping alive (prevents expiry).
             // - Server can update the client’s SocketAddress if the NAT changes the port dynamically.
-            if (ConnectionContext.hasManagedStream(session)) {
+            if (ConnectionContext.hasManagedStream(connection)) {
               // A local staged association is fixed to its authenticated UDP endpoint.
               // Never let an unauthenticated convey ID update that endpoint.
-              if (!session.hasDatagramAssociation() || session.getDatagramConveyId() != udpConvey
-                  || !Objects.equals(session.getDatagramRemoteAddress(), info.remoteAddress)) {
+              if (!connection.hasDatagramAssociation() || connection.getDatagramConveyId() != udpConvey
+                  || !Objects.equals(connection.getDatagramRemoteAddress(), info.remoteAddress)) {
                 networkReaderStatistic.updateReadDroppedPackets(1);
                 continue;
               }
             } else {
-              ConnectionContext.require(session).setDatagramRemoteAddress(info.remoteAddress);
+              ConnectionContext.require(connection).setDatagramRemoteAddress(info.remoteAddress);
             }
-            ConnectionContext.require(session).addReadBytes(info.byteCount);
-            datagramIoHandler.sessionRead(session, message);
+            ConnectionContext.require(connection).addReadBytes(info.byteCount);
+            datagramIoHandler.connectionRead(connection, message);
           } else {
             if (isDebugEnabled()) {
-              debug("READ UDP CHANNEL", "Session is inactivated: ", session.toString());
+              debug("READ UDP CHANNEL", "Connection is inactivated: ", connection.toString());
             }
           }
         }

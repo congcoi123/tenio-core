@@ -26,8 +26,8 @@ package com.tenio.core.command.client;
 
 import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.server.session.PlayerLifecycleManager;
-import com.tenio.core.session.internal.PlayerIncarnationRegistry.Binding;
+import com.tenio.core.server.player.PlayerLifecycleManager;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry.Binding;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -70,7 +70,7 @@ public final class AuthenticatedCommandScope {
      * Runs a synchronous authenticated event callback only for the actual captured sender.
      * Responses addressed within this invocation are fenced to that sender's generation.
      *
-     * @param manager the runtime session authority
+     * @param manager the runtime connection authority
      * @param player the authenticated player
      * @param connection the actual sending connection
      * @param binding the captured owner token

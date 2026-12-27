@@ -7,7 +7,7 @@
 <h1 align="center">TenIO Core</h1>
 
 <p align="center">
-  Networking, sessions, rooms, and operations for multiplayer game servers.
+  Networking, connections, rooms, and operations for multiplayer game servers.
 </p>
 
 <p align="center">
@@ -123,10 +123,10 @@ guides.
 
 | Area | Support |
 | --- | --- |
-| Networking | TCP, UDP, WebSocket and HTTP; sessions, connection filters and bounded queues. |
+| Networking | TCP, UDP, WebSocket and HTTP; connections, connection filters and bounded queues. |
 | Components and events | Profile-selected dependency injection, event handlers and annotation-driven scheduling. |
 | [Client commands](#client-commands) | Automatic routing, named commands, per-player rate limits and bounded execution modes. |
-| [Sessions and recovery](#sessions-and-recovery) | Token rotation, connection replacement, snapshots and bounded replay. |
+| [Players and recovery](#players-and-recovery) | Token rotation, connection replacement, snapshots and bounded replay. |
 | [Rooms and shared state](#rooms-and-shared-state) | Public discovery, subscriptions, typed state, visibility and revisioned deltas. |
 | [Response delivery](#response-delivery) | Important, replaceable and expiring best-effort queued updates. |
 | [Monitoring](#built-in-profiles) | Metrics, a local desktop console, operational history and performance archives/charts. |
@@ -204,7 +204,7 @@ TenIO implementations can override them; an unavailable diagnostic is not the sa
 | `Room` | Short `addPlayer` overloads delegate without a password, with the default slot and participant role; short spectator promotion uses the default slot. `clear()` throws unless implemented. | Override only to customize those defaults; implement cleanup for a custom room. |
 | `RoomManager` | Ownerless creation delegates with `null` owner. `clear()` and discovery enablement throw unless supported; `getDirectory()` returns `null`. `refreshDiscovery(room)` refreshes an existing directory, otherwise does nothing. | Custom managers must implement discovery/cleanup. Publish rooms explicitly; direct room mutations require refresh. |
 | `ChannelManager` | `createChannel(id)` delegates with `null` properties. | Supply properties through the full overload. |
-| `Connection` | `close()` uses `EXCEPTION` for connection and player reasons. The Connection owns no application request queue. `pollSlowConsumingOutboundQueueWarning()` delegates to the backlog getter; `pollOutboundQueueFullWarning()` permits reporting an outbound capacity/policy rejection. | Use explicit close reasons; custom sessions implement diagnostics and warning suppression if offered. `ConnectionImpl` supports monitor-gated diagnostics and per-session warning suppression. |
+| `Connection` | `close()` uses `EXCEPTION` for connection and player reasons. The Connection owns no application request queue. `pollSlowConsumingOutboundQueueWarning()` delegates to the backlog getter; `pollOutboundQueueFullWarning()` permits reporting an outbound capacity/policy rejection. | Use explicit close reasons; custom connections implement diagnostics and warning suppression if offered. `ConnectionImpl` supports monitor-gated diagnostics and per-connection warning suppression. |
 | `ConnectionManager` | `getOperationalHistory()` returns `null`. | Custom managers return their configured recorder; callers handle absence. |
 | `Response` | Delivery methods have no fallback implementation. `ResponseImpl` starts with no delivery options and basic FIFO behavior. | Custom responses implement `delivery(...)` and `getDeliveryOptions()`; queue policy controls admission independently of mode. |
 | `Packet` | Delivery methods have no fallback implementation. `PacketImpl` starts with no options and deadline `0` (none). | Custom packets implement the delivery metadata contract. |
@@ -252,7 +252,7 @@ Rate limits apply before dispatch; bounded mailboxes control the number of queue
 | Execution mode | Behavior |
 | --- | --- |
 | `INLINE` | Default synchronous execution on the caller. |
-| `SESSION` | Commands for one session share a FIFO mailbox. |
+| `PLAYER` | Commands for one authenticated Player share a FIFO mailbox. |
 | `ROOM` | Commands for one room share a FIFO mailbox across players and handlers. |
 | `CONCURRENT` | Independent virtual-thread execution within the shared admission bound. |
 
@@ -287,9 +287,9 @@ during startup and call `allow(code, playerIdentity)` or `allowConnection(code, 
 Register pre-login rules before the network starts so the server can release connection-scoped buckets
 when connections close.
 
-## Sessions and recovery
+## Players and recovery
 
-TenIO supports token-based session recovery with authoritative snapshots, bounded event replay,
+TenIO supports token-based Player recovery with authoritative snapshots, bounded event replay,
 or a snapshot followed by replay. A successful recovery attaches a new reliable Stream or Message connection,
 rotates the token and fences the replaced connection before gameplay resumes.
 
@@ -320,10 +320,10 @@ are counted as drops. Use bounded application I/O timeouts and cooperate with in
 
 Decoded authenticated inputs use a shared bounded command execution service, not
 a physical Connection-owned inbox or permanent per-connection consumer thread.
-The Player incarnation lane serializes event-mode and inline/Session-mode handling;
+The Player incarnation lane serializes event-mode and inline/Player-mode handling;
 Room and independent concurrent commands retain the appropriate ordering policies.
 max-pending-player-commands (default 100, positive) limits accepted outstanding
-work per Player lane. For annotated Session commands the stricter registered
+work per Player lane. For annotated Player commands the stricter registered
 mailbox capacity also applies. Total queued-plus-running and active lane quotas
 remain bounded. Stale work after replacement must not execute. A reliable
 input whose application lane rejects admission is closed rather than silently
@@ -447,7 +447,7 @@ to it and preserves the result. Both basic and enhanced delivery use the same ad
 
 | Admission result | Writer behavior |
 | --- | --- |
-| `ENQUEUED` | Schedule the session for writing. |
+| `ENQUEUED` | Schedule the connection for writing. |
 | `EXPIRED` | Skip the stale packet; expiry diagnostics apply. |
 | `DROPPED` / `SILENTLY_DROPPED` | Count a capacity drop; warn only for `DROPPED`. |
 | `POLICY_REJECTED` / `SILENTLY_POLICY_REJECTED` | Count a policy drop; warn only for `POLICY_REJECTED`. |
@@ -495,7 +495,7 @@ comma-separated, and selected at startup.
 | `default` | Conventional baseline label used by the bundled configuration and examples. Selects application code explicitly annotated with this name. Unrestricted components and baseline server maintenance run under any profile. |
 | `metrics` | Runs scheduled samples of connected players, traffic, and JVM metrics, plus a JVM deadlock scan. |
 | `monitor` | Registers built-in system commands and opens the local admin window on a graphical desktop. A headless JVM skips the window. |
-| `history` | Records session disconnects, reconnect outcomes, and outbound queue pressure transitions for investigation. |
+| `history` | Records connection disconnects, reconnect outcomes, and outbound queue pressure transitions for investigation. |
 | `performance` | Five-second persistent performance samples; combine with `monitor` for historical charts. See [performance history](#performance-history). |
 
 Application-defined profiles can be combined with these names. Annotation profile lists match any
@@ -566,7 +566,7 @@ public final class PlayerCountHandler implements EventFetchedCcuInfo {
 
 ### Performance history
 
-The `performance` profile samples JVM health, traffic rates, player/room/session counts and command
+The `performance` profile samples JVM health, traffic rates, player/room/connection counts and command
 execution into bounded rotating TSV archives under `logs/performance/`. The cadence belongs to
 `PerformanceJob` and is independent of the `metrics` and `history` profiles.
 
@@ -579,7 +579,7 @@ for retention, sampling fields and chart behavior.
 ### Monitor window and system commands
 
 Start TenIO with `monitor` on a machine with a graphical desktop. The **Statistics** tab shows
-live uptime, players, rooms, sessions, and traffic. The **Players** tab plots the last 60 samples.
+live uptime, players, rooms, connections, and traffic. The **Players** tab plots the last 60 samples.
 Enter a command in the field at the bottom and press Enter. Up recalls older commands and Down
 moves forward or restores the text you were typing. `clear` clears the output and closing the window
 leaves the server running.
@@ -593,7 +593,7 @@ leaves the server running.
 | `help [all]` | Show inspection commands and preview up to 50 registered system commands. Add `all` for the full table. |
 | `stats` | Refresh the Statistics tab. |
 | `performance [minutes]` | Show retained performance samples. Requires `performance`; defaults to the last 60 minutes. |
-| `session <id>`, `room <id> [all]` | Inspect one physical Connection or Room. Connection details include inbound full rejections and outbound queue drops by reason. |
+| `connection <id>`, `room <id> [all]` | Inspect one physical Connection or Room. Connection details include inbound full rejections and outbound queue drops by reason. |
 | `network pressure [all]` | Show queues at least 80% full and totals for both directions. Add `all` for the full table. |
 | `limits [all]` | Show accepted and rejected requests for rate-limited client commands. |
 | `history [id] [all]` | Show recent operational events, optionally for a single physical connection ID. Requires `history`. |
@@ -632,13 +632,13 @@ are available. Try `network pressure all`, `limits all`, `history 7 all`, or `ro
 
 ### Operational history
 
-`history` helps answer when a session closed, the recorded reason, whether a reconnect succeeded,
+`history` helps answer when a connection closed, the recorded reason, whether a reconnect succeeded,
 and when its outbound queue crossed or recovered from the 80% pressure threshold.
 
 | Startup configuration | Storage and access |
 | --- | --- |
 | `monitor,history` with a graphical desktop | The newest 1,024 events are kept in memory. Enter `history` or `history 7` to preview up to 50 matching events, or add `all` for the full table, with timestamps in the window's local time zone. |
-| `history` without the window | TenIO writes a new `logs/history/tenio-history-*.tsv` file each run. The file contains UTC timestamps, instance and session IDs, transport, event, and reason. It remains available after shutdown. |
+| `history` without the window | TenIO writes a new `logs/history/tenio-history-*.tsv` file each run. The file contains UTC timestamps, instance and connection IDs, transport, event, and reason. It remains available after shutdown. |
 
 File mode uses a bounded asynchronous write queue and no in-memory event archive. The server drains
 pending writes during graceful shutdown and logs export failures. Keep or rotate the files according
@@ -671,9 +671,9 @@ The WebSocket listener is started only when its port is configured.
 | Payload | One unprefixed TenIO binary packet per complete WebSocket message; ZeroMap or MessagePack according to the TenIO header. Text messages close with status 1003. |
 | Fragmentation | Binary continuation frames are aggregated before decoding; each frame is limited to 64 KiB and a complete message to 1 MiB. |
 | HTTP handshake | 16 KiB maximum HTTP body and a 10-second read timeout until upgrade succeeds. Invalid upgrades are rejected and closed. |
-| Control frames | Ping receives a pong with the same payload; close receives a close reply. These frames do not create player sessions. |
+| Control frames | Ping receives a pong with the same payload; close receives a close reply. These frames do not create Player records. |
 | Extensions | WebSocket compression extensions are not negotiated. TenIO packet compression is separate and must match the application codec. |
-| Application lifecycle | The first binary packet requests a connection; subsequent packets use the normal logged-in session processing. Ping frames do not replace an application heartbeat for idle-player checks. |
+| Application lifecycle | The first binary packet requests a connection; subsequent packets use the normal authenticated Player processing. Ping frames do not replace an application heartbeat for idle-player checks. |
 | Delivery options | Direct WebSocket writes do not use the TCP outbound queue's replacement or expiry semantics. |
 
 For WSS, set the WebSocket provider's `ssl` property to `true`, point `-Dkeystore.file.path` to a JKS

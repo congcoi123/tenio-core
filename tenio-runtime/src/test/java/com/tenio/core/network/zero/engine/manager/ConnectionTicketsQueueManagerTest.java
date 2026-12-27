@@ -41,7 +41,7 @@ import org.junit.jupiter.api.Test;
  * testConstructorWithZeroCacheSizeThrowsException}, {@code testConstructorWithNegativeCacheSizeThrowsException},
  * {@code testGetCacheSizeReturnsConfiguredValue} and related scenarios.
  */
-@DisplayName("Unit Test Cases For SessionTicketsQueueManager")
+@DisplayName("Unit Test Cases For ConnectionTicketsQueueManager")
 class ConnectionTicketsQueueManagerTest {
 
     /**
@@ -98,11 +98,11 @@ class ConnectionTicketsQueueManagerTest {
   }
 
   /**
-   * Tests same session ID should always map to the same queue.
+   * Tests same connection ID should always map to the same queue.
    */
   @Test
-  @DisplayName("Same session ID should always map to the same queue")
-  void testSameSessionIdMapsToSameQueue() {
+  @DisplayName("Same connection ID should always map to the same queue")
+  void testSameConnectionIdMapsToSameQueue() {
     BlockingQueue<Connection> first = manager.getQueueByElementId(7L);
     BlockingQueue<Connection> second = manager.getQueueByElementId(7L);
     assertEquals(first, second);
@@ -125,8 +125,8 @@ class ConnectionTicketsQueueManagerTest {
   @Test
   @DisplayName("clear should remove all elements from all queues")
   void testClearRemovesAllElements() {
-    Connection session = mock(ConnectionContext.class);
-    manager.getQueueByElementId(0L).add(session);
+    Connection connection = mock(ConnectionContext.class);
+    manager.getQueueByElementId(0L).add(connection);
     assertEquals(1, manager.getQueueByElementId(0L).size());
 
     manager.clear();

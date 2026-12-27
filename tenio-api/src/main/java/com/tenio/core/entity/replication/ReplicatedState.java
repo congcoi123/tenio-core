@@ -38,7 +38,7 @@ public interface ReplicatedState extends AutoCloseable {
     /**
      * Applies an atomic server-authoritative batch.
      *
-     * @param updates validated field changes, null values delete fields
+     * @param updates          validated field changes, null values delete fields
      * @param expectedRevision optimistic revision, or -1 for unconditional update
      * @return committed revision
      */
@@ -47,8 +47,8 @@ public interface ReplicatedState extends AutoCloseable {
     /**
      * Applies an owner-authorized client batch.
      *
-     * @param actor authenticated identity and current server-computed membership
-     * @param updates field changes, null values delete fields
+     * @param actor            authenticated identity and current server-computed membership
+     * @param updates          field changes, null values delete fields
      * @param expectedRevision required current client revision
      * @return committed revision
      */
@@ -77,14 +77,17 @@ public interface ReplicatedState extends AutoCloseable {
      */
     void release(String identity);
 
-    /** Closes the state and releases its subscriptions. */
+    /**
+     * Closes the state and releases its subscriptions.
+     */
     @Override
     void close();
 
     /**
      * Visibility is independent of write permissions.
      */
-    public enum Visibility {
+    enum Visibility {
+
         /**
          * Server-only; never present in a client snapshot/delta.
          */
@@ -107,7 +110,8 @@ public interface ReplicatedState extends AutoCloseable {
     /**
      * Supported scalar values have deterministic validation and bounded serialization cost.
      */
-    public enum Type {
+    enum Type {
+
         /**
          * Boolean values.
          */
@@ -131,71 +135,6 @@ public interface ReplicatedState extends AutoCloseable {
     }
 
     /**
-     * Immutable schema entry. Client writes are owner-only and still require room membership.
-     *
-     * @param type           required Java scalar type
-     * @param visibility     client read scope
-     * @param clientWritable whether the authenticated owner may update the value
-     * @param maximumBytes   positive UTF-8/value bound
-     */
-    public record Definition(Type type, Visibility visibility, boolean clientWritable, int maximumBytes) {
-        /** Validates the declared schema field. */
-        public Definition {
-            Objects.requireNonNull(type);
-            Objects.requireNonNull(visibility);
-            if (maximumBytes < 1
-                    || maximumBytes > 65536
-                    || (visibility == Visibility.SERVER && clientWritable)) {
-                throw new IllegalArgumentException("Invalid state field bounds/permissions");
-            }
-        }
-    }
-
-    /**
-     * Trusted server-computed context, evaluated again when delivering a queued change.
-     *
-     * @param identity authenticated identity
-     * @param roomMember current room membership
-     * @param lobbySubscriber current lobby subscription
-     */
-    public record Audience(String identity, boolean roomMember, boolean lobbySubscriber) {
-        /** Validates the authenticated audience identity. */
-        public Audience {
-            Objects.requireNonNull(identity);
-        }
-    }
-
-    /**
-     * Immutable initial state visible to one audience at an exact revision.
-     *
-     * @param revision exact state revision
-     * @param values visible values
-     */
-    public record Snapshot(long revision, Map<String, Object> values) {
-        /** Copies the visible state values. */
-        public Snapshot {
-            values = Map.copyOf(values);
-        }
-    }
-
-    /**
-     * Atomic batch delta. A resync marker requires a fresh snapshot; it contains no values. Empty
-     * filtered deltas still advance the public cursor without revealing hidden values.
-     *
-     * @param revision committed revision
-     * @param values changed visible values
-     * @param removed removed visible fields
-     * @param resync whether a fresh snapshot is required
-     */
-    public record Change(long revision, Map<String, Object> values, Set<String> removed, boolean resync) {
-        /** Copies the atomic delta values and removed fields. */
-        public Change {
-            values = Map.copyOf(values);
-            removed = Set.copyOf(removed);
-        }
-    }
-
-    /**
      * Bounded cursor stream. Membership is checked from a fresh audience on every delivery.
      */
     interface Subscription extends AutoCloseable {
@@ -216,8 +155,83 @@ public interface ReplicatedState extends AutoCloseable {
          */
         Change poll(Audience audience);
 
-        /** Closes the subscription and discards queued changes. */
+        /**
+         * Closes the subscription and discards queued changes.
+         */
         @Override
         void close();
+    }
+
+    /**
+     * Immutable schema entry. Client writes are owner-only and still require room membership.
+     *
+     * @param type           required Java scalar type
+     * @param visibility     client read scope
+     * @param clientWritable whether the authenticated owner may update the value
+     * @param maximumBytes   positive UTF-8/value bound
+     */
+    record Definition(Type type, Visibility visibility, boolean clientWritable, int maximumBytes) {
+        /**
+         * Validates the declared schema field.
+         */
+        public Definition {
+            Objects.requireNonNull(type);
+            Objects.requireNonNull(visibility);
+            if (maximumBytes < 1
+                || maximumBytes > 65536
+                || (visibility == Visibility.SERVER && clientWritable)) {
+                throw new IllegalArgumentException("Invalid state field bounds/permissions");
+            }
+        }
+    }
+
+    /**
+     * Trusted server-computed context, evaluated again when delivering a queued change.
+     *
+     * @param identity        authenticated identity
+     * @param roomMember      current room membership
+     * @param lobbySubscriber current lobby subscription
+     */
+    record Audience(String identity, boolean roomMember, boolean lobbySubscriber) {
+        /**
+         * Validates the authenticated audience identity.
+         */
+        public Audience {
+            Objects.requireNonNull(identity);
+        }
+    }
+
+    /**
+     * Immutable initial state visible to one audience at an exact revision.
+     *
+     * @param revision exact state revision
+     * @param values   visible values
+     */
+    record Snapshot(long revision, Map<String, Object> values) {
+        /**
+         * Copies the visible state values.
+         */
+        public Snapshot {
+            values = Map.copyOf(values);
+        }
+    }
+
+    /**
+     * Atomic batch delta. A resync marker requires a fresh snapshot; it contains no values. Empty
+     * filtered deltas still advance the public cursor without revealing hidden values.
+     *
+     * @param revision committed revision
+     * @param values   changed visible values
+     * @param removed  removed visible fields
+     * @param resync   whether a fresh snapshot is required
+     */
+    record Change(long revision, Map<String, Object> values, Set<String> removed, boolean resync) {
+        /**
+         * Copies the atomic delta values and removed fields.
+         */
+        public Change {
+            values = Map.copyOf(values);
+            removed = Set.copyOf(removed);
+        }
     }
 }

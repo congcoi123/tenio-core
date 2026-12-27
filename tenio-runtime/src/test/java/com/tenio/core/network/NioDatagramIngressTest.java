@@ -81,7 +81,7 @@ class NioDatagramIngressTest {
   void oversizedDatagramIsDroppedBeforeDecodeAndNextPacketIsDelivered() throws Exception {
     var io = mock(DatagramIoHandler.class);
     var policy = mock(DatagramPacketPolicy.class);
-    var sessions = mock(ConnectionManager.class);
+    var connections = mock(ConnectionManager.class);
     var decoder = mock(BinaryPacketDecoder.class);
     var statistics = NetworkReaderStatistic.newInstance();
     var data = mock(DataCollection.class);
@@ -93,7 +93,7 @@ class NioDatagramIngressTest {
     }
     var scope = new DatagramAssociationScope("game", port);
     scope.activate();
-    var ingress = new DatagramIngress(sessions, decoder, policy, statistics, io, scope);
+    var ingress = new DatagramIngress(connections, decoder, policy, statistics, io, scope);
     var endpoint = new InetSocketAddress("127.0.0.1", port);
     var provider = DatagramListenerProviders.discover(getClass().getClassLoader()).get("nio-udp");
     var config = new TransportServerConfig("127.0.0.1", port,
@@ -152,16 +152,16 @@ class NioDatagramIngressTest {
     var ingress = new DatagramIngress(manager, decoder, policy, statistics, io, correct);
     byte[] bytes = {1, 2, 3};
     wrong.packet(sender, remote, bytes);
-    verify(io, never()).sessionRead(any(), any());
+    verify(io, never()).connectionRead(any(), any());
     assertEquals(1L, statistics.getReadDroppedPackets());
     assertFalse(DatagramAssociationScope.matches(correct, stale.sender(sender)));
     assertTrue(DatagramAssociationScope.matches(correct, correct.sender(sender)));
 
     ingress.packet(sender, remote, bytes);
-    verify(io).sessionRead(connection, packet);
+    verify(io).connectionRead(connection, packet);
     correct.deactivate();
     ingress.packet(sender, remote, bytes);
-    verify(io, times(1)).sessionRead(connection, packet);
+    verify(io, times(1)).connectionRead(connection, packet);
     verify(decoder, times(2)).decode(any(byte[].class));
     assertEquals(2L, statistics.getReadDroppedPackets());
     assertTrue(correct.availablePort().isEmpty());

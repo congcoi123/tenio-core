@@ -67,12 +67,12 @@ public final class OperationalHistory implements AutoCloseable {
      *
      * @param timestamp event time in epoch milliseconds
      * @param instance unique server instance identifier
-     * @param sessionId recorded connection identifier in the history format
+     * @param connectionId recorded connection identifier in the history format
      * @param transport transport name
      * @param kind event classification
      * @param reason reported reason
      */
-    public record Entry(long timestamp, UUID instance, long sessionId, String transport,
+    public record Entry(long timestamp, UUID instance, long connectionId, String transport,
                         Kind kind, String reason) {
     }
 
@@ -113,7 +113,7 @@ public final class OperationalHistory implements AutoCloseable {
     public static OperationalHistory toFile(Path directory) throws IOException {
         Files.createDirectories(directory);
         Path path = Files.createTempFile(directory, "tenio-history-", ".tsv");
-        Files.writeString(path, "timestamp\tinstance\tsession\ttransport\tevent\treason\n");
+        Files.writeString(path, "timestamp\tinstance\tconnection\ttransport\tevent\treason\n");
         var history = new OperationalHistory(0, path);
         history.enableExport(FILE_BACKLOG, history::appendToFile);
         return history;
@@ -130,7 +130,7 @@ public final class OperationalHistory implements AutoCloseable {
 
     private void appendToFile(Entry event) {
         String row = String.join("\t", Instant.ofEpochMilli(event.timestamp()).toString(),
-                event.instance().toString(), Long.toString(event.sessionId()), escape(event.transport()),
+                event.instance().toString(), Long.toString(event.connectionId()), escape(event.transport()),
                 event.kind().name(), escape(event.reason()));
         try {
             Files.writeString(file, row + "\n", StandardOpenOption.APPEND);

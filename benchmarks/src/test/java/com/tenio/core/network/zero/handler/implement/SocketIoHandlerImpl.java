@@ -62,27 +62,27 @@ public final class SocketIoHandlerImpl extends StreamIngress
 
   @Override
   public void channelActive(SocketChannel socketChannel, SelectionKey selectionKey) {
-    HistoricalSocketConnections.forManager(sessionManager).createSocketConnection(socketChannel, selectionKey);
+    HistoricalSocketConnections.forManager(connectionManager).createSocketConnection(socketChannel, selectionKey);
   }
 
   @Override
   public void channelActive(SocketChannel socketChannel, SelectionKey selectionKey,
                             ReliableStreamRegistration registration) {
-    HistoricalSocketConnections.forManager(sessionManager).createSocketConnection(socketChannel, selectionKey, registration);
+    HistoricalSocketConnections.forManager(connectionManager).createSocketConnection(socketChannel, selectionKey, registration);
   }
 
   @Override
   public void channelInactive(SocketChannel socketChannel,
                               SelectionKey selectionKey,
                               ConnectionDisconnectMode connectionDisconnectMode) {
-    var session = HistoricalSocketConnections.forManager(sessionManager).getConnectionBySocket(socketChannel);
-    if (session != null && session.isActivated()) {
-      // if the socket is handled by its session, let the session processes
+    var connection = HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(socketChannel);
+    if (connection != null && connection.isActivated()) {
+      // if the socket is handled by its connection, let the connection processes
       try {
-        session.close(connectionDisconnectMode, PlayerDisconnectMode.CONNECTION_LOST);
+        connection.close(connectionDisconnectMode, PlayerDisconnectMode.CONNECTION_LOST);
       } catch (IOException exception) {
         if (isErrorEnabled()) {
-          error(exception, "Session closed with error: ", session.toString());
+          error(exception, "Connection closed with error: ", connection.toString());
         }
       }
     } else {
@@ -106,12 +106,12 @@ public final class SocketIoHandlerImpl extends StreamIngress
   }
 
   @Override
-  public void sessionException(Connection session, Exception exception) {
+  public void connectionException(Connection connection, Exception exception) {
       try {
-          session.close();
+          connection.close();
       } catch (IOException exception1) {
         if (isErrorEnabled()) {
-          error(exception1, "Session closed with error: ", session.toString());
+          error(exception1, "Connection closed with error: ", connection.toString());
         }
       }
   }

@@ -35,10 +35,10 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Monitors keepalive activity on authenticated main connections, currently primary stream connections.
- * Closes sessions that stop receiving client bytes; this is not a heartbeat-packet-only timer.
+ * Closes connections that stop receiving client bytes; this is not a heartbeat-packet-only timer.
  * All inbound TCP traffic counts, including application heartbeats. Outbound snapshots,
  * UDP traffic, auxiliary WebSocket traffic and gameplay inactivity do not renew this deadline.
- * The normal session-close pipeline emits connection loss and detaches the connection;
+ * The normal connection-close pipeline emits connection loss and detaches the connection;
  * this task never removes the logical player or decides room and reconnect-grace policy.
  *
  */
@@ -54,7 +54,7 @@ public final class AutoScanAliveMainConnectionTask extends SystemLogger {
     private volatile long timeoutMillis;
 
     /**
-     * Supplies the owner of authenticated player sessions before scheduling begins.
+     * Supplies the owner of authenticated player connections before scheduling begins.
      *
      * @param playerManager instance-local player registry
      */
@@ -90,11 +90,11 @@ public final class AutoScanAliveMainConnectionTask extends SystemLogger {
         }
         for (Player player : playerManager.getSnapshotPlayersList()) {
             try {
-                Connection session = player.getConnection().orElse(null);
-                if (session != null && session.isStream() && session.isActivated()
-                        && player.getConnection().orElse(null) == session
-                        && currentTimeMillis - session.getLastReliableReadTime() >= receiveTimeoutMillis) {
-                    session.close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);
+                Connection connection = player.getConnection().orElse(null);
+                if (connection != null && connection.isStream() && connection.isActivated()
+                        && player.getConnection().orElse(null) == connection
+                        && currentTimeMillis - connection.getLastReliableReadTime() >= receiveTimeoutMillis) {
+                    connection.close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);
                 }
             } catch (IOException | RuntimeException exception) {
                 if (isErrorEnabled()) {

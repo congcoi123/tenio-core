@@ -108,10 +108,10 @@ class PlayerEventHandlerTest {
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    Connection session = mock(ConnectionContext.class);
+    Connection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
-    em.emit(ServerEvent.PLAYER_CONNECTION_RETRY, session, message);
-    verify(mockEvent).onPlayerConnectionRetry(session, message);
+    em.emit(ServerEvent.PLAYER_CONNECTION_RETRY, connection, message);
+    verify(mockEvent).onPlayerConnectionRetry(connection, message);
   }
 
   /**
@@ -132,9 +132,9 @@ class PlayerEventHandlerTest {
     handler.initialize(em);
     em.subscribe();
     Player player = mock(Player.class);
-    Connection session = mock(ConnectionContext.class);
-    em.emit(ServerEvent.PLAYER_CONNECTION_RESUMED, player, session);
-    verify(mockEvent).onPlayerConnectionResumed(player, session);
+    Connection connection = mock(ConnectionContext.class);
+    em.emit(ServerEvent.PLAYER_CONNECTION_RESUMED, player, connection);
+    verify(mockEvent).onPlayerConnectionResumed(player, connection);
   }
 
   /**

@@ -49,14 +49,14 @@ public interface DatagramIoHandler extends BaseIoHandler {
                    DataCollection message);
 
   /**
-   * When a new message comes from a session then this method is invoked.
+   * When a new message comes from a connection then this method is invoked.
    *
-   * @param session the {@link Connection} using to communicate to client side
+   * @param connection the {@link Connection} using to communicate to client side
    * @param message an instance of {@link DataCollection} sent from client side, it can be in
    *                different formats base on {@link DataType} value defined in {@code
    *                configuration.xml}
    */
-  void sessionRead(Connection session, DataCollection message);
+  void connectionRead(Connection connection, DataCollection message);
 
   /**
    * When any exception occurred on the Datagram channel then this method is invoked.

@@ -35,7 +35,7 @@ import java.util.function.Consumer;
 /**
  * Composes encoded packet writes with a reliable byte stream. Inbound chunks
  * are copied for an external framer; a chunk is never treated as a packet.
- * This bridge owns the stream listener, not a game session or physical server.
+ * This bridge owns the stream listener, not a game connection or physical server.
  *
  * @since 2.0.0
  */

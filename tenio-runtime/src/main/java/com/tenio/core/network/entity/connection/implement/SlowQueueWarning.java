@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
 /**
- * Per-session, per-direction warning gate. Queue observations below the threshold rearm the gate;
+ * Per-connection, per-direction warning gate. Queue observations below the threshold rearm the gate;
  * sustained congestion allows one warning every 30 seconds. No timer or background task is used.
  * The gate is created only when a positive warning threshold is configured.
  */

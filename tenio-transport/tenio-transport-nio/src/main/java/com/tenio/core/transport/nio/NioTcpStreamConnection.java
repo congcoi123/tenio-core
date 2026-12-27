@@ -57,7 +57,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Opt-in single-stream TCP transport. The I/O worker owns reads, writes and socket
- * shutdown. The connection has no dependency on legacy decoding or game sessions.
+ * shutdown. The connection has no dependency on legacy decoding or game connections.
  *
  * @since 2.0.0
  */

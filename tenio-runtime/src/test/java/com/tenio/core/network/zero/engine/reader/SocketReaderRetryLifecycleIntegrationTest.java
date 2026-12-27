@@ -81,14 +81,14 @@ class SocketReaderRetryLifecycleIntegrationTest {
       peer.connect((InetSocketAddress) listener.getLocalAddress());
       try (SocketChannel server = listener.accept()) {
         server.configureBlocking(false);
-        Connection session = mock(ConnectionContext.class);
-        when(session.getId()).thenReturn(7L);
-        when(session.isActivated()).thenReturn(true);
-        ConnectionManager sessions = mock(HistoricalSocketConnections.Manager.class);
-        when(HistoricalSocketConnections.forManager(sessions).getConnectionBySocket(server)).thenReturn(session);
+        Connection connection = mock(ConnectionContext.class);
+        when(connection.getId()).thenReturn(7L);
+        when(connection.isActivated()).thenReturn(true);
+        ConnectionManager connections = mock(HistoricalSocketConnections.Manager.class);
+        when(HistoricalSocketConnections.forManager(connections).getConnectionBySocket(server)).thenReturn(connection);
         SocketIoHandler io = mock(SocketIoHandler.class);
         ZeroWriterImpl writer = initializedWriter();
-        SocketReaderHandler reader = new SocketReaderHandler(ByteBuffer.allocate(128), sessions,
+        SocketReaderHandler reader = new SocketReaderHandler(ByteBuffer.allocate(128), connections,
             mock(NetworkReaderStatistic.class), io, writer);
         AtomicReference<SelectionKey> oldKey = new AtomicReference<>();
         try {
@@ -110,10 +110,10 @@ class SocketReaderRetryLifecycleIntegrationTest {
             replacementPeer.connect((InetSocketAddress) listener.getLocalAddress());
             try (SocketChannel replacementServer = listener.accept()) {
               replacementServer.configureBlocking(false);
-              Connection replacementSession = mock(ConnectionContext.class);
-              when(replacementSession.getId()).thenReturn(8L);
-              when(replacementSession.isActivated()).thenReturn(true);
-              when(HistoricalSocketConnections.forManager(sessions).getConnectionBySocket(replacementServer)).thenReturn(replacementSession);
+              Connection replacementConnection = mock(ConnectionContext.class);
+              when(replacementConnection.getId()).thenReturn(8L);
+              when(replacementConnection.isActivated()).thenReturn(true);
+              when(HistoricalSocketConnections.forManager(connections).getConnectionBySocket(replacementServer)).thenReturn(replacementConnection);
               AtomicReference<SelectionKey> replacementKey = new AtomicReference<>();
               reader.registerClientSocketChannel(replacementServer,
                   (key, registration) -> replacementKey.set(key),
@@ -149,13 +149,13 @@ class SocketReaderRetryLifecycleIntegrationTest {
       peer.connect((InetSocketAddress) listener.getLocalAddress());
       try (SocketChannel server = listener.accept()) {
         server.configureBlocking(false);
-        Connection session = mock(ConnectionContext.class);
-        when(session.getId()).thenReturn(9L);
-        when(session.isActivated()).thenReturn(true);
-        ConnectionManager sessions = mock(HistoricalSocketConnections.Manager.class);
-        when(HistoricalSocketConnections.forManager(sessions).getConnectionBySocket(server)).thenReturn(session);
+        Connection connection = mock(ConnectionContext.class);
+        when(connection.getId()).thenReturn(9L);
+        when(connection.isActivated()).thenReturn(true);
+        ConnectionManager connections = mock(HistoricalSocketConnections.Manager.class);
+        when(HistoricalSocketConnections.forManager(connections).getConnectionBySocket(server)).thenReturn(connection);
         ZeroWriterImpl writer = initializedWriter();
-        SocketReaderHandler reader = new SocketReaderHandler(ByteBuffer.allocate(128), sessions,
+        SocketReaderHandler reader = new SocketReaderHandler(ByteBuffer.allocate(128), connections,
             mock(NetworkReaderStatistic.class), mock(SocketIoHandler.class), writer);
         AtomicReference<SelectionKey> key = new AtomicReference<>();
         try {
@@ -177,26 +177,26 @@ class SocketReaderRetryLifecycleIntegrationTest {
   }
 
   /**
-   * Tests concrete SessionImpl close retires a pending live-selector retry ticket.
+   * Tests concrete ConnectionImpl close retires a pending live-selector retry ticket.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("concrete SessionImpl close retires a pending live-selector retry ticket")
-  void sessionCloseRetiresPendingLiveRetryTicket() throws Exception {
+  @DisplayName("concrete ConnectionImpl close retires a pending live-selector retry ticket")
+  void connectionCloseRetiresPendingLiveRetryTicket() throws Exception {
     try (ServerSocketChannel listener = ServerSocketChannel.open();
          SocketChannel peer = SocketChannel.open()) {
       listener.bind(new InetSocketAddress("127.0.0.1", 0));
       peer.connect((InetSocketAddress) listener.getLocalAddress());
       try (SocketChannel server = listener.accept()) {
         server.configureBlocking(false);
-        Connection concreteSession = ConnectionImpl.newInstance();
-        ConnectionContext.require(concreteSession).activate();
-        ConnectionManager sessions = mock(HistoricalSocketConnections.Manager.class);
-        when(HistoricalSocketConnections.forManager(sessions).getConnectionBySocket(server)).thenReturn(concreteSession);
-        ConnectionContext.require(concreteSession).configureConnectionManager(sessions);
+        Connection concreteConnection = ConnectionImpl.newInstance();
+        ConnectionContext.require(concreteConnection).activate();
+        ConnectionManager connections = mock(HistoricalSocketConnections.Manager.class);
+        when(HistoricalSocketConnections.forManager(connections).getConnectionBySocket(server)).thenReturn(concreteConnection);
+        ConnectionContext.require(concreteConnection).configureConnectionManager(connections);
         ZeroWriterImpl writer = initializedWriter();
-        SocketReaderHandler reader = new SocketReaderHandler(ByteBuffer.allocate(128), sessions,
+        SocketReaderHandler reader = new SocketReaderHandler(ByteBuffer.allocate(128), connections,
             mock(NetworkReaderStatistic.class), mock(SocketIoHandler.class), writer);
         AtomicReference<SelectionKey> key = new AtomicReference<>();
         try {
@@ -208,8 +208,8 @@ class SocketReaderRetryLifecycleIntegrationTest {
           assertEquals(LegacyWritableRetryScheduler.SignalResult.ENQUEUED,
               writer.signalWritableRetry(key.get(), 1));
 
-          // This is the concrete session close path, not reader EOF/shutdown cleanup.
-          concreteSession.close(
+          // This is the concrete connection close path, not reader EOF/shutdown cleanup.
+          concreteConnection.close(
               ConnectionDisconnectMode.SERVER_DOWN,
               PlayerDisconnectMode.CONNECTION_LOST);
 
@@ -237,13 +237,13 @@ class SocketReaderRetryLifecycleIntegrationTest {
       peer.connect((InetSocketAddress) listener.getLocalAddress());
       try (SocketChannel server = listener.accept()) {
         server.configureBlocking(false);
-        Connection session = mock(ConnectionContext.class);
-        when(session.getId()).thenReturn(10L);
-        when(session.isActivated()).thenReturn(true);
-        ConnectionManager sessions = mock(HistoricalSocketConnections.Manager.class);
-        when(HistoricalSocketConnections.forManager(sessions).getConnectionBySocket(server)).thenReturn(session);
+        Connection connection = mock(ConnectionContext.class);
+        when(connection.getId()).thenReturn(10L);
+        when(connection.isActivated()).thenReturn(true);
+        ConnectionManager connections = mock(HistoricalSocketConnections.Manager.class);
+        when(HistoricalSocketConnections.forManager(connections).getConnectionBySocket(server)).thenReturn(connection);
         ZeroWriterImpl writer = initializedWriter();
-        SocketReaderHandler reader = new SocketReaderHandler(ByteBuffer.allocate(128), sessions,
+        SocketReaderHandler reader = new SocketReaderHandler(ByteBuffer.allocate(128), connections,
             mock(NetworkReaderStatistic.class), mock(SocketIoHandler.class), writer);
         AtomicReference<SelectionKey> key = new AtomicReference<>();
         try {
@@ -267,13 +267,13 @@ class SocketReaderRetryLifecycleIntegrationTest {
   }
 
   /**
-   * Tests sessionImpl close waits for an in-flight retry callback before retiring it.
+   * Tests connectionImpl close waits for an in-flight retry callback before retiring it.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("SessionImpl close waits for an in-flight retry callback before retiring it")
-  void sessionCloseWaitsForInflightRetryCallback() throws Exception {
+  @DisplayName("ConnectionImpl close waits for an in-flight retry callback before retiring it")
+  void connectionCloseWaitsForInflightRetryCallback() throws Exception {
     try (Selector selector = Selector.open();
          ServerSocketChannel listener = ServerSocketChannel.open();
          SocketChannel peer = SocketChannel.open()) {
@@ -283,9 +283,9 @@ class SocketReaderRetryLifecycleIntegrationTest {
         server.configureBlocking(false);
         SelectionKey key = server.register(selector, SelectionKey.OP_WRITE);
         LegacyWritableRetryScheduler scheduler = new LegacyWritableRetryScheduler(4);
-        Connection session = ConnectionImpl.newInstance();
-        ConnectionContext.require(session).configureConnectionManager(mock(HistoricalSocketConnections.Manager.class));
-        ConnectionContext.require(session).activate();
+        Connection connection = ConnectionImpl.newInstance();
+        ConnectionContext.require(connection).configureConnectionManager(mock(HistoricalSocketConnections.Manager.class));
+        ConnectionContext.require(connection).activate();
         CountDownLatch callbackEntered = new CountDownLatch(1);
         CountDownLatch releaseCallback = new CountDownLatch(1);
         CountDownLatch closeStarted = new CountDownLatch(1);
@@ -302,14 +302,14 @@ class SocketReaderRetryLifecycleIntegrationTest {
             callbackFailure.set(exception);
           }
         });
-        ConnectionContext.require(session).attachRetirementAction(() -> scheduler.retire(key, 1));
+        ConnectionContext.require(connection).attachRetirementAction(() -> scheduler.retire(key, 1));
         assertEquals(LegacyWritableRetryScheduler.SignalResult.ENQUEUED,
             scheduler.signal(key, 1));
 
         var dispatch = new FutureTask<Boolean>(scheduler::dispatchOne);
         var close = new FutureTask<Void>(() -> {
           closeStarted.countDown();
-          session.close(
+          connection.close(
               ConnectionDisconnectMode.SERVER_DOWN,
               PlayerDisconnectMode.CONNECTION_LOST);
           return null;
@@ -317,10 +317,10 @@ class SocketReaderRetryLifecycleIntegrationTest {
         Thread.ofVirtual().name("phase50-retry-worker").start(dispatch);
         try {
           assertTrue(callbackEntered.await(2, TimeUnit.SECONDS));
-          Thread.ofVirtual().name("phase50-session-closer").start(close);
+          Thread.ofVirtual().name("phase50-connection-closer").start(close);
           assertTrue(closeStarted.await(2, TimeUnit.SECONDS));
 
-          // The session-owned retirement must wait for the callback's registration lock.
+          // The connection-owned retirement must wait for the callback's registration lock.
           assertThrows(TimeoutException.class, () -> close.get(100, TimeUnit.MILLISECONDS));
           releaseCallback.countDown();
           close.get(2, TimeUnit.SECONDS);

@@ -132,7 +132,7 @@ against only the JDK and transport SPI. It creates a separate JAR with schema
 and provider service registrations, then adds it to an otherwise unchanged
 launcher classpath. The unknown ID `external-stream-probe` and its own
 `receive-chunk` property must be discovered and passed to the provider.
-Two real child-JVM starts on the same loopback port perform login, session
+Two real child-JVM starts on the same loopback port perform login, Player
 request/reply, orderly shutdown and rebind. Missing JAR, invalid option
 and duplicate provider identity must fail before accepting clients.
 
@@ -147,7 +147,7 @@ multiplexed or message-oriented transports.
 
 The same SPI-only test JAR also registers external-datagram-probe and its
 receive-ceiling setting. The eighth packaged check binds this provider as a
-companion to the normal NIO stream, then authenticates a real session, exchanges
+companion to the normal NIO stream, then authenticates a real Player, exchanges
 UDP packets, rejects a forged source and retired convey, and stops/rebinds
 the identical endpoint. Missing schema, invalid receive bounds and a duplicate
 factory must fail without binding either listener. The test freezes the seven
@@ -255,7 +255,7 @@ run and rejects unknown, missing, duplicated or misclassified cases.
 | Catalogue | Quick default cases | What it verifies |
 | --- | ---: | --- |
 | Transport | 27 | 9 × 3: connections, ordering, queue/capacity, TCP and UDP delivery |
-| Reconnection | 15 | 5 × 3: session retention, replacement, stale close/write handling, reuse |
+| Reconnection | 15 | 5 × 3: Player retention, replacement, stale close/write handling, reuse |
 | Rollout | 33 | 11 × 3: starting/stopping, listener configuration, replacement, local JVM switchback |
 | Fault injection | 654 | 18 × 3 rollout failure cases plus 6 × 100 injected provider contracts |
 | Scheduler | 80 | 4 × 20: bounded retry signals, callback concurrency and retirement |

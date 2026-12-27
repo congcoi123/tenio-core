@@ -63,7 +63,8 @@ def median(values):
 
 def headless(java, out, runs, scheduler_runs, record):
     inputs = sorted(path for part in ROLLOUT.PARTS for path in ROLLOUT.main_sources("transport/" + part))
-    inputs += ROLLOUT.main_sources("session/internal")
+    inputs += [path for path in ROLLOUT.main_sources("entity/internal") if path.stem in {
+            "PlayerIncarnation", "DefaultPlayerIncarnation", "PlayerIncarnationRegistry"}]
     inputs += [ROOT / "benchmarks/src/test/java/com/tenio/core/transport/staging" / name
                 for name in ("HistoricalCapacity.java", "HistoricalSelection.java",
                              "LocalStagingPilot.java", "StagedPlayerEndpoint.java", "StagedPlayerDirectory.java")]
@@ -240,7 +241,7 @@ def print_catalogues(categories):
                 print(f"  Capacity: {cap['peers']} peers, {cap['echoes']} echoes, {cap['bytes']} bytes; "
                       f"{cap['rejectedCapacity']} intended rejection, {cap['retired']} retirements (last run)")
         elif name == "Reconnection" and detail:
-            print("  Session replacement, stale close/write handling and capacity reuse: PASS (loopback)")
+            print("  Connection replacement, stale close/write handling and capacity reuse: PASS (loopback)")
         elif name == "Rollout" and detail:
             print("  Safe startup, shutdown and local JVM switchback: PASS")
         elif name == "Fault injection":

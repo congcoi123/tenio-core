@@ -22,24 +22,24 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.server.session;
+package com.tenio.core.server.player;
 
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
-import com.tenio.core.session.internal.PlayerIncarnation;
-import com.tenio.core.session.internal.PlayerIncarnationRegistry.Binding;
-import com.tenio.core.session.internal.PlayerIncarnationRegistry.RecoveryBinding;
-import com.tenio.core.session.internal.PlayerIncarnationRegistry;
-import com.tenio.core.transport.session.ConnectionBinding;
+import com.tenio.core.entity.internal.PlayerIncarnation;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry.Binding;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry.RecoveryBinding;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry;
+import com.tenio.core.transport.binding.ConnectionBinding;
 import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Runtime authority for authenticated sessions, separate from physical connection indexes.
+ * Runtime authority for authenticated incarnations, separate from physical connection indexes.
  *
- * <p>Each authenticated player references the exact session retained by this manager. Registry
+ * <p>Each authenticated player references the exact incarnation retained by this manager. Registry
  * generations fence stale physical owners; the player's monitor serializes publication, rebind and
  * permanent logout. This manager does not close sockets or emit application events while holding
  * that monitor.
@@ -51,19 +51,19 @@ public final class PlayerLifecycleManager {
     private final PlayerIncarnationRegistry registry = new PlayerIncarnationRegistry();
 
     /**
-     * Creates an empty runtime session manager.
+     * Creates an empty runtime incarnation manager.
      */
     public PlayerLifecycleManager() {
-        // Sessions are created only after the application approves login.
+        // Incarnations are created only after the application approves login.
     }
 
     /**
-     * Opens a new authenticated session and publishes its initial physical owner, if any.
+     * Opens a new authenticated incarnation and publishes its initial physical owner, if any.
      *
      * @param player the application-approved player
      * @param connection the initial physical connection, or null for a server-side player
      * @param physical the registered binding for the connection, or null without a connection
-     * @return the newly published session
+     * @return the newly published incarnation
      * @throws IllegalStateException if ownership cannot be published, or the identity already exists
      * @throws NullPointerException if the player is null
      */
@@ -79,7 +79,7 @@ public final class PlayerLifecycleManager {
             boolean published = false;
             try {
                 if (!ownership.compareAndSetIncarnation(null, logical)) {
-                    throw new IllegalStateException("Player session was already published");
+                    throw new IllegalStateException("Player incarnation was already published");
                 }
                 if (connection != null && !attach(player, connection, physical)) {
                     throw new IllegalStateException("Login lost its physical association");
@@ -97,7 +97,7 @@ public final class PlayerLifecycleManager {
 
     /**
      * Attaches a replacement connection to an already authenticated player. A closed connection
-     * or a different session incarnation cannot publish ownership.
+     * or a different Player incarnation cannot publish ownership.
      *
      * @param player the previously authenticated player
      * @param connection the new physical connection
@@ -150,7 +150,7 @@ public final class PlayerLifecycleManager {
         if (token == null || token.physicalConnectionId() != physicalConnectionId) {
             return false;
         }
-        String identity = token.session().playerId().orElseThrow();
+        String identity = token.incarnation().playerId().orElseThrow();
         boolean detached = registry.unbind(identity, physicalConnectionId, token.generation());
         physical.clearAssociation(token);
         return detached;
@@ -168,7 +168,7 @@ public final class PlayerLifecycleManager {
         synchronized (player) {
             PlayerIncarnation logical = PlayerOwnership.incarnationOf(player).orElse(null);
             return logical != null && currentBinding(player.getIdentity())
-                    .filter(binding -> binding.session() == logical
+                    .filter(binding -> binding.incarnation() == logical
                             && binding.physicalConnectionId() == connection.getId())
                     .map(binding -> registry.unbind(player.getIdentity(), connection.getId(), binding.generation()))
                     .orElse(false);
@@ -186,34 +186,34 @@ public final class PlayerLifecycleManager {
         PlayerIncarnation logical = PlayerOwnership.incarnationOf(player).orElse(null);
         return logical != null && player.getConnection().orElse(null) == connection
                 && registry.currentBinding(player.getIdentity())
-                .filter(binding -> binding.session() == logical && binding.physicalConnectionId() == connection.getId())
+                .filter(binding -> binding.incarnation() == logical && binding.physicalConnectionId() == connection.getId())
                 .isPresent();
     }
 
     /**
-     * Captures the current physical ownership generation for an authenticated session.
+     * Captures the current physical ownership generation for an authenticated incarnation.
      * This snapshot never follows a later replacement or a new login with the same identity.
      *
-     * @param session the exact session incarnation
+     * @param incarnation the exact Player incarnation
      * @return the frozen owner token, or empty when detached or no longer retained
      * @since 2.0.0
      */
-    public Optional<Binding> capture(PlayerIncarnation session) {
-        Objects.requireNonNull(session, "session");
-        return session.playerId().flatMap(registry::currentBinding)
-                .filter(binding -> binding.session() == session);
+    public Optional<Binding> capture(PlayerIncarnation incarnation) {
+        Objects.requireNonNull(incarnation, "incarnation");
+        return incarnation.playerId().flatMap(registry::currentBinding)
+                .filter(binding -> binding.incarnation() == incarnation);
     }
 
     /**
-     * Determines whether the exact session is still retained, even while detached.
+     * Determines whether the exact incarnation is still retained, even while detached.
      *
-     * @param session the session incarnation
+     * @param incarnation the Player incarnation
      * @return whether the same incarnation remains registered
      * @since 2.0.0
      */
-    public boolean isRetained(PlayerIncarnation session) {
-        Objects.requireNonNull(session, "session");
-        return session.playerId().flatMap(registry::find).orElse(null) == session;
+    public boolean isRetained(PlayerIncarnation incarnation) {
+        Objects.requireNonNull(incarnation, "incarnation");
+        return incarnation.playerId().flatMap(registry::find).orElse(null) == incarnation;
     }
 
     /**
@@ -227,7 +227,7 @@ public final class PlayerLifecycleManager {
      * @since 2.0.0
      */
     public boolean isCurrent(Player player, Connection connection, Binding expected) {
-        return expected != null && PlayerOwnership.incarnationOf(player).orElse(null) == expected.session()
+        return expected != null && PlayerOwnership.incarnationOf(player).orElse(null) == expected.incarnation()
                 && player.getConnection().orElse(null) == connection
                 && connection.getId() == expected.physicalConnectionId()
                 && connection.isActivated() && connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)
@@ -259,22 +259,22 @@ public final class PlayerLifecycleManager {
     }
 
     private static boolean sameOwner(Binding first, Binding second) {
-        return first.session() == second.session() && first.generation() == second.generation()
+        return first.incarnation() == second.incarnation() && first.generation() == second.generation()
                 && first.physicalConnectionId() == second.physicalConnectionId();
     }
 
     /**
-     * Retrieves a retained session independently of physical connection presence.
+     * Retrieves a retained incarnation independently of physical connection presence.
      *
      * @param playerId the approved player identity
-     * @return the session, if retained
+     * @return the incarnation, if retained
      */
     public Optional<PlayerIncarnation> find(String playerId) {
         return registry.find(playerId);
     }
 
     /**
-     * Retrieves the currently published physical ownership token for a session.
+     * Retrieves the currently published physical ownership token for a incarnation.
      *
      * @param playerId the approved player identity
      * @return the current physical binding, or empty when detached
@@ -284,14 +284,14 @@ public final class PlayerLifecycleManager {
     }
 
     /**
-     * Claims recovery for the exact session referenced by the authenticated player.
+     * Claims recovery for the exact incarnation referenced by the authenticated player.
      *
      * @param player the authenticated player
      * @return a fenced claim token, or empty if no eligible incarnation remains
      */
     public Optional<RecoveryBinding> claimRecovery(Player player) {
         synchronized (player) {
-            return PlayerOwnership.incarnationOf(player).flatMap(session -> registry.claimRecovery(player.getIdentity(), session));
+            return PlayerOwnership.incarnationOf(player).flatMap(incarnation -> registry.claimRecovery(player.getIdentity(), incarnation));
         }
     }
 
@@ -316,10 +316,10 @@ public final class PlayerLifecycleManager {
     }
 
     /**
-     * Closes the exact detached session and removes only that player's reference.
+     * Closes the exact detached incarnation and removes only that player's reference.
      *
      * @param player the player being permanently logged out
-     * @return whether the retained session was closed
+     * @return whether the retained incarnation was closed
      */
     public boolean close(Player player) {
         synchronized (player) {

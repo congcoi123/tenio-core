@@ -30,7 +30,7 @@ import com.tenio.core.network.entity.connection.ConnectionRefusal;
 /**
  * Reports an address-policy rejection of a physical client connection before authentication.
  * Applies to all reliable connection providers, independently of framing or transport.
- * No application connection or player session is admitted.
+ * The request creates neither a Connection nor a Player.
  *
  * @since 2.0.0
  */

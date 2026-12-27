@@ -42,7 +42,7 @@ import com.tenio.core.network.entity.outbound.Response;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.datagram.DatagramChannelManager;
 import com.tenio.core.recovery.RecoveryManager;
-import com.tenio.core.server.session.PlayerLifecycleManager;
+import com.tenio.core.server.player.PlayerLifecycleManager;
 
 /**
  * This class manages the workflow of the current server. The instruction's orders are important,

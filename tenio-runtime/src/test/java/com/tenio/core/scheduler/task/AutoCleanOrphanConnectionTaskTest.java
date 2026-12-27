@@ -42,9 +42,9 @@ import org.mockito.Mockito;
 
 /**
  * Exercises auto clean orphan connection task behavior through {@code testNewInstance}, {@code
- * testSetSessionManager}, {@code testLambdaBodyClosesAndRemovesOrphanSession} and related scenarios.
+ * testSetConnectionManager}, {@code testLambdaBodyClosesAndRemovesOrphanConnection} and related scenarios.
  */
-@DisplayName("Unit Test Cases For AutoCleanOrphanSessionTask")
+@DisplayName("Unit Test Cases For AutoCleanOrphanConnectionTask")
 class AutoCleanOrphanConnectionTaskTest {
 
     /**
@@ -53,7 +53,7 @@ class AutoCleanOrphanConnectionTaskTest {
     AutoCleanOrphanConnectionTaskTest() {
     }
 
-  private ConnectionManager sessionManager;
+  private ConnectionManager connectionManager;
   private AutoCleanOrphanConnectionTask task;
 
   /**
@@ -61,9 +61,9 @@ class AutoCleanOrphanConnectionTaskTest {
    */
   @BeforeEach
   void setUp() {
-    sessionManager = Mockito.mock(ConnectionManager.class);
+    connectionManager = Mockito.mock(ConnectionManager.class);
     task = new AutoCleanOrphanConnectionTask();
-    task.setConnectionManager(sessionManager);
+    task.setConnectionManager(connectionManager);
   }
 
   /**
@@ -76,27 +76,27 @@ class AutoCleanOrphanConnectionTaskTest {
   }
 
   /**
-   * Tests session manager setter.
+   * Tests connection manager setter.
    */
   @Test
-  @DisplayName("Test session manager setter")
-  void testSetSessionManager() {
-    task.setConnectionManager(sessionManager);
+  @DisplayName("Test connection manager setter")
+  void testSetConnectionManager() {
+    task.setConnectionManager(connectionManager);
     // No exception means success
   }
 
   /**
-   * Tests lambda body: orphan session is closed and removed.
+   * Tests lambda body: orphan connection is closed and removed.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  @DisplayName("lambda body: orphan session is closed and removed")
-  void testLambdaBodyClosesAndRemovesOrphanSession() throws IOException {
+  @DisplayName("lambda body: orphan connection is closed and removed")
+  void testLambdaBodyClosesAndRemovesOrphanConnection() throws IOException {
     Connection orphan = Mockito.mock(ConnectionContext.class);
     Mockito.when(orphan.isOrphan()).thenReturn(true);
-    Mockito.when(sessionManager.getSnapshotConnectionsList()).thenReturn(List.of(orphan));
-    Mockito.when(sessionManager.getSnapshotConnectionCount()).thenReturn(1);
+    Mockito.when(connectionManager.getSnapshotConnectionsList()).thenReturn(List.of(orphan));
+    Mockito.when(connectionManager.getSnapshotConnectionCount()).thenReturn(1);
 
     task.scan();
 
@@ -105,36 +105,36 @@ class AutoCleanOrphanConnectionTaskTest {
   }
 
   /**
-   * Tests lambda body: non-orphan session is not closed.
+   * Tests lambda body: non-orphan connection is not closed.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  @DisplayName("lambda body: non-orphan session is not closed")
-  void testLambdaBodySkipsNonOrphanSession() throws IOException {
-    Connection session = Mockito.mock(ConnectionContext.class);
-    Mockito.when(session.isOrphan()).thenReturn(false);
-    Mockito.when(sessionManager.getSnapshotConnectionsList()).thenReturn(List.of(session));
-    Mockito.when(sessionManager.getSnapshotConnectionCount()).thenReturn(1);
+  @DisplayName("lambda body: non-orphan connection is not closed")
+  void testLambdaBodySkipsNonOrphanConnection() throws IOException {
+    Connection connection = Mockito.mock(ConnectionContext.class);
+    Mockito.when(connection.isOrphan()).thenReturn(false);
+    Mockito.when(connectionManager.getSnapshotConnectionsList()).thenReturn(List.of(connection));
+    Mockito.when(connectionManager.getSnapshotConnectionCount()).thenReturn(1);
 
     task.scan();
 
-    Mockito.verify(session, Mockito.never()).close(Mockito.any(), Mockito.any());
+    Mockito.verify(connection, Mockito.never()).close(Mockito.any(), Mockito.any());
   }
 
   /**
-   * Tests lambda body: IOException during session.close() is caught without propagation.
+   * Tests lambda body: IOException during connection.close() is caught without propagation.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  @DisplayName("lambda body: IOException during session.close() is caught without propagation")
+  @DisplayName("lambda body: IOException during connection.close() is caught without propagation")
   void testLambdaBodyHandlesIOExceptionDuringClose() throws IOException {
     Connection orphan = Mockito.mock(ConnectionContext.class);
     Mockito.when(orphan.isOrphan()).thenReturn(true);
     Mockito.doThrow(IOException.class).when(orphan).close(Mockito.any(), Mockito.any());
-    Mockito.when(sessionManager.getSnapshotConnectionsList()).thenReturn(List.of(orphan));
-    Mockito.when(sessionManager.getSnapshotConnectionCount()).thenReturn(1);
+    Mockito.when(connectionManager.getSnapshotConnectionsList()).thenReturn(List.of(orphan));
+    Mockito.when(connectionManager.getSnapshotConnectionCount()).thenReturn(1);
 
     assertDoesNotThrow(() -> task.scan());
     Mockito.verify(ConnectionContext.require(orphan)).remove();

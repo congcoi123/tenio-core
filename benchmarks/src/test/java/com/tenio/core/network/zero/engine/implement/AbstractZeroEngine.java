@@ -57,7 +57,7 @@ public abstract class AbstractZeroEngine extends AbstractManager implements Zero
   private int bufferSize;
   private SocketIoHandler socketIoHandler;
   private DatagramIoHandler datagramIoHandler;
-  private ConnectionManager sessionManager;
+  private ConnectionManager connectionManager;
   private volatile boolean activated;
 
   /**
@@ -142,12 +142,12 @@ public abstract class AbstractZeroEngine extends AbstractManager implements Zero
 
   @Override
   public ConnectionManager getConnectionManager() {
-    return sessionManager;
+    return connectionManager;
   }
 
   @Override
-  public void setConnectionManager(ConnectionManager sessionManager) {
-    this.sessionManager = sessionManager;
+  public void setConnectionManager(ConnectionManager connectionManager) {
+    this.connectionManager = connectionManager;
   }
 
   @Override

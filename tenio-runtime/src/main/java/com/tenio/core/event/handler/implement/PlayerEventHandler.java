@@ -111,10 +111,10 @@ public final class PlayerEventHandler {
 
     eventPlayerConnectionRetryOp.ifPresent(
             event -> eventManager.on(ServerEvent.PLAYER_CONNECTION_RETRY, params -> {
-          var session = (Connection) params[0];
+          var connection = (Connection) params[0];
           var message = (DataCollection) params[1];
 
-          return event.onPlayerConnectionRetry(session, message);
+          return event.onPlayerConnectionRetry(connection, message);
         }));
 
     eventPlayerConnectionReplacingOp.ifPresent(
@@ -131,9 +131,9 @@ public final class PlayerEventHandler {
     eventPlayerConnectionResumedOp.ifPresent(
         event -> eventManager.on(ServerEvent.PLAYER_CONNECTION_RESUMED, params -> {
           var player = (Player) params[0];
-          var session = (Connection) params[1];
+          var connection = (Connection) params[1];
 
-          event.onPlayerConnectionResumed(player, session);
+          event.onPlayerConnectionResumed(player, connection);
 
           return null;
         }));

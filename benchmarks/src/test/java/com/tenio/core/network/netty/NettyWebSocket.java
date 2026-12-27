@@ -105,11 +105,11 @@ public interface NettyWebSocket extends Service {
     void setPacketDecoder(BinaryPacketDecoder packetDecoder);
 
     /**
-     * Sets a session manager instance.
+     * Sets a connection manager instance.
      *
-     * @param sessionManager a {@link HistoricalWebSocketConnections} instance
+     * @param connectionManager a {@link HistoricalWebSocketConnections} instance
      */
-    void setConnectionManager(HistoricalWebSocketConnections sessionManager);
+    void setConnectionManager(HistoricalWebSocketConnections connectionManager);
 
     /**
      * Supplies the test-only native channel lookup for historical outbound packets.

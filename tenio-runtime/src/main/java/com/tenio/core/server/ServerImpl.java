@@ -84,7 +84,7 @@ import com.tenio.core.scheduler.job.MetricReportJob;
 import com.tenio.core.scheduler.job.PerformanceJob;
 import com.tenio.core.server.core.ConnectionLifecycle;
 import com.tenio.core.server.core.ConnectionLifecycleImpl;
-import com.tenio.core.server.session.PlayerLifecycleManager;
+import com.tenio.core.server.player.PlayerLifecycleManager;
 import com.tenio.core.server.setting.ConfigurationAssessment;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
@@ -111,7 +111,7 @@ public final class ServerImpl extends SystemLogger implements Server {
     private ClusterActivation cluster;
     private final RoomManager roomManager;
     private final PlayerManager playerManager;
-    private final PlayerLifecycleManager sessions = new PlayerLifecycleManager();
+    private final PlayerLifecycleManager playerLifecycle = new PlayerLifecycleManager();
     private final ChannelManager channelManager;
     private final DatagramChannelManager datagramChannelManager;
     private final ConnectionLifecycle connectionLifecycle;
@@ -270,8 +270,8 @@ public final class ServerImpl extends SystemLogger implements Server {
         var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
         assessment.assess();
                 if (!namedStreamListeners.isEmpty()
-                && (!eventManager.hasSubscriber(ServerEvent.SESSION_REQUEST_CONNECTION)
-                || !eventManager.hasSubscriber(ServerEvent.SESSION_WILL_BE_CLOSED))) {
+                && (!eventManager.hasSubscriber(ServerEvent.CONNECTION_REQUESTED)
+                || !eventManager.hasSubscriber(ServerEvent.CONNECTION_CLOSE_REQUESTED))) {
             throw new IllegalStateException("Stream listener requires Core login and close handlers");
         }
 
@@ -291,9 +291,9 @@ public final class ServerImpl extends SystemLogger implements Server {
 
         // admin monitoring tools
         var profiles = bootstrapHandler.getActiveProfiles();
-        var sessionManager = network.getConnectionManager();
+        var connectionManager = network.getConnectionManager();
         if (clientCommandManager != null && clientCommandManager.hasLimits()) {
-            sessionManager.onConnectionRemoved(clientCommandManager::releaseConnection);
+            connectionManager.onConnectionRemoved(clientCommandManager::releaseConnection);
         }
         boolean historyEnabled = profiles != null && profiles.contains(CoreConstant.HISTORY_PROFILE);
         boolean monitorEnabled = profiles != null && profiles.contains(CoreConstant.MONITOR_PROFILE);
@@ -309,12 +309,12 @@ public final class ServerImpl extends SystemLogger implements Server {
         if (monitorEnabled || historyEnabled || performanceHistory != null) {
             inspection = new ServerInspection(this, network, monitorEnabled);
             if (monitorEnabled) {
-                sessionManager.enableQueueMonitoring();
+                connectionManager.enableQueueMonitoring();
             }
             if (historyEnabled) {
                 var history = windowEnabled ? new OperationalHistory(CoreConstant.DEFAULT_OPERATIONAL_HISTORY_CAPACITY)
                         : OperationalHistory.toFile(Path.of("logs", "history"));
-                sessionManager.setOperationalHistory(history);
+                connectionManager.setOperationalHistory(history);
                 if (history.file() != null && isInfoEnabled()) {
                     info("HISTORY", "Writing operational history to ", history.file().toAbsolutePath());
                 }
@@ -543,7 +543,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         }
         network.setDatagramPacketPolicy(datagramPacketPolicy);
 
-        network.setSessionMaxIdleTimeInSeconds(configuration.getInt(CoreConfigurationType.PROP_MAX_PLAYER_IDLE_TIME));
+        network.setConnectionIdleTimeoutSeconds(configuration.getInt(CoreConfigurationType.PROP_MAX_PLAYER_IDLE_TIME));
 
         BinaryPacketCompressor binaryPacketCompressor = bootstrapHandler.getBeanByClazz(BinaryPacketCompressor.class);
         BinaryPacketEncryptor binaryPacketEncryptor = bootstrapHandler.getBeanByClazz(BinaryPacketEncryptor.class);
@@ -585,7 +585,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         }
         connectionLifecycle.setMaxNumberPlayers(configuration.getInt(CoreConfigurationType.PROP_MAX_NUMBER_PLAYERS));
         connectionLifecycle.setConnectionManager(network.getConnectionManager());
-        connectionLifecycle.setPlayerLifecycleManager(sessions);
+        connectionLifecycle.setPlayerLifecycleManager(playerLifecycle);
         connectionLifecycle.setPlayerManager(playerManager);
         connectionLifecycle.setAdmissionCapacity(configuration.get(CoreConfigurationType.PROP_MAX_CONCURRENT_ADMISSIONS) == null
                 ? ConnectionLifecycleImpl.DEFAULT_ADMISSION_CAPACITY
@@ -681,11 +681,11 @@ public final class ServerImpl extends SystemLogger implements Server {
             stateReplication = null;
         }
         network.shutdown();
-        var sessionManager = network.getConnectionManager();
-        if (sessionManager != null && sessionManager.getOperationalHistory() != null) {
-            sessionManager.getOperationalHistory().close();
+        var connectionManager = network.getConnectionManager();
+        if (connectionManager != null && connectionManager.getOperationalHistory() != null) {
+            connectionManager.getOperationalHistory().close();
         }
-        sessions.shutdown(playerManager.getSnapshotPlayersList());
+        playerLifecycle.shutdown(playerManager.getSnapshotPlayersList());
         if (clientCommandManager != null) {
             clientCommandManager.clear();
         }
@@ -784,7 +784,7 @@ public final class ServerImpl extends SystemLogger implements Server {
 
     @Override
     public PlayerLifecycleManager getPlayerLifecycleManager() {
-        return sessions;
+        return playerLifecycle;
     }
 
     @Override

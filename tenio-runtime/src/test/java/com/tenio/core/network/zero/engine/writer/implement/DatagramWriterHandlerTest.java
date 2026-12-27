@@ -95,7 +95,7 @@ class DatagramWriterHandlerTest {
     handler = DatagramWriterHandler.newInstance();
     writerStatistic = mock(NetworkWriterStatistic.class);
     handler.setNetworkWriterStatistic(writerStatistic);
-    handler.setSessionTicketsQueueManager(mock(ConnectionTicketsQueueManager.class));
+    handler.setConnectionTicketsQueueManager(mock(ConnectionTicketsQueueManager.class));
     handler.allocateBuffer(512);
   }
 
@@ -113,9 +113,9 @@ class DatagramWriterHandlerTest {
       source.bind(loopback);
       source.configureBlocking(false);
       receiver.setSoTimeout(5000);
-      Connection session = mock(ConnectionContext.class);
-      when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(new NioDatagramSender(source));
-      when(session.getDatagramRemoteAddress()).thenReturn(receiver.getLocalSocketAddress());
+      Connection admittedConnection = mock(ConnectionContext.class);
+      when(ConnectionContext.require(admittedConnection).fetchDatagramChannel()).thenReturn(new NioDatagramSender(source));
+      when(admittedConnection.getDatagramRemoteAddress()).thenReturn(receiver.getLocalSocketAddress());
       handler.setPacketEncoder(new BinaryPacketEncoderImpl());
       var stats = NetworkWriterStatistic.newInstance();
       handler.setNetworkWriterStatistic(stats);
@@ -125,19 +125,19 @@ class DatagramWriterHandlerTest {
           (connection, player) -> bytes -> { }, ignored -> { });
 
       try {
-        sendAndReadDatagram(session, source, receiver, "before");
+        sendAndReadDatagram(admittedConnection, source, receiver, "before");
         pilot.start().toCompletableFuture().get(5, TimeUnit.SECONDS);
         assertEquals(LocalStagingPilot.State.READY, pilot.snapshot().state());
-        sendAndReadDatagram(session, source, receiver, "during");
+        sendAndReadDatagram(admittedConnection, source, receiver, "during");
       } finally {
         pilot.stop().toCompletableFuture().get(5, TimeUnit.SECONDS);
       }
-      sendAndReadDatagram(session, source, receiver, "after");
+      sendAndReadDatagram(admittedConnection, source, receiver, "after");
       assertEquals(3L, stats.getWrittenPackets());
     }
   }
 
-  private void sendAndReadDatagram(Connection session, DatagramChannel source,
+  private void sendAndReadDatagram(Connection admittedConnection, DatagramChannel source,
       DatagramSocket receiver, String payload) throws Exception {
     var data = DataUtility.newZeroMap().putString("name", payload);
     var packet = PacketImpl.newInstance();
@@ -149,7 +149,7 @@ class DatagramWriterHandlerTest {
     queue.configureOutboundQueuePolicy((ignored, queued, full) ->
         Decision.ACCEPT);
     assertEquals(OutboundQueue.Admission.ENQUEUED, queue.put(packet));
-    handler.send(queue, session, packet);
+    handler.send(queue, admittedConnection, packet);
     var received = new DatagramPacket(new byte[512], 512);
     receiver.receive(received);
     assertEquals(source.getLocalAddress(), received.getSocketAddress());
@@ -184,13 +184,13 @@ class DatagramWriterHandlerTest {
   @Test
   @DisplayName("send with null datagram channel returns early without throwing")
   void testSendWithNullDatagramChannelReturnsEarly() {
-    Connection session = mock(ConnectionContext.class);
+    Connection admittedConnection = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
-    when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(null);
+    when(ConnectionContext.require(admittedConnection).fetchDatagramChannel()).thenReturn(null);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, admittedConnection, packet));
     // Queue must not be modified when channel is absent
     verify(outboundQueue, never()).take();
   }
@@ -202,14 +202,14 @@ class DatagramWriterHandlerTest {
   @DisplayName("send with null remote address returns early without throwing")
   void testSendWithNullRemoteAddressReturnsEarly() {
     var datagramChannel = mock(DatagramSender.class);
-    Connection session = mock(ConnectionContext.class);
+    Connection admittedConnection = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
-    when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(datagramChannel);
-    when(session.getDatagramRemoteAddress()).thenReturn(null);
+    when(ConnectionContext.require(admittedConnection).fetchDatagramChannel()).thenReturn(datagramChannel);
+    when(admittedConnection.getDatagramRemoteAddress()).thenReturn(null);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, admittedConnection, packet));
     verify(outboundQueue, never()).take();
   }
 
@@ -222,17 +222,17 @@ class DatagramWriterHandlerTest {
     DatagramSender datagramChannel = mock(DatagramSender.class);
     InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 8080);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(ConnectionContext.class);
+    Connection admittedConnection = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(datagramChannel);
-    when(session.getDatagramRemoteAddress()).thenReturn(remoteAddress);
+    when(ConnectionContext.require(admittedConnection).fetchDatagramChannel()).thenReturn(datagramChannel);
+    when(admittedConnection.getDatagramRemoteAddress()).thenReturn(remoteAddress);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.getData()).thenReturn(new byte[0]);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, admittedConnection, packet));
     verify(outboundQueue).take();
   }
 
@@ -247,20 +247,20 @@ class DatagramWriterHandlerTest {
     DatagramSender datagramChannel = mock(DatagramSender.class);
     InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 8080);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(ConnectionContext.class);
+    Connection admittedConnection = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(datagramChannel);
-    when(session.getDatagramRemoteAddress()).thenReturn(remoteAddress);
+    when(ConnectionContext.require(admittedConnection).fetchDatagramChannel()).thenReturn(datagramChannel);
+    when(admittedConnection.getDatagramRemoteAddress()).thenReturn(remoteAddress);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
     when(datagramChannel.send(any(), any())).thenReturn(3);
-    when(session.isActivated()).thenReturn(false);
+    when(admittedConnection.isActivated()).thenReturn(false);
     when(outboundQueue.isSnapshotEmpty()).thenReturn(true);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, admittedConnection, packet));
     verify(outboundQueue).take();
     verify(writerStatistic).updateWrittenBytes(3);
     verify(writerStatistic).updateWrittenPackets(1);
@@ -277,54 +277,54 @@ class DatagramWriterHandlerTest {
     DatagramSender datagramChannel = mock(DatagramSender.class);
     InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 8080);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(ConnectionContext.class);
+    Connection admittedConnection = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
     handler.allocateBuffer(2);
-    when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(datagramChannel);
-    when(session.getDatagramRemoteAddress()).thenReturn(remoteAddress);
+    when(ConnectionContext.require(admittedConnection).fetchDatagramChannel()).thenReturn(datagramChannel);
+    when(admittedConnection.getDatagramRemoteAddress()).thenReturn(remoteAddress);
     when(encoder.encode(packet)).thenReturn(packet);
     byte[] largeData = new byte[]{1, 2, 3, 4, 5};
     when(packet.getData()).thenReturn(largeData);
     when(datagramChannel.send(any(), any())).thenReturn(5);
-    when(session.isActivated()).thenReturn(false);
+    when(admittedConnection.isActivated()).thenReturn(false);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, admittedConnection, packet));
     verify(outboundQueue).take();
   }
 
   /**
-   * Tests send re-queues session when activated and outbound queue is not empty.
+   * Tests send re-queues admittedConnection when activated and outbound queue is not empty.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("send re-queues session when activated and outbound queue is not empty")
-  void testSendReQueuesSessionWhenActivatedAndQueueNotEmpty() throws Exception {
+  @DisplayName("send re-queues admittedConnection when activated and outbound queue is not empty")
+  void testSendReQueuesConnectionWhenActivatedAndQueueNotEmpty() throws Exception {
     DatagramSender datagramChannel = mock(DatagramSender.class);
     InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 8080);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(ConnectionContext.class);
+    Connection admittedConnection = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
     ConnectionTicketsQueueManager queueManager = mock(ConnectionTicketsQueueManager.class);
     BlockingQueue<Connection> ticketsQueue = new LinkedBlockingQueue<>();
 
     handler.setPacketEncoder(encoder);
-    handler.setSessionTicketsQueueManager(queueManager);
-    when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(datagramChannel);
-    when(session.getDatagramRemoteAddress()).thenReturn(remoteAddress);
+    handler.setConnectionTicketsQueueManager(queueManager);
+    when(ConnectionContext.require(admittedConnection).fetchDatagramChannel()).thenReturn(datagramChannel);
+    when(admittedConnection.getDatagramRemoteAddress()).thenReturn(remoteAddress);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
     when(datagramChannel.send(any(), any())).thenReturn(3);
-    when(session.isActivated()).thenReturn(true);
-    when(session.getId()).thenReturn(42L);
+    when(admittedConnection.isActivated()).thenReturn(true);
+    when(admittedConnection.getId()).thenReturn(42L);
     when(outboundQueue.isSnapshotEmpty()).thenReturn(false);
     when(queueManager.getQueueByElementId(42L)).thenReturn(ticketsQueue);
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, admittedConnection, packet));
     verify(outboundQueue).take();
     assertNotNull(ticketsQueue.peek());
   }
@@ -340,18 +340,18 @@ class DatagramWriterHandlerTest {
     DatagramSender datagramChannel = mock(DatagramSender.class);
     InetSocketAddress remoteAddress = new InetSocketAddress("127.0.0.1", 8080);
     BinaryPacketEncoder encoder = mock(BinaryPacketEncoder.class);
-    Connection session = mock(ConnectionContext.class);
+    Connection admittedConnection = mock(ConnectionContext.class);
     OutboundQueue outboundQueue = mock(OutboundQueue.class);
     Packet packet = mock(Packet.class);
 
     handler.setPacketEncoder(encoder);
-    when(ConnectionContext.require(session).fetchDatagramChannel()).thenReturn(datagramChannel);
-    when(session.getDatagramRemoteAddress()).thenReturn(remoteAddress);
+    when(ConnectionContext.require(admittedConnection).fetchDatagramChannel()).thenReturn(datagramChannel);
+    when(admittedConnection.getDatagramRemoteAddress()).thenReturn(remoteAddress);
     when(encoder.encode(packet)).thenReturn(packet);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
     doThrow(new IOException("send failed")).when(datagramChannel).send(any(), any());
 
-    assertDoesNotThrow(() -> handler.send(outboundQueue, session, packet));
+    assertDoesNotThrow(() -> handler.send(outboundQueue, admittedConnection, packet));
     verify(outboundQueue, never()).take();
   }
 }

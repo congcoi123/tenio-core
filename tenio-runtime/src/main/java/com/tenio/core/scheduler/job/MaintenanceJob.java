@@ -37,7 +37,7 @@ import com.tenio.core.scheduler.task.AutoScanAliveMainConnectionTask;
 import com.tenio.core.server.ServerImpl;
 
 /**
- * Performs regular room, player and orphan-session cleanup.
+ * Performs regular room, player and orphan-connection cleanup.
  */
 @Component
 public final class MaintenanceJob {
@@ -51,11 +51,11 @@ public final class MaintenanceJob {
     private static final int INITIAL_DELAY_SECONDS = 60;
     private static final int REMOVE_EMPTY_ROOMS_INTERVAL_SECONDS = 30;
     private static final int DISCONNECT_IDLE_PLAYERS_INTERVAL_SECONDS = 45;
-    private static final int CLEAN_ORPHAN_SESSIONS_INTERVAL_SECONDS = 45;
+    private static final int CLEAN_ORPHAN_CONNECTIONS_INTERVAL_SECONDS = 45;
 
     private final AutoRemoveRoomTask emptyRooms = new AutoRemoveRoomTask();
     private final AutoDisconnectPlayerTask idlePlayers = new AutoDisconnectPlayerTask();
-    private final AutoCleanOrphanConnectionTask orphanSessions = new AutoCleanOrphanConnectionTask();
+    private final AutoCleanOrphanConnectionTask orphanConnections = new AutoCleanOrphanConnectionTask();
 
     private static final String KEEPALIVE_TASK_NAME = "SCAN_MAIN_CONNECTION_KEEPALIVE";
     private final AutoScanAliveMainConnectionTask keepalive = new AutoScanAliveMainConnectionTask();
@@ -63,15 +63,15 @@ public final class MaintenanceJob {
     /**
      * Binds the information and scheduler used by the maintenance jobs.
      *
-     * @param sessions the registry of active connections
+     * @param connections the registry of active connections
      * @param configuration the server configuration
      * @param jobs the scheduler for the maintenance work
      */
-    public void configure(ConnectionManager sessions, Configuration configuration, ScheduledJobs jobs) {
+    public void configure(ConnectionManager connections, Configuration configuration, ScheduledJobs jobs) {
         var server = ServerImpl.getInstance();
         emptyRooms.setRoomManager(server.getRoomManager());
         idlePlayers.setPlayerManager(server.getPlayerManager());
-        orphanSessions.setConnectionManager(sessions);
+        orphanConnections.setConnectionManager(connections);
         keepalive.setPlayerManager(server.getPlayerManager());
         int timeout = optionalSeconds(configuration, CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS);
         int interval = optionalSeconds(configuration, CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN);
@@ -106,9 +106,9 @@ public final class MaintenanceJob {
     /**
      * Runs the scheduled cleanup of connections with no active owner.
      */
-    @Scheduled(threadName = "CLEAN_ORPHAN_SESSIONS", intervalSeconds = CLEAN_ORPHAN_SESSIONS_INTERVAL_SECONDS,
+    @Scheduled(threadName = "CLEAN_ORPHAN_CONNECTIONS", intervalSeconds = CLEAN_ORPHAN_CONNECTIONS_INTERVAL_SECONDS,
             initialDelaySeconds = INITIAL_DELAY_SECONDS)
-    public void orphanSessions() {
-        orphanSessions.scan();
+    public void orphanConnections() {
+        orphanConnections.scan();
     }
 }

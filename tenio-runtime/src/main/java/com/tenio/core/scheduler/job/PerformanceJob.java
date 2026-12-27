@@ -69,7 +69,7 @@ public final class PerformanceJob {
     }
 
     /**
-     * Samples process gauges and rate deltas without scanning sessions or room members.
+     * Samples process gauges and rate deltas without scanning connections or room members.
      */
     @Scheduled(
             threadName = "RECORD_PERFORMANCE_HISTORY",

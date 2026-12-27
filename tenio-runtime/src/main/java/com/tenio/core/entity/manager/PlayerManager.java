@@ -84,7 +84,7 @@ public interface PlayerManager extends Manager, RoomMembership {
   void addPlayer(Player player) throws AddedDuplicatedPlayerException;
 
   /**
-   * Creates a new player without session and adds it in to the management list.
+   * Creates a new player without connection and adds it in to the management list.
    *
    * @param playerName a unique player's name ({@link String} value) on the server
    * @return a new instance of {@link Player}
@@ -94,16 +94,16 @@ public interface PlayerManager extends Manager, RoomMembership {
   Player createPlayer(String playerName) throws AddedDuplicatedPlayerException;
 
   /**
-   * Creates a new player with session and adds it in to the management list.
+   * Creates a new player with connection and adds it in to the management list.
    *
    * @param playerName a unique player's name ({@link String} value) on the server
-   * @param session    a {@link Connection} associated with the player
+   * @param connection    a {@link Connection} associated with the player
    * @return a new instance of {@link Player}
    * @throws AddedDuplicatedPlayerException when a same player is already available in the
    *                                        management list, but it is mentioned again
-   * @throws NullPointerException           when the attaching session could not be found
+   * @throws NullPointerException           when the attaching connection could not be found
    */
-  Player createPlayerWithConnection(String playerName, Connection session)
+  Player createPlayerWithConnection(String playerName, Connection connection)
       throws AddedDuplicatedPlayerException, NullPointerException;
 
   /**
@@ -187,7 +187,7 @@ public interface PlayerManager extends Manager, RoomMembership {
   int getPlayerCount();
 
   /**
-   * Sets the reconnect grace period in seconds for sessionless retained players.
+   * Sets the reconnect grace period in seconds for disconnected retained players.
    *
    * @param seconds the reconnect grace period in seconds
    * @see AutoDisconnectPlayerTask

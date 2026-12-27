@@ -29,45 +29,45 @@ package com.tenio.core.entity.define.mode;
  */
 public enum PlayerLeaveRoomMode {
 
-  /**
-   * When the player's session is closed.
-   *
-   * @since 0.6.6
-   */
-  SESSION_CLOSED,
-  /**
-   * When the reconnection happens.
-   *
-   * @since 0.6.6
-   */
-  RECONNECTION,
-  /**
-   * When a player changes its current room.
-   */
-  CHANGE_ROOM,
-  /**
-   * When a player falls in IDLE state then is removed from the server.
-   */
-  IDLE,
-  /**
-   * When a player is forced to remove from the server.
-   */
-  KICK,
-  /**
-   * When a player logged out from the server.
-   */
-  LOG_OUT,
-  /**
-   * When the player's room is removed.
-   */
-  ROOM_REMOVED,
-  /**
-   * For other reasons.
-   */
-  UNKNOWN;
+    /**
+     * When the player's connection is closed.
+     *
+     * @since 0.6.6
+     */
+    CONNECTION_CLOSED,
+    /**
+     * When the reconnection happens.
+     *
+     * @since 0.6.6
+     */
+    RECONNECTION,
+    /**
+     * When a player changes its current room.
+     */
+    CHANGE_ROOM,
+    /**
+     * When a player falls in IDLE state then is removed from the server.
+     */
+    IDLE,
+    /**
+     * When a player is forced to remove from the server.
+     */
+    KICK,
+    /**
+     * When a player logged out from the server.
+     */
+    LOG_OUT,
+    /**
+     * When the player's room is removed.
+     */
+    ROOM_REMOVED,
+    /**
+     * For other reasons.
+     */
+    UNKNOWN;
 
-  @Override
-  public String toString() {
-    return this.name();
-  }
+    @Override
+    public String toString() {
+        return this.name();
+    }
 }

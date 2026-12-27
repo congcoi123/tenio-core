@@ -47,7 +47,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** Responds to an actual connection request, identifying the physical Core session route. */
+/** Responds to an actual connection request, identifying the physical Core connection route. */
 @Component
 public final class ConfiguredTransportEcho
     implements EventConnectionEstablishedResult<DataCollection>, EventConnectionRefused,
@@ -106,15 +106,15 @@ public final class ConfiguredTransportEcho
   }
 
   @Override
-  public void onConnectionEstablishedResult(Connection session, DataCollection message,
+  public void onConnectionEstablishedResult(Connection connection, DataCollection message,
       ConnectionEstablishedResult result) {
     if (result != ConnectionEstablishedResult.SUCCESS) {
       throw new IllegalStateException("Unexpected fixture admission result " + result);
     }
-    String route = ConnectionContext.hasManagedStream(session)
-        ? ServerImpl.getInstance().getConnectionManager().getConnectionBinding(session.getId())
+    String route = ConnectionContext.hasManagedStream(connection)
+        ? ServerImpl.getInstance().getConnectionManager().getConnectionBinding(connection.getId())
                 .orElseThrow().clientConnection().orElseThrow().providerId()
-        : session.isMessage() ? "websocket" : "unexpected";
+        : connection.isMessage() ? "websocket" : "unexpected";
     DataCollection reply;
     if (message instanceof ZeroMap zero) {
       String proof = zero.getString("proof");
@@ -130,15 +130,15 @@ public final class ConfiguredTransportEcho
         }
       }
       if (proof.startsWith("udp-auth-")) {
-        // A unique disposable fixture credential exercises real player/session association.
-        ServerImpl.getInstance().getApi().login(proof, session);
-        verifyInitialOwner(proof, session);
+        // A unique disposable fixture credential exercises real player/connection association.
+        ServerImpl.getInstance().getApi().login(proof, connection);
+        verifyInitialOwner(proof, connection);
       }
       var zeroReply = DataUtility.newZeroMap().putString("proof", proof).putString("route", route);
       zeroReply.putInteger("datagramPort",
-          ServerImpl.getInstance().getApi().getDatagramPort(session).orElse(-1));
+          ServerImpl.getInstance().getApi().getDatagramPort(connection).orElse(-1));
       if (proof.startsWith("udp-auth-recovery-")) {
-        var enrollment = enroll(proof, session);
+        var enrollment = enroll(proof, connection);
         zeroReply.putString("token", enrollment.getString("token"));
         zeroReply.putString("logical", enrollment.getString("logical"));
         zeroReply.putString("physical", enrollment.getString("physical"));
@@ -147,15 +147,15 @@ public final class ConfiguredTransportEcho
     } else if (message instanceof MsgPackMap msg) {
       String proof = msg.getString("proof");
       if (proof.startsWith("ws-auth-")) {
-        ServerImpl.getInstance().getApi().login(proof, session);
-        verifyInitialOwner(proof, session);
+        ServerImpl.getInstance().getApi().login(proof, connection);
+        verifyInitialOwner(proof, connection);
       }
       var webReply = DataUtility.newMsgMap().putString("proof", proof).putString("route", route);
-      ServerImpl.getInstance().getConnectionManager().getConnectionBinding(session.getId())
+      ServerImpl.getInstance().getConnectionManager().getConnectionBinding(connection.getId())
           .flatMap(binding -> binding.clientConnection())
           .ifPresent(provider -> webReply.putString("messageProvider", provider.providerId()));
       if (proof.startsWith("ws-auth-recovery-")) {
-        var enrollment = enroll(proof, session);
+        var enrollment = enroll(proof, connection);
         webReply.putString("token", enrollment.getString("token"));
         webReply.putString("logical", enrollment.getString("logical"));
         webReply.putString("physical", enrollment.getString("physical"));
@@ -165,15 +165,15 @@ public final class ConfiguredTransportEcho
       throw new IllegalArgumentException("Expected a map in the launcher fixture");
     }
     ServerImpl.getInstance().write(ResponseImpl.newInstance()
-        .setContent(reply).setRecipientConnection(session), false);
+        .setContent(reply).setRecipientConnection(connection), false);
   }
 
   @Override
   public void onReceivedMessageFromPlayer(Player player, DataCollection message) {
     if (message instanceof MsgPackMap msg) {
       String proof = msg.getString("proof");
-      var session = player.getConnection().orElseThrow();
-      if (!session.isMessage() || !proof.startsWith("ws-data-")) {
+      var connection = player.getConnection().orElseThrow();
+      if (!connection.isMessage() || !proof.startsWith("ws-data-")) {
         throw new IllegalArgumentException("Unexpected fixture WebSocket message");
       }
       var reply = DataUtility.newMsgMap().putString("proof", proof);
@@ -196,7 +196,7 @@ public final class ConfiguredTransportEcho
       serialGameplay(player, proof, "event");
       return;
     }
-    var session = player.getConnection().orElseThrow();
+    var connection = player.getConnection().orElseThrow();
     var reply = DataUtility.newZeroMap().putString("proof", proof);
     if (proof.startsWith("tcp-data-recovery-")) {
       synchronized (player) {
@@ -217,23 +217,23 @@ public final class ConfiguredTransportEcho
     var player = server.getPlayerManager().getPlayerByIdentity(identity);
     var logical = PlayerOwnership.incarnationOf(player).orElseThrow();
     var initial = server.getPlayerLifecycleManager().currentBinding(identity).orElseThrow();
-    if (initial.session() != logical || initial.physicalConnectionId() != connection.getId()
+    if (initial.incarnation() != logical || initial.physicalConnectionId() != connection.getId()
         || server.getPlayerLifecycleManager().find(identity).orElseThrow() != logical) {
       throw new IllegalStateException("Authenticated login has inconsistent logical ownership");
     }
   }
 
-  private static ZeroMap enroll(String identity, Connection session) {
+  private static ZeroMap enroll(String identity, Connection connection) {
     var server = ServerImpl.getInstance();
     var player = server.getPlayerManager().getPlayerByIdentity(identity);
     player.setProperty(ConfiguredTransportRecovery.SCORE, 0);
     var binding = server.getPlayerLifecycleManager().currentBinding(identity).orElseThrow();
-    if (binding.physicalConnectionId() != session.getId()
-        || PlayerOwnership.incarnationOf(player).orElseThrow() != binding.session()) {
+    if (binding.physicalConnectionId() != connection.getId()
+        || PlayerOwnership.incarnationOf(player).orElseThrow() != binding.incarnation()) {
       throw new IllegalStateException("Enrollment has no current physical owner");
     }
     String logical = UUID.randomUUID().toString();
-    binding.session().putAttribute(ConfiguredTransportRecovery.LOGICAL_MARKER, logical);
+    binding.incarnation().putAttribute(ConfiguredTransportRecovery.LOGICAL_MARKER, logical);
     return DataUtility.newZeroMap().putString("token", server.getRecoveryManager().issue(player))
         .putString("logical", logical).putString("physical", Long.toString(binding.physicalConnectionId()));
   }

@@ -108,10 +108,10 @@ public final class MessageIngress extends SystemLogger {
       // Reserve before the asynchronous event; a second pre-admission frame
       // must not compete with the first connection request.
       if (ConnectionContext.require(connection).tryQueueInitialConnectionRequest()) {
-        eventManager.emit(ServerEvent.SESSION_REQUEST_CONNECTION, connection, message);
+        eventManager.emit(ServerEvent.CONNECTION_REQUESTED, connection, message);
       }
     } else if (connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
-      if (Boolean.FALSE.equals(eventManager.emit(ServerEvent.SESSION_READ_MESSAGE, connection, message))) {
+      if (Boolean.FALSE.equals(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message))) {
           networkReaderStatistic.updateReadDroppedPackets(1);
           try {
             connection.close();

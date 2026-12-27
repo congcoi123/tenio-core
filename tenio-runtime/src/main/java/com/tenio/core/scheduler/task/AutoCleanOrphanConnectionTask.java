@@ -34,7 +34,7 @@ import java.io.IOException;
 import java.util.Iterator;
 
 /**
- * For a session which is no longer associated to any player (orphan), this task
+ * For a connection which is no longer associated to any player (orphan), this task
  * will scan in period time and force them to disconnect.
  *
  * @since 2.0.0
@@ -47,40 +47,40 @@ public final class AutoCleanOrphanConnectionTask extends SystemLogger {
   public AutoCleanOrphanConnectionTask() {
   }
 
-  private ConnectionManager sessionManager;
+  private ConnectionManager connectionManager;
 
   /** Runs one cleanup pass. */
   public void scan() {
-    Iterator<Connection> iterator = sessionManager.getSnapshotConnectionsList().listIterator();
+    Iterator<Connection> iterator = connectionManager.getSnapshotConnectionsList().listIterator();
     while (iterator.hasNext()) {
-      Connection session = iterator.next();
-      // Since v0.7.0, it doesn't need to check whether the session is activated
-      if (session.isOrphan()) {
+      Connection connection = iterator.next();
+      // Since v0.7.0, it doesn't need to check whether the connection is activated
+      if (connection.isOrphan()) {
         try {
           if (isDebugEnabled()) {
-            debug("AUTO CLEAN ORPHAN SESSION",
-                "Session ", session.getId(), " is going to be forced to remove by the cleaning task");
+            debug("AUTO CLEAN ORPHAN PLAYER",
+                "Connection ", connection.getId(), " is going to be forced to remove by the cleaning task");
           }
-          session.close(ConnectionDisconnectMode.ORPHAN, PlayerDisconnectMode.CONNECTION_LOST);
+          connection.close(ConnectionDisconnectMode.ORPHAN, PlayerDisconnectMode.CONNECTION_LOST);
         } catch (IOException exception) {
           if (isErrorEnabled()) {
-            error(exception, session.toString());
+            error(exception, connection.toString());
           }
         } finally {
-          // A terminated session cannot emit SESSION_WILL_BE_CLOSED again. Remove it
+          // A terminated connection cannot emit CONNECTION_CLOSE_REQUESTED again. Remove it
           // directly so it cannot remain in the manager and be selected forever.
-          ConnectionContext.require(session).remove();
+          ConnectionContext.require(connection).remove();
         }
       }
     }
   }
 
   /**
-   * Set the session manager.
+   * Set the connection manager.
    *
-   * @param sessionManager the session manager
+   * @param connectionManager the connection manager
    */
-  public void setConnectionManager(ConnectionManager sessionManager) {
-    this.sessionManager = sessionManager;
+  public void setConnectionManager(ConnectionManager connectionManager) {
+    this.connectionManager = connectionManager;
   }
 }

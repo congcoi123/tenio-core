@@ -56,17 +56,17 @@ import java.net.InetSocketAddress;
 public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
 
   private final EventManager eventManager;
-  private final HistoricalWebSocketConnections sessionManager;
+  private final HistoricalWebSocketConnections connectionManager;
   private final ConnectionFilter connectionFilter;
   private final MessageIngress messageIngress;
   private final NettyWsHandlerPrivateLogger logger;
   private final NettyClientConnectionBridge connectionBridge = new NettyClientConnectionBridge();
 
-  private NettyWsHandler(EventManager eventManager, HistoricalWebSocketConnections sessionManager,
+  private NettyWsHandler(EventManager eventManager, HistoricalWebSocketConnections connectionManager,
                          ConnectionFilter connectionFilter, BinaryPacketDecoder binaryPacketDecoder,
                          NetworkReaderStatistic networkReaderStatistic) {
     this.eventManager = eventManager;
-    this.sessionManager = sessionManager;
+    this.connectionManager = connectionManager;
     this.connectionFilter = connectionFilter;
     messageIngress = new MessageIngress(eventManager, binaryPacketDecoder, networkReaderStatistic);
     logger = new NettyWsHandlerPrivateLogger();
@@ -76,31 +76,31 @@ public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
    * Creates a new instance of the websocket handler.
    *
    * @param eventManager           the instance of {@link EventManager}
-   * @param sessionManager         the instance of {@link HistoricalWebSocketConnections}
+   * @param connectionManager         the instance of {@link HistoricalWebSocketConnections}
    * @param connectionFilter       the instance of {@link ConnectionFilter}
    * @param binaryPacketDecoder    the instance of {@link BinaryPacketDecoder}
    * @param networkReaderStatistic the instance of {@link NetworkReaderStatistic}
    * @return a new instance of {@link NettyWsHandler}
    */
-  public static NettyWsHandler newInstance(EventManager eventManager, HistoricalWebSocketConnections sessionManager,
+  public static NettyWsHandler newInstance(EventManager eventManager, HistoricalWebSocketConnections connectionManager,
                                            ConnectionFilter connectionFilter,
                                            BinaryPacketDecoder binaryPacketDecoder,
                                            NetworkReaderStatistic networkReaderStatistic) {
-    return new NettyWsHandler(eventManager, sessionManager, connectionFilter,
+    return new NettyWsHandler(eventManager, connectionManager, connectionFilter,
         binaryPacketDecoder, networkReaderStatistic);
   }
 
   @Override
   public void channelInactive(ChannelHandlerContext ctx) {
     connectionBridge.channelInactive(ctx.channel(), null);
-    var session = sessionManager.getConnectionByWebSocket(ctx.channel());
-    // if the socket is handled by its session, let the session processes
-    if (session != null && session.isActivated()) {
+    var connection = connectionManager.getConnectionByWebSocket(ctx.channel());
+    // if the socket is handled by its connection, let the connection processes
+    if (connection != null && connection.isActivated()) {
       try {
-        session.close(ConnectionDisconnectMode.LOST_IN_READ, PlayerDisconnectMode.CONNECTION_LOST);
+        connection.close(ConnectionDisconnectMode.LOST_IN_READ, PlayerDisconnectMode.CONNECTION_LOST);
       } catch (IOException exception) {
         if (logger.isErrorEnabled()) {
-          logger.error(exception, "Session: ", session.toString());
+          logger.error(exception, "Connection: ", connection.toString());
         }
       }
     } else {
@@ -120,14 +120,14 @@ public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
       if (raw instanceof CloseWebSocketFrame close) {
         ctx.writeAndFlush(close.retain()).addListener(future -> {
           try {
-            var session = sessionManager.getConnectionByWebSocket(ctx.channel());
-            if (session != null && session.isActivated()) {
-              session.close(ConnectionDisconnectMode.CLIENT_REQUEST,
+            var connection = connectionManager.getConnectionByWebSocket(ctx.channel());
+            if (connection != null && connection.isActivated()) {
+              connection.close(ConnectionDisconnectMode.CLIENT_REQUEST,
                   PlayerDisconnectMode.CLIENT_REQUEST);
             }
           } catch (IOException exception) {
             if (logger.isErrorEnabled()) {
-              logger.error(exception, "Unable to close WebSocket session");
+              logger.error(exception, "Unable to close WebSocket connection");
             }
           } finally {
             ctx.close();
@@ -154,9 +154,9 @@ public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
         return;
       }
 
-      var session = sessionManager.getConnectionByWebSocket(ctx.channel());
+      var connection = connectionManager.getConnectionByWebSocket(ctx.channel());
 
-      if (session == null) {
+      if (connection == null) {
         try {
           var address = ((InetSocketAddress) ctx.channel().remoteAddress())
               .getAddress().getHostAddress();
@@ -172,10 +172,10 @@ public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
           return;
         }
 
-        session = sessionManager.createWebSocketConnection(ctx.channel());
+        connection = connectionManager.createWebSocketConnection(ctx.channel());
       }
 
-      messageIngress.receive(session, binaries);
+      messageIngress.receive(connection, binaries);
     } finally {
       ReferenceCountUtil.release(raw);
     }
@@ -183,16 +183,16 @@ public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
 
   @Override
   public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-    var session = sessionManager.getConnectionByWebSocket(ctx.channel());
-    if (session != null) {
+    var connection = connectionManager.getConnectionByWebSocket(ctx.channel());
+    if (connection != null) {
       if (logger.isErrorEnabled()) {
-        logger.error(cause, "Session: ", session.toString());
+        logger.error(cause, "Connection: ", connection.toString());
       }
         try {
-            session.close();
+            connection.close();
         } catch (IOException exception) {
           if (logger.isErrorEnabled()) {
-            logger.error(exception, "Session closed with error: ", session.toString());
+            logger.error(exception, "Connection closed with error: ", connection.toString());
           }
         }
     } else {

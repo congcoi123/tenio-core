@@ -82,7 +82,7 @@ public final class StagedPlayerEndpoint {
          *
          * @param connection physical reply and close handle, which may be used for pre-association
          *                   protocol messages only under the caller's policy
-         * @param player application session handle for approved association and fenced player writes
+         * @param player application connection handle for approved association and fenced player writes
          * @return the application's byte and close handling
          */
         StreamPacketEndpoint.ApplicationBinding open(

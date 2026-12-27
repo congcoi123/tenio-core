@@ -30,39 +30,40 @@ import com.tenio.core.entity.setting.strategy.RoomPlayerSlotGeneratedStrategy;
 /**
  * Creates the default slot strategy, which uses the default participant slot.
  */
-public final class DefaultRoomPlayerSlotGeneratedStrategy
-    implements RoomPlayerSlotGeneratedStrategy {
+public final class DefaultRoomPlayerSlotGeneratedStrategy implements RoomPlayerSlotGeneratedStrategy {
 
-  private Room room;
+    private Room room;
 
-  /** Creates the default slot strategy, which uses the default participant slot. */
-  public DefaultRoomPlayerSlotGeneratedStrategy() {
-  }
+    /**
+     * Creates the default slot strategy, which uses the default participant slot.
+     */
+    public DefaultRoomPlayerSlotGeneratedStrategy() {
+    }
 
-  @Override
-  public void initialize() {
-  }
+    @Override
+    public void initialize() {
+    }
 
-  @Override
-  public int getFreePlayerSlotInRoom() {
-    return 0;
-  }
+    @Override
+    public int getFreePlayerSlotInRoom() {
+        return 0;
+    }
 
-  @Override
-  public void freeSlotWhenPlayerLeft(int slot) {
-  }
+    @Override
+    public void freeSlotWhenPlayerLeft(int slot) {
+    }
 
-  @Override
-  public void tryTakeSlot(int slot) {
-  }
+    @Override
+    public void tryTakeSlot(int slot) {
+    }
 
-  @Override
-  public Room getRoom() {
-    return room;
-  }
+    @Override
+    public Room getRoom() {
+        return room;
+    }
 
-  @Override
-  public void setRoom(Room room) {
-    this.room = room;
-  }
+    @Override
+    public void setRoom(Room room) {
+        this.room = room;
+    }
 }

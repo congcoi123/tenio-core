@@ -24,12 +24,12 @@ THE SOFTWARE.
 
 package com.tenio.core.bootstrap.annotation;
 
-import static java.lang.annotation.ElementType.TYPE;
-import static java.lang.annotation.RetentionPolicy.RUNTIME;
-
 import java.lang.annotation.Documented;
 import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
+
+import static java.lang.annotation.ElementType.TYPE;
+import static java.lang.annotation.RetentionPolicy.RUNTIME;
 
 /**
  * Annotation used to mark classes that implement system command handlers. Classes annotated with
@@ -76,43 +76,43 @@ import java.lang.annotation.Target;
 @Documented
 public @interface SystemCommand {
 
-  /**
-   * Startup profiles allowing this annotated element to participate. An empty array or blank
-   * restriction is unrestricted. Values are trimmed, case-sensitive OR alternatives; each entry may
-   * also contain comma-separated names. Java supports a single string shorthand or an array, but
-   * annotation defaults cannot be null. Selection precedes construction, factory invocation,
-   * registration and injection and does not replace bean qualifiers.
-   *
-   * @return accepted startup names, or an empty array for every profile
-   */
-  String[] profile() default {};
+    /**
+     * Startup profiles allowing this annotated element to participate. An empty array or blank
+     * restriction is unrestricted. Values are trimmed, case-sensitive OR alternatives; each entry may
+     * also contain comma-separated names. Java supports a single string shorthand or an array, but
+     * annotation defaults cannot be null. Selection precedes construction, factory invocation,
+     * registration and injection and does not replace bean qualifiers.
+     *
+     * @return accepted startup names, or an empty array for every profile
+     */
+    String[] profile() default {};
 
-  /**
-   * The label used to identify and invoke the system command. This label must be unique across all
-   * registered system commands.
-   *
-   * @return the command label
-   */
-  String label() default "";
+    /**
+     * The label used to identify and invoke the system command. This label must be unique across all
+     * registered system commands.
+     *
+     * @return the command label
+     */
+    String label() default "";
 
-  /**
-   * Retrieves a list of usage for the command.
-   *
-   * @return an array of {@link String} instructions that the command is supporting
-   */
-  String[] usage() default {""};
+    /**
+     * Retrieves a list of usage for the command.
+     *
+     * @return an array of {@link String} instructions that the command is supporting
+     */
+    String[] usage() default {""};
 
-  /**
-   * Retrieves the command's description.
-   *
-   * @return the {@link String} command's description
-   */
-  String description() default "";
+    /**
+     * Retrieves the command's description.
+     *
+     * @return the {@link String} command's description
+     */
+    String description() default "";
 
-  /**
-   * Whether the command will be run in background.
-   *
-   * @return {@code true} when the command will be run in a separated thread, otherwise, returns {@code false}
-   */
-  boolean isBackgroundRunning() default false;
+    /**
+     * Whether the command will be run in background.
+     *
+     * @return {@code true} when the command will be run in a separated thread, otherwise, returns {@code false}
+     */
+    boolean isBackgroundRunning() default false;
 }

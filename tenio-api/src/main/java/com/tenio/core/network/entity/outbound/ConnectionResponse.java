@@ -35,7 +35,7 @@ import java.util.Collection;
  * transport control or final reliable replies. Ordinary game messages use {@link Response}.
  *
  * <p>These addresses never follow a reconnect. The builder is single-caller and not thread-safe.
- * No logical player or session addressing is exposed through this contract.
+ * Use this contract to address a specific physical endpoint.
  *
  * @since 2.0.0
  */

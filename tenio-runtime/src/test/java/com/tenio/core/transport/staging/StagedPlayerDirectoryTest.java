@@ -41,7 +41,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Exercises staged player directory behavior through {@code initialInputIsAllowedButPlayerWriterRequiresApproval},
- * {@code replacementFencesWritesAndLateRetirementWithoutChangingSession}, {@code
+ * {@code replacementFencesWritesAndLateRetirementWithoutChangingIncarnation}, {@code
  * admittedWriteCanFinishOnlyOnItsOriginalConnection} and related scenarios.
  */
 class StagedPlayerDirectoryTest {
@@ -73,10 +73,10 @@ class StagedPlayerDirectoryTest {
   }
 
   /**
-   * Tests replacement fences writes and late retirement without changing session.
+   * Tests replacement fences writes and late retirement without changing connection.
    */
   @Test
-  void replacementFencesWritesAndLateRetirementWithoutChangingSession() {
+  void replacementFencesWritesAndLateRetirementWithoutChangingConnection() {
     var directory = new StagedPlayerDirectory();
     var firstWrites = new ArrayList<Integer>();
     var nextWrites = new ArrayList<Integer>();
@@ -86,7 +86,7 @@ class StagedPlayerDirectoryTest {
     var next = directory.attach(new ConnectionId("next"), recording(nextWrites));
     var owner = next.associate("approved");
 
-    assertEquals(old.sessionId(), owner.sessionId());
+    assertEquals(old.incarnationId(), owner.incarnationId());
     assertTrue(owner.generation() > old.generation());
     assertFalse(first.acceptsInput());
     assertInstanceOf(IllegalStateException.class, rejected(first, 9));

@@ -107,32 +107,32 @@ public final class ConnectionEventHandler {
 
     eventConnectionEstablishedResultOp.ifPresent(
         event -> eventManager.on(ServerEvent.CONNECTION_ESTABLISHED_RESULT, params -> {
-          var session = (Connection) params[0];
+          var connection = (Connection) params[0];
           var message = (DataCollection) params[1];
           var result = (ConnectionEstablishedResult) params[2];
 
-          event.onConnectionEstablishedResult(session, message, result);
+          event.onConnectionEstablishedResult(connection, message, result);
 
           return null;
         }));
 
     eventConnectionWillBeClosedOp.ifPresent(
         event -> eventManager.on(ServerEvent.CONNECTION_WILL_BE_CLOSED, params -> {
-          var session = (Connection) params[0];
+          var connection = (Connection) params[0];
           var mode = (PlayerDisconnectMode) params[1];
 
-          event.onConnectionWillBeClosed(session, mode);
+          event.onConnectionWillBeClosed(connection, mode);
 
           return null;
         }));
 
     eventWriteMessageToConnectionOp.ifPresent(
-        event -> eventManager.on(ServerEvent.SESSION_WRITE_MESSAGE, params -> {
-          var session = (Connection) params[0];
+        event -> eventManager.on(ServerEvent.CONNECTION_WRITE_MESSAGE, params -> {
+          var connection = (Connection) params[0];
           var packet = (Packet) params[1];
-          ConnectionContext.require(session).setLastWriteTime(TimeUtility.currentTimeMillis());
+          ConnectionContext.require(connection).setLastWriteTime(TimeUtility.currentTimeMillis());
 
-          event.onWriteMessageToConnection(session, packet);
+          event.onWriteMessageToConnection(connection, packet);
 
           return null;
         }));

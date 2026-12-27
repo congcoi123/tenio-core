@@ -27,13 +27,13 @@ package com.tenio.core.cluster;
 /**
  * Cumulative local observations of one configured peer.
  *
- * @param completed successful outbound responses
- * @param failed failed requests, including timeouts and remote rejections
- * @param rejected requests refused before dispatch
- * @param pending requests currently admitted
- * @param sentBytes request payload bytes sent
+ * @param completed     successful outbound responses
+ * @param failed        failed requests, including timeouts and remote rejections
+ * @param rejected      requests refused before dispatch
+ * @param pending       requests currently admitted
+ * @param sentBytes     request payload bytes sent
  * @param receivedBytes response payload bytes received
- * @param elapsedNanos total time spent on admitted outbound operations
+ * @param elapsedNanos  total time spent on admitted outbound operations
  * @since 2.0.0
  */
 public record PeerStatistics(long completed, long failed, long rejected, long pending,

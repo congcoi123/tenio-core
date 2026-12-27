@@ -43,7 +43,7 @@ Use the [installation guide](../README.md#installation) to build the runtime
 in an isolated Maven repository. The embedded adapters are documented in
 [integrations](../README.md#framework-integrations). Test the actual server and
 client with the application codec, authentication, deployment configuration and
-gameplay. Core session recovery is process-local; it does not restore durable
+gameplay. Core Player recovery is process-local; it does not restore durable
 game state after a process restart.
 
 The optional adapters are separate Maven builds. On Windows, run from the Core
@@ -77,7 +77,7 @@ and recovery behavior before deploying a game server.
 
 ### Primary TCP transition
 Verify the named `nio-tcp` normal-port launcher, authenticated UDP, WebSocket,
-session recovery and standalone packaging. Repeat with Ashihara's normal TCP
+Player recovery and standalone packaging. Repeat with Ashihara's normal TCP
 listener, desktop movement, reconnect, border crossing and pressure tests.
 The former Zero engine is retained only in benchmark source. The current NIO
 path supports the exclusive default and validated multi-channel topology.

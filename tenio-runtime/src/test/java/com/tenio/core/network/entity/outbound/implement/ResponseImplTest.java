@@ -199,59 +199,59 @@ class ResponseImplTest {
      */
     @Test
     void testSetRecipientStreamGoesToReliableConnections() {
-        Connection session = mock(ConnectionContext.class);
-        when(session.hasReliableRoute()).thenReturn(true);
-        when(session.hasDatagramRoute()).thenReturn(false);
+        Connection connection = mock(ConnectionContext.class);
+        when(connection.hasReliableRoute()).thenReturn(true);
+        when(connection.hasDatagramRoute()).thenReturn(false);
 
-        response.setRecipientConnection(session);
+        response.setRecipientConnection(connection);
 
         assertNotNull(response.getRecipientReliableConnections());
-        assertTrue(response.getRecipientReliableConnections().contains(session));
+        assertTrue(response.getRecipientReliableConnections().contains(connection));
         assertNull(response.getRecipientDatagramConnections());
     }
 
     /**
-     * Tests set recipient session tcp with udp and prioritized udp goes to datagram sessions.
+     * Tests set recipient connection tcp with udp and prioritized udp goes to datagram connections.
      */
     @Test
-    void testSetRecipientSessionTcpWithUdpAndPrioritizedUdpGoesToDatagramSessions() {
-        Connection session = mock(ConnectionContext.class);
-        when(session.hasReliableRoute()).thenReturn(true);
-        when(session.hasDatagramRoute()).thenReturn(true);
+    void testSetRecipientConnectionTcpWithUdpAndPrioritizedUdpGoesToDatagramConnections() {
+        Connection connection = mock(ConnectionContext.class);
+        when(connection.hasReliableRoute()).thenReturn(true);
+        when(connection.hasDatagramRoute()).thenReturn(true);
 
-        response.route(DeliveryRoute.PREFER_DATAGRAM).setRecipientConnection(session);
+        response.route(DeliveryRoute.PREFER_DATAGRAM).setRecipientConnection(connection);
 
         assertNotNull(response.getRecipientDatagramConnections());
-        assertTrue(response.getRecipientDatagramConnections().contains(session));
+        assertTrue(response.getRecipientDatagramConnections().contains(connection));
         assertNull(response.getRecipientReliableConnections());
     }
 
     /**
-     * Tests set recipient session tcp with udp and only udp goes to datagram sessions.
+     * Tests set recipient connection tcp with udp and only udp goes to datagram connections.
      */
     @Test
-    void testSetRecipientSessionTcpWithUdpAndOnlyUdpGoesToDatagramSessions() {
-        Connection session = mock(ConnectionContext.class);
-        when(session.hasReliableRoute()).thenReturn(true);
-        when(session.hasDatagramRoute()).thenReturn(true);
+    void testSetRecipientConnectionTcpWithUdpAndOnlyUdpGoesToDatagramConnections() {
+        Connection connection = mock(ConnectionContext.class);
+        when(connection.hasReliableRoute()).thenReturn(true);
+        when(connection.hasDatagramRoute()).thenReturn(true);
 
-        response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(session);
+        response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(connection);
 
         assertNotNull(response.getRecipientDatagramConnections());
-        assertTrue(response.getRecipientDatagramConnections().contains(session));
+        assertTrue(response.getRecipientDatagramConnections().contains(connection));
         assertNull(response.getRecipientReliableConnections());
     }
 
     /**
-     * Tests set recipient session without udp is ignored when only udp.
+     * Tests set recipient connection without udp is ignored when only udp.
      */
     @Test
-    void testSetRecipientSessionWithoutUdpIsIgnoredWhenOnlyUdp() {
-        Connection session = mock(ConnectionContext.class);
-        when(session.hasReliableRoute()).thenReturn(true);
-        when(session.hasDatagramRoute()).thenReturn(false);
+    void testSetRecipientConnectionWithoutUdpIsIgnoredWhenOnlyUdp() {
+        Connection connection = mock(ConnectionContext.class);
+        when(connection.hasReliableRoute()).thenReturn(true);
+        when(connection.hasDatagramRoute()).thenReturn(false);
 
-        response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(session);
+        response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(connection);
 
         assertNull(response.getRecipientReliableConnections());
         assertNull(response.getRecipientDatagramConnections());
@@ -262,11 +262,11 @@ class ResponseImplTest {
      */
     @Test
     void testSetRecipientWebSocketIsIgnoredWhenOnlyUdp() {
-        Connection session = mock(ConnectionContext.class);
+        Connection connection = mock(ConnectionContext.class);
 
-        when(session.hasReliableRoute()).thenReturn(true);
+        when(connection.hasReliableRoute()).thenReturn(true);
 
-        response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(session);
+        response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(connection);
 
         assertNull(response.getRecipientReliableConnections());
         assertNull(response.getRecipientDatagramConnections());
@@ -277,14 +277,14 @@ class ResponseImplTest {
      */
     @Test
     void testSetRecipientMessageGoesToReliableConnections() {
-        Connection session = mock(ConnectionContext.class);
+        Connection connection = mock(ConnectionContext.class);
 
-        when(session.hasReliableRoute()).thenReturn(true);
+        when(connection.hasReliableRoute()).thenReturn(true);
 
-        response.setRecipientConnection(session);
+        response.setRecipientConnection(connection);
 
         assertNotNull(response.getRecipientReliableConnections());
-        assertTrue(response.getRecipientReliableConnections().contains(session));
+        assertTrue(response.getRecipientReliableConnections().contains(connection));
         assertNull(response.getRecipientDatagramConnections());
     }
 
@@ -304,10 +304,10 @@ class ResponseImplTest {
     }
 
     /**
-     * Tests set recipient sessions adds multiple.
+     * Tests set recipient connections adds multiple.
      */
     @Test
-    void testSetRecipientSessionsAddsMultiple() {
+    void testSetRecipientConnectionsAddsMultiple() {
         Connection s1 = mock(ConnectionContext.class);
         Connection s2 = mock(ConnectionContext.class);
         when(s1.hasReliableRoute()).thenReturn(true);

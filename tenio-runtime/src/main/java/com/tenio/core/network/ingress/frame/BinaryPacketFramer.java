@@ -54,14 +54,14 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
   private PacketFramingListener packetFramingListener;
 
   /**
-   * Processes streaming binaries data sent from sessions.
+   * Processes streaming binaries data sent from connections.
    *
-   * @param session  the {@link Connection} sends data
+   * @param connection  the {@link Connection} sends data
    * @param binaries the binaries data is being sent. This might not be completed, so the process
    *                 will ensure it chunks or waits for the data to finally provide a full packet
    */
-  public void framing(Connection session, byte[] binaries) {
-    ConnectionContext context = ConnectionContext.require(session);
+  public void framing(Connection connection, byte[] binaries) {
+    ConnectionContext context = ConnectionContext.require(connection);
     PacketReadState readState = context.getPacketReadState();
 
     try {
@@ -101,8 +101,8 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
 
   /** {@inheritDoc} */
   @Override
-  public void frame(Connection session, byte[] bytes) {
-    framing(session, bytes);
+  public void frame(Connection connection, byte[] bytes) {
+    framing(connection, bytes);
   }
 
   /**
@@ -132,26 +132,26 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
     this.packetFramingListener = packetFramingListener;
   }
 
-  private ProcessedPacket handleNewPacket(ConnectionContext session, byte[] binaries) {
+  private ProcessedPacket handleNewPacket(ConnectionContext connection, byte[] binaries) {
     PacketHeader packetHeader = CodecUtility.decodeFirstHeaderByte(binaries[0]);
     if (!packetHeader.hasLengthPrefixed()) {
       throw new IllegalArgumentException("The packet must have data length prefixed value " +
           "attached in the header to process");
     }
-    session.getPendingPacket().setPacketHeader(packetHeader);
+    connection.getPendingPacket().setPacketHeader(packetHeader);
     binaries = ByteUtility.resizeBytesArray(binaries, 1, binaries.length - 1);
 
-    ProcessedPacket processedPacket = session.getProcessedPacket();
+    ProcessedPacket processedPacket = connection.getProcessedPacket();
     processedPacket.setPacketReadState(PacketReadState.WAIT_DATA_SIZE);
     processedPacket.setData(binaries);
 
     return processedPacket;
   }
 
-  private ProcessedPacket handleDataSize(ConnectionContext session, byte[] binaries) {
+  private ProcessedPacket handleDataSize(ConnectionContext connection, byte[] binaries) {
     PacketReadState packetReadState = PacketReadState.WAIT_DATA;
 
-    PendingPacket pendingPacket = session.getPendingPacket();
+    PendingPacket pendingPacket = connection.getPendingPacket();
     int dataSize = -1;
     // default header bytes are Short.BYTES, we consider it's big size on the next
     // step
@@ -170,7 +170,7 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
 
     // got data size, can wait to collect packet data bytes
     if (dataSize != -1) {
-      // this.validateIncomingDataSize(session, dataSize);
+      // this.validateIncomingDataSize(connection, dataSize);
       pendingPacket.setExpectedLength(dataSize);
       // we allocate an enough size of bytes for the buffer to handle packet data
       // later
@@ -188,16 +188,16 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
       binaries = new byte[0];
     }
 
-    ProcessedPacket processedPacket = session.getProcessedPacket();
+    ProcessedPacket processedPacket = connection.getProcessedPacket();
     processedPacket.setPacketReadState(packetReadState);
     processedPacket.setData(binaries);
 
     return processedPacket;
   }
 
-  private ProcessedPacket handleDataSizeFragment(ConnectionContext session, byte[] binaries) {
+  private ProcessedPacket handleDataSizeFragment(ConnectionContext connection, byte[] binaries) {
     PacketReadState packetReadState = PacketReadState.WAIT_DATA_SIZE_FRAGMENT;
-    PendingPacket pendingPacket = session.getPendingPacket();
+    PendingPacket pendingPacket = connection.getPendingPacket();
     ByteBuffer headerBytesBuffer = pendingPacket.getBuffer();
 
     int remainingBytesNeedForHeader = pendingPacket.getPacketHeader().isBigSized()
@@ -217,7 +217,7 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
           : Short.toUnsignedInt(headerBytesBuffer.getShort());
 
       // got data size, can wait to collect packet data bytes
-      // this.validateIncomingDataSize(session, dataSize);
+      // this.validateIncomingDataSize(connection, dataSize);
       pendingPacket.setExpectedLength(dataSize);
       // we allocate an enough size of bytes for the buffer to handle packet data
       // later
@@ -239,16 +239,16 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
       binaries = new byte[0];
     }
 
-    ProcessedPacket processedPacket = session.getProcessedPacket();
+    ProcessedPacket processedPacket = connection.getProcessedPacket();
     processedPacket.setPacketReadState(packetReadState);
     processedPacket.setData(binaries);
 
     return processedPacket;
   }
 
-  private ProcessedPacket handlePacketData(ConnectionContext session, byte[] binaries) {
+  private ProcessedPacket handlePacketData(ConnectionContext connection, byte[] binaries) {
     PacketReadState packetReadState = PacketReadState.WAIT_DATA;
-    PendingPacket pendingPacket = session.getPendingPacket();
+    PendingPacket pendingPacket = connection.getPendingPacket();
     PacketHeader packetHeader = pendingPacket.getPacketHeader();
     ByteBuffer dataBuffer = pendingPacket.getBuffer();
 
@@ -271,7 +271,7 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
       DataCollection dataCollection = binaryPacketDecoder.decode(packetHeader, dataBuffer.array());
 
       // result a framed packet data
-      packetFramingListener.onFramedResult(session, dataCollection);
+      packetFramingListener.onFramedResult(connection, dataCollection);
 
       // change state for the next process, a new cycle
       packetReadState = PacketReadState.WAIT_NEW_PACKET;
@@ -292,7 +292,7 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
       binaries = new byte[0];
     }
 
-    ProcessedPacket processedPacket = session.getProcessedPacket();
+    ProcessedPacket processedPacket = connection.getProcessedPacket();
     processedPacket.setPacketReadState(packetReadState);
     processedPacket.setData(binaries);
 

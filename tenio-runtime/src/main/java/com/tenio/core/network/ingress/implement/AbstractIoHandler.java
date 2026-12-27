@@ -35,9 +35,9 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
 public abstract class AbstractIoHandler extends AbstractManager {
 
   /**
-   * The session manager.
+   * The connection manager.
    */
-  protected ConnectionManager sessionManager;
+  protected ConnectionManager connectionManager;
   /**
    * The network reader statistic.
    */
@@ -53,12 +53,12 @@ public abstract class AbstractIoHandler extends AbstractManager {
   }
 
   /**
-   * Set the session manager.
+   * Set the connection manager.
    *
-   * @param sessionManager the session manager
+   * @param connectionManager the connection manager
    */
-  public void setConnectionManager(ConnectionManager sessionManager) {
-    this.sessionManager = sessionManager;
+  public void setConnectionManager(ConnectionManager connectionManager) {
+    this.connectionManager = connectionManager;
   }
 
   /**

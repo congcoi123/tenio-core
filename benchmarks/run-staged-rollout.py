@@ -31,7 +31,7 @@ PILOT_SCENARIOS = SCENARIOS.with_name("LocalStagingPilotScenarios.java")
 PROCESS_SCENARIOS = SCENARIOS.with_name("LocalPilotProcessScenarios.java")
 RECOVERY_SCENARIOS = SCENARIOS.with_name("LocalPilotRecoveryScenarios.java")
 RETIREMENT_SCENARIOS = SCENARIOS.with_name("StagedRetirementScenarios.java")
-PARTS = ("api", "capability", "channel", "configuration", "lifecycle", "nio", "session", "staging")
+PARTS = ("api", "capability", "channel", "configuration", "lifecycle", "nio", "binding", "staging")
 PROTOCOL = ("GenerationFencedReliablePacketWriter", "OrderedReliablePacketWriter",
             "ReliableStreamPacketWriter", "ReliablePacketWriter", "ReliablePacketStream",
             "SerialPacketIngress", "StagedPacketRoute")
@@ -156,7 +156,8 @@ def run_rollout(java, runs, invoke=subprocess.run):
         if not re.search(r'version "21(?:[.+"-])', version.stdout + version.stderr):
             raise ValueError("Run this check on Java 21")
         sources = sorted(path for part in PARTS for path in main_sources("transport/" + part))
-        sources += main_sources("session/internal")
+        sources += [path for path in main_sources("entity/internal") if path.stem in {
+            "PlayerIncarnation", "DefaultPlayerIncarnation", "PlayerIncarnationRegistry"}]
         sources += [ROOT / "benchmarks/src/test/java/com/tenio/core/transport/staging" / name
                 for name in ("HistoricalCapacity.java", "HistoricalSelection.java",
                              "LocalStagingPilot.java", "StagedPlayerEndpoint.java", "StagedPlayerDirectory.java")]

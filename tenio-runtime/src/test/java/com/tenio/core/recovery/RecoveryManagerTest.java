@@ -366,7 +366,7 @@ class RecoveryManagerTest {
         }
 
         @Override
-        public Credentials credentials(Connection session, DataCollection message) {
+        public Credentials credentials(Connection connection, DataCollection message) {
             return null;
         }
 
@@ -376,7 +376,7 @@ class RecoveryManagerTest {
         }
 
         @Override
-        public void resumed(Player player, Connection session, RecoveryManager.Result result) {
+        public void resumed(Player player, Connection connection, RecoveryManager.Result result) {
         }
     }
 }

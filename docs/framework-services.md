@@ -1,6 +1,6 @@
 # Framework services
 
-TenIO Core provides command execution, authenticated session recovery, queued delivery,
+TenIO Core provides command execution, authenticated Player recovery, queued delivery,
 performance archives, public room discovery and typed replicated state. This guide covers their
 APIs, configuration, resource bounds and integration with application protocols. Each section
 explains the startup configuration or API call that activates its service. The framework preserves
@@ -28,7 +28,7 @@ event. Core caches whether commands exist at startup. See the README extension/d
 | Mode | Contract |
 | --- | --- |
 | `INLINE` (default) | Existing synchronous execution on the caller. No dispatcher is created when every command is inline. |
-| `SESSION` | Shared FIFO mailbox across commands using this mode for one authenticated Player incarnation. |
+| `PLAYER` | Shared FIFO mailbox across commands using this mode for one authenticated Player incarnation. |
 | `ROOM` | Shared FIFO mailbox across commands using this mode for one room, including different players/handlers. Membership and an admitted Connection are required. |
 | `CONCURRENT` | Independent virtual-thread invocations, subject to the shared admission bound. |
 
@@ -182,7 +182,7 @@ apply the application OutboundQueue policy; the options must not be relied upon 
 
 `performance` is independent of `metrics` and `history`. The Injector selects `PerformanceJob`; its
 five-second cadence is a private annotation constant, not an XML scheduler entry. Samples cover
-players, rooms, sessions, process CPU, heap, cumulative GC time, byte rates, cumulative drop counts
+players, rooms, connections, process CPU, heap, cumulative GC time, byte rates, cumulative drop counts
 outstanding opted-in commands, lifetime execution failure counts, and coarse command execution p95/maximum durations. Rates use actual elapsed monotonic time. Command timing is enabled only by monitor/performance; it uses a fixed 64-bucket histogram. Its p95 is a power-of-two upper bound over completed calls since monitoring began, not a rolling exact percentile. The first rate sample
 is zero because no prior sample exists. Unsupported process CPU is recorded as -1.
 
@@ -319,7 +319,7 @@ Player remains fenced to the original connection even if the command is still ru
 reconnection. Capture an address before handing work to an independent asynchronous task if it
 must remain tied to that generation. The public Player API exposes an opaque
 incarnation ID; application metadata belongs in Player properties, not a second
-public Session object. See [lifecycle](lifecycle/README.md).
+separate authenticated participant object. See [lifecycle](lifecycle/README.md).
 
 Select delivery capability with `route(DeliveryRoute.RELIABLE)` (default),
 `PREFER_DATAGRAM`, or `DATAGRAM_ONLY`. This is independent of queued-message
