@@ -44,7 +44,7 @@ composes these providers and owns the application codec and admission.
 The source and artifact gates reject misplaced provider classes, duplicate
 types, unexpected leaf dependencies and new concrete NIO/Jetty dependencies
 in runtime. Benchmark sources own the historical Zero implementation and its socket settings.
-The API owns Packet, ConnectionRefusal and the public refusal and packet-write events.
+The API owns Packet, ConnectionAdmission, ConnectionRefusal and the unified establishment and packet-write events.
 The launcher tests cover simultaneous named listeners, disabling a companion, exact capacity,
 occupied HTTP and transport ports, fresh-process switchback and authenticated recovery.
 

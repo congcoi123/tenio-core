@@ -16,9 +16,13 @@ Local source version. Publication is pending.
   injection. Room operations preserve the registered Player's login and recovery state.
 - Declare game listeners by name and provider. Remove raw socket XML, pilot startup,
   fixed protocol slots, retired queue settings and the global UDP port.
-- Use `TransportKind`, `DeliveryRoute`, `EventConnectionRefused` and
+- Use `TransportKind`, `DeliveryRoute`, `EventConnectionEstablishedResult` and
   `ServerApi.getDatagramPort(Connection)` for capability-based metadata,
   delivery, refusal and companion discovery.
+- Unify connection admission and all refusal outcomes in
+  `EventConnectionEstablishedResult.onConnectionEstablishedResult(ConnectionAdmission<D>)`.
+  Expected address-policy rejections are typed results rather than exceptions;
+  `isRefused()` also identifies server Player capacity rejection.
 
 ### Networking and execution
 

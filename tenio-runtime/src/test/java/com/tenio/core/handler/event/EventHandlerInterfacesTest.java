@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.handler.event;
 
+import com.tenio.core.entity.define.result.ConnectionAdmission;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tenio.common.data.DataCollection;
@@ -34,7 +35,6 @@ import com.tenio.core.entity.define.mode.PlayerLeaveRoomMode;
 import com.tenio.core.entity.define.mode.RoomRemoveMode;
 import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.entity.define.result.PlayerJoinedRoomResult;
-import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.ConnectionRefusal;
@@ -256,10 +256,10 @@ class EventHandlerInterfacesTest {
   @Test
   @DisplayName("Test EventConnectionEstablishedResult")
   void testEventConnectionEstablishedResult() {
-    EventConnectionEstablishedResult<DataCollection> handler = (connection, message, result) -> {
+    EventConnectionEstablishedResult<DataCollection> handler = admission -> {
     };
-    handler.onConnectionEstablishedResult(Mockito.mock(ConnectionContext.class), Mockito.mock(DataCollection.class),
-        ConnectionEstablishedResult.SUCCESS);
+    handler.onConnectionEstablishedResult(ConnectionAdmission.accepted(
+        Mockito.mock(ConnectionContext.class), Mockito.mock(DataCollection.class)));
   }
 
   /**
@@ -285,14 +285,14 @@ class EventHandlerInterfacesTest {
   }
 
   /**
-   * Tests eventConnectionRefused.
+   * Tests refused establishment using the same event interface.
    */
   @Test
-  @DisplayName("Test EventConnectionRefused")
-  void testEventConnectionRefused() {
-    EventConnectionRefused handler = (channel, exception) -> {
+  @DisplayName("Test refused EventConnectionEstablishedResult")
+  void testRefusedConnectionAdmissionEvent() {
+    EventConnectionEstablishedResult<DataCollection> handler = admission -> {
     };
-    handler.onConnectionRefused(new ConnectionRefusal("peer", "provider", Optional.empty()),
-        Mockito.mock(RefusedConnectionAddressException.class));
+    handler.onConnectionEstablishedResult(ConnectionAdmission.refused(
+        new ConnectionRefusal("peer", "provider", Optional.empty()), ConnectionEstablishedResult.ADDRESS_BANNED));
   }
 }

@@ -24,11 +24,14 @@ THE SOFTWARE.
 
 package com.tenio.core.network.netty.websocket;
 
+import com.tenio.core.network.security.filter.DefaultConnectionFilter;
+import com.tenio.core.network.entity.connection.ConnectionRefusal;
+import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
+import com.tenio.core.entity.define.result.ConnectionAdmission;
 import static com.tenio.core.network.fixture.NettyChannelFixture.newChannel;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -42,7 +45,6 @@ import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.configuration.define.ServerEvent;
-import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
@@ -92,7 +94,7 @@ class NettyWsHandlerTest {
     binaryPacketDecoder = mock(BinaryPacketDecoder.class);
     networkReaderStatistic = mock(NetworkReaderStatistic.class);
     handler = NettyWsHandler.newInstance(
-        eventManager, connectionManager, mock(ConnectionFilter.class),
+        eventManager, connectionManager, new DefaultConnectionFilter(),
         binaryPacketDecoder, networkReaderStatistic);
   }
 
@@ -411,12 +413,12 @@ class NettyWsHandlerTest {
   }
 
   /**
-   * Tests channelRead with null connection and refused connection emits CONNECTION_REFUSED and closes channel.
+   * Tests channelRead with null connection and refused connection emits CONNECTION_ESTABLISHED_RESULT and closes channel.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("channelRead with null connection and refused connection emits CONNECTION_REFUSED and closes channel")
+  @DisplayName("channelRead with null connection and refused connection emits CONNECTION_ESTABLISHED_RESULT and closes channel")
   void testChannelReadWithRefusedConnectionEmitsEventAndClosesChannel() throws Exception {
     ChannelHandlerContext ctx = mock(ChannelHandlerContext.class);
     Channel channel = newChannel();
@@ -439,15 +441,14 @@ class NettyWsHandlerTest {
     // Refused admission must never create a connection.
     when(connectionManager.createWebSocketConnection(channel)).thenReturn(newConnection);
     when(newConnection.isActivated()).thenReturn(false);
-    doThrow(new RefusedConnectionAddressException("refused", "127.0.0.1"))
-        .when(filter).validateAndAddAddress(any());
+    when(filter.validateAndAddAddress(any())).thenReturn(ConnectionEstablishedResult.ADDRESS_BANNED);
 
     assertDoesNotThrow(() -> localHandler.channelRead(ctx, frame));
 
     var provider = new NettyClientConnectionBridge().attach(channel);
-    verify(eventManager).emit(eq(ServerEvent.CONNECTION_REFUSED),
-        eq(provider),
-        any(RefusedConnectionAddressException.class));
+    verify(eventManager).emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, ConnectionAdmission.refused(
+        new ConnectionRefusal(provider.id(), provider.providerId(), provider.remoteAddress()),
+        ConnectionEstablishedResult.ADDRESS_BANNED));
     verify(channel).close();
     verify(connectionManager, never()).createWebSocketConnection(channel);
   }

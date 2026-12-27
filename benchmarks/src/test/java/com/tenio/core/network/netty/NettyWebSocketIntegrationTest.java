@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network.netty;
 
+import com.tenio.core.network.security.filter.DefaultConnectionFilter;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -50,7 +51,6 @@ import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
-import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
 import com.tenio.core.transport.staging.LocalStagingPilot;
@@ -107,7 +107,7 @@ class NettyWebSocketIntegrationTest {
         service.setConsumerWorkerSize(1);
         service.setConnectionManager(mock(HistoricalWebSocketConnections.class));
         service.setPacketDecoder(mock(BinaryPacketDecoder.class));
-        service.setConnectionFilter(mock(ConnectionFilter.class));
+        service.setConnectionFilter(new DefaultConnectionFilter());
         service.setNetworkReaderStatistic(mock(NetworkReaderStatistic.class));
         service.initialize();
         return service;

@@ -53,7 +53,6 @@ import com.tenio.core.handler.event.EventServerTeardown;
 import com.tenio.core.handler.event.EventSwitchParticipantToSpectatorResult;
 import com.tenio.core.handler.event.EventSwitchSpectatorToParticipantResult;
 import com.tenio.core.handler.event.EventSystemMonitoring;
-import com.tenio.core.handler.event.EventConnectionRefused;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
 
 /**
@@ -61,12 +60,6 @@ import com.tenio.core.handler.event.EventWriteMessageToConnection;
  */
 public enum ServerEvent {
 
-  /**
-   * When an incoming physical connection is refused by the address policy before authentication.
-   * @see EventConnectionRefused
-   * @since 2.0.0
-   */
-  CONNECTION_REFUSED,
   /**
    * When a new connection requests to connect to the server.
    */
@@ -103,7 +96,7 @@ public enum ServerEvent {
    */
   SERVER_INITIALIZATION,
   /**
-   * When the server responds a connection request from client side.
+   * When the server reports a connection establishment result, including address refusal.
    *
    * @see EventConnectionEstablishedResult
    */

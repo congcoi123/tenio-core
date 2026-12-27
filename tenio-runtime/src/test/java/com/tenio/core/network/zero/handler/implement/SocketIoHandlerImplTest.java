@@ -24,6 +24,11 @@ THE SOFTWARE.
 
 package com.tenio.core.network.zero.handler.implement;
 
+import static org.mockito.ArgumentMatchers.eq;
+import java.util.Optional;
+import com.tenio.core.network.entity.connection.ConnectionRefusal;
+import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
+import com.tenio.core.entity.define.result.ConnectionAdmission;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -39,7 +44,7 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.exception.RefusedConnectionAddressException;
+import com.tenio.core.network.zero.fixture.HistoricalAddressRejection;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.packet.PacketReadState;
 import com.tenio.core.network.entity.connection.Connection;
@@ -123,17 +128,21 @@ class SocketIoHandlerImplTest {
   }
 
   /**
-   * Tests connectionException with RefusedConnectionAddressException emits CONNECTION_REFUSED.
+   * Tests connectionException with historical address refusal emits CONNECTION_ESTABLISHED_RESULT.
    */
   @Test
-  @DisplayName("connectionException with RefusedConnectionAddressException emits CONNECTION_REFUSED")
+  @DisplayName("connectionException with historical address refusal emits CONNECTION_ESTABLISHED_RESULT")
   void testChannelExceptionWithRefusedConnectionEmitsEvent() {
     ClientConnection connection = mock(ClientConnection.class);
-    RefusedConnectionAddressException exception = mock(RefusedConnectionAddressException.class);
+    when(connection.id()).thenReturn("peer");
+    when(connection.providerId()).thenReturn("historical-zero");
+    when(connection.remoteAddress()).thenReturn(Optional.empty());
+    var exception = new HistoricalAddressRejection(ConnectionEstablishedResult.ADDRESS_BANNED);
 
     handler.connectionException(connection, exception);
 
-    verify(eventManager).emit(ServerEvent.CONNECTION_REFUSED, connection, exception);
+    verify(eventManager).emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, ConnectionAdmission.refused(
+        new ConnectionRefusal("peer", "historical-zero", Optional.empty()), ConnectionEstablishedResult.ADDRESS_BANNED));
   }
 
   /**
@@ -147,8 +156,8 @@ class SocketIoHandlerImplTest {
 
     handler.connectionException(connection, exception);
 
-    verify(eventManager, never()).emit(ServerEvent.CONNECTION_REFUSED, connection,
-        exception);
+    verify(eventManager, never()).emit(
+        eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT), any());
   }
 
   /**

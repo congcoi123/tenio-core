@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
+import com.tenio.core.entity.define.result.ConnectionAdmission;
 import com.tenio.core.transport.channel.DatagramSender;
 import com.tenio.core.configuration.NamedDatagramPlan;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
@@ -195,9 +196,10 @@ class StreamEndpointConnectionTest {
       return Optional.of(player);
     });
     events.on(ServerEvent.CONNECTION_ESTABLISHED_RESULT, parameters -> {
-      assertEquals(ConnectionEstablishedResult.SUCCESS, parameters[2]);
-      var connection = (Connection) parameters[0];
-      var message = (DataCollection) parameters[1];
+      var admission = (ConnectionAdmission<?>) parameters[0];
+      assertEquals(ConnectionEstablishedResult.SUCCESS, admission.result());
+      var connection = admission.connection().orElseThrow();
+      var message = admission.message().orElseThrow();
       assertArrayEquals(login.toBinaries(), message.toBinaries());
       ConnectionContext.require(connection).setName(PLAYER);
       assertTrue(ConnectionContext.require(connection).associatePlayer(player));
@@ -394,6 +396,11 @@ class StreamEndpointConnectionTest {
     network.setPacketDecoder(new BinaryPacketDecoderImpl());
     network.setPacketEncoder(new BinaryPacketEncoderImpl());
     var observed = new LinkedBlockingQueue<Connection>();
+    var results = new LinkedBlockingQueue<ConnectionAdmission<?>>();
+    events.on(ServerEvent.CONNECTION_ESTABLISHED_RESULT, args -> {
+      results.add((ConnectionAdmission<?>) args[0]);
+      return null;
+    });
     events.on(ServerEvent.CONNECTION_REQUESTED, args -> {
       observed.add((Connection) args[0]);
       return null;
@@ -418,6 +425,13 @@ class StreamEndpointConnectionTest {
       staged.stop().toCompletableFuture().get(TIMEOUT, TimeUnit.SECONDS);
       assertEquals(0, network.getConnectionManager().getSnapshotConnectionCount());
       assertTrue(observed.isEmpty());
+      var result = results.poll(TIMEOUT, TimeUnit.SECONDS);
+      assertNotNull(result);
+      assertEquals(ConnectionEstablishedResult.ADDRESS_BANNED, result.result());
+      assertTrue(result.connection().isEmpty());
+      assertTrue(result.message().isEmpty());
+      assertTrue(result.refusal().isPresent());
+      assertTrue(results.isEmpty());
     } finally {
       network.shutdown();
     }

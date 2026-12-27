@@ -116,8 +116,14 @@ The runtime Connection state is INITIALIZED, ACTIVATED or TERMINATED. The
 provider-side physical facade independently tracks OPEN, CLOSING and CLOSED.
 Admission is distinct from authentication; a WebSocket upgrade precedes the
 first complete binary message that initiates framework admission. An address
-policy refusal emits EventConnectionRefused; it is not an upgrade veto or a
-universal counter for login rejection, malformed frames or capacity failures.
+policy refusal emits `EventConnectionEstablishedResult` with a typed
+`ConnectionAdmission` and immutable refused-peer metadata, but without a live
+Connection or initial application message. The same `isRefused()` predicate identifies
+all refusals. Admission outcomes for a registered connection carry the Connection and
+the initial request; server Player capacity refusal allows a final reply before closing.
+The event is not an upgrade veto
+or a universal counter for login rejection, malformed frames, or provider
+capacity failures. Successful recovery remains a separate Player lifecycle event.
 
 ```mermaid
 stateDiagram-v2

@@ -24,7 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network.security.filter;
 
-import com.tenio.core.exception.RefusedConnectionAddressException;
+import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -75,19 +75,17 @@ public class DefaultConnectionFilter implements ConnectionFilter {
   }
 
   @Override
-  public void validateAndAddAddress(String addressIp) {
+  public ConnectionEstablishedResult validateAndAddAddress(String addressIp) {
     synchronized (addressLock) {
       if (bannedAddresses.contains(addressIp)) {
-        throw new RefusedConnectionAddressException("The IP address has banned", addressIp);
+        return ConnectionEstablishedResult.ADDRESS_BANNED;
       }
       int counter = addressMap.getOrDefault(addressIp, 0);
       if (counter >= maxConnectionsPerIp) {
-        throw new RefusedConnectionAddressException(
-            String.format("The IP address has reached maximum (%d) allowed connection",
-                counter),
-            addressIp);
+        return ConnectionEstablishedResult.REACHED_MAX_CONNECTION_PER_IP;
       }
       addressMap.put(addressIp, counter + 1);
+      return ConnectionEstablishedResult.SUCCESS;
     }
   }
 

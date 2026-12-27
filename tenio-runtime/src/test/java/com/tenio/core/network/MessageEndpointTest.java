@@ -33,7 +33,6 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
-import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -95,9 +94,8 @@ class MessageEndpointTest {
     var manager = mock(ConnectionManager.class);
     var ingress = mock(MessageIngress.class);
     var peer = mock(ClientConnection.class);
-    var failure = new RefusedConnectionAddressException("refused", "127.0.0.1");
     when(peer.state()).thenReturn(ClientConnection.State.OPEN);
-    when(manager.createMessageConnection(peer)).thenThrow(failure);
+    when(manager.createMessageConnection(peer)).thenReturn(null);
     var endpoint = new MessageEndpoint(manager, ingress, mock(BinaryPacketEncoder.class),
         mock(NetworkWriterStatistic.class));
 

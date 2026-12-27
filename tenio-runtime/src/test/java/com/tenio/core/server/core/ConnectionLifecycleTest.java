@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.server.core;
 
+import com.tenio.core.entity.define.result.ConnectionAdmission;
 import java.util.concurrent.Executors;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,7 +48,6 @@ import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerLeaveRoomMode;
 import com.tenio.core.entity.define.result.AccessDatagramChannelResult;
-import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
@@ -218,7 +218,7 @@ public class ConnectionLifecycleTest {
     processor.processLogin(connection, message);
 
     verify(eventManager).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
-        eq(connection), eq(message), eq(ConnectionEstablishedResult.SUCCESS));
+        eq(ConnectionAdmission.accepted(connection, message)));
   }
 
   /**
@@ -237,7 +237,7 @@ public class ConnectionLifecycleTest {
     processor.processLogin(connection, message);
 
     verify(eventManager).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
-        eq(connection), eq(message), eq(ConnectionEstablishedResult.REACHED_MAX_CONNECTION));
+        eq(ConnectionAdmission.refused(connection, message)));
     verify(connection).close(eq(ConnectionDisconnectMode.REACHED_MAX_CONNECTION),
         eq(PlayerDisconnectMode.CONNECTION_LOST));
   }
@@ -422,7 +422,7 @@ public class ConnectionLifecycleTest {
     processor.processLogin(connection, message);
 
     verify(eventManager).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
-        eq(connection), eq(message), eq(ConnectionEstablishedResult.REACHED_MAX_CONNECTION));
+        eq(ConnectionAdmission.refused(connection, message)));
   }
 
   /**
@@ -456,8 +456,7 @@ public class ConnectionLifecycleTest {
     // connection.isActivated() returns false by default in Mockito
     processor.processLogin(connection, message);
     verify(eventManager, never()).emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), any(), any());
-    verify(eventManager, never()).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
-        any(), any(), any());
+    verify(eventManager, never()).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT), any());
   }
 
   /**
@@ -469,8 +468,7 @@ public class ConnectionLifecycleTest {
     when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
         Connection.AssociatedState.DOING)).thenReturn(false);
     processor.processLogin(connection, message);
-    verify(eventManager, never()).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
-        any(), any(), any());
+    verify(eventManager, never()).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT), any());
   }
 
   /**
@@ -814,8 +812,7 @@ public class ConnectionLifecycleTest {
 
     processor.processLogin(connection, message);
 
-    verify(eventManager).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
-        eq(connection), eq(message), any());
+    verify(eventManager).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT), any(ConnectionAdmission.class));
   }
 
   /**
@@ -856,7 +853,7 @@ public class ConnectionLifecycleTest {
 
     processor.processLogin(connection, message);
     verify(eventManager).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
-        eq(connection), eq(message), eq(ConnectionEstablishedResult.REACHED_MAX_CONNECTION));
+        eq(ConnectionAdmission.refused(connection, message)));
   }
 
   /**

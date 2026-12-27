@@ -25,10 +25,9 @@ THE SOFTWARE.
 package com.tenio.core.network.security.filter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.tenio.core.exception.RefusedConnectionAddressException;
+import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -76,7 +75,7 @@ class DefaultConnectionFilterTest {
    */
   @Test
   void testValidateAndAddAddress() {
-    (new DefaultConnectionFilter()).validateAndAddAddress("42 Main St");
+    assertEquals(ConnectionEstablishedResult.SUCCESS, (new DefaultConnectionFilter()).validateAndAddAddress("42 Main St"));
   }
 
   /**
@@ -86,8 +85,8 @@ class DefaultConnectionFilterTest {
   void testValidateAndAddAddress2() {
     DefaultConnectionFilter defaultConnectionFilter = new DefaultConnectionFilter();
     defaultConnectionFilter.addBannedAddress("42 Main St");
-    assertThrows(RefusedConnectionAddressException.class,
-        () -> defaultConnectionFilter.validateAndAddAddress("42 Main St"));
+    assertEquals(ConnectionEstablishedResult.ADDRESS_BANNED,
+        defaultConnectionFilter.validateAndAddAddress("42 Main St"));
   }
 
   /**
@@ -102,15 +101,15 @@ class DefaultConnectionFilterTest {
   }
 
   /**
-   * Tests validate and add address throws when max reached.
+   * Tests validate and add address refuses when max reached.
    */
   @Test
-  void testValidateAndAddAddressThrowsWhenMaxReached() {
+  void testValidateAndAddAddressRefusesWhenMaxReached() {
     DefaultConnectionFilter filter = new DefaultConnectionFilter();
     filter.configureMaxConnectionsPerIp(1);
     filter.validateAndAddAddress("10.0.0.2");
-    assertThrows(RefusedConnectionAddressException.class,
-        () -> filter.validateAndAddAddress("10.0.0.2"));
+    assertEquals(ConnectionEstablishedResult.REACHED_MAX_CONNECTION_PER_IP,
+        filter.validateAndAddAddress("10.0.0.2"));
   }
 
   /**
@@ -156,8 +155,8 @@ class DefaultConnectionFilterTest {
     for (int i = 0; i < 5; i++) {
       filter.validateAndAddAddress("10.0.0.5");
     }
-    assertThrows(RefusedConnectionAddressException.class,
-        () -> filter.validateAndAddAddress("10.0.0.5"));
+    assertEquals(ConnectionEstablishedResult.REACHED_MAX_CONNECTION_PER_IP,
+        filter.validateAndAddAddress("10.0.0.5"));
   }
 
   /**

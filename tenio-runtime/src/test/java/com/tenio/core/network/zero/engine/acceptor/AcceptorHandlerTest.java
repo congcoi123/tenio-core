@@ -34,9 +34,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
-import com.tenio.core.exception.RefusedConnectionAddressException;
+import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.configuration.SocketConfigurationType;
 import com.tenio.core.network.security.filter.ConnectionFilter;
@@ -99,6 +100,7 @@ class AcceptorHandlerTest {
   @BeforeEach
   void setUp() {
     connectionFilter = mock(ConnectionFilter.class);
+    when(connectionFilter.validateAndAddAddress(any())).thenReturn(ConnectionEstablishedResult.SUCCESS);
     readerListener = mock(ZeroReaderListener.class);
     ioHandler = mock(SocketIoHandler.class);
     handler = new AcceptorHandler("0.0.0.0", connectionFilter, readerListener,
@@ -170,15 +172,14 @@ class AcceptorHandlerTest {
   }
 
   /**
-   * Tests running handles RefusedConnectionAddressException from connection filter.
+   * Tests running handles typed address refusal from connection filter.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("running handles RefusedConnectionAddressException from connection filter")
+  @DisplayName("running handles typed address refusal from connection filter")
   void testRunningHandlesRefusedConnection() throws Exception {
-    doThrow(new RefusedConnectionAddressException("refused", "127.0.0.1"))
-        .when(connectionFilter).validateAndAddAddress(any());
+    when(connectionFilter.validateAndAddAddress(any())).thenReturn(ConnectionEstablishedResult.ADDRESS_BANNED);
 
     Selector selector = getSelector(handler);
     int port = getBoundPort(selector);

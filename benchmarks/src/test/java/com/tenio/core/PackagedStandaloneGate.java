@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core;
 
+import com.tenio.core.entity.define.result.ConnectionAdmission;
 import com.tenio.core.configuration.HttpServiceConfiguration;
 
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectMethod;
@@ -37,7 +38,7 @@ import com.tenio.core.entity.implement.DefaultRoom;
 import com.tenio.core.entity.internal.ConnectionOwnership;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.handler.event.EventPlayerConnectionReplacing;
-import com.tenio.core.handler.event.EventConnectionRefused;
+import com.tenio.core.handler.event.EventConnectionEstablishedResult;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
 import com.tenio.core.network.entity.connection.ConnectionRefusal;
 import com.tenio.core.service.admission.BoundedAdmission;
@@ -237,7 +238,8 @@ public final class PackagedStandaloneGate {
                 Map.entry(ServerApi.class, "tenio-api"),
                 Map.entry(Response.class, "tenio-api"),
                 Map.entry(EventPlayerConnectionReplacing.class, "tenio-api"),
-                Map.entry(EventConnectionRefused.class, "tenio-api"),
+                Map.entry(EventConnectionEstablishedResult.class, "tenio-api"),
+                Map.entry(ConnectionAdmission.class, "tenio-api"),
                 Map.entry(EventWriteMessageToConnection.class, "tenio-api"),
                 Map.entry(ConnectionRefusal.class, "tenio-api"),
                 Map.entry(Packet.class, "tenio-api"),

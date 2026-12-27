@@ -130,6 +130,9 @@ public final class StreamEndpoint implements OutboundEndpoint {
             throw new IllegalStateException("Stream peer has no internet socket address");
           }
           Connection connection = connections.createNamedStreamConnection(stream, peer, provider.id(), scope);
+          if (connection == null) {
+            return null;
+          }
           final Route route;
           try {
             route = new Route(connection, stream, framing, encoder);

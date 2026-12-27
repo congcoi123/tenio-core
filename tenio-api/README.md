@@ -84,6 +84,16 @@ See the [checklist](../CHECKLIST.md) and [contribution guide](../CONTRIBUTING.md
 
 > Happy coding !
 
-Public EventConnectionRefused uses immutable ConnectionRefusal metadata and an API refusal exception; EventWriteMessageToConnection uses the API Packet contract. No concrete provider facade crosses this application boundary.
+Public `EventConnectionEstablishedResult` accepts a single `ConnectionAdmission<D>` value.
+Use `isRefused()` for every rejection and `result()` for the precise reason:
+server Player capacity, per-IP capacity or a banned peer. Only SUCCESS permits
+application login, not automatic authentication. A refusal before registration has
+`refusal()` peer metadata and empty `connection()` and `message()`. A refusal due to
+server Player capacity retains the registered Connection for a final reply before the
+runtime closes it; `refusal()` is empty because it describes pre-registration peers only.
+No expected address-policy rejection is exposed as an exception.
+
+`EventWriteMessageToConnection` uses the API Packet contract.
+No concrete provider facade crosses this application boundary.
 
 > Happy coding !

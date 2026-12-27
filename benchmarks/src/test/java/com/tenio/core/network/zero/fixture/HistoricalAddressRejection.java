@@ -22,29 +22,35 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.handler.event;
+package com.tenio.core.network.zero.fixture;
 
-import com.tenio.core.exception.RefusedConnectionAddressException;
-import com.tenio.core.network.entity.connection.ConnectionRefusal;
+import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
+import java.io.Serial;
 
 /**
- * Reports an address-policy rejection of a physical client connection before authentication.
- * Applies to all reliable connection providers, independently of framing or transport.
- * The request creates neither a Connection nor a Player.
- *
- * @since 2.0.0
+ * Test-only signal preserving the historical Zero acceptor's exception-driven cleanup path.
+ * Never included in the framework artifacts.
  */
-@FunctionalInterface
-public interface EventConnectionRefused {
+public final class HistoricalAddressRejection extends RuntimeException {
+    @Serial
+    private static final long serialVersionUID = 1L;
+    /** The typed address-filter outcome replayed by the historical acceptor. */
+    private final ConnectionEstablishedResult result;
 
     /**
-     * Observes a refused connection before its provider retires it. The observation
-     * exposes no native connection or transport lifecycle operation.
-     *
-     * @param connection immutable refusal observation
-     * @param exception  an {@link RefusedConnectionAddressException} occurred with detailed
-     *                   reasons
-     * @since 2.0.0
+     * Creates a historical refusal signal from the address filter result.
+     * @param result address policy refusal
      */
-    void onConnectionRefused(ConnectionRefusal connection, RefusedConnectionAddressException exception);
+    public HistoricalAddressRejection(ConnectionEstablishedResult result) {
+        super(result.toString());
+        this.result = result;
+    }
+
+    /**
+     * Returns the recorded refusal reason.
+     * @return address policy result
+     */
+    public ConnectionEstablishedResult result() {
+        return result;
+    }
 }

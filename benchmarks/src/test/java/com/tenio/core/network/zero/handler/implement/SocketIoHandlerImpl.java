@@ -24,11 +24,13 @@ THE SOFTWARE.
 
 package com.tenio.core.network.zero.handler.implement;
 
+import com.tenio.core.network.entity.connection.ConnectionRefusal;
+import com.tenio.core.entity.define.result.ConnectionAdmission;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.exception.RefusedConnectionAddressException;
+import com.tenio.core.network.zero.fixture.HistoricalAddressRejection;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.utility.SocketUtility;
 import com.tenio.core.network.ingress.implement.StreamIngress;
@@ -100,8 +102,9 @@ public final class SocketIoHandlerImpl extends StreamIngress
   @Override
   public void connectionException(ClientConnection connection, Exception exception) {
     // handle refused connection, it should send to the client the reason before closing connection
-    if (exception instanceof RefusedConnectionAddressException) {
-      eventManager.emit(ServerEvent.CONNECTION_REFUSED, connection, exception);
+    if (exception instanceof HistoricalAddressRejection refusal) {
+      eventManager.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, ConnectionAdmission.refused(
+          new ConnectionRefusal(connection.id(), connection.providerId(), connection.remoteAddress()), refusal.result()));
     }
   }
 

@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.fixture.transportlauncher;
 
+import com.tenio.core.entity.define.result.ConnectionAdmission;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataUtility;
 import com.tenio.common.data.msgpack.element.MsgPackMap;
@@ -34,16 +35,13 @@ import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.setting.InitialRoomSetting;
-import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.handler.event.EventConnectionEstablishedResult;
-import com.tenio.core.handler.event.EventConnectionRefused;
 import com.tenio.core.handler.event.EventReceivedMessageFromPlayer;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.server.ServerImpl;
-import com.tenio.core.network.entity.connection.ConnectionRefusal;
 import java.net.InetSocketAddress;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -52,7 +50,7 @@ import java.util.concurrent.TimeUnit;
 /** Responds to an actual connection request, identifying the physical Core connection route. */
 @Component
 public final class ConfiguredTransportEcho
-    implements EventConnectionEstablishedResult<DataCollection>, EventConnectionRefused,
+    implements EventConnectionEstablishedResult<DataCollection>,
     EventReceivedMessageFromPlayer<Player, DataCollection> {
 
   /**
@@ -97,19 +95,22 @@ public final class ConfiguredTransportEcho
   }
 
   @Override
-  public void onConnectionRefused(ConnectionRefusal connection, RefusedConnectionAddressException exception) {
-    var address = (InetSocketAddress) connection.remoteAddress().orElseThrow();
-    if (connection.connectionId().isBlank()
-        || !address.getAddress().isLoopbackAddress() || exception == null) {
-      throw new IllegalStateException("Invalid physical refusal evidence");
+  public void onConnectionEstablishedResult(ConnectionAdmission<DataCollection> admission) {
+    var result = admission.result();
+    if (admission.refusal().isPresent()) {
+      var refusal = admission.refusal().orElseThrow();
+      var address = (InetSocketAddress) refusal.remoteAddress().orElseThrow();
+      if (refusal.connectionId().isBlank() || !address.getAddress().isLoopbackAddress()
+          || admission.connection().isPresent() || admission.message().isPresent()
+          || result != ConnectionEstablishedResult.REACHED_MAX_CONNECTION_PER_IP) {
+        throw new IllegalStateException("Invalid physical refusal evidence");
+      }
+      System.out.println("CONFIGURED_TRANSPORT_REFUSED provider=" + refusal.providerId()
+          + " remote=" + address.getAddress().getHostAddress());
+      return;
     }
-    System.out.println("CONFIGURED_TRANSPORT_REFUSED provider=" + connection.providerId()
-        + " remote=" + address.getAddress().getHostAddress());
-  }
-
-  @Override
-  public void onConnectionEstablishedResult(Connection connection, DataCollection message,
-      ConnectionEstablishedResult result) {
+    var connection = admission.connection().orElseThrow();
+    var message = admission.message().orElseThrow();
     if (result != ConnectionEstablishedResult.SUCCESS) {
       throw new IllegalStateException("Unexpected fixture admission result " + result);
     }

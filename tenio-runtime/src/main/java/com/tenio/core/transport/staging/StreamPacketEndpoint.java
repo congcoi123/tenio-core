@@ -46,6 +46,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
@@ -104,7 +105,7 @@ public final class StreamPacketEndpoint {
          * Creates a binding with physical-connection-scoped delivery and close handling.
          *
          * @param connection handle valid only for this physical connection
-         * @return the application lifetime associated with the accepted connection
+         * @return the application lifetime, or null for a policy-refused peer
          */
         ApplicationBinding open(ApplicationConnection connection);
     }
@@ -556,8 +557,12 @@ public final class StreamPacketEndpoint {
                 });
                 return;
             }
-            var binding = Objects.requireNonNull(applicationFactory.open(slot),
-                    "staged application binding");
+            var binding = applicationFactory.open(slot);
+            if (binding == null) {
+                // Preserve the failed-route accounting and terminal cleanup for an unbound peer.
+                closeRejected(slot, new CancellationException("Stream admission refused"));
+                return;
+            }
             slot.binding = binding;
             publishRoute(slot, stream, binding);
         } catch (RuntimeException | Error failure) {

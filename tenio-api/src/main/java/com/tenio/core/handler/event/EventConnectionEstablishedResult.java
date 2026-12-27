@@ -25,33 +25,28 @@ THE SOFTWARE.
 package com.tenio.core.handler.event;
 
 import com.tenio.common.data.DataCollection;
+import com.tenio.core.entity.define.result.ConnectionAdmission;
 import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
-import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.outbound.ConnectionResponse;
 
 /**
- * When a connection requests to establish itself on the server, and the server returns a result.
+ * Observes a connection establishment result, including address-policy and server-capacity refusals.
+ * A successful result permits application login; it does not authenticate a Player.
  *
  * @param <D> message data type
+ * @since 2.0.0
  */
 @FunctionalInterface
 public interface EventConnectionEstablishedResult<D extends DataCollection> {
 
     /**
-     * When a connection requests to establish itself on the server, and the server returns a result.
+     * Receives the result once for an establishment attempt. Pre-registration refusals expose
+     * peer metadata only. Use {@link ConnectionAdmission#isRefused()} to identify every refusal.
+     * For {@link ConnectionEstablishedResult#REACHED_MAX_CONNECTION},
+     * the connection may be used for a final response before the runtime closes it.
      *
-     * @param connection when the first request from client side passes the filter process and get on
-     *                   the server, then an instance of {@link Connection} is created.
-     * @param message    the message {@link D} sent by client side. The information it carries is used
-     *                   to decide the following actions. In case the connection does not fulfill any
-     *                   condition, then the connection should be closed manually, otherwise, let the
-     *                   client login the server and becomes a player.
-     * @param result     the returned {@link ConnectionEstablishedResult} from the server. In any case
-     *                   if the result does not equal to {@link ConnectionEstablishedResult#SUCCESS}
-     *                   then the established connection should close. However, before it is closed, the
-     *                   connection could be used to send responses to the client side.
-     * @see ConnectionResponse#setRecipientConnection(Connection)
-     * @see Connection#close()
+     * @param admission the typed outcome
+     * @see ConnectionResponse
      */
-    void onConnectionEstablishedResult(Connection connection, D message, ConnectionEstablishedResult result);
+    void onConnectionEstablishedResult(ConnectionAdmission<D> admission);
 }

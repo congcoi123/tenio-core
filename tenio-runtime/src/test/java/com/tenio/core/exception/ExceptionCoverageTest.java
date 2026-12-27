@@ -155,17 +155,6 @@ class ExceptionCoverageTest {
   }
 
   /**
-   * Tests refusedConnectionAddressException.
-   */
-  @Test
-  @DisplayName("Test RefusedConnectionAddressException")
-  void testRefusedConnectionAddressException() {
-    RefusedConnectionAddressException ex =
-        new RefusedConnectionAddressException("reason", "127.0.0.1");
-    assertTrue(ex.getMessage().contains("reason : 127.0.0.1"));
-  }
-
-  /**
    * Tests addedDuplicatedRoomException.
    */
   @Test

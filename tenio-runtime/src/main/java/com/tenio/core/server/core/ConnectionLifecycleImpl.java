@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.server.core;
 
+import com.tenio.core.entity.define.result.ConnectionAdmission;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.admin.OperationalHistory;
@@ -37,7 +38,6 @@ import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerLeaveRoomMode;
 import com.tenio.core.entity.define.result.AccessDatagramChannelResult;
-import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
@@ -447,18 +447,23 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
     private void establishNewPlayerConnection(Connection connection, DataCollection message) {
         // check the number of current players
         if (playerManager.getSnapshotPlayerCount() >= maxNumberPlayers) {
-            eventManager.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, connection, message, ConnectionEstablishedResult.REACHED_MAX_CONNECTION);
             try {
-                if (connection.isActivated()) {
-                    connection.close(ConnectionDisconnectMode.REACHED_MAX_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
-                }
-            } catch (IOException exception) {
-                if (isErrorEnabled()) {
-                    error(exception, "Connection closed with error: ", connection.toString());
+                eventManager.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT,
+                        ConnectionAdmission.refused(connection, message));
+            } finally {
+                try {
+                    if (connection.isActivated()) {
+                        connection.close(ConnectionDisconnectMode.REACHED_MAX_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
+                    }
+                } catch (IOException exception) {
+                    if (isErrorEnabled()) {
+                        error(exception, "Connection closed with error: ", connection.toString());
+                    }
                 }
             }
         } else {
-            eventManager.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, connection, message, ConnectionEstablishedResult.SUCCESS);
+            eventManager.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT,
+                    ConnectionAdmission.accepted(connection, message));
         }
     }
 

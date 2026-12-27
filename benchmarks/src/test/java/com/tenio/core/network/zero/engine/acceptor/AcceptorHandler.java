@@ -24,9 +24,10 @@ THE SOFTWARE.
 
 package com.tenio.core.network.zero.engine.acceptor;
 
+import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
-import com.tenio.core.exception.RefusedConnectionAddressException;
+import com.tenio.core.network.zero.fixture.HistoricalAddressRejection;
 import com.tenio.core.exception.ServiceRuntimeException;
 import com.tenio.core.network.configuration.SocketConfiguration;
 import com.tenio.core.network.security.filter.ConnectionFilter;
@@ -236,7 +237,10 @@ public final class AcceptorHandler extends SystemLogger {
         Info info = internalQueue.take();
 
         try {
-          connectionFilter.validateAndAddAddress(info.inetAddress.getHostAddress());
+          var result = connectionFilter.validateAndAddAddress(info.inetAddress.getHostAddress());
+          if (result != ConnectionEstablishedResult.SUCCESS) {
+            throw new HistoricalAddressRejection(result);
+          }
           info.clientSocketChannel.configureBlocking(false);
           info.clientSocketChannel.socket().setTcpNoDelay(true);
           info.clientSocketChannel.setOption(StandardSocketOptions.SO_RCVBUF, DEFAULT_RCV_BUF);
@@ -251,7 +255,7 @@ public final class AcceptorHandler extends SystemLogger {
                     }
                   }
           );
-        } catch (RefusedConnectionAddressException exception1) {
+        } catch (HistoricalAddressRejection exception1) {
           if (isErrorEnabled()) {
             error(exception1, "Refused connection with address: ", exception1.getMessage());
           }

@@ -80,7 +80,7 @@ public interface ConnectionManager extends Manager {
    * @param remote transport-observed peer address
    * @param providerId actual transport provider identifier
    * @param scope exact named listener identity, including unpaired listeners
-   * @return activated physical connection
+   * @return activated physical connection, or null when the address is refused
    * @since 2.0.0
    */
   default Connection createNamedStreamConnection(ApplicationConnection route,
@@ -106,7 +106,7 @@ public interface ConnectionManager extends Manager {
   /**
    * Admits a fresh physical reliable message connection through the address filter.
    * @param provider current provider facade
-   * @return registered runtime connection
+   * @return registered runtime connection, or null when the address is refused
    * @since 2.0.0
    */
   Connection createMessageConnection(ClientConnection provider);

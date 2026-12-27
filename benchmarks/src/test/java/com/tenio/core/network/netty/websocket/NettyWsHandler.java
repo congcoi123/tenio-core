@@ -24,12 +24,14 @@ THE SOFTWARE.
 
 package com.tenio.core.network.netty.websocket;
 
+import com.tenio.core.network.entity.connection.ConnectionRefusal;
+import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
+import com.tenio.core.entity.define.result.ConnectionAdmission;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.network.MessageIngress;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.netty.HistoricalWebSocketConnections;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -157,18 +159,16 @@ public final class NettyWsHandler extends ChannelInboundHandlerAdapter {
       var connection = connectionManager.getConnectionByWebSocket(ctx.channel());
 
       if (connection == null) {
-        try {
-          var address = ((InetSocketAddress) ctx.channel().remoteAddress())
-              .getAddress().getHostAddress();
-          connectionFilter.validateAndAddAddress(address);
-        } catch (RefusedConnectionAddressException exception) {
-          if (logger.isErrorEnabled()) {
-            logger.error(exception, "Refused connection with address: ", exception.getMessage());
+        var address = ((InetSocketAddress) ctx.channel().remoteAddress()).getAddress().getHostAddress();
+        var result = connectionFilter.validateAndAddAddress(address);
+        if (result != ConnectionEstablishedResult.SUCCESS) {
+          var peer = new NettyClientConnectionBridge().attach(ctx.channel());
+          try {
+            eventManager.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, ConnectionAdmission.refused(
+                new ConnectionRefusal(peer.id(), peer.providerId(), peer.remoteAddress()), result));
+          } finally {
+            ctx.channel().close();
           }
-          // handle refused connection, it should send to the client the reason before closing connection
-          eventManager.emit(ServerEvent.CONNECTION_REFUSED,
-              new NettyClientConnectionBridge().attach(ctx.channel()), exception);
-          ctx.channel().close();
           return;
         }
 

@@ -8,6 +8,8 @@ existing wire formats and reserves no application operation codes.
 
 ## Command execution
 
+### Register a command
+
 ```java
 @ClientCommand(value = 42, name = "ready", execution = ExecutionMode.ROOM,
     mailboxCapacity = 64, requestsPerSecond = 2, burst = 4)
@@ -21,32 +23,166 @@ public final class ReadyCommand extends AbstractClientCommandHandler<Player, Dat
 
 Import `ExecutionMode` from `com.tenio.core.command.client`. The Injector registers the annotation
 through the client command manager. Register a `ClientCommandPolicy` bean for automatic routing
-from the common TCP/UDP/WebSocket receive path, or retain legacy event handling without a policy.
+from the common TCP/UDP/WebSocket receive path, or use event mode without a policy.
 The startup log names the selected mode; command mode never falls back to the player-message
 event. Core caches whether commands exist at startup. See the README extension/default tables.
 
+The repository's [ReadyCommand.java](examples/ReadyCommand.java) is a real example: it validates
+the joined room and the `ready` field, updates replicated state, and replies with the new state
+and revision. Its profile is `capabilities-example`; see
+[ApplicationFeatures.java](examples/ApplicationFeatures.java) for initialization.
+For example, after authentication and room join, a client can submit the following payload
+using the application's command policy (which maps `op` to the command code):
+
+```java
+var request = ZeroUtility.newZeroMap()
+    .putShort("op", (short) 42)
+    .putBoolean("ready", true);
+```
+
+TenIO does not reserve the `op` field or the command code 42.
+
 | Mode | Contract |
 | --- | --- |
-| `INLINE` (default) | Existing synchronous execution on the caller. No dispatcher is created when every command is inline. |
-| `PLAYER` | Shared FIFO mailbox across commands using this mode for one authenticated Player incarnation. |
-| `ROOM` | Shared FIFO mailbox across commands using this mode for one room, including different players/handlers. Membership and an admitted Connection are required. |
+| `INLINE` (default) | Synchronous handler execution on the caller. Authenticated network input already runs on the shared Player lane. Manual invocations run on the calling thread. |
+| `PLAYER` | Shared FIFO mailbox for one authenticated Player incarnation, including different commands. An admitted Connection is required. |
+| `ROOM` | Shared FIFO mailbox for one room, including different players and handlers. Membership and an admitted Connection are required. |
 | `CONCURRENT` | Independent virtual-thread invocations, subject to the shared admission bound. |
 
-The shared dispatcher admits at most 1,024 queued/running invocations and 128 active workers. A
-mailbox's annotation bound includes its currently running invocation. Saturation throws
-`RejectedExecutionException`; the application can send its own busy/retry response. Rate limiting
-runs before dispatch; its accepted counter means rate-limit acceptance, not successful mailbox admission or handler completion. Accepted async requests receive a detached Zero/MessagePack input copy.
-Queued work is skipped if its original physical binding is stale or its room changed.
-Commands already running must cooperate with interruption and observe their own application state
-versions. Inline commands, event handlers, and direct Room mutations do not automatically join a
-ROOM lane. Commands lacking their required room/connection context are rejected before input copying
-or dispatch; they do not produce ERROR stack traces. Application handler failures still propagate
-or are logged by their execution context. External completions must re-enter the application's mutation context before commit.
+### What the three limits control
+
+| Attribute | Unit and scope | Default and validation |
+| --- | --- | --- |
+| `mailboxCapacity = 64` | Maximum outstanding ordered work (queued **plus running**) in the applicable Player or Room lane. | 128; must be positive. |
+| `requestsPerSecond = 2` | Sustained token refill rate for each authenticated player identity and command code, at the command manager. | 0 disables this command's limiter; must be non-negative. |
+| `burst = 4` | Maximum saved tokens in that same bucket. It allows a short burst above the sustained rate. | 0 uses `requestsPerSecond` when positive; must be non-negative. A positive burst alone does not enable limiting. |
+
+#### Example 1: a busy lobby mailbox
+
+A ROOM command with `mailboxCapacity = 64` allows one running invocation and up to
+63 waiting. Suppose the handler is still running while 63 more requests have passed their
+individual rate limits and joined the lane:
+
+| Outstanding before arrival | Incoming ROOM invocation with capacity 64 | Outstanding after |
+| --- | --- | --- |
+| 0 | Admitted, starts draining | 1 |
+| 63 | Admitted, waits behind earlier work | 64 |
+| 64 | Rejected, not added to the mailbox | 64 |
+| 63 (after one completes) | Admitted if all other limits permit | 64 |
+
+All ROOM commands for the same room share this FIFO lane, not 64 slots for each player
+or handler. When multiple ROOM handlers declare different capacities, the incoming handler's
+capacity is compared with the current shared occupancy. For example, a command with capacity 16
+is rejected if 16 are already outstanding, even if a different handler allows 64.
+Choose a consistent capacity for handlers sharing the same room. Other rooms have their own lanes
+and may execute independently, subject to the dispatcher-wide limits.
+
+A PLAYER command is useful for inventory or personal settings, where one player's operations
+must be ordered but other players can proceed independently. For authenticated network input, the
+Player lane is bounded by the smaller of the server's `max-pending-player-commands` (default 100)
+and the smallest registered PLAYER command capacity. For instance, PLAYER handlers declaring
+64 and 16 together make the effective network Player lane capacity 16 under the default setting.
+Commands already executing on their own Player lane run there without a second enqueue.
+ROOM commands can move from the Player lane to the room lane; their per-room capacity is separate.
+For INLINE or CONCURRENT, the annotation does not specify a separate ordered mailbox.
+
+#### Example 2: four quick ready clicks, then two per second
+
+The token bucket starts full with four tokens. Each allowed request consumes one token.
+At two tokens per second, one token becomes available every 500 ms. This is continuous
+refill using monotonic time, not a counter reset at each wall-clock second.
+Assume the following times are when Alice's requests reach the rate limiter:
+
+| Time | Request | Tokens after check | Rate decision |
+| --- | --- | --- | --- |
+| 0 ms | Four rapid requests | 0 | All four allowed |
+| 0 ms | Fifth immediate request | 0 | Rejected |
+| 250 ms | Another request | 0.5 | Rejected |
+| 500 ms | Another request | 0 | Allowed |
+| 1,000 ms | Another request | 0 | Allowed |
+| 3,000 ms | No requests for two seconds | 4 available | Bucket is full again |
+
+A full bucket never stores more than four tokens, regardless of idle time. Sustained
+traffic gets two tokens per second, not four per second. The limiter does not delay a
+rejected request or retry it later. Bob has his own bucket for code 42, and Alice's
+other command codes have independent rules.
+
+#### Example 3: choose values for different game actions
+
+The following are alternative handler annotations with application-selected unique codes,
+not universal production defaults. Choose values based on the workload and measured handler time.
+
+```java
+// Chat: allow short bursts, suppress sustained spam.
+@ClientCommand(value = 43, name = "chat", execution = ExecutionMode.PLAYER,
+    mailboxCapacity = 32, requestsPerSecond = 2, burst = 4)
+
+// Turn-based game: serialize moves from both players in the same room.
+@ClientCommand(value = 44, name = "play-turn", execution = ExecutionMode.ROOM,
+    mailboxCapacity = 16, requestsPerSecond = 2, burst = 2)
+
+// Movement samples: allow a faster input stream; still keep outstanding work bounded.
+@ClientCommand(value = 45, name = "move", execution = ExecutionMode.PLAYER,
+    mailboxCapacity = 32, requestsPerSecond = 20, burst = 5)
+```
+
+Attach each annotation to its own handler class. Because PLAYER capacity is shared,
+registering both `chat` and `move` as shown sets a common maximum of 32 for the
+network Player lane, assuming the server setting and any other PLAYER handlers allow it.
+The two commands keep independent rate buckets. Movement remains subject to server-side
+validation, sequence handling and application simulation rules; rate limiting does not provide
+those rules. For room mutations, use the ROOM lane or another explicit shared mutation context.
+A small mailbox limits accumulated latency; a larger one is not a throughput increase.
+Prefer short handlers, bounded I/O, and measure queue pressure before raising capacities.
+
+### Admission, rejection and diagnostics
+
+The server first admits authenticated decoded messages into the bounded Player lane.
+After the policy resolves a command, the manager checks its rate bucket before executing or
+dispatching it to the required lane. This means the mailbox and rate limiter protect
+different stages. The shared dispatcher admits at most 1,024 queued/running invocations
+across lanes and 128 active workers. A new lane or independent CONCURRENT invocation
+can be rejected if no worker slot is available; an existing lane can accept further work
+within its bounds. These limits can reject a request even when its own rate bucket allows it.
+
+- If the initial Player lane rejects reliable input, the connection is closed rather than
+  silently dropping its frame; a rejected Datagram is counted as a drop.
+- If the command rate limit rejects an invocation, the handler is skipped; no built-in
+  busy/retry response or event fallback is sent.
+- If subsequent command dispatch rejects admission, a deliberate manual
+  `ClientCommandManager.invoke` can throw `RejectedExecutionException`. Automatic network
+  routing catches it and accounts for the rejection; it does not automatically send a
+  busy/retry response. If application-level retry feedback is needed, design it explicitly.
+- Rate-limit acceptance is counted before command dispatch and is not refunded when dispatch
+  later rejects it. In particular, rate acceptance is neither mailbox admission nor handler
+  completion. The `limits` monitor command shows cumulative accepted/rejected rate checks
+  by code; use execution diagnostics and application acknowledgments separately.
+
+Accepted async commands receive a detached Zero/MessagePack input copy when crossing
+execution contexts. Queued work is skipped if its original physical binding is stale or
+its room changed. Commands already running must cooperate with interruption and observe
+their own application state versions. Inline commands, event handlers, and direct Room
+mutations do not automatically join a ROOM lane. Commands lacking their required
+room/connection context are rejected before input copying or dispatch; they do not produce
+ERROR stack traces. Application handler failures still propagate or are logged by their
+execution context. External completions must re-enter the application's mutation context before commit.
 
 Workers stop before SERVER_TEARDOWN, discard queued requests and wait at most five seconds in
 total. Blocking handlers must use I/O timeouts and release resources on interruption. Virtual threads
 are not an unlimited-work admission mechanism. This feature does not implement transactions or
 provide rollback for a handler that partially updates state before throwing.
+
+### Run the focused verification
+
+From the repository root, with the project's Maven dependencies available:
+
+```bat
+mvn.cmd -pl tenio-runtime -am "-Dtest=CommandLimitsTest,CommandDispatcherTest,CommandExecutionTest,ClientCommandManagerTest,ClientCommandRoutingTest,CommandContextRejectionTest" "-Dsurefire.failIfNoSpecifiedTests=false" test
+```
+
+On Linux/macOS, replace `mvn.cmd` with `mvn`. The existing tests cover the
+2-per-second/4-token bucket, concurrent calls, ordered Player and Room work,
+shared mailbox saturation, stale generation handling, and command routing.
 
 ## Authenticated recovery
 

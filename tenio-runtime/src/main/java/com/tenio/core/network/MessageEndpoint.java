@@ -29,7 +29,6 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
@@ -102,13 +101,12 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
     }
     Connection connection = connections.get(peer);
     if (connection == null) {
-      try {
-        connection = manager.createMessageConnection(peer);
-        connections.put(peer, connection);
-      } catch (RefusedConnectionAddressException failure) {
+      connection = manager.createMessageConnection(peer);
+      if (connection == null) {
         peer.closeAsync();
         return;
       }
+      connections.put(peer, connection);
     }
     ingress.receive(connection, message);
   }

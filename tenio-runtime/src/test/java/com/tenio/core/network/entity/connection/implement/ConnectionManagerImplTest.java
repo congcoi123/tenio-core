@@ -24,16 +24,19 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.connection.implement;
 
+import java.util.Optional;
+import com.tenio.core.network.security.filter.DefaultConnectionFilter;
+import com.tenio.core.network.entity.connection.ConnectionRefusal;
+import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
+import com.tenio.core.entity.define.result.ConnectionAdmission;
 import static com.tenio.core.network.fixture.MessageConnectionFixture.newMessageConnection;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -43,7 +46,6 @@ import static org.mockito.Mockito.when;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
@@ -69,7 +71,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 /**
  * Exercises connection manager impl behavior through {@code testNewInstance}, {@code
@@ -94,7 +95,7 @@ class ConnectionManagerImplTest {
   void setUp() {
     connectionManager = ConnectionManagerImpl.newInstance(EventManager.newInstance());
     incarnationRegistry = new PlayerIncarnationRegistry();
-    connectionManager.configureConnectionFilter(mock(ConnectionFilter.class));
+    connectionManager.configureConnectionFilter(new DefaultConnectionFilter());
   }
 
   /**
@@ -343,12 +344,12 @@ class ConnectionManagerImplTest {
     var filter = mock(ConnectionFilter.class);
     manager.configureConnectionFilter(filter);
     var peer = newMessageConnection(8080);
-    var refusal = new RefusedConnectionAddressException("blocked", "127.0.0.1");
-    doThrow(refusal).when(filter).validateAndAddAddress("127.0.0.1");
+    var refusal = ConnectionEstablishedResult.ADDRESS_BANNED;
+    when(filter.validateAndAddAddress("127.0.0.1")).thenReturn(refusal);
 
-    assertSame(refusal, assertThrows(RefusedConnectionAddressException.class,
-        () -> manager.createMessageConnection(peer)));
-    verify(events).emit(ServerEvent.CONNECTION_REFUSED, peer, refusal);
+    assertNull(manager.createMessageConnection(peer));
+    verify(events).emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT,
+        ConnectionAdmission.refused(new ConnectionRefusal(peer.id(), peer.providerId(), peer.remoteAddress()), refusal));
     verify(filter, never()).removeAddress(any());
     assertEquals(0, manager.getConnectionCount());
   }
@@ -363,18 +364,13 @@ class ConnectionManagerImplTest {
     var route = mock(ApplicationConnection.class);
     when(route.id()).thenReturn(new ConnectionId("refused-stream"));
     var address = new InetSocketAddress("127.0.0.1", 9090);
-    var refusal = new RefusedConnectionAddressException("blocked", "127.0.0.1");
-    doThrow(refusal).when(filter).validateAndAddAddress("127.0.0.1");
+    var refusal = ConnectionEstablishedResult.ADDRESS_BANNED;
+    when(filter.validateAndAddAddress("127.0.0.1")).thenReturn(refusal);
 
-    assertSame(refusal, assertThrows(RefusedConnectionAddressException.class,
-        () -> manager.createNamedStreamConnection(route, address, "external-stream",
-            new DatagramAssociationScope("external", 0))));
-    var captured = ArgumentCaptor.forClass(ClientConnection.class);
-    verify(events).emit(eq(ServerEvent.CONNECTION_REFUSED), captured.capture(), eq(refusal));
-    var peer = captured.getValue();
-    assertEquals("external-stream", peer.providerId());
-    assertEquals("refused-stream", peer.id());
-    assertEquals(address, peer.remoteAddress().orElseThrow());
+    assertNull(manager.createNamedStreamConnection(route, address, "external-stream",
+        new DatagramAssociationScope("external", 0)));
+    verify(events).emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, ConnectionAdmission.refused(
+        new ConnectionRefusal("refused-stream", "external-stream", Optional.of(address)), refusal));
     verify(filter, never()).removeAddress(any());
     assertEquals(0, manager.getConnectionCount());
   }
@@ -387,14 +383,15 @@ class ConnectionManagerImplTest {
     var filter = mock(ConnectionFilter.class);
     manager.configureConnectionFilter(filter);
     var peer = newMessageConnection(8080);
-    var refusal = new RefusedConnectionAddressException("blocked", "127.0.0.1");
+    var refusal = ConnectionEstablishedResult.ADDRESS_BANNED;
     var observerFailure = new IllegalStateException("observer failed");
-    doThrow(refusal).when(filter).validateAndAddAddress("127.0.0.1");
-    doThrow(observerFailure).when(events).emit(ServerEvent.CONNECTION_REFUSED, peer, refusal);
+    when(filter.validateAndAddAddress("127.0.0.1")).thenReturn(refusal);
+    var admission = ConnectionAdmission.refused(
+        new ConnectionRefusal(peer.id(), peer.providerId(), peer.remoteAddress()), refusal);
+    doThrow(observerFailure).when(events).emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, admission);
 
-    assertSame(refusal, assertThrows(RefusedConnectionAddressException.class,
-        () -> manager.createMessageConnection(peer)));
-    assertSame(observerFailure, refusal.getSuppressed()[0]);
+    assertNull(manager.createMessageConnection(peer));
+    verify(events).emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, admission);
     verify(filter, never()).removeAddress(any());
     assertEquals(0, manager.getConnectionCount());
   }

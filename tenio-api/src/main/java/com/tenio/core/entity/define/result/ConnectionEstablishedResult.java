@@ -25,21 +25,41 @@ THE SOFTWARE.
 package com.tenio.core.entity.define.result;
 
 /**
- * The results when a connection tried to establish itself on the server.
+ * Admission outcomes for a physical client before Player authentication.
+ * Only {@link #SUCCESS} permits the application to continue login. All other outcomes
+ * are refusals, regardless of whether a Connection has already been registered.
  */
 public enum ConnectionEstablishedResult {
 
     /**
-     * Success.
+     * Admission accepted; the application may continue login. This does not authenticate a Player.
      */
     SUCCESS,
     /**
-     * Connection fails to connect to the server because the server reached maximum number of
-     * connections.
-     * <p>
-     * <b>NOTE:</b> After this event emitted, the connection will be <b>closed</b>.
+     * Admission refused because the server has reached its configured Player capacity
+     * (max-number-players). The physical connection is already registered and may be used
+     * for a final response during the event; the runtime then closes it.
      */
-    REACHED_MAX_CONNECTION;
+    REACHED_MAX_CONNECTION,
+    /**
+     * Admission refused because the remote address is banned. No Connection is registered.
+     */
+    ADDRESS_BANNED,
+    /**
+     * Admission refused because the remote address has exhausted its concurrent connection limit.
+     * No Connection is registered.
+     */
+    REACHED_MAX_CONNECTION_PER_IP;
+
+    /**
+     * Indicates whether the server refused admission, including post-registration capacity refusal.
+     *
+     * @return true for every outcome except SUCCESS
+     * @since 2.0.0
+     */
+    public boolean isRefused() {
+        return this != SUCCESS;
+    }
 
     @Override
     public String toString() {

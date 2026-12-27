@@ -129,7 +129,6 @@ EventChannelWillBeRemoved
 EventClusterLifecycle
 EventClusterRequest
 EventConnectionEstablishedResult
-EventConnectionRefused
 EventConnectionWillBeClosed
 EventDisconnectPlayer
 EventFetchedBandwidthInfo
@@ -154,6 +153,12 @@ EventSwitchSpectatorToParticipantResult
 EventSystemMonitoring
 EventWriteMessageToConnection
 ```
+
+`EventConnectionEstablishedResult` reports acceptance and refusal in one event.
+Use `admission.isRefused()` for all rejection reasons, including server Player
+capacity, and `admission.result()` for the specific reason. A registered Connection
+on a capacity refusal is available for a final reply, not login. See the
+[connection lifecycle guide](docs/lifecycle/README.md).
 
 ## Extension points and default rules
 
@@ -237,11 +242,11 @@ command if needed, rather than also registering `EventReceivedMessageFromPlayer`
 ### Execution modes
 
 TenIO dispatches registered commands with the execution mode declared on `@ClientCommand`.
-Rate limits apply before dispatch; bounded mailboxes control the number of queued/running requests.
+Rate limits apply before handler dispatch; bounded mailboxes control outstanding work.
 
 | Execution mode | Behavior |
 | --- | --- |
-| `INLINE` | Default synchronous execution on the caller. |
+| `INLINE` | Default synchronous handler execution on the caller; network inputs are already serialized by the Player lane. |
 | `PLAYER` | Commands for one authenticated Player share a FIFO mailbox. |
 | `ROOM` | Commands for one room share a FIFO mailbox across players and handlers. |
 | `CONCURRENT` | Independent virtual-thread execution within the shared admission bound. |
@@ -251,31 +256,57 @@ Rate limits apply before dispatch; bounded mailboxes control the number of queue
     mailboxCapacity = 64, requestsPerSecond = 2, burst = 4)
 ```
 
-Import `ExecutionMode` from `com.tenio.core.command.client`. The shared dispatcher bounds and
-shutdown contract are covered in the [framework services guide](./docs/framework-services.md), section **Command execution**.
+| Attribute | Meaning in this example | Default |
+| --- | --- | --- |
+| `mailboxCapacity = 64` | Up to 64 outstanding invocations in the shared room lane, including the running one (1 running + 63 waiting). This protects against a slow handler or a busy room. | 128 |
+| `requestsPerSecond = 2` | Each authenticated player earns two command tokens per second for code 42, or one every 500 ms. This controls sustained request frequency. | 0 (unlimited by this rule) |
+| `burst = 4` | A full token bucket allows four rapid requests from the same player for code 42, even within one second. A fifth immediate request is rejected. | 0 (use the rate when enabled) |
+
+For a ready button in a multiplayer lobby, the first four rapid clicks from Alice
+may pass the rate limiter; after consuming all four tokens, Alice can send one
+more after 500 ms. Bob has his own rate bucket, but they share the room mailbox.
+If the room already has 64 outstanding invocations, an additional ROOM invocation
+with this capacity is rejected even when its sender has a token.
+
+The rate limiter does not guarantee execution, and a mailbox is not a request-per-second
+limit. The server-wide dispatcher limits still apply. `PLAYER` mode uses the
+stricter of `max-pending-player-commands` and the registered PLAYER command capacities
+for authenticated network input; `INLINE` and `CONCURRENT` do not create an
+annotation-sized ordered mailbox of their own.
+
+Import `ExecutionMode` from `com.tenio.core.command.client`. See the working
+[ReadyCommand example](docs/examples/ReadyCommand.java) and the
+[framework services guide](./docs/framework-services.md#command-execution) for
+a token timeline, mailbox saturation examples, tuning advice and test commands.
 
 ### Rate limits and command names
 
 `requestsPerSecond` and `burst` default to zero when omitted. A zero `requestsPerSecond`
-leaves a command unrestricted, even if `burst` is set. A positive rate enables limiting
-per player and command. A zero `burst` uses the rate as the bucket capacity.
+disables this command's rate limit, even if `burst` is set. A positive rate enables
+an independent token bucket per authenticated player identity and command code.
+A zero `burst` uses the rate as the bucket capacity. Negative rates or bursts and
+non-positive mailbox capacities are invalid.
 
 ```java
-@ClientCommand(value = 42, name = "join-room", description = "Joins a room using an invite code",
+@ClientCommand(value = 43, name = "join-room", description = "Joins a room using an invite code",
     requestsPerSecond = 2, burst = 4)
 ```
 
 The optional `name` and `description` appear in the startup command list. The
 `limits` view shows the code and name. Omit the name to display the handler class name.
 
-Dispatch via `ClientCommandManager.invoke` so the limit applies before the handler executes.
-A rejected invocation skips the handler. The `limits` command shows per-code counters
-in the monitor window. Connection inbound and outbound queue protections still apply.
+Dispatch via `ClientCommandManager.invoke` for deliberate server-side command invocation
+so the limit applies before the handler executes; automatic network routing performs
+the authenticated equivalent. A rate-rejected invocation skips the handler; the
+framework does not automatically send a retry response. Use `limits` in the monitor
+to see per-code accepted/rejected rate counters, not handler completion counts.
+Authenticated inbound admission and outbound queue protections still apply.
 
 For custom request routing, register a rule with `manager.getLimits().configure(code, rate, burst)`
 during startup and call `allow(code, playerIdentity)` or `allowConnection(code, connectionId)` before dispatch.
 Register pre-login rules before the network starts so the server can release connection-scoped buckets
-when connections close.
+when connections close. Avoid checking the same token bucket twice if the command
+will also go through the manager's normal rate-checking path.
 
 ## Players and recovery
 

@@ -24,9 +24,9 @@ THE SOFTWARE.
 
 package com.tenio.core.bootstrap.event.handler;
 
+import com.tenio.core.entity.define.result.ConnectionAdmission;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.ServerEvent;
@@ -36,18 +36,15 @@ import com.tenio.core.entity.define.result.AccessDatagramChannelResult;
 import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.event.handler.implement.ConnectionEventHandler;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidation;
 import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidationResult;
 import com.tenio.core.handler.event.EventConnectionEstablishedResult;
 import com.tenio.core.handler.event.EventConnectionWillBeClosed;
-import com.tenio.core.handler.event.EventConnectionRefused;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.ConnectionRefusal;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.transport.api.ClientConnection;
 import java.lang.reflect.Field;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -77,28 +74,28 @@ class ConnectionEventHandlerTest {
   }
 
   /**
-   * Tests cONNECTION_REFUSED event dispatches to listener.
+   * Tests early refusal dispatches to the unified listener.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("Test CONNECTION_REFUSED event dispatches to listener")
+  @SuppressWarnings("unchecked")
+  @DisplayName("Test refused establishment result dispatches to unified listener")
   void testConnectionRefusedEvent() throws Exception {
     ConnectionEventHandler handler = new ConnectionEventHandler();
     EventManager em = EventManager.newInstance();
-    EventConnectionRefused mockEvent = mock(EventConnectionRefused.class);
-    Field field = ConnectionEventHandler.class.getDeclaredField("eventConnectionRefused");
+    EventConnectionEstablishedResult<DataCollection> mockEvent =
+        mock(EventConnectionEstablishedResult.class);
+    Field field = ConnectionEventHandler.class.getDeclaredField("eventConnectionEstablishedResult");
     field.setAccessible(true);
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    ClientConnection channel = mock(ClientConnection.class);
-    when(channel.id()).thenReturn("rejected-peer");
-    when(channel.providerId()).thenReturn("provider");
-    when(channel.remoteAddress()).thenReturn(Optional.empty());
-    RefusedConnectionAddressException ex = new RefusedConnectionAddressException("blocked", "127.0.0.1");
-    em.emit(ServerEvent.CONNECTION_REFUSED, channel, ex);
-    verify(mockEvent).onConnectionRefused(new ConnectionRefusal("rejected-peer", "provider", Optional.empty()), ex);
+    ConnectionAdmission<DataCollection> admission = ConnectionAdmission.refused(
+        new ConnectionRefusal("rejected-peer", "provider", Optional.empty()),
+        ConnectionEstablishedResult.ADDRESS_BANNED);
+    em.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, admission);
+    verify(mockEvent).onConnectionEstablishedResult(admission);
   }
 
   /**
@@ -121,10 +118,9 @@ class ConnectionEventHandlerTest {
     em.subscribe();
     Connection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
-    em.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, connection, message,
-        ConnectionEstablishedResult.SUCCESS);
-    verify(mockEvent).onConnectionEstablishedResult(connection, message,
-        ConnectionEstablishedResult.SUCCESS);
+    var admission = ConnectionAdmission.accepted(connection, message);
+    em.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, admission);
+    verify(mockEvent).onConnectionEstablishedResult(admission);
   }
 
   /**

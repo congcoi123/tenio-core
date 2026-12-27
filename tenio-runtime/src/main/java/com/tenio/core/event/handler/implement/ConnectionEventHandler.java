@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.event.handler.implement;
 
+import com.tenio.core.entity.define.result.ConnectionAdmission;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.bootstrap.annotation.AutowiredAcceptNull;
@@ -32,20 +33,15 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.define.result.AccessDatagramChannelResult;
-import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.exception.RefusedConnectionAddressException;
 import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidation;
 import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidationResult;
 import com.tenio.core.handler.event.EventConnectionEstablishedResult;
 import com.tenio.core.handler.event.EventConnectionWillBeClosed;
-import com.tenio.core.handler.event.EventConnectionRefused;
-import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
-import com.tenio.core.network.entity.connection.ConnectionRefusal;
 import java.util.Optional;
 
 /**
@@ -59,9 +55,6 @@ public final class ConnectionEventHandler {
    */
   public ConnectionEventHandler() {
   }
-
-  @AutowiredAcceptNull
-  private EventConnectionRefused eventConnectionRefused;
 
   @AutowiredAcceptNull
   private EventConnectionEstablishedResult<DataCollection> eventConnectionEstablishedResult;
@@ -97,21 +90,11 @@ public final class ConnectionEventHandler {
     final var eventAccessDatagramChannelRequestValidationResultOp =
         Optional.ofNullable(eventAccessDatagramChannelRequestValidationResult);
 
-    Optional.ofNullable(eventConnectionRefused).ifPresent(
-        event -> eventManager.on(ServerEvent.CONNECTION_REFUSED, params -> {
-          var provider = (ClientConnection) params[0];
-          event.onConnectionRefused(new ConnectionRefusal(provider.id(), provider.providerId(),
-              provider.remoteAddress()), (RefusedConnectionAddressException) params[1]);
-          return null;
-        }));
-
     eventConnectionEstablishedResultOp.ifPresent(
         event -> eventManager.on(ServerEvent.CONNECTION_ESTABLISHED_RESULT, params -> {
-          var connection = (Connection) params[0];
-          var message = (DataCollection) params[1];
-          var result = (ConnectionEstablishedResult) params[2];
-
-          event.onConnectionEstablishedResult(connection, message, result);
+          @SuppressWarnings("unchecked")
+          var admission = (ConnectionAdmission<DataCollection>) params[0];
+          event.onConnectionEstablishedResult(admission);
 
           return null;
         }));

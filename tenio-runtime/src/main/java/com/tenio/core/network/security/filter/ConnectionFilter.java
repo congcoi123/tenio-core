@@ -24,7 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network.security.filter;
 
-import com.tenio.core.exception.RefusedConnectionAddressException;
+import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 
 /**
  * Defines the interface for connection filtering and security management.
@@ -45,7 +45,7 @@ import com.tenio.core.exception.RefusedConnectionAddressException;
  * configured to balance security with accessibility.
  *
  * @see DefaultConnectionFilter
- * @see RefusedConnectionAddressException
+ * @see ConnectionEstablishedResult
  * @since 0.3.0
  */
 public interface ConnectionFilter {
@@ -80,9 +80,9 @@ public interface ConnectionFilter {
    * Validates an IP address and adds it into the verified list if applicable.
    *
    * @param addressIp a checking {@link String} IP address
-   * @throws RefusedConnectionAddressException if the IP address violates any filter condition
+   * @return the admission result; only success reserves an address slot
    */
-  void validateAndAddAddress(String addressIp) throws RefusedConnectionAddressException;
+  ConnectionEstablishedResult validateAndAddAddress(String addressIp);
 
   /**
    * Removes an IP address from the verified list.
