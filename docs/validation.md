@@ -1,4 +1,15 @@
-# Framework validation
+# TenIO 2.0.0 validation
+
+## Windows 2.0.0 source verification
+
+The Windows JDK 21 release gate passed 2,186 full-suite tests, three
+772-test focused passes, Checkstyle, JavaDocs, eight artifact and license
+checks, packaged standalone and 16 packaged Cluster checks. The local
+quick benchmark passed all 809 scenarios.
+
+All four host adapters built against those exact 2.0.0 artifacts. Spring
+Boot passed six tests, Micronaut passed two and Vert.x passed one. Quarkus
+coverage was compilation, JavaDocs and packaging. Publication is separate.
 
 ## Build and test
 
@@ -50,7 +61,7 @@ The optional adapters are separate Maven builds. On Windows, run from the Core
 checkout with Java 21 and point both Core and the adapters at the same isolated
 Maven repository outside the checkout. The module boundary tests exclude
 checkout-local dependencies. The Core installation runs its tests and generates the API and
-test JavaDocs. Each adapter compiles and packages against the installed candidate.
+test JavaDocs. Each adapter compiles and packages against the installed 2.0.0 runtime.
 
 ```powershell
 $verificationRepo = Join-Path ([System.IO.Path]::GetTempPath()) ('tenio-adapters-' + [guid]::NewGuid())
@@ -69,9 +80,9 @@ verification covers compilation, JavaDocs and packaging.
 
 ## Performance
 
-The [disabled-feature benchmark](../benchmarks/results/disabled-results.md) describes a
-historical synthetic comparison and provides instructions for running the
-benchmark again. It does not establish production throughput or latency.
+The [benchmark catalog](../benchmarks/README.md#workloads-and-acceptance-criteria)
+includes the disabled-feature microbenchmark and the commands for reproducing
+it. Its synthetic results describe individual operations.
 Measure the actual workload, memory, CPU, garbage collection, queue pressure
 and recovery behavior before deploying a game server.
 
@@ -91,5 +102,5 @@ Multiple channels do not guarantee balanced receive load on every OS.
 The packaged gate runs separate reliable Stream, reliable Message and connectionless
 Datagram provider canaries compiled against the SPI only. Verify real authenticated traffic,
 unknown provider options, missing and duplicate provider rejection, shutdown
-and exact rebind. Keep the seven host artifact hashes unchanged during the
+and exact rebind. Keep the seven non-Cluster host artifact hashes unchanged during the
 checks. Application acceptance in Ashihara remains separate.

@@ -12,6 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/congcoi123/tenio"><img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat&logo=openjdk&logoColor=white" alt="Java 21 or newer"></a>
+  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO 2.0.0 source">
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat" alt="MIT license"></a>
 </p>
 
@@ -31,15 +32,14 @@
   <a href="../../CHANGELOG.md">Changelog</a>
 </p>
 
-> The source adapter depends on `tenio-runtime`. The table records the previously
-> published 1.3.0 integration; the new modular application build has not yet been
-> independently validated. Use an isolated Maven repository for source builds.
+> This 2.0.0 source adapter depends on `tenio-runtime` 2.0.0. Build both in
+> an isolated Maven repository. External 1.x example projects use the earlier release.
 
 The Quarkus adapter starts TenIO from its startup event and shuts it down from its shutdown event. Arc creates application handlers and injects their services. The adapter passes the same instances to Core.
 
-| Adapter | TenIO Core | Quarkus verified | JDK verified |
+| Adapter | TenIO Core | Quarkus | JDK |
 | --- | --- | --- | --- |
-| `1.3.0` | `1.3.0` | `3.33.5` in JVM mode | `21` |
+| `2.0.0` | `2.0.0` | `3.33.5` in JVM mode | `21` |
 
 ## Install
 
@@ -57,7 +57,7 @@ Add the adapter to a Quarkus Maven app.
 <dependency>
     <groupId>io.github.congcoi123</groupId>
     <artifactId>tenio-quarkus</artifactId>
-    <version>1.3.0</version>
+    <version>2.0.0</version>
 </dependency>
 ```
 
@@ -93,19 +93,19 @@ This integration was verified with the Quarkus Arc extension and a packaged JVM 
 ## Override XML configuration
 
 The external example is a published 1.x walkthrough, not verification of the
-unreleased 2.0 API. Use the current adapter and in-repository instructions for the
-candidate.
+2.0.0 API. Use the local adapter and instructions for the current coordinates.
 
 See [Configuration overrides](../../docs/configuration-overrides.md#embedded-integrations) for the override settings this adapter accepts.
 
 
 ## License
-The [TenIO](https://github.com/congcoi123/tenio) project is available under the [MIT](../../LICENSE) License.
+
+TenIO is available under the [MIT License](../../LICENSE).
 
 ## Changelog
-Please check out the [changelog](../../CHANGELOG.md) for more details.
+See the [changelog](../../CHANGELOG.md) for version history.
 
 ## Contributing
-Please check out the [checklist](../../CHECKLIST.md) and [contributing guideline](../../CONTRIBUTING.md) for more details.
+See the [checklist](../../CHECKLIST.md) and [contribution guide](../../CONTRIBUTING.md).
 
 > Happy coding !

@@ -14,6 +14,7 @@
   <a href="https://github.com/congcoi123/tenio"><img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat&logo=openjdk&logoColor=white" alt="Java 21 or newer"></a>
   <a href="https://central.sonatype.com/artifact/io.github.congcoi123/tenio-core"><img src="https://img.shields.io/maven-central/v/io.github.congcoi123/tenio-core?style=flat&label=Previous%20release" alt="Previously published Core version"></a>
   <a href="https://javadoc.io/doc/io.github.congcoi123/tenio-core"><img src="https://javadoc.io/badge2/io.github.congcoi123/tenio-core/javadoc.svg" alt="Previous release API documentation"></a>
+  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO 2.0.0 source">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat" alt="MIT license"></a>
 </p>
 
@@ -65,12 +66,10 @@ Java package names stay under `com.tenio.core`.
 Supported transports are TCP, UDP, WebSocket and HTTP. Named XML uses `nio-tcp`,
 `nio-udp` and `netty-websocket`; HTTP is a separate service. NIO is the built-in TCP/UDP engine. Transport modules register their own configuration schemas; a compatible
 single-stream, reliable Message, or compatible Datagram provider can be installed as a separate SPI JAR. Multiple independently named Stream listeners may share a provider on distinct ports, with independent admission and exact outbound ownership; multiple named Message and Datagram listeners have exact owners, and a Datagram companion may explicitly admit several named Streams (OR eligibility). See the [transport relationship guide](docs/transports/README.md). Message listeners use the same provider
-lifecycle and response route; WebSocket negotiation and framing stay in its module. Optional server-to-server
-TenIO Cluster is planned for 2.0.0, with explicit configuration and event-handler
-registration; public contracts and events will belong to tenio-api, with the
-implementation in optional tenio-cluster. It is not implemented in the current
-reactor. QUIC, WebTransport
-and KCP are planned for 2.1.0.
+lifecycle and response route; WebSocket negotiation and framing stay in its module. Optional [TenIO Cluster](docs/cluster.md) adds authenticated server-to-server
+requests and demand-driven snapshots. Add `tenio-cluster` to peer applications
+and enable it with valid configuration and a registered request handler.
+QUIC, WebTransport and KCP are planned for 2.1.0.
 
 | Module | Responsibility |
 | --- | --- |
@@ -689,7 +688,7 @@ Example 7 includes a JDK WebSocket test client for login, fragmented movement, p
 
 ## Java Client SDK
 
-Use the official [TenIO Java Client SDK](https://github.com/congcoi123/tenio-java-client-sdk) to connect Java applications to TenIO servers. SDK **1.0.0** supports Java **7+**, manually registered event listeners, TCP/TLS, WebSocket, UDP and Zero/MessagePack payloads. It integrates with console applications, Swing, LibGDX and other Java frameworks. Server-side Core **1.3.0** still requires Java **21+**.
+Use the official [TenIO Java Client SDK](https://github.com/congcoi123/tenio-java-client-sdk) to connect Java applications to TenIO servers. SDK **1.0.0** supports Java **7+**, manually registered event listeners, TCP/TLS, WebSocket, UDP and Zero/MessagePack payloads. It integrates with console applications, Swing, LibGDX and other Java frameworks. Server-side Core 2.0.0 requires Java 21 or later.
 
 Add the SDK dependency to your **client application's** `pom.xml`:
 
@@ -701,23 +700,22 @@ Add the SDK dependency to your **client application's** `pom.xml`:
 </dependency>
 ```
 
-Maven downloads it from [Maven Central](https://central.sonatype.com/artifact/io.github.congcoi123/tenio-client/1.0.0); no custom repository or local SDK build is required. The client does not need Core or Engine as runtime dependencies. Published external
-examples target earlier framework versions; verify the SDK against this candidate
-through application acceptance before claiming 2.0 compatibility.
+Maven downloads it from [Maven Central](https://central.sonatype.com/artifact/io.github.congcoi123/tenio-client/1.0.0); no custom repository or local SDK build is required. The client does not need Core or Engine as runtime dependencies. Published external examples use the earlier framework line. The Shrine
+acceptance uses the pinned Java client SDK 1.0.1 checkout.
 
 See the [SDK README](https://github.com/congcoi123/tenio-java-client-sdk#readme) for connection setup, listener registration and event pumping. [Example 14](https://github.com/congcoi123/tenio-examples#example-14-standalone-java-client-sdk) demonstrates server/client integration.
 
 ## Framework integrations
 
-Run TenIO inside the application framework you already use. The adapters connect the host's startup and shutdown lifecycle to TenIO. The version tables describe the previously published 1.3.0 integrations. The source adapters use the runtime module; validation of applications built on the new module structure remains pending. External Examples walkthroughs target published 1.x code; the in-repository integration manuals and examples describe the candidate.
+Run TenIO inside the application framework you already use. The adapters connect the host's startup and shutdown lifecycle to TenIO. The 2.0.0 adapters use `tenio-runtime` 2.0.0. The tables list the framework versions configured by the adapter POMs. See [validation](docs/validation.md#application-integration) for the scope of each build. Linked external Examples walkthroughs target published 1.x.
 
 ### Spring Boot
 
 `tenio-spring-boot-starter` starts TenIO with the Spring application context. Its composed annotations let Spring discover TenIO handlers and inject services into their constructors. Import the class-level wrappers from `com.tenio.spring.boot.annotation`. Startup validation reports directly annotated Core components that lack a Spring bean.
 
-| TenIO Spring Boot Starter | TenIO Core dependency | Spring Boot verified | JDK verified |
+| TenIO Spring Boot Starter | TenIO Core dependency | Spring Boot | JDK |
 | ------------------------- | --------------------- | -------------------- | ------------ |
-| `1.3.0`          | `1.3.0`      | `4.2.0`              | `21`         |
+| `2.0.0`          | `2.0.0`      | `4.2.0`              | `21`         |
 
 [Integration manual](integrations/spring-boot/README.md) · [Example 15 · Spring Boot leaderboard](https://github.com/congcoi123/tenio-examples/blob/master/docs/example15.md)
 
@@ -725,9 +723,9 @@ Run TenIO inside the application framework you already use. The adapters connect
 
 `tenio-micronaut` starts TenIO with the Micronaut application context and registers Micronaut-managed handlers.
 
-| TenIO Micronaut Adapter | TenIO Core dependency | Micronaut verified | JDK verified |
+| TenIO Micronaut Adapter | TenIO Core dependency | Micronaut | JDK |
 | ----------------------- | --------------------- | ------------------ | ------------ |
-| `1.3.0`        | `1.3.0`      | `4.9.4`            | `21`         |
+| `2.0.0`        | `2.0.0`      | `4.9.4`            | `21`         |
 
 [Integration manual](integrations/micronaut/README.md) · [Example 16 · Micronaut greeting](https://github.com/congcoi123/tenio-examples/blob/master/docs/example16.md)
 
@@ -735,9 +733,9 @@ Run TenIO inside the application framework you already use. The adapters connect
 
 `tenio-quarkus` starts TenIO in a Quarkus JVM application and registers handlers created by CDI.
 
-| TenIO Quarkus Adapter | TenIO Core dependency | Quarkus verified    | JDK verified |
+| TenIO Quarkus Adapter | TenIO Core dependency | Quarkus    | JDK |
 | --------------------- | --------------------- | ------------------- | ------------ |
-| `1.3.0`      | `1.3.0`      | `3.33.5` (JVM mode) | `21`         |
+| `2.0.0`      | `2.0.0`      | `3.33.5` (JVM mode) | `21`         |
 
 [Integration manual](integrations/quarkus/README.md) · [Example 17 · Quarkus greeting](https://github.com/congcoi123/tenio-examples/blob/master/docs/example17.md)
 
@@ -745,9 +743,9 @@ Run TenIO inside the application framework you already use. The adapters connect
 
 `tenio-vertx` runs TenIO as a verticle and starts and stops it on Vert.x worker threads.
 
-| TenIO Vert.x Adapter | TenIO Core dependency | Vert.x verified | JDK verified |
+| TenIO Vert.x Adapter | TenIO Core dependency | Vert.x | JDK |
 | -------------------- | --------------------- | --------------- | ------------ |
-| `1.3.0`     | `1.3.0`      | `5.0.12`        | `21`         |
+| `2.0.0`     | `2.0.0`      | `5.0.12`        | `21`         |
 
 [Integration manual](integrations/vertx/README.md) · [Example 18 · Vert.x greeting](https://github.com/congcoi123/tenio-examples/blob/master/docs/example18.md)
 
@@ -775,24 +773,22 @@ Java 21+
 
 
 ## License
-The [`TenIO`](https://github.com/congcoi123/tenio) project is currently available under the [MIT](./LICENSE) License.
+TenIO is available under the [MIT License](./LICENSE).
 
 ## Changelog
-Please check out the [changelog](./CHANGELOG.md) for more details.
+See the [changelog](./CHANGELOG.md) for version history.
 
 ## Contributing
-Please check out the [checklist](./CHECKLIST.md) and [contributing guideline](./CONTRIBUTING.md) for more details.
+See the [checklist](./CHECKLIST.md) and [contribution guide](./CONTRIBUTING.md).
 
 ## Installation
 ### Build from source
 
-`tenio-core` is now the reactor parent (POM), **not the application JAR**.
-Standalone applications and integrations depend on `tenio-runtime`, which
-brings the eight required JAR modules transitively. The source currently uses
-unreleased module coordinates with version 1.3.0.
-Use an isolated Maven repository for source builds: installing the parent into
-the normal Maven cache would overwrite the published monolithic 1.3.0 POM.
-Do not publish these unreleased coordinates.
+`tenio-core` is the root Maven parent. Applications depend on `tenio-runtime`
+2.0.0 and add `tenio-cluster` 2.0.0 when private peer messaging is needed.
+The reactor builds eight JARs, including Cluster. Keep source-built 2.0.0
+artifacts in an isolated Maven repository for verification. Publication
+is pending.
 
 For an isolated build from the repository root:
 
@@ -810,7 +806,7 @@ The source-built dependency, using that cache for the consumer, is:
 <dependency>
     <groupId>io.github.congcoi123</groupId>
     <artifactId>tenio-runtime</artifactId>
-    <version>1.3.0</version>
+    <version>2.0.0</version>
 </dependency>
 ```
 

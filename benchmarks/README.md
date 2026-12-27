@@ -1,4 +1,4 @@
-# TenIO benchmarks
+# TenIO 2.0.0 benchmarks
 
 Reproducible, headless framework workloads. Everything in this directory is
 test-only: no benchmark JAR is published. The Maven
@@ -29,7 +29,8 @@ Run from the repository root:
 
 The quick profile executes 43 × 3 + 4 × 20 + 6 × 100 = **809 scenario
 executions**. The extended command above executes 1,430 such scenarios plus
-the Maven tests and runtime harnesses. These are check counts, not players or
+the Maven tests and runtime harnesses. The scenario counts describe the workload;
+version-specific acceptance belongs in the corresponding verification receipt. These are check counts, not players or
 packets per second. The scenarios finish when their assertions complete;
 the quick profile is not a fixed-duration soak test. Larger repetition
 counts exercise the same finite workloads more often, rather than increasing
@@ -221,7 +222,7 @@ benchmark thread. No command-dispatch or performance-export worker may
 exist with those features disabled. The runner requires one valid numeric measurement for each of the three
 paths and the disabled-worker completion marker. No absolute ns/op or bytes/op threshold is used by this runner;
 compare identical JDK/heap/hardware/workloads across several fresh forks.
-See [historical comparison and reproducibility instructions](results/disabled-results.md).
+Run the extended profile above to reproduce the measurements.
 
 ### Headless performance dashboard (`--runtime`)
 
@@ -339,15 +340,16 @@ from local results; check the actual workflow run when drawing conclusions.
 
 ## Recorded results and limits
 
-- [Seven-module local headless run](results/local-headless-2026-12-24.json):
-  all 809 categorized quick scenarios passed on a fresh public checkout;
-  runtime/headless was not requested. This is not a Windows Maven or production capacity result.
-
-- [Local headless run receipt](results/local-headless-2026-12-23.json): 129 rollout checks, 80 scheduler checks and 600 injected-provider checks passed. Timing is illustrative; the host was also running an independent checkout test.
-- [Disabled-feature comparison](results/disabled-results.md): historical
-  isolated before/after timing and allocation measurements ([raw JSON](results/disabled-results.json)).
-- [Local application workload](results/application-local-2026-12-23.md):
-  historical integration measurements from a separate game application.
+- The Windows 2.0.0 quick verification passed all 809 scenarios. The run
+  did not request Maven runtime mode.
+- The seven-module checkout on 24 December 2026 passed all 809 quick
+  scenarios without runtime/headless mode.
+- The local run on 23 December 2026 passed 129 rollout checks, 80 scheduler
+  checks and 600 injected-provider checks. The host was also running an
+  independent checkout test.
+- The disabled-feature timing comparison and separate application workload
+  are historical. The runner writes current machine-readable receipts under
+  `benchmarks/target/results/`.
 
 These are finite, single-machine workloads. The staging echo figures are not
 the maximum number of real players a production JVM can handle. The
@@ -361,7 +363,7 @@ deployment separately before making a capacity claim.
 
 When adding or changing a benchmark, update this guide with its entry point,
 commands, actual workload, metrics, pass/fail criteria, and scope. Store dated
-measured results in [results](results/) and retain machine-readable evidence
+measured results with their machine-readable receipts and retain them locally
 where available. Keep the root project README concise. Do not publish a
 capacity claim based only on the synthetic workload, a local development
 fixture, or evidence from a different artifact.

@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/congcoi123/tenio"><img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat&logo=openjdk&logoColor=white" alt="Java 21 or newer"></a>
-  <img src="https://img.shields.io/badge/Status-Unreleased-orange?style=flat" alt="Unreleased source">
+  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO 2.0.0 source">
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat" alt="MIT license"></a>
 </p>
 
@@ -27,7 +27,7 @@
 
 <p align="center">
   <a href="../README.md">Core guide</a> ·
-  <a href="#module-boundary">Module boundary</a> ·
+  <a href="#usage">Usage</a> ·
   <a href="#verification">Verification</a> ·
   <a href="#license">License</a>
 </p>
@@ -35,15 +35,20 @@
 ## Usage
 
 Add the optional artifact to a peer application alongside tenio-runtime.
-See the [Cluster configuration and verification guide](../docs/cluster.md).
+See the [Cluster configuration guide](../docs/cluster.md).
+
+## Verification
+
+Run the [packaged Cluster checks](../docs/cluster.md#verification) against the 2.0.0 artifacts.
 
 ## License
-The [TenIO](https://github.com/congcoi123/tenio) project is available under the [MIT](../LICENSE) License.
+
+TenIO is available under the [MIT License](../LICENSE).
 
 ## Changelog
-Please check out the [changelog](../CHANGELOG.md) for more details.
+See the [changelog](../CHANGELOG.md) for version history.
 
 ## Contributing
-Please check out the [checklist](../CHECKLIST.md) and [contributing guideline](../CONTRIBUTING.md) for more details.
+See the [checklist](../CHECKLIST.md) and [contribution guide](../CONTRIBUTING.md).
 
 > Happy coding !

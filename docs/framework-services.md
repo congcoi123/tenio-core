@@ -1,4 +1,4 @@
-# Framework services
+# TenIO 2.0.0 framework services
 
 TenIO Core provides command execution, authenticated Player recovery, queued delivery,
 performance archives, public room discovery and typed replicated state. This guide covers their

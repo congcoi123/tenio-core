@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/congcoi123/tenio"><img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat&logo=openjdk&logoColor=white" alt="Java 21 or newer"></a>
-  <img src="https://img.shields.io/badge/Status-Unreleased-orange?style=flat" alt="Unreleased source">
+  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO 2.0.0 source">
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat" alt="MIT license"></a>
 </p>
 
@@ -45,7 +45,7 @@ The NIO TCP factory can create multiple independent named Stream listener instan
 
 ## Installation
 
-Build from the repository root using Java 21 and Maven. See the [installation guide](../../README.md#installation) for unreleased source coordinates.
+Build from the repository root using Java 21 and Maven. See the [installation guide](../../README.md#installation) for the 2.0.0 source coordinates.
 
 ```cmd
 mvn.cmd -pl tenio-transport-nio -am package
@@ -96,12 +96,13 @@ mvn clean verify checkstyle:check
 
 
 ## License
-The [TenIO](https://github.com/congcoi123/tenio) project is available under the [MIT](../../LICENSE) License.
+
+TenIO is available under the [MIT License](../../LICENSE).
 
 ## Changelog
-Please check out the [changelog](../../CHANGELOG.md) for more details.
+See the [changelog](../../CHANGELOG.md) for version history.
 
 ## Contributing
-Please check out the [checklist](../../CHECKLIST.md) and [contributing guideline](../../CONTRIBUTING.md) for more details.
+See the [checklist](../../CHECKLIST.md) and [contribution guide](../../CONTRIBUTING.md).
 
 > Happy coding !

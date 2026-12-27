@@ -2,7 +2,7 @@
 
 This guide describes the framework's ownership and cleanup contracts. Application
 state (gameplay, persistence and authentication credentials) remains the
-application's responsibility. The release version is not changed by this guide.
+application's responsibility. The guide applies to Core 2.0.0.
 
 ## Ownership overview
 
@@ -49,8 +49,8 @@ stateDiagram-v2
 Validate named listener configuration, provider availability, addresses and
 options before activation. Named startup uses only its resolved plans, and a Stream bind failure aborts startup and releases the other owned endpoints without disturbing the current port owner. HTTP verifies its configured address and port before readiness. Providers own physical I/O. Stream, Message and
 Datagram capabilities are not additional authenticated Players. A provider can
-bind inactive and activate only when framework setup permits it. The current
-2.0 candidate supports independently named Stream, Message and Datagram listener
+bind inactive and activate only when framework setup permits it. Core
+2.0.0 supports independently named Stream, Message and Datagram listener
 instances and one HTTP service. Each reliable listener has an exact provider
 owner and distinct reliable port. Datagram listeners have their own distinct
 bound endpoint and a validated OR set of eligible named Streams. The topology

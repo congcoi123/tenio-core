@@ -1,4 +1,4 @@
-# Stream, Message and Datagram relationships
+# Stream, Message and Datagram relationships in TenIO 2.0.0
 
 This guide describes the delivery model of TenIO Core 2.0.0. It complements
 the [lifecycle guide](../lifecycle/README.md), the [XML configuration manual](../configuration-overrides.md)

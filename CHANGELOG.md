@@ -1,66 +1,50 @@
-# CHANGELOG
+# Changelog
 
-## Unreleased (2.0.0)
+## 2.0.0
 
-- Name Player execution lanes and recovery after the authenticated participant. Name physical close events, Datagram results, and operator inspection after the Connection. Keep the existing identity and ownership behavior.
+Local source version. Publication is pending.
 
-### Architecture and API
-- Give default and custom rooms ownership of membership, roles and slots. Remove the membership injection API. Preserve Player registration and recovery state across room operations.
-- Add the optional Cluster module with authenticated peer requests and demand-driven snapshots.
-- Require named game listeners. Retire raw socket XML, manual pilot startup, fixed protocol slots and the global UDP port. Migrate launcher coverage to named topologies.
-- Verify the HTTP bind at the configured server address before readiness. Enforce player capacity atomically and protect current owners from stale removal.
-- Consolidate the public authenticated lifecycle into Player. Preserve the exact incarnation and physical binding generation for recovery and stale-work fencing.
-- Replace protocol-named UDP response methods with `DeliveryRoute` (reliable, prefer Datagram, Datagram only), independent of queued-message delivery options. Document object lifecycles and continuity in the dedicated lifecycle guide.
-- Resolve reliable and datagram delivery through exact physical endpoint ownership. Retain endpoint framing, queue and write completion semantics; reject ambiguous ownership and skip unavailable paths without retry.
-- Unify Stream and Message address-policy rejections in `EventConnectionRefused`, exposing immutable ConnectionRefusal metadata before player admission. Keep the datagram companion-access validation contract separate.
-- Remove native Netty channel ownership from runtime connection management and retire the WebSocket-specific refusal event. Reliable Message connections use the provider facade, including address admission, physical close and refusal reporting. Keep historical native fixtures test-only.
-- Retire the runtime-owned WebSocket bridge. All Message listeners use the validated provider lifecycle and physical response route. Preserve the old bridge only in historical test sources; verify fragmentation, interleaved ping/pong, empty/text rejection and artifact absence.
-- Discover reliable Message providers through the transport SPI; move named WebSocket TLS, frame reassembly and control frames into its provider. Process complete application messages and route final responses through the current physical connection. Add independent Message-provider and named cross-transport recovery acceptance.
-- Discover reliable single-stream listener factories via the transport SPI, retain provider settings through bootstrap and register actual provider identity on physical connections. Run an isolated external-provider JAR acceptance test.
-- Retire the fixed processor admission worker pool, generic request queues and priority policy from production. Bound live authentication virtual tasks; keep historical helper tests in benchmarks.
-- Remove Connection-owned decoded request queues and permanent consumers; share bounded Player command/event execution and expose rejected admission metrics. Preserve ordered application input, exact owner checks and outbound delivery buffers.
-- Move the remaining generic Zero-named ingress/Datagram packages to neutral runtime packages; move public refusal and packet-write event contracts to API without a provider facade dependency.
-- Support multiple named Message and Datagram listeners and explicit OR Stream dependencies with one companion per Stream. Use the strictest provider-owned receive bound across eligible peers, exact physical owner routing and gated topology activation. Simplify the recommended names to game, motion and web.
-- Scope a Datagram companion to its exact named Stream listener, including same-provider multi-Stream configurations. Fence wrong-scope, stale and wrong-peer associations; advertise the available companion through `ServerApi.getDatagramPort(Connection)` rather than a global UDP port. Add a transport relationship guide and packaged acceptance.
-- Support multiple named Stream listeners, including repeated instances of the same provider on distinct ports. Retain independent admission caps and exact outbound owners, gate application admission until all Stream binds succeed, and remove the named Stream socket identity slot.
-- Replace fixed transport metadata with provider-neutral TransportKind. Rename the active stream endpoint, framing adapter and datagram association contracts; preserve packet bytes, named provider IDs and historical test coverage. Verify exact datagram retirement.
-- Retire native stream socket and selector ownership from the runtime, keeping StreamIngress application framing and historical Zero native fixtures in benchmark test sources. Verify no concrete provider or native socket references in the packaged runtime.
-- Discover connectionless listener factories through SPI; carry validated options to the provider and route authenticated datagrams without exposing native socket handles to Core. Test an independently compiled companion provider.
-- Moved named transport defaults, option validation and UDP companion rules into discoverable transport-module schemas. Reject missing or duplicate schemas and enabled transports without a runtime binding.
-- Documented and separately reported the benchmark-only historical Zero baseline.
-- Removed the Zero TCP/UDP engine from production artifacts; retained its isolated benchmark-only comparison fixtures. All normal and local test listeners use NIO; retired selector strings and fallback routes are rejected.
-- Named XML uses the built-in NIO TCP, NIO UDP and WebSocket provider IDs plus HTTP; additional compatible transport providers can be discovered through SPI.
-- Moved primary TCP and replacement UDP listener ownership, selector lifecycle and bounded receive dispatch into the NIO transport module. Removed the duplicate Zero UDP-only branch; runtime retains authentication, packet policy and command queues.
-- Bounded independent UDP reader and channel configuration for the NIO TCP provider.
-- Added named `nio-tcp` as the candidate default TCP provider, including bounded connections and authenticated UDP.
-- Grouped SPI, NIO and WebSocket under the `tenio-transport` Maven parent.
-- Expanded the API and services modules with transport-independent annotations, entity values, room discovery and replicated-state contracts; moved command dispatch, replication, discovery and operational history implementations into services.
-- Restricted association publication and transport-accounting mutations to service/runtime ownership capabilities; public Player and Connection retain read access and explicit close.
-- Replaced the Netty umbrella dependency with required WebSocket libraries and rejected deferred QUIC, HTTP/3 and WebTransport dependencies in packaged acceptance.
-- Extracted Player, Room, Channel and Connection contracts into API; moved default player/room implementations into services. Native I/O state stays in runtime.
-- Extracted ServerApi, response contracts, room settings/default policies, recovery contracts and provider-neutral callbacks into API; moved the default recovery authority into services. Preserve existing handshake, token and generation fencing.
-- Reorganized the framework into the `tenio-core` Maven parent and seven JAR modules. Applications depend on `tenio-runtime`; the parent is not an executable artifact.
-- Extracted the Netty WebSocket listener and physical connection adapter, and Jetty HTTP listener, into separate modules; existing runtime application integration remains.
-- Added cross-platform benchmark CI and full first-party MIT source headers.
-- Separated Player-addressed `Response` and physical `ConnectionResponse` addressing. Stale input and delayed output cannot act on a replacement connection.
-- Separated Player lifecycle services, transport contracts and NIO provider into dedicated modules; stream protocol and staging orchestration are runtime packages.
-- Retained the connection-replacing event for physical final-response delivery, separate from successful connection resumption.
+### Breaking changes
 
-### Networking and lifecycle
-- Added named XML transport providers and a separate HTTP service section. Validates endpoint names, provider options, independent UDP topology and port conflicts; reports explicit defaults and scoped overrides.
-- Unified connection-owned queue setting names across XML, runtime and configuration logging; removed old session-prefixed queue keys and obsolete allow-change-session option.
-- Eliminated synthetic provider-global worker, buffer and TLS settings from named startup; each datagram provider schema resolves its own receive limit, with retired scalar keys rejected during validation.
-- Preserved standalone application startup with TCP, UDP, WebSocket and HTTP; retained host lifecycle adapters for Spring Boot, Micronaut, Quarkus and Vert.x.
-- Added bounded stream ingress, ordered writes, explicit cancellation and drain deadlines, admission limits and transport diagnostics.
-- Improved connection replacement, recovery fencing, shutdown ordering and cleanup after disconnect.
-- Fenced recovery completion/abort with Player incarnation and recovery-generation tokens; added stale-claim regression coverage.
-- Kept QUIC, WebTransport and KCP outside this release.
+- Use `tenio-runtime` as the application dependency. `tenio-core` and
+  `tenio-transport` are Maven parents. API contracts, default services,
+  transport providers and HTTP ship in separate JARs.
+- Use `Player` for the authenticated lifecycle and `Connection` for a physical
+  binding. Ordered command execution uses `ExecutionMode.PLAYER`. Recovery retains
+  the Player incarnation and fences work from previous bindings.
+- Rooms own membership, role snapshots and slots. Remove membership-store
+  injection. Room operations preserve the registered Player's login and recovery state.
+- Declare game listeners by name and provider. Remove raw socket XML, pilot startup,
+  fixed protocol slots, retired queue settings and the global UDP port.
+- Use `TransportKind`, `DeliveryRoute`, `EventConnectionRefused` and
+  `ServerApi.getDatagramPort(Connection)` for capability-based metadata,
+  delivery, refusal and companion discovery.
 
-### Build and documentation
-- Restricted CI to pull requests targeting and pushes to develop/master. Maven verification runs on PRs and Maven verification plus coverage on pushes. Extended benchmarks run on pushes; no scheduled or manual workflow triggers.
-- Updated module guides, JavaDocs, license notices, examples and architecture illustration.
-- Added regression coverage for modular classpaths, transport recovery, connection lifecycle and standalone startup.
-- Consolidated reproducible headless benchmarks in a dedicated directory with CMD and shell launchers, readable summaries and structured receipts.
+### Networking and execution
+
+- Support independent named Stream, Message and Datagram listeners. A Datagram
+  companion can accept explicit Stream listeners with OR eligibility. Enforce
+  provider-owned receive bounds, exact endpoint ownership and startup rollback.
+- Discover provider factories and schemas through SPI. NIO owns TCP and UDP;
+  Netty owns WebSocket framing, and Jetty owns HTTP. Historical Zero sources remain
+  in benchmark fixtures. QUIC, WebTransport and KCP are planned for 2.1.0.
+- Bound virtual authentication admission and share ordered Player and Room
+  execution across commands and events. Preserve transport framing, outbound
+  backpressure, stale-generation fencing and shutdown guarantees.
+- Add optional `tenio-cluster` for authenticated peer requests and demand-driven
+  snapshots. Activation requires enabled configuration, a provider and one
+  registered request handler.
+
+### Build and verification
+
+- Align Core, its four host adapters and the Ashihara consumer on 2.0.0.
+  Keep published 1.x examples on their existing release line.
+- Document the [module layout](README.md#module-architecture),
+  [named XML configuration](docs/configuration-overrides.md) and
+  [lifecycle contracts](docs/lifecycle/README.md).
+- Verify packaged standalone startup, independent providers, recovery and
+  Cluster. See the [validation guide](docs/validation.md) and
+  [benchmark catalog](benchmarks/README.md) for scope and commands.
 
 ## 0.0.1 2021-10-13 Feature release
 **Initial release**
