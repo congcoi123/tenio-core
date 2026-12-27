@@ -22,3 +22,16 @@ jobs:
           cache: maven
       - name: Build, test and verify the Maven reactor
         run: mvn --batch-mode --no-transfer-progress clean verify checkstyle:check
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify the packaged optional Cluster provider
+        run: python -B benchmarks/run-cluster.py --java "$JAVA_HOME/bin/java"
+      - name: Archive Cluster process logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cluster-process-logs
+          path: benchmarks/target/cluster/**/*.log
+          if-no-files-found: warn

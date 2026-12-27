@@ -700,3 +700,8 @@ name or provider ID. Queue count settings are the connection-prefixed schema
   changing startup configuration; there is no automatic live rebind.
 
 [Back to TenIO Core](../README.md#configuration-overrides)
+
+## Optional Cluster
+
+Configure server-to-server traffic with the optional XML `Server/Cluster` element.
+See the [Cluster settings and activation rules](cluster.md).

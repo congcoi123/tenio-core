@@ -108,6 +108,7 @@ import java.util.function.Function;
 public final class ServerImpl extends SystemLogger implements Server {
 
     private final EventManager eventManager;
+    private ClusterActivation cluster;
     private final RoomManager roomManager;
     private final PlayerManager playerManager;
     private final PlayerLifecycleManager sessions = new PlayerLifecycleManager();
@@ -321,6 +322,11 @@ public final class ServerImpl extends SystemLogger implements Server {
         }
 
         try {
+            cluster = configuration instanceof CoreConfiguration settings
+                    ? ClusterActivation.prepare(settings.clusterConfiguration(), bootstrapHandler) : null;
+            if (cluster != null) {
+                cluster.start();
+            }
             initializeServices();
             startServices();
 
@@ -336,6 +342,10 @@ public final class ServerImpl extends SystemLogger implements Server {
             if (namedConfiguration != null) {
                 startNamedStreams();
             }
+            eventManager.emit(ServerEvent.SERVER_INITIALIZATION, serverName);
+            if (cluster != null) {
+                cluster.ready();
+            }
         } catch (InterruptedException | RuntimeException | Error failure) {
             abortStartup(failure);
             throw failure;
@@ -344,9 +354,6 @@ public final class ServerImpl extends SystemLogger implements Server {
         if (isInfoEnabled()) {
             info(serverName, "STATE", "RUNNING");
         }
-
-        // emit "server initialization" event
-        eventManager.emit(ServerEvent.SERVER_INITIALIZATION, serverName);
 
         // show admin tool when enabled
         if (windowEnabled) {
@@ -444,6 +451,9 @@ public final class ServerImpl extends SystemLogger implements Server {
         // No RUNNING notification or fallback after an explicitly requested bind fails.
         if (stopping.compareAndSet(false, true)) {
             try {
+                if (cluster != null) {
+                    cluster.abort(failure);
+                }
                 shutdownServices();
             } catch (RuntimeException cleanupFailure) {
                 failure.addSuppressed(cleanupFailure);
@@ -643,6 +653,10 @@ public final class ServerImpl extends SystemLogger implements Server {
     }
 
     private void shutdownServices() {
+        if (cluster != null) {
+            cluster.close();
+            cluster = null;
+        }
         connectionLifecycle.shutdown();
         if (adminWindow != null) {
             adminWindow.close();

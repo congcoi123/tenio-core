@@ -40,6 +40,10 @@ callbacks, recovery policy/results, annotations, replication and room discovery.
 Uses the JDK and TenIO Common for shared data messages and room-builder logging.
 No runtime or transport-provider dependency.
 
+The initial Cluster request contract provides immutable payloads, exact route
+identifiers and an asynchronous peer request handler. These types can be used
+with the API JAR alone. The optional provider and its startup settings are described in the [Cluster guide](../docs/cluster.md).
+
 Connection exposes provider-neutral metadata and explicit close, not native
 handles, decoder state, mutable queues, association publication or transport
 accounting. Player exposes its authenticated incarnation ID and optional Connection without ownership setters.

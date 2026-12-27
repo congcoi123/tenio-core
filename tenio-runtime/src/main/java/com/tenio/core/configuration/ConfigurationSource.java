@@ -31,6 +31,7 @@ import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 
 import javax.xml.xpath.XPathExpressionException;
 import java.io.File;
@@ -232,6 +233,22 @@ public final class ConfigurationSource {
 
     HttpServiceConfiguration httpService() {
         return httpService;
+    }
+
+    Element cluster() {
+        var elements = document.getElementsByTagName("Cluster");
+        if (elements.getLength() == 0) {
+            return null;
+        }
+        var element = (Element) elements.item(0);
+        if (elements.getLength() != 1 || element.getParentNode() != document.getDocumentElement()) {
+            throw new IllegalArgumentException("Expected a single Server/Cluster. See docs/cluster.md.");
+        }
+        return switch (element.getAttribute("enabled")) {
+            case "false" -> null;
+            case "true" -> element;
+            default -> throw new IllegalArgumentException("Cluster enabled must be true or false. See docs/cluster.md.");
+        };
     }
 
     Document document() {

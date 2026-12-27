@@ -1,0 +1,388 @@
+/*
+The MIT License
+
+Copyright (c) 2016-2027 kong <congcoi123@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+
+package com.tenio.core.cluster.tls;
+
+import com.tenio.core.cluster.ClusterPayload;
+import com.tenio.core.cluster.ClusterRequest;
+import com.tenio.core.cluster.ClusterService;
+import com.tenio.core.cluster.PeerStatistics;
+import com.tenio.core.cluster.tls.TlsClusterProvider.Peer;
+import com.tenio.core.handler.event.EventClusterRequest;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.cert.X509Certificate;
+import java.time.Duration;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Flow;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.LongAdder;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLSocket;
+
+/** One authenticated exchange per socket. Separate gates preserve inbound progress during outgoing traffic. */
+final class TlsCluster implements ClusterService {
+
+    private static final int VERSION = 1;
+    private final SSLContext context;
+    private final InetSocketAddress bind;
+    private final Map<String, Peer> peers;
+    private final EventClusterRequest responder;
+    private final int maximum;
+    private final int timeout;
+    private final Semaphore inbound;
+    private final Semaphore outbound;
+    private final Semaphore subscriptions;
+    private final Map<String, Counters> counters = new ConcurrentHashMap<>();
+    private final Set<SSLSocket> sockets = ConcurrentHashMap.newKeySet();
+    private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
+    private final ScheduledThreadPoolExecutor timer = new ScheduledThreadPoolExecutor(1,
+            Thread.ofPlatform().daemon().name("tenio-cluster-deadlines").factory());
+    private SSLServerSocket listener;
+    private volatile boolean active;
+
+    TlsCluster(SSLContext context, InetSocketAddress bind, Map<String, Peer> peers,
+               EventClusterRequest responder, int capacity, int maximum, int timeout) {
+        this.context = context;
+        this.bind = bind;
+        this.peers = peers;
+        this.responder = Objects.requireNonNull(responder);
+        this.maximum = maximum;
+        this.timeout = timeout;
+        inbound = new Semaphore(capacity);
+        outbound = new Semaphore(capacity);
+        subscriptions = new Semaphore(capacity);
+        timer.setRemoveOnCancelPolicy(true);
+        peers.keySet().forEach(id -> counters.put(id, new Counters()));
+    }
+
+    @Override
+    public synchronized void start() {
+        if (listener != null || workers.isShutdown()) {
+            throw new IllegalStateException("Cluster already started or closed");
+        }
+        try {
+            listener = (SSLServerSocket) context.getServerSocketFactory().createServerSocket();
+            listener.setEnabledProtocols(new String[] {"TLSv1.3"});
+            listener.setNeedClientAuth(true);
+            listener.bind(bind, inbound.availablePermits());
+        } catch (IOException | RuntimeException failure) {
+            close();
+            throw new IllegalStateException("Cluster bind failed. Check Cluster address and port in docs/cluster.md.",
+                    failure);
+        }
+    }
+
+    @Override
+    public synchronized void activate() {
+        if (listener == null || workers.isShutdown() || active) {
+            throw new IllegalStateException("Cluster endpoint cannot activate");
+        }
+        active = true;
+        workers.execute(this::accept);
+    }
+
+    private void accept() {
+        while (active) {
+            try {
+                SSLSocket socket = (SSLSocket) listener.accept();
+                if (!inbound.tryAcquire()) {
+                    discard(socket);
+                } else if (!submit(socket, () -> serve(socket))) {
+                    inbound.release();
+                }
+            } catch (IOException failure) {
+                if (active) {
+                    close();
+                }
+                return;
+            }
+        }
+    }
+
+    private synchronized boolean submit(SSLSocket socket, Runnable operation) {
+        if (!active) {
+            discard(socket);
+            return false;
+        }
+        sockets.add(socket);
+        workers.execute(operation);
+        return true;
+    }
+
+    private void serve(SSLSocket socket) {
+        long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
+        try (socket) {
+            var expiry = timer.schedule(() -> discard(socket), timeout, TimeUnit.MILLISECONDS);
+            try {
+                socket.setSoTimeout(timeout);
+                socket.startHandshake();
+                X509Certificate remote = identity(socket);
+                var match = peers.entrySet().stream().filter(e -> e.getValue().certificate().equals(remote))
+                        .findFirst().orElseThrow();
+                var peer = match.getValue();
+                String sender = match.getKey();
+                var input = new DataInputStream(socket.getInputStream());
+                var output = new DataOutputStream(socket.getOutputStream());
+                if (input.readInt() != VERSION) {
+                    return;
+                }
+                int routeLength = input.readUnsignedByte();
+                if (routeLength == 0 || routeLength > 128) {
+                    return;
+                }
+                byte[] routeBytes = new byte[routeLength];
+                input.readFully(routeBytes);
+                String route = new String(routeBytes, StandardCharsets.US_ASCII);
+                if (!peer.routes().contains(route)) {
+                    return;
+                }
+                var request = new ClusterRequest(route, read(input));
+                if (!active || remaining(end) <= 0) {
+                    return;
+                }
+                var response = responder.onClusterRequest(sender, request).toCompletableFuture();
+                try {
+                    var payload = response.get(remaining(end), TimeUnit.NANOSECONDS);
+                    if (active && remaining(end) > 0) {
+                        output.writeInt(VERSION);
+                        write(output, payload);
+                    }
+                } finally {
+                    response.cancel(true);
+                }
+            } finally {
+                expiry.cancel(false);
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } catch (Exception rejected) {
+            // Authentication, policy and application failures terminate only this exchange.
+        } finally {
+            sockets.remove(socket);
+            inbound.release();
+        }
+    }
+
+    private static X509Certificate identity(SSLSocket socket) throws Exception {
+        var certificate = (X509Certificate) socket.getSession().getPeerCertificates()[0];
+        certificate.checkValidity();
+        return certificate;
+    }
+
+    private ClusterPayload read(DataInputStream input) throws IOException {
+        int length = input.readInt();
+        if (length < 0 || length > maximum) {
+            throw new IOException("Invalid cluster payload size");
+        }
+        byte[] bytes = new byte[length];
+        input.readFully(bytes);
+        return new ClusterPayload(ByteBuffer.wrap(bytes));
+    }
+
+    private void write(DataOutputStream output, ClusterPayload payload) throws IOException {
+        if (payload.size() > maximum) {
+            throw new IOException("Cluster response exceeds max-bytes");
+        }
+        byte[] bytes = new byte[payload.size()];
+        payload.bytes().get(bytes);
+        output.writeInt(bytes.length);
+        output.write(bytes);
+        output.flush();
+    }
+
+    private static long remaining(long end) {
+        return end - System.nanoTime();
+    }
+
+    @Override
+    public CompletableFuture<ClusterPayload> request(String peerId, ClusterRequest request, Duration limit) {
+        long started = System.nanoTime();
+        Objects.requireNonNull(request);
+        if (peerId.isBlank() || limit.isNegative() || limit.isZero()) {
+            throw new IllegalArgumentException("Expected a peer and a positive timeout");
+        }
+        Peer peer = peers.get(peerId);
+        if (peer == null) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Unknown cluster peer"));
+        }
+        TlsClusterProvider.route(request.route());
+        var stats = counters.get(peerId);
+        if (!active || request.payload().size() > maximum || !outbound.tryAcquire()) {
+            stats.rejected.increment();
+            return CompletableFuture.failedFuture(new RejectedExecutionException("Cluster admission rejected"));
+        }
+        long end = started + (limit.compareTo(Duration.ofMillis(timeout)) < 0
+                ? limit.toNanos() : TimeUnit.MILLISECONDS.toNanos(timeout));
+        var result = new CompletableFuture<ClusterPayload>();
+        stats.pending.increment();
+        try {
+            var socket = (SSLSocket) context.getSocketFactory().createSocket();
+            result.whenComplete((value, error) -> discard(socket));
+            if (submit(socket, () -> exchange(socket, peer, request, started, end, result, stats))) {
+                return result;
+            }
+            result.completeExceptionally(new RejectedExecutionException("Cluster stopped"));
+        } catch (IOException failure) {
+            result.completeExceptionally(failure);
+        }
+        stats.failed.increment();
+        stats.pending.decrement();
+        outbound.release();
+        return result;
+    }
+
+    private void exchange(SSLSocket socket, Peer peer, ClusterRequest request, long started, long end,
+                          CompletableFuture<ClusterPayload> result, Counters stats) {
+        ClusterPayload payload = null;
+        Exception error = null;
+        try (socket) {
+            var expiry = timer.schedule(() -> discard(socket), remaining(end), TimeUnit.NANOSECONDS);
+            try {
+                socket.setEnabledProtocols(new String[] {"TLSv1.3"});
+                socket.setSoTimeout(timeout);
+                socket.connect(peer.address(), timeout);
+                socket.startHandshake();
+                if (!peer.certificate().equals(identity(socket))) {
+                    throw new IOException("Unexpected cluster identity");
+                }
+                var output = new DataOutputStream(socket.getOutputStream());
+                output.writeInt(VERSION);
+                byte[] route = request.route().getBytes(StandardCharsets.US_ASCII);
+                output.writeByte(route.length);
+                output.write(route);
+                write(output, request.payload());
+                stats.sent.add(request.payload().size());
+                var input = new DataInputStream(socket.getInputStream());
+                if (input.readInt() != VERSION) {
+                    throw new IOException("Incompatible cluster response");
+                }
+                payload = read(input);
+                stats.received.add(payload.size());
+            } finally {
+                expiry.cancel(false);
+            }
+        } catch (Exception failure) {
+            error = failure;
+        } finally {
+            sockets.remove(socket);
+            stats.pending.decrement();
+            stats.elapsed.add(System.nanoTime() - started);
+            outbound.release();
+        }
+        if (remaining(end) <= 0) {
+            error = new TimeoutException("Cluster request timed out");
+        }
+        if (error == null && active && !result.isCancelled()) {
+            stats.completed.increment();
+            result.complete(payload);
+        } else {
+            stats.failed.increment();
+            result.completeExceptionally(error == null ? new IOException("Cluster stopped") : error);
+        }
+    }
+
+    @Override
+    public Flow.Publisher<ClusterPayload> snapshots(String peerId, ClusterRequest snapshot, Duration limit) {
+        return subscriber -> {
+            var stream = new SnapshotSubscription(subscriber, () -> request(peerId, snapshot, limit));
+            subscriber.onSubscribe(stream);
+            boolean admitted = false;
+            synchronized (this) {
+                if (active && subscriptions.tryAcquire()) {
+                    admitted = true;
+                    workers.execute(() -> {
+                        try {
+                            stream.run();
+                        } finally {
+                            subscriptions.release();
+                        }
+                    });
+                }
+            }
+            if (!admitted) {
+                stream.reject();
+            }
+        };
+    }
+
+    @Override
+    public PeerStatistics statistics(String peerId) {
+        Counters stats = counters.get(peerId);
+        if (stats == null) {
+            throw new IllegalArgumentException("Unknown cluster peer");
+        }
+        return new PeerStatistics(stats.completed.sum(), stats.failed.sum(), stats.rejected.sum(),
+                stats.pending.sum(), stats.sent.sum(), stats.received.sum(), stats.elapsed.sum());
+    }
+
+    @Override
+    public synchronized void close() {
+        active = false;
+        if (listener != null) {
+            try {
+                listener.close();
+            } catch (IOException ignored) {
+                // Continue closing existing peer exchanges.
+            }
+        }
+        sockets.forEach(TlsCluster::discard);
+        workers.shutdownNow();
+        timer.shutdownNow();
+    }
+
+    private static void discard(SSLSocket socket) {
+        try {
+            socket.close();
+        } catch (IOException ignored) {
+            // The exchange has already been abandoned.
+        }
+    }
+
+    /** Per-peer counters updated by concurrent request workers. */
+    private static final class Counters {
+        private final LongAdder completed = new LongAdder();
+        private final LongAdder failed = new LongAdder();
+        private final LongAdder rejected = new LongAdder();
+        private final LongAdder pending = new LongAdder();
+        private final LongAdder sent = new LongAdder();
+        private final LongAdder received = new LongAdder();
+        private final LongAdder elapsed = new LongAdder();
+    }
+}

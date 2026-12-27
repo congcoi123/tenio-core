@@ -78,6 +78,7 @@
         <module>tenio-transport</module>
         <module>tenio-http</module>
         <module>tenio-runtime</module>
+        <module>tenio-cluster</module>
     </modules>
 
     <build>

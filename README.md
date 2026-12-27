@@ -58,7 +58,7 @@ for individual diagrams, state transitions and cleanup guarantees.
 
 ![TenIO Maven reactor structure: parent and runtime modules](assets/tenio-core-module-architecture.jpg)
 
-The repository has a Maven parent (`tenio-core`), a nested transport parent (`tenio-transport`) and seven
+The repository has a Maven parent (`tenio-core`), a nested transport parent (`tenio-transport`) and eight
 JAR modules. The application dependency for standalone and embedded use is `tenio-runtime`.
 Java package names stay under `com.tenio.core`.
 
@@ -81,6 +81,7 @@ and KCP are planned for 2.1.0.
 | [tenio-transport-nio](tenio-transport/tenio-transport-nio/README.md) | NIO TCP provider and independent bounded UDP listener |
 | [tenio-transport-websocket](tenio-transport/tenio-transport-websocket/README.md) | Netty listener and SPI-backed physical WebSocket connections |
 | [tenio-http](tenio-http/README.md) | Jetty servlet container and HTTP listener |
+| [tenio-cluster](tenio-cluster/README.md) | Optional authenticated server peer messaging |
 | [tenio-runtime](tenio-runtime/README.md) | Runtime composition, stream protocol, staged orchestration and central integration tests |
 
 Runtime retains the existing application handshake, codec, controller and service-lifecycle adapters.

@@ -51,6 +51,7 @@
         <Service name="http" provider="jetty-http" port="9999"/>
     </Services>
 
+    <!-- Optional server-to-server Cluster settings are documented in docs/cluster.md. -->
     <Configuration>
         <Properties>
             <!-- When this queue size is set to 0, then there is no restriction -->

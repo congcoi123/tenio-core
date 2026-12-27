@@ -325,3 +325,9 @@ recovery policy/manager, and the provider lifecycle contracts. Preserve runtime
 race tests, same-identity fresh-login fencing, stale command/reply checks,
 server-side login and cross-transport packaged acceptance. Keep proposed
 features separate from implemented guarantees.
+
+## Optional peer service
+
+Cluster selects the active responder and validates provider settings before binding.
+Core publishes readiness after application startup and closes the peer service during
+startup rollback or shutdown. See the [Cluster guide](../cluster.md).

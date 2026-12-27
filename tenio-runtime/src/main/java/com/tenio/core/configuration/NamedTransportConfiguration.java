@@ -120,7 +120,7 @@ final class NamedTransportConfiguration {
       throw invalid("Network/Transports", "use named transports, not mixed Sockets and Transports");
     }
 
-    requireChildren(server, Set.of("Properties", "Network", "Services", "Configuration", "Extension"));
+    requireChildren(server, Set.of("Properties", "Network", "Services", "Configuration", "Extension", "Cluster"));
     requireChildren(network, Set.of("Transports", "Properties"));
     for (String key : overrides.keySet()) {
       if (key.startsWith("socket.") || key.equals("tcp-transport-selection")) {

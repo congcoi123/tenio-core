@@ -374,3 +374,9 @@ annotated command modes. Both modes must execute two inputs in order exactly
 once on the shared virtual execution service; the other route must not run.
 Historical processor tests accompany the Zero baseline. Performance claims
 still require a comparable measured workload, not thread-count extrapolation.
+
+## Cluster process workload
+
+Run the reactor tests and package first. Execute `python benchmarks/run-cluster.py --java PATH_TO_JAVA`
+from the repository root. This launches packaged peers with disposable TLS credentials and reports
+preflight, peer messaging, bounded admission, snapshot demand and restart checks.

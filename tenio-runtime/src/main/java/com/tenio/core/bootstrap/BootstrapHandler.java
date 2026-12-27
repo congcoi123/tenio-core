@@ -35,7 +35,10 @@ import com.tenio.core.event.handler.EventHandler;
 import com.tenio.core.scheduler.ScheduledJobs;
 import jakarta.servlet.http.HttpServlet;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -171,6 +174,25 @@ public final class BootstrapHandler {
     public void createReversedClassesMap(Map<Class<?>, List<Class<?>>> classesMap) {
         reversedClassesMap = new HashMap<>();
         classesMap.forEach((key, value) -> value.forEach(c -> reversedClassesMap.put(c, key)));
+    }
+
+    /**
+     * Collects active instances by identity after profile selection and injection.
+     *
+     * @param type event contract to resolve
+     * @param <T> event listener type
+     * @return all distinct registered instances implementing the contract
+     * @since 2.0.0
+     */
+    public <T> List<T> activeBeans(Class<T> type) {
+        var seen = Collections.newSetFromMap(new IdentityHashMap<T, Boolean>());
+        var result = new ArrayList<T>();
+        for (var bean : classBeansMap.values()) {
+            if (type.isInstance(bean) && seen.add(type.cast(bean))) {
+                result.add(type.cast(bean));
+            }
+        }
+        return List.copyOf(result);
     }
 
     /**

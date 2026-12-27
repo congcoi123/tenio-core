@@ -3,6 +3,7 @@
 ## Unreleased (2.0.0)
 
 ### Architecture and API
+- Add the optional Cluster module with authenticated peer requests and demand-driven snapshots.
 - Require named game listeners. Retire raw socket XML, manual pilot startup, fixed protocol slots and the global UDP port. Migrate launcher coverage to named topologies.
 - Verify the HTTP bind at the configured server address before readiness. Enforce player capacity atomically and protect current owners from stale removal.
 - Consolidate the public authenticated lifecycle into Player. Remove the separate Session contract and Session-addressed response methods; preserve exact incarnation and physical binding generation for recovery and stale-work fencing.

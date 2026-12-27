@@ -33,6 +33,7 @@ import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import java.util.HashMap;
 import java.util.Map;
 import org.w3c.dom.Node;
+import org.w3c.dom.Element;
 
 /**
  * Manages core configuration settings for the game server. This class handles loading and parsing
@@ -60,6 +61,16 @@ public abstract class CoreConfiguration extends CommonConfiguration {
   }
 
   private ConfigurationSource startupSource;
+  private Element cluster;
+
+  /**
+   * Returns a detached copy of the explicitly enabled peer configuration.
+   * @return the enabled Cluster element or null for standalone startup
+   * @since 2.0.0
+   */
+  public final Element clusterConfiguration() {
+    return cluster == null ? null : (Element) cluster.cloneNode(true);
+  }
   private Map<String, ConfiguredStreamListener> configuredStreams = Map.of();
   private Map<String, NamedDatagramPlan> configuredDatagrams = Map.of();
   private Map<String, ConfiguredMessageListener> configuredMessages = Map.of();
@@ -138,6 +149,7 @@ public abstract class CoreConfiguration extends CommonConfiguration {
       throw new IllegalArgumentException("Clear the existing configuration before loading a new named provider plan. "
           + "See docs/configuration-overrides.md.");
     }
+    cluster = source.cluster();
     Node root = source.document().getDocumentElement();
 
 
