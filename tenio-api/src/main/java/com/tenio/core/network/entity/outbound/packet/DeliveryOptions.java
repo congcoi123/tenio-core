@@ -63,10 +63,10 @@ public record DeliveryOptions(Mode mode, String key, Duration timeToLive) {
         Objects.requireNonNull(mode);
         Objects.requireNonNull(timeToLive);
         if (timeToLive.isNegative()
-                || timeToLive.compareTo(Duration.ofDays(1)) > 0
-                || (mode == Mode.IMPORTANT && !timeToLive.isZero())
-                || (mode == Mode.REPLACEABLE && (key == null || key.isBlank() || key.length() > 128))
-                || (mode != Mode.REPLACEABLE && key != null)) {
+            || timeToLive.compareTo(Duration.ofDays(1)) > 0
+            || (mode == Mode.IMPORTANT && !timeToLive.isZero())
+            || (mode == Mode.REPLACEABLE && (key == null || key.isBlank() || key.length() > 128))
+            || (mode != Mode.REPLACEABLE && key != null)) {
             throw new IllegalArgumentException("Invalid delivery mode, replacement key or lifetime");
         }
     }

@@ -38,18 +38,18 @@ import com.tenio.core.entity.define.result.PlayerLeftRoomResult;
 @FunctionalInterface
 public interface EventPlayerAfterLeftRoom<P extends Player, R extends Room> {
 
-  /**
-   * When a player has just left its current room.
-   *
-   * @param player the left {@link Player}
-   * @param room   the {@link Room} which the player has just left out, this object can be
-   *               {@code null} due to auto removing processes
-   * @param mode   the leaving {@link PlayerLeaveRoomMode} applied for the player when it left
-   *               the room
-   * @param result the leaving result presented by {@link PlayerLeftRoomResult}. A player is
-   *               considered as it has already left its room when the result equals to success
-   * @see PlayerLeftRoomResult#SUCCESS
-   * @see EventPlayerBeforeLeaveRoom
-   */
-  void onPlayerAfterLeftRoom(P player, R room, PlayerLeaveRoomMode mode, PlayerLeftRoomResult result);
+    /**
+     * When a player has just left its current room.
+     *
+     * @param player the left {@link Player}
+     * @param room   the {@link Room} which the player has just left out, this object can be
+     *               {@code null} due to auto removing processes
+     * @param mode   the leaving {@link PlayerLeaveRoomMode} applied for the player when it left
+     *               the room
+     * @param result the leaving result presented by {@link PlayerLeftRoomResult}. A player is
+     *               considered as it has already left its room when the result equals to success
+     * @see PlayerLeftRoomResult#SUCCESS
+     * @see EventPlayerBeforeLeaveRoom
+     */
+    void onPlayerAfterLeftRoom(P player, R room, PlayerLeaveRoomMode mode, PlayerLeftRoomResult result);
 }

@@ -37,14 +37,14 @@ import com.tenio.core.network.entity.connection.ConnectionRefusal;
 @FunctionalInterface
 public interface EventConnectionRefused {
 
-  /**
-   * Observes a refused connection before its provider retires it. The observation
-   * exposes no native connection or transport lifecycle operation.
-   *
-   * @param connection immutable refusal observation
-   * @param exception an {@link RefusedConnectionAddressException} occurred with detailed
-   *                  reasons
-   * @since 2.0.0
-   */
-  void onConnectionRefused(ConnectionRefusal connection, RefusedConnectionAddressException exception);
+    /**
+     * Observes a refused connection before its provider retires it. The observation
+     * exposes no native connection or transport lifecycle operation.
+     *
+     * @param connection immutable refusal observation
+     * @param exception  an {@link RefusedConnectionAddressException} occurred with detailed
+     *                   reasons
+     * @since 2.0.0
+     */
+    void onConnectionRefused(ConnectionRefusal connection, RefusedConnectionAddressException exception);
 }

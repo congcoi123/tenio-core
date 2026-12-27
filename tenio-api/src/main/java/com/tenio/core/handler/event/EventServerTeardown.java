@@ -30,10 +30,10 @@ package com.tenio.core.handler.event;
 @FunctionalInterface
 public interface EventServerTeardown {
 
-  /**
-   * When the server is going to shut down.
-   *
-   * @param serverName the server's name ({@link String} value)
-   */
-  void onServerTeardown(String serverName);
+    /**
+     * When the server is going to shut down.
+     *
+     * @param serverName the server's name ({@link String} value)
+     */
+    void onServerTeardown(String serverName);
 }

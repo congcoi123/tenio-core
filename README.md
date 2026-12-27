@@ -42,19 +42,6 @@ TenIO Core is an open-source Java networking runtime for real-time multiplayer g
 
 Run it as a standalone game server or embed it in an existing Java application. TenIO provides TCP, UDP, WebSocket, and HTTP transports, plus authenticated players, rooms, command routing, and scheduling.
 
-### Player and connection model
-
-`Player` is the authenticated application participant and the only public
-authenticated lifecycle object. It retains an internal incarnation identifier
-across recovery and a replaceable, optional physical `Connection`.
-A new login after permanent removal receives a new incarnation.
-
-Use `response().setRecipientPlayer(player)` for application messages, and
-`connectionResponse()` for a particular physical connection. Delayed responses
-are generation-fenced; they cannot follow a replacement connection or a new
-login with the same identity. See the [object lifecycle guide](docs/lifecycle/README.md)
-for individual diagrams, state transitions and cleanup guarantees.
-
 ## Module architecture
 
 ![TenIO Maven reactor structure: parent and runtime modules](assets/tenio-core-module-architecture.jpg)
@@ -139,6 +126,8 @@ EventAccessDatagramChannelRequestValidationResult
 EventBroadcastToChannel
 EventChannelCreated
 EventChannelWillBeRemoved
+EventClusterLifecycle
+EventClusterRequest
 EventConnectionEstablishedResult
 EventConnectionRefused
 EventConnectionWillBeClosed
@@ -148,10 +137,10 @@ EventFetchedCcuInfo
 EventPlayerAfterLeftRoom
 EventPlayerBeforeLeaveRoom
 EventPlayerConnectionReplacing
-EventPlayerJoinedRoomResult
-EventPlayerLogin
 EventPlayerConnectionResumed
 EventPlayerConnectionRetry
+EventPlayerJoinedRoomResult
+EventPlayerLogin
 EventPlayerSubscribedChannel
 EventPlayerUnsubscribedChannel
 EventReceivedMessageFromPlayer
@@ -289,6 +278,21 @@ Register pre-login rules before the network starts so the server can release con
 when connections close.
 
 ## Players and recovery
+
+### Player and connection model
+
+`Player` is the authenticated application participant and the only public
+authenticated lifecycle object. It retains an internal incarnation identifier
+across recovery and a replaceable, optional physical `Connection`.
+A new login after permanent removal receives a new incarnation.
+
+Use `response().setRecipientPlayer(player)` for application messages, and
+`connectionResponse()` for a particular physical connection. Delayed responses
+are generation-fenced; they cannot follow a replacement connection or a new
+login with the same identity. See the [object lifecycle guide](docs/lifecycle/README.md)
+for individual diagrams, state transitions and cleanup guarantees.
+
+### Recovery
 
 TenIO supports token-based Player recovery with authoritative snapshots, bounded event replay,
 or a snapshot followed by replay. A successful recovery attaches a new reliable Stream or Message connection,
@@ -705,9 +709,38 @@ acceptance uses the pinned Java client SDK 1.0.1 checkout.
 
 See the [SDK README](https://github.com/congcoi123/tenio-java-client-sdk#readme) for connection setup, listener registration and event pumping. [Example 14](https://github.com/congcoi123/tenio-examples#example-14-standalone-java-client-sdk) demonstrates server/client integration.
 
-## Framework integrations
+## Standalone and Framework integrations
+
+### Standalone Java application
+
+The standalone entry point remains `ApplicationLauncher.run(MyServer.class, args)`.
+The runtime module supplies framework networking and bootstrap; no Spring Boot,
+Micronaut, Quarkus or Vert.x framework is required. The executable application
+owns its main class, as before. Preserve the application classpath (including
+runtime module dependencies); do not try to execute the parent POM or a thin
+runtime JAR as a self-contained executable.
+
+```java
+package com.example.game;
+
+import com.tenio.core.ApplicationLauncher;
+import com.tenio.core.bootstrap.annotation.Bootstrap;
+
+@Bootstrap
+public final class MyServer {
+    public static void main(String[] args) {
+        ApplicationLauncher.run(MyServer.class, args);
+    }
+}
+```
+
+The process-level launcher tests exercise this contract in separate JVMs.
+For the complete public build, run `mvn clean verify checkstyle:check` from the
+repository root.
 
 Run TenIO inside the application framework you already use. The adapters connect the host's startup and shutdown lifecycle to TenIO. The 2.0.0 adapters use `tenio-runtime` 2.0.0. The tables list the framework versions configured by the adapter POMs. See [validation](docs/validation.md#application-integration) for the scope of each build. Linked external Examples walkthroughs target published 1.x.
+
+### Framework integrations
 
 ### Spring Boot
 
@@ -810,32 +843,6 @@ The source-built dependency, using that cache for the consumer, is:
 </dependency>
 ```
 
-### Standalone Java application
-
-The standalone entry point remains `ApplicationLauncher.run(MyServer.class, args)`.
-The runtime module supplies framework networking and bootstrap; no Spring Boot,
-Micronaut, Quarkus or Vert.x framework is required. The executable application
-owns its main class, as before. Preserve the application classpath (including
-runtime module dependencies); do not try to execute the parent POM or a thin
-runtime JAR as a self-contained executable.
-
-```java
-package com.example.game;
-
-import com.tenio.core.ApplicationLauncher;
-import com.tenio.core.bootstrap.annotation.Bootstrap;
-
-@Bootstrap
-public final class MyServer {
-    public static void main(String[] args) {
-        ApplicationLauncher.run(MyServer.class, args);
-    }
-}
-```
-
-The process-level launcher tests exercise this contract in separate JVMs.
-For the complete public build, run `mvn clean verify checkstyle:check` from the
-repository root.
 GitHub
 ```sh
 $ git clone https://github.com/congcoi123/tenio-core.git

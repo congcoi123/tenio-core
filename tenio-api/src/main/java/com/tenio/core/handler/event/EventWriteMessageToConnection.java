@@ -24,8 +24,8 @@ THE SOFTWARE.
 
 package com.tenio.core.handler.event;
 
-import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.outbound.packet.Packet;
 
 /**
  * When the server sends a packet to a connection.
@@ -33,11 +33,11 @@ import com.tenio.core.network.entity.connection.Connection;
 @FunctionalInterface
 public interface EventWriteMessageToConnection {
 
-  /**
-   * When the server sends a packet to a connection.
-   *
-   * @param connection the {@link Connection} which is connecting to the server
-   * @param packet  the sending {@link Packet}
-   */
-  void onWriteMessageToConnection(Connection connection, Packet packet);
+    /**
+     * When the server sends a packet to a connection.
+     *
+     * @param connection the {@link Connection} which is connecting to the server
+     * @param packet     the sending {@link Packet}
+     */
+    void onWriteMessageToConnection(Connection connection, Packet packet);
 }

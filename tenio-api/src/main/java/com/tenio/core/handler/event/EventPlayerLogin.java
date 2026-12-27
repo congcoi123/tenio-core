@@ -34,10 +34,10 @@ import com.tenio.core.entity.Player;
 @FunctionalInterface
 public interface EventPlayerLogin<P extends Player> {
 
-  /**
-   * When a player logs in the server.
-   *
-   * @param player the joining {@link Player}
-   */
-  void onPlayerLogin(P player);
+    /**
+     * When a player logs in the server.
+     *
+     * @param player the joining {@link Player}
+     */
+    void onPlayerLogin(P player);
 }

@@ -27,6 +27,7 @@ package com.tenio.core.handler.event;
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.connection.Connection;
+
 import java.util.Optional;
 
 /**
@@ -38,16 +39,16 @@ import java.util.Optional;
 @FunctionalInterface
 public interface EventPlayerConnectionRetry<P extends Player, D extends DataCollection> {
 
-  /**
-   * When a player tried to reconnect to the server. The situation happens if the player gets in
-   * an IDLE state for long time enough to be disconnected from the server automatically.
-   *
-   * @param connection a new {@link Connection} which the player is using to reconnect to the server
-   * @param message a {@link D} message that the client side tries to send to the server to judge
-   *               if the corresponding player could reconnect
-   * @return an instance of {@link Player} if available
-   * @see EventPlayerConnectionResumed
-   * @since 0.5.0
-   */
-  Optional<P> onPlayerConnectionRetry(Connection connection, D message);
+    /**
+     * When a player tried to reconnect to the server. The situation happens if the player gets in
+     * an IDLE state for long time enough to be disconnected from the server automatically.
+     *
+     * @param connection a new {@link Connection} which the player is using to reconnect to the server
+     * @param message    a {@link D} message that the client side tries to send to the server to judge
+     *                   if the corresponding player could reconnect
+     * @return an instance of {@link Player} if available
+     * @see EventPlayerConnectionResumed
+     * @since 0.5.0
+     */
+    Optional<P> onPlayerConnectionRetry(Connection connection, D message);
 }

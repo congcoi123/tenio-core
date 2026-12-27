@@ -28,6 +28,7 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataType;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
+
 import java.util.List;
 
 /**
@@ -71,8 +72,8 @@ public interface RecoveryManager extends AutoCloseable {
      * recovery policy independently of legacy retention. Unenrolled players use the caller's
      * retention decision. Explicit closes of enrolled players never fall back to legacy retention.
      *
-     * @param player the player whose connection closed
-     * @param reason the connection close reason
+     * @param player           the player whose connection closed
+     * @param reason           the connection close reason
      * @param retainUnenrolled the caller's retention decision when this player is not enrolled
      * @return whether the player should be retained; a closed recovery manager always returns false
      */
@@ -141,13 +142,16 @@ public interface RecoveryManager extends AutoCloseable {
     /**
      * Immutable encoded message; both construction and access copy the payload bytes.
      *
-     * @param sequence replay sequence
-     * @param type encoded message type
-     * @param bytes copied encoded payload
+     * @param sequence   replay sequence
+     * @param type       encoded message type
+     * @param bytes      copied encoded payload
      * @param recordedAt creation time in milliseconds
      */
     record Message(long sequence, DataType type, byte[] bytes, long recordedAt) {
-        /** Copies the supplied payload before retaining it. */
+
+        /**
+         * Copies the supplied payload before retaining it.
+         */
         public Message {
             bytes = bytes.clone();
         }
@@ -181,7 +185,10 @@ public interface RecoveryManager extends AutoCloseable {
      * @param events   ordered events after the acknowledged/snapshot cursor
      */
     record Result(String token, long sequence, Message snapshot, List<Message> events) {
-        /** Copies the supplied event list before retaining it. */
+
+        /**
+         * Copies the supplied event list before retaining it.
+         */
         public Result {
             events = List.copyOf(events);
         }
@@ -195,7 +202,7 @@ public interface RecoveryManager extends AutoCloseable {
     /**
      * An exclusive token claim, valid until completed or aborted.
      *
-     * @param player retained player
+     * @param player      retained player
      * @param credentials authenticated recovery credentials
      */
     record Claim(Player player, RecoveryPolicy.Credentials credentials) {
@@ -205,5 +212,4 @@ public interface RecoveryManager extends AutoCloseable {
             return "RecoveryClaim[redacted]";
         }
     }
-
 }

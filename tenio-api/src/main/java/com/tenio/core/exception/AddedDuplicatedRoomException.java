@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.exception;
 
 import com.tenio.core.entity.Room;
+
 import java.io.Serial;
 
 /**
@@ -32,15 +33,15 @@ import java.io.Serial;
  */
 public final class AddedDuplicatedRoomException extends RuntimeException {
 
-  @Serial
-  private static final long serialVersionUID = -5330961754908231570L;
+    @Serial
+    private static final long serialVersionUID = -5330961754908231570L;
 
-  /**
-   * When a room which existed on the server is added again.
-   *
-   * @param room the target {@link Room}
-   */
-  public AddedDuplicatedRoomException(Room room) {
-    super(String.format("Unable to add room: %s, it already exists", room.toString()));
-  }
+    /**
+     * When a room which existed on the server is added again.
+     *
+     * @param room the target {@link Room}
+     */
+    public AddedDuplicatedRoomException(Room room) {
+        super(String.format("Unable to add room: %s, it already exists", room.toString()));
+    }
 }

@@ -36,16 +36,16 @@ import com.tenio.core.network.entity.connection.Connection;
 @FunctionalInterface
 public interface EventAccessDatagramChannelRequestValidationResult<P extends Player> {
 
-  /**
-   * When the server responds to the request from client side which requires using the UDP channel.
-   *
-   * @param player  the instance of {@link Player} (nullable) which requires using UDP channel
-   * @param udpConv the UDP convey ID created when it is successfully accessed to the UDP channel
-   *                , otherwise it can be left as {@link Connection#EMPTY_DATAGRAM_CONVEY_ID}
-   * @param result  the responded {@link AccessDatagramChannelResult} from the server, if the result
-   *                equals to {@link AccessDatagramChannelResult#PLAYER_NOT_FOUND} then the returned
-   *                player is empty, otherwise it is present
-   * @see EventAccessDatagramChannelRequestValidation
-   */
-  void onAccessDatagramChannelRequestValidationResult(P player, int udpConv, AccessDatagramChannelResult result);
+    /**
+     * When the server responds to the request from client side which requires using the UDP channel.
+     *
+     * @param player  the instance of {@link Player} (nullable) which requires using UDP channel
+     * @param udpConv the UDP convey ID created when it is successfully accessed to the UDP channel
+     *                , otherwise it can be left as {@link Connection#EMPTY_DATAGRAM_CONVEY_ID}
+     * @param result  the responded {@link AccessDatagramChannelResult} from the server, if the result
+     *                equals to {@link AccessDatagramChannelResult#PLAYER_NOT_FOUND} then the returned
+     *                player is empty, otherwise it is present
+     * @see EventAccessDatagramChannelRequestValidation
+     */
+    void onAccessDatagramChannelRequestValidationResult(P player, int udpConv, AccessDatagramChannelResult result);
 }

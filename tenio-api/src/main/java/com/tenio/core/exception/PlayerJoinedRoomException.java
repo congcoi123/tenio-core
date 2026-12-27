@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.exception;
 
 import com.tenio.core.entity.define.result.PlayerJoinedRoomResult;
+
 import java.io.Serial;
 
 /**
@@ -32,33 +33,33 @@ import java.io.Serial;
  */
 public final class PlayerJoinedRoomException extends RuntimeException {
 
-  @Serial
-  private static final long serialVersionUID = 3173662815856707842L;
+    @Serial
+    private static final long serialVersionUID = 3173662815856707842L;
 
-  /**
-   * The player-join-room result.
-   */
-  private final PlayerJoinedRoomResult result;
+    /**
+     * The player-join-room result.
+     */
+    private final PlayerJoinedRoomResult result;
 
-  /**
-   * Creates a new exception.
-   *
-   * @param message a warning {@link String} message
-   * @param result  a {@link PlayerJoinedRoomResult} singleton value indicates the result when
-   *                player tries to get in a room
-   */
-  public PlayerJoinedRoomException(String message, PlayerJoinedRoomResult result) {
-    super(message);
-    this.result = result;
-  }
+    /**
+     * Creates a new exception.
+     *
+     * @param message a warning {@link String} message
+     * @param result  a {@link PlayerJoinedRoomResult} singleton value indicates the result when
+     *                player tries to get in a room
+     */
+    public PlayerJoinedRoomException(String message, PlayerJoinedRoomResult result) {
+        super(message);
+        this.result = result;
+    }
 
-  /**
-   * Retrieves a result when a player tried to get in a room.
-   *
-   * @return a {@link PlayerJoinedRoomResult} singleton value indicates the result when
-   * player tries to get in a room
-   */
-  public PlayerJoinedRoomResult getResult() {
-    return result;
-  }
+    /**
+     * Retrieves a result when a player tried to get in a room.
+     *
+     * @return a {@link PlayerJoinedRoomResult} singleton value indicates the result when
+     * player tries to get in a room
+     */
+    public PlayerJoinedRoomResult getResult() {
+        return result;
+    }
 }

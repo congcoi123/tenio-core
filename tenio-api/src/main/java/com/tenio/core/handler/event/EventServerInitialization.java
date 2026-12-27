@@ -30,10 +30,10 @@ package com.tenio.core.handler.event;
 @FunctionalInterface
 public interface EventServerInitialization {
 
-  /**
-   * When the server finished initialization process.
-   *
-   * @param serverName    the {@link String} name of the server
-   */
-  void onServerInitialization(String serverName);
+    /**
+     * When the server finished initialization process.
+     *
+     * @param serverName the {@link String} name of the server
+     */
+    void onServerInitialization(String serverName);
 }

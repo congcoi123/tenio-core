@@ -34,11 +34,11 @@ import com.tenio.core.entity.Channel;
 @FunctionalInterface
 public interface EventChannelCreated {
 
-  /**
-   * When a new channel was created on the server.
-   *
-   * @param channel a new instance of {@link Channel}
-   * @since 0.6.3
-   */
-  void onChannelCreated(Channel channel);
+    /**
+     * When a new channel was created on the server.
+     *
+     * @param channel a new instance of {@link Channel}
+     * @since 0.6.3
+     */
+    void onChannelCreated(Channel channel);
 }

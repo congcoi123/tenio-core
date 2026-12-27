@@ -33,12 +33,12 @@ import com.tenio.core.network.entity.connection.Connection;
 @FunctionalInterface
 public interface EventConnectionWillBeClosed {
 
-  /**
-   * Called before the connection is detached from its player and removed. This is emitted for every
-   * associated connection close, including retained-player disconnections.
-   *
-   * @param connection the physical connection that is about to be closed
-   * @param mode the reason that the player's connection is being closed
-   */
-  void onConnectionWillBeClosed(Connection connection, PlayerDisconnectMode mode);
+    /**
+     * Called before the connection is detached from its player and removed. This is emitted for every
+     * associated connection close, including retained-player disconnections.
+     *
+     * @param connection the physical connection that is about to be closed
+     * @param mode       the reason that the player's connection is being closed
+     */
+    void onConnectionWillBeClosed(Connection connection, PlayerDisconnectMode mode);
 }

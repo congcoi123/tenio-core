@@ -30,19 +30,18 @@ import com.tenio.core.entity.Player;
 /**
  * When a player unsubscribed from its channel.
  *
- * @since 0.6.3
- *
  * @param <P> player type
+ * @since 0.6.3
  */
 @FunctionalInterface
 public interface EventPlayerUnsubscribedChannel<P extends Player> {
 
-  /**
-   * When a player unsubscribed from its channel.
-   *
-   * @param channel an instance of {@link Channel}
-   * @param player  the {@link Player} which unsubscribed from the channel
-   * @since 0.6.3
-   */
-  void onPlayerUnsubscribedChannel(Channel channel, P player);
+    /**
+     * When a player unsubscribed from its channel.
+     *
+     * @param channel an instance of {@link Channel}
+     * @param player  the {@link Player} which unsubscribed from the channel
+     * @since 0.6.3
+     */
+    void onPlayerUnsubscribedChannel(Channel channel, P player);
 }

@@ -32,8 +32,10 @@ import com.tenio.core.cluster.ClusterClient;
  * @since 2.0.0
  */
 public interface EventClusterLifecycle {
+
     /**
      * Publishes the local service when application listeners have successfully started.
+     *
      * @param messaging service for submitting work to configured peers
      */
     void onClusterReady(ClusterClient messaging);

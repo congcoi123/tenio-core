@@ -97,7 +97,7 @@ public interface RecoveryPolicy {
      * rather than being passed to the legacy retry handler or silently treated as a fresh login.
      *
      * @param connection fresh connection
-     * @param message application handshake
+     * @param message    application handshake
      * @return credentials or null
      */
     Credentials credentials(Connection connection, DataCollection message);
@@ -117,9 +117,9 @@ public interface RecoveryPolicy {
      * event. The application must send the snapshot first, then replay in sequence, and communicate
      * the cursor.
      *
-     * @param player  recovered player
+     * @param player     recovered player
      * @param connection newly associated connection
-     * @param result  immutable recovery material
+     * @param result     immutable recovery material
      */
     void resumed(Player player, Connection connection, RecoveryManager.Result result);
 
@@ -129,9 +129,9 @@ public interface RecoveryPolicy {
      * entire operation, or submit it to the room's ordered executor and await completion. This method
      * must finish synchronously before the server emits PLAYER_CONNECTION_RESUMED.
      *
-     * @param player recovered player
+     * @param player     recovered player
      * @param connection newly associated connection
-     * @param capture synchronous recovery-material supplier
+     * @param capture    synchronous recovery-material supplier
      */
     default void recover(Player player, Connection connection, Supplier<RecoveryManager.Result> capture) {
         resumed(player, connection, capture.get());
@@ -141,6 +141,7 @@ public interface RecoveryPolicy {
      * Chooses bounded replay, a fresh snapshot, or a snapshot followed by newer replay events.
      */
     enum Strategy {
+
         /**
          * Return a fresh application snapshot.
          */

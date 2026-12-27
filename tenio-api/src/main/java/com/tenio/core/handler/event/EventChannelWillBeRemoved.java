@@ -34,11 +34,11 @@ import com.tenio.core.entity.Channel;
 @FunctionalInterface
 public interface EventChannelWillBeRemoved {
 
-  /**
-   * When the server sends a message to a player via its channel.
-   *
-   * @param channel the channel which is going to be removed
-   * @since 0.6.3
-   */
-  void onChannelWillBeRemoved(Channel channel);
+    /**
+     * When the server sends a message to a player via its channel.
+     *
+     * @param channel the channel which is going to be removed
+     * @since 0.6.3
+     */
+    void onChannelWillBeRemoved(Channel channel);
 }

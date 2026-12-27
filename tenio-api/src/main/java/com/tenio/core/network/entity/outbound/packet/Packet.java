@@ -27,6 +27,7 @@ package com.tenio.core.network.entity.outbound.packet;
 import com.tenio.common.data.DataType;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
+
 import java.util.Collection;
 
 /**

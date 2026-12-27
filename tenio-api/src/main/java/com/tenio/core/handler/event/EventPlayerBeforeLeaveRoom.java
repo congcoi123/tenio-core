@@ -37,15 +37,15 @@ import com.tenio.core.entity.define.mode.PlayerLeaveRoomMode;
 @FunctionalInterface
 public interface EventPlayerBeforeLeaveRoom<P extends Player, R extends Room> {
 
-  /**
-   * When a player is going to leave its current room.
-   *
-   * @param player the leaving {@link Player}
-   * @param room   the {@link Room} which the player is going to leave out, this object can be
-   *               {@code null} due to auto removing processes
-   * @param mode   the leaving {@link PlayerLeaveRoomMode} applied for the player when it leaves
-   *               the room
-   * @see EventPlayerAfterLeftRoom
-   */
-  void onPlayerBeforeLeaveRoom(P player, R room, PlayerLeaveRoomMode mode);
+    /**
+     * When a player is going to leave its current room.
+     *
+     * @param player the leaving {@link Player}
+     * @param room   the {@link Room} which the player is going to leave out, this object can be
+     *               {@code null} due to auto removing processes
+     * @param mode   the leaving {@link PlayerLeaveRoomMode} applied for the player when it leaves
+     *               the room
+     * @see EventPlayerAfterLeftRoom
+     */
+    void onPlayerBeforeLeaveRoom(P player, R room, PlayerLeaveRoomMode mode);
 }

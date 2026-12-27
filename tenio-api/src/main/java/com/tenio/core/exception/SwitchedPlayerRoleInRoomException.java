@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.exception;
 
 import com.tenio.core.entity.define.result.SwitchedPlayerRoleInRoomResult;
+
 import java.io.Serial;
 
 /**
@@ -32,33 +33,33 @@ import java.io.Serial;
  */
 public final class SwitchedPlayerRoleInRoomException extends RuntimeException {
 
-  @Serial
-  private static final long serialVersionUID = 8858056991799548907L;
+    @Serial
+    private static final long serialVersionUID = 8858056991799548907L;
 
-  /**
-   * The result of a player switching role in his room.
-   */
-  private final SwitchedPlayerRoleInRoomResult result;
+    /**
+     * The result of a player switching role in his room.
+     */
+    private final SwitchedPlayerRoleInRoomResult result;
 
-  /**
-   * Creates a new exception.
-   *
-   * @param message a warning {@link String} message
-   * @param result  a {@link SwitchedPlayerRoleInRoomResult} singleton value indicates result of
-   *                switching
-   */
-  public SwitchedPlayerRoleInRoomException(String message, SwitchedPlayerRoleInRoomResult result) {
-    super(message);
-    this.result = result;
-  }
+    /**
+     * Creates a new exception.
+     *
+     * @param message a warning {@link String} message
+     * @param result  a {@link SwitchedPlayerRoleInRoomResult} singleton value indicates result of
+     *                switching
+     */
+    public SwitchedPlayerRoleInRoomException(String message, SwitchedPlayerRoleInRoomResult result) {
+        super(message);
+        this.result = result;
+    }
 
-  /**
-   * Retrieves the switching result.
-   *
-   * @return result a {@link SwitchedPlayerRoleInRoomResult} singleton value indicates result of
-   * switching
-   */
-  public SwitchedPlayerRoleInRoomResult getResult() {
-    return result;
-  }
+    /**
+     * Retrieves the switching result.
+     *
+     * @return result a {@link SwitchedPlayerRoleInRoomResult} singleton value indicates result of
+     * switching
+     */
+    public SwitchedPlayerRoleInRoomResult getResult() {
+        return result;
+    }
 }

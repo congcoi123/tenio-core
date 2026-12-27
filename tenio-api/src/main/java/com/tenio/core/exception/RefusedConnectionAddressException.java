@@ -31,16 +31,16 @@ import java.io.Serial;
  */
 public final class RefusedConnectionAddressException extends RuntimeException {
 
-  @Serial
-  private static final long serialVersionUID = -1063120976899708365L;
+    @Serial
+    private static final long serialVersionUID = -1063120976899708365L;
 
-  /**
-   * Creates a new exception.
-   *
-   * @param reason  a {@link String} value of refusing reason
-   * @param address a {@link String} IP address of requesting connection
-   */
-  public RefusedConnectionAddressException(String reason, String address) {
-    super(String.format("%s : %s", reason, address));
-  }
+    /**
+     * Creates a new exception.
+     *
+     * @param reason  a {@link String} value of refusing reason
+     * @param address a {@link String} IP address of requesting connection
+     */
+    public RefusedConnectionAddressException(String reason, String address) {
+        super(String.format("%s : %s", reason, address));
+    }
 }

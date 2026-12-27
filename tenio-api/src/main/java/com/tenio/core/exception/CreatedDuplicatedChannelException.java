@@ -31,15 +31,15 @@ import java.io.Serial;
  */
 public final class CreatedDuplicatedChannelException extends RuntimeException {
 
-  @Serial
-  private static final long serialVersionUID = 8092158806681330621L;
+    @Serial
+    private static final long serialVersionUID = 8092158806681330621L;
 
-  /**
-   * Initialization.
-   *
-   * @param channelId channel's id
-   */
-  public CreatedDuplicatedChannelException(String channelId) {
-    super(String.format("Unable to create channel with id: %s, it already exists", channelId));
-  }
+    /**
+     * Initialization.
+     *
+     * @param channelId channel's id
+     */
+    public CreatedDuplicatedChannelException(String channelId) {
+        super(String.format("Unable to create channel with id: %s, it already exists", channelId));
+    }
 }

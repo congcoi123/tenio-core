@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.exception;
 
 import com.tenio.core.entity.Player;
+
 import java.io.Serial;
 
 /**
@@ -32,30 +33,30 @@ import java.io.Serial;
  */
 public final class AddedDuplicatedPlayerException extends RuntimeException {
 
-  @Serial
-  private static final long serialVersionUID = 1303721781114060707L;
+    @Serial
+    private static final long serialVersionUID = 1303721781114060707L;
 
-  /**
-   * The player instance.
-   */
-  private final Player player;
+    /**
+     * The player instance.
+     */
+    private final Player player;
 
-  /**
-   * Initialization.
-   *
-   * @param player the {@link Player} tries to join the room
-   */
-  public AddedDuplicatedPlayerException(Player player) {
-    super(String.format("Unable to add player: %s, it already exists", player.getIdentity()));
-    this.player = player;
-  }
+    /**
+     * Initialization.
+     *
+     * @param player the {@link Player} tries to join the room
+     */
+    public AddedDuplicatedPlayerException(Player player) {
+        super(String.format("Unable to add player: %s, it already exists", player.getIdentity()));
+        this.player = player;
+    }
 
-  /**
-   * Retrieves the player.
-   *
-   * @return an instance of {@link Player}
-   */
-  public Player getPlayer() {
-    return player;
-  }
+    /**
+     * Retrieves the player.
+     *
+     * @return an instance of {@link Player}
+     */
+    public Player getPlayer() {
+        return player;
+    }
 }

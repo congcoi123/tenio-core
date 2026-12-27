@@ -34,7 +34,9 @@ package com.tenio.core.network.define;
  */
 public enum TransportKind {
 
-    /** No transport has been configured yet. */
+    /**
+     * No transport has been configured yet.
+     */
     UNKNOWN,
 
     /**

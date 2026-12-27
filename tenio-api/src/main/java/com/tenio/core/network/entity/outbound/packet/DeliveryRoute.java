@@ -32,10 +32,17 @@ package com.tenio.core.network.entity.outbound.packet;
  * @since 2.0.0
  */
 public enum DeliveryRoute {
-    /** Use the current reliable Stream or Message path. */
+
+    /**
+     * Use the current reliable Stream or Message path.
+     */
     RELIABLE,
-    /** Prefer an authenticated Datagram path, otherwise use the reliable path. */
+    /**
+     * Prefer an authenticated Datagram path, otherwise use the reliable path.
+     */
     PREFER_DATAGRAM,
-    /** Use an authenticated Datagram path only; skip unavailable recipients. */
+    /**
+     * Use an authenticated Datagram path only; skip unavailable recipients.
+     */
     DATAGRAM_ONLY
 }

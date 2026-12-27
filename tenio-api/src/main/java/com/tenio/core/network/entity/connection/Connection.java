@@ -28,6 +28,7 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.network.define.TransportKind;
+
 import java.io.IOException;
 import java.net.SocketAddress;
 
@@ -95,6 +96,7 @@ public interface Connection {
     /**
      * Reports the kind of the primary physical communication path, independent of its provider.
      * This is a framing classification, not the current delivery route or provider identifier.
+     *
      * @return the primary transport kind
      * @since 2.0.0
      */
@@ -102,6 +104,7 @@ public interface Connection {
 
     /**
      * Reports whether the primary path delivers an ordered stream of bytes.
+     *
      * @return whether the primary path is a stream
      * @since 2.0.0
      */
@@ -109,6 +112,7 @@ public interface Connection {
 
     /**
      * Reports whether the primary path delivers complete reliable messages.
+     *
      * @return whether the primary path is a message channel
      * @since 2.0.0
      */
@@ -118,6 +122,7 @@ public interface Connection {
      * Reports whether an authenticated datagram companion is associated.
      * An associated path may be temporarily unavailable; use hasDatagramRoute to
      * choose an available delivery path. Association alone grants no remote rebind.
+     *
      * @return whether a datagram companion is associated
      * @since 2.0.0
      */
@@ -271,7 +276,7 @@ public interface Connection {
      */
     void close(ConnectionDisconnectMode connectionDisconnectMode,
                PlayerDisconnectMode playerDisconnectMode)
-            throws IOException;
+        throws IOException;
 
     /**
      * Closes the connection, disconnects the connection between client side and the server in all
@@ -326,5 +331,4 @@ public interface Connection {
          */
         CLOSING,
     }
-
 }

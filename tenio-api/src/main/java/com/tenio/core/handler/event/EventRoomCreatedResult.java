@@ -36,15 +36,15 @@ import com.tenio.core.entity.setting.InitialRoomSetting;
 @FunctionalInterface
 public interface EventRoomCreatedResult<R extends Room> {
 
-  /**
-   * Retrieves the result when the server attempts to create a new room.
-   *
-   * @param room    a new created {@link Room}, this value can be null
-   * @param setting all settings in {@link InitialRoomSetting} needs for the room creation
-   * @param result  the creation result presented by {@link RoomCreatedResult}. A
-   *                new room is considered as it is created and is added to the management list
-   *                when the result equals to success
-   * @see RoomCreatedResult#SUCCESS
-   */
-  void onRoomCreatedResult(R room, InitialRoomSetting setting, RoomCreatedResult result);
+    /**
+     * Retrieves the result when the server attempts to create a new room.
+     *
+     * @param room    a new created {@link Room}, this value can be null
+     * @param setting all settings in {@link InitialRoomSetting} needs for the room creation
+     * @param result  the creation result presented by {@link RoomCreatedResult}. A
+     *                new room is considered as it is created and is added to the management list
+     *                when the result equals to success
+     * @see RoomCreatedResult#SUCCESS
+     */
+    void onRoomCreatedResult(R room, InitialRoomSetting setting, RoomCreatedResult result);
 }

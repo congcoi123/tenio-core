@@ -29,11 +29,13 @@ import com.tenio.common.data.DataType;
 import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
+
 import java.util.Collection;
 
 /**
  * Application-facing outbound message addressed to players.
  * Connection-specific control replies use a separate builder.
+ *
  * @since 2.0.0
  */
 public interface Response {

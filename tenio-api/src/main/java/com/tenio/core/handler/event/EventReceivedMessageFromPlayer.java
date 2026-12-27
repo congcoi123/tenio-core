@@ -36,11 +36,11 @@ import com.tenio.core.entity.Player;
 @FunctionalInterface
 public interface EventReceivedMessageFromPlayer<P extends Player, D extends DataCollection> {
 
-  /**
-   * When the server receives a message from a player.
-   *
-   * @param player  the {@link Player} which is sending a message to the server
-   * @param message the receiving {@link D} message
-   */
-  void onReceivedMessageFromPlayer(P player, D message);
+    /**
+     * When the server receives a message from a player.
+     *
+     * @param player  the {@link Player} which is sending a message to the server
+     * @param message the receiving {@link D} message
+     */
+    void onReceivedMessageFromPlayer(P player, D message);
 }

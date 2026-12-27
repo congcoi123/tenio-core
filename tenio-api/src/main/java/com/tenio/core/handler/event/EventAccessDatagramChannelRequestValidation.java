@@ -26,6 +26,7 @@ package com.tenio.core.handler.event;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.entity.Player;
+
 import java.util.Optional;
 
 /**
@@ -36,15 +37,15 @@ import java.util.Optional;
 @FunctionalInterface
 public interface EventAccessDatagramChannelRequestValidation<D extends DataCollection> {
 
-  /**
-   * When a player attempts to connect to UDP channel to send and receive messages.
-   *
-   * @param message an instance of {@link D} sent by client to identify its corresponding player
-   *                on the server
-   * @return an optional of {@link Player} is present if it qualifies identified conditions,
-   * otherwise is empty
-   * @see EventAccessDatagramChannelRequestValidationResult
-   * @see Optional
-   */
-  Optional<Player> onAccessDatagramChannelRequestValidation(D message);
+    /**
+     * When a player attempts to connect to UDP channel to send and receive messages.
+     *
+     * @param message an instance of {@link D} sent by client to identify its corresponding player
+     *                on the server
+     * @return an optional of {@link Player} is present if it qualifies identified conditions,
+     * otherwise is empty
+     * @see EventAccessDatagramChannelRequestValidationResult
+     * @see Optional
+     */
+    Optional<Player> onAccessDatagramChannelRequestValidation(D message);
 }

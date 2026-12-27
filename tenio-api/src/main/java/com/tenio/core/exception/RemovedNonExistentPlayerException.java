@@ -31,15 +31,15 @@ import java.io.Serial;
  */
 public final class RemovedNonExistentPlayerException extends RuntimeException {
 
-  @Serial
-  private static final long serialVersionUID = -7604852583321561090L;
+    @Serial
+    private static final long serialVersionUID = -7604852583321561090L;
 
-  /**
-   * Initialization.
-   *
-   * @param playerIdentity the {@link Object} of player's identity
-   */
-  public RemovedNonExistentPlayerException(Object playerIdentity) {
-    super(String.format("Unable to remove player: %s, the player did not exist", playerIdentity.toString()));
-  }
+    /**
+     * Initialization.
+     *
+     * @param playerIdentity the {@link Object} of player's identity
+     */
+    public RemovedNonExistentPlayerException(Object playerIdentity) {
+        super(String.format("Unable to remove player: %s, the player did not exist", playerIdentity.toString()));
+    }
 }

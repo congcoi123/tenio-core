@@ -35,13 +35,13 @@ import com.tenio.core.network.entity.connection.Connection;
 @FunctionalInterface
 public interface EventPlayerConnectionResumed<P extends Player> {
 
-  /**
-   * When a player tried to reconnect to the server. The situation happens if the player gets in
-   * an IDLE state for long time enough to be disconnected from the server automatically.
-   *
-   * @param player  the reconnecting {@link Player}
-   * @param connection a new {@link Connection} which the player is using to reconnect to the server
-   * @see EventPlayerConnectionRetry
-   */
-  void onPlayerConnectionResumed(P player, Connection connection);
+    /**
+     * When a player tried to reconnect to the server. The situation happens if the player gets in
+     * an IDLE state for long time enough to be disconnected from the server automatically.
+     *
+     * @param player     the reconnecting {@link Player}
+     * @param connection a new {@link Connection} which the player is using to reconnect to the server
+     * @see EventPlayerConnectionRetry
+     */
+    void onPlayerConnectionResumed(P player, Connection connection);
 }

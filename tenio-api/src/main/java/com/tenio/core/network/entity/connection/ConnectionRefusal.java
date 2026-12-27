@@ -32,18 +32,19 @@ import java.util.Optional;
  * Immutable observation of a rejected physical client before registration.
  * It carries no active transport handle and cannot be used to bind a Player.
  *
- * @param connectionId provider-issued physical connection identifier
- * @param providerId registered provider implementation identifier
+ * @param connectionId  provider-issued physical connection identifier
+ * @param providerId    registered provider implementation identifier
  * @param remoteAddress observed remote peer, if available
  * @since 2.0.0
  */
-public record ConnectionRefusal(String connectionId, String providerId,
-    Optional<SocketAddress> remoteAddress) {
+public record ConnectionRefusal(String connectionId, String providerId, Optional<SocketAddress> remoteAddress) {
 
-  /** Rejects an incomplete refusal observation. */
-  public ConnectionRefusal {
-    Objects.requireNonNull(connectionId, "connectionId");
-    Objects.requireNonNull(providerId, "providerId");
-    Objects.requireNonNull(remoteAddress, "remoteAddress");
-  }
+    /**
+     * Rejects an incomplete refusal observation.
+     */
+    public ConnectionRefusal {
+        Objects.requireNonNull(connectionId, "connectionId");
+        Objects.requireNonNull(providerId, "providerId");
+        Objects.requireNonNull(remoteAddress, "remoteAddress");
+    }
 }

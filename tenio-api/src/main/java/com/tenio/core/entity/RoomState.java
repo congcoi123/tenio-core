@@ -30,15 +30,14 @@ package com.tenio.core.entity;
  */
 public interface RoomState {
 
-  /**
-   * Determines whether the room state is in IDLE, this will be used in auto removing room
-   * mechanism.
-   *
-   * @return {@code true} if the current room state is IDLE, otherwise returns {@code false}
-
-   * @since 0.5.0
-   */
-  default boolean isIdle() {
-    return false;
-  }
+    /**
+     * Determines whether the room state is in IDLE, this will be used in auto removing room
+     * mechanism.
+     *
+     * @return {@code true} if the current room state is IDLE, otherwise returns {@code false}
+     * @since 0.5.0
+     */
+    default boolean isIdle() {
+        return false;
+    }
 }

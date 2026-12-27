@@ -32,11 +32,11 @@ import com.tenio.core.entity.Player;
 @FunctionalInterface
 public interface EventFetchedCcuInfo {
 
-  /**
-   * Fetches the CCU information on the server.The information should be frequently updated every
-   * interval time.
-   *
-   * @param numberPlayers the concurrent number of {@link Player} on the server.
-   */
-  void onFetchedCcuInfo(int numberPlayers);
+    /**
+     * Fetches the CCU information on the server.The information should be frequently updated every
+     * interval time.
+     *
+     * @param numberPlayers the concurrent number of {@link Player} on the server.
+     */
+    void onFetchedCcuInfo(int numberPlayers);
 }

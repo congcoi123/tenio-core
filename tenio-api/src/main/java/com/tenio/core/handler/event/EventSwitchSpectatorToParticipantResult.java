@@ -37,12 +37,12 @@ import com.tenio.core.entity.define.result.SwitchedPlayerRoleInRoomResult;
 @FunctionalInterface
 public interface EventSwitchSpectatorToParticipantResult<P extends Player, R extends Room> {
 
-  /**
-   * When a spectator tries to change to be a participant in its room.
-   *
-   * @param player the considering {@link Player}
-   * @param room   the player's {@link Room}
-   * @param result the result {@link SwitchedPlayerRoleInRoomResult} of processing
-   */
-  void onSwitchSpectatorToParticipantResult(P player, R room, SwitchedPlayerRoleInRoomResult result);
+    /**
+     * When a spectator tries to change to be a participant in its room.
+     *
+     * @param player the considering {@link Player}
+     * @param room   the player's {@link Room}
+     * @param result the result {@link SwitchedPlayerRoleInRoomResult} of processing
+     */
+    void onSwitchSpectatorToParticipantResult(P player, R room, SwitchedPlayerRoleInRoomResult result);
 }
