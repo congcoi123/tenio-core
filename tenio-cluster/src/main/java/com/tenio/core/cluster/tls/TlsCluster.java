@@ -56,7 +56,10 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLSocket;
 
-/** One authenticated exchange per socket. Separate gates preserve inbound progress during outgoing traffic. */
+/**
+ * One authenticated exchange per socket. Separate gates preserve inbound progress during outgoing traffic.
+ * The accept loop reserves inbound capacity before accepting a socket, including while a previous exchange closes.
+ */
 final class TlsCluster implements ClusterService {
 
     private static final int VERSION = 1;
@@ -121,17 +124,31 @@ final class TlsCluster implements ClusterService {
     private void accept() {
         while (active) {
             try {
-                SSLSocket socket = (SSLSocket) listener.accept();
-                if (!inbound.tryAcquire()) {
-                    discard(socket);
-                } else if (!submit(socket, () -> serve(socket))) {
-                    inbound.release();
+                // A completed reply can reach its peer before our TLS close finishes. Reserve a
+                // slot before accepting the next socket instead of rejecting that legitimate request.
+                inbound.acquire();
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+
+            boolean handedOff = false;
+            try {
+                if (!active) {
+                    return;
                 }
+                SSLSocket socket = (SSLSocket) listener.accept();
+                handedOff = submit(socket, () -> serve(socket));
             } catch (IOException failure) {
                 if (active) {
                     close();
                 }
                 return;
+            } finally {
+                // The worker retains the slot through socket retirement; all other paths release it here.
+                if (!handedOff) {
+                    inbound.release();
+                }
             }
         }
     }

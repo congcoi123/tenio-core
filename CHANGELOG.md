@@ -37,7 +37,8 @@ Local source version. Publication is pending.
   backpressure, stale-generation fencing and shutdown guarantees.
 - Add optional `tenio-cluster` for authenticated peer requests and demand-driven
   snapshots. Activation requires enabled configuration, a provider and one
-  registered request handler.
+  registered request handler. Reserve inbound TLS capacity before accepting the next
+  socket so rapid sequential exchanges cannot race with prior socket retirement.
 
 ### Build and verification
 

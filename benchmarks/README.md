@@ -382,3 +382,7 @@ still require a comparable measured workload, not thread-count extrapolation.
 Run the reactor tests and package first. Execute `python benchmarks/run-cluster.py --java PATH_TO_JAVA`
 from the repository root. This launches packaged peers with disposable TLS credentials and reports
 preflight, peer messaging, bounded admission, snapshot demand and restart checks.
+The final workload sends 24 consecutive requests at capacity one after peer restart,
+requiring an exact successful reply for each request. Use `--exchanges 128` for a
+longer run (accepted range 24–1024); there are no retries or skipped failures.
+The default release gate continues to require exactly 24 exchanges.

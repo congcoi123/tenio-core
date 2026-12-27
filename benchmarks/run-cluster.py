@@ -150,7 +150,7 @@ class Peer:
         self.process.stdout.close()
 
 
-def run(java, keytool_path, output, verbose=True):
+def run(java, keytool_path, output, verbose=True, exchanges=24):
     cp = list(classpaths())
     for path in cp:
         if not path.exists():
@@ -268,11 +268,14 @@ def run(java, keytool_path, output, verbose=True):
         check("peer-restart-and-rebind")
 
         elapsed = []
-        for index in range(24):
+        for index in range(exchanges):
             value = f"sample{index}"
             started = time.perf_counter_ns()
             alpha.send(f"request beta echo {value} 3000")
-            alpha.wait(f"CLUSTER_RESULT {value} alpha/{value}")
+            expected = f"CLUSTER_RESULT {value} alpha/{value}"
+            actual = alpha.wait(f"CLUSTER_RESULT {value} ")
+            if actual != expected:
+                raise AssertionError(f"Expected {expected!r}, received {actual!r}; see {alpha.log}")
             elapsed.append((time.perf_counter_ns() - started) / 1e6)
         workload = {"exchanges": len(elapsed), "medianMs": round(median(elapsed), 3),
                     "maxMs": round(max(elapsed), 3)}
@@ -287,10 +290,14 @@ def main():
     parser.add_argument("--java", required=True, help="path to the Windows Java 21 executable")
     parser.add_argument("--output", type=Path, default=ROOT / "benchmarks/target/cluster")
     parser.add_argument("--json-only", action="store_true", help="emit only the structured receipt")
+    parser.add_argument("--exchanges", type=int, default=24, help="sequential capacity-one exchanges (24-1024)")
     args = parser.parse_args()
+    if not 24 <= args.exchanges <= 1024:
+        parser.error("--exchanges must be between 24 and 1024")
     java = Path(args.java).resolve()
     keytool_path = java.with_name("keytool" + java.suffix)
-    print(json.dumps(run(str(java), str(keytool_path), args.output.resolve(), not args.json_only)))
+    print(json.dumps(run(str(java), str(keytool_path), args.output.resolve(),
+                         not args.json_only, args.exchanges)))
 
 
 if __name__ == "__main__":

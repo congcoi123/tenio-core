@@ -27,7 +27,7 @@ Place the following element directly under `Server` in schema version 2. Configu
 | `timeout-ms` | 1–60000 ms. Limits inbound exchange time and caps the caller's outbound deadline. |
 | `Peer` | 1–256 explicitly named peers, each with a private endpoint and comma-separated inbound route names. Each route is 1–128 ASCII letters, digits, underscores, dots, slashes or hyphens. |
 
-All fields in the enabled example are required. The PKCS12 store contains the local private key and certificate under the local ID, plus each remote certificate as a certificate-only entry under its peer ID. Each TLS 1.3 connection verifies both peer certificates. The provider pins the certificate to the configured identity and checks the incoming route before dispatch. Rotate certificates and peer pins together during a coordinated restart. Protect the stores and their passwords with the host's secret management. Use a separate Cluster port from game listeners.
+All fields in the enabled example are required. The PKCS12 store contains the local private key and certificate under the local ID, plus each remote certificate as a certificate-only entry under its peer ID. Inbound capacity is reserved before accepting a socket and released after its TLS exchange retires. When all inbound slots are occupied, further connections can wait only in the bounded OS listen backlog; there is no application request queue. The caller's deadline still includes connection establishment and handshake. Outbound and subscription capacity remain independent. Each TLS 1.3 connection verifies both peer certificates. The provider pins the certificate to the configured identity and checks the incoming route before dispatch. Rotate certificates and peer pins together during a coordinated restart. Protect the stores and their passwords with the host's secret management. Use a separate Cluster port from game listeners.
 
 ## Application lifecycle
 
@@ -37,4 +37,4 @@ A request opens one TLS connection, negotiates protocol version 1 and sends the 
 
 ## Verification
 
-Run the reactor tests and package first. Then run `python benchmarks/run-cluster.py --java PATH_TO_JAVA`. It launches fresh JVMs against the packaged optional JAR, provisions disposable loopback credentials, exercises preflight and the peer exchange, and retains per-process logs. See the [benchmark catalog](../benchmarks/README.md).
+Run the reactor tests and package first. Then run `python benchmarks/run-cluster.py --java PATH_TO_JAVA`. It launches fresh JVMs against the packaged optional JAR, provisions disposable loopback credentials, exercises preflight and the peer exchange, and retains per-process logs. The default gate checks 24 sequential capacity-one requests after restart; use `--exchanges 128` for a longer stress check without changing the release gate. See the [benchmark catalog](../benchmarks/README.md).
