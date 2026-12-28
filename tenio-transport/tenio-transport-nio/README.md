@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/congcoi123/tenio"><img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat&logo=openjdk&logoColor=white" alt="Java 21 or newer"></a>
-  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO 2.0.0 source">
+  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO source">
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat" alt="MIT license"></a>
 </p>
 
@@ -41,11 +41,11 @@ Direct reactor dependencies: [tenio-transport-spi](../tenio-transport-spi/README
 No third-party runtime dependency is declared by this module. The shared integration tests are in the runtime module.
 
 
-The NIO TCP factory can create multiple independent named Stream listener instances on distinct ports. The runtime enforces their individual admission caps and exact outbound ownership. The current Datagram companion names one exact enabled Stream listener; additional Stream instances can be unpaired. The provider schema derives sizing from that named peer, not the first matching NIO provider. The NIO UDP schema resolves the complete datagram receive limit from the selected NIO stream's reader-buffer-size; old socket worker and buffer scalars are not generated in named configuration.
+The NIO TCP factory can create multiple independent named Stream listener instances on distinct ports. The runtime enforces their individual admission caps and exact outbound ownership. A Datagram companion names one or more eligible Stream listeners (OR eligibility); other Streams may be unpaired. The provider schema derives sizing from the exact declared peers. The NIO UDP schema selects the strictest complete datagram receive limit from the declared Stream reader-buffer-size values.
 
 ## Installation
 
-Build from the repository root using Java 21 and Maven. See the [installation guide](../../README.md#installation) for the 2.0.0 source coordinates.
+Build from the repository root using Java 21 and Maven. See the [installation guide](../../README.md#installation) for the source coordinates.
 
 ```cmd
 mvn.cmd -pl tenio-transport-nio -am package
@@ -62,7 +62,7 @@ The `NioTcpStreamTransportProvider` factory registers the canonical
 ## UDP lifecycle
 
 The NioDatagramListenerProvider registers nio-udp through SPI discovery.
-It binds through NioDatagramServer independently of the Zero stream engine
+It binds through NioDatagramServer independently of the Stream listener
 and adapts each shared physical socket to a borrowed DatagramSender
 without exposing native channels to runtime. TCP likewise owns the accepted socket and selector registration; runtime receives generic provider routes and ordered bytes only. The NIO schema owns socket-buffer option limits and uses the generic Stream admission limit.
 A bounded selector and dispatch queue are assigned to each configured reader.
@@ -71,11 +71,10 @@ are dropped rather than decoded as truncated frames. Every bound socket
 is closed on shutdown or failed registration. Runtime owns authentication,
 packet policy, associations and command dispatch; UDP is not an independent
 login transport. Select `nio-tcp` and `nio-udp` in named XML. NIO is the
-only built-in TCP/UDP engine. Historical Zero comparison classes exist solely
-in the benchmark test source tree, never the runtime JAR.
+only built-in TCP/UDP engine.
 
 ### Configured TCP
-The named `nio-tcp` provider is the primary TCP candidate. It uses the configured
+The named `nio-tcp` provider exposes reliable ordered byte streams. It uses the configured
 address and port, bounded connections, existing TenIO framing and Player
 routing. See the
 [configuration manual](../../docs/configuration-overrides.md).
@@ -98,9 +97,6 @@ mvn clean verify checkstyle:check
 ## License
 
 TenIO is available under the [MIT License](../../LICENSE).
-
-## Changelog
-See the [changelog](../../CHANGELOG.md) for version history.
 
 ## Contributing
 See the [checklist](../../CHECKLIST.md) and [contribution guide](../../CONTRIBUTING.md).

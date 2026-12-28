@@ -36,7 +36,28 @@ import org.w3c.dom.Element;
  */
 final class ConfigurationOverrides {
 
+    /**
+     * XML container for named settings.
+     */
+    private static final String PROPERTIES_ELEMENT = "Properties";
+
+    /**
+     * XML element for an individual stored property.
+     */
+    private static final String PROPERTY_ELEMENT = "Property";
+
+    /**
+     * XML attribute holding the setting name.
+     */
+    private static final String NAME_ATTRIBUTE = "name";
+
+    /**
+     * Prefix identifying application extension configuration overrides.
+     */
     private static final String EXTENSION_PREFIX = "extension.";
+    /**
+     * XPath expression selecting named scalar settings eligible for overrides.
+     */
     private static final String SCALAR_NODES = "Properties/Property | Network/Properties/Property"
             + " | Configuration/Properties/Property";
 
@@ -59,7 +80,7 @@ final class ConfigurationOverrides {
                     throw invalid(key, "an extension property name is required");
                 }
                 if (!replaceNamedValues(server, "Extension/Properties/Property", name, value)) {
-                    addNamedValue(section(server, "Extension", "Properties"), "Property", name, value);
+                    addNamedValue(section(server, "Extension", PROPERTIES_ELEMENT), PROPERTY_ELEMENT, name, value);
                 }
             } else {
                 var type = applyScalar(server, key, value);
@@ -83,10 +104,10 @@ final class ConfigurationOverrides {
         switch (type) {
             case PROFILE, SERVER_NAME, SERVER_ID, SERVER_ADDRESS,
                  SERVER_VERSION_CODE, SERVER_VERSION_NAME ->
-                    addNamedValue(section(server, "Properties"), "Property", key, value);
+                    addNamedValue(section(server, PROPERTIES_ELEMENT), PROPERTY_ELEMENT, key, value);
             case NETWORK_PROP_PACKET_COMPRESSION_THRESHOLD_BYTES, NETWORK_PROP_MAX_CONNECTIONS_PER_IP ->
-                    addNamedValue(section(server, "Network", "Properties"), "Property", key, value);
-            default -> addNamedValue(section(server, "Configuration", "Properties"), "Property", key, value);
+                    addNamedValue(section(server, "Network", PROPERTIES_ELEMENT), PROPERTY_ELEMENT, key, value);
+            default -> addNamedValue(section(server, "Configuration", PROPERTIES_ELEMENT), PROPERTY_ELEMENT, key, value);
         }
         return type;
     }
@@ -97,7 +118,7 @@ final class ConfigurationOverrides {
         boolean found = false;
         for (int i = 0; i < nodes.getLength(); i++) {
             var entry = (Element) nodes.item(i);
-            if (entry.getAttribute("name").equals(key)) {
+            if (entry.getAttribute(NAME_ATTRIBUTE).equals(key)) {
                 entry.setTextContent(value);
                 found = true;
             }
@@ -107,7 +128,7 @@ final class ConfigurationOverrides {
 
     private static void addNamedValue(Element root, String tag, String key, String value) {
         var entry = append(root, tag);
-        entry.setAttribute("name", key);
+        entry.setAttribute(NAME_ATTRIBUTE, key);
         entry.setTextContent(value);
     }
 

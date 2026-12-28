@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/congcoi123/tenio"><img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat&logo=openjdk&logoColor=white" alt="Java 21 or newer"></a>
-  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO 2.0.0 source">
+  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO source">
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat" alt="MIT license"></a>
 </p>
 
@@ -34,17 +34,26 @@
 
 ## Module boundary
 
-Jetty binds the shared server address and the named HTTP service port synchronously. A failed bind prevents readiness.
+Provides HTTP servlet endpoints independently of game connections.
+The runtime discovers the named `jetty-http` factory through
+`HttpServiceProvider` and coordinates the generic HTTP service lifecycle.
+The Jetty provider owns the server, connector, servlet container and worker
+resources. It binds the configured server address and service port during
+activation; a failed bind prevents runtime readiness. The disabled service
+does not create an HTTP server.
 
-Jetty HTTP listener and servlet container.
+The module also provides the built-in ping controller, JSON responses,
+HTTP utility methods and configuration contract. REST registration annotations
+belong to [tenio-api](../tenio-api/README.md). Runtime coordinates application
+controller discovery and passes the servlet mappings to the selected provider.
 
-Direct reactor dependencies: none.
-
-Declares Jetty and the Jakarta Servlet API. Runtime owns controller discovery and service lifecycle. The shared integration tests are in the runtime module.
+Direct reactor dependency: [tenio-api](../tenio-api/README.md). TenIO Common
+supplies shared logging and JSON utilities; Jetty and the Jakarta Servlet API
+supply HTTP I/O. See the [HTTP configuration manual](../docs/configuration-overrides.md#http-services-jetty-http).
 
 ## Installation
 
-Build from the repository root using Java 21 and Maven. See the [installation guide](../README.md#installation) for the 2.0.0 source coordinates.
+Build from the repository root using Java 21 and Maven. See the [installation guide](../README.md#installation) for the source coordinates.
 
 ```cmd
 mvn.cmd -pl tenio-http -am package
@@ -61,9 +70,6 @@ mvn clean verify checkstyle:check
 ## License
 
 TenIO is available under the [MIT License](../LICENSE).
-
-## Changelog
-See the [changelog](../CHANGELOG.md) for version history.
 
 ## Contributing
 See the [checklist](../CHECKLIST.md) and [contribution guide](../CONTRIBUTING.md).

@@ -35,6 +35,11 @@ import java.lang.management.ManagementFactory;
  */
 public final class SystemMonitoring {
 
+  /**
+   * Multiplier converting CPU usage fraction to percent.
+   */
+  private static final int PERCENT_SCALE = 100;
+
   private final OperatingSystemMXBean operatingSystemMxBean;
   private volatile long lastSystemTime;
   private volatile long lastProcessCpuTime;
@@ -125,7 +130,7 @@ public final class SystemMonitoring {
   public String toString() {
     return String.format(
         "cpuUsage: %.2f%%; totalMemory: %.3fMB; usedMemory: %.3fMB; freeMemory: %.3fMB; platformThreads: %d",
-        (float) getCpuUsage() * 100, ZeroUtility.convertBytesToMB(getTotalMemory()),
+        (float) getCpuUsage() * PERCENT_SCALE, ZeroUtility.convertBytesToMB(getTotalMemory()),
         ZeroUtility.convertBytesToMB(getUsedMemory()),
         ZeroUtility.convertBytesToMB(getFreeMemory()),
         countRunningPlatformThreads());

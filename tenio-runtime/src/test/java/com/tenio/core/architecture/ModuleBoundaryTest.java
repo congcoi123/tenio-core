@@ -24,8 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.architecture;
 
-import com.tenio.core.configuration.HttpServiceConfiguration;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -37,8 +35,11 @@ import com.tenio.common.data.DataType;
 import com.tenio.core.admin.PerformanceHistory;
 import com.tenio.core.api.ServerApi;
 import com.tenio.core.bootstrap.annotation.ClientCommand;
+import com.tenio.core.bootstrap.annotation.EventHandler;
+import com.tenio.core.bootstrap.annotation.Setting;
 import com.tenio.core.command.client.CommandDispatcher;
 import com.tenio.core.command.client.ExecutionMode;
+import com.tenio.core.configuration.HttpServiceConfiguration;
 import com.tenio.core.entity.Channel;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
@@ -61,6 +62,8 @@ import com.tenio.core.handler.event.EventPlayerConnectionReplacing;
 import com.tenio.core.handler.event.EventPlayerLogin;
 import com.tenio.core.handler.event.EventPlayerRequestRejected;
 import com.tenio.core.entity.define.result.PlayerRequestRejectionReason;
+import com.tenio.core.http.HttpService;
+import com.tenio.core.http.HttpServiceProvider;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.StreamEndpoint;
 import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
@@ -214,7 +217,10 @@ class ModuleBoundaryTest {
                 "com.tenio.core.transport.session.StagedPlayerDirectory",
                 "com.tenio.core.transport.protocol.LegacyTcpPacketEncoder",
                 "com.tenio.core.transport.protocol.OutboundQueueDispatcher",
-                "com.tenio.core.transport.protocol.StreamPacketFramer")) {
+                "com.tenio.core.transport.protocol.StreamPacketFramer",
+                "com.tenio.core.transport.legacy.protocol.StreamPacketFramer",
+                "com.tenio.core.transport.legacy.protocol.OutboundQueueDispatcher",
+                "com.tenio.core.bootstrap.annotation.Asynchronous")) {
             assertThrows(ClassNotFoundException.class, () -> Class.forName(oldType));
         }
     }
@@ -227,6 +233,7 @@ class ModuleBoundaryTest {
      */
     @Test
     void initialModuleCandidatesCompileOnIsolatedClasspaths(@TempDir Path temp) throws IOException {
+        assertProviderNeutralSources();
         Path empty = Files.createDirectory(temp.resolve("empty"));
         Path api = Files.createDirectory(temp.resolve("api"));
         Path connection = Files.createDirectory(temp.resolve("connection"));
@@ -275,7 +282,7 @@ class ModuleBoundaryTest {
                 files(main("tenio-transport-websocket"), ""),
                 String.join(File.pathSeparator, spi.toString(), external), empty, websocket);
         compile("HTTP listener and servlet mapping", files(main("tenio-http"), ""),
-                external, empty, http);
+                String.join(File.pathSeparator, api.toString(), external), empty, http);
     }
 
     /**
@@ -320,6 +327,10 @@ class ModuleBoundaryTest {
                 "tenio-transport-websocket", NettyWebSocketServer.class,
                 "tenio-http", JettyHttpServer.class,
                 "tenio-runtime", Network.class);
+        assertEquals(Player.class.getProtectionDomain().getCodeSource().getLocation(),
+                EventHandler.class.getProtectionDomain().getCodeSource().getLocation());
+        assertEquals(Player.class.getProtectionDomain().getCodeSource().getLocation(),
+                Setting.class.getProtectionDomain().getCodeSource().getLocation());
         for (var entry : moduleTypes.entrySet()) {
             Path origin = Path.of(entry.getValue().getProtectionDomain().getCodeSource()
                     .getLocation().toURI()).toAbsolutePath().normalize();
@@ -330,10 +341,16 @@ class ModuleBoundaryTest {
                 .getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath().normalize();
         assertTrue(datagramOrigin.startsWith(modulePath("tenio-transport-nio").resolve("target")));
         for (Class<?> internal : List.of(StreamEndpoint.class, StreamPacketEndpoint.class,
-                StreamPacketEncoder.class, HttpServiceConfiguration.class, ReliablePacketStream.class,
+                StreamPacketEncoder.class, ReliablePacketStream.class,
                 ConnectionContext.class)) {
             assertTrue(Path.of(internal.getProtectionDomain().getCodeSource().getLocation().toURI())
                     .toAbsolutePath().normalize().startsWith(modulePath("tenio-runtime").resolve("target")));
+        }
+        for (Class<?> httpType : List.of(HttpServiceConfiguration.class, HttpService.class,
+                HttpServiceProvider.class, JettyHttpServer.class)) {
+            assertTrue(Path.of(httpType.getProtectionDomain().getCodeSource().getLocation().toURI())
+                    .toAbsolutePath().normalize().startsWith(modulePath("tenio-http").resolve("target")),
+                    () -> httpType.getName() + " loaded outside the HTTP module output");
         }
         for (Class<?> contract : List.of(Player.class,
                 Room.class, Channel.class,
@@ -531,6 +548,28 @@ class ModuleBoundaryTest {
         for (String name : resolved) {
             assertFalse(name.startsWith("netty-all-") || name.contains("quic")
                     || name.contains("http3") || name.contains("webtransport"), name);
+        }
+    }
+
+    /**
+     * Enforces neutral transport vocabulary and network-channel ownership in published source modules.
+     *
+     * @throws IOException if a source file cannot be inspected
+     */
+    private static void assertProviderNeutralSources() throws IOException {
+        var providerNames = Pattern.compile(
+                "(?i:\\b(?:tcp|udp|websocket|web[_ -]socket|quic|webtransport|kcp|netty)\\b)"
+                        + "|(?:TCP|UDP|Tcp|Udp|WebSocket|webSocket|WebTransport|webTransport|Netty|Quic|Kcp)"
+                        + "|(?:QUIC(?!K)|KCP)|\\b(?:tcp|udp|quic|kcp|netty|websocket|webtransport)(?=[A-Z_])");
+        var nativeChannels = Pattern.compile("java\\.nio\\.channels\\.(?:SocketChannel|ServerSocketChannel|"
+                + "DatagramChannel|SelectionKey|Selector|CancelledKeyException)\\b");
+        for (String module : List.of("tenio-api", "tenio-services", "tenio-runtime", "tenio-transport-spi")) {
+            for (Path source : files(main(module), "")) {
+                String content = Files.readString(source, StandardCharsets.UTF_8);
+                var providerMatch = providerNames.matcher(content);
+                assertFalse(providerMatch.find(), () -> "Provider-specific terminology in " + source);
+                assertFalse(nativeChannels.matcher(content).find(), () -> "Native network channel in " + source);
+            }
         }
     }
 

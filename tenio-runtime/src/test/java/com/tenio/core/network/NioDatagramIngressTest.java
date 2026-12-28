@@ -66,6 +66,11 @@ import org.junit.jupiter.api.Test;
  */
 class NioDatagramIngressTest {
 
+    /**
+     * Retry pause milliseconds for this fixture.
+     */
+    private static final int RETRY_PAUSE_MILLISECONDS = 5;
+
   /**
    * Creates a test instance for JUnit.
    */
@@ -105,7 +110,7 @@ class NioDatagramIngressTest {
       sender.send(ByteBuffer.wrap(new byte[16]), endpoint);
       long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
       while (statistics.getReadDroppedPackets() == 0 && System.nanoTime() - deadline < 0) {
-        Thread.sleep(5);
+        Thread.sleep(RETRY_PAUSE_MILLISECONDS);
       }
       assertEquals(1L, statistics.getReadDroppedPackets());
       verify(decoder, never()).decode(any(byte[].class));

@@ -61,6 +61,12 @@ import java.util.function.Consumer;
  * @since 2.0.0
  */
 public final class StreamPacketEndpoint {
+
+    /**
+     * Maximum permitted socket drain wait in seconds.
+     */
+    private static final long MAXIMUM_DRAIN_SECONDS = 5;
+
     private final Object lock = new Object();
     private final StagedTrafficStatistics traffic = new StagedTrafficStatistics();
     private final Set<Slot> slots = new HashSet<>();
@@ -272,7 +278,7 @@ public final class StreamPacketEndpoint {
         public DrainPolicy {
             Objects.requireNonNull(socketDrainLimit, "socketDrainLimit");
             if (socketDrainLimit.isZero() || socketDrainLimit.isNegative()
-                    || socketDrainLimit.compareTo(Duration.ofSeconds(5)) > 0) {
+                    || socketDrainLimit.compareTo(Duration.ofSeconds(MAXIMUM_DRAIN_SECONDS)) > 0) {
                 throw new IllegalArgumentException("Socket drain limit must be positive and at most 5s");
             }
         }
@@ -283,7 +289,7 @@ public final class StreamPacketEndpoint {
          * @return the default five-second transport drain limit
          */
         public static DrainPolicy defaults() {
-            return new DrainPolicy(Duration.ofSeconds(5));
+            return new DrainPolicy(Duration.ofSeconds(MAXIMUM_DRAIN_SECONDS));
         }
     }
 

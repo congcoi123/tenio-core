@@ -31,7 +31,7 @@ import org.apache.commons.lang3.tuple.Pair;
 
 /**
  * Extracts the datagram convey ID and application payload from an incoming packet.
- * Multiple authenticated connections may share the same configured UDP listener;
+ * Multiple authenticated connections may share the same configured Datagram listener;
  * the convey ID identifies the candidate connection, while runtime ingress validates
  * its current physical association before dispatch.
  *
@@ -45,8 +45,7 @@ public interface DatagramPacketPolicy {
    * Extract data from the incoming packets of clients.
    *
    * @param dataCollection the incoming {@link DataCollection}
-   * @return a {@link Pair} object that has the left value is {@code UDP convey ID}, and the
-   * right value is the actual {@link DataCollection} content
+   * @return a {@link Pair} containing the convey identifier and decoded application payload
    */
   Pair<Integer, DataCollection> applyPolicy(DataCollection dataCollection);
 }

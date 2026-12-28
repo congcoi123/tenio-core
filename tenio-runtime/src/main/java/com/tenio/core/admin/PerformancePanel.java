@@ -47,6 +47,106 @@ import javax.swing.SwingUtilities;
  */
 final class PerformancePanel extends JPanel {
 
+    /**
+     * Selectable archive ranges in minutes.
+     */
+    private static final Integer[] RANGE_MINUTES = new Integer[]{15, 60, 360, 1440, 10080};
+
+    /**
+     * Maximum history points returned per graph query.
+     */
+    private static final int MAX_PLOT_POINTS = 300;
+
+    /**
+     * Seconds per minute for the selected history range.
+     */
+    private static final long SECONDS_PER_MINUTE = 60L;
+
+    /**
+     * Selection index for heap usage.
+     */
+    private static final int HEAP_METRIC_INDEX = 2;
+
+    /**
+     * Selection index for ingress throughput.
+     */
+    private static final int READ_METRIC_INDEX = 3;
+
+    /**
+     * Selection index for egress throughput.
+     */
+    private static final int WRITE_METRIC_INDEX = 4;
+
+    /**
+     * Selection index for command percentile latency.
+     */
+    private static final int P95_METRIC_INDEX = 5;
+
+    /**
+     * Bytes per binary mebibyte.
+     */
+    private static final double BYTES_PER_MEBIBYTE = 1024.0 * 1024;
+
+    /**
+     * Nanoseconds per microsecond for the latency graph.
+     */
+    private static final double NANOS_PER_MICROSECOND = 1000.0;
+
+    /**
+     * Graph left margin in pixels.
+     */
+    private static final int PLOT_LEFT = 80;
+
+    /**
+     * Graph top margin in pixels.
+     */
+    private static final int PLOT_TOP = 25;
+
+    /**
+     * Graph right margin in pixels.
+     */
+    private static final int PLOT_RIGHT_MARGIN = 25;
+
+    /**
+     * Graph bottom margin in pixels.
+     */
+    private static final int PLOT_BOTTOM_MARGIN = 45;
+
+    /**
+     * Horizontal inset of the empty graph message.
+     */
+    private static final int EMPTY_LABEL_INSET = 8;
+
+    /**
+     * Vertical offset for graph labels.
+     */
+    private static final int TEXT_LINE_OFFSET = 20;
+
+    /**
+     * Inset for the maximum axis label.
+     */
+    private static final int MAXIMUM_LABEL_INSET = 5;
+
+    /**
+     * Horizontal offset for the zero label.
+     */
+    private static final int ZERO_LABEL_OFFSET = 20;
+
+    /**
+     * Baseline of the metric title.
+     */
+    private static final int TITLE_BASELINE = 16;
+
+    /**
+     * Space reserved at the right for the ending timestamp.
+     */
+    private static final int END_LABEL_WIDTH = 95;
+
+    /**
+     * Color used for consecutive points in the same boot.
+     */
+    private static final Color PLOT_COLOR = new Color(35, 100, 175);
+
     private List<PerformanceHistory.Sample> points = List.of();
     private final JComboBox<String> metric = new JComboBox<>(
             new String[]{
@@ -59,7 +159,7 @@ final class PerformancePanel extends JPanel {
                     "Command maximum µs"
             }
     );
-    private final JComboBox<Integer> minutes = new JComboBox<>(new Integer[]{15, 60, 360, 1440, 10080});
+    private final JComboBox<Integer> minutes = new JComboBox<>(RANGE_MINUTES);
     private final AtomicBoolean loading = new AtomicBoolean();
     private final JLabel status = new JLabel("Choose a range and Load. Points preserve CPU peaks when downsampled.");
 
@@ -93,7 +193,7 @@ final class PerformancePanel extends JPanel {
                         worker.execute(() -> {
                             try {
                                 var end = Instant.now();
-                                var samples = history.query(end.minusSeconds(range * 60L), end, 300);
+                                var samples = history.query(end.minusSeconds(range * SECONDS_PER_MINUTE), end, MAX_PLOT_POINTS);
                                 SwingUtilities.invokeLater(
                                         () -> {
                                             points = samples;
@@ -121,35 +221,35 @@ final class PerformancePanel extends JPanel {
         return switch (metric.getSelectedIndex()) {
             case 0 -> point.players();
             case 1 -> Math.max(0, point.cpuPercent());
-            case 2 -> point.heapBytes() / (1024.0 * 1024);
-            case 3 -> point.readBytesPerSecond();
-            case 4 -> point.writtenBytesPerSecond();
-            case 5 -> point.commandP95Nanos() / 1000.0;
-            default -> point.commandMaximumNanos() / 1000.0;
+            case HEAP_METRIC_INDEX -> point.heapBytes() / BYTES_PER_MEBIBYTE;
+            case READ_METRIC_INDEX -> point.readBytesPerSecond();
+            case WRITE_METRIC_INDEX -> point.writtenBytesPerSecond();
+            case P95_METRIC_INDEX -> point.commandP95Nanos() / NANOS_PER_MICROSECOND;
+            default -> point.commandMaximumNanos() / NANOS_PER_MICROSECOND;
         };
     }
 
     private void draw(Graphics2D g, int width, int height) {
-        int left = 80,
-                top = 25,
-                right = Math.max(left + 1, width - 25),
-                bottom = Math.max(top + 1, height - 45);
+        int left = PLOT_LEFT,
+                top = PLOT_TOP,
+                right = Math.max(left + 1, width - PLOT_RIGHT_MARGIN),
+                bottom = Math.max(top + 1, height - PLOT_BOTTOM_MARGIN);
         g.setColor(Color.GRAY);
         g.drawLine(left, top, left, bottom);
         g.drawLine(left, bottom, right, bottom);
         if (points.isEmpty()) {
-            g.drawString("No samples in the selected range", left + 8, top + 20);
+            g.drawString("No samples in the selected range", left + EMPTY_LABEL_INSET, top + TEXT_LINE_OFFSET);
             return;
         }
         double maximum = Math.max(1, points.stream().mapToDouble(this::value).max().orElse(1));
         long start = points.getFirst().timestamp(),
                 span = Math.max(1, points.getLast().timestamp() - start);
-        g.drawString(String.format(Locale.ROOT, "%,.1f", maximum), 5, top + 5);
-        g.drawString("0", left - 20, bottom);
-        g.drawString((String) metric.getSelectedItem(), left, 16);
+        g.drawString(String.format(Locale.ROOT, "%,.1f", maximum), MAXIMUM_LABEL_INSET, top + MAXIMUM_LABEL_INSET);
+        g.drawString("0", left - ZERO_LABEL_OFFSET, bottom);
+        g.drawString((String) metric.getSelectedItem(), left, TITLE_BASELINE);
         var time = DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault());
-        g.drawString(time.format(Instant.ofEpochMilli(start)), left, bottom + 20);
-        g.drawString(time.format(Instant.ofEpochMilli(start + span)), Math.max(left, right - 95), bottom + 20);
+        g.drawString(time.format(Instant.ofEpochMilli(start)), left, bottom + TEXT_LINE_OFFSET);
+        g.drawString(time.format(Instant.ofEpochMilli(start + span)), Math.max(left, right - END_LABEL_WIDTH), bottom + TEXT_LINE_OFFSET);
         int previousX = -1, previousY = -1;
         String boot = null;
         for (var point : points) {
@@ -159,7 +259,7 @@ final class PerformancePanel extends JPanel {
                 g.setColor(Color.LIGHT_GRAY);
                 g.drawLine(x, top, x, bottom);
             } else if (previousX >= 0) {
-                g.setColor(new Color(35, 100, 175));
+                g.setColor(PLOT_COLOR);
                 g.drawLine(previousX, previousY, x, y);
             }
             previousX = x;

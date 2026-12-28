@@ -34,6 +34,9 @@ import java.util.Locale;
  */
 public final class ZeroUtility {
 
+  /**
+   * Number of bytes in a binary mebibyte.
+   */
   private static final int CONVERT_TO_MB = 1024 * 1024;
 
   private ZeroUtility() {

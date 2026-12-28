@@ -29,7 +29,8 @@ import com.tenio.common.data.DataCollection;
 import java.util.Objects;
 
 /**
- * Optional application bean resolving commands from decoded TCP, UDP and WebSocket messages.
+ * Optional application bean resolving decoded application messages from Stream,
+ * Message and Datagram ingress into commands.
  * Register one implementation in the bootstrap scan path. There are no reserved field names.
  * Routing is enabled at startup only when this bean and registered client commands both exist.
  * Registration and policy changes require a server restart.
@@ -62,7 +63,7 @@ public interface ClientCommandPolicy {
      * event mode remains active instead. This method may run concurrently across connections;
      * implementations must be thread-safe and should not mutate data.
      *
-     * @param message decoded application message, with the UDP envelope already removed
+     * @param message decoded application message, with the Datagram envelope already removed
      * @return resolved command, or {@code null} to reject the message
      */
     CommandRequest applyPolicy(DataCollection message);

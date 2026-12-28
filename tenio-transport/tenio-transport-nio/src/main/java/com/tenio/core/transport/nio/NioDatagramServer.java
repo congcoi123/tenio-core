@@ -47,9 +47,21 @@ import java.util.concurrent.TimeUnit;
  * @since 2.0.0
  */
 public final class NioDatagramServer implements BoundDatagramListener {
+    /**
+     * Requested send and receive socket buffer size in bytes.
+     */
     private static final int BUFFER_BYTES = 1024 * 1024;
+    /**
+     * Maximum pending entries held by the bounded queue.
+     */
     private static final int QUEUE_CAPACITY = 256;
+    /**
+     * Maximum datagram packets handled per I/O cycle.
+     */
     private static final int MAX_PACKETS_PER_CYCLE = 256;
+    /**
+     * Maximum wait for datagram engine shutdown, in seconds.
+     */
     private static final long STOP_TIMEOUT_SECONDS = 5;
 
     /** Receives transport observations and complete packets, without framework dependencies. */

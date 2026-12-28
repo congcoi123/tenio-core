@@ -42,6 +42,6 @@ public final class ConfiguredTransportCommandPolicy implements ClientCommandPoli
   @Override
   public CommandRequest applyPolicy(DataCollection message) {
     return message instanceof ZeroMap map && map.getString("proof").startsWith("tcp-data-serial-")
-        ? new CommandRequest((short) 61, message) : null;
+        ? new CommandRequest(ConfiguredTransportOrderedCommand.COMMAND_CODE, message) : null;
   }
 }

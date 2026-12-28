@@ -46,9 +46,26 @@ import java.util.Set;
  */
 public final class DefaultRoomDirectory implements RoomDirectory {
 
+    /**
+     * Maximum length of a directory field name.
+     */
+    private static final int MAX_FIELD_NAME_LENGTH = 64;
+
+    /**
+     * Maximum advertised room directory attributes.
+     */
     private static final int MAX_ATTRIBUTES = 16;
+    /**
+     * Maximum text length of a room directory attribute value.
+     */
     private static final int MAX_ATTRIBUTE_TEXT = 256;
+    /**
+     * Maximum simultaneous directory subscriptions per identity.
+     */
     private static final int SUBSCRIPTIONS_PER_IDENTITY = 4;
+    /**
+     * Maximum queued deltas for a subscription before resynchronization.
+     */
     private static final int DELTA_CAPACITY = 128;
     private final Set<String> fields;
     private final int maximumRooms;
@@ -71,7 +88,7 @@ public final class DefaultRoomDirectory implements RoomDirectory {
         if (fields.size() > MAX_ATTRIBUTES
                 || maximumRooms < 1
                 || maximumSubscriptions < 1
-                || fields.stream().anyMatch(f -> f.isBlank() || f.length() > 64)) {
+                || fields.stream().anyMatch(f -> f.isBlank() || f.length() > MAX_FIELD_NAME_LENGTH)) {
             throw new IllegalArgumentException("Invalid directory bounds or fields");
         }
         this.maximumRooms = maximumRooms;

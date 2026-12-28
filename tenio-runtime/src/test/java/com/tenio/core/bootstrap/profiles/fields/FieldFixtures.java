@@ -24,7 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.bootstrap.profiles.fields;
 
-import com.tenio.core.bootstrap.annotation.Asynchronous;
 import com.tenio.core.bootstrap.annotation.Autowired;
 import com.tenio.core.bootstrap.annotation.AutowiredAcceptNull;
 import com.tenio.core.bootstrap.annotation.AutowiredQualifier;
@@ -212,11 +211,10 @@ public final class FieldFixtures {
     public Product optionalNullProduct;
 
     /**
-     * Dependency injected into this fixture as {@code asynchronousGame}.
+     * Dependency injected into this fixture as {@code profiledGame}.
      */
-    @AutowiredAcceptNull
-    @Asynchronous(profile = "game")
-    public GameService asynchronousGame;
+    @AutowiredAcceptNull(profile = "game")
+    public GameService profiledGame;
 
     /**
      * Dependency injected into this fixture as {@code optionalMissing}.

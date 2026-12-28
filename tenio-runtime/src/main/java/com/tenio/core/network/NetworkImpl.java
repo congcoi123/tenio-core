@@ -29,6 +29,8 @@ import com.tenio.core.configuration.NamedDatagramPlan;
 import com.tenio.core.entity.Player;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.ServiceRuntimeException;
+import com.tenio.core.http.HttpService;
+import com.tenio.core.http.HttpServiceProvider;
 import com.tenio.core.manager.AbstractManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
@@ -38,7 +40,6 @@ import com.tenio.core.network.entity.connection.manager.ConnectionManagerImpl;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
-import com.tenio.core.network.jetty.JettyHttp;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
@@ -72,13 +73,27 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class NetworkImpl extends AbstractManager implements Network {
 
+  /**
+   * Maximum wait for a candidate listener to start or roll back.
+   */
+  private static final long START_STOP_TIMEOUT_SECONDS = 6;
+
+  /**
+   * Maximum wait for normal listener shutdown.
+   */
+  private static final long SHUTDOWN_TIMEOUT_SECONDS = 8;
+
+  /**
+   * Highest valid listener port.
+   */
+  private static final int MAX_LISTENER_PORT = 65_535;
+
   private final ConnectionManager connectionManager;
-  private final JettyHttp httpService;
+  private HttpService httpService;
   private final NetworkReaderStatistic networkReaderStatistic;
   private final NetworkWriterStatistic networkWriterStatistic;
   private boolean initialized;
 
-  private boolean httpServiceInitialized;
   private DatagramPacketPolicy datagramPolicy;
   private final Map<String, BoundDatagramListener> datagramServers = new LinkedHashMap<>();
   private final Map<String, NamedDatagramPlan> configuredDatagrams = new LinkedHashMap<>();
@@ -99,13 +114,11 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
     initialized = false;
 
-    httpServiceInitialized = false;
 
     connectionManager = ConnectionManagerImpl.newInstance(eventManager);
     networkReaderStatistic = NetworkReaderStatistic.newInstance();
     networkWriterStatistic = NetworkWriterStatistic.newInstance();
 
-    httpService = JettyHttp.newInstance(eventManager);
   }
 
   /**
@@ -120,15 +133,21 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   @Override
   public void initialize() {
-    initializeServices();
-    initialized = true;
-  }
-
-  private void initializeServices() {
-
-    if (httpServiceInitialized) {
-      httpService.initialize();
+    if (httpService != null) {
+      try {
+        httpService.initialize();
+      } catch (RuntimeException | Error failure) {
+        try {
+          httpService.shutdown();
+        } catch (RuntimeException | Error cleanup) {
+          if (cleanup != failure) {
+            failure.addSuppressed(cleanup);
+          }
+        }
+        throw failure;
+      }
     }
+    initialized = true;
   }
 
   @Override
@@ -136,7 +155,9 @@ public final class NetworkImpl extends AbstractManager implements Network {
     try {
       startDatagramListeners();
       startConfiguredMessage();
-      httpService.start();
+      if (httpService != null) {
+        httpService.start();
+      }
     } catch (RuntimeException | Error failure) {
       stopConfiguredMessage();
       stopDatagramListeners();
@@ -154,7 +175,9 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   @Override
   public synchronized void activate() {
-    httpService.activate();
+    if (httpService != null) {
+      httpService.activate();
+    }
     for (var entry : messageServers.entrySet()) {
       entry.getValue().activate();
       var plan = configuredMessages.get(entry.getKey());
@@ -225,7 +248,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   private StreamEndpoint awaitStreamStart(StreamEndpoint candidate, String description) {
     try {
-      candidate.start().toCompletableFuture().get(6, TimeUnit.SECONDS);
+      candidate.start().toCompletableFuture().get(START_STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
       return candidate;
     } catch (InterruptedException interrupted) {
       candidate.stop();
@@ -235,7 +258,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
       // A failed bind is already terminal; let the dedicated executor finish before
       // returning the startup error. The caller must explicitly choose any retry.
       try {
-        candidate.stop().toCompletableFuture().get(6, TimeUnit.SECONDS);
+        candidate.stop().toCompletableFuture().get(START_STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
       } catch (InterruptedException interrupted) {
         Thread.currentThread().interrupt();
         failure.addSuppressed(interrupted);
@@ -268,7 +291,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
       return;
     }
     try {
-      candidate.stop().toCompletableFuture().get(8, TimeUnit.SECONDS);
+      candidate.stop().toCompletableFuture().get(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();
     } catch (ExecutionException | TimeoutException failure) {
@@ -281,7 +304,15 @@ public final class NetworkImpl extends AbstractManager implements Network {
   private void attemptToShutdown() {
     datagramScopes.values().forEach(DatagramAssociationScope::deactivate);
     stopStreamEndpoints();
-    httpService.shutdown();
+    if (httpService != null) {
+      try {
+        httpService.shutdown();
+      } catch (RuntimeException failure) {
+        if (isErrorEnabled()) {
+          error(failure, "HTTP service retirement failed");
+        }
+      }
+    }
     stopConfiguredMessage();
     stopDatagramListeners();
   }
@@ -413,22 +444,25 @@ public final class NetworkImpl extends AbstractManager implements Network {
 
   @Override
   public int getMaximumStartingTimeInMilliseconds() {
-    return httpService.getMaximumStartingTimeInMilliseconds();
+    return httpService == null ? 0 : httpService.getMaximumStartingTimeInMilliseconds();
   }
 
   @Override
-  public void setHttpConfiguration(int threadPoolSize, String bindAddress, int port,
-                                   Map<String, HttpServlet> servletMap) {
-    if (initialized || port < 0 || port > 65_535 || (port == 0) != (servletMap == null)) {
+  public void setHttpConfiguration(HttpServiceProvider provider, int threadPoolSize,
+      String bindAddress, int port, Map<String, HttpServlet> servletMap) {
+    if (initialized || httpService != null || port < 0 || port > MAX_LISTENER_PORT
+        || (port == 0) != (servletMap == null) || (port == 0) != (provider == null)) {
       throw new IllegalArgumentException("Invalid HTTP service configuration");
     }
-    if (port > 0) {
-      httpService.setBindAddress(bindAddress);
+    if (provider == null) {
+      return;
     }
-    httpService.setThreadPoolSize(threadPoolSize);
-    httpService.setPort(port);
-    httpService.setServletMap(servletMap);
-    httpServiceInitialized = (port != 0 && servletMap != null);
+    var selected = Objects.requireNonNull(provider.create(), "HTTP service");
+    selected.setBindAddress(bindAddress);
+    selected.setThreadPoolSize(threadPoolSize);
+    selected.setPort(port);
+    selected.setServletMap(servletMap);
+    httpService = selected;
   }
 
   @Override

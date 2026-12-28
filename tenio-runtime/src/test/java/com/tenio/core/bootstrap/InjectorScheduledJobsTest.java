@@ -45,6 +45,11 @@ import org.junit.jupiter.api.Test;
 class InjectorScheduledJobsTest {
 
     /**
+     * Latch wait seconds for this fixture.
+     */
+    private static final int LATCH_WAIT_SECONDS = 5;
+
+    /**
      * Creates a test instance for JUnit.
      */
     InjectorScheduledJobsTest() {
@@ -68,7 +73,7 @@ class InjectorScheduledJobsTest {
     var jobs = injector.getScheduledJobs();
     try {
       jobs.start();
-      assertTrue(current.invoked.await(5, TimeUnit.SECONDS));
+      assertTrue(current.invoked.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
       assertEquals(1L, previous.invoked.getCount());
     } finally {
       jobs.shutdown();

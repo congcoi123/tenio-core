@@ -35,6 +35,26 @@ import java.util.Map;
  */
 public final class ProbeSchema implements TransportConfigurationSchema {
 
+    /**
+     * Default provider-specific stream chunk length.
+     */
+    private static final int DEFAULT_CHUNK_BYTES = 23;
+
+    /**
+     * Maximum provider-specific stream chunk length.
+     */
+    private static final int MAX_CHUNK_BYTES = 8192;
+
+    /**
+     * Default maximum concurrent canary connections.
+     */
+    private static final int DEFAULT_MAX_CONNECTIONS = 2;
+
+    /**
+     * Maximum configurable concurrent canary connections.
+     */
+    private static final int MAX_CONNECTIONS = 8;
+
     /** Creates the external probe schema. */
     public ProbeSchema() {
     }
@@ -46,8 +66,8 @@ public final class ProbeSchema implements TransportConfigurationSchema {
 
     @Override
     public Map<String, TransportOption> options() {
-        return Map.of("receive-chunk", TransportOption.integer(23, 1, 8192),
-                "max-connections", TransportOption.integer(2, 1, 8));
+        return Map.of("receive-chunk", TransportOption.integer(DEFAULT_CHUNK_BYTES, 1, MAX_CHUNK_BYTES),
+                "max-connections", TransportOption.integer(DEFAULT_MAX_CONNECTIONS, 1, MAX_CONNECTIONS));
     }
 
     @Override

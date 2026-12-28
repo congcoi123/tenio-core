@@ -50,7 +50,13 @@ class PlayerIncarnationConcurrencyTest {
     PlayerIncarnationConcurrencyTest() {
     }
 
+  /**
+   * Identity used by the concurrent incarnation fixture.
+   */
   private static final String PLAYER_ID = "concurrent-player";
+  /**
+   * Maximum fixture operation wait in seconds.
+   */
   private static final long TIMEOUT_SECONDS = 5;
 
   /**

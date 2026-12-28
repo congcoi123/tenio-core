@@ -39,12 +39,47 @@ import java.util.function.Supplier;
 public interface RecoveryPolicy {
 
     /**
+     * Default recovery grace period in seconds.
+     *
+     * @since 2.0.0
+     */
+    long DEFAULT_GRACE_SECONDS = 30;
+
+    /**
+     * Default maximum simultaneously enrolled players.
+     *
+     * @since 2.0.0
+     */
+    int DEFAULT_MAX_PLAYERS = 4096;
+
+    /**
+     * Default per-player replay byte budget.
+     *
+     * @since 2.0.0
+     */
+    int DEFAULT_REPLAY_BYTES = 256 * 1024;
+
+    /**
+     * Default per-player replay event limit.
+     *
+     * @since 2.0.0
+     */
+    int DEFAULT_REPLAY_EVENTS = 256;
+
+    /**
+     * Default maximum retained event age in minutes.
+     *
+     * @since 2.0.0
+     */
+    long DEFAULT_REPLAY_AGE_MINUTES = 2;
+
+    /**
      * Defines the grace interval during which a disconnected player may recover.
      *
      * @return grace interval during which a disconnected player may recover
      */
     default Duration grace() {
-        return Duration.ofSeconds(30);
+        return Duration.ofSeconds(DEFAULT_GRACE_SECONDS);
     }
 
     /**
@@ -53,7 +88,7 @@ public interface RecoveryPolicy {
      * @return maximum simultaneously enrolled players
      */
     default int maxPlayers() {
-        return 4096;
+        return DEFAULT_MAX_PLAYERS;
     }
 
     /**
@@ -62,7 +97,7 @@ public interface RecoveryPolicy {
      * @return per-player replay byte bound
      */
     default int maxReplayBytes() {
-        return 256 * 1024;
+        return DEFAULT_REPLAY_BYTES;
     }
 
     /**
@@ -71,7 +106,7 @@ public interface RecoveryPolicy {
      * @return per-player replay event bound
      */
     default int maxReplayEvents() {
-        return 256;
+        return DEFAULT_REPLAY_EVENTS;
     }
 
     /**
@@ -80,7 +115,7 @@ public interface RecoveryPolicy {
      * @return maximum retained event age; expiry can require a fresh snapshot/login
      */
     default Duration maxReplayAge() {
-        return Duration.ofMinutes(2);
+        return Duration.ofMinutes(DEFAULT_REPLAY_AGE_MINUTES);
     }
 
     /**

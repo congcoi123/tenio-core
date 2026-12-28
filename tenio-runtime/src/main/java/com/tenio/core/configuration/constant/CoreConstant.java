@@ -54,18 +54,6 @@ public final class CoreConstant {
     public static final String UTF_8 = "UTF-8";
 
     /**
-     * JSON content type constant.
-     * Used for HTTP responses and content negotiation.
-     */
-    public static final String CONTENT_TYPE_JSON = "application/json";
-
-    /**
-     * HTML content type constant.
-     * Used for HTTP responses serving HTML content.
-     */
-    public static final String CONTENT_TYPE_TEXT = "text/html";
-
-    /**
      * Default configuration file name.
      * Used when no specific configuration file is provided.
      */
@@ -109,7 +97,7 @@ public final class CoreConstant {
      * Default package path for REST controller components.
      * Used for REST endpoint scanning and registration.
      */
-    public static final String DEFAULT_REST_CONTROLLER_PACKAGE = "com.tenio.core.network.jetty.controller";
+    public static final String DEFAULT_REST_CONTROLLER_PACKAGE = "com.tenio.core.http.controller";
 
     /**
      * Conventional baseline label used by the bundled configuration.
@@ -137,16 +125,16 @@ public final class CoreConstant {
     public static final String PERFORMANCE_PROFILE = "performance";
 
     /**
-     * Default key for UDP convey ID in packet data.
-     * Used for UDP packet identification and routing.
+     * Default key for Datagram convey ID in packet data.
+     * Used for Datagram packet identification and routing.
      */
-    public static final String DEFAULT_KEY_UDP_CONVEY_ID = "u";
+    public static final String DEFAULT_KEY_DATAGRAM_CONVEY_ID = "u";
 
     /**
-     * Default key for UDP message data in packet data.
-     * Used for UDP packet payload identification.
+     * Default key for Datagram message data in packet data.
+     * Used for Datagram packet payload identification.
      */
-    public static final String DEFAULT_KEY_UDP_MESSAGE_DATA = "d";
+    public static final String DEFAULT_KEY_DATAGRAM_MESSAGE_DATA = "d";
 
     /**
      * Null port value constant.
@@ -176,14 +164,6 @@ public final class CoreConstant {
      * @since 0.7.0
      */
     public static final int DEFAULT_ENGINE_THREAD_POOL_SIZE = 1;
-
-    /**
-     * The default number of HTTP workers.
-     * The minimum number of threads to keep alive in the thread pool is 8.
-     *
-     * @since 0.7.0
-     */
-    public static final int DEFAULT_NUMBER_HTTP_WORKERS = 8;
 
     /**
      * The default capacity of operation history when the profile enabled.

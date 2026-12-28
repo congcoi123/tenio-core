@@ -45,7 +45,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * Exercises default outbound queue policy behavior through {@code transportDeterminesAdmissionForEveryMode}, {@code
- * hardCapacityRejectionsAreSilentOnlyForUdp}, {@code uncongestedQueuesDoNotInspectPacketMetadata} and related
+ * hardCapacityRejectionsAreSilentOnlyForDatagram}, {@code uncongestedQueuesDoNotInspectPacketMetadata} and related
  * scenarios.
  */
 class DefaultOutboundQueuePolicyTest {
@@ -87,13 +87,13 @@ class DefaultOutboundQueuePolicyTest {
     }
 
     /**
-     * Tests hard capacity rejections are silent only for udp.
+     * Tests hard capacity rejections are silent only for datagram.
      *
      * @param transport fixture transport
      */
     @ParameterizedTest
     @EnumSource(value = TransportKind.class, names = {"STREAM", "DATAGRAM", "MESSAGE"})
-    void hardCapacityRejectionsAreSilentOnlyForUdp(TransportKind transport) {
+    void hardCapacityRejectionsAreSilentOnlyForDatagram(TransportKind transport) {
         var queue = mock(OutboundQueue.class);
         for (var options : new DeliveryOptions[]{null, DeliveryOptions.important(),
                 DeliveryOptions.replaceable("position", Duration.ZERO),

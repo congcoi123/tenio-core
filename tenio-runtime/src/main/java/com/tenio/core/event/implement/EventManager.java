@@ -61,6 +61,11 @@ import java.util.List;
 public final class EventManager extends SystemLogger {
 
   /**
+   * Datagram admission result parameter.
+   */
+  private static final int DATAGRAM_RESULT_PARAMETER = 2;
+
+  /**
    * A list of subscribers.
    */
   private final List<EventSubscriber> eventSubscribers;
@@ -181,8 +186,8 @@ public final class EventManager extends SystemLogger {
       case CONNECTION_ESTABLISHED_RESULT -> params.length > 0
           && params[0] instanceof ConnectionAdmission<?> admission
           && admission.result() == ConnectionEstablishedResult.REACHED_MAX_CONCURRENT_ADMISSIONS;
-      case ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT -> params.length > 2
-          && params[2] == AccessDatagramChannelResult.REACHED_MAX_CONCURRENT_ADMISSIONS;
+      case ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT -> params.length > DATAGRAM_RESULT_PARAMETER
+          && params[DATAGRAM_RESULT_PARAMETER] == AccessDatagramChannelResult.REACHED_MAX_CONCURRENT_ADMISSIONS;
       default -> false;
     };
   }

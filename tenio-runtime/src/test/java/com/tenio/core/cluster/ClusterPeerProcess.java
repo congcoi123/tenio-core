@@ -44,6 +44,11 @@ import java.util.concurrent.TimeUnit;
 
 /** Packaged embedded Cluster peer driven by the headless process workload. */
 public final class ClusterPeerProcess {
+
+    /**
+     * Latch wait seconds for this fixture.
+     */
+    private static final int LATCH_WAIT_SECONDS = 12;
     private ClusterPeerProcess() {
     }
 
@@ -152,7 +157,7 @@ public final class ClusterPeerProcess {
                     complete.countDown();
                 }
             });
-            if (!complete.await(12, TimeUnit.SECONDS)) {
+            if (!complete.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS)) {
                 throw new IllegalStateException("Snapshots did not complete");
             }
         }

@@ -32,7 +32,23 @@ import com.tenio.core.transport.channel.WriteAfterCloseException;
  * @since 2.0.0
  */
 final class StagedTrafficStatistics {
-    private final long[] callbackBuckets = new long[64];
+
+    /**
+     * Number of logarithmic callback latency buckets.
+     */
+    private static final int BUCKET_COUNT = Long.SIZE;
+
+    /**
+     * Divisor for computing the nearest-rank 99th percentile.
+     */
+    private static final int PERCENTILE_DIVISOR = 100;
+
+    /**
+     * Index of the saturated callback latency bucket.
+     */
+    private static final int LAST_BUCKET_INDEX = Long.SIZE - 1;
+
+    private final long[] callbackBuckets = new long[BUCKET_COUNT];
     private long inputChunks;
     private long inputBytes;
     private long failedCallbacks;
@@ -44,7 +60,7 @@ final class StagedTrafficStatistics {
 
     synchronized void recordInput(int length, long elapsedNanos, boolean succeeded) {
         long nanos = Math.max(0, elapsedNanos);
-        int bucket = nanos == 0 ? 0 : 64 - Long.numberOfLeadingZeros(nanos);
+        int bucket = nanos == 0 ? 0 : BUCKET_COUNT - Long.numberOfLeadingZeros(nanos);
         callbackBuckets[bucket]++;
         inputChunks++;
         inputBytes += length;
@@ -75,12 +91,12 @@ final class StagedTrafficStatistics {
         if (inputChunks == 0) {
             return 0;
         }
-        long rank = inputChunks - inputChunks / 100;
+        long rank = inputChunks - inputChunks / PERCENTILE_DIVISOR;
         long covered = 0;
         for (int bucket = 0; bucket < callbackBuckets.length; bucket++) {
             covered += callbackBuckets[bucket];
             if (covered >= rank) {
-                long upper = bucket == 63 ? Long.MAX_VALUE : (1L << bucket) - 1;
+                long upper = bucket == LAST_BUCKET_INDEX ? Long.MAX_VALUE : (1L << bucket) - 1;
                 return Math.min(upper, callbackMaxNanos);
             }
         }

@@ -21,41 +21,33 @@ class BenchmarkRunnerTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 RUN.argfile(path, ["unsafe\nargument"])
 
-    def test_median_uses_all_runs(self):
-        self.assertEqual(4, RUN.median([9, 1, 4]))
-        self.assertEqual(2.5, RUN.median([4, 1]))
-
     def test_catalogue_counts_never_double_count_and_runtime_is_separate(self):
-        counts = {key: sum(category == key for category in RUN.ROLLOUT.CASE_CATALOG.values())
-                  for key in set(RUN.ROLLOUT.CASE_CATALOG.values())}
-        run = {"caseCounts": counts, "mixedWorkload": {"tcpEchoes": 200, "udpEchoes": 201},
-               "capacityWorkload": {}, "configuredCapacityWorkload": {}}
-        local = {"runs": [run] * 3, "pilotRoundTripP50MedianMs": 1,
-                 "pilotRoundTripP95MedianMs": 2, "pilotRoundTripMaxMs": 3}
-        checks = [{"name": "Local transport scenarios", "evidence": local},
-                  {"name": "Injected provider boundaries", "evidence": {"checks": 600}},
-                  {"name": "Retry scheduler concurrency", "evidence": {"checks": 80}}]
-        rows = RUN.catalogue_report(checks, 3, 20, False)
+        names = [name for suites in RUN.QUICK_SUITES.values() for name in suites]
+        self.assertEqual(len(names), len(set(names)))
+        run = {name: {"tests": 2, "failures": 0, "errors": 0, "skipped": 0} for name in names}
+        checks = [{"name": "Current framework regressions", "evidence": {"suites": run}}] * 3
+        rows = RUN.catalogue_report(checks, 3, False)
         self.assertEqual(list(RUN.CATALOGUES), [row["name"] for row in rows])
-        self.assertEqual([27, 15, 33, 654, 80], [row["completed"] for row in rows[:-1]])
-        self.assertEqual(809, sum(row.get("completed", 0) for row in rows))
+        self.assertEqual(len(names) * 6, sum(row.get("executedTests", 0) for row in rows))
         self.assertEqual("skipped", rows[-1]["status"])
         self.assertTrue(all(row["status"] == "passed" for row in rows[:-1]))
-        partial = RUN.catalogue_report(checks[:1], 3, 20, True)
-        self.assertEqual("not-verified", partial[3]["status"])
-        self.assertEqual(54, partial[3]["completed"])
-        self.assertEqual("not-verified", partial[4]["status"])
-        self.assertEqual("not-verified", partial[-1]["status"])
+        partial = RUN.catalogue_report(checks[:1], 3, True)
+        self.assertTrue(all(row["status"] == "not-verified" for row in partial))
 
-    def test_historical_zero_tests_are_not_current_runtime_evidence(self):
-        suites = {name: {"tests": 2, "failures": 0, "errors": 0, "skipped": 0}
-                  for name in RUN.RUNTIME_TESTS}
+    def test_current_invocation_must_have_exact_passing_suite_rows(self):
+        sample = "[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.1 s -- in example.OneTest\n"
+        self.assertEqual(4, RUN.suite_evidence(sample, ("OneTest",))["OneTest"]["tests"])
+        for invalid in (sample + sample, sample.replace("Skipped: 0", "Skipped: 1"),
+                        sample.replace("Failures: 0", "Failures: 1"), "", sample.replace("OneTest", "OtherTest")):
+            with self.assertRaises(ValueError):
+                RUN.suite_evidence(invalid, ("OneTest",))
+
+    def test_runtime_evidence_is_separate(self):
+        suites = {name: {"tests": 2, "failures": 0, "errors": 0, "skipped": 0} for name in RUN.RUNTIME_TESTS}
         checks = [{"name": "Full-runtime headless tests", "evidence": {"suites": suites}}]
-        detail = RUN.catalogue_report(checks, 3, 20, True)[-1]["evidence"]
-        self.assertEqual(12, detail["junitTests"])
-        self.assertEqual(6, detail["historicalZeroTests"])
-        self.assertEqual(6, detail["currentRuntimeTests"])
-        self.assertEqual(set(RUN.HISTORICAL_ZERO_TESTS), set(detail["historicalZeroSuites"]))
+        row = RUN.catalogue_report(checks, 3, True)[-1]
+        self.assertEqual(len(suites) * 2, row["evidence"]["junitTests"])
+        self.assertEqual("not-verified", row["status"])
 
     def test_microbenchmark_requires_measurements_and_disabled_workers(self):
         sample = ("packet-creation ns/op=35.1 bytes/op=64.0\n"

@@ -41,11 +41,24 @@ import java.lang.management.ManagementFactory;
 public final class PerformanceJob {
 
     /**
+     * Nanoseconds per second for elapsed sampling intervals.
+     */
+    private static final double NANOS_PER_SECOND = 1_000_000_000.0;
+
+    /**
+     * Multiplier converting CPU usage fraction to percent.
+     */
+    private static final int PERCENT_SCALE = 100;
+
+    /**
      * Creates the performance sampler before its inputs are configured.
      */
     public PerformanceJob() {
     }
 
+    /**
+     * Interval between performance history samples, in seconds.
+     */
     private static final int SAMPLE_SECONDS = 5;
 
     private PerformanceHistory history;
@@ -83,7 +96,7 @@ public final class PerformanceJob {
         long now = System.nanoTime();
         long read = network.getNetworkReaderStatistic().getReadBytes();
         long written = network.getNetworkWriterStatistic().getWrittenBytes();
-        double seconds = previousTime == 0 ? 0 : (now - previousTime) / 1_000_000_000.0;
+        double seconds = previousTime == 0 ? 0 : (now - previousTime) / NANOS_PER_SECOND;
         long readRate = seconds <= 0 ? 0 : (long) (Math.max(0, read - previousRead) / seconds);
         long writtenRate = seconds <= 0 ? 0 : (long) (Math.max(0, written - previousWritten) / seconds);
         previousTime = now;
@@ -105,7 +118,7 @@ public final class PerformanceJob {
                 server.getPlayerManager().getSnapshotPlayerCount(),
                 server.getRoomManager().getSnapshotRoomCount(),
                 network.getConnectionManager().getSnapshotConnectionCount(),
-                cpu < 0 ? -1 : cpu * 100,
+                cpu < 0 ? -1 : cpu * PERCENT_SCALE,
                 ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed(),
                 gc,
                 readRate,

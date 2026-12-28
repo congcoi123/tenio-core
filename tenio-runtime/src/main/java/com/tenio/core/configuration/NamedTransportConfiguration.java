@@ -24,6 +24,8 @@ THE SOFTWARE.
 
 package com.tenio.core.configuration;
 
+import com.tenio.core.http.HttpServiceProvider;
+import com.tenio.core.http.HttpServiceProviders;
 import com.tenio.core.transport.api.DatagramListenerProvider;
 import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.api.DrainableStreamTransportProvider;
@@ -57,16 +59,113 @@ import org.w3c.dom.Node;
  */
 final class NamedTransportConfiguration {
 
+  /**
+   * Name of the shared packet compression threshold setting.
+   */
+  private static final String COMPRESSION_THRESHOLD_KEY = "packet-compression-threshold-bytes";
+
+  /**
+   * Name of the shared per-address connection limit.
+   */
+  private static final String CONNECTIONS_PER_IP_KEY = "max-connections-per-ip";
+
+  /**
+   * XML network section name.
+   */
+  private static final String NETWORK_ELEMENT = "Network";
+
+  /**
+   * XML settings container name.
+   */
+  private static final String PROPERTIES_ELEMENT = "Properties";
+
+  /**
+   * XML application configuration section name.
+   */
+  private static final String CONFIGURATION_ELEMENT = "Configuration";
+
+  /**
+   * XML named property element.
+   */
+  private static final String PROPERTY_ELEMENT = "Property";
+
+  /**
+   * Name of the maximum connection capacity option.
+   */
+  private static final String MAX_CONNECTIONS_KEY = "max-connections";
+
+  /**
+   * XML listener activation attribute and override key.
+   */
+  private static final String ENABLED_ATTRIBUTE = "enabled";
+
+  /**
+   * XML listener port attribute and override key.
+   */
+  private static final String PORT_ATTRIBUTE = "port";
+
+  /**
+   * XML name attribute for listeners and named properties.
+   */
+  private static final String NAME_ATTRIBUTE = "name";
+
+  /**
+   * XML list of eligible reliable listener dependencies.
+   */
+  private static final String DEPENDENCY_ATTRIBUTE = "depends-on";
+
+  /**
+   * XML listener bind address attribute.
+   */
+  private static final String BIND_ADDRESS_ATTRIBUTE = "bind-address";
+
+  /**
+   * XML provider selection attribute.
+   */
+  private static final String PROVIDER_ATTRIBUTE = "provider";
+
+  /**
+   * Name of the provider-specific override component.
+   */
+  private static final String PROPERTY_OVERRIDE_KEY = "property";
+
+  /**
+   * Maximum components of a named listener override key.
+   */
+  private static final int MAX_OVERRIDE_SEGMENTS = 4;
+
+  /**
+   * Number of components for a listener-level override.
+   */
+  private static final int LISTENER_OVERRIDE_SEGMENTS = 3;
+
+  /**
+   * Position of the property in a listener override key.
+   */
+  private static final int OVERRIDE_PROPERTY_INDEX = 2;
+
+  /**
+   * Position of the provider option in a listener override key.
+   */
+  private static final int OVERRIDE_OPTION_INDEX = 3;
+
+  /**
+   * Highest valid named listener port.
+   */
+  private static final int MAX_LISTENER_PORT = 65_535;
+
+  /**
+   * Suffix pointing invalid-configuration diagnostics to the configuration manual.
+   */
   private static final String MANUAL = " See configuration.example.xml and "
-      + "docs/configuration-overrides.md. Example: "
-      + "<Transport name=\"tcp\" provider=\"nio-tcp\" port=\"8032\"/>.";
+      + "docs/configuration-overrides.md for valid named provider declarations.";
   private static final Set<String> SHARED_KEYS = Set.of(
-      "packet-compression-threshold-bytes", "max-connections-per-ip");
+      COMPRESSION_THRESHOLD_KEY, CONNECTIONS_PER_IP_KEY);
   private static final Map<String, String> SERVER_DEFAULTS = Map.of(
       "profile", "default,metrics", "server-name", "Game Server", "server-id", "game-server",
       "server-address", "127.0.0.1", "version-code", "1", "version-name", "1.0");
   private static final Map<String, String> NETWORK_DEFAULTS = Map.of(
-      "packet-compression-threshold-bytes", "10240", "max-connections-per-ip", "10");
+      COMPRESSION_THRESHOLD_KEY, "10240", CONNECTIONS_PER_IP_KEY, "10");
   private static final Map<String, String> GENERAL_DEFAULTS = Map.ofEntries(
       Map.entry("max-concurrent-admissions", "256"),
       Map.entry("max-pending-player-commands", "100"),
@@ -108,7 +207,7 @@ final class NamedTransportConfiguration {
    * @return applied override paths and safe startup diagnostics
    */
   static Result prepare(Element server, Map<String, String> overrides, ClassLoader loader) {
-    var network = section(server, "Network", false);
+    var network = section(server, NETWORK_ELEMENT, false);
     var transports = network == null ? null : section(network, "Transports", false);
     var services = section(server, "Services", false);
     boolean versioned = server.hasAttribute("schemaVersion");
@@ -120,10 +219,10 @@ final class NamedTransportConfiguration {
       throw invalid("Network/Transports", "use named transports, not mixed Sockets and Transports");
     }
 
-    requireChildren(server, Set.of("Properties", "Network", "Services", "Configuration", "Extension", "Cluster"));
-    requireChildren(network, Set.of("Transports", "Properties"));
+    requireChildren(server, Set.of(PROPERTIES_ELEMENT, NETWORK_ELEMENT, "Services", CONFIGURATION_ELEMENT, "Extension", "Cluster"));
+    requireChildren(network, Set.of("Transports", PROPERTIES_ELEMENT));
     for (String key : overrides.keySet()) {
-      if (key.startsWith("socket.") || key.equals("tcp-transport-selection")) {
+      if (key.startsWith("socket.")) {
         throw invalid(key, "use transport.<name>.property.<option> or transport.<name>.port; "
             + "raw transport selection is retired");
       }
@@ -139,8 +238,8 @@ final class NamedTransportConfiguration {
     var defaults = new ArrayList<String>();
     var lines = new ArrayList<String>();
     var paths = new LinkedHashMap<String, String>();
-    var serverProperties = section(server, "Properties", true);
-    Map<String, String> sharedServer = resolve(serverProperties, "Property", SERVER_DEFAULTS,
+    var serverProperties = section(server, PROPERTIES_ELEMENT, true);
+    Map<String, String> sharedServer = resolve(serverProperties, PROPERTY_ELEMENT, SERVER_DEFAULTS,
         SERVER_DEFAULTS.keySet(), overrides, defaults, "Server");
     String address = sharedServer.get("server-address");
     if (address.isBlank() || address.chars().anyMatch(Character::isWhitespace)) {
@@ -158,17 +257,17 @@ final class NamedTransportConfiguration {
       }
     }
 
-    var networkProperties = section(network, "Properties", true);
-    var shared = resolve(networkProperties, "Property", NETWORK_DEFAULTS, SHARED_KEYS,
-        overrides, defaults, "Network");
-    integer("Network.max-connections-per-ip", shared.get("max-connections-per-ip"), 1);
+    var networkProperties = section(network, PROPERTIES_ELEMENT, true);
+    var shared = resolve(networkProperties, PROPERTY_ELEMENT, NETWORK_DEFAULTS, SHARED_KEYS,
+        overrides, defaults, NETWORK_ELEMENT);
+    integer("Network.max-connections-per-ip", shared.get(CONNECTIONS_PER_IP_KEY), 1);
     integer("Network.packet-compression-threshold-bytes",
-        shared.get("packet-compression-threshold-bytes"), Integer.MIN_VALUE);
-    var configuration = section(server, "Configuration", true);
-    requireChildren(configuration, Set.of("Properties"));
-    var general = section(configuration, "Properties", true);
-    var settings = resolve(general, "Property", GENERAL_DEFAULTS, GENERAL_DEFAULTS.keySet(),
-        overrides, defaults, "Configuration");
+        shared.get(COMPRESSION_THRESHOLD_KEY), Integer.MIN_VALUE);
+    var configuration = section(server, CONFIGURATION_ELEMENT, true);
+    requireChildren(configuration, Set.of(PROPERTIES_ELEMENT));
+    var general = section(configuration, PROPERTIES_ELEMENT, true);
+    var settings = resolve(general, PROPERTY_ELEMENT, GENERAL_DEFAULTS, GENERAL_DEFAULTS.keySet(),
+        overrides, defaults, CONFIGURATION_ELEMENT);
     for (var entry : settings.entrySet()) {
       if ("keep-player-on-disconnection".equals(entry.getKey())) {
         bool("Configuration." + entry.getKey(), entry.getValue());
@@ -183,18 +282,22 @@ final class NamedTransportConfiguration {
     TransportRegistry factories;
     Map<String, DatagramListenerProvider> datagramFactories;
     Map<String, MessageListenerProvider> messageFactories;
+    Map<String, HttpServiceProvider> httpFactories;
     try {
       schemas = TransportConfigurationSchemas.discover(loader);
       factories = TransportProviders.discover(loader);
       datagramFactories = DatagramListenerProviders.discover(loader);
       messageFactories = MessageListenerProviders.discover(loader);
+      httpFactories = HttpServiceProviders.discover(loader);
     } catch (IllegalArgumentException | ServiceConfigurationError failure) {
       throw invalid("Network.Transports", "could not discover provider schemas: " + failure.getMessage());
     }
     var named = new LinkedHashMap<String, Endpoint>();
-    readEndpoints(transports, false, named, schemas, factories, datagramFactories, messageFactories);
+    readEndpoints(transports, false, named, schemas, factories, datagramFactories, messageFactories,
+        httpFactories);
     if (services != null) {
-      readEndpoints(services, true, named, schemas, factories, datagramFactories, messageFactories);
+      readEndpoints(services, true, named, schemas, factories, datagramFactories, messageFactories,
+          httpFactories);
     }
     applyOverrides(named, overrides, paths);
 
@@ -224,16 +327,16 @@ final class NamedTransportConfiguration {
         }
       }
       if (endpoint.streamProvider != null) {
-        if (!endpoint.options.containsKey("max-connections")) {
+        if (!endpoint.options.containsKey(MAX_CONNECTIONS_KEY)) {
           defaults.add(endpoint.name + ".max-connections=" + ConfiguredStreamListener.DEFAULT_CONNECTIONS);
         }
         int capacity = integer(endpoint.name + ".max-connections",
-            endpoint.options.getOrDefault("max-connections",
+            endpoint.options.getOrDefault(MAX_CONNECTIONS_KEY,
                 Integer.toString(ConfiguredStreamListener.DEFAULT_CONNECTIONS)), 1);
         try {
           var providerOptions = new LinkedHashMap<>(endpoint.options);
           // Admission is owned by the shared runtime route, not native socket IO.
-          providerOptions.remove("max-connections");
+          providerOptions.remove(MAX_CONNECTIONS_KEY);
           streamListeners.put(endpoint.name, new ConfiguredStreamListener(endpoint.streamProvider,
               new TransportServerConfig(address, endpoint.port, providerOptions), capacity));
         } catch (IllegalArgumentException failure) {
@@ -251,7 +354,7 @@ final class NamedTransportConfiguration {
         throw invalid(endpoint.name + ".port", "reliable listener and HTTP service ports must not conflict");
       }
       lines.add(endpoint.name + " (" + endpoint.provider + "): "
-          + ("jetty-http".equals(endpoint.provider) ? "HTTP service" : address)
+          + (endpoint.service ? "HTTP service" : address)
           + ":" + endpoint.port + " " + endpoint.options);
     }
     var pairedStreams = new HashSet<String>();
@@ -307,7 +410,8 @@ final class NamedTransportConfiguration {
       }
     }
     var httpService = active.stream().filter(endpoint -> endpoint.service)
-        .map(endpoint -> new HttpServiceConfiguration(endpoint.name, endpoint.port))
+        .map(endpoint -> new HttpServiceConfiguration(endpoint.name, endpoint.port, endpoint.provider,
+            endpoint.httpProvider))
         .findFirst().orElse(null);
     network.removeChild(transports);
     if (services != null) {
@@ -340,13 +444,15 @@ final class NamedTransportConfiguration {
   private static void readEndpoints(Element parent, boolean service,
       Map<String, Endpoint> named, Map<String, TransportConfigurationSchema> schemas,
       TransportRegistry factories, Map<String, DatagramListenerProvider> datagramFactories,
-        Map<String, MessageListenerProvider> messageFactories) {
+        Map<String, MessageListenerProvider> messageFactories,
+        Map<String, HttpServiceProvider> httpFactories) {
     String tag = service ? "Service" : "Transport";
     for (Element node : children(parent)) {
       if (!tag.equals(node.getTagName())) {
         throw invalid(parent.getTagName(), "expected <" + tag + ">");
       }
-      var endpoint = new Endpoint(node, service, schemas, factories, datagramFactories, messageFactories);
+      var endpoint = new Endpoint(node, service, schemas, factories, datagramFactories,
+          messageFactories, httpFactories);
       if (named.putIfAbsent(endpoint.name, endpoint) != null) {
         throw invalid(endpoint.name, "duplicate endpoint name");
       }
@@ -359,21 +465,21 @@ final class NamedTransportConfiguration {
       if (!key.startsWith("transport.") && !key.startsWith("service.")) {
         continue;
       }
-      String[] parts = key.split("\\.", 4);
-      Endpoint endpoint = parts.length < 3 ? null : named.get(parts[1]);
+      String[] parts = key.split("\\.", MAX_OVERRIDE_SEGMENTS);
+      Endpoint endpoint = parts.length < LISTENER_OVERRIDE_SEGMENTS ? null : named.get(parts[1]);
       if (endpoint == null || endpoint.service != "service".equals(parts[0])) {
         throw invalid(key, "unknown named endpoint");
       }
       String value = overrides.remove(key);
-      if (parts.length == 3 && "enabled".equals(parts[2])) {
+      if (parts.length == LISTENER_OVERRIDE_SEGMENTS && ENABLED_ATTRIBUTE.equals(parts[OVERRIDE_PROPERTY_INDEX])) {
         endpoint.enabled = bool(key, value);
         paths.put(key, "");
-      } else if (parts.length == 3 && "port".equals(parts[2])) {
+      } else if (parts.length == LISTENER_OVERRIDE_SEGMENTS && PORT_ATTRIBUTE.equals(parts[OVERRIDE_PROPERTY_INDEX])) {
         endpoint.port = port(key, value);
         paths.put(key, endpoint.logPath().isEmpty() ? "" : endpoint.logPath() + "/port");
-      } else if (parts.length == 4 && "property".equals(parts[2])
-          && endpoint.allowedOptions().contains(parts[3])) {
-        endpoint.options.put(parts[3], value);
+      } else if (parts.length == MAX_OVERRIDE_SEGMENTS && PROPERTY_OVERRIDE_KEY.equals(parts[OVERRIDE_PROPERTY_INDEX])
+          && endpoint.allowedOptions().contains(parts[OVERRIDE_OPTION_INDEX])) {
+        endpoint.options.put(parts[OVERRIDE_OPTION_INDEX], value);
         // Provider options belong to the named plan and its effective summary only.
         paths.put(key, "");
       } else {
@@ -395,6 +501,7 @@ final class NamedTransportConfiguration {
     private final DrainableStreamTransportProvider streamProvider;
     private final DatagramListenerProvider datagramProvider;
     private final MessageListenerProvider messageProvider;
+    private final HttpServiceProvider httpProvider;
     private final boolean service;
     private final String bind;
     private final Map<String, String> options;
@@ -403,16 +510,19 @@ final class NamedTransportConfiguration {
 
     private Endpoint(Element node, boolean service, Map<String, TransportConfigurationSchema> schemas,
         TransportRegistry factories, Map<String, DatagramListenerProvider> datagramFactories,
-        Map<String, MessageListenerProvider> messageFactories) {
+        Map<String, MessageListenerProvider> messageFactories,
+        Map<String, HttpServiceProvider> httpFactories) {
       this.service = service;
-      name = node.getAttribute("name");
+      name = node.getAttribute(NAME_ATTRIBUTE);
       if (!name.matches("[A-Za-z0-9][A-Za-z0-9_-]*")) {
         throw invalid("endpoint name", "use letters, digits, hyphens or underscores");
       }
-      provider = node.getAttribute("provider");
+      provider = node.getAttribute(PROVIDER_ATTRIBUTE);
       schema = service ? null : schemas.get(provider);
-      if (service ? !"jetty-http".equals(provider) : schema == null || "jetty-http".equals(provider)) {
-        throw invalid(name + ".provider", service ? "expected jetty-http under Services"
+      httpProvider = service ? httpFactories.get(provider) : null;
+      if (service ? httpProvider == null : schema == null || httpFactories.containsKey(provider)) {
+        throw invalid(name + ".provider", service
+            ? "HTTP provider not installed; available: " + httpFactories.keySet().stream().sorted().toList()
             : "transport schema not installed; available: " + schemas.keySet().stream().sorted().toList());
       }
       var candidate = factories.find(provider).orElse(null);
@@ -433,24 +543,24 @@ final class NamedTransportConfiguration {
       messageProvider = !service && !schema.datagramPort() ? messageFactories.get(provider) : null;
       for (int i = 0; i < node.getAttributes().getLength(); i++) {
         String attribute = node.getAttributes().item(i).getNodeName();
-        if (!Set.of("name", "provider", "port", "enabled", "depends-on", "bind-address")
+        if (!Set.of(NAME_ATTRIBUTE, PROVIDER_ATTRIBUTE, PORT_ATTRIBUTE, ENABLED_ATTRIBUTE, DEPENDENCY_ATTRIBUTE, BIND_ADDRESS_ATTRIBUTE)
             .contains(attribute)) {
           throw invalid(name + "." + attribute, "unknown endpoint attribute");
         }
       }
-      dependency = node.getAttribute("depends-on");
-      bind = node.getAttribute("bind-address");
-      if (node.hasAttribute("bind-address") && bind.isBlank()) {
+      dependency = node.getAttribute(DEPENDENCY_ATTRIBUTE);
+      bind = node.getAttribute(BIND_ADDRESS_ATTRIBUTE);
+      if (node.hasAttribute(BIND_ADDRESS_ATTRIBUTE) && bind.isBlank()) {
         throw invalid(name + ".bind-address", "expected a non-blank address");
       }
-      if (service && node.hasAttribute("bind-address")
+      if (service && node.hasAttribute(BIND_ADDRESS_ATTRIBUTE)
           || (schema == null || (!schema.datagramPort() && schema.requiredPeerProvider().isEmpty()))
-              && node.hasAttribute("depends-on")) {
+              && node.hasAttribute(DEPENDENCY_ATTRIBUTE)) {
         throw invalid(name, "unsupported bind or dependency attribute for provider");
       }
-      enabled = !node.hasAttribute("enabled") || bool(name + ".enabled", node.getAttribute("enabled"));
-      port = port(name + ".port", node.getAttribute("port"));
-      options = properties(node, "Property", allowedOptions(), name);
+      enabled = !node.hasAttribute(ENABLED_ATTRIBUTE) || bool(name + ".enabled", node.getAttribute(ENABLED_ATTRIBUTE));
+      port = port(name + ".port", node.getAttribute(PORT_ATTRIBUTE));
+      options = properties(node, PROPERTY_ELEMENT, allowedOptions(), name);
     }
 
     private Set<String> allowedOptions() {
@@ -487,7 +597,7 @@ final class NamedTransportConfiguration {
 
   private static int port(String key, String value) {
     int result = integer(key, value, 1);
-    if (result > 65_535) {
+    if (result > MAX_LISTENER_PORT) {
       throw invalid(key, "expected a port from 1 to 65535");
     }
     return result;
@@ -517,7 +627,7 @@ final class NamedTransportConfiguration {
       Set<String> allowed, String path) {
     var values = new LinkedHashMap<String, String>();
     for (Element node : children(parent)) {
-      String key = node.getAttribute("name");
+      String key = node.getAttribute(NAME_ATTRIBUTE);
       if (!tag.equals(node.getTagName()) || !allowed.contains(key)
           || !children(node).isEmpty()) {
         throw invalid(path + "." + key, "unknown or malformed " + tag
@@ -570,13 +680,13 @@ final class NamedTransportConfiguration {
 
   private static void put(Element parent, String tag, String key, String value) {
     for (Element node : children(parent)) {
-      if (tag.equals(node.getTagName()) && key.equals(node.getAttribute("name"))) {
+      if (tag.equals(node.getTagName()) && key.equals(node.getAttribute(NAME_ATTRIBUTE))) {
         node.setTextContent(value);
         return;
       }
     }
     Element node = append(parent, tag);
-    node.setAttribute("name", key);
+    node.setAttribute(NAME_ATTRIBUTE, key);
     node.setTextContent(value);
   }
 

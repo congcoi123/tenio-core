@@ -47,7 +47,13 @@ public final class MetricReportJob {
     public MetricReportJob() {
     }
 
+    /**
+     * Delay before the scheduled job first runs, in seconds.
+     */
     private static final int INITIAL_DELAY_SECONDS = 60;
+    /**
+     * Interval between metric reports, in seconds.
+     */
     private static final int METRICS_INTERVAL_SECONDS = 60;
 
     private final CcuReportTask ccuReport = CcuReportTask.newInstance(ServerImpl.getInstance().getEventManager());

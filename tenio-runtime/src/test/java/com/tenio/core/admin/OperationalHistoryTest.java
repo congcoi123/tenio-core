@@ -42,6 +42,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class OperationalHistoryTest {
 
     /**
+     * Latch wait seconds for this fixture.
+     */
+    private static final int LATCH_WAIT_SECONDS = 3;
+
+    /**
      * Creates a test instance for JUnit.
      */
     OperationalHistoryTest() {
@@ -65,10 +70,10 @@ class OperationalHistoryTest {
                     Thread.currentThread().interrupt();
                 }
             });
-            history.record(1, "TCP", OperationalHistory.Kind.DISCONNECT, "idle");
-            assertTrue(entered.await(3, TimeUnit.SECONDS));
-            history.record(2, "TCP", OperationalHistory.Kind.RECONNECT, "resumed");
-            history.record(3, "TCP", OperationalHistory.Kind.DISCONNECT, "idle");
+            history.record(1, "STREAM", OperationalHistory.Kind.DISCONNECT, "idle");
+            assertTrue(entered.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
+            history.record(2, "STREAM", OperationalHistory.Kind.RECONNECT, "resumed");
+            history.record(3, "STREAM", OperationalHistory.Kind.DISCONNECT, "idle");
             assertEquals(1, history.droppedExports());
             assertEquals(2, history.snapshot().getFirst().connectionId());
         } finally {
@@ -86,14 +91,14 @@ class OperationalHistoryTest {
     void fileModeDrainsEventsAndKeepsNoSnapshot(@TempDir Path directory) throws Exception {
         var history = OperationalHistory.toFile(directory);
         try (history) {
-            history.record(8, "TCP", OperationalHistory.Kind.DISCONNECT, "EXCEPTION");
-            history.record(9, "TCP", OperationalHistory.Kind.RECONNECT, "resumed");
+            history.record(8, "STREAM", OperationalHistory.Kind.DISCONNECT, "EXCEPTION");
+            history.record(9, "STREAM", OperationalHistory.Kind.RECONNECT, "resumed");
             assertTrue(history.snapshot().isEmpty());
         }
         var rows = Files.readAllLines(history.file());
         assertEquals(3, rows.size());
-        assertTrue(rows.get(1).endsWith("\t8\tTCP\tDISCONNECT\tEXCEPTION"));
-        assertTrue(rows.get(2).endsWith("\t9\tTCP\tRECONNECT\tresumed"));
+        assertTrue(rows.get(1).endsWith("\t8\tSTREAM\tDISCONNECT\tEXCEPTION"));
+        assertTrue(rows.get(2).endsWith("\t9\tSTREAM\tRECONNECT\tresumed"));
         assertEquals(0, history.droppedExports());
     }
 }

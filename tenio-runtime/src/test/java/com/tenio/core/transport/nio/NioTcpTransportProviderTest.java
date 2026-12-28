@@ -73,7 +73,13 @@ class NioTcpTransportProviderTest {
     NioTcpTransportProviderTest() {
     }
 
+  /**
+   * Loopback address used for the provider fixture.
+   */
   private static final String LOOPBACK = "127.0.0.1";
+  /**
+   * Maximum wait for a fixture operation to complete.
+   */
   private static final int TIMEOUT = 4;
   private static final NioTcpTransportProvider PROVIDER = new NioTcpTransportProvider();
 

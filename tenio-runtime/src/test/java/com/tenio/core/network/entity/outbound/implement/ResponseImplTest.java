@@ -211,10 +211,10 @@ class ResponseImplTest {
     }
 
     /**
-     * Tests set recipient connection tcp with udp and prioritized udp goes to datagram connections.
+     * Tests set recipient connection stream with datagram and prioritized datagram goes to datagram connections.
      */
     @Test
-    void testSetRecipientConnectionTcpWithUdpAndPrioritizedUdpGoesToDatagramConnections() {
+    void testSetRecipientConnectionStreamWithDatagramAndPrioritizedDatagramGoesToDatagramConnections() {
         Connection connection = mock(ConnectionContext.class);
         when(connection.hasReliableRoute()).thenReturn(true);
         when(connection.hasDatagramRoute()).thenReturn(true);
@@ -227,10 +227,10 @@ class ResponseImplTest {
     }
 
     /**
-     * Tests set recipient connection tcp with udp and only udp goes to datagram connections.
+     * Tests set recipient connection stream with datagram and only datagram goes to datagram connections.
      */
     @Test
-    void testSetRecipientConnectionTcpWithUdpAndOnlyUdpGoesToDatagramConnections() {
+    void testSetRecipientConnectionStreamWithDatagramAndOnlyDatagramGoesToDatagramConnections() {
         Connection connection = mock(ConnectionContext.class);
         when(connection.hasReliableRoute()).thenReturn(true);
         when(connection.hasDatagramRoute()).thenReturn(true);
@@ -243,10 +243,10 @@ class ResponseImplTest {
     }
 
     /**
-     * Tests set recipient connection without udp is ignored when only udp.
+     * Tests set recipient connection without datagram is ignored when only datagram.
      */
     @Test
-    void testSetRecipientConnectionWithoutUdpIsIgnoredWhenOnlyUdp() {
+    void testSetRecipientConnectionWithoutDatagramIsIgnoredWhenOnlyDatagram() {
         Connection connection = mock(ConnectionContext.class);
         when(connection.hasReliableRoute()).thenReturn(true);
         when(connection.hasDatagramRoute()).thenReturn(false);
@@ -258,10 +258,10 @@ class ResponseImplTest {
     }
 
     /**
-     * Tests set recipient web socket is ignored when only udp.
+     * Tests set recipient message is ignored when only datagram.
      */
     @Test
-    void testSetRecipientWebSocketIsIgnoredWhenOnlyUdp() {
+    void testSetRecipientMessageIsIgnoredWhenOnlyDatagram() {
         Connection connection = mock(ConnectionContext.class);
 
         when(connection.hasReliableRoute()).thenReturn(true);
@@ -372,10 +372,10 @@ class ResponseImplTest {
     }
 
     /**
-     * Tests unassociated player is ignored when only udp.
+     * Tests unassociated player is ignored when only datagram.
      */
     @Test
-    void unassociatedPlayerIsIgnoredWhenOnlyUdp() {
+    void unassociatedPlayerIsIgnoredWhenOnlyDatagram() {
         Player player = mock(Player.class);
         response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientPlayer(player);
         response.prepareRecipients(mockServer, false);

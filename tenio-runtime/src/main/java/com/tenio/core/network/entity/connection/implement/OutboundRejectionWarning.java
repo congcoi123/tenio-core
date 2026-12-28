@@ -36,6 +36,9 @@ import java.util.function.LongSupplier;
  */
 final class OutboundRejectionWarning {
 
+    /**
+     * Minimum time between outbound rejection reminders.
+     */
     private static final long REMINDER_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(30);
     private final LongSupplier clock;
     private volatile boolean warned;

@@ -62,6 +62,26 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ProbeMessageProvider implements MessageListenerProvider {
 
+    /**
+     * Minimum accepted message limit.
+     */
+    private static final int MIN_PAYLOAD_BYTES = 64;
+
+    /**
+     * Maximum accepted message limit.
+     */
+    private static final int MAX_PAYLOAD_BYTES = 8192;
+
+    /**
+     * Maximum simultaneously accepted canary peers.
+     */
+    private static final int MAX_PEERS = 16;
+
+    /**
+     * Maximum time to join a canary peer or acceptor.
+     */
+    private static final long SHUTDOWN_WAIT_SECONDS = 5;
+
     /** Creates the independent test provider. */
     public ProbeMessageProvider() {
     }
@@ -77,7 +97,7 @@ public class ProbeMessageProvider implements MessageListenerProvider {
             throw new IllegalArgumentException("Expected message-ceiling");
         }
         int limit = Integer.parseInt(config.options().get("message-ceiling"));
-        if (limit < 64 || limit > 8192) {
+        if (limit < MIN_PAYLOAD_BYTES || limit > MAX_PAYLOAD_BYTES) {
             throw new IllegalArgumentException("Invalid independent message-ceiling");
         }
     }
@@ -137,7 +157,7 @@ public class ProbeMessageProvider implements MessageListenerProvider {
                 while (!closing) {
                     Socket socket = server.accept();
                     synchronized (this) {
-                        if (closing || peers.size() >= 16) {
+                        if (closing || peers.size() >= MAX_PEERS) {
                             socket.close();
                             continue;
                         }
@@ -194,11 +214,11 @@ public class ProbeMessageProvider implements MessageListenerProvider {
                 socket.close();
             }
             try {
-                if (acceptor != null && !acceptor.join(Duration.ofSeconds(5))) {
+                if (acceptor != null && !acceptor.join(Duration.ofSeconds(SHUTDOWN_WAIT_SECONDS))) {
                     throw new IOException("External message acceptor did not retire");
                 }
                 for (Thread peer : peers.values()) {
-                    if (!peer.join(Duration.ofSeconds(5))) {
+                    if (!peer.join(Duration.ofSeconds(SHUTDOWN_WAIT_SECONDS))) {
                         throw new IOException("External message peer did not retire");
                     }
                 }

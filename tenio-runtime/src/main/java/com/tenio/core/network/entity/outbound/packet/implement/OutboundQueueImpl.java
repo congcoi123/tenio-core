@@ -42,6 +42,31 @@ import java.util.Queue;
  */
 public final class OutboundQueueImpl implements OutboundQueue {
 
+    /**
+     * Multiplier for expressing queue use as a percentage.
+     */
+    private static final int PERCENT_SCALE = 100;
+
+    /**
+     * Nanoseconds per millisecond for queue pressure age.
+     */
+    private static final long NANOS_PER_MILLISECOND = 1_000_000;
+
+    /**
+     * Multiplier for integral percentage comparisons without rounding.
+     */
+    private static final long PRESSURE_PERCENT_SCALE = 100L;
+
+    /**
+     * Queue utilization percentage at which pressure is reported.
+     */
+    private static final long PRESSURE_THRESHOLD_PERCENT = 80L;
+
+    /**
+     * Default bound for queued packet bytes.
+     */
+    private static final long DEFAULT_QUEUE_BYTES = 1024 * 1024;
+
     private final Queue<Packet> queue;
     private volatile int snapshotSize;
     private OutboundQueuePolicy outboundQueuePolicy;
@@ -214,7 +239,7 @@ public final class OutboundQueueImpl implements OutboundQueue {
 
     @Override
     public float getPercentageUsed() {
-        return maxSize == 0 ? 0.0f : (((float) snapshotSize * 100) / maxSize);
+        return maxSize == 0 ? 0.0f : (((float) snapshotSize * PERCENT_SCALE) / maxSize);
     }
 
     @Override
@@ -441,13 +466,13 @@ public final class OutboundQueueImpl implements OutboundQueue {
             if (monitor == null || !monitor.diagnostics) {
                 return new Statistics(snapshotSize, maxSize, -1, -1, -1, 0);
             }
-            long age = monitor.pressured ? (System.nanoTime() - monitor.pressureSince) / 1_000_000 : 0;
+            long age = monitor.pressured ? (System.nanoTime() - monitor.pressureSince) / NANOS_PER_MILLISECOND : 0;
             return new Statistics(snapshotSize, maxSize, monitor.highWater, monitor.fullDrops, monitor.policyDrops, age);
         }
     }
 
     private void updatePressure() {
-        boolean next = maxSize > 0 && snapshotSize * 100L >= maxSize * 80L;
+        boolean next = maxSize > 0 && snapshotSize * PRESSURE_PERCENT_SCALE >= maxSize * PRESSURE_THRESHOLD_PERCENT;
         if (next != monitor.pressured) {
             monitor.pressured = next;
             if (monitor.diagnostics) {
@@ -499,7 +524,7 @@ public final class OutboundQueueImpl implements OutboundQueue {
 
         final IdentityHashMap<Packet, Integer> sizes = new IdentityHashMap<>();
         final IdentityHashMap<Packet, Integer> references = new IdentityHashMap<>();
-        long maximumBytes = 1024 * 1024;
+        long maximumBytes = DEFAULT_QUEUE_BYTES;
         long bytes;
         long expired;
         long replaced;

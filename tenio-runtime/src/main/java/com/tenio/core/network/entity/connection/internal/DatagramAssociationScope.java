@@ -42,6 +42,11 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class DatagramAssociationScope {
 
+    /**
+     * Highest valid association port.
+     */
+    private static final int MAX_LISTENER_PORT = 65_535;
+
   private final List<String> streamNames;
   private final int port;
   private final AtomicReference<State> state = new AtomicReference<>(State.CREATED);
@@ -72,7 +77,7 @@ public final class DatagramAssociationScope {
     this.streamNames = List.copyOf(streamNames);
     if (this.streamNames.isEmpty() || this.streamNames.stream().anyMatch(String::isBlank)
         || this.streamNames.stream().distinct().count() != this.streamNames.size()
-        || port < 0 || port > 65_535 || (port == 0 && this.streamNames.size() != 1)) {
+        || port < 0 || port > MAX_LISTENER_PORT || (port == 0 && this.streamNames.size() != 1)) {
       throw new IllegalArgumentException("Invalid named Stream companion scope");
     }
     this.port = port;

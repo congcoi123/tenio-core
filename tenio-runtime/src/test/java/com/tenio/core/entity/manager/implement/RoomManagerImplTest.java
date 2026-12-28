@@ -69,6 +69,16 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For RoomManagerImpl")
 class RoomManagerImplTest {
 
+  /**
+   * Latch wait seconds for this fixture.
+   */
+  private static final int LATCH_WAIT_SECONDS = 5;
+
+  /**
+   * Future wait seconds for this fixture.
+   */
+  private static final int FUTURE_WAIT_SECONDS = 5;
+
     /**
      * Creates a test instance for JUnit.
      */
@@ -529,14 +539,14 @@ class RoomManagerImplTest {
     var readyToPublish = new CountDownLatch(1);
     doAnswer(call -> {
       configuring.countDown();
-      assertTrue(readyToPublish.await(5, TimeUnit.SECONDS));
+      assertTrue(readyToPublish.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
       return null;
     }).when(configuringRoom).setName("Custom");
 
     try (var tasks = Executors.newVirtualThreadPerTaskExecutor()) {
       var pending = tasks.submit(() -> roomManager.addRoomWithOwner(configuringRoom, setting, null));
       try {
-        assertTrue(configuring.await(5, TimeUnit.SECONDS));
+        assertTrue(configuring.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
         assertNull(roomManager.getRoomById(101L));
         assertEquals(0, roomManager.getSnapshotRoomCount());
         assertThrows(AddedDuplicatedRoomException.class, () -> roomManager.addRoom(configuringRoom));
@@ -546,7 +556,7 @@ class RoomManagerImplTest {
       } finally {
         readyToPublish.countDown();
       }
-      pending.get(5, TimeUnit.SECONDS);
+      pending.get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
     }
     assertSame(configuringRoom, roomManager.getRoomById(101L));
     assertEquals(1, roomManager.getSnapshotRoomCount());

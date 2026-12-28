@@ -64,6 +64,26 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class ProbeProvider implements DrainableStreamTransportProvider {
 
+    /**
+     * Maximum configured canary stream chunk length.
+     */
+    private static final int MAX_CHUNK_BYTES = 8192;
+
+    /**
+     * Maximum permitted stream drain wait.
+     */
+    private static final long MAX_DRAIN_SECONDS = 5;
+
+    /**
+     * Socket read timeout milliseconds for this fixture.
+     */
+    private static final int SOCKET_READ_TIMEOUT_MILLISECONDS = 50;
+
+    /**
+     * Retry pause milliseconds for this fixture.
+     */
+    private static final int RETRY_PAUSE_MILLISECONDS = 10;
+
     private static final TransportCapabilities CAPABILITIES = new TransportCapabilities(
             true, false, true, false, false, false, false, 0, 1, 0);
 
@@ -88,7 +108,7 @@ public final class ProbeProvider implements DrainableStreamTransportProvider {
             throw new IllegalArgumentException("Probe requires exact loopback and its own option");
         }
         int chunk = Integer.parseInt(config.options().get("receive-chunk"));
-        if (chunk < 1 || chunk > 8192) {
+        if (chunk < 1 || chunk > MAX_CHUNK_BYTES) {
             throw new IllegalArgumentException("Invalid receive chunk");
         }
         System.out.println("EXTERNAL_PROBE_RECEIVE_CHUNK=" + chunk);
@@ -169,7 +189,7 @@ public final class ProbeProvider implements DrainableStreamTransportProvider {
                     Socket socket = listenerSocket.accept();
                     try {
                         socket.setTcpNoDelay(true);
-                        socket.setSoTimeout(50);
+                        socket.setSoTimeout(SOCKET_READ_TIMEOUT_MILLISECONDS);
                         listener.onConnection(new Peer(socket, chunk));
                     } catch (RuntimeException | IOException failure) {
                         socket.close();
@@ -269,7 +289,7 @@ public final class ProbeProvider implements DrainableStreamTransportProvider {
         @Override
         public void beginDrain(Duration maximumWait) {
             if (maximumWait.isZero() || maximumWait.isNegative()
-                    || maximumWait.compareTo(Duration.ofSeconds(5)) > 0) {
+                    || maximumWait.compareTo(Duration.ofSeconds(MAX_DRAIN_SECONDS)) > 0) {
                 throw new IllegalArgumentException("Invalid drain duration");
             }
             if (draining.compareAndSet(false, true) && !closed) {
@@ -329,7 +349,7 @@ public final class ProbeProvider implements DrainableStreamTransportProvider {
                 try {
                     while (!closed) {
                         if (draining.get()) {
-                            Thread.sleep(10);
+                            Thread.sleep(RETRY_PAUSE_MILLISECONDS);
                             continue;
                         }
                         int count;

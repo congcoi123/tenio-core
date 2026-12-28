@@ -129,11 +129,11 @@ class ConfigurationAssessmentTest {
   }
 
   /**
-   * Tests assess throws NotDefinedSubscribersException when TCP+UDP configured but datagram subscribers missing.
+   * Tests assess throws NotDefinedSubscribersException when Stream and Datagram configured but datagram subscribers missing.
    */
   @Test
-  @DisplayName("assess throws NotDefinedSubscribersException when TCP+UDP configured but datagram subscribers missing")
-  void testAssessThrowsWhenTcpUdpWithoutDatagramSubscribers() {
+  @DisplayName("assess throws NotDefinedSubscribersException when Stream and Datagram configured but datagram subscribers missing")
+  void testAssessThrowsWhenStreamDatagramWithoutDatagramSubscribers() {
     when(configuration.getBoolean(CoreConfigurationType.PROP_KEEP_PLAYER_ON_DISCONNECTION))
         .thenReturn(false);
     when(configuration.configuredStreams()).thenReturn(Map.of("test", mock(ConfiguredStreamListener.class)));
@@ -148,11 +148,11 @@ class ConfigurationAssessmentTest {
   }
 
   /**
-   * Tests assess passes when TCP+UDP configured and datagram subscribers defined.
+   * Tests assess passes when Stream and Datagram configured and datagram subscribers defined.
    */
   @Test
-  @DisplayName("assess passes when TCP+UDP configured and datagram subscribers defined")
-  void testAssessPassesWhenTcpUdpWithDatagramSubscribersDefined() {
+  @DisplayName("assess passes when Stream and Datagram configured and datagram subscribers defined")
+  void testAssessPassesWhenStreamDatagramWithDatagramSubscribersDefined() {
     when(configuration.getBoolean(CoreConfigurationType.PROP_KEEP_PLAYER_ON_DISCONNECTION))
         .thenReturn(false);
     when(configuration.configuredStreams()).thenReturn(Map.of("test", mock(ConfiguredStreamListener.class)));
@@ -167,11 +167,11 @@ class ConfigurationAssessmentTest {
   }
 
   /**
-   * Tests assess throws ConfigurationException when UDP configured without TCP.
+   * Tests assess throws ConfigurationException when Datagram configured without Stream.
    */
   @Test
-  @DisplayName("assess throws ConfigurationException when UDP configured without TCP")
-  void testAssessThrowsWhenUdpWithoutTcp() {
+  @DisplayName("assess throws ConfigurationException when Datagram configured without Stream")
+  void testAssessThrowsWhenDatagramWithoutStream() {
     when(configuration.getBoolean(CoreConfigurationType.PROP_KEEP_PLAYER_ON_DISCONNECTION))
         .thenReturn(false);
     when(configuration.configuredStreams()).thenReturn(Map.of());
@@ -182,11 +182,11 @@ class ConfigurationAssessmentTest {
   }
 
   /**
-   * Tests assess passes when only TCP is configured.
+   * Tests assess passes when only Stream is configured.
    */
   @Test
-  @DisplayName("assess passes when only TCP is configured")
-  void testAssessPassesWhenOnlyTcpConfigured() {
+  @DisplayName("assess passes when only Stream is configured")
+  void testAssessPassesWhenOnlyStreamConfigured() {
     when(configuration.getBoolean(CoreConfigurationType.PROP_KEEP_PLAYER_ON_DISCONNECTION))
         .thenReturn(false);
     when(configuration.configuredStreams()).thenReturn(Map.of("test", mock(ConfiguredStreamListener.class)));

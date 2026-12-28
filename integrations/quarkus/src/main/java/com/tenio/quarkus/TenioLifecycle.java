@@ -45,6 +45,9 @@ import java.util.Optional;
 @Singleton
 final class TenioLifecycle {
 
+    /**
+     * Prefix used for framework configuration override properties.
+     */
     private static final String OVERRIDES_PREFIX = "tenio.overrides.";
 
     private final Config config;

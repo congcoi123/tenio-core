@@ -45,6 +45,11 @@ import java.util.Optional;
 @Component
 public final class ChannelEventHandler {
 
+    /**
+     * Received message parameter.
+     */
+    private static final int MESSAGE_PARAMETER = 2;
+
   /**
    * Creates the handler that routes channel lifecycle events.
    */
@@ -123,7 +128,7 @@ public final class ChannelEventHandler {
         event -> eventManager.on(ServerEvent.BROADCAST_TO_CHANNEL, params -> {
           var channel = (Channel) params[0];
           var player = (Player) params[1];
-          var message = (DataCollection) params[2];
+          var message = (DataCollection) params[MESSAGE_PARAMETER];
           player.setLastWriteTime(TimeUtility.currentTimeMillis());
 
           event.onBroadcastToChannel(channel, player, message);

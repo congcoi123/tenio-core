@@ -4,6 +4,9 @@
 
 Local source version. Publication is pending.
 
+- Document and name framework policy constants, configuration keys and benchmark timing controls;
+  enforce production magic-number checks without changing configured defaults or protocol values.
+
 ### Breaking changes
 
 - Use `tenio-runtime` as the application dependency. `tenio-core` and
@@ -33,20 +36,32 @@ Local source version. Publication is pending.
 - Generalize primary connection receive timeout to Stream and Message; rename
   the two timing settings, keep the default disabled and exclude Datagram activity.
 - Retire the obsolete slow outbound backlog warning setting and runtime state. Actual
-  capacity and policy rejection warnings and counters remain; historical warning
-  behavior is confined to the Zero benchmark fixtures.
+  capacity and policy rejection warnings and counters remain.
 - Expose optional `EventPlayerRequestRejected` for mailbox and rate-limit refusals,
   with command code when available, fenced replies and DEBUG fallback only when no
   observer is registered.
 
 ### Networking and execution
 
+- Place all developer-facing registration annotations in API; remove the
+  unused Asynchronous event marker.
+- Discover HTTP service factories and host the server, configuration and REST
+  utilities in tenio-http. Runtime coordinates only the selected HTTP lifecycle,
+  retires a partially initialized provider, and finishes network cleanup if HTTP retirement fails.
+- Consolidate packet framing and outbound dispatch under their active runtime
+  packages. Remove the retired Zero socket engine, legacy Netty bridge,
+  selector retries, processor queues and pilot fixture implementations.
+- Use provider-neutral Stream, Message and Datagram terminology throughout
+  API, services, runtime and SPI; rename the default Datagram envelope constants
+  without changing their serialized keys. Guard neutral modules against concrete
+  provider vocabulary and native network channel dependencies.
+- Describe current functionality in READMEs and document the full inbound,
+  execution and outbound flow in [Transport data flow](docs/transports/data-flow.md).
 - Support independent named Stream, Message and Datagram listeners. A Datagram
   companion can accept explicit Stream listeners with OR eligibility. Enforce
   provider-owned receive bounds, exact endpoint ownership and startup rollback.
 - Discover provider factories and schemas through SPI. NIO owns TCP and UDP;
-  Netty owns WebSocket framing, and Jetty owns HTTP. Historical Zero sources remain
-  in benchmark fixtures. QUIC, WebTransport and KCP are planned for 2.1.0.
+  Netty owns WebSocket framing, and Jetty owns HTTP. Benchmarks exercise only current framework code. QUIC, WebTransport and KCP are planned for 2.1.0.
 - Bound virtual authentication admission and share ordered Player and Room
   execution across commands and events. Preserve transport framing, outbound
   backpressure, stale-generation fencing and shutdown guarantees.

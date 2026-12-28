@@ -1,0 +1,182 @@
+# TenIO data flow
+
+TenIO separates physical I/O, packet decoding, authentication, application
+execution and outbound delivery. The same application API serves named
+reliable Stream and Message connections and their eligible Datagram routes.
+This guide complements [transport relationships](README.md),
+[object lifecycles](../lifecycle/README.md) and [framework services](../framework-services.md).
+
+## End-to-end flow
+
+```mermaid
+flowchart TD
+    subgraph IO["Physical I/O — transport provider modules"]
+        StreamIO["Stream provider<br/>ordered stream bytes"]
+        MessageIO["Message provider<br/>complete reliable message"]
+        DatagramIO["Datagram provider<br/>complete datagram"]
+    end
+    subgraph Runtime["tenio-runtime — packet and connection lifecycle"]
+        S["StreamEndpoint → bounded SerialPacketIngress<br/>StreamIngress / BinaryPacketFramer"]
+        M["MessageEndpoint → MessageIngress<br/>decode complete payload"]
+        D["DatagramIngress<br/>decode / packet policy / exact listener and peer"]
+        Gate{"Authentication or<br/>current Player input?"}
+        Auth["ConnectionLifecycleImpl<br/>login / recovery / companion validation"]
+        Current["Current Connection + Player<br/>binding generation check"]
+        Dispatch["ClientCommandManager<br/>choose event or command route"]
+    end
+    subgraph Services["tenio-services — bounded execution"]
+        Admission["BoundedAdmission<br/>one virtual thread per accepted task"]
+        Lane["CommandDispatcher<br/>Player / Room lane or independent concurrent task"]
+    end
+    subgraph Application["Application — tenio-api"]
+        Login["Login / recovery / access handler"]
+        Handler["EventReceivedMessageFromPlayer<br/>OR registered ClientCommand handler"]
+        Response["Application response"]
+    end
+    StreamIO --> S --> Gate
+    MessageIO --> M --> Gate
+    DatagramIO --> D --> Gate
+    Gate -->|initial request or new association| Auth --> Admission --> Login
+    Gate -->|authenticated input| Current --> Dispatch --> Lane --> Handler
+    Login --> Response
+    Handler --> Response
+    Response --> Outbound["OutboundRouter<br/>select exact current or addressed endpoint"]
+    Outbound --> StreamQueue["StreamEndpoint<br/>bounded outbound queue + dispatcher"]
+    StreamQueue -->|reliable framed packet| StreamIO
+    StreamQueue -->|authenticated companion packet| DatagramIO
+    Outbound --> MessageWrite["MessageEndpoint<br/>direct bounded complete message write"] --> MessageIO
+```
+
+HTTP and Cluster are separate services, not Player delivery paths. An HTTP
+request enters the optional servlet container and invokes a mapped servlet;
+its response goes back to the HTTP caller. Cluster peer messaging uses its
+own authenticated peer lifecycle and request limits.
+
+## Inbound boundaries
+
+| Path | Provider responsibility | Runtime responsibility |
+| --- | --- | --- |
+| Stream | Accept connections; handle ordered byte I/O and partial writes. | Register the exact physical connection, preserve ordered chunks, reconstruct packet length/header/body, decode and validate the application message. |
+| Message | Negotiate the reliable message channel and reassemble fragments. | Decode the complete application message, reserve initial admission or route existing Player input. |
+| Datagram | Receive a complete packet; reject truncated or over-capacity input. | Parse convey ID, apply packet policy, validate the exact named listener, observed peer and current association; authenticate a new companion only through the access-validation path. |
+
+A Stream read can contain part of one packet, multiple packets, or a full packet
+plus a prefix. `BinaryPacketFramer` keeps incremental state on the exact
+physical Connection. Message and Datagram payloads have boundaries supplied
+by their providers; neither is an independent ordered byte stream.
+
+Provider implementations own their threading, partial physical writes,
+receive/dispatch bounds and physical message lifecycle. Runtime and API never
+require a native channel or selection key from an application. See the [transport
+provider modules](../../tenio-transport/README.md) for implementation details.
+
+## Admission and application execution
+
+```mermaid
+flowchart TD
+    Peer["Reliable physical peer"] --> Address{"Address and listener admission"}
+    Address -->|refused| Refusal["Connection admission result<br/>close new peer only"]
+    Address -->|accepted| Conn["Register exact physical Connection<br/>no Player yet"]
+    Conn --> First["First decoded reliable application request"]
+    First --> Permit{"BoundedAdmission permit"}
+    Permit -->|saturated| Refusal
+    Permit -->|accepted| V["Virtual authentication task"]
+    V --> Login{"Application login or authenticated recovery"}
+    Login -->|rejected| Refusal
+    Login -->|success| Binding["Publish Player incarnation and current binding"]
+    Binding --> Input["Decoded authenticated input"]
+    Input --> Fence{"Exact current binding / generation?"}
+    Fence -->|stale| Drop["Ignore stale work"]
+    Fence -->|current| Mode{"Registered event or command route"}
+    Mode -->|event / Player / inline| P["Player lane"]
+    Mode -->|Room| R["Room lane"]
+    Mode -->|Concurrent| C["Independent bounded task"]
+    P --> Limit{"Capacity and applicable rate policy"}
+    R --> Limit
+    C --> Limit
+    Limit -->|rejected| Reject["Reject new request<br/>EventPlayerRequestRejected when registered"]
+    Limit -->|accepted| Execute["Invoke the selected application handler"]
+```
+
+The diagram is a logical ordering model: rate checks and exact generation
+checks also run at the appropriate dispatch/execution boundaries. Physical
+connection admission does not automatically authenticate a Player. The
+application decides login and recovery; a successful recovery retains the
+eligible Player incarnation and replaces its physical binding.
+
+The admission service has no pending authentication queue. Saturation is
+reported through the existing typed connection or Datagram access result. The
+command executor bounds queued-plus-running work at global and lane scope.
+A full application mailbox rejects only the new request; admitted work is not
+discarded merely to accept a later command. Application event delivery and
+automatic commands are alternative routes and cannot execute the same input
+twice. The Player and Room modes provide ordering within the selected lane;
+independent concurrent tasks are not ordered by the Player mailbox.
+
+## Outbound delivery
+
+```mermaid
+flowchart TD
+    A["Application handler"] --> B{"Response target"}
+    B -->|Player response| P["Resolve current eligible Player route<br/>with incarnation / binding fence"]
+    B -->|Connection response| C["Address exact physical Connection<br/>including final control response"]
+    P --> Route{"DeliveryRoute before dispatch"}
+    C --> Route
+    Route -->|reliable| K{"Exact reliable endpoint kind"}
+    K -->|Stream| Q["Bounded Stream outbound queue<br/>capacity / policy / replace / expiry"]
+    K -->|Message| M["Complete message<br/>channel writability and send"]
+    Route -->|Datagram available| Q
+    Route -->|Datagram-only unavailable| Skip["Skip recipient"]
+    Route -->|prefer Datagram, unavailable| K
+    Q --> Claim["OutboundQueueDispatcher<br/>claim one packet"]
+    Claim --> Type{"Packet delivery kind"}
+    Type -->|reliable Stream| Frame["StreamPacketEncoder<br/>length-prefixed wire packet"]
+    Frame --> Write["Ordered provider write<br/>retain partial buffer"]
+    Type -->|Datagram| D["Encode complete packet<br/>verify current companion / peer"]
+    D --> U["Provider DatagramSender"]
+    Write --> Done["Local completion / accounting"]
+    U --> Done
+    M --> Done
+    Write -->|terminal failure| Close["Retire exact failed connection"]
+    D -->|unavailable or send failure| Drops["Count local drop<br/>keep reliable connection"]
+```
+
+- `RELIABLE` selects the current reliable route.
+- `PREFER_DATAGRAM` selects a usable authenticated companion or the reliable
+  route before dispatch. `DATAGRAM_ONLY` skips recipients without a usable
+  Datagram route.
+- Stream outbound queue policy and delivery options govern queued packets.
+  A writer-claimed packet cannot be replaced. Message sends currently use
+  the provider channel directly, with its own writability/backpressure checks;
+  they do not inherit Stream queue replacement and expiry semantics.
+- Reliable write completion is local transport completion, not a remote
+  application acknowledgement. A failed or uncertain send is not replayed
+  through another path. A final reliable packet addresses the exact physical
+  connection and closes it through its owning endpoint.
+- Datagram associations are scoped to one current physical Connection, eligible
+  named Stream listener and validated peer. A replacement binding invalidates
+  the old association; the new one must authenticate separately.
+
+## Capacity and failure boundaries
+
+| Boundary | Pressure or failure policy |
+| --- | --- |
+| Listener / address admission | Refuse only the new physical peer; preserve existing Players and report the typed admission outcome. |
+| Authentication concurrency | Refuse a new admission without queuing it; release the permit when the admitted task exits. |
+| Stream byte handoff | Bound outstanding chunks and bytes. If an ordered Stream cannot retain all bytes, retire it rather than silently skip a prefix and corrupt framing. |
+| Datagram I/O | Bound receive/dispatch and payload size; drop excess or malformed packets. |
+| Application mailbox / rate policy | Reject the new request, preserve the reliable Connection, expose the optional rejection event and counters. |
+| Outbound queue / provider writes | Enforce per-connection capacity and route policy; record rejection/drop. Reliable partial-write failure is terminal; Datagram drop does not close the reliable connection. |
+| Recovery / shutdown | Fence stale bindings, stop admissions, drain or retire exact endpoints, clean ownership and release provider resources. |
+
+Observe application rejection and network pressure separately. Transport
+backpressure buffers bytes or packets needed for I/O; command mailboxes buffer
+application work requiring bounded execution and ordering. The transport SPI
+does not determine application command ordering.
+
+For reproducible real-lifecycle and comparison workloads, see
+[benchmarks](../../benchmarks/README.md). Their local completion, ordering,
+capacity, reconnection and cleanup checks do not establish remote processing
+or production player capacity.
+
+> Happy coding !

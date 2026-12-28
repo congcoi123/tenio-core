@@ -35,6 +35,9 @@ import java.util.Map;
  */
 public final class WebSocketConfigurationSchema implements TransportConfigurationSchema {
 
+    /**
+     * Default configured provider buffer size in bytes.
+     */
     private static final int DEFAULT_BUFFER = 1024;
     private static final Map<String, TransportOption> OPTIONS = Map.of(
             "producer-workers", TransportOption.integer(1, 1, Integer.MAX_VALUE),

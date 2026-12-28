@@ -34,6 +34,11 @@ import java.util.stream.Collectors;
 final class AdminCommands {
 
     /**
+     * Separate the command word from the remainder of its usage.
+     */
+    private static final int COMMAND_SPLIT_LIMIT = 2;
+
+    /**
      * Describes the usage and purpose of an administrative command.
      */
     private record Command(String usage, String description) {
@@ -66,7 +71,7 @@ final class AdminCommands {
     static boolean handles(String input) {
         String normalized = normalize(input);
         return opensFullList(normalized) || normalized.equals("server stats") || COMMANDS.stream().anyMatch(command -> {
-            String name = command.usage().split(" [<\\[]", 2)[0];
+            String name = command.usage().split(" [<\\[]", COMMAND_SPLIT_LIMIT)[0];
             return normalized.equals(name) || normalized.startsWith(name + " ");
         });
     }

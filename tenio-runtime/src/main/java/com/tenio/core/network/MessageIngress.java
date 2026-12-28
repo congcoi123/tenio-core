@@ -39,7 +39,7 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
  * <p>Message boundaries are preserved by the provider: the runtime does not add or strip a
  * stream length prefix. The provider owns negotiation, fragmentation, size validation and
  * physical closure. This dispatcher owns admission-request reservation, reliable receive
- * accounting, application decoding and bounded inbound queue dispatch. Call it in message
+ * accounting, application decoding and bounded Player execution dispatch. Call it in message
  * order for each connection; no order is assumed across different channels.
  *
  * @see Network

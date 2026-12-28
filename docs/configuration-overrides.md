@@ -1,9 +1,9 @@
 # TenIO Core XML configuration reference
 
-This manual describes the named-provider configuration for TenIO Core 2.0.0.
+This manual describes the named-provider configuration for TenIO.
 It applies to standalone applications and embedded runtimes. Start with
 [configuration.example.xml](../configuration.example.xml), or copy the
-[bundled TCP-only configuration](../tenio-runtime/src/main/resources/configuration.tenio.xml).
+[bundled single-Stream configuration](../tenio-runtime/src/main/resources/configuration.tenio.xml).
 The example deliberately enables more features than the bundled default. Do not
 copy it into production without reviewing listener exposure and resource limits.
 
@@ -35,7 +35,7 @@ The root is `<Server schemaVersion="2">`. Its sections are:
 | XML section | Purpose | Required? |
 | --- | --- | --- |
 | `Properties` | Server identity, version, common bind and startup profiles | No; defaults supplied |
-| `Network/Transports` | Named TCP, UDP and WebSocket listeners | Yes; may be empty for HTTP-only/no game listeners |
+| `Network/Transports` | Named Stream, Message and Datagram listeners | Yes; may be empty for HTTP-only/no game listeners |
 | `Network/Properties` | Shared connection admission and packet settings | No |
 | `Services` | Named HTTP services | No |
 | `Configuration/Properties` | Connection queues, player/room limits, idle and primary receive timeout | No |
@@ -179,14 +179,14 @@ Path: `Server/Network/Transports/Transport`.
 | Attribute | Required | Valid value / default |
 | --- | --- | --- |
 | `name` | Yes | Globally unique endpoint identifier, starts with a letter or digit; subsequent letters, digits, hyphens and underscores allowed. |
-| `provider` | Yes | `nio-tcp`, `nio-udp`, `netty-websocket`. |
+| `provider` | Yes | ID of an installed provider, such as `nio-tcp`, `nio-udp` or `netty-websocket`. |
 | `port` | Yes | Fixed integer 1–65535, including on disabled declarations; select an available unprivileged port when possible. |
 | `enabled` | No | `true` (default) or `false`. A disabled declaration does not bind or accept clients. Its explicit settings are still validated. |
 | `depends-on` | For enabled Datagram | Comma-separated names of enabled compatible Streams. Every named peer must validate. The NIO UDP schema requires an NIO TCP listener. |
 | `bind-address` | No | If supplied, must equal the effective `server-address`; independent per-listener binds are not supported. |
 
 No game transport is implicitly created in a custom file. The bundled
-configuration declares TCP only. Names are user-defined, not protocol names:
+configuration declares one Stream listener. Names are user-defined, not protocol names:
 `game-tcp` and `tcp` are both valid, but the override must use the exact
 declared name. Names must be unique across transports and services, even when
 disabled. Multiple named Stream listeners can use the same compatible provider
@@ -248,9 +248,10 @@ A connectionless provider registers DatagramListenerProvider with the same
 identifier as its datagram schema. The validated plan carries the provider
 options, common bind address, exact port and receive limit; the provider validates
 before startup and must report the actual bound address. The current runtime
-supports one enabled connectionless companion whose exact dependency names an
-enabled compatible Stream listener. Additional unpaired Stream listeners can
-remain active. Association must match the runtime listener identity, not merely
+supports multiple enabled connectionless companions. Each companion lists one
+or more enabled compatible Stream listeners with OR eligibility; each Stream
+listener belongs to at most one companion. Additional unpaired Stream listeners
+can remain active. Association must match the runtime listener identity, not merely
 its name, port or provider ID.
 The built-in NIO UDP companion still requires nio-tcp by schema, and its
 receive limit follows the stream's reader-buffer-size, as determined by the NIO UDP schema. Other datagram providers must implement their own `datagramReceiveLimit` rule and may declare their own option and companion rules. Runtime never interprets the companion's provider-specific buffer name. Disabled external schemas
@@ -295,7 +296,7 @@ independent reader. Explicit multi-channel settings use operating-system shared 
 For the primary NIO TCP and local replacement routes, UDP binding, receive
 selectors and bounded dispatch are owned by the independent NIO module, not
 the Zero TCP reader engine. Runtime validates the authenticated
-current TCP connection and UDP source before enqueueing application messages.
+current Stream connection and Datagram peer before dispatching application messages.
 
 Unreliable datagrams associated with an existing authenticated TCP connection.
 Use for application messages that tolerate loss and reordering; do not assume
@@ -372,11 +373,13 @@ Path: `Server/Services/Service`.
 | Attribute | Required | Valid value / default |
 | --- | --- | --- |
 | `name` | Yes | Unique identifier across all transports and services; same naming rule. |
-| `provider` | Yes | `jetty-http` only. |
+| `provider` | Yes | Registered HTTP service provider ID; built-in: `jetty-http`. |
 | `port` | Yes | Fixed integer 1–65535, not conflicting with enabled stream listeners. |
 | `enabled` | No | `true` by default; `false` disables the service. |
 
-HTTP exposes the application's registered servlet endpoints; it does not
+Named HTTP factories are discovered through the HTTP service provider SPI.
+Only an enabled service is instantiated. HTTP exposes the application's registered
+servlet endpoints; it does not
 authenticate players or substitute for WebSocket. No HTTP provider properties,
 `bind-address` or `depends-on` are supported in this schema. Jetty binds synchronously to the configured `server-address` and port.
 A failed bind aborts startup and releases the other listeners. Restrict HTTP access with host/network controls and
@@ -479,7 +482,7 @@ Retaining a player is not unconditional permission to resume: the
 application's authentication/recovery policy still controls reattachment.
 A Player represents the authenticated participant and owns its internal incarnation;
 Connection represents the replaceable physical endpoint. See the [lifecycle guide](lifecycle/README.md). The grace period
-is not a live TCP receive timer. Normal scheduled cleanup is periodic, so
+is not a live primary reliable receive timer. Normal scheduled cleanup is periodic, so
 cleanup need not take place at the exact second indicated by the timeout.
 The repository's full example explicitly sets retention to true; the bundled
 default and an omitted named setting use false.
@@ -514,8 +517,7 @@ starting configuration is:
 
 Allow enough margin for actual network delays, pauses and reconnect behavior.
 Any nonempty reliable Stream bytes or complete Message application data renew
-the deadline, not just heartbeat requests. Transport-control frames (such as
-WebSocket ping/pong), outbound data and Datagram packets do not renew it.
+the deadline, not just heartbeat requests. Transport-control frames, outbound data and Datagram packets do not renew it.
 The normal close pipeline closes the stale primary connection as IDLE /
 CONNECTION_LOST; Player retention/removal and reconnect grace are separate.
 This is not a server-generated ping or a gameplay-idle timer. If enabled,
@@ -591,8 +593,8 @@ in-memory configuration, not the source file.
 
 Endpoint declarations must exist in XML before overriding them. Names are
 not provider types. There is no override for changing a provider, its
-dependency or its per-listener bind address. If disabling TCP, also disable
-its dependent UDP. For the bundled game listener, use `--transport.game.port=8039`.
+dependency or its per-listener bind address. If disabling a Stream listener, update or disable
+its dependent Datagram companion so every remaining dependency is valid. For the bundled game listener, use `--transport.game.port=8039`.
 
 | Host | Configuration selection | Override example |
 | --- | --- | --- |
@@ -681,14 +683,14 @@ XML example. It does not silently change a bad port or select another provider.
 
 | Symptom | Corrective action |
 | --- | --- |
-| Unknown provider | Use one of the supported providers; QUIC, WebTransport and KCP are not in 2.0.0. |
+| Unknown provider | Use one of the supported providers listed in this manual. |
 | Unknown property or override | Match the exact XML key and provider scope. Check the tables above. |
 | Duplicate endpoint name | Give each transport and HTTP service a unique name. |
 | Duplicate reliable port or listener name | Use unique names and distinct reliable ports. Multiple Stream declarations of one provider are valid. |
 | Invalid Datagram dependency | Use the exact name of an enabled compatible Stream listener; a provider ID, disabled listener or Message endpoint is not a valid dependency. |
-| UDP dependency error | Point `depends-on` to an enabled TCP declaration; disable UDP if TCP is disabled. |
+| Built-in NIO companion dependency error | Point `depends-on` to enabled compatible Stream declarations. |
 | Reader count error with UDP | For NIO keep the total channels within 64, readers within 16 and the reader buffer within 65507. |
-| Port conflict in XML | Assign distinct stream ports; UDP may share a numerical stream port. |
+| Port conflict in XML | Assign distinct reliable listener and HTTP ports; Datagram listeners may share a numerical reliable port. |
 | Bind failure after validation | Check whether the address exists on the host or a process already occupies the endpoint. |
 | Boolean/integer error | Use `true`/`false` and integers in the documented range. |
 | Missing reconnect/datagram subscriber | Register the required active-profile application handlers. |
@@ -722,7 +724,7 @@ name or provider ID. Queue count settings are the connection-prefixed schema
   protect the separate HTTP service.
 - Keep secrets out of configuration logs and source control.
 - Set worker pools and queue bounds from measured behavior, not maximum guesses.
-- Verify authentication, reconnection, UDP validation and TLS where enabled.
+- Verify authentication, reconnection, Datagram validation and TLS where enabled.
 - Check startup configuration and readiness logs; connect real clients.
 - Run the [benchmarks](../benchmarks/README.md) and application integration tests
   on the intended topology. Results on one machine are not production

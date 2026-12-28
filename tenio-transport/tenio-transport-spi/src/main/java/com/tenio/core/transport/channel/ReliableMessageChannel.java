@@ -28,7 +28,7 @@ import java.nio.ByteBuffer;
 import java.util.concurrent.CompletionStage;
 
 /**
- * Reliable, ordered, message-oriented channel (for example WebSocket).
+ * Reliable, ordered, message-oriented channel.
  *
  * @since 2.0.0
  */

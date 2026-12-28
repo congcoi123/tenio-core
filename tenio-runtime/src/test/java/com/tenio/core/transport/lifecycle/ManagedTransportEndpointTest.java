@@ -63,6 +63,16 @@ import org.junit.jupiter.api.Test;
 class ManagedTransportEndpointTest {
 
     /**
+     * Latch wait seconds for this fixture.
+     */
+    private static final int LATCH_WAIT_SECONDS = 5;
+
+    /**
+     * Future wait seconds for this fixture.
+     */
+    private static final int FUTURE_WAIT_SECONDS = 2;
+
+    /**
      * Creates a test instance for JUnit.
      */
     ManagedTransportEndpointTest() {
@@ -328,7 +338,7 @@ class ManagedTransportEndpointTest {
     var endpoint = endpoint(registry(config -> {
       arrived.countDown();
       try {
-        assertTrue(release.await(5, TimeUnit.SECONDS));
+        assertTrue(release.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
       } catch (InterruptedException error) {
         Thread.currentThread().interrupt();
         throw new IllegalStateException(error);
@@ -338,15 +348,15 @@ class ManagedTransportEndpointTest {
     try (var pool = Executors.newFixedThreadPool(2)) {
       var pendingStartCall = pool.submit(endpoint::start);
       try {
-        assertTrue(arrived.await(5, TimeUnit.SECONDS));
-        var stop = pool.submit(endpoint::stop).get(2, TimeUnit.SECONDS);
+        assertTrue(arrived.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
+        var stop = pool.submit(endpoint::stop).get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
         assertFalse(stop.toCompletableFuture().isDone());
         release.countDown();
-        var start = pendingStartCall.get(2, TimeUnit.SECONDS);
+        var start = pendingStartCall.get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
         fixture.started.complete(null);
         fixture.stopped.complete(null);
-        start.toCompletableFuture().get(2, TimeUnit.SECONDS);
-        stop.toCompletableFuture().get(2, TimeUnit.SECONDS);
+        start.toCompletableFuture().get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
+        stop.toCompletableFuture().get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
         assertEquals(ManagedTransportEndpoint.State.STOPPED, endpoint.state());
       } finally {
         release.countDown();
@@ -363,12 +373,12 @@ class ManagedTransportEndpointTest {
   void realLoopbackFixtureIsBoundBeforeReadinessAndReleasedOnStop() throws Exception {
     try (ServerSocketChannel socket = ServerSocketChannel.open()) {
       var endpoint = endpoint(registry(config -> socketServer(socket, config)));
-      endpoint.start().toCompletableFuture().get(2, TimeUnit.SECONDS);
+      endpoint.start().toCompletableFuture().get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
       try (Socket client = new Socket()) {
         client.connect(socket.getLocalAddress(), 2000);
         assertTrue(client.isConnected());
       }
-      endpoint.stop().toCompletableFuture().get(2, TimeUnit.SECONDS);
+      endpoint.stop().toCompletableFuture().get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
       assertFalse(socket.isOpen());
       assertEquals(ManagedTransportEndpoint.State.STOPPED, endpoint.state());
     }

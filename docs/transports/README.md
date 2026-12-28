@@ -1,8 +1,8 @@
-# Stream, Message and Datagram relationships in TenIO 2.0.0
+# Stream, Message and Datagram relationships in TenIO
 
-This guide describes the delivery model of TenIO Core 2.0.0. It complements
-the [lifecycle guide](../lifecycle/README.md), the [XML configuration manual](../configuration-overrides.md)
-and [framework services](../framework-services.md).
+This guide describes the delivery model of TenIO. It complements
+the [lifecycle guide](../lifecycle/README.md), the [XML configuration manual](../configuration-overrides.md),
+[framework services](../framework-services.md) and the [complete data flow](data-flow.md).
 
 ## 1. Delivery semantics, not protocol names
 
@@ -48,7 +48,7 @@ reliable Connection is replaceable; a bot or eligible temporarily disconnected
 Player has no physical Connection. A physical Connection can exist before login.
 Only successful authentication creates or associates the Player. Each current
 reliable Connection is Stream **or** Message, not a simultaneous collection of
-TCP, WebSocket and UDP-specific slots.
+provider-specific slots.
 
 ```mermaid
 flowchart TD
@@ -143,7 +143,7 @@ sequenceDiagram
 At login, use `ServerApi.getDatagramPort(connection)` to obtain the optional
 currently available companion port for that exact active, registered Connection.
 The application may include that port in its own reliable login response.
-This replaces the global UDP port getter. It does not create an association,
+The port lookup does not create an association,
 authorize a remote address or imply successful delivery. The subsequent
 application Datagram access-validation event must authenticate the peer, and
 runtime validates that its current reliable Connection belongs to the exact
@@ -176,15 +176,15 @@ and final connection replies use the exact reliable Connection rather than
 retargeting a replacement Player connection. The application remains
 responsible for semantic acknowledgements or resynchronization where needed.
 
-## 6. Transport evolution
+## 6. Provider boundaries
 
-TenIO 2.0.0 currently supports the provider relationships above. Adding another
-Message or Datagram listener instance is a separate topology milestone.
-TenIO Cluster is optional server-to-server communication and is not another
-Player delivery route. QUIC, WebTransport and KCP are planned for 2.1.0; they
-are not current providers. Their mapping must follow verified framing and
-capability contracts, not the underlying wire protocol. A QUIC byte stream is
-not an unreliable Datagram merely because QUIC uses UDP underneath; native
-datagrams and independent multiplexed streams need explicit provider contracts
-and lifecycle verification. Do not promise combinations that the current
-runtime has not implemented.
+The active Stream, Message and Datagram providers expose their distinct framing
+and lifecycle capabilities through the transport SPI. Multiple independently
+named endpoint instances are supported. HTTP is a separate optional servlet
+service. TenIO Cluster is optional server-to-server communication and is not
+a Player delivery route.
+
+See the [complete inbound and outbound data flow](data-flow.md) for routing and
+backpressure at each boundary.
+
+> Happy coding !

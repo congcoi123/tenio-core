@@ -98,7 +98,7 @@ public final class ConfigurationAssessment {
   public void assess() throws NotDefinedSubscribersException, ConfigurationException {
     checkSubscriberReconnection();
     checkSubscriberRequestAccessingDatagramChannelHandler();
-    checkDefinedMainSocketConnection();
+    checkDatagramStreamDependency();
   }
 
   /**
@@ -123,7 +123,7 @@ public final class ConfigurationAssessment {
    */
   private void checkSubscriberRequestAccessingDatagramChannelHandler()
       throws NotDefinedSubscribersException {
-    if (containsStreamConfiguration() && containsUdpChannelConfiguration()) {
+    if (containsStreamConfiguration() && containsDatagramConfiguration()) {
       if (!eventManager.hasSubscriber(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION)
           || !eventManager.hasSubscriber(
           ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT)) {
@@ -134,12 +134,12 @@ public final class ConfigurationAssessment {
   }
 
   /**
-   * Verifies that at least one main socket connection type is configured.
+   * Verifies that a configured Datagram companion has a reliable Stream listener.
    *
-   * @throws ConfigurationException if no valid socket connection is configured
+   * @throws ConfigurationException if a Datagram listener has no Stream listener
    */
-  private void checkDefinedMainSocketConnection() throws ConfigurationException {
-    if (!containsStreamConfiguration() && containsUdpChannelConfiguration()) {
+  private void checkDatagramStreamDependency() throws ConfigurationException {
+    if (!containsStreamConfiguration() && containsDatagramConfiguration()) {
       throw new ConfigurationException("Stream connection was not defined");
     }
   }
@@ -155,11 +155,11 @@ public final class ConfigurationAssessment {
   }
 
   /**
-   * Checks if UDP socket configuration is present.
+   * Checks if a Datagram listener is configured.
    *
-   * @return {@code true} if UDP socket configuration exists
+   * @return {@code true} if a Datagram listener exists
    */
-  private boolean containsUdpChannelConfiguration() {
+  private boolean containsDatagramConfiguration() {
     return configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan()
         && !core.configuredDatagrams().isEmpty();
   }

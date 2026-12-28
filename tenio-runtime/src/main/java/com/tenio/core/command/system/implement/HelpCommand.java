@@ -43,6 +43,11 @@ import java.util.List;
 public final class HelpCommand extends AbstractSystemCommandHandler {
 
   /**
+   * Maximum commands printed by the short help view.
+   */
+  private static final int DEFAULT_DISPLAY_LIMIT = 50;
+
+  /**
    * Creates the command that lists available console commands.
    */
   public HelpCommand() {
@@ -64,7 +69,7 @@ public final class HelpCommand extends AbstractSystemCommandHandler {
     boolean showAll = arguments.size() == 1 && arguments.getFirst().equalsIgnoreCase("all");
     if (arguments.isEmpty() || showAll) {
       int total = manager.getHandlers().size();
-      int shown = showAll ? total : Math.min(total, 50);
+      int shown = showAll ? total : Math.min(total, DEFAULT_DISPLAY_LIMIT);
       manager.getHandlers().keySet().stream().sorted().limit(shown).map(manager::getHandler)
           .forEach(this::showDetails);
       if (shown < total) {

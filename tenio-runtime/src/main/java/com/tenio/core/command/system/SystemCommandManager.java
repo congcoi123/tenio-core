@@ -50,6 +50,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class SystemCommandManager extends SystemLogger {
 
+  /**
+   * Maximum wait for system command executor termination.
+   */
+  private static final long SHUTDOWN_TIMEOUT_SECONDS = 10;
+
   private final Map<String, AbstractSystemCommandHandler> commands = new HashMap<>();
   private final Map<String, SystemCommand> annotations = new HashMap<>();
   private final ComponentAnnotations componentAnnotations;
@@ -216,7 +221,7 @@ public final class SystemCommandManager extends SystemLogger {
 
     executors.shutdown();
     try {
-      if (!executors.awaitTermination(10, TimeUnit.SECONDS)) {
+      if (!executors.awaitTermination(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
         executors.shutdownNow();
       }
     } catch (InterruptedException exception) {

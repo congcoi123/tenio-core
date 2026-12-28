@@ -53,6 +53,16 @@ import static org.mockito.Mockito.when;
 class RoomDirectoryTest {
 
     /**
+     * Latch wait seconds for this fixture.
+     */
+    private static final int LATCH_WAIT_SECONDS = 5;
+
+    /**
+     * Future wait seconds for this fixture.
+     */
+    private static final int FUTURE_WAIT_SECONDS = 5;
+
+    /**
      * Creates a test instance for JUnit.
      */
     RoomDirectoryTest() {
@@ -298,15 +308,15 @@ class RoomDirectoryTest {
             when(room.getName()).thenAnswer(
                     call -> {
                         reading.countDown();
-                        assertTrue(proceed.await(5, TimeUnit.SECONDS));
+                        assertTrue(proceed.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
                         return "updated";
                     }
             );
             var refreshed = workers.submit(() -> directory.refresh(room));
-            assertTrue(reading.await(5, TimeUnit.SECONDS));
+            assertTrue(reading.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
             directory.remove(1);
             proceed.countDown();
-            refreshed.get(5, TimeUnit.SECONDS);
+            refreshed.get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
             assertEquals(0, directory.query(RoomDirectory.Query.group("group")).total());
         }
     }

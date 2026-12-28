@@ -57,8 +57,17 @@ class PlayerLifecycleManagerTest {
     PlayerLifecycleManagerTest() {
     }
 
+    /**
+     * Identity of the player used in the test.
+     */
     private static final String PLAYER = "runtime-player";
+    /**
+     * Identifier of the initial test connection.
+     */
     private static final long FIRST_CONNECTION = 11L;
+    /**
+     * Identifier of the replacement test connection.
+     */
     private static final long SECOND_CONNECTION = 12L;
     private final PlayerLifecycleManager incarnations = new PlayerLifecycleManager();
     private final Player player = DefaultPlayer.newInstance(PLAYER);

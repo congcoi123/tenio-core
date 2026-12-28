@@ -31,8 +31,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Exercises datagram channel manager behavior through {@code testNewInstanceInitializesUdpPortToNullValue}, {@code
- * testConfigureAndGetUdpPort}, {@code testGetCurrentUdpConveyIdStartsAtZero} and related scenarios.
+ * Verifies the initial convey identifier and increments of a Datagram channel manager.
  */
 @DisplayName("Unit Test Cases For DatagramChannelManager")
 class DatagramChannelManagerTest {
@@ -58,7 +57,7 @@ class DatagramChannelManagerTest {
    */
   @Test
   @DisplayName("nextDatagramConveyId should start at zero")
-  void testGetCurrentUdpConveyIdStartsAtZero() {
+  void testGetCurrentDatagramConveyIdStartsAtZero() {
     assertEquals(0, manager.nextDatagramConveyId());
   }
 
@@ -67,21 +66,21 @@ class DatagramChannelManagerTest {
    */
   @Test
   @DisplayName("nextDatagramConveyId should increment on each call")
-  void testGetCurrentUdpConveyIdIncrements() {
+  void testGetCurrentDatagramConveyIdIncrements() {
     manager.nextDatagramConveyId(); // 0
     assertEquals(1, manager.nextDatagramConveyId());
     assertEquals(2, manager.nextDatagramConveyId());
   }
 
   /**
-   * Tests uDP Convey ID counters are independent.
+   * Tests Datagram Convey ID counters are independent.
    */
   @Test
-  @DisplayName("UDP Convey ID counters are independent")
-  void testUdpConveyIdsAreIndependent() {
-    manager.nextDatagramConveyId(); // advance UDP to 1
-    manager.nextDatagramConveyId(); // advance UDP to 2
-    // UDP counter should now be at 2
+  @DisplayName("DATAGRAM Convey ID counters are independent")
+  void testDatagramConveyIdsAreIndependent() {
+    manager.nextDatagramConveyId(); // advance DATAGRAM to 1
+    manager.nextDatagramConveyId(); // advance DATAGRAM to 2
+    // DATAGRAM counter should now be at 2
     assertEquals(2, manager.nextDatagramConveyId());
   }
 }

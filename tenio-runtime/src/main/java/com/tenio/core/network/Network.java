@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network;
 
 import com.tenio.core.configuration.NamedDatagramPlan;
+import com.tenio.core.http.HttpServiceProvider;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.entity.connection.Connection;
@@ -59,8 +60,7 @@ import java.util.Map;
  *
  * <h3>Stream</h3>
  * <p>A reliable ordered sequence of bytes without application packet boundaries.
- * For example, TCP provides a byte stream; a future QUIC connection may provide
- * multiple independent streams. A read may contain a partial packet, several
+ * Providers may expose independent streams. A read may contain a partial packet, several
  * packets, or a mixture of both. The runtime therefore applies packet framing,
  * incrementally decodes complete packets, bounds unfinished ingress, and serializes
  * writes that share a stream. The stream provider owns the physical I/O and
@@ -70,8 +70,7 @@ import java.util.Map;
  *
  * <h3>Message</h3>
  * <p>A discrete payload whose boundaries are preserved by the transport.
- * For example, WebSocket delivers messages rather than arbitrary socket reads:
- * fragmentation of a message is reassembled before delivery to the application
+ * Fragmentation of a message is reassembled before delivery to the application
  * boundary. For a reliable ordered message channel, messages arrive in send order
  * while the channel remains usable. The provider delivers a complete message and
  * the runtime validates its size, decodes its contents and dispatches the request.
@@ -81,7 +80,7 @@ import java.util.Map;
  *
  * <h3>Datagram</h3>
  * <p>A discrete, unreliable packet that preserves its boundary but may be lost,
- * duplicated or reordered. Examples include UDP and future QUIC datagrams.
+ * duplicated or reordered.
  * The provider reports a complete datagram or a drop; the runtime must never
  * decode a truncated payload as a complete packet. Validate size, peer and current
  * connection ownership before dispatch. A datagram send is a bounded local
@@ -104,12 +103,13 @@ import java.util.Map;
  * encryption and transport cleanup. The runtime owns configuration selection,
  * admission, connection association, application packet handling, bounded queues,
  * delivery policy, statistics, and orderly shutdown coordination. The current
- * runtime supports several named reliable Stream listeners, one named reliable
- * Message listener, and one authenticated connectionless Datagram companion
- * configured for the exact named Stream. Configuration dependency, advertised
+ * runtime supports multiple named reliable Stream and Message listeners, and multiple
+ * connectionless Datagram companions. Each Datagram listener may depend on one or
+ * more eligible named Stream listeners; a connection must use one of those Stream
+ * listeners and authenticate the exact companion association. Configuration dependency, advertised
  * companion port, authenticated association and currently available send route
  * are separate states.
- * Multiplexed channels and native datagrams on a single future connection must
+ * Multiplexed channels and native datagrams on a single connection must
  * be selected and verified explicitly; they are not implied by these definitions.
  *
  * @see NetworkImpl
@@ -150,6 +150,7 @@ public interface Network extends Service {
   /**
    * Declares a collection of path configurations for the HTTP service.
    *
+   * @param provider       selected HTTP service factory, or null when disabled
    * @param threadPoolSize the number of workers in HTTP service
    * @param bindAddress    server bind address
    * @param port           the port number for the HTTP service
@@ -157,7 +158,8 @@ public interface Network extends Service {
    * @see Map
    * @since 2.0.0
    */
-  void setHttpConfiguration(int threadPoolSize, String bindAddress, int port, Map<String, HttpServlet> servletMap);
+  void setHttpConfiguration(HttpServiceProvider provider, int threadPoolSize,
+      String bindAddress, int port, Map<String, HttpServlet> servletMap);
 
   /**
    * Sets a connection filter.

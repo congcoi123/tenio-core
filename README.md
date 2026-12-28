@@ -12,9 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/congcoi123/tenio"><img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat&logo=openjdk&logoColor=white" alt="Java 21 or newer"></a>
-  <a href="https://central.sonatype.com/artifact/io.github.congcoi123/tenio-core"><img src="https://img.shields.io/maven-central/v/io.github.congcoi123/tenio-core?style=flat&label=Previous%20release" alt="Previously published Core version"></a>
-  <a href="https://javadoc.io/doc/io.github.congcoi123/tenio-core"><img src="https://javadoc.io/badge2/io.github.congcoi123/tenio-core/javadoc.svg" alt="Previous release API documentation"></a>
-  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO 2.0.0 source">
+  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO source">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat" alt="MIT license"></a>
 </p>
 
@@ -32,15 +30,13 @@
   <a href="https://github.com/congcoi123/tenio">TenIO</a> ·
   <a href="https://github.com/congcoi123/tenio-core#readme">Core guide</a> ·
   <a href="#configuration-overrides">Configuration overrides</a> ·
-  <a href="#framework-integrations">Framework integrations</a> ·
-  <a href="#java-client-sdk">Java Client SDK</a> ·
-  <a href="https://github.com/congcoi123/tenio-examples#readme">Published 1.x examples</a> ·
-  <a href="https://javadoc.io/doc/io.github.congcoi123/tenio-core">Previous release API reference</a>
+  <a href="#standalone-and-framework-integrations">Framework integrations</a> ·
+  <a href="#java-client-sdk">Java Client SDK</a>
 </p>
 
 TenIO Core is an open-source Java networking runtime for real-time multiplayer games, with integrations for Spring Boot, Micronaut, Quarkus, and Vert.x.
 
-Run it as a standalone game server or embed it in an existing Java application. TenIO provides TCP, UDP, WebSocket, and HTTP transports, plus authenticated players, rooms, command routing, and scheduling.
+Run it as a standalone game server or embed it in an existing Java application. TenIO provides Stream, Message and Datagram transports, an optional HTTP service, authenticated players, rooms, command routing, and scheduling.
 
 ## Module architecture
 
@@ -50,55 +46,55 @@ The repository has a Maven parent (`tenio-core`), a nested transport parent (`te
 JAR modules. The application dependency for standalone and embedded use is `tenio-runtime`.
 Java package names stay under `com.tenio.core`.
 
-Supported transports are TCP, UDP, WebSocket and HTTP. Named XML uses `nio-tcp`,
+Built-in provider implementations support TCP, UDP and WebSocket. Named XML uses `nio-tcp`,
 `nio-udp` and `netty-websocket`; HTTP is a separate service. NIO is the built-in TCP/UDP engine. Transport modules register their own configuration schemas; a compatible
 single-stream, reliable Message, or compatible Datagram provider can be installed as a separate SPI JAR. Multiple independently named Stream listeners may share a provider on distinct ports, with independent admission and exact outbound ownership; multiple named Message and Datagram listeners have exact owners, and a Datagram companion may explicitly admit several named Streams (OR eligibility). See the [transport relationship guide](docs/transports/README.md). Message listeners use the same provider
 lifecycle and response route; WebSocket negotiation and framing stay in its module. Optional [TenIO Cluster](docs/cluster.md) adds authenticated server-to-server
 requests and demand-driven snapshots. Add `tenio-cluster` to peer applications
 and enable it with valid configuration and a registered request handler.
-QUIC, WebTransport and KCP are planned for 2.1.0.
 
 | Module | Responsibility |
 | --- | --- |
-| [tenio-api](tenio-api/README.md) | Server operations, Player, Room, Channel, Connection, responses, events and service contracts |
+| [tenio-api](tenio-api/README.md) | Server operations, Player, Room, Channel, Connection, responses, events, registration annotations and service contracts |
 | [tenio-services](tenio-services/README.md) | Default player/room entities, player incarnation registry, recovery, commands, replication, discovery and history |
 | [tenio-transport](tenio-transport/README.md) | Parent POM organizing transport modules (not a JAR) |
 | [tenio-transport-spi](tenio-transport/tenio-transport-spi/README.md) | Provider, channel and capability contracts |
 | [tenio-transport-nio](tenio-transport/tenio-transport-nio/README.md) | NIO TCP provider and independent bounded UDP listener |
 | [tenio-transport-websocket](tenio-transport/tenio-transport-websocket/README.md) | Netty listener and SPI-backed physical WebSocket connections |
-| [tenio-http](tenio-http/README.md) | Jetty servlet container and HTTP listener |
+| [tenio-http](tenio-http/README.md) | HTTP service discovery and lifecycle contract, Jetty container, REST utilities and built-in endpoints |
 | [tenio-cluster](tenio-cluster/README.md) | Optional authenticated server peer messaging |
 | [tenio-runtime](tenio-runtime/README.md) | Runtime composition, stream protocol, staged orchestration and central integration tests |
 
-Runtime retains the existing application handshake, codec, controller and service-lifecycle adapters.
+Runtime owns the application handshake, packet codec, admission, component discovery and provider lifecycle coordination.
 Named Stream, Message and Datagram listener factories are resolved through SPI
 service discovery; the providers own physical I/O. Response dispatch selects
 reliable or datagram delivery by the exact physical endpoint owner rather
-than TCP/WebSocket/UDP labels. No retry follows a rejected or uncertain send. Datagram authentication and routing
+than provider-specific protocol labels. No retry follows a rejected or uncertain send. Datagram authentication and routing
 remain runtime responsibilities. See the [provider configuration manual](docs/configuration-overrides.md).
-Reliable stream protocol and endpoint orchestration are runtime packages rather than separate artifacts.
+Reliable stream framing and endpoint orchestration are runtime packages. See the [complete inbound and outbound data flow](docs/transports/data-flow.md).
 The public `TransportKind` describes communication boundaries, not concrete providers:
 
 | Kind | Semantics | Example |
 | --- | --- | --- |
 | `STREAM` | Continuous, ordered reliable bytes; Core reconstructs complete packets | TCP |
 | `MESSAGE` | Discrete reliable messages; providers preserve/reassemble message boundaries | WebSocket |
-| `DATAGRAM` | Discrete unreliable packets; loss, duplication and reordering are possible | UDP or QUIC datagrams |
+| `DATAGRAM` | Discrete unreliable packets; loss, duplication and reordering are possible | UDP |
 
 `Connection.getTransportKind()` describes the primary path. A datagram companion
 does not create another authenticated connection. Use `hasReliableRoute()`,
 `hasDatagramRoute()` and `DeliveryRoute` for delivery, rather than a protocol name.
-Declare each endpoint by name and provider ID. Startup rejects raw socket XML, global transport overrides and pilot selectors. A shared Datagram companion authenticates each eligible physical Stream connection separately.
-Player, Room, Channel and Connection contracts are in API. Decoder state, queues, admission transitions and traffic accounting are runtime internals. Native sockets and selector keys live in their transport providers, not runtime. StreamIngress handles ordered-byte framing; retired Zero native fixtures are benchmark-only.
+Declare each endpoint by name and provider ID. Named configuration validates each provider and its options before listener startup. A shared Datagram companion authenticates each eligible physical Stream connection separately.
+Player, Room, Channel and Connection contracts are in API. Decoder state, queues, admission transitions and traffic accounting are runtime internals. Native sockets and selector keys live in their transport providers, not runtime. StreamIngress handles ordered-byte framing.
 Player incarnation and connection association publication is framework-owned rather than
 part of the application-facing contracts. Use `api().login(...)` and `api().logout(...)`;
 custom players should extend `DefaultPlayer` or implement the service ownership
 capability with equivalent atomic behavior. Default player and room implementations
 and recovery authority are in services. ServerApi, room settings and their default
 policies, responses, provider-neutral events and recovery contracts are in API.
-Address-policy refusal uses one provider-facade event. The refusal and packet
-write event interfaces still live in runtime because their parameters depend on
-SPI or runtime packet types; other application-facing events live in API.
+Application-facing events, including `EventConnectionEstablishedResult` and
+`EventWriteMessageToConnection`, use API contracts without exposing provider
+handles. `@EventHandler` and `@Setting` are application registration annotations
+in API. The runtime discovers and invokes the registered components.
 Room discovery uses the public summary contract. Each room owns its membership, roles and slots.
 Register a custom room through `ServerApi.addRoom`; its membership remains under its control.
 The server player registry owns login and recovery state.
@@ -111,7 +107,7 @@ guides.
 
 | Area | Support |
 | --- | --- |
-| Networking | TCP, UDP, WebSocket and HTTP; connections, connection filters and bounded queues. |
+| Networking | Stream, Message, Datagram and optional HTTP service; connections, connection filters and bounded queues. |
 | Components and events | Profile-selected dependency injection, event handlers and annotation-driven scheduling. |
 | [Client commands](#client-commands) | Automatic routing, named commands, per-player rate limits and bounded execution modes. |
 | [Players and recovery](#players-and-recovery) | Token rotation, connection replacement, snapshots and bounded replay. |
@@ -173,8 +169,8 @@ selected explicitly on `InitialRoomSetting.Builder` and are created per room ins
 | Interface | Built-in behavior when no override is supplied | How to change it |
 | --- | --- | --- |
 | `ConnectionFilter` | `DefaultConnectionFilter` rejects banned IPs and connections above `max-connections-per-ip`. The configured limit is applied at startup. | Register a filter bean implementing the complete admission/counting/ban contract. |
-| `OutboundQueuePolicy` | `DefaultOutboundQueuePolicy` silently rejects UDP at 90% packet occupancy or a hard capacity bound. TCP remains eligible until full, with visible capacity rejections. Delivery modes do not override admission, reorder queued packets or promise delivery. Current direct reliable Message-channel writes bypass the shared queue. | Register a policy bean to change admission rules; hard packet/byte bounds still apply. |
-| `DatagramPacketPolicy` | `DefaultDatagramPacketPolicy`: `ZeroMap`/`MsgPackMap` use integer `u` (convey ID) and nested `d` (payload). `ZeroArray` takes its last integer as convey ID and removes that element from the payload. Missing/unsupported content is not routed as a player command. | Register a policy bean matching your client's UDP envelope. It does not extract application command codes. |
+| `OutboundQueuePolicy` | `DefaultOutboundQueuePolicy` silently rejects Datagram packets at 90% packet occupancy or a hard capacity bound. Reliable Stream packets remain eligible until full, with visible capacity rejections. Delivery modes do not override admission, reorder queued packets or promise delivery. Current direct reliable Message-channel writes bypass the shared queue. | Register a policy bean to change admission rules; hard packet/byte bounds still apply. |
+| `DatagramPacketPolicy` | `DefaultDatagramPacketPolicy`: `ZeroMap`/`MsgPackMap` use integer `u` (convey ID) and nested `d` (payload). `ZeroArray` takes its last integer as convey ID and removes that element from the payload. Missing/unsupported content is not routed as a player command. | Register a policy bean matching your client's Datagram envelope. It does not extract application command codes. |
 | `BinaryPacketCompressor` | No application compressor is installed. | Register a compressor bean and implement the matching client codec. |
 | `BinaryPacketEncryptor` | No application encryptor is installed. | Register an encryptor bean and implement the matching client codec. |
 | `ClientCommandPolicy` | **Event mode**: decoded gameplay messages emit `RECEIVED_MESSAGE_FROM_PLAYER`. Command annotations alone do not change the wire protocol. | Register a policy bean and at least one `@ClientCommand` to select **command mode**. All gameplay messages must resolve to a registered command; there is no event fallback. |
@@ -187,7 +183,7 @@ under `SERVER EXTENSION POINTS`, including built-in defaults and inactive servic
 explains how to register a profile-matched `@Component` or `@Bean` override. Room strategies remain
 per-room settings and are not selected from server extension beans.
 
-A separate `SERVER EXTENSION POINT WARNINGS` list is logged at WARN when UDP has a configured port
+A separate `SERVER EXTENSION POINT WARNINGS` list is logged at WARN when a Datagram listener is configured
 but still uses `DefaultDatagramPacketPolicy`, or when client commands are registered without a
 `ClientCommandPolicy`. Review the described default behavior or provide an application implementation.
 No warning list is emitted when neither condition applies.
@@ -236,7 +232,7 @@ public final class GameCommands implements ClientCommandPolicy {
 
 Clients use the same application envelope, for example
 `map.putShort("op", (short) 42).putBoolean("ready", true)`. Handshake/login messages still use
-connection events. After login, TCP, UDP and WebSocket use the same command policy; UDP first
+connection events. After login, Stream, Message and Datagram use the same command policy; Datagram input first
 passes through `DatagramPacketPolicy`. Missing/malformed/unknown commands and full execution
 mailboxes are rejected without event fallback. Valid commands use `ClientCommandManager.invoke`,
 including rate limits and execution mode. Policy implementations must be thread-safe. Core
@@ -282,7 +278,7 @@ with this capacity is rejected even when its sender has a token.
 
 The rate limiter does not guarantee execution, and a mailbox is not a request-per-second
 limit. The same configured capacity applies to all commands sharing a Player or Room lane;
-`mailboxCapacity` is no longer an annotation attribute. `INLINE` network input uses the
+Configure mailbox capacity in the server XML. `INLINE` network input uses the
 Player lane; `CONCURRENT` has no separate ordered mailbox. Global dispatcher limits still apply.
 If a mailbox is full, TenIO rejects only the new request. For network input it catches the
 rejection and counts the drop, without closing the connection or retrying the request.
@@ -352,7 +348,7 @@ String token = api().getRecoveryManager().issue(player);
 Only players enrolled through `issue(player)` follow recovery grace periods and replay rules,
 independently of `keep-player-on-disconnection`. Unenrolled players retain that configuration's
 existing login/retry behavior even when a recovery policy is installed. Explicit logout, kick, ban
-and idle expiry end enrolled recovery rather than falling back to legacy retention.
+and idle expiry permanently end enrolled recovery.
 
 The policy controls grace periods and replay bounds. Capture and delivery must use the same
 mutation context as gameplay. Without a registered policy, the existing login/retry flow applies.
@@ -379,19 +375,17 @@ new request using `RejectedExecutionException`; network routing catches the exce
 counts the drop across Stream, Message and Datagram, and preserves the connection.
 An optional `EventPlayerRequestRejected` handler receives mailbox or rate-limit rejections
 and can send an application-specific response; the expected-rejection DEBUG fallback
-runs only when no handler is registered. Previously admitted messages retain FIFO order. Authentication admission and transport
-failure policies are unchanged.
-EventReceivedMessageFromPlayer remains valid in event mode;
+runs only when no handler is registered. Admitted messages retain FIFO order. Authentication
+admission and transport failure follow their own capacity and connection policies.
+EventReceivedMessageFromPlayer handles event-mode input;
 registered automatic command mode does not dispatch the same input again as an event.
 
 ### Outbound rejection warnings
 
 Actual outbound capacity or policy rejection warnings are rate-limited per
 connection; capacity and policy rejection counters remain separate, and warning
-state is allocated lazily. The retired backlog-depth threshold is no longer
-accepted in configuration. The historical Zero writer retains its old warning
-behavior only in benchmark tests. Physical protocol framing and
-bounded write buffers remain necessary and are not application request queues.
+state is allocated lazily. Physical protocol framing and bounded write
+buffers protect stream integrity and memory independently of command mailboxes.
 Inspect command outstanding/rejection metrics for incoming execution pressure.
 
 The optional primary connection receive timeout detects silent Stream and
@@ -467,18 +461,18 @@ The first packet with delivery options activates a default 1 MiB queued-payload 
 The byte bound is currently runtime-owned, not a public Connection setter or
 named XML option. The packet-count bounds are configurable in named XML. TTL begins when packet delivery options are
 assigned during writing, including serialization/encoding time. Configuring `Response.delivery(...)`
-earlier does not start that deadline. `ConnectionResponse.writeThenClose()` closes TCP/WebSocket recipients even if
+earlier does not start that deadline. `ConnectionResponse.writeThenClose()` closes reliable Stream/Message recipients even if
 its final packet is rejected or writing fails.
 
 | Transport | Default admission rule |
 | --- | --- |
-| UDP | Reject incoming packets when current packet occupancy is at least 90%. |
-| TCP | Remain eligible until the queue is full. |
-| WebSocket | Direct Netty writes use their own writability/backpressure checks. If a WebSocket packet is explicitly passed through the queue policy, it remains eligible until full. |
+| Datagram | Reject newly offered packets when current queue occupancy is at least 90%. |
+| Stream | Remain eligible until the queue is full. |
+| Message | Direct reliable Message writes use provider writability/backpressure checks. If a Message packet is explicitly passed through the queue policy, it remains eligible until full. |
 
-No mode bypasses the UDP cutoff or hard packet/byte bounds. Even `important()` UDP packets can be
+No mode bypasses the Datagram cutoff or hard packet/byte bounds. Even `important()` Datagram packets can be
 rejected by the admission policy. Send critical events over the appropriate reliable transport;
-`important()` does not make UDP reliable. To change congestion admission, register an application
+`important()` does not make Datagram delivery reliable. To change congestion admission, register an application
 `OutboundQueuePolicy` implementation with `@Component` or `@Bean` in the bootstrap scan path and
 an active profile. A custom policy can inspect the transport and delivery mode when needed.
 
@@ -489,7 +483,7 @@ If policy validation rejects it, the previous packet and its accounting are rest
 
 `OutboundQueuePolicy.applyPolicy(queue, packet, capacityExceeded)` returns a `Decision` enum.
 The queue supplies `capacityExceeded` after accounting for packet count, serialized bytes and any
-eligible replacement. All UDP-specific admission and silence rules live in
+eligible replacement. All Datagram-specific admission and silence rules live in
 `DefaultOutboundQueuePolicy`; the queue applies decisions uniformly to every transport.
 
 | Policy decision | Behavior |
@@ -498,7 +492,7 @@ eligible replacement. All UDP-specific admission and silence rules live in
 | `REJECT` | Return a visible rejection, counted as capacity when a hard bound is exceeded, otherwise as policy. |
 | `REJECT_SILENTLY` | Return the same rejection category without a rejection warning; counters remain active. |
 
-Custom policies may return `ACCEPT` to allow UDP above 90%, or choose visible/silent rejection for
+Custom policies may return `ACCEPT` to allow Datagram packets above 90%, or choose visible/silent rejection for
 any transport. No decision can bypass hard bounds. Decisions and admission results are enum
 constants, so normal acceptance and rejection require no result allocation or congestion exception.
 
@@ -513,16 +507,14 @@ to it and preserves the result. Both basic and enhanced delivery use the same ad
 | `POLICY_REJECTED` / `SILENTLY_POLICY_REJECTED` | Count a policy drop; warn only for `POLICY_REJECTED`. |
 
 Expected policy and hard-capacity rejections never throw, for any transport or delivery mode.
-The default policy silently rejects UDP at 90% occupancy or a hard packet/byte bound; TCP capacity
+The default policy silently rejects Datagram packets at 90% occupancy or a hard packet/byte bound; Stream capacity
 rejections remain visible. Connection/network counters stay active; per-queue diagnostics remain
 monitor-gated. Unexpected failures retain their existing error logging. Responses without options
 retain basic FIFO behavior with no expiry or replacement and allocate neither delivery options
 nor enhanced queue bookkeeping.
 
-The `Priority` enum, priority record component and `withPriority(...)` have been removed.
-Existing factory calls remain valid. Direct construction now uses
-`new DeliveryOptions(mode, key, lifetime)`; move any former priority-based admission rules into
-an `OutboundQueuePolicy` implementation.
+Construct delivery options with `new DeliveryOptions(mode, key, lifetime)`
+or the supplied factories. Use an `OutboundQueuePolicy` for custom admission rules.
 
 These modes govern queued-message behavior, not end-to-end acknowledgement or durable storage. Writer-claimed
 packets cannot be replaced. The current direct reliable Message-channel output bypasses these queue semantics.
@@ -734,7 +726,7 @@ The WebSocket listener is started only when its port is configured.
 | Control frames | Ping receives a pong with the same payload; close receives a close reply. These frames do not create Player records. |
 | Extensions | WebSocket compression extensions are not negotiated. TenIO packet compression is separate and must match the application codec. |
 | Application lifecycle | The first binary packet requests a connection; subsequent packets use the normal authenticated Player processing. Ping frames do not replace an application heartbeat for idle-player checks. |
-| Delivery options | Direct WebSocket writes do not use the TCP outbound queue's replacement or expiry semantics. |
+| Delivery options | Direct WebSocket writes do not use the Stream outbound queue's replacement or expiry semantics. |
 
 For WSS, set the WebSocket provider's `ssl` property to `true`, point `-Dkeystore.file.path` to a JKS
 keystore containing the server certificate and private key, and supply its password through
@@ -743,11 +735,9 @@ hostname used by clients and be trusted by them. Missing or invalid TLS configur
 startup. Do not use test keys or disable certificate verification in deployed clients.
 Application login and authorization remain required; an HTTP upgrade is not a player login.
 
-Example 7 includes a JDK WebSocket test client for login, fragmented movement, ping and close.
-
 ## Java Client SDK
 
-Use the official [TenIO Java Client SDK](https://github.com/congcoi123/tenio-java-client-sdk) to connect Java applications to TenIO servers. SDK **1.0.0** supports Java **7+**, manually registered event listeners, TCP/TLS, WebSocket, UDP and Zero/MessagePack payloads. It integrates with console applications, Swing, LibGDX and other Java frameworks. Server-side Core 2.0.0 requires Java 21 or later.
+Use the official [TenIO Java Client SDK](https://github.com/congcoi123/tenio-java-client-sdk) to connect Java applications to TenIO servers. SDK **1.0.0** supports Java **7+**, manually registered event listeners, TCP/TLS, WebSocket, UDP and Zero/MessagePack payloads. It integrates with console applications, Swing, LibGDX and other Java frameworks. The server requires Java 21 or later.
 
 Add the SDK dependency to your **client application's** `pom.xml`:
 
@@ -759,19 +749,18 @@ Add the SDK dependency to your **client application's** `pom.xml`:
 </dependency>
 ```
 
-Maven downloads it from [Maven Central](https://central.sonatype.com/artifact/io.github.congcoi123/tenio-client/1.0.0); no custom repository or local SDK build is required. The client does not need Core or Engine as runtime dependencies. Published external examples use the earlier framework line. The Shrine
-acceptance uses the pinned Java client SDK 1.0.1 checkout.
+Maven downloads it from [Maven Central](https://central.sonatype.com/artifact/io.github.congcoi123/tenio-client/1.0.0); no custom repository or local SDK build is required. The client does not need Core or Engine as runtime dependencies. Use matching client and server packet framing and application message contracts.
 
-See the [SDK README](https://github.com/congcoi123/tenio-java-client-sdk#readme) for connection setup, listener registration and event pumping. [Example 14](https://github.com/congcoi123/tenio-examples#example-14-standalone-java-client-sdk) demonstrates server/client integration.
+See the [SDK README](https://github.com/congcoi123/tenio-java-client-sdk#readme) for connection setup, listener registration and event pumping.
 
 ## Standalone and Framework integrations
 
 ### Standalone Java application
 
-The standalone entry point remains `ApplicationLauncher.run(MyServer.class, args)`.
+The standalone entry point is `ApplicationLauncher.run(MyServer.class, args)`.
 The runtime module supplies framework networking and bootstrap; no Spring Boot,
 Micronaut, Quarkus or Vert.x framework is required. The executable application
-owns its main class, as before. Preserve the application classpath (including
+owns its main class. Preserve the application classpath (including
 runtime module dependencies); do not try to execute the parent POM or a thin
 runtime JAR as a self-contained executable.
 
@@ -793,7 +782,7 @@ The process-level launcher tests exercise this contract in separate JVMs.
 For the complete public build, run `mvn clean verify checkstyle:check` from the
 repository root.
 
-Run TenIO inside the application framework you already use. The adapters connect the host's startup and shutdown lifecycle to TenIO. The 2.0.0 adapters use `tenio-runtime` 2.0.0. The tables list the framework versions configured by the adapter POMs. See [validation](docs/validation.md#application-integration) for the scope of each build. Linked external Examples walkthroughs target published 1.x.
+Run TenIO inside the application framework you already use. The adapters connect the host's startup and shutdown lifecycle to TenIO. The adapters use the matching `tenio-runtime` version. The tables list the framework versions configured by the adapter POMs. See [validation](docs/validation.md#application-integration) for the scope of each build.
 
 ### Framework integrations
 
@@ -805,7 +794,7 @@ Run TenIO inside the application framework you already use. The adapters connect
 | ------------------------- | --------------------- | -------------------- | ------------ |
 | `2.0.0`          | `2.0.0`      | `4.2.0`              | `21`         |
 
-[Integration manual](integrations/spring-boot/README.md) · [Example 15 · Spring Boot leaderboard](https://github.com/congcoi123/tenio-examples/blob/master/docs/example15.md)
+[Integration manual](integrations/spring-boot/README.md)
 
 ### Micronaut
 
@@ -815,7 +804,7 @@ Run TenIO inside the application framework you already use. The adapters connect
 | ----------------------- | --------------------- | ------------------ | ------------ |
 | `2.0.0`        | `2.0.0`      | `4.9.4`            | `21`         |
 
-[Integration manual](integrations/micronaut/README.md) · [Example 16 · Micronaut greeting](https://github.com/congcoi123/tenio-examples/blob/master/docs/example16.md)
+[Integration manual](integrations/micronaut/README.md)
 
 ### Quarkus
 
@@ -825,7 +814,7 @@ Run TenIO inside the application framework you already use. The adapters connect
 | --------------------- | --------------------- | ------------------- | ------------ |
 | `2.0.0`      | `2.0.0`      | `3.33.5` (JVM mode) | `21`         |
 
-[Integration manual](integrations/quarkus/README.md) · [Example 17 · Quarkus greeting](https://github.com/congcoi123/tenio-examples/blob/master/docs/example17.md)
+[Integration manual](integrations/quarkus/README.md)
 
 ### Vert.x
 
@@ -835,18 +824,16 @@ Run TenIO inside the application framework you already use. The adapters connect
 | -------------------- | --------------------- | --------------- | ------------ |
 | `2.0.0`     | `2.0.0`      | `5.0.12`        | `21`         |
 
-[Integration manual](integrations/vertx/README.md) · [Example 18 · Vert.x greeting](https://github.com/congcoi123/tenio-examples/blob/master/docs/example18.md)
+[Integration manual](integrations/vertx/README.md)
 
 ## Guides and examples
 
+- [Transport data flow](docs/transports/data-flow.md): inbound framing, admission, command execution and outbound delivery.
 - [Framework services guide](./docs/framework-services.md): command execution, recovery,
   response delivery, performance history, room discovery and replicated state.
 - [Server initialization example](./docs/examples/ApplicationFeatures.java): room discovery and replicated state setup.
 - [Room command example](./docs/examples/ReadyCommand.java): ordered room mutation and state snapshots.
 - [Recovery policy example](./docs/examples/SnapshotRecovery.java): application handshake and recovery delivery.
-- [Published 1.2.1 server/client walkthrough](https://github.com/congcoi123/tenio-examples#example-13-framework-services):
-  historical framework services and client protocol example, not a runnable 2.0 example.
-  Use the candidate-matched examples above for the current API.
 - [Validation](./docs/validation.md): regression coverage, integration checks and benchmark scope.
 - [Benchmarks and headless workloads](benchmarks/README.md): reproducible pressure tests,
   workload commands, and measured results.
@@ -863,9 +850,6 @@ Java 21+
 ## License
 TenIO is available under the [MIT License](./LICENSE).
 
-## Changelog
-See the [changelog](./CHANGELOG.md) for version history.
-
 ## Contributing
 See the [checklist](./CHECKLIST.md) and [contribution guide](./CONTRIBUTING.md).
 
@@ -874,14 +858,13 @@ See the [checklist](./CHECKLIST.md) and [contribution guide](./CONTRIBUTING.md).
 
 `tenio-core` is the root Maven parent. Applications depend on `tenio-runtime`
 2.0.0 and add `tenio-cluster` 2.0.0 when private peer messaging is needed.
-The reactor builds eight JARs, including Cluster. Keep source-built 2.0.0
-artifacts in an isolated Maven repository for verification. Publication
-is pending.
+The reactor builds eight JARs, including Cluster. Build matching source
+artifacts in an isolated Maven repository and use that repository for consumers.
 
 For an isolated build from the repository root:
 
 ```cmd
-set "TENIO_M2=%TEMP%\tenio-migration-%RANDOM%-%RANDOM%"
+set "TENIO_M2=%TEMP%\tenio-build-%RANDOM%-%RANDOM%"
 mvn.cmd "-Dmaven.repo.local=%TENIO_M2%" install
 ```
 

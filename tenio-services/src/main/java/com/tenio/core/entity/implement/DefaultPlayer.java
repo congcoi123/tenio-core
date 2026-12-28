@@ -44,6 +44,11 @@ import java.util.function.Consumer;
  */
 public class DefaultPlayer implements PlayerOwnership {
 
+  /**
+   * Milliseconds per second for disconnected player expiry.
+   */
+  private static final long MILLIS_PER_SECOND = 1000L;
+
   private final String identity;
   private final Map<String, Object> properties;
   private final AtomicReference<PlayerState> state;
@@ -215,7 +220,7 @@ public class DefaultPlayer implements PlayerOwnership {
   @Override
   public boolean isReconnectGracePeriodExpired() {
     return maxIdleTimeInSecond > 0 && connection == null && disconnectedTime > 0L &&
-        now() - disconnectedTime >= maxIdleTimeInSecond * 1000L;
+        now() - disconnectedTime >= maxIdleTimeInSecond * MILLIS_PER_SECOND;
   }
 
   @Override

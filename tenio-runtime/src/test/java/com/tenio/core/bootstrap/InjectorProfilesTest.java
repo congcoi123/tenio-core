@@ -250,7 +250,7 @@ class InjectorProfilesTest {
     assertNull(consumer.optionalQualifiedGame);
     assertNull(consumer.optionalNamedGame);
     assertNull(consumer.optionalNullProduct);
-    assertNull(consumer.asynchronousGame);
+    assertNull(consumer.profiledGame);
     assertNull(consumer.optionalMissing);
     assertNull(consumer.namedProduct);
     assertNull(consumer.bothProfiles);
@@ -271,7 +271,7 @@ class InjectorProfilesTest {
     assertInstanceOf(FieldFixtures.GameService.class, consumer.game);
     assertSame(consumer.game, consumer.optionalQualifiedGame);
     assertEquals("named-game", consumer.optionalNamedGame.name());
-    assertSame(consumer.game, consumer.asynchronousGame);
+    assertSame(consumer.game, consumer.profiledGame);
     assertEquals("named-world", consumer.namedProduct.name());
     assertSame(injector.getClassBeansMap().get(new BeanClass(FieldFixtures.Product.class, "world")), consumer.namedProduct);
     assertNull(consumer.bothProfiles);
@@ -292,7 +292,7 @@ class InjectorProfilesTest {
     assertInstanceOf(FieldFixtures.GameService.class, consumer.game);
     assertSame(consumer.game, consumer.optionalGame);
     assertSame(consumer.game, consumer.optionalQualifiedGame);
-    assertSame(consumer.game, consumer.asynchronousGame);
+    assertSame(consumer.game, consumer.profiledGame);
     assertSame(consumer.namedProduct, consumer.bothProfiles);
     assertSame(injector.getBean(FieldFixtures.Product.class), consumer.defaultProduct);
   }

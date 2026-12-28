@@ -36,6 +36,26 @@ import java.util.function.LongSupplier;
 public final class CommandLimits {
 
     /**
+     * Initial capacity of the access-ordered rate limit bucket map.
+     */
+    private static final int BUCKET_INITIAL_CAPACITY = 16;
+
+    /**
+     * Load factor for the rate-limit bucket map.
+     */
+    private static final float BUCKET_LOAD_FACTOR = 0.75f;
+
+    /**
+     * Nanoseconds per second for rate limit token replenishment.
+     */
+    private static final long NANOS_PER_SECOND = 1_000_000_000L;
+
+    /**
+     * Maximum expired bucket entries examined per request.
+     */
+    private static final int EXPIRATION_SCAN_LIMIT = 8;
+
+    /**
      * Records accepted and rejected requests for a single command rate-limit rule.
      *
      * @param accepted accepted requests
@@ -141,9 +161,12 @@ public final class CommandLimits {
      */
     private static final class Rule {
 
+        /**
+         * Maximum tracked identities in the command rate limiter.
+         */
         private static final int MAX_IDENTITIES = 65536;
 
-        private final LinkedHashMap<Object, Bucket> buckets = new LinkedHashMap<>(16, 0.75f, true);
+        private final LinkedHashMap<Object, Bucket> buckets = new LinkedHashMap<>(BUCKET_INITIAL_CAPACITY, BUCKET_LOAD_FACTOR, true);
         private final int rate;
         private final int burst;
         private final long refillNanos;
@@ -153,14 +176,14 @@ public final class CommandLimits {
         Rule(int rate, int burst) {
             this.rate = rate;
             this.burst = burst;
-            refillNanos = (long) Math.ceil(burst * 1_000_000_000.0 / rate);
+            refillNanos = (long) Math.ceil(burst * (double) NANOS_PER_SECOND / rate);
         }
 
         synchronized boolean allow(Object identity, LongSupplier clock) {
             long now = clock.getAsLong();
             // Once full, a bucket is equivalent to a new identity.
             // Bound cleanup work per request after a quiet period.
-            for (int i = 0; i < 8 && !buckets.isEmpty(); i++) {
+            for (int i = 0; i < EXPIRATION_SCAN_LIMIT && !buckets.isEmpty(); i++) {
                 if (now - buckets.firstEntry().getValue().time() < refillNanos) {
                     break;
                 }
@@ -172,7 +195,7 @@ public final class CommandLimits {
                 return false;
             }
             double tokens = previous == null ? burst : Math.min(burst,
-                    previous.tokens() + (now - previous.time()) * (double) rate / 1_000_000_000);
+                    previous.tokens() + (now - previous.time()) * (double) rate / NANOS_PER_SECOND);
             if (tokens < 1) {
                 buckets.put(identity, new Bucket(now, tokens));
                 rejected++;

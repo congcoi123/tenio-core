@@ -35,6 +35,22 @@ import java.util.Optional;
  * @since 2.0.0
  */
 public final class ProbeDatagramSchema implements TransportConfigurationSchema {
+
+    /**
+     * Default canary datagram payload ceiling.
+     */
+    private static final int DEFAULT_PAYLOAD_BYTES = 4096;
+
+    /**
+     * Maximum configurable canary datagram payload ceiling.
+     */
+    private static final int MAX_PAYLOAD_BYTES = 8192;
+
+    /**
+     * Maximum complete datagram bytes supported by the canary protocol.
+     */
+    private static final int MAX_PROTOCOL_PAYLOAD_BYTES = 1024;
+
     /** Creates the external datagram schema. */
     public ProbeDatagramSchema() {
     }
@@ -46,7 +62,7 @@ public final class ProbeDatagramSchema implements TransportConfigurationSchema {
 
     @Override
     public Map<String, TransportOption> options() {
-        return Map.of("receive-ceiling", TransportOption.integer(4096, 1, 8192));
+        return Map.of("receive-ceiling", TransportOption.integer(DEFAULT_PAYLOAD_BYTES, 1, MAX_PAYLOAD_BYTES));
     }
 
     @Override
@@ -62,6 +78,6 @@ public final class ProbeDatagramSchema implements TransportConfigurationSchema {
     @Override
     public int datagramReceiveLimit(Map<String, String> options, Map<String, String> peerOptions) {
         // The probe protocol independently bounds its complete datagrams, regardless of peer buffers.
-        return 1024;
+        return MAX_PROTOCOL_PAYLOAD_BYTES;
     }
 }

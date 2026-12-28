@@ -38,7 +38,7 @@ import java.nio.ByteBuffer;
 import org.junit.jupiter.api.Test;
 
 /**
- * Exercises legacy tcp packet encoder behavior through {@code usesLegacyEncoderOnCopyAndEnablesStreamLengthPrefix}.
+ * Exercises legacy stream packet encoder behavior through {@code usesLegacyEncoderOnCopyAndEnablesStreamLengthPrefix}.
  */
 class StreamPacketEncoderTest {
 

@@ -48,6 +48,16 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For ServerCommand")
 class ServerCommandTest {
 
+  /**
+   * Latch wait seconds for this fixture.
+   */
+  private static final int LATCH_WAIT_SECONDS = 3;
+
+  /**
+   * Poll wait seconds for this fixture.
+   */
+  private static final int POLL_WAIT_SECONDS = 3;
+
     /**
      * Creates a test instance for JUnit.
      */
@@ -111,7 +121,7 @@ class ServerCommandTest {
     var exited = new AtomicBoolean();
     var command = new ServerCommand(stopped::countDown, () -> true, code -> exited.set(true));
     command.execute(List.of("stop"));
-    assertTrue(stopped.await(3, TimeUnit.SECONDS));
+    assertTrue(stopped.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
     assertFalse(exited.get());
   }
 
@@ -126,8 +136,8 @@ class ServerCommandTest {
     var command = new ServerCommand(() -> actions.add("shutdown"), () -> true,
         code -> actions.add("exit " + code));
     command.execute(List.of("restart"));
-    assertEquals("shutdown", actions.poll(3, TimeUnit.SECONDS));
-    assertEquals("exit 75", actions.poll(3, TimeUnit.SECONDS));
+    assertEquals("shutdown", actions.poll(POLL_WAIT_SECONDS, TimeUnit.SECONDS));
+    assertEquals("exit 75", actions.poll(POLL_WAIT_SECONDS, TimeUnit.SECONDS));
   }
 
   /**

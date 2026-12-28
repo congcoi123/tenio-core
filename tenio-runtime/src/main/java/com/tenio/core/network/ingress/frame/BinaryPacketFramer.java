@@ -34,7 +34,6 @@ import com.tenio.core.network.codec.packet.PendingPacket;
 import com.tenio.core.network.codec.packet.ProcessedPacket;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.transport.legacy.protocol.StreamPacketFramer;
 import java.nio.ByteBuffer;
 
 /**
@@ -42,7 +41,7 @@ import java.nio.ByteBuffer;
  *
  * @since 0.6.7
  */
-public final class BinaryPacketFramer implements StreamPacketFramer {
+public final class BinaryPacketFramer {
 
   /**
    * Creates a framer for TenIO packets carried over a byte stream.
@@ -97,12 +96,6 @@ public final class BinaryPacketFramer implements StreamPacketFramer {
     }
 
     context.setPacketReadState(readState);
-  }
-
-  /** {@inheritDoc} */
-  @Override
-  public void frame(Connection connection, byte[] bytes) {
-    framing(connection, bytes);
   }
 
   /**

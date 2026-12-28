@@ -51,6 +51,11 @@ import org.junit.jupiter.api.Test;
 class SerialPacketIngressTest {
 
     /**
+     * Latch wait seconds for this fixture.
+     */
+    private static final int LATCH_WAIT_SECONDS = 4;
+
+    /**
      * Creates a test instance for JUnit.
      */
     SerialPacketIngressTest() {
@@ -122,7 +127,7 @@ class SerialPacketIngressTest {
       }, 2, 4);
       try {
         ingress.submit(new byte[] {1, 1, 1});
-        assertTrue(entered.await(4, TimeUnit.SECONDS));
+        assertTrue(entered.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
         assertThrows(RejectedExecutionException.class, () -> ingress.submit(new byte[2]));
         ingress.submit(new byte[] {2});
         assertThrows(RejectedExecutionException.class, () -> ingress.submit(new byte[1]));
@@ -195,7 +200,7 @@ class SerialPacketIngressTest {
 
   private static void await(CountDownLatch latch) {
     try {
-      assertTrue(latch.await(4, TimeUnit.SECONDS), "test must release the callback");
+      assertTrue(latch.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS), "test must release the callback");
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();
       throw new IllegalStateException(interrupted);

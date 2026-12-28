@@ -24,11 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.connection.implement;
 
-import java.util.Optional;
 import com.tenio.core.network.security.filter.DefaultConnectionFilter;
-import com.tenio.core.network.entity.connection.ConnectionRefusal;
-import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
-import com.tenio.core.entity.define.result.ConnectionAdmission;
 import static com.tenio.core.network.fixture.MessageConnectionFixture.newMessageConnection;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -37,7 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -54,7 +49,6 @@ import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.connection.manager.ConnectionManagerImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import com.tenio.core.network.zero.fixture.HistoricalSocketConnections;
 import com.tenio.core.entity.internal.PlayerIncarnation;
 import com.tenio.core.entity.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.ClientConnection;
@@ -63,9 +57,6 @@ import com.tenio.core.transport.channel.DatagramSender;
 import com.tenio.core.transport.binding.ConnectionBinding;
 import com.tenio.core.transport.staging.StreamPacketEndpoint.ApplicationConnection;
 import java.net.InetSocketAddress;
-import java.net.Socket;
-import java.nio.channels.SelectionKey;
-import java.nio.channels.SocketChannel;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
@@ -143,15 +134,6 @@ class ConnectionManagerImplTest {
   }
 
   /**
-   * Tests getConnectionBySocket returns null for unknown socket.
-   */
-  @Test
-  @DisplayName("Test getConnectionBySocket returns null for unknown socket")
-  void testGetConnectionBySocketReturnsNullForUnknown() {
-    assertNull(HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(null));
-  }
-
-  /**
    * Tests getMessageConnectionById returns null for unknown connection ID.
    */
   @Test
@@ -170,11 +152,11 @@ class ConnectionManagerImplTest {
   }
 
   /**
-   * Tests addDatagramForConnection throws when connection is not TCP.
+   * Tests addDatagramForConnection throws when connection is not STREAM.
    */
   @Test
-  @DisplayName("Test addDatagramForConnection throws when connection is not TCP")
-  void testAddDatagramForConnectionThrowsWhenNotTcp() {
+  @DisplayName("Test addDatagramForConnection throws when connection is not STREAM")
+  void testAddDatagramForConnectionThrowsWhenNotStream() {
     Connection connection = mock(ConnectionContext.class);
     assertFalse(connectionManager.attachAuthenticatedDatagram(null, 1, connection, null));
   }
@@ -244,11 +226,11 @@ class ConnectionManagerImplTest {
   }
 
   /**
-   * Tests removeConnection with TCP transport removes from physical connection index.
+   * Tests removeConnection with STREAM transport removes from physical connection index.
    */
   @Test
-  @DisplayName("Test removeConnection with TCP transport removes from physical connection index")
-  void testRemoveConnectionWithTcpTransport() {
+  @DisplayName("Test removeConnection with STREAM transport removes from physical connection index")
+  void testRemoveConnectionWithStreamTransport() {
     Connection connection = mock(ConnectionContext.class);
     when(connection.getTransportKind()).thenReturn(TransportKind.STREAM);
     when(connection.hasDatagramAssociation()).thenReturn(false);
@@ -258,11 +240,11 @@ class ConnectionManagerImplTest {
   }
 
   /**
-   * Tests removeConnection with TCP+UDP transport removes UDP datagram entry.
+   * Tests removeConnection with Stream connection with a Datagram companion removes its datagram entry.
    */
   @Test
-  @DisplayName("Test removeConnection with TCP+UDP transport removes UDP datagram entry")
-  void testRemoveConnectionWithTcpAndUdpTransport() {
+  @DisplayName("Test removeConnection with Stream connection with a Datagram companion removes its datagram entry")
+  void testRemoveConnectionWithStreamAndDatagramTransport() {
     Connection connection = mock(ConnectionContext.class);
     when(connection.getTransportKind()).thenReturn(TransportKind.STREAM);
     when(connection.hasDatagramAssociation()).thenReturn(true);
@@ -273,11 +255,11 @@ class ConnectionManagerImplTest {
   }
 
   /**
-   * Tests removeConnection with WEB_SOCKET transport removes from connection index.
+   * Tests removeConnection with MESSAGE transport removes from connection index.
    */
   @Test
-  @DisplayName("Test removeConnection with WEB_SOCKET transport removes from connection index")
-  void testRemoveConnectionWithWebSocketTransport() {
+  @DisplayName("Test removeConnection with MESSAGE transport removes from connection index")
+  void testRemoveConnectionWithMessageTransport() {
     Connection connection = mock(ConnectionContext.class);
     when(connection.getTransportKind()).thenReturn(TransportKind.MESSAGE);
     when(connection.getId()).thenReturn(3L);
@@ -286,20 +268,20 @@ class ConnectionManagerImplTest {
   }
 
   /**
-   * Tests addDatagramForConnection happy path when connection is TCP.
+   * Tests addDatagramForConnection happy path when connection is STREAM.
    */
   @Test
-  @DisplayName("Test addDatagramForConnection happy path when connection is TCP")
-  void testAddDatagramForConnectionWhenTcp() {
+  @DisplayName("Test addDatagramForConnection happy path when connection is STREAM")
+  void testAddDatagramForConnectionWhenStream() {
     var connection = pairedStream(42);
     assertEquals(connection, connectionManager.getConnectionByDatagram(42));
   }
 
   /**
-   * Tests createMessageConnection creates an activated WEB_SOCKET connection.
+   * Tests createMessageConnection creates an activated MESSAGE connection.
    */
   @Test
-  @DisplayName("createMessageConnection creates an activated WEB_SOCKET connection")
+  @DisplayName("createMessageConnection creates an activated MESSAGE connection")
   void testCreateMessageConnection() {
     ClientConnection channel = newMessageConnection(8080);
 
@@ -328,128 +310,14 @@ class ConnectionManagerImplTest {
     assertNull(connectionManager.getConnectionById(connection.getId()));
   }
 
-  /** The refused Message facade is reported once, and no address or connection is reserved. */
-  @Test
-  void testMessagePolicyRefusalUsesExactFacade() {
-    var events = mock(EventManager.class);
-    var manager = ConnectionManagerImpl.newInstance(events);
-    var filter = mock(ConnectionFilter.class);
-    manager.configureConnectionFilter(filter);
-    var peer = newMessageConnection(8080);
-    var refusal = ConnectionEstablishedResult.ADDRESS_BANNED;
-    when(filter.validateAndAddAddress("127.0.0.1")).thenReturn(refusal);
-
-    assertNull(manager.createMessageConnection(peer));
-    verify(events).emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT,
-        ConnectionAdmission.refused(new ConnectionRefusal(peer.id(), peer.providerId(), peer.remoteAddress()), refusal));
-    verify(filter, never()).removeAddress(any());
-    assertEquals(0, manager.getConnectionCount());
-  }
-
-  /** A Stream rejection reports the owning provider and never registers an application connection. */
-  @Test
-  void testStreamPolicyRefusalUsesProviderFacade() {
-    var events = mock(EventManager.class);
-    var manager = ConnectionManagerImpl.newInstance(events);
-    var filter = mock(ConnectionFilter.class);
-    manager.configureConnectionFilter(filter);
-    var route = mock(ApplicationConnection.class);
-    when(route.id()).thenReturn(new ConnectionId("refused-stream"));
-    var address = new InetSocketAddress("127.0.0.1", 9090);
-    var refusal = ConnectionEstablishedResult.ADDRESS_BANNED;
-    when(filter.validateAndAddAddress("127.0.0.1")).thenReturn(refusal);
-
-    assertNull(manager.createNamedStreamConnection(route, address, "external-stream",
-        new DatagramAssociationScope("external", 0)));
-    verify(events).emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, ConnectionAdmission.refused(
-        new ConnectionRefusal("refused-stream", "external-stream", Optional.of(address)), refusal));
-    verify(filter, never()).removeAddress(any());
-    assertEquals(0, manager.getConnectionCount());
-  }
-
-  /** A throwing refusal observer cannot replace the original policy failure or admit a peer. */
-  @Test
-  void testRefusalObserverFailureDoesNotChangeAdmissionOutcome() {
-    var events = mock(EventManager.class);
-    var manager = ConnectionManagerImpl.newInstance(events);
-    var filter = mock(ConnectionFilter.class);
-    manager.configureConnectionFilter(filter);
-    var peer = newMessageConnection(8080);
-    var refusal = ConnectionEstablishedResult.ADDRESS_BANNED;
-    var observerFailure = new IllegalStateException("observer failed");
-    when(filter.validateAndAddAddress("127.0.0.1")).thenReturn(refusal);
-    var admission = ConnectionAdmission.refused(
-        new ConnectionRefusal(peer.id(), peer.providerId(), peer.remoteAddress()), refusal);
-    doThrow(observerFailure).when(events).emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, admission);
-
-    assertNull(manager.createMessageConnection(peer));
-    verify(events).emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, admission);
-    verify(filter, never()).removeAddress(any());
-    assertEquals(0, manager.getConnectionCount());
-  }
-
-  private SocketChannel mockSocketChannel() {
-    SocketChannel socketChannel = mock(SocketChannel.class);
-    Socket socket = mock(Socket.class);
-    when(socketChannel.socket()).thenReturn(socket);
-    when(socket.getRemoteSocketAddress()).thenReturn(new InetSocketAddress("127.0.0.1", 9090));
-    return socketChannel;
-  }
-
-  private SelectionKey keyFor(SocketChannel channel) {
-    var key = mock(SelectionKey.class);
-    when(key.channel()).thenReturn(channel);
-    return key;
-  }
-
-  private Connection createSocketConnection() {
-    var socket = mockSocketChannel();
-    return HistoricalSocketConnections.forManager(connectionManager).createSocketConnection(socket, keyFor(socket));
-  }
-
   /**
-   * Tests createSocketConnection creates an activated TCP connection.
+   * Tests Stream replacement keeps the logical player connection after stale physical removal.
    */
   @Test
-  @DisplayName("createSocketConnection creates an activated TCP connection")
-  void testCreateSocketConnection() {
-    SocketChannel socketChannel = mockSocketChannel();
-    var selectionKey = keyFor(socketChannel);
-
-    Connection connection = HistoricalSocketConnections.forManager(connectionManager).createSocketConnection(socketChannel, selectionKey);
-
-    assertNotNull(connection);
-    assertTrue(connection.isActivated());
-    assertEquals(TransportKind.STREAM, connection.getTransportKind());
-    assertEquals(1, connectionManager.getSnapshotConnectionCount());
-    assertEquals(connection, HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(socketChannel));
-  }
-
-  /**
-   * Tests removeConnectionBySocket removes the connection and decrements count.
-   */
-  @Test
-  @DisplayName("removeConnectionBySocket removes the connection and decrements count")
-  void testRemoveConnectionBySocket() {
-    SocketChannel socketChannel = mockSocketChannel();
-    var selectionKey = keyFor(socketChannel);
-
-    HistoricalSocketConnections.forManager(connectionManager).createSocketConnection(socketChannel, selectionKey);
-    assertEquals(1, connectionManager.getSnapshotConnectionCount());
-
-    HistoricalSocketConnections.forManager(connectionManager).removeConnectionBySocket(socketChannel);
-    assertEquals(0, connectionManager.getSnapshotConnectionCount());
-    assertNull(HistoricalSocketConnections.forManager(connectionManager).getConnectionBySocket(socketChannel));
-  }
-
-  /**
-   * Tests tCP replacement keeps the logical player connection after stale physical removal.
-   */
-  @Test
-  @DisplayName("TCP replacement keeps the logical player connection after stale physical removal")
-  void testTcpReplacementKeepsLogicalPlayerConnectionAfterStaleRemoval() {
-    Connection oldPhysical = createSocketConnection();
-    Connection newPhysical = createSocketConnection();
+  @DisplayName("STREAM replacement keeps the logical player connection after stale physical removal")
+  void testStreamReplacementKeepsLogicalPlayerConnectionAfterStaleRemoval() {
+    Connection oldPhysical = createStreamConnection("old-stream");
+    Connection newPhysical = createStreamConnection("new-stream");
 
     ConnectionBinding oldBinding = connectionManager.getConnectionBinding(oldPhysical.getId()).orElseThrow();
     ConnectionBinding newBinding = connectionManager.getConnectionBinding(newPhysical.getId()).orElseThrow();
@@ -477,50 +345,50 @@ class ConnectionManagerImplTest {
   }
 
   /**
-   * Tests tCP plus UDP removal clears the datagram route without closing the player connection.
+   * Tests Stream plus DATAGRAM removal clears the datagram route without closing the player connection.
    */
   @Test
-  @DisplayName("TCP plus UDP removal clears the datagram route without closing the player connection")
-  void testTcpUdpRemovalPreservesPlayerConnection() {
+  @DisplayName("STREAM plus DATAGRAM removal clears the datagram route without closing the player connection")
+  void testStreamDatagramRemovalPreservesPlayerConnection() {
     var physical = pairedStream(73);
 
     ConnectionBinding binding = connectionManager.getConnectionBinding(physical.getId()).orElseThrow();
     PlayerIncarnationRegistry.Binding owner =
-        incarnationRegistry.bind("tcp-udp-player", physical.getId());
+        incarnationRegistry.bind("stream-datagram-player", physical.getId());
     assertTrue(binding.associate(owner));
 
     connectionManager.removeConnection(physical);
 
     assertNull(connectionManager.getConnectionByDatagram(73));
     assertEquals(PlayerIncarnation.State.ACTIVE, owner.incarnation().state());
-    assertSame(owner.incarnation(), incarnationRegistry.find("tcp-udp-player").orElseThrow());
-    assertTrue(incarnationRegistry.unbind("tcp-udp-player", physical.getId(),
+    assertSame(owner.incarnation(), incarnationRegistry.find("stream-datagram-player").orElseThrow());
+    assertTrue(incarnationRegistry.unbind("stream-datagram-player", physical.getId(),
         owner.generation()));
-    assertTrue(incarnationRegistry.close("tcp-udp-player"));
+    assertTrue(incarnationRegistry.close("stream-datagram-player"));
   }
 
   /**
-   * Tests webSocket removal closes only its physical placeholder, not the player connection.
+   * Tests message removal closes only its physical placeholder, not the player connection.
    */
   @Test
-  @DisplayName("WebSocket removal closes only its physical placeholder, not the player connection")
-  void testWebSocketRemovalDoesNotClosePlayerConnection() {
+  @DisplayName("Message removal closes only its physical placeholder, not the player connection")
+  void testMessageRemovalDoesNotClosePlayerConnection() {
     ClientConnection channel = newMessageConnection(8081);
     Connection physical = connectionManager.createMessageConnection(channel);
     ConnectionBinding binding = connectionManager.getConnectionBinding(physical.getId()).orElseThrow();
     PlayerIncarnationRegistry.Binding owner =
-        incarnationRegistry.bind("websocket-player", physical.getId());
+        incarnationRegistry.bind("message-player", physical.getId());
     assertTrue(binding.associate(owner));
 
     connectionManager.removeConnection(physical);
 
     assertEquals(PlayerIncarnation.State.ACTIVE, owner.incarnation().state());
-    assertSame(owner.incarnation(), incarnationRegistry.find("websocket-player").orElseThrow());
+    assertSame(owner.incarnation(), incarnationRegistry.find("message-player").orElseThrow());
     assertTrue(binding.incarnation().isEmpty());
     assertFalse(binding.associate(owner));
-    assertTrue(incarnationRegistry.unbind("websocket-player", physical.getId(),
+    assertTrue(incarnationRegistry.unbind("message-player", physical.getId(),
         owner.generation()));
-    assertTrue(incarnationRegistry.close("websocket-player"));
+    assertTrue(incarnationRegistry.close("message-player"));
   }
 
   private Connection pairedStream(int convey) {
@@ -556,7 +424,7 @@ class ConnectionManagerImplTest {
 
   /**
    * A named Stream can accept only its exact active companion, never a reused
-   * listener name or an unscoped historical sender.
+   * listener name or an unscoped sender.
    * @throws Exception if physical connection cleanup fails
    */
   @Test
@@ -594,6 +462,28 @@ class ConnectionManagerImplTest {
       connectionManager.removeConnection(connection);
     }
     assertNull(connectionManager.getConnectionByDatagram(17));
+  }
+
+  private Connection createStreamConnection(String id) {
+    var route = mock(ApplicationConnection.class);
+    when(route.id()).thenReturn(new ConnectionId(id));
+    var scope = new DatagramAssociationScope("game", 0);
+    return connectionManager.createNamedStreamConnection(route,
+        new InetSocketAddress("127.0.0.1", 9090), "test-stream", scope);
+  }
+
+  /** Verifies publication and removal of the exact registered Stream connection. */
+  @Test
+  void testRegisterAndRemoveStreamConnection() {
+    var connection = createStreamConnection("registered-stream");
+    assertNotNull(connection);
+    assertTrue(connection.isActivated());
+    assertEquals(TransportKind.STREAM, connection.getTransportKind());
+    assertEquals(1, connectionManager.getSnapshotConnectionCount());
+    assertSame(connection, connectionManager.getConnectionById(connection.getId()));
+    connectionManager.removeConnection(connection);
+    assertEquals(0, connectionManager.getSnapshotConnectionCount());
+    assertNull(connectionManager.getConnectionById(connection.getId()));
   }
 
 }

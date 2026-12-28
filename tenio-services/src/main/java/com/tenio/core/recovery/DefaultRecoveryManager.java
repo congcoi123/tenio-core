@@ -50,6 +50,21 @@ import java.util.function.Consumer;
  */
 public final class DefaultRecoveryManager implements RecoveryManager {
 
+    /**
+     * Number of secure random bytes in a recovery token.
+     */
+    private static final int TOKEN_BYTES = 32;
+
+    /**
+     * Maximum submitted recovery token length.
+     */
+    private static final int MAX_TOKEN_LENGTH = 64;
+
+    /**
+     * Maximum wait for recovery work to finish during shutdown.
+     */
+    private static final long SHUTDOWN_TIMEOUT_SECONDS = 5;
+
     private static final SecureRandom RANDOM = new SecureRandom();
     private final RecoveryPolicy policy;
     private final Clock clock;
@@ -101,7 +116,7 @@ public final class DefaultRecoveryManager implements RecoveryManager {
     }
 
     private static byte[] token() {
-        var token = new byte[32];
+        var token = new byte[TOKEN_BYTES];
         RANDOM.nextBytes(token);
         return token;
     }
@@ -243,7 +258,7 @@ public final class DefaultRecoveryManager implements RecoveryManager {
                 || credentials == null
                 || credentials.identity() == null
                 || credentials.token() == null
-                || credentials.token().length() > 64) {
+                || credentials.token().length() > MAX_TOKEN_LENGTH) {
             return null;
         }
         Entry entry = players.get(credentials.identity());
@@ -370,7 +385,7 @@ public final class DefaultRecoveryManager implements RecoveryManager {
         if (original == null) {
             return !closed;
         }
-        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS);
         while (!closed && entry(player) == original && original.claim != null) {
             long remaining = until - System.nanoTime();
             if (remaining <= 0) {

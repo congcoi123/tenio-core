@@ -44,6 +44,11 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Unit Test Cases For SystemCommandManager")
 class SystemCommandManagerTest {
 
+  /**
+   * Latch wait seconds for this fixture.
+   */
+  private static final int LATCH_WAIT_SECONDS = 2;
+
     /**
      * Creates a test instance for JUnit.
      */
@@ -187,7 +192,7 @@ class SystemCommandManagerTest {
     var handler = new BgCommandHandler();
     manager.registerCommand("bgcmd", handler);
     manager.invoke("bgcmd somearg");
-    assertTrue(handler.latch.await(2, TimeUnit.SECONDS));
+    assertTrue(handler.latch.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
     assertTrue(handler.executed);
   }
 

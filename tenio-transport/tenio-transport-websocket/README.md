@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/congcoi123/tenio"><img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat&logo=openjdk&logoColor=white" alt="Java 21 or newer"></a>
-  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO 2.0.0 source">
+  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO source">
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat" alt="MIT license"></a>
 </p>
 
@@ -38,8 +38,8 @@ Netty WebSocket listener and physical connection adapter.
 
 Direct reactor dependencies: [tenio-transport-spi](../tenio-transport-spi/README.md)
 
-Declares the specific Netty Common, Buffer, Transport, Handler and HTTP codec dependencies rather than netty-all. QUIC, HTTP/3 and WebTransport are intentionally outside 2.0.0. All WebSocket listeners are provided by `NettyMessageListenerProvider` through the reliable message SPI. This module owns TLS, handshake validation, frame reassembly, control frames, physical writes and physical retirement. Runtime routes reliable responses to
-the exact admitted message endpoint without a WebSocket-specific application route. Runtime supplies the application packet codec, admission and Player command dispatch. The shared integration tests run through the runtime reactor. Binary payloads are reassembled before delivery; empty binary payloads close with 1002, text closes with 1003, and ping/pong remains transport-owned. The retired runtime-owned bridge is retained only in benchmark test sources.
+Declares the specific Netty Common, Buffer, Transport, Handler and HTTP codec dependencies rather than netty-all. All WebSocket listeners are provided by `NettyMessageListenerProvider` through the reliable message SPI. This module owns TLS, handshake validation, frame reassembly, control frames, physical writes and physical retirement. Runtime routes reliable responses to
+the exact admitted message endpoint without a WebSocket-specific application route. Runtime supplies the application packet codec, admission and Player command dispatch. The shared integration tests run through the runtime reactor. Binary payloads are reassembled before delivery; empty binary payloads close with 1002, text closes with 1003, and ping/pong remains transport-owned.
 
 ## Named configuration
 
@@ -52,7 +52,7 @@ Named Message provider worker, buffer and SSL options remain in the validated pr
 
 ## Installation
 
-Build from the repository root using Java 21 and Maven. See the [installation guide](../../README.md#installation) for the 2.0.0 source coordinates.
+Build from the repository root using Java 21 and Maven. See the [installation guide](../../README.md#installation) for the source coordinates.
 
 ```cmd
 mvn.cmd -pl tenio-transport-websocket -am package
@@ -71,9 +71,6 @@ mvn clean verify checkstyle:check
 ## License
 
 TenIO is available under the [MIT License](../../LICENSE).
-
-## Changelog
-See the [changelog](../../CHANGELOG.md) for version history.
 
 ## Contributing
 See the [checklist](../../CHECKLIST.md) and [contribution guide](../../CONTRIBUTING.md).

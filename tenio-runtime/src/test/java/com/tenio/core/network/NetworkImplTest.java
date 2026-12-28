@@ -52,7 +52,8 @@ import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
-import com.tenio.core.network.jetty.JettyHttp;
+import com.tenio.core.http.HttpService;
+import com.tenio.core.http.HttpServiceProvider;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
 import com.tenio.core.transport.api.BoundMessageListener;
@@ -87,6 +88,11 @@ import org.mockito.Mockito;
 @DisplayName("Unit Test Cases For NetworkImpl")
 class NetworkImplTest {
 
+  /**
+   * Future wait seconds for this fixture.
+   */
+  private static final int FUTURE_WAIT_SECONDS = 6;
+
     /**
      * Creates a test instance for JUnit.
      */
@@ -95,7 +101,8 @@ class NetworkImplTest {
 
   private NetworkImpl service;
   private EventManager eventManager;
-  private JettyHttp jettyService;
+  private HttpService httpService;
+  private HttpServiceProvider httpProvider;
   private MessageEndpoint messageEndpoint;
 
   /**
@@ -107,12 +114,10 @@ class NetworkImplTest {
   void setUp() throws Exception {
     eventManager = EventManager.newInstance();
     service = (NetworkImpl) NetworkImpl.newInstance(eventManager);
-    jettyService = mock(JettyHttp.class);
+    httpService = mock(HttpService.class);
+    httpProvider = mock(HttpServiceProvider.class);
+    Mockito.lenient().when(httpProvider.create()).thenReturn(httpService);
     messageEndpoint = mock(MessageEndpoint.class);
-    // Inject mocks into private final fields
-    Field f1 = NetworkImpl.class.getDeclaredField("httpService");
-    f1.setAccessible(true);
-    f1.set(service, jettyService);
     Field endpoint = NetworkImpl.class.getDeclaredField("messageEndpoints");
     endpoint.setAccessible(true);
     endpoint.set(service, Map.of("web", messageEndpoint));
@@ -156,7 +161,7 @@ class NetworkImplTest {
   @DisplayName("Test activate() delegates to active sub-services")
   void testActivate() {
     assertDoesNotThrow(() -> service.activate());
-    verify(jettyService).activate();
+    Mockito.verifyNoInteractions(httpService, httpProvider);
     Mockito.verifyNoInteractions(messageEndpoint);
   }
 
@@ -230,10 +235,10 @@ class NetworkImplTest {
   @DisplayName("Test setHttpConfiguration() delegates to httpService")
   void testSetHttpConfiguration() {
     HttpServlet servlet = mock(HttpServlet.class);
-    assertDoesNotThrow(() -> service.setHttpConfiguration(16, "127.0.0.1", 8080,
+    assertDoesNotThrow(() -> service.setHttpConfiguration(httpProvider, 16, "127.0.0.1", 8080,
         Collections.singletonMap("test", servlet)));
-    verify(jettyService).setThreadPoolSize(16);
-    verify(jettyService).setPort(8080);
+    verify(httpService).setThreadPoolSize(16);
+    verify(httpService).setPort(8080);
   }
 
   /**
@@ -242,15 +247,15 @@ class NetworkImplTest {
   @Test
   void privateHttpConfigurationSelectsStrictLifecycleBeforeInitialization() {
     var servlets = Collections.singletonMap("test", mock(HttpServlet.class));
-    service.setHttpConfiguration(8, "127.0.0.1", 8080, servlets);
-    verify(jettyService).setBindAddress("127.0.0.1");
-    verify(jettyService).setThreadPoolSize(8);
-    verify(jettyService).setPort(8080);
-    verify(jettyService).setServletMap(servlets);
+    service.setHttpConfiguration(httpProvider, 8, "127.0.0.1", 8080, servlets);
+    verify(httpService).setBindAddress("127.0.0.1");
+    verify(httpService).setThreadPoolSize(8);
+    verify(httpService).setPort(8080);
+    verify(httpService).setServletMap(servlets);
     service.initialize();
-    verify(jettyService).initialize();
+    verify(httpService).initialize();
     assertThrows(IllegalArgumentException.class,
-        () -> service.setHttpConfiguration(8, "127.0.0.1", 8081, servlets));
+        () -> service.setHttpConfiguration(httpProvider, 8, "127.0.0.1", 8081, servlets));
   }
 
   /**
@@ -260,10 +265,49 @@ class NetworkImplTest {
   void privateHttpRejectsAbsentPortOrServletMapBeforeSelectingLifecycle() {
     var servlets = Collections.singletonMap("test", mock(HttpServlet.class));
     assertThrows(IllegalArgumentException.class,
-        () -> service.setHttpConfiguration(8, "127.0.0.1", 0, servlets));
+        () -> service.setHttpConfiguration(httpProvider, 8, "127.0.0.1", 0, servlets));
     assertThrows(IllegalArgumentException.class,
-        () -> service.setHttpConfiguration(8, "127.0.0.1", 8080, null));
-    verify(jettyService, Mockito.never()).setBindAddress("127.0.0.1");
+        () -> service.setHttpConfiguration(httpProvider, 8, "127.0.0.1", 8080, null));
+    verify(httpService, Mockito.never()).setBindAddress("127.0.0.1");
+  }
+
+  /** A partially initialized HTTP provider is retired without obscuring the startup failure. */
+  @Test
+  void httpInitializationFailureClosesPartialResources() {
+    service.setHttpConfiguration(httpProvider, 8, "127.0.0.1", 8080, Map.of());
+    var startup = new IllegalStateException("HTTP initialization failed");
+    var cleanup = new IllegalStateException("HTTP retirement failed");
+    Mockito.doThrow(startup).when(httpService).initialize();
+    Mockito.doThrow(cleanup).when(httpService).shutdown();
+
+    assertEquals(startup, assertThrows(IllegalStateException.class, service::initialize));
+    assertArrayEquals(new Throwable[]{cleanup}, startup.getSuppressed());
+    verify(httpService).shutdown();
+  }
+
+  /**
+   * HTTP provider failure during retirement cannot leave a bound Message listener running.
+   *
+   * @throws IOException if a fixture binding fails
+   */
+  @Test
+  void httpRetirementFailureDoesNotSkipMessageCleanup() throws IOException {
+    var provider = mock(MessageListenerProvider.class);
+    var listener = mock(BoundMessageListener.class);
+    var config = messageConfig();
+    when(provider.bind(Mockito.eq(config), Mockito.any())).thenReturn(listener);
+    when(listener.localAddress()).thenReturn(new InetSocketAddress(config.bindAddress(), config.port()));
+    service.setPacketEncoder(mock(BinaryPacketEncoder.class));
+    service.setPacketDecoder(mock(BinaryPacketDecoder.class));
+    service.configureMessageListener("web", new ConfiguredMessageListener(provider, config));
+    service.setHttpConfiguration(httpProvider, 8, "127.0.0.1", 8080, Map.of());
+    service.initialize();
+    service.start();
+    Mockito.doThrow(new IllegalStateException("HTTP retirement failed")).when(httpService).shutdown();
+
+    assertDoesNotThrow(service::shutdown);
+    verify(httpService).shutdown();
+    verify(listener).close();
   }
 
   /**
@@ -336,7 +380,7 @@ class NetworkImplTest {
     assertThrows(IllegalStateException.class, service::start);
     verify(listener).close();
     verify(listener, Mockito.never()).activate();
-    verify(jettyService, Mockito.never()).start();
+    verify(httpService, Mockito.never()).start();
   }
 
   /**
@@ -354,7 +398,7 @@ class NetworkImplTest {
     service.configureMessageListener("web", new ConfiguredMessageListener(provider, config));
     service.initialize();
     assertThrows(IllegalStateException.class, service::start);
-    verify(jettyService, Mockito.never()).start();
+    verify(httpService, Mockito.never()).start();
   }
 
   /** The retired transport is not constructed by any network instance. */
@@ -713,13 +757,13 @@ class NetworkImplTest {
       var first = StreamEndpointConnectionTest.openStream(service, 0, 32);
       var mixed = List.of(tcp, udp, web, stale, staleUdp);
       verifyWebSocketOnly(content, bytes, web, mixed);
-      first.stop().toCompletableFuture().get(6, TimeUnit.SECONDS);
+      first.stop().toCompletableFuture().get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
       verifyWebSocketOnly(content, bytes, web, mixed);
       assertThrows(IllegalStateException.class, () -> StreamEndpointConnectionTest.openStream(service, 0, 32));
-      first.stop().toCompletableFuture().get(6, TimeUnit.SECONDS);
+      first.stop().toCompletableFuture().get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
       verifyWebSocketOnly(content, bytes, web, mixed);
       assertEquals(0L, first.queueSnapshot().admitted());
-      first.stop().toCompletableFuture().get(6, TimeUnit.SECONDS);
+      first.stop().toCompletableFuture().get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
       verifyWebSocketOnly(content, bytes, web, mixed);
     } finally {
       service.shutdown();
@@ -772,9 +816,10 @@ class NetworkImplTest {
   @Test
   @DisplayName("initialize() calls httpService.initialize() when httpServiceInitialized=true")
   void testInitializeCallsServicesWhenInitialized() {
-    service.setHttpConfiguration(1, "127.0.0.1", 8080, Map.of("ping", mock(HttpServlet.class)));
+    service.setHttpConfiguration(httpProvider, 1, "127.0.0.1", 8080, Map.of("ping", mock(HttpServlet.class)));
     assertDoesNotThrow(() -> service.initialize());
-    verify(jettyService).initialize();
+    verify(httpProvider).create();
+    verify(httpService).initialize();
     Mockito.verifyNoInteractions(messageEndpoint);
   }
 

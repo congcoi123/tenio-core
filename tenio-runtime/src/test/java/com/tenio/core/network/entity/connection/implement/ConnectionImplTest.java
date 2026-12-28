@@ -26,7 +26,6 @@ package com.tenio.core.network.entity.connection.implement;
 
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import static com.tenio.core.network.fixture.MessageConnectionFixture.newMessageConnection;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -34,7 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -53,8 +51,6 @@ import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import com.tenio.core.network.zero.fixture.HistoricalConnection;
-import com.tenio.core.network.zero.fixture.HistoricalConnectionContext;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.nio.NioDatagramSender;
@@ -62,9 +58,6 @@ import com.tenio.core.transport.staging.StreamPacketEndpoint.ApplicationConnecti
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.nio.channels.DatagramChannel;
-import java.nio.channels.SelectionKey;
-import java.nio.channels.ServerSocketChannel;
-import java.nio.channels.SocketChannel;
 import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Optional;
@@ -85,6 +78,11 @@ import org.junit.jupiter.api.Test;
  */
 @DisplayName("Unit Test Cases For ConnectionImpl")
 class ConnectionImplTest {
+
+    /**
+     * Future wait seconds for this fixture.
+     */
+    private static final int FUTURE_WAIT_SECONDS = 5;
 
     /**
      * Creates a test instance for JUnit.
@@ -124,7 +122,7 @@ class ConnectionImplTest {
       start.countDown();
       int accepted = 0;
       for (var attempt : attempts) {
-        if (attempt.get(5, TimeUnit.SECONDS)) {
+        if (attempt.get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS)) {
           accepted++;
         }
       }
@@ -330,7 +328,7 @@ class ConnectionImplTest {
    */
   @Test
   @DisplayName("Test isStream returns false when transport type is UNKNOWN")
-  void testIsTcpDefaultFalse() {
+  void testIsStreamDefaultFalse() {
     Connection connection = ConnectionImpl.newInstance();
     assertFalse(connection.isStream());
   }
@@ -340,7 +338,7 @@ class ConnectionImplTest {
    */
   @Test
   @DisplayName("Test isMessage returns false when transport type is UNKNOWN")
-  void testIsWebSocketDefaultFalse() {
+  void testIsMessageDefaultFalse() {
     Connection connection = ConnectionImpl.newInstance();
     assertFalse(connection.isMessage());
   }
@@ -350,17 +348,17 @@ class ConnectionImplTest {
    */
   @Test
   @DisplayName("Test hasDatagramAssociation returns false by default")
-  void testContainsUdpDefaultFalse() {
+  void testContainsDatagramDefaultFalse() {
     Connection connection = ConnectionImpl.newInstance();
     assertFalse(connection.hasDatagramAssociation());
   }
 
   /**
-   * Tests configureDatagramChannel with null clears UDP.
+   * Tests configureDatagramChannel with null clears DATAGRAM.
    */
   @Test
-  @DisplayName("Test configureDatagramChannel with null clears UDP")
-  void testConfigureDatagramChannelWithNullClearsUdp() {
+  @DisplayName("Test configureDatagramChannel with null clears DATAGRAM")
+  void testConfigureDatagramChannelWithNullClearsDatagram() {
     Connection connection = ConnectionImpl.newInstance();
     ConnectionContext.require(connection).configureDatagramChannel(null, 0);
     assertFalse(connection.hasDatagramAssociation());
@@ -373,7 +371,7 @@ class ConnectionImplTest {
    */
   @Test
   @DisplayName("Test getDatagramConveyId returns EMPTY_DATAGRAM_CONVEY_ID by default")
-  void testGetUdpConveyIdDefault() {
+  void testGetDatagramConveyIdDefault() {
     Connection connection = ConnectionImpl.newInstance();
     assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, connection.getDatagramConveyId());
   }
@@ -634,17 +632,6 @@ class ConnectionImplTest {
   }
 
   /**
-   * Tests configureSocketChannel with null throws IllegalArgumentException.
-   */
-  @Test
-  @DisplayName("Test configureSocketChannel with null throws IllegalArgumentException")
-  void testConfigureSocketChannelNullThrows() {
-    Connection connection = HistoricalConnection.newInstance();
-    assertThrows(IllegalArgumentException.class,
-        () -> HistoricalConnectionContext.require(connection).configureSocketChannel(null, null));
-  }
-
-  /**
    * Tests configureMessageConnection with null throws IllegalArgumentException.
    */
   @Test
@@ -663,16 +650,6 @@ class ConnectionImplTest {
   void testGetSocketRemoteAddressNullByDefault() {
     Connection connection = ConnectionImpl.newInstance();
     assertNull(connection.getReliableRemoteAddress());
-  }
-
-  /**
-   * Tests fetchSocketChannel is null for new connection.
-   */
-  @Test
-  @DisplayName("Test fetchSocketChannel is null for new connection")
-  void testFetchSocketChannelNullByDefault() {
-    Connection connection = HistoricalConnection.newInstance();
-    assertNull(HistoricalConnectionContext.require(connection).fetchSocketChannel());
   }
 
   /**
@@ -728,22 +705,6 @@ class ConnectionImplTest {
 
 
   /**
-   * Tests configureSocketChannel duplicate transport throws IllegalCallerException.
-   *
-   * @throws Exception if the fixture operation fails
-   */
-  @Test
-  @DisplayName("Test configureSocketChannel duplicate transport throws IllegalCallerException")
-  void testConfigureSocketChannelDuplicateTransportThrows() throws Exception {
-    Connection connection = HistoricalConnection.newInstance();
-    // First configure as TCP would need a real socket channel, so instead verify
-    // the IllegalArgumentException for null check happens before transport check
-    // (because the null check is after the transport check, we test directly with mock)
-    assertThrows(IllegalArgumentException.class,
-        () -> HistoricalConnectionContext.require(connection).configureSocketChannel(null, null));
-  }
-
-  /**
    * Tests configureMessageConnection duplicate transport throws IllegalCallerException.
    *
    * @throws Exception if the fixture operation fails
@@ -755,16 +716,6 @@ class ConnectionImplTest {
     // Verify null check path
     assertThrows(IllegalArgumentException.class,
         () -> ConnectionContext.require(connection).configureMessageConnection(null, null));
-  }
-
-  /**
-   * Tests fectchSocketSelectionKey returns null for new connection.
-   */
-  @Test
-  @DisplayName("Test fectchSocketSelectionKey returns null for new connection")
-  void testFetchSocketSelectionKeyNullByDefault() {
-    Connection connection = HistoricalConnection.newInstance();
-    assertNull(HistoricalConnectionContext.require(connection).fectchSocketSelectionKey());
   }
 
   /**
@@ -801,7 +752,7 @@ class ConnectionImplTest {
    */
   @Test
   @DisplayName("Test configureDatagramChannel with non-null channel sets datagramAssociated true")
-  void testConfigureDatagramChannelWithNonNullSetsHasUdp() throws Exception {
+  void testConfigureDatagramChannelWithNonNullSetsHasDatagram() throws Exception {
     Connection connection = ConnectionImpl.newInstance();
     DatagramChannel dc = DatagramChannel.open();
     dc.configureBlocking(false);
@@ -855,10 +806,10 @@ class ConnectionImplTest {
   }
 
   /**
-   * Tests configureMessageConnection with non-null sets transport type to WEB_SOCKET.
+   * Tests configureMessageConnection with non-null sets transport type to MESSAGE.
    */
   @Test
-  @DisplayName("configureMessageConnection with non-null sets transport type to WEB_SOCKET")
+  @DisplayName("configureMessageConnection with non-null sets transport type to MESSAGE")
   void testConfigureMessageConnectionWithNonNull() {
     Connection connection = ConnectionImpl.newInstance();
     ClientConnection channel = newMessageConnection(8080);
@@ -874,13 +825,13 @@ class ConnectionImplTest {
   }
 
   /**
-   * Tests close from INITIALIZED state via WEB_SOCKET path notifies filter and connection manager.
+   * Tests close from INITIALIZED state via MESSAGE path notifies filter and connection manager.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("close from INITIALIZED state via WEB_SOCKET path notifies filter and connection manager")
-  void testCloseFromInitializedStateWebSocketPath() throws Exception {
+  @DisplayName("close from INITIALIZED state via MESSAGE path notifies filter and connection manager")
+  void testCloseFromInitializedStateMessagePath() throws Exception {
     Connection connection = ConnectionImpl.newInstance();
     ClientConnection channel = newMessageConnection(9090);
 
@@ -928,149 +879,6 @@ class ConnectionImplTest {
     assertEquals(ClientConnection.State.OPEN, original.state());
     assertEquals(ClientConnection.State.OPEN, replacement.state());
   }
-
-  /**
-   * Tests configureSocketChannel with real channel sets TCP transport and remote address.
-   *
-   * @throws Exception if the fixture operation fails
-   */
-  @Test
-  @DisplayName("configureSocketChannel with real channel sets TCP transport and remote address")
-  void testConfigureSocketChannelSetsTransportKindTcp() throws Exception {
-    ServerSocketChannel server = ServerSocketChannel.open();
-    server.bind(new InetSocketAddress("127.0.0.1", 0));
-    int port = ((InetSocketAddress) server.getLocalAddress()).getPort();
-    SocketChannel client = SocketChannel.open(new InetSocketAddress("127.0.0.1", port));
-    SocketChannel serverSide = server.accept();
-    server.close();
-
-    Connection connection = HistoricalConnection.newInstance();
-    SelectionKey selectionKey = mock(SelectionKey.class);
-
-    assertDoesNotThrow(() -> HistoricalConnectionContext.require(connection).configureSocketChannel(serverSide, selectionKey));
-
-    assertEquals(TransportKind.STREAM, connection.getTransportKind());
-    assertTrue(connection.isStream());
-    assertTrue(connection.hasReliableRoute());
-    assertNotNull(connection.getReliableRemoteAddress());
-    assertNotNull(ConnectionContext.require(connection).getPacketReadState());
-
-    client.close();
-    serverSide.close();
-  }
-
-  /**
-   * Tests close via TCP path closes the socket and notifies connection manager.
-   *
-   * @throws Exception if the fixture operation fails
-   */
-  @Test
-  @DisplayName("close via TCP path closes the socket and notifies connection manager")
-  void testCloseViaTcpPathNotifiesConnectionManager() throws Exception {
-    ServerSocketChannel server = ServerSocketChannel.open();
-    server.bind(new InetSocketAddress("127.0.0.1", 0));
-    int port = ((InetSocketAddress) server.getLocalAddress()).getPort();
-    SocketChannel client = SocketChannel.open(new InetSocketAddress("127.0.0.1", port));
-    SocketChannel serverSide = server.accept();
-    server.close();
-
-    Connection connection = HistoricalConnection.newInstance();
-    SelectionKey selectionKey = mock(SelectionKey.class);
-    HistoricalConnectionContext.require(connection).configureSocketChannel(serverSide, selectionKey);
-
-    ConnectionFilter filter = mock(ConnectionFilter.class);
-    ConnectionContext.require(connection).configureConnectionFilter(filter);
-    ConnectionManager manager = mock(ConnectionManager.class);
-    ConnectionContext.require(connection).configureConnectionManager(manager);
-
-    OutboundQueue queue = mock(OutboundQueue.class);
-    ConnectionContext.require(connection).configureOutboundQueue(queue);
-
-    assertDoesNotThrow(() ->
-        connection.close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST));
-
-    verify(filter).removeAddress(anyString());
-    verify(queue).clear();
-    verify(manager).emitEvent(ServerEvent.CONNECTION_CLOSE_REQUESTED, connection,
-        ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
-
-    client.close();
-  }
-
-  /**
-   * Tests configureSocketChannel throws IllegalCallerException if transport already set.
-   *
-   * @throws Exception if the fixture operation fails
-   */
-  @Test
-  @DisplayName("configureSocketChannel throws IllegalCallerException if transport already set")
-  void testConfigureSocketChannelThrowsIfTransportAlreadySet() throws Exception {
-    Connection connection = HistoricalConnection.newInstance();
-    ClientConnection wsChannel = newMessageConnection(9090);
-    ConnectionContext.require(connection).configureMessageConnection(wsChannel,
-        (InetSocketAddress) wsChannel.remoteAddress().orElseThrow());
-
-    assertThrows(IllegalCallerException.class,
-        () -> HistoricalConnectionContext.require(connection).configureSocketChannel(mock(SocketChannel.class), null));
-  }
-
-  /**
-   * Tests configureMessageConnection throws IllegalCallerException if transport already set.
-   *
-   * @throws Exception if the fixture operation fails
-   */
-  @Test
-  @DisplayName("configureMessageConnection throws IllegalCallerException if transport already set")
-  void testConfigureMessageConnectionThrowsIfTransportAlreadySet() throws Exception {
-    ServerSocketChannel server = ServerSocketChannel.open();
-    server.bind(new InetSocketAddress("127.0.0.1", 0));
-    int port = ((InetSocketAddress) server.getLocalAddress()).getPort();
-    SocketChannel client = SocketChannel.open(new InetSocketAddress("127.0.0.1", port));
-    SocketChannel serverSide = server.accept();
-    server.close();
-
-    Connection connection = HistoricalConnection.newInstance();
-    HistoricalConnectionContext.require(connection).configureSocketChannel(serverSide, null);
-
-    assertThrows(IllegalCallerException.class,
-        () -> ConnectionContext.require(connection).configureMessageConnection(null, null));
-
-    client.close();
-    serverSide.close();
-  }
-
-
-  /**
-   * Tests toString with non-null reliableRemoteAddress and datagramRemoteAddress covers non-null branches.
-   *
-   * @throws Exception if the fixture operation fails
-   */
-  @Test
-  @DisplayName("toString with non-null reliableRemoteAddress and datagramRemoteAddress covers non-null branches")
-  void testToStringWithNonNullAddresses() throws Exception {
-    ServerSocketChannel server = ServerSocketChannel.open();
-    server.bind(new InetSocketAddress("127.0.0.1", 0));
-    int port = ((InetSocketAddress) server.getLocalAddress()).getPort();
-    SocketChannel client = SocketChannel.open(new InetSocketAddress("127.0.0.1", port));
-    SocketChannel serverSide = server.accept();
-    server.close();
-
-    Connection connection = HistoricalConnection.newInstance();
-    HistoricalConnectionContext.require(connection).configureSocketChannel(serverSide, mock(SelectionKey.class));
-    ConnectionContext.require(connection).setDatagramRemoteAddress(new InetSocketAddress("127.0.0.1", 9999));
-    OutboundQueue queue = mock(OutboundQueue.class);
-    when(queue.getSnapshotSize()).thenReturn(0);
-    ConnectionContext.require(connection).configureOutboundQueue(queue);
-
-    String str = connection.toString();
-    assertNotNull(str);
-    assertTrue(str.contains("127.0.0.1"));
-
-    client.close();
-    serverSide.close();
-  }
-
-
 
   /**
    * Tests isOrphan returns true when connection is old and not associated to player.
@@ -1210,6 +1018,26 @@ class ConnectionImplTest {
             || Thread.class.isAssignableFrom(field.getType())));
     assertTrue(Arrays.stream(ConnectionContext.class.getMethods())
         .noneMatch(method -> method.getName().equals("enqueueInbound")));
+  }
+
+  /** A Stream is created with an exact route and cannot change to a Message route. */
+  @Test
+  void streamConnectionRetainsItsKindAndAddresses() {
+    var route = mock(ApplicationConnection.class);
+    var remote = new InetSocketAddress("127.0.0.1", 9090);
+    var connection = ConnectionImpl.newProviderStream(route, remote,
+        new DatagramAssociationScope("game", 0));
+    assertEquals(TransportKind.STREAM, connection.getTransportKind());
+    assertEquals(remote, connection.getReliableRemoteAddress());
+    assertTrue(connection.hasReliableRoute());
+    assertNotNull(ConnectionContext.require(connection).getPacketReadState());
+    assertThrows(IllegalCallerException.class,
+        () -> ConnectionContext.require(connection).configureMessageConnection(null, null));
+    ConnectionContext.require(connection).setDatagramRemoteAddress(new InetSocketAddress("127.0.0.1", 9999));
+    var queue = mock(OutboundQueue.class);
+    when(queue.getSnapshotSize()).thenReturn(0);
+    ConnectionContext.require(connection).configureOutboundQueue(queue);
+    assertTrue(connection.toString().contains("127.0.0.1"));
   }
 
 }

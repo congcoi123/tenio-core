@@ -129,20 +129,20 @@ class PacketImplTest {
     }
 
     /**
-     * Tests set transport kind tcp makes is tcp true.
+     * Tests set transport kind stream makes is stream true.
      */
     @Test
-    void testSetTransportKindTcpMakesIsTcpTrue() {
+    void testSetTransportKindStreamMakesIsStreamTrue() {
         packet.setTransportKind(TransportKind.STREAM);
         assertTrue(packet.isStream());
         assertFalse(packet.isDatagram());
     }
 
     /**
-     * Tests set transport kind udp makes is udp true.
+     * Tests set transport kind datagram makes is datagram true.
      */
     @Test
-    void testSetTransportKindUdpMakesIsUdpTrue() {
+    void testSetTransportKindDatagramMakesIsDatagramTrue() {
         packet.setTransportKind(TransportKind.DATAGRAM);
         assertTrue(packet.isDatagram());
         assertFalse(packet.isStream());

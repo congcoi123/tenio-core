@@ -48,15 +48,30 @@ public final class MaintenanceJob {
     public MaintenanceJob() {
     }
 
+    /**
+     * Delay before the scheduled job first runs, in seconds.
+     */
     private static final int INITIAL_DELAY_SECONDS = 60;
+    /**
+     * Interval between empty-room cleanup scans, in seconds.
+     */
     private static final int REMOVE_EMPTY_ROOMS_INTERVAL_SECONDS = 30;
+    /**
+     * Interval between idle-player cleanup scans, in seconds.
+     */
     private static final int DISCONNECT_IDLE_PLAYERS_INTERVAL_SECONDS = 45;
+    /**
+     * Interval between orphan-connection cleanup scans, in seconds.
+     */
     private static final int CLEAN_ORPHAN_CONNECTIONS_INTERVAL_SECONDS = 45;
 
     private final AutoRemoveRoomTask emptyRooms = new AutoRemoveRoomTask();
     private final AutoDisconnectPlayerTask idlePlayers = new AutoDisconnectPlayerTask();
     private final AutoCleanOrphanConnectionTask orphanConnections = new AutoCleanOrphanConnectionTask();
 
+    /**
+     * Name of the scheduled primary-connection receive timeout scan.
+     */
     private static final String PRIMARY_RECEIVE_TIMEOUT_TASK_NAME = "SCAN_PRIMARY_CONNECTION_RECEIVE_TIMEOUT";
     private final PrimaryConnectionReceiveTimeoutTask primaryReceiveTimeout = new PrimaryConnectionReceiveTimeoutTask();
 

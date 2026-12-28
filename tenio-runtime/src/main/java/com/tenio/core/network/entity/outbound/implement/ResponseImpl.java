@@ -278,7 +278,7 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
      *
      * @param server the runtime providing the logical and physical indexes
      * @param markedAsLast whether only explicitly addressed reliable connections are allowed
-     * @throws IllegalStateException if a final write contains logical or UDP-only targets
+     * @throws IllegalStateException if a final write contains logical or Datagram-only targets
      * @since 2.0.0
      */
     public void prepareRecipients(Server server, boolean markedAsLast) {

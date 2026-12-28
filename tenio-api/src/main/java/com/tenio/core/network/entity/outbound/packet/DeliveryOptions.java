@@ -32,7 +32,7 @@ import java.util.Objects;
  *
  * <p>Important messages preserve FIFO order and cannot expire or replace another message.
  * Congestion admission is controlled separately by the outbound queue policy. Every mode is
- * subject to packet/byte capacity and that policy, including the default UDP cutoff at 90 percent
+ * subject to packet/byte capacity and that policy, including the default Datagram cutoff at 90 percent
  * occupancy. No mode provides end-to-end acknowledgement or durable storage. Responses with no
  * options retain basic FIFO behavior without allocating this record or enhanced bookkeeping.
  *
@@ -51,6 +51,11 @@ import java.util.Objects;
  */
 public record DeliveryOptions(Mode mode, String key, Duration timeToLive) {
 
+    /**
+     * Maximum character length of a replaceable delivery key.
+     */
+    private static final int MAX_REPLACEMENT_KEY_LENGTH = 128;
+
     private static final DeliveryOptions IMPORTANT = new DeliveryOptions(Mode.IMPORTANT, null, Duration.ZERO);
 
     /**
@@ -65,7 +70,7 @@ public record DeliveryOptions(Mode mode, String key, Duration timeToLive) {
         if (timeToLive.isNegative()
             || timeToLive.compareTo(Duration.ofDays(1)) > 0
             || (mode == Mode.IMPORTANT && !timeToLive.isZero())
-            || (mode == Mode.REPLACEABLE && (key == null || key.isBlank() || key.length() > 128))
+            || (mode == Mode.REPLACEABLE && (key == null || key.isBlank() || key.length() > MAX_REPLACEMENT_KEY_LENGTH))
             || (mode != Mode.REPLACEABLE && key != null)) {
             throw new IllegalArgumentException("Invalid delivery mode, replacement key or lifetime");
         }

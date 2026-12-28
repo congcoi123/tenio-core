@@ -1,4 +1,4 @@
-# TenIO 2.0.0 framework services
+# TenIO framework services
 
 TenIO Core provides command execution, authenticated Player recovery, queued delivery,
 performance archives, public room discovery and typed replicated state. This guide covers their
@@ -23,7 +23,7 @@ public final class ReadyCommand extends AbstractClientCommandHandler<Player, Dat
 
 Import `ExecutionMode` from `com.tenio.core.command.client`. The Injector registers the annotation
 through the client command manager. Register a `ClientCommandPolicy` bean for automatic routing
-from the common TCP/UDP/WebSocket receive path, or use event mode without a policy.
+from the common Stream/Message/Datagram receive path, or use event mode without a policy.
 The startup log names the selected mode; command mode never falls back to the player-message
 event. Core caches whether commands exist at startup. See the README extension/default tables.
 
@@ -267,7 +267,7 @@ shared mailbox saturation, stale generation handling, and command routing.
 ## Authenticated recovery
 
 Provide one scanned `@Component`/`@Bean` implementing `RecoveryPolicy`. Without that bean, all
-existing retry/disconnection behavior is retained. A policy enables the shared TCP/WebSocket
+existing retry/disconnection behavior is retained. A policy enables the shared reliable Stream/Message
 handshake path and a one-second expiry job through the Injector-owned scheduler.
 
 After the application's normal authentication/login succeeds:
@@ -383,13 +383,13 @@ which the framework calls while creating a packet during `Response.write()`/`Con
 Assigning `Response.delivery(...)` beforehand does not start a TTL. Serialization, encoding and
 admission wait after packet creation consume that lifetime. Claimed, fragmented and final-close packets
 are protected. Data already handed to a socket cannot be replaced or expired. A failed or rejected
-final TCP/WebSocket response closes its recipients without waiting for an unsent final packet;
+final reliable response closes its recipients without waiting for an unsent final packet;
 unexpected synchronous failures still propagate.
 
 Only `monitor` enables the extra reason counters: expired updates, superseded updates and
 best-effort capacity drops. Required queued-byte admission bookkeeping is independent of diagnostics.
-Stream endpoint queues use these options; coalescing cannot cross TransportKind boundaries. The current WebSocket path delegates to Netty directly and does not
-apply the application OutboundQueue policy; the options must not be relied upon for WebSocket output.
+Stream endpoint queues use these options; coalescing cannot cross TransportKind boundaries. The current Message path delegates to the provider directly and does not
+apply the application OutboundQueue policy; the options must not be relied upon for Message output.
 
 ## Performance archives and native charts
 
@@ -513,8 +513,8 @@ written to sockets: applications choose their envelopes, authentication and send
 ## Validation
 
 Run `mvn clean verify checkstyle:check` at the repository root on Java 21. The suite includes
-concurrency, module-boundary and documented-example compilation tests. Integration tests exercise recovery through the common connection lifecycle service for TCP and
-WebSocket; they are not an end-to-end test of a real remote client or TLS deployment.
+concurrency, module-boundary and documented-example compilation tests. Integration tests exercise recovery through the common connection lifecycle service for Stream and
+Message; they are not an end-to-end test of a real remote client or TLS deployment.
 
 Start with command routing and delivery policies, then implement the client's recovery handshake.
 Use the performance profile in a test instance to inspect queue and command behavior. Room

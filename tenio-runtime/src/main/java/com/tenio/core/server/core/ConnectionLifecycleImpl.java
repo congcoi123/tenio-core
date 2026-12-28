@@ -72,6 +72,16 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class ConnectionLifecycleImpl extends AbstractManager implements ConnectionLifecycle {
 
+    /**
+     * Player disconnect mode parameter.
+     */
+    private static final int DISCONNECT_MODE_PARAMETER = 2;
+
+    /**
+     * Received payload parameter.
+     */
+    private static final int MESSAGE_PARAMETER = 2;
+
     private final ServerApi serverApi;
     private final DatagramChannelManager datagramChannelManager;
     private ConnectionManager connectionManager;
@@ -80,6 +90,9 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
     /** Default maximum live authentication tasks, not a worker count. */
     public static final int DEFAULT_ADMISSION_CAPACITY = 256;
     private static final Duration SHUTDOWN_TIMEOUT = Duration.ofSeconds(10);
+    /**
+     * Minimum interval between fallback admission-capacity warnings.
+     */
     private static final long ADMISSION_WARNING_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(30);
     private final AtomicLong lastAdmissionWarning = new AtomicLong(Long.MIN_VALUE);
     private int admissionCapacity = DEFAULT_ADMISSION_CAPACITY;
@@ -265,9 +278,8 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
             eventManager.on(ServerEvent.CONNECTION_CLOSE_REQUESTED, params -> {
                 var connection = (Connection) params[0];
                 var connectionDisconnectMode = (ConnectionDisconnectMode) params[1];
-                var playerDisconnectMode = (PlayerDisconnectMode) params[2];
+                var playerDisconnectMode = (PlayerDisconnectMode) params[DISCONNECT_MODE_PARAMETER];
                 // The closing process should happen immediately on the caller thread
-                // That's why we DID NOT mark the event CONNECTION_CLOSE_REQUESTED as @Asynchronous
                 processConnectionWillBeClosed(connection, connectionDisconnectMode, playerDisconnectMode);
 
                 return null;
@@ -284,7 +296,7 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
             eventManager.on(ServerEvent.DATAGRAM_CHANNEL_REQUEST_ACCESS, params -> {
                 var datagramChannel = (DatagramSender) params[0];
                 var remoteAddress = (SocketAddress) params[1];
-                var message = (DataCollection) params[2];
+                var message = (DataCollection) params[MESSAGE_PARAMETER];
                 var result = admit(() -> processDatagramAccess(datagramChannel, remoteAddress, message));
                 if (result != SubmissionResult.ACCEPTED) {
                     accountRejectedAdmission();
@@ -821,17 +833,17 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
                             player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.INVALID_TRANSPORT_KIND);
                 } else if (ConnectionContext.hasManagedStream(connection)) {
-                    int udpConvey = datagramChannelManager.nextDatagramConveyId();
+                    int datagramConvey = datagramChannelManager.nextDatagramConveyId();
                     boolean attached;
                     synchronized (player) {
                         attached = !admissionClosed() && player.getConnection().orElse(null) == connection
                                 && (playerLifecycle == null || playerLifecycle.isCurrent(player, connection))
                                 && connectionManager.attachAuthenticatedDatagram(
-                                        datagramChannel, udpConvey,
+                                        datagramChannel, datagramConvey,
                                         connection, remoteAddress);
                     }
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
-                            player, attached ? udpConvey : Connection.EMPTY_DATAGRAM_CONVEY_ID,
+                            player, attached ? datagramConvey : Connection.EMPTY_DATAGRAM_CONVEY_ID,
                             attached ? AccessDatagramChannelResult.SUCCESS
                                     : AccessDatagramChannelResult.INVALID_TRANSPORT_KIND);
                 } else {

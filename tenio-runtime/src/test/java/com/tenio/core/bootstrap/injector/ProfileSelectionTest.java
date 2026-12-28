@@ -30,7 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.tenio.core.bootstrap.annotation.Asynchronous;
 import com.tenio.core.bootstrap.annotation.Autowired;
 import com.tenio.core.bootstrap.annotation.AutowiredAcceptNull;
 import com.tenio.core.bootstrap.annotation.AutowiredQualifier;
@@ -186,7 +185,7 @@ class ProfileSelectionTest {
   }
 
   private static Stream<Class<? extends Annotation>> bootstrapAnnotations() {
-    return Stream.of(Asynchronous.class, Autowired.class, AutowiredAcceptNull.class,
+    return Stream.of(Autowired.class, AutowiredAcceptNull.class,
         AutowiredQualifier.class, Bean.class, BeanFactory.class, Bootstrap.class,
         ClientCommand.class, Component.class, EventHandler.class, RestController.class,
         RestMapping.class, Setting.class, SystemCommand.class);

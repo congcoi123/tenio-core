@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/congcoi123/tenio"><img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat&logo=openjdk&logoColor=white" alt="Java 21 or newer"></a>
-  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO 2.0.0 source">
+  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO source">
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat" alt="MIT license"></a>
 </p>
 
@@ -28,12 +28,11 @@
 <p align="center">
   <a href="../../README.md">Core guide</a> ·
   <a href="#install">Installation</a> ·
-  <a href="#license">License</a> ·
-  <a href="../../CHANGELOG.md">Changelog</a>
+  <a href="#license">License</a>
 </p>
 
-> This 2.0.0 source adapter depends on `tenio-runtime` 2.0.0. Build both in
-> an isolated Maven repository. External 1.x example projects use the earlier release.
+> This adapter depends on the matching `tenio-runtime` version. Build both in
+> an isolated Maven repository.
 
 Run a TenIO game server inside a Spring Boot application. The starter starts TenIO through Spring’s application context lifecycle and shuts it down when the context closes. Spring creates application handlers and injects their services. The starter passes those same instances to TenIO Core, which handles network I/O, event dispatch, command execution modes and rate limits.
 
@@ -46,7 +45,7 @@ Run a TenIO game server inside a Spring Boot application. The starter starts Ten
 Use Java 21 and a Spring Boot 4.2 application. When building from source, use an isolated repository from the TenIO Core root. Install the pinned Common project there first if needed.
 
 ```cmd
-set "TENIO_M2=%TEMP%\tenio-migration-%RANDOM%-%RANDOM%"
+set "TENIO_M2=%TEMP%\tenio-build-%RANDOM%-%RANDOM%"
 mvn.cmd "-Dmaven.repo.local=%TENIO_M2%" install
 mvn.cmd "-Dmaven.repo.local=%TENIO_M2%" -f integrations/spring-boot/pom.xml -Dgpg.skip=true install
 ```
@@ -61,11 +60,11 @@ Add the starter to the application's `pom.xml`.
 </dependency>
 ```
 
-The starter uses Log4j 2. If the application also uses Spring Boot starters that bring in `spring-boot-starter-logging`, exclude that dependency to keep one logging provider. The leaderboard example POM shows the exclusions for Spring MVC and JPA.
+The starter uses Log4j 2. If the application also uses Spring Boot starters that bring in `spring-boot-starter-logging`, exclude that dependency to keep one logging provider.
 
 ## Configure TenIO
 
-Copy the [default TenIO XML](../../tenio-runtime/src/main/resources/configuration.tenio.xml) to `config/game-server.xml` in your application. For local testing, set the XML's `server-address` property to `127.0.0.1`. The sample opens a TCP listener on port `8032` and activates the `default,metrics` TenIO profiles.
+Copy the [default TenIO XML](../../tenio-runtime/src/main/resources/configuration.tenio.xml) to `config/game-server.xml` in your application. For local testing, set the XML's `server-address` property to `127.0.0.1`. The sample opens a named Stream listener on port `8032` and activates the `default,metrics` TenIO profiles.
 
 In the Spring application's `src/main/resources/application.properties`, add:
 
@@ -79,7 +78,7 @@ tenio.config=./config/game-server.xml
 | `tenio.enabled` | Defaults to `false`. Set it to `true` to enable the TenIO lifecycle. |
 | `tenio.config` | Path to the TenIO XML, relative to the application's working directory unless absolute. If omitted, TenIO loads its bundled classpath XML. |
 
-Spring Boot's `server.port` controls its HTTP server. The TenIO XML controls TenIO listeners independently. An application can expose both, as Example 15 does.
+Spring Boot's `server.port` controls its HTTP server. The TenIO XML controls TenIO listeners independently. An application can expose both.
 
 ## Start the application
 
@@ -120,7 +119,7 @@ public final class StartupHandler implements EventServerInitialization {
 
 In IntelliJ, reload the application's Maven project and run `GameApplication.main()` with Java 21. Set the working directory to the application root. The default XML path above comes from `application.properties`, so leave **Program arguments** empty. To override it for one run, use `--tenio.config=path/to/other.xml`.
 
-Look for `[TCP TRANSPORT]`, `[STATE] RUNNING`, and the handler's `TenIO ready` message. Closing the Spring context shuts down TenIO. The starter supports one TenIO server lifetime per JVM, so restart the application process to launch another instance.
+Look for the listener startup log, `[STATE] RUNNING`, and the handler's `TenIO ready` message. Closing the Spring context shuts down TenIO. The starter supports one TenIO server lifetime per JVM, so restart the application process to launch another instance.
 
 ## Register a command
 
@@ -179,10 +178,6 @@ Validation uses the active Spring profiles. It runs before TenIO applies its XML
 tenio.validation-packages=com.example.game,com.example.matchmaking
 ```
 
-## Run the leaderboard example
-
-[Published 1.x Example 15](https://github.com/congcoi123/tenio-examples/blob/master/docs/example15.md) includes the XML configuration, an IntelliJ walkthrough, a Spring MVC API, a TenIO TCP client, and a shared transactional service backed by H2. Start `LeaderboardApplication`, run `ScoreClient` with arguments `Bob 42`, and open `http://127.0.0.1:8080/api/leaderboard` to read the score submitted over TCP.
-
 ## Troubleshooting
 
 | Symptom | Check |
@@ -196,18 +191,12 @@ tenio.validation-packages=com.example.game,com.example.matchmaking
 
 ## Override XML configuration
 
-The external example is a published 1.x walkthrough, not verification of the
-2.0.0 API. Use the local adapter and instructions for the current coordinates.
-
 See [Configuration overrides](../../docs/configuration-overrides.md#embedded-integrations) for the override settings this adapter accepts.
 
 
 ## License
 
 TenIO is available under the [MIT License](../../LICENSE).
-
-## Changelog
-See the [changelog](../../CHANGELOG.md) for version history.
 
 ## Contributing
 See the [checklist](../../CHECKLIST.md) and [contribution guide](../../CONTRIBUTING.md).

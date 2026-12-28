@@ -24,6 +24,12 @@ Once you've come up with a good design, go ahead and submit a pull request (PR).
 - Use descriptive names, explicit imports, braces around control-flow bodies, four-space
   member indentation and eight-space continuation indentation for new code. Keep existing
   formatting consistent when changing an established class.
+- Use documented constants for policy values, limits, timeouts, capacities, conversion factors,
+  protocol field positions, and configuration identifiers. Keep constants with their owning
+  type; equal numbers with different meanings should remain distinct. The production
+  MagicNumber Checkstyle rule permits only idiomatic -1, 0, and 1, annotation values,
+  and standard hash-code expressions. Test input data and independently specified expected
+  results may remain literal; shared fixture timing and workload controls use named constants.
 - Write meaningful JavaDocs for classes (including tests), public and protected members,
   record components and applicable exceptions. Document ownership, ordering, concurrency
   and failure contracts where relevant. Include `@since` for newly introduced APIs.

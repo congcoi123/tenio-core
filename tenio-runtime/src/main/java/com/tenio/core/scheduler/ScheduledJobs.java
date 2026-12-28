@@ -48,6 +48,11 @@ import java.util.function.Consumer;
 public final class ScheduledJobs extends SystemLogger {
 
     /**
+     * Number of platform scheduler workers.
+     */
+    private static final int WORKER_COUNT = 2;
+
+    /**
      * Creates an empty scheduler for application jobs.
      */
     public ScheduledJobs() {
@@ -190,7 +195,7 @@ public final class ScheduledJobs extends SystemLogger {
             info("SERVER SCHEDULED TASKS", taskListing());
         }
         if (!plans.isEmpty()) {
-            workers = new ScheduledThreadPoolExecutor(2, Thread.ofPlatform().name("tenio-scheduled-", 0).factory());
+            workers = new ScheduledThreadPoolExecutor(WORKER_COUNT, Thread.ofPlatform().name("tenio-scheduled-", 0).factory());
             workers.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
             plans.forEach(plan -> plan.accept(workers));
         }

@@ -24,8 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.server;
 
-import com.tenio.core.configuration.HttpServiceConfiguration;
-
 import com.tenio.common.configuration.Configuration;
 import com.tenio.common.logger.SystemLogger;
 import com.tenio.common.utility.TimeUtility;
@@ -43,6 +41,7 @@ import com.tenio.core.command.system.SystemCommandManager;
 import com.tenio.core.configuration.ConfigurationSource;
 import com.tenio.core.configuration.CoreConfiguration;
 import com.tenio.core.configuration.DefaultCoreConfiguration;
+import com.tenio.core.configuration.HttpServiceConfiguration;
 import com.tenio.core.configuration.constant.CoreConstant;
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.configuration.define.ServerEvent;
@@ -57,6 +56,7 @@ import com.tenio.core.entity.manager.implement.RoomManagerImpl;
 import com.tenio.core.entity.replication.StateReplication;
 import com.tenio.core.entity.replication.implement.DefaultStateReplication;
 import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.http.HttpConstants;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.NetworkImpl;
 import com.tenio.core.network.codec.compression.BinaryPacketCompressor;
@@ -106,6 +106,11 @@ import java.util.function.Function;
  * event subscribes must be set last and all configuration values should be confirmed.
  */
 public final class ServerImpl extends SystemLogger implements Server {
+
+    /**
+     * Separate the command name from the rest of the input.
+     */
+    private static final int COMMAND_SPLIT_LIMIT = 2;
 
     private final EventManager eventManager;
     private ClusterActivation cluster;
@@ -359,7 +364,7 @@ public final class ServerImpl extends SystemLogger implements Server {
         if (windowEnabled) {
             adminWindow = new AdminWindow("[TenIO] Monitoring | " + serverName, inspection::query, (command, output) -> {
                 var manager = bootstrapHandler.getSystemCommandManager();
-                if (manager == null || manager.getHandler(command.split("\\s+", 2)[0].toLowerCase(Locale.ROOT)) == null) {
+                if (manager == null || manager.getHandler(command.split("\\s+", COMMAND_SPLIT_LIMIT)[0].toLowerCase(Locale.ROOT)) == null) {
                     return false;
                 }
                 manager.invoke(command, output);
@@ -518,7 +523,8 @@ public final class ServerImpl extends SystemLogger implements Server {
 
         var servletMap = bootstrapHandler.getServletMap();
         network.setHttpConfiguration(
-                CoreConstant.DEFAULT_NUMBER_HTTP_WORKERS,
+                httpConfiguration != null ? httpConfiguration.factory() : null,
+                HttpConstants.DEFAULT_NUMBER_HTTP_WORKERS,
                 configuration.getString(CoreConfigurationType.SERVER_ADDRESS),
                 httpConfiguration != null ? httpConfiguration.port() : 0,
                 httpConfiguration != null ? servletMap : null

@@ -34,6 +34,17 @@ import java.util.Map;
  * @since 2.0.0
  */
 public final class ProbeMessageSchema implements TransportConfigurationSchema {
+
+    /**
+     * Default configured message payload bound.
+     */
+    private static final int DEFAULT_PAYLOAD_BYTES = 4096;
+
+    /**
+     * Maximum configured message payload bound.
+     */
+    private static final int MAX_PAYLOAD_BYTES = 8192;
+
     /** Creates the external message schema. */
     public ProbeMessageSchema() {
     }
@@ -45,7 +56,7 @@ public final class ProbeMessageSchema implements TransportConfigurationSchema {
 
     @Override
     public Map<String, TransportOption> options() {
-        return Map.of("message-ceiling", TransportOption.integer(4096, 1, 8192));
+        return Map.of("message-ceiling", TransportOption.integer(DEFAULT_PAYLOAD_BYTES, 1, MAX_PAYLOAD_BYTES));
     }
 
     @Override

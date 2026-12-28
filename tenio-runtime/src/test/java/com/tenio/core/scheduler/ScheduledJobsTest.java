@@ -46,6 +46,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ScheduledJobsTest {
 
     /**
+     * Latch wait seconds for this fixture.
+     */
+    private static final int LATCH_WAIT_SECONDS = 5;
+
+    /**
+     * Latch wait milliseconds for this fixture.
+     */
+    private static final int LATCH_WAIT_MILLISECONDS = 250;
+
+    /**
      * Creates a test instance for JUnit.
      */
     ScheduledJobsTest() {
@@ -137,7 +147,7 @@ class ScheduledJobsTest {
         jobs.discover(List.of(reporter), Set.of("world", "metrics"));
         try {
             jobs.start();
-            assertTrue(reporter.recovered.await(5, TimeUnit.SECONDS));
+            assertTrue(reporter.recovered.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
         } finally {
             jobs.shutdown();
         }
@@ -192,8 +202,8 @@ class ScheduledJobsTest {
         try {
             jobs.start();
             jobs.start();
-            assertTrue(bean.first.await(5, TimeUnit.SECONDS));
-            assertFalse(bean.duplicate.await(250, TimeUnit.MILLISECONDS));
+            assertTrue(bean.first.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
+            assertFalse(bean.duplicate.await(LATCH_WAIT_MILLISECONDS, TimeUnit.MILLISECONDS));
         } finally {
             jobs.shutdown();
         }

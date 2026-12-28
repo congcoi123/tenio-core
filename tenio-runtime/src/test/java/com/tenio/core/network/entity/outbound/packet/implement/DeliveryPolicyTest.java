@@ -67,7 +67,7 @@ class DeliveryPolicyTest {
         var q = OutboundQueueImpl.newInstance();
         q.configureMaxSize(size);
         q.configureOutboundQueuePolicy(new DefaultOutboundQueuePolicy());
-        q.enableMonitoring(null, 1, "TCP");
+        q.enableMonitoring(null, 1, "STREAM");
         return q;
     }
 
@@ -217,7 +217,7 @@ class DeliveryPolicyTest {
     @Test
     void legacyAndDisabledDiagnosticsRemainUnallocatedOrUnavailable() {
         var q = queue(3);
-        q.enableMonitoring(false, null, 1, "TCP");
+        q.enableMonitoring(false, null, 1, "STREAM");
         q.put(packet(2, null));
         assertEquals(-1, q.deliveryStatistics().queuedBytes());
         q.put(packet(2, DeliveryOptions.bestEffort(Duration.ZERO)));
@@ -243,10 +243,10 @@ class DeliveryPolicyTest {
     }
 
     /**
-     * Tests important tcp retains fifo and hard limits at ninety percent.
+     * Tests important stream retains fifo and hard limits at ninety percent.
      */
     @Test
-    void importantTcpRetainsFifoAndHardLimitsAtNinetyPercent() {
+    void importantStreamRetainsFifoAndHardLimitsAtNinetyPercent() {
         var q = queue(10);
         var original = new ArrayList<Packet>();
         for (int i = 0; i < 9; i++) {
@@ -287,32 +287,32 @@ class DeliveryPolicyTest {
     }
 
     /**
-     * Tests no delivery mode bypasses the udp congestion cutoff.
+     * Tests no delivery mode bypasses the datagram congestion cutoff.
      */
     @Test
-    void noDeliveryModeBypassesTheUdpCongestionCutoff() {
+    void noDeliveryModeBypassesTheDatagramCongestionCutoff() {
         var q = queue(100);
         for (int i = 0; i < 90; i++) {
-            var tcp = packet(1, null);
-            tcp.setTransportKind(TransportKind.STREAM);
-            q.put(tcp);
+            var stream = packet(1, null);
+            stream.setTransportKind(TransportKind.STREAM);
+            q.put(stream);
         }
         for (var options : new DeliveryOptions[]{null, DeliveryOptions.important(),
-                DeliveryOptions.replaceable("udp-state", Duration.ZERO),
+                DeliveryOptions.replaceable("datagram-state", Duration.ZERO),
                 DeliveryOptions.bestEffort(Duration.ZERO)}) {
-            var udp = packet(1, options);
-            udp.setTransportKind(TransportKind.DATAGRAM);
-            assertEquals(OutboundQueue.Admission.SILENTLY_POLICY_REJECTED, q.putWithDelivery(udp));
+            var datagram = packet(1, options);
+            datagram.setTransportKind(TransportKind.DATAGRAM);
+            assertEquals(OutboundQueue.Admission.SILENTLY_POLICY_REJECTED, q.putWithDelivery(datagram));
         }
         assertEquals(90, q.getSize());
         assertEquals(4, q.statistics().policyDrops());
     }
 
     /**
-     * Tests udp leaves reserved headroom for tcp without evicting or reordering queued packets.
+     * Tests datagram leaves reserved headroom for stream without evicting or reordering queued packets.
      */
     @Test
-    void udpLeavesReservedHeadroomForTcpWithoutEvictingOrReorderingQueuedPackets() {
+    void datagramLeavesReservedHeadroomForStreamWithoutEvictingOrReorderingQueuedPackets() {
         var q = queue(100);
         var original = new ArrayList<Packet>();
         for (int i = 0; i < 90; i++) {
@@ -321,9 +321,9 @@ class DeliveryPolicyTest {
             original.add(entry);
             q.put(entry);
         }
-        var udp = packet(1, null);
-        udp.setTransportKind(TransportKind.DATAGRAM);
-        assertEquals(OutboundQueue.Admission.SILENTLY_POLICY_REJECTED, q.putWithDelivery(udp));
+        var datagram = packet(1, null);
+        datagram.setTransportKind(TransportKind.DATAGRAM);
+        assertEquals(OutboundQueue.Admission.SILENTLY_POLICY_REJECTED, q.putWithDelivery(datagram));
         assertEquals(90, q.getSize());
         assertEquals(1, q.statistics().policyDrops());
         for (int i = 90; i < 100; i++) {
@@ -333,7 +333,7 @@ class DeliveryPolicyTest {
             q.put(entry);
         }
         assertEquals(100, q.getSize());
-        assertEquals(OutboundQueue.Admission.SILENTLY_DROPPED, q.putWithDelivery(udp));
+        assertEquals(OutboundQueue.Admission.SILENTLY_DROPPED, q.putWithDelivery(datagram));
         assertEquals(1, q.statistics().policyDrops());
         assertEquals(1, q.statistics().fullDrops());
         for (var entry : original) {
@@ -343,10 +343,10 @@ class DeliveryPolicyTest {
     }
 
     /**
-     * Tests rejected udp replacement restores its original position and byte accounting.
+     * Tests rejected datagram replacement restores its original position and byte accounting.
      */
     @Test
-    void rejectedUdpReplacementRestoresItsOriginalPositionAndByteAccounting() {
+    void rejectedDatagramReplacementRestoresItsOriginalPositionAndByteAccounting() {
         var q = queue(100);
         var original = new ArrayList<Packet>();
         for (int i = 0; i < 91; i++) {
@@ -368,10 +368,10 @@ class DeliveryPolicyTest {
     }
 
     /**
-     * Tests non growing udp replacement at the cutoff does not consume reserved slots.
+     * Tests non growing datagram replacement at the cutoff does not consume reserved slots.
      */
     @Test
-    void nonGrowingUdpReplacementAtTheCutoffDoesNotConsumeReservedSlots() {
+    void nonGrowingDatagramReplacementAtTheCutoffDoesNotConsumeReservedSlots() {
         var q = queue(100);
         for (int i = 0; i < 90; i++) {
             var entry = packet(1, i == 0 ? DeliveryOptions.replaceable("position", Duration.ZERO) : null);
@@ -390,16 +390,16 @@ class DeliveryPolicyTest {
     }
 
     /**
-     * Tests a custom policy can choose different udp admission but cannot exceed queue capacity.
+     * Tests a custom policy can choose different datagram admission but cannot exceed queue capacity.
      */
     @Test
-    void aCustomPolicyCanChooseDifferentUdpAdmissionButCannotExceedQueueCapacity() {
+    void aCustomPolicyCanChooseDifferentDatagramAdmissionButCannotExceedQueueCapacity() {
         var q = queue(4);
         q.configureOutboundQueuePolicy((queue, packet, capacityExceeded) -> Decision.ACCEPT);
         for (int i = 0; i < 4; i++) {
-            var udp = packet(1, null);
-            udp.setTransportKind(TransportKind.DATAGRAM);
-            q.put(udp);
+            var datagram = packet(1, null);
+            datagram.setTransportKind(TransportKind.DATAGRAM);
+            q.put(datagram);
         }
         var extra = packet(1, null);
         extra.setTransportKind(TransportKind.DATAGRAM);
@@ -407,31 +407,31 @@ class DeliveryPolicyTest {
     }
 
     /**
-     * Tests tcp with every mode remains eligible at ninety percent.
+     * Tests stream with every mode remains eligible at ninety percent.
      *
      * @param mode fixture mode
      */
     @ParameterizedTest
     @EnumSource(DeliveryOptions.Mode.class)
-    void tcpWithEveryModeRemainsEligibleAtNinetyPercent(DeliveryOptions.Mode mode) {
+    void streamWithEveryModeRemainsEligibleAtNinetyPercent(DeliveryOptions.Mode mode) {
         var q = queue(20);
         for (int i = 0; i < 18; i++) {
-            var tcp = packet(1, null);
-            tcp.setTransportKind(TransportKind.STREAM);
-            q.put(tcp);
+            var stream = packet(1, null);
+            stream.setTransportKind(TransportKind.STREAM);
+            q.put(stream);
         }
         var options = switch (mode) {
             case IMPORTANT -> DeliveryOptions.important();
-            case REPLACEABLE -> DeliveryOptions.replaceable("tcp-state", Duration.ZERO);
+            case REPLACEABLE -> DeliveryOptions.replaceable("stream-state", Duration.ZERO);
             case BEST_EFFORT -> DeliveryOptions.bestEffort(Duration.ZERO);
         };
-        var tcp = packet(1, options);
-        tcp.setTransportKind(TransportKind.STREAM);
-        q.put(tcp);
+        var stream = packet(1, options);
+        stream.setTransportKind(TransportKind.STREAM);
+        q.put(stream);
         assertEquals(19, q.getSize());
-        var finalTcp = packet(1, null);
-        finalTcp.setTransportKind(TransportKind.STREAM);
-        q.put(finalTcp);
+        var finalStream = packet(1, null);
+        finalStream.setTransportKind(TransportKind.STREAM);
+        q.put(finalStream);
         assertEquals(20, q.getSize());
         assertEquals(OutboundQueue.Admission.DROPPED, q.putWithDelivery(packet(1, null)));
     }

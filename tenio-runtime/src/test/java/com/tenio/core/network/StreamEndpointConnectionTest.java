@@ -97,11 +97,27 @@ import org.junit.jupiter.api.Test;
 class StreamEndpointConnectionTest {
 
   /**
+   * Future wait milliseconds for this fixture.
+   */
+  private static final int FUTURE_WAIT_MILLISECONDS = 75;
+
+  /**
+   * Retry pause milliseconds for this fixture.
+   */
+  private static final int RETRY_PAUSE_MILLISECONDS = 5;
+
+  /**
    * Creates a test instance for JUnit.
    */
   StreamEndpointConnectionTest() {
   }
+  /**
+   * Identity of the player used in the test.
+   */
   private static final String PLAYER = "approved-local-fixture";
+  /**
+   * Maximum wait for a fixture operation to complete.
+   */
   private static final int TIMEOUT = 6;
 
   /**
@@ -272,7 +288,7 @@ class StreamEndpointConnectionTest {
           var draining = staged.stop().toCompletableFuture();
           try {
             assertThrows(IllegalStateException.class, () -> openStream(network, 0, 32));
-            assertThrows(TimeoutException.class, () -> draining.get(75, TimeUnit.MILLISECONDS),
+            assertThrows(TimeoutException.class, () -> draining.get(FUTURE_WAIT_MILLISECONDS, TimeUnit.MILLISECONDS),
                 "Socket EOF must not complete stop while Core cleanup is in progress");
           } finally {
             releaseClose.countDown();
@@ -419,7 +435,7 @@ class StreamEndpointConnectionTest {
       }
       long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT);
       while (staged.snapshot().failed() == 0 && System.nanoTime() - deadline < 0) {
-        Thread.sleep(5);
+        Thread.sleep(RETRY_PAUSE_MILLISECONDS);
       }
       assertEquals(1, staged.snapshot().failed());
       staged.stop().toCompletableFuture().get(TIMEOUT, TimeUnit.SECONDS);
@@ -466,7 +482,7 @@ class StreamEndpointConnectionTest {
         while ((staged.snapshot().active() != 1
             || network.getConnectionManager().getSnapshotConnectionCount() != 1)
             && System.nanoTime() < deadline) {
-          Thread.sleep(5);
+          Thread.sleep(RETRY_PAUSE_MILLISECONDS);
         }
         assertEquals(1, staged.snapshot().active());
         assertEquals(1, network.getConnectionManager().getSnapshotConnectionCount());
@@ -609,7 +625,7 @@ class StreamEndpointConnectionTest {
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT);
     while (network.getConnectionManager().getSnapshotConnectionCount() != expected
         && System.nanoTime() - deadline < 0) {
-      Thread.sleep(5);
+      Thread.sleep(RETRY_PAUSE_MILLISECONDS);
     }
     assertEquals(expected, network.getConnectionManager().getSnapshotConnectionCount());
   }

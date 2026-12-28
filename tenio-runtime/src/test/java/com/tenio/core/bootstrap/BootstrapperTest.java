@@ -66,6 +66,9 @@ class BootstrapperTest {
     BootstrapperTest() {
     }
 
+  /**
+   * Expected event handler count for the bootstrap fixture.
+   */
   private static final String EVENT_HANDLERS = "com.tenio.core.event.handler";
   private final Bootstrapper bootstrapper = new Bootstrapper();
 

@@ -42,7 +42,7 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
  * </ul>
  *
  * <p>Note: This interface is typically implemented by specific I/O handlers
- * for different network protocols (TCP, WebSocket, UDP, etc.).
+ * for the Stream, Message and Datagram ingress paths.
  *
  * @see Connection
  * @see ConnectionManager

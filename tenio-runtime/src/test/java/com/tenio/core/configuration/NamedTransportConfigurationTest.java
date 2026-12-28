@@ -35,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.tenio.core.configuration.define.CoreConfigurationType;
+import com.tenio.core.http.HttpServiceProvider;
 import com.tenio.core.transport.configuration.TransportConfigurationSchema;
 import com.tenio.core.transport.configuration.TransportConfigurationSchemas;
 import java.net.URL;
@@ -66,14 +67,23 @@ class NamedTransportConfigurationTest {
   @TempDir
   Path directory;
 
+  /**
+   * Identifier of the physical stream provider in the configuration fixture.
+   */
   private static final String TCP = """
       <Transport name="game-tcp" provider="nio-tcp" port="8032">
         <Property name="max-connections">128</Property>
       </Transport>
       """;
+  /**
+   * Identifier of the physical datagram provider in the configuration fixture.
+   */
   private static final String UDP = """
       <Transport name="game-udp" provider="nio-udp" port="20004" depends-on="game-tcp"/>
       """;
+  /**
+   * Identifier of the physical message provider in the configuration fixture.
+   */
   private static final String WS = """
       <Transport name="browser" provider="netty-websocket" port="8033">
         <Property name="ssl">true</Property>
@@ -100,8 +110,13 @@ class NamedTransportConfigurationTest {
     assertEquals("netty-websocket", message.provider().id());
     assertEquals("true", message.config().options().get("ssl"));
     assertEquals(source.messageListeners(), config.configuredMessages());
-    assertEquals(new HttpServiceConfiguration("rest", 9999),
-        config.get(CoreConfigurationType.NETWORK_HTTP));
+    var http = (HttpServiceConfiguration) config.get(CoreConfigurationType.NETWORK_HTTP);
+    assertEquals("rest", http.name());
+    assertEquals(9999, http.port());
+    assertEquals("jetty-http", http.provider());
+    assertEquals("jetty-http", http.factory().id());
+    assertTrue(config.toString().contains("\"provider\""));
+    assertFalse(config.toString().contains("\"factory\""));
     assertFalse(config.toString().contains("WORKER_SOCKET_READER"));
     assertFalse(config.toString().contains("NETWORK_PROP_WEBSOCKET_USING_SSL"));
     assertEquals("1", source.datagramListeners().get("game-udp").settings().config()
@@ -510,6 +525,57 @@ class NamedTransportConfigurationTest {
       var unbound = assertThrows(IllegalArgumentException.class,
           () -> ConfigurationSource.read(xml.toString(), loader, Map.of("transport.probe.enabled", "true")));
       assertTrue(unbound.getMessage().contains("no runtime lifecycle binding"));
+    }
+  }
+
+  /**
+   * Selects an independent HTTP provider using the same application class loader
+   * as transport discovery. Configuration never creates a running HTTP service.
+   *
+   * @throws Exception if temporary XML or service registration cannot be read
+   */
+  @Test
+  void externalHttpProviderResolvesWithoutCreatingService() throws Exception {
+    var services = directory.resolve("META-INF/services");
+    Files.createDirectories(services);
+    Files.writeString(services.resolve(HttpServiceProvider.class.getName()),
+        ExternalHttpProviderProbe.class.getName() + "\n");
+    var xml = Files.writeString(directory.resolve("external-http.xml"),
+        "<Server schemaVersion=\"2\"><Network><Transports>" + TCP
+            + "</Transports></Network><Services>"
+            + "<Service name=\"rest\" provider=\"external-http\" port=\"9999\"/>"
+            + "</Services></Server>");
+    try (var loader = new URLClassLoader(new URL[]{directory.toUri().toURL()},
+        getClass().getClassLoader())) {
+      var source = ConfigurationSource.read(xml.toString(), loader, Map.of());
+      assertEquals("external-http", source.httpService().provider());
+      assertEquals("external-http", source.httpService().factory().id());
+      var disabled = ConfigurationSource.read(xml.toString(), loader,
+          Map.of("service.rest.enabled", "false"));
+      assertNull(disabled.httpService());
+    }
+  }
+
+  /**
+   * Rejects duplicate HTTP identities before any listener starts.
+   *
+   * @throws Exception if the temporary service registration cannot be read
+   */
+  @Test
+  void duplicateHttpProviderRegistrationFailsBeforeBinding() throws Exception {
+    var services = directory.resolve("META-INF/services");
+    Files.createDirectories(services);
+    Files.writeString(services.resolve(HttpServiceProvider.class.getName()),
+        ExternalHttpProviderProbe.class.getName() + "\n"
+            + ExternalHttpProviderProbe.Duplicate.class.getName() + "\n");
+    var xml = Files.writeString(directory.resolve("duplicate-http.xml"),
+        "<Server schemaVersion=\"2\"><Network><Transports>" + TCP
+            + "</Transports></Network></Server>");
+    try (var loader = new URLClassLoader(new URL[]{directory.toUri().toURL()},
+        getClass().getClassLoader())) {
+      var failure = assertThrows(IllegalArgumentException.class,
+          () -> ConfigurationSource.read(xml.toString(), loader, Map.of()));
+      assertTrue(failure.getMessage().contains("Duplicate HTTP provider"));
     }
   }
 

@@ -41,6 +41,21 @@ import javax.swing.SwingUtilities;
  */
 public final class PanelSmoke {
 
+    /**
+     * Number of synthetic samples inserted for the chart smoke test.
+     */
+    private static final int HISTORY_SAMPLE_COUNT = 60;
+
+    /**
+     * Spacing between synthetic sample timestamps.
+     */
+    private static final long HISTORY_SAMPLE_INTERVAL_MILLIS = 15_000L;
+
+    /**
+     * Latch wait seconds for this fixture.
+     */
+    private static final int LATCH_WAIT_SECONDS = 5;
+
     private PanelSmoke() {
     }
 
@@ -57,10 +72,10 @@ public final class PanelSmoke {
         Path dir = Files.createTempDirectory("tenio-panel-smoke");
         var history = new PerformanceHistory(dir, false);
         long now = System.currentTimeMillis();
-        for (int i = 0; i < 60; i++) {
+        for (int i = 0; i < HISTORY_SAMPLE_COUNT; i++) {
             history.record(
                     new PerformanceHistory.Sample(
-                            now - (60 - i) * 15_000L,
+                            now - (HISTORY_SAMPLE_COUNT - i) * HISTORY_SAMPLE_INTERVAL_MILLIS,
                             history.bootId(),
                             i / 8,
                             1,
@@ -102,7 +117,7 @@ public final class PanelSmoke {
                         }
                     }
             );
-            if (!loaded.await(5, TimeUnit.SECONDS)) {
+            if (!loaded.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS)) {
                 throw new AssertionError("History load stalled");
             }
             SwingUtilities.invokeAndWait(() -> {

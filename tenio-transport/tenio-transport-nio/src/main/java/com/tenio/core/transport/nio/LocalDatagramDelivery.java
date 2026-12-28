@@ -43,6 +43,12 @@ import java.util.Objects;
  * @since 2.0.0
  */
 public final class LocalDatagramDelivery {
+
+    /**
+     * Highest valid destination port.
+     */
+    private static final int MAX_PORT = 65_535;
+
     /** Conservative IPv4 maximum UDP payload including the Core packet header. */
     public static final int MAX_PAYLOAD_BYTES = 65_507;
 
@@ -87,7 +93,7 @@ public final class LocalDatagramDelivery {
             return List.of(bindExclusive(address, port));
         }
         var endpoint = new InetSocketAddress(address, port);
-        if (endpoint.isUnresolved() || port < 1 || port > 65_535) {
+        if (endpoint.isUnresolved() || port < 1 || port > MAX_PORT) {
             throw new IllegalArgumentException("Invalid configured UDP endpoint");
         }
         // Check before requesting reuse. A competing binder may still race this
@@ -136,7 +142,7 @@ public final class LocalDatagramDelivery {
      * @throws IOException if the exact endpoint cannot be bound
      */
     public static DatagramChannel bindExclusive(int port) throws IOException {
-        if (port < 1 || port > 65_535) {
+        if (port < 1 || port > MAX_PORT) {
             throw new IllegalArgumentException("Expected a fixed local UDP port");
         }
         return bindExclusive("127.0.0.1", port);
@@ -151,7 +157,7 @@ public final class LocalDatagramDelivery {
      */
     public static DatagramChannel bindExclusive(String address, int port) throws IOException {
         var endpoint = new InetSocketAddress(address, port);
-        if (endpoint.isUnresolved() || port < 1 || port > 65_535) {
+        if (endpoint.isUnresolved() || port < 1 || port > MAX_PORT) {
             throw new IllegalArgumentException("Invalid configured UDP endpoint");
         }
         var family = endpoint.getAddress() instanceof Inet6Address

@@ -142,8 +142,8 @@ class ServerInspectionTest {
             when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
             when(queue.statistics()).thenReturn(new OutboundQueue.Statistics(8, 10, 8, 0, 0, 12));
             when(connections.getOperationalHistory()).thenReturn(history);
-            history.record(7, "TCP", OperationalHistory.Kind.DISCONNECT, "EXCEPTION");
-            history.record(8, "TCP", OperationalHistory.Kind.RECONNECT, "resumed");
+            history.record(7, "STREAM", OperationalHistory.Kind.DISCONNECT, "EXCEPTION");
+            history.record(8, "STREAM", OperationalHistory.Kind.RECONNECT, "resumed");
 
             var inspection = new ServerInspection(server, network, true);
             assertEquals(
@@ -173,7 +173,7 @@ class ServerInspectionTest {
             assertTrue(result.labels().getFirst().matches(
                     "\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{3} (Z|[+-]\\d{2}:\\d{2}) \\|"
                             + " Connection #7"));
-            assertEquals(List.of("Disconnected (TCP) — Connection error"), result.values());
+            assertEquals(List.of("Disconnected (STREAM) — Connection error"), result.values());
             assertEquals(List.of("No events recorded for connection #99."), inspection.query("history 99").values());
         }
     }

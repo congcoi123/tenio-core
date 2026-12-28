@@ -37,6 +37,11 @@ import java.nio.charset.Charset;
 public final class SystemInfo extends SystemLogger {
 
   /**
+   * Number of bytes in a decimal megabyte in startup reporting.
+   */
+  private static final long BYTES_PER_DECIMAL_MEGABYTE = 1000000L;
+
+  /**
    * Creates a system metrics reader.
    */
   public SystemInfo() {
@@ -54,7 +59,7 @@ public final class SystemInfo extends SystemLogger {
     var runtime = Runtime.getRuntime();
 
     logger.append("\t").append("Processor(s): ").append(runtime.availableProcessors()).append("\n");
-    logger.append("\t").append("VM Max. memory: ").append(runtime.maxMemory() / 1000000L)
+    logger.append("\t").append("VM Max. memory: ").append(runtime.maxMemory() / BYTES_PER_DECIMAL_MEGABYTE)
         .append(" MB")
         .append("\n");
 

@@ -39,6 +39,9 @@ import java.util.Optional;
 public final class NettyClientConnectionBridge {
   private static final AttributeKey<ClientConnection> CONNECTION =
       AttributeKey.valueOf(NettyClientConnectionBridge.class, "clientConnection");
+  /**
+   * Identifier used to select the Netty WebSocket provider.
+   */
   private static final String PROVIDER_ID = "netty-websocket";
 
   /** Creates a bridge with no channel-specific state of its own. */

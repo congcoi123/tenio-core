@@ -142,8 +142,10 @@ class ConfigurationOverridesTest {
         assertEquals(20005, config.configuredDatagrams().get("motion").settings().config().port());
         assertEquals(8041, config.configuredMessages().get("web").config().port());
         assertEquals("nio-tcp", config.configuredStreams().get("game").provider().id());
-        assertEquals(new HttpServiceConfiguration("rest", 9090),
-                config.get(CoreConfigurationType.NETWORK_HTTP));
+        var http = (HttpServiceConfiguration) config.get(CoreConfigurationType.NETWORK_HTTP);
+        assertEquals("rest", http.name());
+        assertEquals(9090, http.port());
+        assertEquals("jetty-http", http.provider());
     }
 
     /**

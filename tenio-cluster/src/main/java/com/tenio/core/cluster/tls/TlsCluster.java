@@ -62,6 +62,14 @@ import javax.net.ssl.SSLSocket;
  */
 final class TlsCluster implements ClusterService {
 
+    /**
+     * Maximum route identifier length in the TLS envelope.
+     */
+    private static final int MAX_ROUTE_BYTES = 128;
+
+    /**
+     * Version of the cluster envelope protocol.
+     */
     private static final int VERSION = 1;
     private final SSLContext context;
     private final InetSocketAddress bind;
@@ -181,7 +189,7 @@ final class TlsCluster implements ClusterService {
                     return;
                 }
                 int routeLength = input.readUnsignedByte();
-                if (routeLength == 0 || routeLength > 128) {
+                if (routeLength == 0 || routeLength > MAX_ROUTE_BYTES) {
                     return;
                 }
                 byte[] routeBytes = new byte[routeLength];

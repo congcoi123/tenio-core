@@ -50,6 +50,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class TenioVerticleTest {
 
+    /**
+     * Future wait seconds for this fixture.
+     */
+    private static final int FUTURE_WAIT_SECONDS = 15;
+
     @Test
     void startupAndShutdownRunOnWorkerThreads(@TempDir Path temp) throws Exception {
         int port;
@@ -67,15 +72,15 @@ class TenioVerticleTest {
         try {
             var deployment = vertx.deployVerticle(new TenioVerticle(config.toString(), List.of(observer),
                             Map.of("transport.game.port", Integer.toString(port))))
-                    .toCompletionStage().toCompletableFuture().get(15, TimeUnit.SECONDS);
+                    .toCompletionStage().toCompletableFuture().get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
             try (var socket = new Socket("127.0.0.1", port)) {
                 assertEquals(port, socket.getPort());
                 assertTrue(observer.startedOnWorker.get());
             }
-            vertx.undeploy(deployment).toCompletionStage().toCompletableFuture().get(15, TimeUnit.SECONDS);
+            vertx.undeploy(deployment).toCompletionStage().toCompletableFuture().get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
             assertTrue(observer.stoppedOnWorker.get());
         } finally {
-            vertx.close().toCompletionStage().toCompletableFuture().get(15, TimeUnit.SECONDS);
+            vertx.close().toCompletionStage().toCompletableFuture().get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
         }
     }
 

@@ -44,10 +44,11 @@ public interface EventAccessDatagramChannelRequestValidationResult<P extends Pla
      *
      * @param player  the resolved {@link Player}, or null for PLAYER_NOT_FOUND and
      *                REACHED_MAX_CONCURRENT_ADMISSIONS
-     * @param udpConv the Datagram convey ID on success, otherwise
+     * @param datagramConvey the Datagram convey ID on success, otherwise
      *                {@link Connection#EMPTY_DATAGRAM_CONVEY_ID}
      * @param result  the exact {@link AccessDatagramChannelResult}
      * @see EventAccessDatagramChannelRequestValidation
      */
-    void onAccessDatagramChannelRequestValidationResult(P player, int udpConv, AccessDatagramChannelResult result);
+    void onAccessDatagramChannelRequestValidationResult(P player, int datagramConvey,
+                                                               AccessDatagramChannelResult result);
 }

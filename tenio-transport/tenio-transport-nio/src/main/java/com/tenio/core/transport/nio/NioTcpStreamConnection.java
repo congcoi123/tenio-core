@@ -62,12 +62,30 @@ import java.util.concurrent.atomic.AtomicLong;
  * @since 2.0.0
  */
 final class NioTcpStreamConnection implements DrainableTransportConnection {
+
+    /**
+     * Maximum permitted connection drain deadline.
+     */
+    private static final long MAX_DRAIN_SECONDS = 5;
+
     private static final AtomicLong IDS = new AtomicLong();
     private static final TransportCapabilities CAPABILITIES = new TransportCapabilities(
             true, false, true, false, false, false, false, 0, 1, 0);
+    /**
+     * Size of a stream read buffer in bytes.
+     */
     private static final int READ_BYTES = 8192;
+    /**
+     * Maximum pending stream output bytes.
+     */
     private static final int WRITE_BYTES = 256 * 1024;
+    /**
+     * Maximum pending stream output writes.
+     */
     private static final int WRITE_COUNT = 128;
+    /**
+     * Default stream drain deadline in nanoseconds.
+     */
     private static final long DEFAULT_DRAIN_NANOS = TimeUnit.SECONDS.toNanos(5);
 
     private final ConnectionId id = new ConnectionId("nio-tcp-stream-" + IDS.incrementAndGet());
@@ -155,7 +173,7 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
     public void beginDrain(Duration maximumWait) {
         Objects.requireNonNull(maximumWait, "maximumWait");
         if (maximumWait.isZero() || maximumWait.isNegative()
-                || maximumWait.compareTo(Duration.ofSeconds(5)) > 0) {
+                || maximumWait.compareTo(Duration.ofSeconds(MAX_DRAIN_SECONDS)) > 0) {
             throw new IllegalArgumentException("Invalid transport drain duration");
         }
         long maximumNanos = maximumWait.toNanos();

@@ -36,7 +36,7 @@ import static org.mockito.Mockito.when;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
-import com.tenio.core.transport.legacy.protocol.OutboundQueueDispatcher;
+import com.tenio.core.network.entity.outbound.internal.OutboundQueueDispatcher;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;

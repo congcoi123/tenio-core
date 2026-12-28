@@ -93,7 +93,13 @@ public final class ClientCommandManager extends SystemLogger {
     /** Default maximum outstanding work for one Room lane. */
     public static final int DEFAULT_ROOM_MAILBOX_CAPACITY = 64;
 
+    /**
+     * Default pending command capacity for the dispatch service.
+     */
     private static final int DISPATCH_CAPACITY = 1024;
+    /**
+     * Default simultaneous command execution limit.
+     */
     private static final int DISPATCH_CONCURRENCY = 128;
 
     private final Map<Short, AbstractClientCommandHandler<Player, DataCollection>> commands = new HashMap<>();

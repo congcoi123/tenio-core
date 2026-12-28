@@ -52,6 +52,31 @@ import java.util.Optional;
 @Component
 public final class RoomEventHandler {
 
+    /**
+     * Room leave mode parameter.
+     */
+    private static final int LEAVE_MODE_PARAMETER = 2;
+
+    /**
+     * Room leave result parameter.
+     */
+    private static final int LEAVE_RESULT_PARAMETER = 3;
+
+    /**
+     * Room join result parameter.
+     */
+    private static final int JOIN_RESULT_PARAMETER = 2;
+
+    /**
+     * Room creation result parameter.
+     */
+    private static final int CREATE_RESULT_PARAMETER = 2;
+
+    /**
+     * Room role change result parameter.
+     */
+    private static final int ROLE_RESULT_PARAMETER = 2;
+
   /**
    * Creates the handler that routes room events.
    */
@@ -102,8 +127,8 @@ public final class RoomEventHandler {
         event -> eventManager.on(ServerEvent.PLAYER_AFTER_LEFT_ROOM, params -> {
           var player = (Player) params[0];
           var room = params[1] == null ? null : (Room) params[1];
-          var mode = (PlayerLeaveRoomMode) (params[2]);
-          var result = (PlayerLeftRoomResult) (params[3]);
+          var mode = (PlayerLeaveRoomMode) (params[LEAVE_MODE_PARAMETER]);
+          var result = (PlayerLeftRoomResult) (params[LEAVE_RESULT_PARAMETER]);
 
           event.onPlayerAfterLeftRoom(player, room, mode, result);
 
@@ -114,7 +139,7 @@ public final class RoomEventHandler {
         event -> eventManager.on(ServerEvent.PLAYER_BEFORE_LEAVE_ROOM, params -> {
           var player = (Player) params[0];
           var room = params[1] == null ? null : (Room) params[1];
-          var mode = (PlayerLeaveRoomMode) (params[2]);
+          var mode = (PlayerLeaveRoomMode) (params[LEAVE_MODE_PARAMETER]);
 
           event.onPlayerBeforeLeaveRoom(player, room, mode);
 
@@ -125,7 +150,7 @@ public final class RoomEventHandler {
         event -> eventManager.on(ServerEvent.PLAYER_JOINED_ROOM_RESULT, params -> {
           var player = (Player) params[0];
           var room = (Room) params[1];
-          var result = (PlayerJoinedRoomResult) params[2];
+          var result = (PlayerJoinedRoomResult) params[JOIN_RESULT_PARAMETER];
 
           event.onPlayerJoinedRoomResult(player, room, result);
 
@@ -136,7 +161,7 @@ public final class RoomEventHandler {
         params -> {
           var room = params[0] == null ? null : (Room) params[0];
           var setting = (InitialRoomSetting) params[1];
-          var result = (RoomCreatedResult) params[2];
+          var result = (RoomCreatedResult) params[CREATE_RESULT_PARAMETER];
 
           event.onRoomCreatedResult(room, setting, result);
 
@@ -157,7 +182,7 @@ public final class RoomEventHandler {
         event -> eventManager.on(ServerEvent.SWITCH_PARTICIPANT_TO_SPECTATOR, params -> {
           var player = (Player) params[0];
           var room = (Room) params[1];
-          var result = (SwitchedPlayerRoleInRoomResult) params[2];
+          var result = (SwitchedPlayerRoleInRoomResult) params[ROLE_RESULT_PARAMETER];
 
           event.onSwitchParticipantToSpectatorResult(player, room, result);
 
@@ -168,7 +193,7 @@ public final class RoomEventHandler {
         event -> eventManager.on(ServerEvent.SWITCH_SPECTATOR_TO_PARTICIPANT, params -> {
           var player = (Player) params[0];
           var room = (Room) params[1];
-          var result = (SwitchedPlayerRoleInRoomResult) params[2];
+          var result = (SwitchedPlayerRoleInRoomResult) params[ROLE_RESULT_PARAMETER];
 
           event.onSwitchSpectatorToParticipantResult(player, room, result);
 

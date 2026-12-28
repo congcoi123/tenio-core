@@ -32,9 +32,15 @@ import com.tenio.core.command.client.ExecutionMode;
 import com.tenio.core.entity.Player;
 
 /** Executes the same controlled serial input workload through the annotated command route. */
-@ClientCommand(value = 61, profile = "command-fixture", execution = ExecutionMode.PLAYER)
+@ClientCommand(value = ConfiguredTransportOrderedCommand.COMMAND_CODE, profile = "command-fixture", execution = ExecutionMode.PLAYER)
 public final class ConfiguredTransportOrderedCommand
     extends AbstractClientCommandHandler<Player, DataCollection> {
+
+    /**
+     * Command code reserved by the packaged ordered-command fixture.
+     */
+    static final short COMMAND_CODE = 61;
+
 
     /**
      * Creates the configured transport ordered command fixture.

@@ -41,7 +41,13 @@ import java.util.function.Consumer;
  * @since 2.0.0
  */
 public final class StagedPacketRoute implements ReliablePacketWriter {
+    /**
+     * Maximum queued writes on one staging route.
+     */
     private static final int MAX_PENDING_WRITES = 128;
+    /**
+     * Maximum queued write bytes on one staging route.
+     */
     private static final int MAX_PENDING_WRITE_BYTES = 256 * 1024;
     private final ReliableStream stream;
     private final ReliablePacketStream packets;

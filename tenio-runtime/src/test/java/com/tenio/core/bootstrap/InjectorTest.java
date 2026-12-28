@@ -429,7 +429,7 @@ class InjectorTest {
   @Test
   @DisplayName("scanPackages with @RestController class registers its @RestMapping methods in servletBeansMap")
   void scanPackageWithRestControllerRegistersServlets() throws Exception {
-    injector.scanPackages(null, "com.tenio.core.network.jetty.controller");
+    injector.scanPackages(null, "com.tenio.core.http.controller");
     assertFalse(injector.getServletBeansMap().isEmpty());
   }
 
@@ -441,7 +441,7 @@ class InjectorTest {
   @Test
   @DisplayName("scanPackages with @RestController adds the controller to classBeansMap")
   void scanPackageWithRestControllerAddsToClassBeansMap() throws Exception {
-    injector.scanPackages(null, "com.tenio.core.network.jetty.controller");
+    injector.scanPackages(null, "com.tenio.core.http.controller");
     boolean found = injector.getClassBeansMap().entrySet().stream()
         .anyMatch(e -> e.getValue().getClass().getSimpleName().equals("PingController"));
     assertTrue(found);
@@ -671,7 +671,7 @@ class InjectorTest {
 
     assertThrows(NoImplementedClassFoundException.class,
         () -> injector.scanPackages(BootstrapComponentTwo.class,
-            "com.tenio.core.bootstrap.command", "com.tenio.core.network.jetty.controller"));
+            "com.tenio.core.bootstrap.command", "com.tenio.core.http.controller"));
 
     assertAll(
         () -> assertTrue(injector.getClassesMap().isEmpty()),

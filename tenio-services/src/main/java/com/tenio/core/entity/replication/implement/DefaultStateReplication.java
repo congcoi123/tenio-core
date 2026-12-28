@@ -38,6 +38,11 @@ import java.util.Objects;
  */
 public final class DefaultStateReplication implements StateReplication {
 
+    /**
+     * Maximum aggregate replicated-state byte budget.
+     */
+    private static final int MAX_STATE_BYTES = 1024 * 1024;
+
     private final Map<Key, ReplicatedState> states = new HashMap<>();
     private final int maximumEntities;
     private final int maximumBytes;
@@ -53,7 +58,7 @@ public final class DefaultStateReplication implements StateReplication {
     public DefaultStateReplication(int maximumEntities, int maximumBytes, int maximumSubscribers) {
         if (maximumEntities < 1
                 || maximumBytes < 1
-                || maximumBytes > 1024 * 1024
+                || maximumBytes > MAX_STATE_BYTES
                 || maximumSubscribers < 1) {
             throw new IllegalArgumentException("Invalid replication bounds");
         }

@@ -72,13 +72,32 @@ import org.mockito.MockedStatic;
 class LogicalResponseRoutingTest {
 
     /**
+     * Latch wait seconds for this fixture.
+     */
+    private static final int LATCH_WAIT_SECONDS = 5;
+
+    /**
+     * Future wait seconds for this fixture.
+     */
+    private static final int FUTURE_WAIT_SECONDS = 5;
+
+    /**
      * Creates a test instance for JUnit.
      */
     LogicalResponseRoutingTest() {
     }
 
+    /**
+     * Identity of the player exercised by response routing.
+     */
     private static final String IDENTITY = "logical-response-player";
+    /**
+     * Identifier of the initial test connection.
+     */
     private static final long FIRST_CONNECTION = 11L;
+    /**
+     * Identifier of the replacement test connection.
+     */
     private static final long SECOND_CONNECTION = 12L;
     private final Server server = mock(Server.class);
     private final ConnectionManager connections = mock(ConnectionManager.class);
@@ -221,10 +240,10 @@ class LogicalResponseRoutingTest {
     }
 
     /**
-     * Tests only udp never falls back for logical recipients.
+     * Tests only datagram never falls back for logical recipients.
      */
     @Test
-    void onlyUdpNeverFallsBackForLogicalRecipients() {
+    void onlyDatagramNeverFallsBackForLogicalRecipients() {
         Physical first = register(player, FIRST_CONNECTION, false, false);
         PlayerIncarnation logical = incarnations.login(player, first.connection(), first.binding());
         ResponseImpl response = response();
@@ -236,10 +255,10 @@ class LogicalResponseRoutingTest {
     }
 
     /**
-     * Tests logical udp selection uses the current captured physical association.
+     * Tests logical datagram selection uses the current captured physical association.
      */
     @Test
-    void logicalUdpSelectionUsesTheCurrentCapturedPhysicalAssociation() {
+    void logicalDatagramSelectionUsesTheCurrentCapturedPhysicalAssociation() {
         Physical first = register(player, FIRST_CONNECTION, true, true);
         PlayerIncarnation logical = incarnations.login(player, first.connection(), first.binding());
         ResponseImpl response = response();
@@ -283,10 +302,10 @@ class LogicalResponseRoutingTest {
     }
 
     /**
-     * Tests explicit final reply remains reliable even with udp preference.
+     * Tests explicit final reply remains reliable even with datagram preference.
      */
     @Test
-    void explicitFinalReplyRemainsReliableEvenWithUdpPreference() {
+    void explicitFinalReplyRemainsReliableEvenWithDatagramPreference() {
         Physical physical = register(player, FIRST_CONNECTION, true, true);
         ResponseImpl response = response();
         response.route(DeliveryRoute.PREFER_DATAGRAM).setRecipientConnection(physical.connection());
@@ -295,9 +314,9 @@ class LogicalResponseRoutingTest {
         assertNull(response.getRecipientDatagramConnections());
         verify(ConnectionContext.require(physical.connection())).markCloseAfterPendingWrite();
         verify(server).write(response, true);
-        ResponseImpl udpOnly = response();
-        udpOnly.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(physical.connection());
-        assertThrows(IllegalStateException.class, udpOnly::writeThenClose);
+        ResponseImpl datagramOnly = response();
+        datagramOnly.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(physical.connection());
+        assertThrows(IllegalStateException.class, datagramOnly::writeThenClose);
     }
 
     /**
@@ -334,7 +353,7 @@ class LogicalResponseRoutingTest {
             public void execute(Player sender, DataCollection data) {
                 entered.countDown();
                 try {
-                    if (!release.await(5, TimeUnit.SECONDS)) {
+                    if (!release.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS)) {
                         throw new IllegalStateException("test did not release command");
                     }
                 } catch (InterruptedException interrupted) {
@@ -355,13 +374,13 @@ class LogicalResponseRoutingTest {
                 return AuthenticatedCommandScope.forPlayer(player).isEmpty();
             });
             try {
-                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                assertTrue(entered.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
                 Physical replacement = register(player, SECOND_CONNECTION, false, false);
                 assertTrue(incarnations.attach(player, replacement.connection(), replacement.binding()));
             } finally {
                 release.countDown();
             }
-            assertTrue(invocation.get(5, TimeUnit.SECONDS));
+            assertTrue(invocation.get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS));
             reply.get().prepareRecipients(server, false);
             assertNull(reply.get().getRecipientReliableConnections());
         } finally {
@@ -391,7 +410,7 @@ class LogicalResponseRoutingTest {
         assertNull(reply.getRecipientReliableConnections());
     }
 
-    private Physical register(Player owner, long id, boolean tcp, boolean udp) {
+    private Physical register(Player owner, long id, boolean stream, boolean datagram) {
         Connection connection = mock(ConnectionContext.class);
         ConnectionBinding binding = new ConnectionBinding();
         when(connection.getId()).thenReturn(id);
@@ -399,7 +418,7 @@ class LogicalResponseRoutingTest {
         when(connection.isActivated()).thenReturn(true);
         when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
         when(connection.hasReliableRoute()).thenReturn(true);
-        when(connection.hasDatagramRoute()).thenReturn(udp);
+        when(connection.hasDatagramRoute()).thenReturn(datagram);
         when(connections.getConnectionById(id)).thenReturn(connection);
         when(connections.getConnectionBinding(id)).thenReturn(Optional.of(binding));
         PlayerOwnership.require(owner).setConnection(connection);

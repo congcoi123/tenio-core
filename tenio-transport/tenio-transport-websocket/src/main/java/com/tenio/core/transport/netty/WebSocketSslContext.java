@@ -37,14 +37,38 @@ import javax.net.ssl.SSLContext;
  */
 public final class WebSocketSslContext {
 
+  /**
+   * System property selecting the TLS key manager algorithm.
+   */
   private static final String KEY_MANAGER_FACTORY_ALGORITHM = "ssl.KeyManagerFactory.algorithm";
+  /**
+   * Fallback key manager factory algorithm.
+   */
   private static final String DEFAULT_ALGORITHM = "SunX509";
+  /**
+   * Default Java key store type.
+   */
   private static final String DEFAULT_KEYSTORE = "JKS";
+  /**
+   * Default TLS context protocol.
+   */
   private static final String DEFAULT_PROTOCOL = "TLS";
 
+  /**
+   * Configuration key for the key store password.
+   */
   private static final String KEYSTORE_FILE_PASSWORD = "keystore.file.password";
+  /**
+   * Configuration key for the key store file path.
+   */
   private static final String KEYSTORE_FILE_PATH = "keystore.file.path";
+  /**
+   * Environment variable supplying the key store password.
+   */
   private static final String KEYSTORE_PASSWORD_ENV = "TENIO_KEYSTORE_PASSWORD";
+  /**
+   * Default file name of the WebSocket key store.
+   */
   private static final String DEFAULT_KEYSTORE_PATH = "websocket-ssl-key.bin";
 
   private SSLContext serverContext;

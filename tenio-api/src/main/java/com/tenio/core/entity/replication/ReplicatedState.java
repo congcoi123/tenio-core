@@ -171,6 +171,12 @@ public interface ReplicatedState extends AutoCloseable {
      * @param maximumBytes   positive UTF-8/value bound
      */
     record Definition(Type type, Visibility visibility, boolean clientWritable, int maximumBytes) {
+
+        /**
+         * Maximum encoded bytes allowed for one field definition.
+         */
+        private static final int MAX_FIELD_BYTES = 65536;
+
         /**
          * Validates the declared schema field.
          */
@@ -178,7 +184,7 @@ public interface ReplicatedState extends AutoCloseable {
             Objects.requireNonNull(type);
             Objects.requireNonNull(visibility);
             if (maximumBytes < 1
-                || maximumBytes > 65536
+                || maximumBytes > MAX_FIELD_BYTES
                 || (visibility == Visibility.SERVER && clientWritable)) {
                 throw new IllegalArgumentException("Invalid state field bounds/permissions");
             }

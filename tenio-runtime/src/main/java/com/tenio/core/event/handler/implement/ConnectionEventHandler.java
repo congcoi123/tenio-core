@@ -50,6 +50,11 @@ import java.util.Optional;
 @Component
 public final class ConnectionEventHandler {
 
+    /**
+     * Datagram admission result parameter.
+     */
+    private static final int DATAGRAM_RESULT_PARAMETER = 2;
+
   /**
    * Creates the handler that routes connection lifecycle events.
    */
@@ -130,10 +135,10 @@ public final class ConnectionEventHandler {
     eventAccessDatagramChannelRequestValidationResultOp.ifPresent(
         event -> eventManager.on(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT, params -> {
           var player = params[0] == null ? null : (Player) params[0];
-          var udpConv = (int) params[1];
-          var result = (AccessDatagramChannelResult) params[2];
+          var datagramConvey = (int) params[1];
+          var result = (AccessDatagramChannelResult) params[DATAGRAM_RESULT_PARAMETER];
 
-          event.onAccessDatagramChannelRequestValidationResult(player, udpConv, result);
+          event.onAccessDatagramChannelRequestValidationResult(player, datagramConvey, result);
 
           return null;
         }));

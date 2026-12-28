@@ -44,11 +44,39 @@ import java.util.Locale;
 public final class DisabledFeatureBenchmark {
 
     /**
+     * Queue capacity used by the disabled-feature comparison.
+     */
+    private static final int QUEUE_CAPACITY = 100;
+
+    /**
+     * Bytes per packet in the benchmark workload.
+     */
+    private static final int PACKET_BYTES = 64;
+
+    /**
+     * Number of warm-up rounds before recording.
+     */
+    private static final int WARMUP_ROUNDS = 4;
+
+    /**
+     * Number of measured rounds.
+     */
+    private static final int MEASUREMENT_ROUNDS = 7;
+
+    /**
+     * Middle index after sorting seven measured samples.
+     */
+    private static final int MEDIAN_INDEX = 3;
+
+    /**
      * Creates the disabled feature benchmark fixture.
      */
     public DisabledFeatureBenchmark() {
     }
 
+    /**
+     * Number of measured operations in each benchmark round.
+     */
     private static final int ITERATIONS = 2_000_000;
     private static volatile long sink;
     private static volatile Object packetSink;
@@ -60,10 +88,10 @@ public final class DisabledFeatureBenchmark {
      */
     public static void main(String[] args) {
         var queue = OutboundQueueImpl.newInstance();
-        queue.configureMaxSize(100);
+        queue.configureMaxSize(QUEUE_CAPACITY);
         queue.configureOutboundQueuePolicy(new DefaultOutboundQueuePolicy());
         var packet = PacketImpl.newInstance();
-        packet.setData(new byte[64]);
+        packet.setData(new byte[PACKET_BYTES]);
         var commands = new ClientCommandManager();
         commands.registerCommand(
                 (short) 1,
@@ -107,11 +135,11 @@ public final class DisabledFeatureBenchmark {
     }
 
     private static void report(String label, Runnable work) {
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < WARMUP_ROUNDS; i++) {
             work.run();
         }
-        var time = new double[7];
-        var allocations = new double[7];
+        var time = new double[MEASUREMENT_ROUNDS];
+        var allocations = new double[MEASUREMENT_ROUNDS];
         var bean = (ThreadMXBean) ManagementFactory.getThreadMXBean();
         long id = Thread.currentThread().threadId();
         for (int i = 0; i < time.length; i++) {
@@ -122,6 +150,6 @@ public final class DisabledFeatureBenchmark {
         }
         Arrays.sort(time);
         Arrays.sort(allocations);
-        System.out.printf(Locale.ROOT, "%s ns/op=%.3f bytes/op=%.3f%n", label, time[3], allocations[3]);
+        System.out.printf(Locale.ROOT, "%s ns/op=%.3f bytes/op=%.3f%n", label, time[MEDIAN_INDEX], allocations[MEDIAN_INDEX]);
     }
 }

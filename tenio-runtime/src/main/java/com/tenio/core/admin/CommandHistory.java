@@ -37,6 +37,9 @@ import java.util.ArrayList;
  */
 final class CommandHistory {
 
+    /**
+     * Maximum commands retained in the local command history.
+     */
     private static final int LIMIT = 100;
     private final ArrayList<String> entries = new ArrayList<>();
     private final JTextField input;

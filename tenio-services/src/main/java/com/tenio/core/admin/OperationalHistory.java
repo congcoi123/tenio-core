@@ -46,6 +46,14 @@ import java.util.function.Consumer;
  */
 public final class OperationalHistory implements AutoCloseable {
 
+    /**
+     * Maximum wait for the operational history drain executor.
+     */
+    private static final long SHUTDOWN_TIMEOUT_SECONDS = 5;
+
+    /**
+     * Maximum queued operational history exports.
+     */
     private static final int FILE_BACKLOG = 1024;
 
     /**
@@ -234,7 +242,7 @@ public final class OperationalHistory implements AutoCloseable {
             drain.shutdown();
         }
         try {
-            if (!drain.awaitTermination(5, TimeUnit.SECONDS)) {
+            if (!drain.awaitTermination(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 lostExports.add(drain.shutdownNow().size());
             }
         } catch (InterruptedException interrupted) {

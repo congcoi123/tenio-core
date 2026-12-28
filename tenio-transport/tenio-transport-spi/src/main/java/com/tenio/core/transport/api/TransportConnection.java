@@ -72,7 +72,7 @@ public interface TransportConnection {
      * Reports reliable message channel when the transport preserves message.
      *
      * @return reliable message channel when the transport preserves message
-     * boundaries (for example WebSocket); empty for byte-stream transports
+     * boundaries; empty for byte-stream transports
      */
     default Optional<ReliableMessageChannel> messages() {
         return Optional.empty();

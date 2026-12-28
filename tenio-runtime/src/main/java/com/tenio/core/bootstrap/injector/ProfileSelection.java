@@ -38,7 +38,13 @@ import java.util.Set;
  */
 public final class ProfileSelection {
 
+    /**
+     * Package containing annotations interpreted by bootstrap discovery.
+     */
     private static final String BOOTSTRAP_ANNOTATION = "com.tenio.core.bootstrap.annotation";
+    /**
+     * Attribute name carrying the selected bootstrap profile.
+     */
     private static final String PROFILE_TAG = "profile";
 
     /**

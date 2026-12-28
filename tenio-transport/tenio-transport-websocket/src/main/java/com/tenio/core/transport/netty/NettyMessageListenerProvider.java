@@ -69,10 +69,40 @@ import javax.net.ssl.SSLContext;
  */
 public final class NettyMessageListenerProvider implements MessageListenerProvider {
 
+    /**
+     * Name of the temporary WebSocket handshake timeout handler.
+     */
+    private static final String HANDSHAKE_TIMEOUT_HANDLER = "handshake-timeout";
+
+    /**
+     * WebSocket close status for an unsupported data type.
+     */
+    private static final int UNSUPPORTED_DATA_CLOSE_CODE = 1003;
+
+    /**
+     * WebSocket close status for a protocol violation.
+     */
+    private static final int PROTOCOL_ERROR_CLOSE_CODE = 1002;
+
+    /**
+     * Maximum HTTP handshake aggregation size in bytes.
+     */
     private static final int MAX_HTTP = 16 * 1024;
+    /**
+     * Maximum WebSocket frame length in bytes.
+     */
     private static final int MAX_FRAME = 64 * 1024;
+    /**
+     * Maximum complete WebSocket message length in bytes.
+     */
     private static final int MAX_MESSAGE = 1024 * 1024;
+    /**
+     * Maximum WebSocket handshake duration in seconds.
+     */
     private static final int HANDSHAKE_TIMEOUT_SECONDS = 10;
+    /**
+     * Required byte length of a decoded WebSocket handshake key.
+     */
     private static final int WEBSOCKET_KEY_BYTES = 16;
 
     /** Service-loader constructor. */
@@ -117,7 +147,7 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
                                 engine.setUseClientMode(false);
                                 pipeline.addLast("ssl", new SslHandler(engine));
                             }
-                            pipeline.addLast("handshake-timeout", new ReadTimeoutHandler(HANDSHAKE_TIMEOUT_SECONDS));
+                            pipeline.addLast(HANDSHAKE_TIMEOUT_HANDLER, new ReadTimeoutHandler(HANDSHAKE_TIMEOUT_SECONDS));
                             pipeline.addLast("httpServerCodec", new HttpServerCodec());
                             pipeline.addLast("http-aggregator", new HttpObjectAggregator(MAX_HTTP));
                             pipeline.addLast("frame-aggregator", new WebSocketFrameAggregator(MAX_MESSAGE));
@@ -206,8 +236,8 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
                 handshake.handshake(context.channel(), request).addListener(future -> {
                     if (!future.isSuccess()) {
                         context.close();
-                    } else if (context.pipeline().get("handshake-timeout") != null) {
-                        context.pipeline().remove("handshake-timeout");
+                    } else if (context.pipeline().get(HANDSHAKE_TIMEOUT_HANDLER) != null) {
+                        context.pipeline().remove(HANDSHAKE_TIMEOUT_HANDLER);
                     }
                 });
             } finally {
@@ -250,12 +280,12 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
                     orderly = true;
                     context.writeAndFlush(close.retain()).addListener(ChannelFutureListener.CLOSE);
                 } else if (raw instanceof TextWebSocketFrame) {
-                    context.writeAndFlush(new CloseWebSocketFrame(1003, "Binary TenIO messages required"))
+                    context.writeAndFlush(new CloseWebSocketFrame(UNSUPPORTED_DATA_CLOSE_CODE, "Binary TenIO messages required"))
                             .addListener(ChannelFutureListener.CLOSE);
                 } else if (raw instanceof BinaryWebSocketFrame frame && !orderly) {
                     var buffer = frame.content();
                     if (buffer.readableBytes() == 0) {
-                        context.writeAndFlush(new CloseWebSocketFrame(1002, "Empty TenIO packet"))
+                        context.writeAndFlush(new CloseWebSocketFrame(PROTOCOL_ERROR_CLOSE_CODE, "Empty TenIO packet"))
                                 .addListener(ChannelFutureListener.CLOSE);
                         return;
                     }

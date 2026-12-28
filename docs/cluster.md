@@ -1,6 +1,6 @@
 # Optional TenIO Cluster
 
-Add the `tenio-cluster` artifact 2.0.0 alongside `tenio-runtime` 2.0.0 in a peer application. Build and verify both artifacts in an isolated Maven repository. Each JVM hosts one Cluster listener. An absent `Cluster` element or `enabled="false"` leaves Cluster inactive. Enabled startup requires exactly one registered `EventClusterRequest` after profile selection and one matching ServiceLoader provider.
+Add the `tenio-cluster` artifact alongside the matching version of `tenio-runtime` in a peer application. Build and verify both artifacts in an isolated Maven repository. Each JVM hosts one Cluster listener. An absent `Cluster` element or `enabled="false"` leaves Cluster inactive. Enabled startup requires exactly one registered `EventClusterRequest` after profile selection and one matching ServiceLoader provider.
 
 ## Configuration
 

@@ -54,6 +54,11 @@ public final class ConfiguredTransportEcho
     EventReceivedMessageFromPlayer<Player, DataCollection> {
 
   /**
+   * Latch wait seconds for this fixture.
+   */
+  private static final int LATCH_WAIT_SECONDS = 15;
+
+  /**
    * Creates the configured transport echo fixture.
    */
   public ConfiguredTransportEcho() {
@@ -81,7 +86,7 @@ public final class ConfiguredTransportEcho
         + " virtual=" + Thread.currentThread().isVirtual());
     if (proof.endsWith("-first")) {
       try {
-        if (!GAMEPLAY_RELEASE.await(15, TimeUnit.SECONDS)) {
+        if (!GAMEPLAY_RELEASE.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS)) {
           throw new IllegalStateException("Gameplay fixture release timed out");
         }
       } catch (InterruptedException stopped) {
@@ -124,7 +129,7 @@ public final class ConfiguredTransportEcho
       if ("admission-hold".equals(proof)) {
         System.out.println("CONFIGURED_ADMISSION_HELD virtual=" + Thread.currentThread().isVirtual());
         try {
-          if (!ADMISSION_RELEASE.await(15, TimeUnit.SECONDS)) {
+          if (!ADMISSION_RELEASE.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS)) {
             throw new IllegalStateException("Admission fixture release timed out");
           }
         } catch (InterruptedException stopped) {

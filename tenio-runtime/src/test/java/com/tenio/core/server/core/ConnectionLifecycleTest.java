@@ -116,12 +116,33 @@ import org.mockito.quality.Strictness;
 public class ConnectionLifecycleTest {
 
     /**
+     * Retry pause milliseconds for this fixture.
+     */
+    private static final int RETRY_PAUSE_MILLISECONDS = 1;
+
+    /**
+     * Latch wait seconds for this fixture.
+     */
+    private static final int LATCH_WAIT_SECONDS = 5;
+
+    /**
+     * Future wait seconds for this fixture.
+     */
+    private static final int FUTURE_WAIT_SECONDS = 5;
+
+    /**
      * Creates a test instance for JUnit.
      */
     public ConnectionLifecycleTest() {
     }
 
+  /**
+   * Player identity used by the lifecycle fixture.
+   */
   private static final String PLAYER_IDENTITY = "test-player";
+  /**
+   * Configured capacity for the lifecycle fixture.
+   */
   private static final int MAX_PLAYERS = 100;
   private static final SocketAddress REMOTE_ADDRESS = new InetSocketAddress("localhost", 8080);
   @Mock
@@ -215,18 +236,18 @@ public class ConnectionLifecycleTest {
     when(connection.isActivated()).thenReturn(true);
     when(eventManager.emit(ServerEvent.PLAYER_CONNECTION_RETRY, connection, message)).thenAnswer(invocation -> {
       entered.countDown();
-      assertTrue(resume.await(5, TimeUnit.SECONDS));
+      assertTrue(resume.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
       return Optional.of(player);
     });
     try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
       var pending = executor.submit(() -> processor.processLogin(connection, message));
       try {
-        assertTrue(entered.await(5, TimeUnit.SECONDS));
+        assertTrue(entered.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
         processor.shutdown();
       } finally {
         resume.countDown();
       }
-      pending.get(5, TimeUnit.SECONDS);
+      pending.get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
     }
     verify(connection, never()).associatePlayer(player);
     verify(eventManager, never()).emit(ServerEvent.PLAYER_CONNECTION_RESUMED, player, connection);
@@ -380,10 +401,10 @@ public class ConnectionLifecycleTest {
   }
 
   /**
-   * Tests staged udp uses the checked association rather than the legacy writer path.
+   * Tests staged datagram uses the checked association rather than the legacy writer path.
    */
   @Test
-  void stagedUdpUsesTheCheckedAssociationRatherThanTheLegacyWriterPath() {
+  void stagedDatagramUsesTheCheckedAssociationRatherThanTheLegacyWriterPath() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
@@ -400,10 +421,10 @@ public class ConnectionLifecycleTest {
   }
 
   /**
-   * Tests staged udp failed association does not publish A usable convey.
+   * Tests staged datagram failed association does not publish A usable convey.
    */
   @Test
-  void stagedUdpFailedAssociationDoesNotPublishAUsableConvey() {
+  void stagedDatagramFailedAssociationDoesNotPublishAUsableConvey() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
@@ -620,10 +641,10 @@ public class ConnectionLifecycleTest {
   }
 
   /**
-   * Tests handle datagram access when connection is not tcp.
+   * Tests handle datagram access when connection is not stream.
    */
   @Test
-  public void shouldHandleDatagramAccessWhenConnectionIsNotTcp() {
+  public void shouldHandleDatagramAccessWhenConnectionIsNotStream() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
@@ -786,12 +807,12 @@ public class ConnectionLifecycleTest {
       commands.submitInbound(player, connection, () -> {
         entered.countDown();
         try {
-          assertTrue(release.await(5, TimeUnit.SECONDS));
+          assertTrue(release.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
         } catch (InterruptedException stopped) {
           Thread.currentThread().interrupt();
         }
       });
-      assertTrue(entered.await(5, TimeUnit.SECONDS));
+      assertTrue(entered.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
 
       var stream = new StreamIngress(realEventManager);
       stream.setNetworkReaderStatistic(networkReaderStatistic);
@@ -816,7 +837,7 @@ public class ConnectionLifecycleTest {
       }
       assertEquals(0, commands.outstandingCommands());
       assertEquals(Boolean.TRUE, realEventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message));
-      assertTrue(resumed.await(5, TimeUnit.SECONDS));
+      assertTrue(resumed.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
       verify(connection, never()).close();
     } finally {
       release.countDown();
@@ -866,12 +887,12 @@ public class ConnectionLifecycleTest {
       manager.submitInbound(actual, original, () -> {
         entered.countDown();
         try {
-          assertTrue(release.await(5, TimeUnit.SECONDS));
+          assertTrue(release.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
         } catch (InterruptedException stopped) {
           Thread.currentThread().interrupt();
         }
       });
-      assertTrue(entered.await(5, TimeUnit.SECONDS));
+      assertTrue(entered.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
       assertEquals(Boolean.FALSE, events.emit(ServerEvent.CONNECTION_READ_MESSAGE, original, message));
       assertEquals(1, rejected.get());
       assertTrue(AuthenticatedCommandScope.forPlayer(actual).isEmpty());
@@ -1119,7 +1140,7 @@ public class ConnectionLifecycleTest {
 
       lifecycle.activate();
       events.emit(ServerEvent.DATAGRAM_CHANNEL_REQUEST_ACCESS, datagramChannel, REMOTE_ADDRESS, message);
-      assertTrue(started.await(5, TimeUnit.SECONDS));
+      assertTrue(started.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
       var stream = mock(ConnectionContext.class);
       when(stream.isStream()).thenReturn(true);
       var browser = mock(ConnectionContext.class);
@@ -1194,7 +1215,7 @@ public class ConnectionLifecycleTest {
           Thread.currentThread().interrupt();
         }
       }));
-      assertTrue(started.await(5, TimeUnit.SECONDS));
+      assertTrue(started.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
       assertEquals(SubmissionResult.SATURATED, service.submit(() -> fail("A saturated request cannot be queued")));
       assertEquals(1, service.activeCount());
       assertEquals(1, service.rejectedCount());
@@ -1219,10 +1240,10 @@ public class ConnectionLifecycleTest {
         done.countDown();
         throw new IllegalStateException("fixture failure");
       }));
-      assertTrue(done.await(5, TimeUnit.SECONDS));
+      assertTrue(done.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
       long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
       while (service.activeCount() != 0 && System.nanoTime() < deadline) {
-        Thread.sleep(1);
+        Thread.sleep(RETRY_PAUSE_MILLISECONDS);
       }
       assertEquals(0, service.activeCount());
       assertEquals(SubmissionResult.ACCEPTED, service.submit(() -> { }));

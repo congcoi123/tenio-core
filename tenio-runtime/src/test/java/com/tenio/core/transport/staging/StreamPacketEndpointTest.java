@@ -58,10 +58,18 @@ import org.junit.jupiter.api.Test;
 class StreamPacketEndpointTest {
 
   /**
+   * Retry pause milliseconds for this fixture.
+   */
+  private static final int RETRY_PAUSE_MILLISECONDS = 5;
+
+  /**
    * Creates a test instance for JUnit.
    */
   StreamPacketEndpointTest() {
   }
+  /**
+   * Maximum wait for a fixture operation to complete.
+   */
   private static final int TIMEOUT = 4;
 
   /**
@@ -371,7 +379,7 @@ class StreamPacketEndpointTest {
   private static void awaitRetired(StreamPacketEndpoint endpoint) throws InterruptedException {
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT);
     while (endpoint.activeRoutes() != 0 && System.nanoTime() < deadline) {
-      Thread.sleep(5);
+      Thread.sleep(RETRY_PAUSE_MILLISECONDS);
     }
     assertEquals(0, endpoint.activeRoutes(), "connection slot must retire");
   }

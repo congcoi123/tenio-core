@@ -31,7 +31,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.function.LongSupplier;
 
 /**
- * Prevents a dispatcher tied to an obsolete TCP connection generation from
+ * Prevents a dispatcher tied to an obsolete Stream connection generation from
  * submitting additional writes after a replacement connection is published.
  * Writes already accepted by the delegate are allowed to finish on their
  * original connection and retain the delegate's completion semantics.
@@ -66,7 +66,7 @@ public final class GenerationFencedReliablePacketWriter implements ReliablePacke
         Objects.requireNonNull(encodedPacket, "encodedPacket");
         if (currentGeneration.getAsLong() != expectedGeneration) {
             return CompletableFuture.failedFuture(
-                    new IllegalStateException("TCP connection generation is no longer current"));
+                    new IllegalStateException("Stream connection generation is no longer current"));
         }
         return delegate.write(encodedPacket);
     }

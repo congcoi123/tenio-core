@@ -33,15 +33,35 @@ import java.util.concurrent.atomic.LongAdder;
  */
 final class CommandTiming {
 
+    /**
+     * Number of logarithmic buckets for positive nanosecond durations.
+     */
+    private static final int BUCKET_COUNT = Long.SIZE;
+
+    /**
+     * Quantile used to estimate the command latency upper bound.
+     */
+    private static final double P95_QUANTILE = 0.95;
+
+    /**
+     * Highest logarithmic bucket index.
+     */
+    private static final int LAST_BUCKET_INDEX = Long.SIZE - 1;
+
+    /**
+     * First bucket whose upper bound cannot fit in a positive signed long.
+     */
+    private static final int SATURATED_BUCKET_INDEX = Long.SIZE - 2;
+
     private final LongAdder completed = new LongAdder();
     private final LongAdder failures = new LongAdder();
     private final LongAdder total = new LongAdder();
     private final AtomicLong maximum = new AtomicLong();
-    private final AtomicLongArray buckets = new AtomicLongArray(64);
+    private final AtomicLongArray buckets = new AtomicLongArray(BUCKET_COUNT);
 
     void record(long nanos, boolean successful) {
         long duration = Math.max(0, nanos);
-        int bucket = duration == 0 ? 0 : 63 - Long.numberOfLeadingZeros(duration);
+        int bucket = duration == 0 ? 0 : LAST_BUCKET_INDEX - Long.numberOfLeadingZeros(duration);
         buckets.incrementAndGet(bucket);
         total.add(duration);
         maximum.accumulateAndGet(duration, Math::max);
@@ -53,13 +73,13 @@ final class CommandTiming {
 
     ClientCommandManager.ExecutionStatistics snapshot(int outstanding) {
         long count = completed.sum();
-        long target = (long) Math.ceil(count * 0.95);
+        long target = (long) Math.ceil(count * P95_QUANTILE);
         long seen = 0, p95 = 0;
         if (count > 0) {
             for (int i = 0; i < buckets.length(); i++) {
                 seen += buckets.get(i);
                 if (seen >= target) {
-                    p95 = i >= 62 ? Long.MAX_VALUE : 1L << (i + 1);
+                    p95 = i >= SATURATED_BUCKET_INDEX ? Long.MAX_VALUE : 1L << (i + 1);
                     break;
                 }
             }

@@ -75,6 +75,9 @@ class NioTcpStreamTransportProviderTest {
    */
   NioTcpStreamTransportProviderTest() {
   }
+  /**
+   * Maximum wait for a fixture operation to complete.
+   */
   private static final int TIMEOUT = 4;
   private static final NioTcpStreamTransportProvider PROVIDER = new NioTcpStreamTransportProvider();
 

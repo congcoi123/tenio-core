@@ -44,6 +44,16 @@ import java.util.concurrent.TimeUnit;
  */
 public final class NettyWebSocketServer {
 
+    /**
+     * Requested WebSocket server socket accept backlog.
+     */
+    private static final int ACCEPT_BACKLOG = 5;
+
+    /**
+     * Graceful event loop termination timeout in seconds.
+     */
+    private static final long SHUTDOWN_TIMEOUT_SECONDS = 10;
+
     private ServerBootstrap bootstrap;
     private EventLoopGroup webSocketAcceptors;
     private EventLoopGroup webSocketWorkers;
@@ -69,7 +79,7 @@ public final class NettyWebSocketServer {
         webSocketWorkers = new NioEventLoopGroup(workers, factory);
         bootstrap = new ServerBootstrap();
         bootstrap.group(webSocketAcceptors, webSocketWorkers).channel(NioServerSocketChannel.class)
-                .option(ChannelOption.SO_BACKLOG, 5)
+                .option(ChannelOption.SO_BACKLOG, ACCEPT_BACKLOG)
                 .childOption(ChannelOption.SO_SNDBUF, senderBufferSize)
                 .childOption(ChannelOption.SO_RCVBUF, receiverBufferSize)
                 .childOption(ChannelOption.SO_KEEPALIVE, true)
@@ -136,12 +146,12 @@ public final class NettyWebSocketServer {
     public void shutdown() {
         stopAccepting();
         if (webSocketAcceptors != null) {
-            webSocketAcceptors.shutdownGracefully(0, 10, TimeUnit.SECONDS)
-                    .awaitUninterruptibly(10, TimeUnit.SECONDS);
+            webSocketAcceptors.shutdownGracefully(0, SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    .awaitUninterruptibly(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         }
         if (webSocketWorkers != null) {
-            webSocketWorkers.shutdownGracefully(0, 10, TimeUnit.SECONDS)
-                    .awaitUninterruptibly(10, TimeUnit.SECONDS);
+            webSocketWorkers.shutdownGracefully(0, SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    .awaitUninterruptibly(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         }
     }
 }

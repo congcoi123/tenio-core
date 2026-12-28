@@ -29,6 +29,9 @@ package com.tenio.core.configuration.constant;
  */
 public final class Trademark {
 
+  /**
+   * Framework version displayed in the runtime banner.
+   */
   private static final String VERSION = "2.0.0";
 
   /**

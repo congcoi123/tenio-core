@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.tenio.core.http.HttpConstants;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import org.junit.jupiter.api.DisplayName;
@@ -61,7 +62,7 @@ class CoreConstantTest {
   @Test
   @DisplayName("Test CONTENT_TYPE_JSON constant value")
   void testContentTypeJsonConstant() {
-    assertEquals("application/json", CoreConstant.CONTENT_TYPE_JSON);
+    assertEquals("application/json", HttpConstants.CONTENT_TYPE_JSON);
   }
 
   /**
@@ -70,7 +71,7 @@ class CoreConstantTest {
   @Test
   @DisplayName("Test CONTENT_TYPE_TEXT constant value")
   void testContentTypeTextConstant() {
-    assertEquals("text/html", CoreConstant.CONTENT_TYPE_TEXT);
+    assertEquals("text/html", HttpConstants.CONTENT_TYPE_TEXT);
   }
 
   /**
@@ -83,21 +84,21 @@ class CoreConstantTest {
   }
 
   /**
-   * Tests dEFAULT_KEY_UDP_CONVEY_ID constant value.
+   * Tests dEFAULT_KEY_DATAGRAM_CONVEY_ID constant value.
    */
   @Test
-  @DisplayName("Test DEFAULT_KEY_UDP_CONVEY_ID constant value")
-  void testDefaultKeyUdpConveyIdConstant() {
-    assertEquals("u", CoreConstant.DEFAULT_KEY_UDP_CONVEY_ID);
+  @DisplayName("Test DEFAULT_KEY_DATAGRAM_CONVEY_ID constant value")
+  void testDefaultKeyDatagramConveyIdConstant() {
+    assertEquals("u", CoreConstant.DEFAULT_KEY_DATAGRAM_CONVEY_ID);
   }
 
   /**
-   * Tests dEFAULT_KEY_UDP_MESSAGE_DATA constant value.
+   * Tests dEFAULT_KEY_DATAGRAM_MESSAGE_DATA constant value.
    */
   @Test
-  @DisplayName("Test DEFAULT_KEY_UDP_MESSAGE_DATA constant value")
-  void testDefaultKeyUdpMessageDataConstant() {
-    assertEquals("d", CoreConstant.DEFAULT_KEY_UDP_MESSAGE_DATA);
+  @DisplayName("Test DEFAULT_KEY_DATAGRAM_MESSAGE_DATA constant value")
+  void testDefaultKeyDatagramMessageDataConstant() {
+    assertEquals("d", CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA);
   }
 
   /**
@@ -124,7 +125,7 @@ class CoreConstantTest {
   @Test
   @DisplayName("Test DEFAULT_NUMBER_HTTP_WORKERS constant value")
   void testDefaultNumberHttpWorkersConstant() {
-    assertEquals(8, CoreConstant.DEFAULT_NUMBER_HTTP_WORKERS);
+    assertEquals(8, HttpConstants.DEFAULT_NUMBER_HTTP_WORKERS);
   }
 
   /**

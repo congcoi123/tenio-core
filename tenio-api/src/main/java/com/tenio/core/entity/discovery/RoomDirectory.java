@@ -190,12 +190,22 @@ public interface RoomDirectory extends AutoCloseable {
         int limit) {
 
         /**
+         * Maximum accepted room-directory page size.
+         */
+        private static final int MAX_PAGE_SIZE = 100;
+
+        /**
+         * Page size used by an unrestricted group query.
+         */
+        private static final int DEFAULT_PAGE_SIZE = 50;
+
+        /**
          * Validates and copies immutable public data.
          */
         public Query {
             Objects.requireNonNull(group);
             attributes = Map.copyOf(attributes);
-            if (group.isBlank() || minimumSlots < 0 || offset < 0 || limit < 1 || limit > 100) {
+            if (group.isBlank() || minimumSlots < 0 || offset < 0 || limit < 1 || limit > MAX_PAGE_SIZE) {
                 throw new IllegalArgumentException("Invalid room query; page limit is 1–100");
             }
         }
@@ -207,7 +217,7 @@ public interface RoomDirectory extends AutoCloseable {
          * @return first-page query
          */
         public static Query group(String group) {
-            return new Query(group, null, null, 0, Map.of(), 0, 50);
+            return new Query(group, null, null, 0, Map.of(), 0, DEFAULT_PAGE_SIZE);
         }
     }
 

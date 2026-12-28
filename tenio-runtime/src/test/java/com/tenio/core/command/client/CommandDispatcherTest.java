@@ -46,6 +46,11 @@ import static org.junit.jupiter.api.Assertions.fail;
 class CommandDispatcherTest {
 
     /**
+     * Latch wait seconds for this fixture.
+     */
+    private static final int LATCH_WAIT_SECONDS = 5;
+
+    /**
      * Creates a test instance for JUnit.
      */
     CommandDispatcherTest() {
@@ -58,7 +63,7 @@ class CommandDispatcherTest {
      */
     static void await(CountDownLatch latch) {
         try {
-            assertTrue(latch.await(5, TimeUnit.SECONDS));
+            assertTrue(latch.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
         } catch (InterruptedException failure) {
             Thread.currentThread().interrupt();
             throw new AssertionError(failure);

@@ -100,13 +100,13 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
     int convey = decoded.getLeft();
     var connection = connections.getConnectionByDatagram(convey);
     if (connection == null) {
-      // Only the existing application access-validation event may authenticate a new UDP peer.
+      // Only the existing application access-validation event may authenticate a new Datagram peer.
       // Only an association request needs a tagged sender. Known packets do not allocate one.
       var sender = scope.sender(channel);
       handler.channelRead(sender, remote, decoded.getRight());
       return;
     }
-    // A convey ID alone is not sufficient to change the authenticated UDP endpoint.
+    // A convey ID alone is not sufficient to change the authenticated Datagram endpoint.
     if (!connection.isActivated() || !ConnectionContext.hasManagedStream(connection) || !connection.hasDatagramAssociation()
         || connection.getDatagramConveyId() != convey
         || scope != ConnectionContext.require(connection).namedStreamScope()

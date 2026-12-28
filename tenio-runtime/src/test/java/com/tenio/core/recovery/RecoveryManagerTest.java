@@ -61,6 +61,11 @@ import static org.mockito.Mockito.when;
 class RecoveryManagerTest {
 
     /**
+     * Future wait seconds for this fixture.
+     */
+    private static final int FUTURE_WAIT_SECONDS = 5;
+
+    /**
      * Creates a test instance for JUnit.
      */
     RecoveryManagerTest() {
@@ -247,7 +252,7 @@ class RecoveryManagerTest {
             assertFalse(ready.isDone());
             manager.complete(claim);
             manager.finish(claim);
-            assertTrue(ready.get(5, TimeUnit.SECONDS));
+            assertTrue(ready.get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS));
         }
     }
 

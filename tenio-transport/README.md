@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/congcoi123/tenio"><img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat&logo=openjdk&logoColor=white" alt="Java 21 or newer"></a>
-  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO 2.0.0 source">
+  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO source">
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat" alt="MIT license"></a>
 </p>
 
@@ -34,7 +34,7 @@
 
 ## Module boundary
 
-Transport leaves own native I/O and channel retirement. Runtime has no direct concrete provider class or native socket/selector dependency. The shared byte framing and application connection lifecycle stay in runtime. Provider IDs identify implementations; public TransportKind describes Stream, Message and Datagram semantics independently. Raw XML selectors and pilot settings have been removed from the runtime and SPI.
+Transport leaves own native I/O and channel retirement. Runtime has no direct concrete provider class or native socket/selector dependency. The shared byte framing and application connection lifecycle stay in runtime. Provider IDs identify implementations; public TransportKind describes Stream, Message and Datagram semantics independently. Named configuration selects a registered provider ID for each endpoint.
 
 The transport parent organizes the SPI, NIO and WebSocket modules.
 It is a Maven POM, not a game runtime JAR.
@@ -52,9 +52,6 @@ Run the reactor verification from the repository root.
 ## License
 
 TenIO is available under the [MIT License](../LICENSE).
-
-## Changelog
-See the [changelog](../CHANGELOG.md) for version history.
 
 ## Contributing
 See the [checklist](../CHECKLIST.md) and [contribution guide](../CONTRIBUTING.md).

@@ -58,10 +58,10 @@ class DefaultDatagramPacketPolicyTest {
   @DisplayName("Test applying policy with ZeroMap")
   void testApplyPolicyWithZeroMap() {
     ZeroMap zeroMap = ZeroUtility.newZeroMap();
-    zeroMap.putInteger(CoreConstant.DEFAULT_KEY_UDP_CONVEY_ID, 42);
+    zeroMap.putInteger(CoreConstant.DEFAULT_KEY_DATAGRAM_CONVEY_ID, 42);
     ZeroMap messageData = ZeroUtility.newZeroMap();
     messageData.putString("key", "value");
-    zeroMap.putZeroMap(CoreConstant.DEFAULT_KEY_UDP_MESSAGE_DATA, messageData);
+    zeroMap.putZeroMap(CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA, messageData);
 
     DefaultDatagramPacketPolicy policy = new DefaultDatagramPacketPolicy();
     Pair<Integer, DataCollection> result = policy.applyPolicy(zeroMap);
@@ -78,7 +78,7 @@ class DefaultDatagramPacketPolicyTest {
   void testApplyPolicyWithZeroArray() {
     ZeroArray zeroArray = ZeroUtility.newZeroArray();
     zeroArray.addString("data1");
-    zeroArray.addInteger(99); // UDP convey ID at the end
+    zeroArray.addInteger(99); // DATAGRAM convey ID at the end
 
     DefaultDatagramPacketPolicy policy = new DefaultDatagramPacketPolicy();
     Pair<Integer, DataCollection> result = policy.applyPolicy(zeroArray);
@@ -96,10 +96,10 @@ class DefaultDatagramPacketPolicyTest {
   @DisplayName("Test applying policy with MsgPackMap")
   void testApplyPolicyWithMsgPackMap() {
     MsgPackMap msgPackMap = MsgPackMap.newInstance();
-    msgPackMap.putInteger(CoreConstant.DEFAULT_KEY_UDP_CONVEY_ID, 7);
+    msgPackMap.putInteger(CoreConstant.DEFAULT_KEY_DATAGRAM_CONVEY_ID, 7);
     MsgPackMap messageData = MsgPackMap.newInstance();
     messageData.putString("foo", "bar");
-    msgPackMap.putMsgPackMap(CoreConstant.DEFAULT_KEY_UDP_MESSAGE_DATA, messageData);
+    msgPackMap.putMsgPackMap(CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA, messageData);
 
     DefaultDatagramPacketPolicy policy = new DefaultDatagramPacketPolicy();
     Pair<Integer, DataCollection> result = policy.applyPolicy(msgPackMap);

@@ -29,7 +29,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 
-import com.tenio.core.event.implement.EventManager;
 import jakarta.servlet.http.HttpServlet;
 import java.util.Collections;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,8 +55,7 @@ class JettyHttpTest {
    */
   @BeforeEach
   void setUp() {
-    EventManager eventManager = EventManager.newInstance();
-    service = JettyHttp.newInstance(eventManager);
+    service = JettyHttp.newInstance();
     service.setThreadPoolSize(16); // valid max threads
     service.setPort(8080); // valid port
     service.setServletMap(Collections.singletonMap("test", mock(HttpServlet.class)));

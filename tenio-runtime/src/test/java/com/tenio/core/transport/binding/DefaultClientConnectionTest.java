@@ -52,6 +52,11 @@ import org.junit.jupiter.api.Test;
 class DefaultClientConnectionTest {
 
     /**
+     * Future wait seconds for this fixture.
+     */
+    private static final int FUTURE_WAIT_SECONDS = 2;
+
+    /**
      * Creates a test instance for JUnit.
      */
     DefaultClientConnectionTest() {
@@ -80,7 +85,7 @@ class DefaultClientConnectionTest {
     assertFalse(physicalClose.isDone());
 
     physicalClose.complete(null);
-    close.toCompletableFuture().get(2, TimeUnit.SECONDS);
+    close.toCompletableFuture().get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
     assertEquals(ClientConnection.State.CLOSED, connection.state());
     assertTrue(connection.closedAt().isPresent());
     verify(transport).closeAsync();

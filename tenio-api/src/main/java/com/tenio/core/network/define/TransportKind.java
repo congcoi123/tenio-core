@@ -43,7 +43,7 @@ public enum TransportKind {
      * Continuous, ordered reliable bytes. Read and write chunks do not constitute messages;
      * the application framing layer must reconstruct complete packets across arbitrary chunks.
      * Ordering applies within the stream, and a completed local write does not prove receipt
-     * or application processing by the peer. TCP is one example.
+     * or application processing by the peer.
      */
     STREAM,
 
@@ -51,7 +51,6 @@ public enum TransportKind {
      * Discrete reliable messages, with boundaries preserved by the provider. A fragmented
      * message is delivered to Core only when reassembled; separate messages must not merge.
      * A completed local write does not prove that the peer processed the message.
-     * WebSocket binary messages are one example.
      */
     MESSAGE,
 
@@ -59,7 +58,6 @@ public enum TransportKind {
      * Discrete, unreliable packets that preserve each delivered packet's boundary but may be
      * lost, duplicated or reordered. Queue pressure may discard them; an authenticated sender
      * and current peer association are required. No local send implies remote receipt.
-     * UDP and QUIC datagrams are examples.
      */
     DATAGRAM
 }

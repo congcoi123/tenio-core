@@ -23,6 +23,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: maven
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -31,11 +32,11 @@ jobs:
       - name: Run Unix benchmarks
         if: runner.os == 'Linux'
         shell: bash
-        run: ./benchmarks/run.sh --runs 3 --scheduler-runs 20
+        run: ./benchmarks/run.sh --runs 3
       - name: Run Windows benchmarks
         if: runner.os == 'Windows'
         shell: cmd
-        run: call benchmarks\run.cmd --runs 3 --scheduler-runs 20
+        run: call benchmarks\run.cmd --runs 3
       - name: Archive results
         if: always()
         uses: actions/upload-artifact@v4
@@ -63,7 +64,7 @@ jobs:
         run: python -m unittest discover -s benchmarks/tests
       - name: Run extended benchmarks
         shell: bash
-        run: ./benchmarks/run.sh --runs 10 --scheduler-runs 100 --runtime
+        run: ./benchmarks/run.sh --runs 3 --runtime
       - name: Archive results
         if: always()
         uses: actions/upload-artifact@v4

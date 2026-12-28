@@ -52,6 +52,11 @@ import java.io.Serial;
  */
 public final class NotDefinedSubscribersException extends RuntimeException {
 
+  /**
+   * Length of the trailing delimiter removed from the subscriber list.
+   */
+  private static final int SEPARATOR_LENGTH = 2;
+
   @Serial
   private static final long serialVersionUID = 4569867192216119437L;
 
@@ -71,7 +76,7 @@ public final class NotDefinedSubscribersException extends RuntimeException {
       builder.append(clazz.getName());
       builder.append(", ");
     }
-    builder.setLength(builder.length() - 2);
+    builder.setLength(builder.length() - SEPARATOR_LENGTH);
     return builder.toString();
   }
 }

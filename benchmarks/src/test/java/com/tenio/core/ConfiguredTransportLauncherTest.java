@@ -111,15 +111,100 @@ import org.junit.jupiter.api.io.TempDir;
 /** Exercises production bootstrap in separate, disposable, loopback-only JVMs. */
 class ConfiguredTransportLauncherTest {
 
+    /**
+     * Number of times the same external provider fixture is launched to verify repeated startup.
+     */
+    private static final int PROVIDER_RESTART_ROUNDS = 2;
+
+    /**
+     * Maximum attempts to select a non-conflicting fixture port.
+     */
+    private static final int PORT_SELECTION_ATTEMPTS = 8;
+
+    /**
+     * Intermediate 1 socket read timeout milliseconds for this fixture.
+     */
+    private static final int INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS = 750;
+
+    /**
+     * Shortest socket read timeout milliseconds for this fixture.
+     */
+    private static final int SHORTEST_SOCKET_READ_TIMEOUT_MILLISECONDS = 250;
+
+    /**
+     * Longest socket read timeout milliseconds for this fixture.
+     */
+    private static final int LONGEST_SOCKET_READ_TIMEOUT_MILLISECONDS = 5000;
+
+    /**
+     * Shortest future wait seconds for this fixture.
+     */
+    private static final int SHORTEST_FUTURE_WAIT_SECONDS = 8;
+
+    /**
+     * Latch wait seconds for this fixture.
+     */
+    private static final int LATCH_WAIT_SECONDS = 8;
+
+    /**
+     * Longest future wait seconds for this fixture.
+     */
+    private static final int LONGEST_FUTURE_WAIT_SECONDS = 45;
+
+    /**
+     * Intermediate 1 future wait seconds for this fixture.
+     */
+    private static final int INTERMEDIATE_1_FUTURE_WAIT_SECONDS = 15;
+
+    /**
+     * Short retry pause milliseconds for this fixture.
+     */
+    private static final int SHORT_RETRY_PAUSE_MILLISECONDS = 20;
+
+    /**
+     * Poll wait seconds for this fixture.
+     */
+    private static final int POLL_WAIT_SECONDS = 8;
+
+    /**
+     * Poll wait milliseconds for this fixture.
+     */
+    private static final int POLL_WAIT_MILLISECONDS = 50;
+
+    /**
+     * Future wait milliseconds for this fixture.
+     */
+    private static final int FUTURE_WAIT_MILLISECONDS = 200;
+
+    /**
+     * Long retry pause milliseconds for this fixture.
+     */
+    private static final int LONG_RETRY_PAUSE_MILLISECONDS = 25;
+
   /**
    * Creates a test instance for JUnit.
    */
   ConfiguredTransportLauncherTest() {
   }
+  /**
+   * Loopback host used by packaged transport fixtures.
+   */
   private static final String HOST = "127.0.0.1";
+  /**
+   * Maximum wait for a fixture operation to complete.
+   */
   private static final int TIMEOUT = 25;
+  /**
+   * Maximum wait for socket I/O in the packaged fixture.
+   */
   private static final int IO_TIMEOUT = 8000;
+  /**
+   * Output marker indicating the child server is ready.
+   */
   private static final String READY = "CONFIGURED_TRANSPORT_READY selection=";
+  /**
+   * Output marker confirming child server shutdown.
+   */
   private static final String STOPPED = "CONFIGURED_TRANSPORT_STOPPED";
   private static final ObjectMapper JSON = new ObjectMapper();
   /**
@@ -127,6 +212,28 @@ class ConfiguredTransportLauncherTest {
    */
   @TempDir
   Path directory;
+
+  /**
+   * Verifies the closure probe still fails for a genuine listener and succeeds after it closes.
+   * The chosen local source port must never match the tested listener port.
+   *
+   * @throws IOException if the loopback fixture cannot reserve or bind a port
+   */
+  @Test
+  void closureProbeDistinguishesActiveAndClosedListener() throws IOException {
+    int port;
+    try (var listener = reserveTcp(0)) {
+      port = listener.getLocalPort();
+      var failure = assertThrows(AssertionError.class, () -> assertClosed(port));
+      assertNotNull(failure.getCause());
+      assertTrue(failure.getCause().getMessage().startsWith("Listener is still accepting: "));
+    }
+    try (var probe = bindDistinctSource(port)) {
+      assertNotEquals(port, probe.getLocalPort());
+      assertFalse(probe.isConnected());
+    }
+    assertClosed(port);
+  }
 
   /**
    * Tests named default starts nio tcp web socket and udp.
@@ -268,10 +375,10 @@ class ConfiguredTransportLauncherTest {
         """);
     String[] overrides = {
         "--transport.primary.port=" + ports.tcp(),
-        "--transport.secondary.port=" + ports.staged(),
+        "--transport.secondary.port=" + ports.secondStream(),
         "--transport.browser.port=" + ports.websocket()
     };
-    try (var occupied = reserveTcp(ports.staged());
+    try (var occupied = reserveTcp(ports.secondStream());
          var blocked = launch(ports, xml, true, overrides)) {
       blocked.expectFailure("Could not start configured stream nio-tcp (secondary)");
       assertClosed(ports.tcp());
@@ -288,10 +395,10 @@ class ConfiguredTransportLauncherTest {
     try (var child = launch(ports, xml, true, overrides)) {
       child.awaitLine(READY + "named-streams:primary,secondary");
       assertFalse(child.log().contains("\"NETWORK_TCP\""));
-      try (var secondary = connect(ports.staged()); var primary = connect(ports.tcp())) {
+      try (var secondary = connect(ports.secondStream()); var primary = connect(ports.tcp())) {
         loginStreamPlayer(secondary, "named-secondary", "nio-tcp", -1);
         loginStreamPlayer(primary, "named-primary", "nio-tcp", -1);
-        try (var excess = connect(ports.staged())) {
+        try (var excess = connect(ports.secondStream())) {
           assertPeerClosed(excess);
         }
         try (var another = connect(ports.tcp())) {
@@ -306,7 +413,7 @@ class ConfiguredTransportLauncherTest {
       child.stop();
     }
     assertClosed(ports.tcp());
-    assertClosed(ports.staged());
+    assertClosed(ports.secondStream());
     assertClosed(ports.websocket());
   }
 
@@ -336,7 +443,7 @@ class ConfiguredTransportLauncherTest {
         """);
     String[] overrides = {
         "--transport.first.port=" + ports.tcp(),
-        "--transport.paired.port=" + ports.staged(),
+        "--transport.paired.port=" + ports.secondStream(),
         "--transport.motion.port=" + ports.udp()
     };
     try (var child = launch(ports, xml, true, overrides);
@@ -347,7 +454,7 @@ class ConfiguredTransportLauncherTest {
       assertTrue(child.log().contains("motion.effective-receive-limit=4096 bytes"));
       int retiredConvey;
       String pairedIdentity;
-      try (var first = connect(ports.tcp()); var paired = connect(ports.staged())) {
+      try (var first = connect(ports.tcp()); var paired = connect(ports.secondStream())) {
         String firstIdentity = loginStreamPlayer(first, "unpaired", "nio-tcp", -1);
         pairedIdentity = loginStreamPlayer(paired, "paired", "nio-tcp", ports.udp());
 
@@ -358,7 +465,7 @@ class ConfiguredTransportLauncherTest {
         retiredConvey = authenticateUdp(paired, pairedUdp, ports.udp(), pairedIdentity);
         // Larger than the first Stream's reader buffer; the second defines the receive ceiling.
         exchangeUdp(pairedUdp, ports.udp(), retiredConvey, "udp-data-large-" + "x".repeat(1500));
-        firstUdp.setSoTimeout(750);
+        firstUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
         sendUdp(firstUdp, ports.udp(), retiredConvey, "udp-data-wrong-peer");
         assertThrows(SocketTimeoutException.class, () -> readUdp(firstUdp));
         exchangeTcpData(first, "tcp-data-unpaired");
@@ -384,14 +491,14 @@ class ConfiguredTransportLauncherTest {
         int offset = child.log().length();
         sendUdp(pairedUdp, ports.udp(), retiredConvey, "udp-data-retired-scope");
         child.awaitLineAfter("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN", offset);
-        pairedUdp.setSoTimeout(750);
+        pairedUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
         assertThrows(SocketTimeoutException.class, () -> readUdp(pairedUdp));
         exchangeTcpData(unpaired, "tcp-data-rejoined-unpaired");
         unpaired.shutdownOutput();
         assertPeerClosed(unpaired);
       }
       child.drain();
-      try (var replacement = connect(ports.staged())) {
+      try (var replacement = connect(ports.secondStream())) {
         String identity = loginStreamPlayer(replacement, "new-paired", "nio-tcp", ports.udp());
         int newConvey = authenticateUdp(replacement, pairedUdp, ports.udp(), identity);
         assertNotEquals(retiredConvey, newConvey);
@@ -403,7 +510,7 @@ class ConfiguredTransportLauncherTest {
       child.stop();
     }
     assertClosed(ports.tcp());
-    assertClosed(ports.staged());
+    assertClosed(ports.secondStream());
     assertUdpReleased(ports.udp());
   }
 
@@ -418,7 +525,7 @@ class ConfiguredTransportLauncherTest {
     int secondWeb;
     int secondUdp;
     // Reserve all original numeric ports while allocating the additional listeners.
-    try (var a = reserveTcp(ports.tcp()); var b = reserveTcp(ports.staged());
+    try (var a = reserveTcp(ports.tcp()); var b = reserveTcp(ports.secondStream());
          var c = reserveTcp(ports.websocket()); var d = reserveTcp(ports.http());
          var firstUdp = new DatagramSocket(ports.udp(), InetAddress.getByName(HOST));
          var web = reserveTcp(0); var udp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
@@ -440,7 +547,7 @@ class ConfiguredTransportLauncherTest {
         </Server>
         """);
     String[] overrides = {
-        "--transport.game.port=" + ports.tcp(), "--transport.game2.port=" + ports.staged(),
+        "--transport.game.port=" + ports.tcp(), "--transport.game2.port=" + ports.secondStream(),
         "--transport.other.port=" + ports.http(), "--transport.motion.port=" + ports.udp(),
         "--transport.other-motion.port=" + secondUdp, "--transport.web.port=" + ports.websocket(),
         "--transport.web2.port=" + secondWeb
@@ -450,7 +557,7 @@ class ConfiguredTransportLauncherTest {
          var secondPeer = new DatagramSocket(0, InetAddress.getByName(HOST));
          var otherUdp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
       child.awaitLine(READY + "named-streams:game,game2,other");
-      try (var first = connect(ports.tcp()); var second = connect(ports.staged());
+      try (var first = connect(ports.tcp()); var second = connect(ports.secondStream());
            var other = connect(ports.http())) {
         String firstIdentity = loginStreamPlayer(first, "shared-a", "nio-tcp", ports.udp());
         String secondIdentity = loginStreamPlayer(second, "shared-b", "nio-tcp", ports.udp());
@@ -461,7 +568,7 @@ class ConfiguredTransportLauncherTest {
         int b = authenticateUdp(second, secondPeer, ports.udp(), secondIdentity);
         int c = authenticateUdp(other, otherUdp, secondUdp, otherIdentity);
         // Same peer, known convey, wrong bound Datagram listener must never route.
-        firstUdp.setSoTimeout(750);
+        firstUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
         sendUdp(firstUdp, secondUdp, a, "udp-data-wrong-listener");
         assertThrows(SocketTimeoutException.class, () -> readUdp(firstUdp));
         exchangeUdp(firstUdp, ports.udp(), a, "udp-data-shared-a");
@@ -478,7 +585,7 @@ class ConfiguredTransportLauncherTest {
       child.stop();
     }
     assertClosed(ports.tcp());
-    assertClosed(ports.staged());
+    assertClosed(ports.secondStream());
     assertClosed(ports.http());
     assertClosed(ports.websocket());
     assertClosed(secondWeb);
@@ -564,13 +671,13 @@ class ConfiguredTransportLauncherTest {
           client.getOutputStream().write(encode(DataUtility.newZeroMap().putString("proof", first), true));
           child.awaitLine("CONFIGURED_GAMEPLAY " + route + " " + first + " virtual=true");
           client.getOutputStream().write(encode(DataUtility.newZeroMap().putString("proof", second), true));
-          client.setSoTimeout(250);
+          client.setSoTimeout(SHORTEST_SOCKET_READ_TIMEOUT_MILLISECONDS);
           try {
             assertThrows(SocketTimeoutException.class, () -> readTcpMap(client));
             assertFalse(child.log().contains("CONFIGURED_GAMEPLAY " + route + " " + second));
           } finally {
             child.releaseGameplay();
-            client.setSoTimeout(5000);
+            client.setSoTimeout(LONGEST_SOCKET_READ_TIMEOUT_MILLISECONDS);
           }
           var a = readTcpMap(client);
           var b = readTcpMap(client);
@@ -665,12 +772,12 @@ class ConfiguredTransportLauncherTest {
     try (var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build()) {
       var web = http.newWebSocketBuilder()
           .buildAsync(URI.create("ws://" + HOST + ":" + port + "/ws"), listener)
-          .get(8, TimeUnit.SECONDS);
+          .get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
       try {
         web.sendBinary(ByteBuffer.wrap(
             encode(DataUtility.newMsgMap().putString("proof", "refused-message"), false)), true)
-            .get(8, TimeUnit.SECONDS);
-        terminal.get(8, TimeUnit.SECONDS);
+            .get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
+        terminal.get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
         assertEquals(0, replies.get());
       } finally {
         web.abort();
@@ -770,7 +877,7 @@ class ConfiguredTransportLauncherTest {
         assertNotEquals(firstConvey, secondConvey);
         exchangeUdp(firstUdp, ports.udp(), firstConvey, "udp-data-first");
         exchangeUdp(secondUdp, ports.udp(), secondConvey, "udp-data-second");
-        rival.setSoTimeout(750);
+        rival.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
         sendUdp(rival, ports.udp(), firstConvey, "udp-data-forged");
         assertThrows(SocketTimeoutException.class, () -> readUdp(rival));
         exchangeUdp(firstUdp, ports.udp(), firstConvey, "udp-data-owner");
@@ -809,7 +916,7 @@ class ConfiguredTransportLauncherTest {
         """);
     String port = "--transport.probe.port=" + ports.tcp();
     String chunk = "--transport.probe.property.receive-chunk=37";
-    for (int attempt = 0; attempt < 2; attempt++) {
+    for (int attempt = 0; attempt < PROVIDER_RESTART_ROUNDS; attempt++) {
       try (var child = launch(ports, xml, true, List.of(jars.provider()), port, chunk)) {
         child.awaitLine("EXTERNAL_PROBE_RECEIVE_CHUNK=37");
         child.awaitLine(READY + "named-stream:external-stream-probe:2");
@@ -867,7 +974,7 @@ class ConfiguredTransportLauncherTest {
     String tcp = "--transport.game.port=" + ports.tcp();
     String udp = "--transport.probe.port=" + ports.udp();
     String ceiling = "--transport.probe.property.receive-ceiling=2048";
-    for (int attempt = 0; attempt < 2; attempt++) {
+    for (int attempt = 0; attempt < PROVIDER_RESTART_ROUNDS; attempt++) {
       try (var child = launch(ports, xml, true, List.of(jars.provider()), tcp, udp, ceiling)) {
         child.awaitLine("EXTERNAL_DATAGRAM_RECEIVE_CEILING=2048");
         child.awaitLine(READY + "named-stream:nio-tcp:2048");
@@ -879,7 +986,7 @@ class ConfiguredTransportLauncherTest {
           exchangeTcp(connection, identity, "nio-tcp");
           int convey = authenticateUdp(connection, peer, ports.udp(), identity);
           exchangeUdp(peer, ports.udp(), convey, "udp-data-external-" + attempt);
-          rival.setSoTimeout(750);
+          rival.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
           sendUdp(rival, ports.udp(), convey, "udp-data-forged");
           assertThrows(SocketTimeoutException.class, () -> readUdp(rival));
           exchangeUdp(peer, ports.udp(), convey, "udp-data-owner-" + attempt);
@@ -888,7 +995,7 @@ class ConfiguredTransportLauncherTest {
           assertPeerClosed(connection);
           child.drain();
           int offset = child.log().length();
-          peer.setSoTimeout(750);
+          peer.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
           sendUdp(peer, ports.udp(), convey, "udp-data-retired");
           child.awaitLineAfter("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN", offset);
           assertThrows(SocketTimeoutException.class, () -> readUdp(peer));
@@ -941,7 +1048,7 @@ class ConfiguredTransportLauncherTest {
         """);
     String port = "--transport.probe.port=" + ports.websocket();
     String ceiling = "--transport.probe.property.message-ceiling=2048";
-    for (int attempt = 0; attempt < 2; attempt++) {
+    for (int attempt = 0; attempt < PROVIDER_RESTART_ROUNDS; attempt++) {
       try (var child = launch(ports, xml, true, List.of(jars.provider()), port, ceiling)) {
         child.awaitLine("EXTERNAL_MESSAGE_CEILING=2048");
         child.awaitLine(READY + "named:no-stream");
@@ -1106,13 +1213,13 @@ class ConfiguredTransportLauncherTest {
     Path xml = writeConfiguration(ports, 2);
     try (var child = launch(ports, xml, "--transport.second.property.max-connections=1")) {
       child.awaitLine(READY + selection);
-      try (var staged = connect(ports.staged());
+      try (var secondStream = connect(ports.secondStream());
            var primary = connect(ports.tcp())) {
-        exchangeTcp(staged, "candidate", "nio-tcp");
+        exchangeTcp(secondStream, "candidate", "nio-tcp");
         exchangeTcp(primary, "baseline", "nio-tcp");
         exchangeWebSocket(ports.websocket(), "browser-companion");
         verifyUnknownUdpRejected(child, ports.udp());
-        try (var excess = connect(ports.staged())) {
+        try (var excess = connect(ports.secondStream())) {
           // A refused connection may deliver EOF or reset depending on the OS.
           assertPeerClosed(excess);
         }
@@ -1121,10 +1228,10 @@ class ConfiguredTransportLauncherTest {
         }
         // Keep the accepted candidate open through actual Core shutdown.
         child.stop();
-        assertPeerClosed(staged);
+        assertPeerClosed(secondStream);
       }
     }
-    assertClosed(ports.staged());
+    assertClosed(ports.secondStream());
     assertClosed(ports.tcp());
     assertClosed(ports.websocket());
   }
@@ -1140,12 +1247,12 @@ class ConfiguredTransportLauncherTest {
     String selection = "named-streams:game,second";
     try (var child = launch(ports, writeConfiguration(ports, 2))) {
       child.awaitLine(READY + selection);
-      try (var staged = connect(ports.staged())) {
-        exchangeTcp(staged, "xml-candidate", "nio-tcp");
+      try (var secondStream = connect(ports.secondStream())) {
+        exchangeTcp(secondStream, "xml-candidate", "nio-tcp");
       }
       child.stop();
     }
-    assertClosed(ports.staged());
+    assertClosed(ports.secondStream());
   }
 
   /**
@@ -1157,7 +1264,7 @@ class ConfiguredTransportLauncherTest {
   void disableOverrideLeavesOccupiedCompanionPortAlone() throws Exception {
     var ports = Ports.allocate();
     Path xml = writeConfiguration(ports, 2);
-    try (var occupied = reserveTcp(ports.staged());
+    try (var occupied = reserveTcp(ports.secondStream());
          var child = launch(ports, xml, "--transport.second.enabled=false", "--transport.motion.enabled=false")) {
       child.awaitLine(READY + "named-stream:nio-tcp:2048");
       try (var primary = connect(ports.tcp())) {
@@ -1167,24 +1274,6 @@ class ConfiguredTransportLauncherTest {
       verifyOccupiedListener(occupied);
     }
     assertClosed(ports.tcp());
-  }
-
-  /**
-   * Rejects both obsolete selection strings before any listening socket opens.
-   *
-   * @throws Exception if the disposable child fails to prove clean startup rejection
-   */
-  @Test
-  void retiredSocketSelectionsCannotStartTheFramework() throws Exception {
-    var ports = Ports.allocate();
-    for (String selection : List.of("legacy", "legacy-with-local-staged:" + ports.staged() + ":2")) {
-      try (var child = launch(ports, null, "--tcp-transport-selection=" + selection)) {
-        child.expectFailure("raw transport selection is retired");
-      }
-      assertClosed(ports.tcp());
-      assertClosed(ports.websocket());
-      assertUdpReleased(ports.udp());
-    }
   }
 
   /**
@@ -1211,7 +1300,7 @@ class ConfiguredTransportLauncherTest {
   @Test
   void actualBindFailureAbortsStartupAndPreservesTheExistingOwner() throws Exception {
     var ports = Ports.allocate();
-    try (var occupied = reserveTcp(ports.staged());
+    try (var occupied = reserveTcp(ports.secondStream());
          var child = launch(ports,
              writeConfiguration(ports, 2))) {
       child.expectFailure("Could not start configured stream");
@@ -1254,7 +1343,7 @@ class ConfiguredTransportLauncherTest {
       candidate.drain();
       candidate.stop();
     }
-    assertClosed(ports.staged());
+    assertClosed(ports.secondStream());
     try (var restored = launch(ports, null, "--transport.motion.enabled=false",
         "--transport.game.property.max-connections=2048")) {
       restored.awaitLine(READY + "named-stream:nio-tcp:2048");
@@ -1293,7 +1382,7 @@ class ConfiguredTransportLauncherTest {
     }
     assertClosed(ports.tcp());
     assertClosed(ports.websocket());
-    assertClosed(ports.staged());
+    assertClosed(ports.secondStream());
   }
 
   /**
@@ -1327,7 +1416,7 @@ class ConfiguredTransportLauncherTest {
       verifyOccupiedListener(occupied);
     }
     assertClosed(ports.websocket());
-    assertClosed(ports.staged());
+    assertClosed(ports.secondStream());
   }
 
   /**
@@ -1341,45 +1430,45 @@ class ConfiguredTransportLauncherTest {
     String selection = "named-streams:game,second";
     try (var child = launch(ports, writeConfiguration(ports, 2))) {
       child.awaitLine(READY + selection);
-      String stagedIdentity = "udp-auth-" + UUID.randomUUID();
+      String secondStreamIdentity = "udp-auth-" + UUID.randomUUID();
       String primaryIdentity = "udp-auth-" + UUID.randomUUID();
-      try (var staged = connect(ports.staged());
+      try (var secondStream = connect(ports.secondStream());
            var primary = connect(ports.tcp());
-           var stagedUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
+           var secondStreamUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
            var primaryUdp = new DatagramSocket(0, InetAddress.getByName(HOST));
            var rival = new DatagramSocket(0, InetAddress.getByName(HOST))) {
-        exchangeTcp(staged, stagedIdentity, "nio-tcp");
+        exchangeTcp(secondStream, secondStreamIdentity, "nio-tcp");
         exchangeTcp(primary, primaryIdentity, "nio-tcp");
-        int stagedConvey = authenticateUdp(staged, stagedUdp, ports.udp(), stagedIdentity);
+        int secondStreamConvey = authenticateUdp(secondStream, secondStreamUdp, ports.udp(), secondStreamIdentity);
         int primaryConvey = authenticateUdp(primary, primaryUdp, ports.udp(), primaryIdentity);
-        assertNotEquals(stagedConvey, primaryConvey);
-        exchangeUdp(stagedUdp, ports.udp(), stagedConvey, "udp-data-staged-one");
+        assertNotEquals(secondStreamConvey, primaryConvey);
+        exchangeUdp(secondStreamUdp, ports.udp(), secondStreamConvey, "udp-data-secondary-one");
         exchangeUdp(primaryUdp, ports.udp(), primaryConvey, "udp-data-primary-one");
 
-        // A rival holding the integer convey ID cannot move an authenticated staged endpoint.
-        rival.setSoTimeout(750);
-        sendUdp(rival, ports.udp(), stagedConvey, "udp-data-rival");
+        // A rival holding the integer convey ID cannot move an authenticated secondary endpoint.
+        rival.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
+        sendUdp(rival, ports.udp(), secondStreamConvey, "udp-data-rival");
         assertThrows(SocketTimeoutException.class, () -> readUdp(rival));
 
-        // Even a repeated explicit authentication cannot replace the staged physical UDP binding.
-        sendUdp(rival, ports.udp(), -1, stagedIdentity);
-        var duplicate = readTcpMap(staged);
+        // Even a repeated explicit authentication cannot replace the secondary physical UDP binding.
+        sendUdp(rival, ports.udp(), -1, secondStreamIdentity);
+        var duplicate = readTcpMap(secondStream);
         assertEquals("INVALID_TRANSPORT_KIND", duplicate.getString("result"));
         assertEquals(-1, duplicate.getInteger("convey"));
 
         // TCP remains usable after both accepted and rejected UDP traffic.
-        staged.getOutputStream().write(encode(
+        secondStream.getOutputStream().write(encode(
             DataUtility.newZeroMap().putString("proof", "tcp-data-after-udp"), true));
-        assertEquals("tcp-data-after-udp", readTcpMap(staged).getString("proof"));
-        exchangeUdp(stagedUdp, ports.udp(), stagedConvey, "udp-data-staged-two");
+        assertEquals("tcp-data-after-udp", readTcpMap(secondStream).getString("proof"));
+        exchangeUdp(secondStreamUdp, ports.udp(), secondStreamConvey, "udp-data-secondary-two");
         exchangeUdp(primaryUdp, ports.udp(), primaryConvey, "udp-data-primary-two");
 
-        staged.shutdownOutput();
-        assertPeerClosed(staged);
+        secondStream.shutdownOutput();
+        assertPeerClosed(secondStream);
         primary.shutdownOutput();
         assertPeerClosed(primary);
         child.drain();
-        sendUdp(stagedUdp, ports.udp(), stagedConvey, "udp-data-retired");
+        sendUdp(secondStreamUdp, ports.udp(), secondStreamConvey, "udp-data-retired");
         child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
         child.stop();
       }
@@ -1580,15 +1669,15 @@ class ConfiguredTransportLauncherTest {
           var results = new ArrayList<Future<Integer>>();
           for (var stream : streams) {
             results.add(executor.submit(() -> {
-              start.await(8, TimeUnit.SECONDS);
+              start.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS);
               return stream.call();
             }));
           }
-          start.await(8, TimeUnit.SECONDS);
+          start.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS);
           first.shutdownOutput();
           assertPeerClosed(first);
           child.awaitTwoConnections();
-          firstUdp.setSoTimeout(750);
+          firstUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
           sendUdp(firstUdp, ports.udp(), firstConvey, "udp-data-retired-recovery");
           child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
           assertThrows(SocketTimeoutException.class, () -> readUdp(firstUdp));
@@ -1610,7 +1699,7 @@ class ConfiguredTransportLauncherTest {
               rejectRecoveryToken(ports.tcp(), identity, rotated, 11);
               int replacementConvey = authenticateUdp(replacement, replacementUdp,
                   ports.udp(), identity);
-              resumedUdp.setSoTimeout(750);
+              resumedUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
               sendUdp(resumedUdp, ports.udp(), replacementConvey, "udp-data-stale-active-peer");
               assertThrows(SocketTimeoutException.class, () -> readUdp(resumedUdp));
               exchangeUdp(replacementUdp, ports.udp(), replacementConvey, "udp-data-new-recovery");
@@ -1620,7 +1709,7 @@ class ConfiguredTransportLauncherTest {
             }
           }
           for (var result : results) {
-            assertEquals(rounds, result.get(45, TimeUnit.SECONDS));
+            assertEquals(rounds, result.get(LONGEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS));
           }
         }
         exchangeTcpData(survivor, "tcp-data-after-retained-recovery");
@@ -1640,12 +1729,12 @@ class ConfiguredTransportLauncherTest {
   }
 
   /**
-   * Tests recovery switches between web socket and staged tcp without losing logical state.
+   * Tests recovery switches between web socket and second TCP listener without losing logical state.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  void recoverySwitchesBetweenWebSocketAndStagedTcpWithoutLosingLogicalState()
+  void recoverySwitchesBetweenWebSocketAndSecondTcpWithoutLosingLogicalState()
       throws Exception {
     var ports = Ports.allocate();
     String selection = "named-stream:nio-tcp:8";
@@ -1671,7 +1760,7 @@ class ConfiguredTransportLauncherTest {
         assertTrue(token != null && !token.isBlank(), "Missing recovery token");
         mutateRecoveredWebPlayer(first, 1);
 
-        // A valid browser token can replace its still-connected WebSocket with staged TCP.
+        // A valid browser token can replace its still-connected WebSocket with the second TCP listener.
         try (var tcp = connect(ports.tcp());
              var oldUdp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
           sendRecovery(tcp, identity, token, 1);
@@ -1694,7 +1783,7 @@ class ConfiguredTransportLauncherTest {
             String nextWebPhysical = webSnapshot.getString("physical");
             assertPeerClosed(tcp);
             rejectRecoveryToken(ports.tcp(), identity, rotated, 2);
-            oldUdp.setSoTimeout(750);
+            oldUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
             sendUdp(oldUdp, ports.udp(), oldConvey, "udp-data-retired-cross-format");
             child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
             assertThrows(SocketTimeoutException.class, () -> readUdp(oldUdp));
@@ -1832,7 +1921,7 @@ class ConfiguredTransportLauncherTest {
         var start = new CyclicBarrier(3);
         try (var executor = Executors.newFixedThreadPool(2)) {
           var tcp = executor.submit(() -> {
-            start.await(8, TimeUnit.SECONDS);
+            start.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS);
             sendRecovery(candidateTcp, identity, token, 1);
             try {
               return readTcpMap(candidateTcp);
@@ -1841,13 +1930,13 @@ class ConfiguredTransportLauncherTest {
             }
           });
           var web = executor.submit(() -> {
-            start.await(8, TimeUnit.SECONDS);
+            start.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS);
             candidateWeb.sendMap(webCredentials(identity, token, 1));
             return candidateWeb.readMapOrPeerClose();
           });
-          start.await(8, TimeUnit.SECONDS);
-          var tcpResult = tcp.get(15, TimeUnit.SECONDS);
-          var webResult = web.get(15, TimeUnit.SECONDS);
+          start.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS);
+          var tcpResult = tcp.get(INTERMEDIATE_1_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
+          var webResult = web.get(INTERMEDIATE_1_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
           assertTrue((tcpResult == null) != (webResult == null),
               "Exactly one transport must claim the token");
           first.awaitPeerClosed();
@@ -2001,7 +2090,7 @@ class ConfiguredTransportLauncherTest {
         departing.shutdownOutput();
         assertPeerClosed(departing);
         child.awaitTwoConnections();
-        departingUdp.setSoTimeout(750);
+        departingUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
         sendUdp(departingUdp, ports.udp(), departingConvey, "udp-data-retired-mixed");
         child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
         assertThrows(SocketTimeoutException.class, () -> readUdp(departingUdp));
@@ -2088,7 +2177,7 @@ class ConfiguredTransportLauncherTest {
     var synchronizedStreams = new ArrayList<Callable<Integer>>();
     for (var stream : streams) {
       synchronizedStreams.add(() -> {
-        start.await(8, TimeUnit.SECONDS);
+        start.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS);
         return stream.call();
       });
     }
@@ -2112,7 +2201,7 @@ class ConfiguredTransportLauncherTest {
   private static int repeatMixed(int rounds, String prefix, ProofExchange exchange) throws Exception {
     for (int index = 0; index < rounds; index++) {
       exchange.exchange(prefix + index);
-      Thread.sleep(20);
+      Thread.sleep(SHORT_RETRY_PAUSE_MILLISECONDS);
     }
     return rounds;
   }
@@ -2135,7 +2224,7 @@ class ConfiguredTransportLauncherTest {
     private MixedWebPeer(HttpClient client, int port, boolean admit) throws Exception {
       web = client.newWebSocketBuilder()
           .buildAsync(URI.create("ws://" + HOST + ":" + port + "/ws"), this)
-          .get(8, TimeUnit.SECONDS);
+          .get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
       try {
         if (admit) {
           exchange("ws-auth-" + UUID.randomUUID(), true);
@@ -2160,11 +2249,11 @@ class ConfiguredTransportLauncherTest {
     }
 
     private void sendMap(MsgPackMap request) throws Exception {
-      web.sendBinary(ByteBuffer.wrap(encode(request, false)), true).get(8, TimeUnit.SECONDS);
+      web.sendBinary(ByteBuffer.wrap(encode(request, false)), true).get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
     }
 
     private MsgPackMap readMap() throws Exception {
-      byte[] bytes = replies.poll(8, TimeUnit.SECONDS);
+      byte[] bytes = replies.poll(POLL_WAIT_SECONDS, TimeUnit.SECONDS);
       if (failure.get() != null) {
         throw new IOException("Mixed WebSocket failed", failure.get());
       }
@@ -2175,7 +2264,7 @@ class ConfiguredTransportLauncherTest {
     private MsgPackMap readMapOrPeerClose() throws Exception {
       long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
       while (System.nanoTime() - deadline < 0) {
-        byte[] bytes = replies.poll(50, TimeUnit.MILLISECONDS);
+        byte[] bytes = replies.poll(POLL_WAIT_MILLISECONDS, TimeUnit.MILLISECONDS);
         if (bytes != null) {
           return decodeWebMap(bytes);
         }
@@ -2193,7 +2282,7 @@ class ConfiguredTransportLauncherTest {
     }
 
     private void awaitPeerClosed() throws Exception {
-      peerClosed.get(8, TimeUnit.SECONDS);
+      peerClosed.get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
     }
 
     @Override
@@ -2393,22 +2482,22 @@ class ConfiguredTransportLauncherTest {
     try (var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build()) {
       var web = client.newWebSocketBuilder()
           .buildAsync(URI.create("ws://" + HOST + ":" + port + "/ws"), listener)
-          .get(8, TimeUnit.SECONDS);
+          .get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
       try {
         byte[] request = encode(DataUtility.newMsgMap().putString("proof", proof), false);
         if (fragmented) {
           int split = request.length / 2;
-          web.sendBinary(ByteBuffer.wrap(request, 0, split), false).get(8, TimeUnit.SECONDS);
+          web.sendBinary(ByteBuffer.wrap(request, 0, split), false).get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
           byte[] ping = {17, 29};
-          web.sendPing(ByteBuffer.wrap(ping)).get(8, TimeUnit.SECONDS);
-          assertEquals(ByteBuffer.wrap(ping), ByteBuffer.wrap(pong.get(8, TimeUnit.SECONDS)));
-          assertThrows(TimeoutException.class, () -> reply.get(200, TimeUnit.MILLISECONDS));
+          web.sendPing(ByteBuffer.wrap(ping)).get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
+          assertEquals(ByteBuffer.wrap(ping), ByteBuffer.wrap(pong.get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS)));
+          assertThrows(TimeoutException.class, () -> reply.get(FUTURE_WAIT_MILLISECONDS, TimeUnit.MILLISECONDS));
           web.sendBinary(ByteBuffer.wrap(request, split, request.length - split), true)
-              .get(8, TimeUnit.SECONDS);
+              .get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
         } else {
-          web.sendBinary(ByteBuffer.wrap(request), true).get(8, TimeUnit.SECONDS);
+          web.sendBinary(ByteBuffer.wrap(request), true).get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
         }
-        byte[] bytes = reply.get(8, TimeUnit.SECONDS);
+        byte[] bytes = reply.get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
         assertFalse(CodecUtility.decodeFirstHeaderByte(bytes[0]).hasLengthPrefixed());
         var data = (MsgPackMap) new BinaryPacketDecoderImpl().decode(bytes);
         assertEquals(proof, data.getString("proof"));
@@ -2416,8 +2505,8 @@ class ConfiguredTransportLauncherTest {
         assertEquals("netty-websocket", data.getString("messageProvider"));
         // Both normal and raw fixture configuration must use the same provider.
         if (fragmented) {
-          web.sendBinary(ByteBuffer.allocate(0), true).get(8, TimeUnit.SECONDS);
-          assertEquals(1002, closeCode.get(8, TimeUnit.SECONDS));
+          web.sendBinary(ByteBuffer.allocate(0), true).get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
+          assertEquals(1002, closeCode.get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS));
         }
         assertEquals(1, replies.get());
       } finally {
@@ -2457,14 +2546,14 @@ class ConfiguredTransportLauncherTest {
     try (var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build()) {
       var web = client.newWebSocketBuilder()
           .buildAsync(URI.create("ws://" + HOST + ":" + port + "/ws"), listener)
-          .get(8, TimeUnit.SECONDS);
+          .get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
       try {
         if (text) {
-          web.sendText("invalid packet", true).get(8, TimeUnit.SECONDS);
+          web.sendText("invalid packet", true).get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
         } else {
-          web.sendBinary(ByteBuffer.allocate(0), true).get(8, TimeUnit.SECONDS);
+          web.sendBinary(ByteBuffer.allocate(0), true).get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
         }
-        assertEquals(expectedCode, close.get(8, TimeUnit.SECONDS));
+        assertEquals(expectedCode, close.get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS));
         assertEquals(0, replies.get());
       } finally {
         web.abort();
@@ -2490,8 +2579,36 @@ class ConfiguredTransportLauncherTest {
     return new BinaryPacketEncoderImpl().encode(packet).getData();
   }
 
+  /**
+   * Selects a source port different from the destination before attempting any connection.
+   * A loopback socket can otherwise connect to itself when an ephemeral source port equals
+   * a closed listener port. Only source selection is repeated; connection failures are not retried.
+   *
+   * @param destinationPort the listener port under test
+   * @return the bound, unconnected socket owned by the caller
+   * @throws IOException if a distinct source port cannot be selected
+   */
+  private static Socket bindDistinctSource(int destinationPort) throws IOException {
+    for (int attempt = 0; attempt < PORT_SELECTION_ATTEMPTS; attempt++) {
+      var socket = new Socket();
+      boolean selected = false;
+      try {
+        socket.bind(new InetSocketAddress(HOST, 0));
+        selected = socket.getLocalPort() != destinationPort;
+        if (selected) {
+          return socket;
+        }
+      } finally {
+        if (!selected) {
+          socket.close();
+        }
+      }
+    }
+    throw new IOException("Could not select a distinct loopback source port for " + destinationPort);
+  }
+
   private static Socket connect(int port) throws IOException {
-    var socket = new Socket();
+    var socket = bindDistinctSource(port);
     try {
       socket.setSoTimeout(IO_TIMEOUT);
       socket.connect(new InetSocketAddress(HOST, port), IO_TIMEOUT);
@@ -2515,7 +2632,8 @@ class ConfiguredTransportLauncherTest {
     assertThrows(ConnectException.class, () -> {
       try (var unexpected = connect(port)) {
         throw new AssertionError(
-            "Listener is still accepting: " + unexpected.getRemoteSocketAddress());
+            "Listener is still accepting: " + unexpected.getRemoteSocketAddress()
+                + " from " + unexpected.getLocalSocketAddress());
       }
     });
   }
@@ -2534,7 +2652,7 @@ class ConfiguredTransportLauncherTest {
         <Transport name="second" provider="nio-tcp" port="%d">
           <Property name="max-connections">%d</Property>
         </Transport>
-        """.formatted(ports.staged(), secondCapacity);
+        """.formatted(ports.secondStream(), secondCapacity);
     return Files.writeString(Files.createTempFile(directory, "fixture-", ".xml"), """
         <Server schemaVersion="2">
           <Properties><Property name="profile">default</Property></Properties>
@@ -2641,27 +2759,27 @@ class ConfiguredTransportLauncherTest {
   }
 
   /**
-   * Carries {@code tcp}, {@code websocket}, {@code staged}, {@code udp}, {@code http} for {@code
+   * Carries {@code tcp}, {@code websocket}, {@code secondStream}, {@code udp}, {@code http} for {@code
    * ConfiguredTransportLauncherTest}.
    */
-  private record Ports(int tcp, int websocket, int staged, int udp, int http) {
+  private record Ports(int tcp, int websocket, int secondStream, int udp, int http) {
     private static Ports allocate() throws IOException {
-      try (var tcp = reserveTcp(0); var web = reserveTcp(0); var staged = reserveTcp(0);
+      try (var tcp = reserveTcp(0); var web = reserveTcp(0); var secondStream = reserveTcp(0);
            var http = reserveTcp(0); var udp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
         int udpPort = udp.getLocalPort();
         // Keep TCP and UDP numeric ports distinct, even though the OS supports sharing them.
         if (udpPort != tcp.getLocalPort() && udpPort != web.getLocalPort()
-            && udpPort != staged.getLocalPort() && udpPort != http.getLocalPort()) {
-          return new Ports(tcp.getLocalPort(), web.getLocalPort(), staged.getLocalPort(),
+            && udpPort != secondStream.getLocalPort() && udpPort != http.getLocalPort()) {
+          return new Ports(tcp.getLocalPort(), web.getLocalPort(), secondStream.getLocalPort(),
               udpPort, http.getLocalPort());
         }
-        for (int attempt = 0; attempt < 8; attempt++) {
+        for (int attempt = 0; attempt < PORT_SELECTION_ATTEMPTS; attempt++) {
           try (var replacement = new DatagramSocket(0, InetAddress.getByName(HOST))) {
             if (replacement.getLocalPort() != tcp.getLocalPort()
                 && replacement.getLocalPort() != web.getLocalPort()
-                && replacement.getLocalPort() != staged.getLocalPort()
+                && replacement.getLocalPort() != secondStream.getLocalPort()
                 && replacement.getLocalPort() != http.getLocalPort()) {
-              return new Ports(tcp.getLocalPort(), web.getLocalPort(), staged.getLocalPort(),
+              return new Ports(tcp.getLocalPort(), web.getLocalPort(), secondStream.getLocalPort(),
                   replacement.getLocalPort(), http.getLocalPort());
             }
           }
@@ -2705,7 +2823,7 @@ class ConfiguredTransportLauncherTest {
         if (!process.isAlive()) {
           break;
         }
-        Thread.sleep(25);
+        Thread.sleep(LONG_RETRY_PAUSE_MILLISECONDS);
       } while (System.nanoTime() - deadline < 0);
       throw new AssertionError("Missing launcher marker " + line + "\n" + log());
     }

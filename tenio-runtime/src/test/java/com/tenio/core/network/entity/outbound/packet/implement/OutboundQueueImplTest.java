@@ -282,7 +282,7 @@ class OutboundQueueImplTest {
   @Test
   void recordsPressureTransitionsAndDistinguishesFullQueues() {
     var history = new OperationalHistory(4);
-    queue.enableMonitoring(history, 7, "TCP");
+    queue.enableMonitoring(history, 7, "STREAM");
     queue.configureMaxSize(2);
     var packet = mock(Packet.class);
     queue.put(packet);
@@ -303,7 +303,7 @@ class OutboundQueueImplTest {
   @Test
   void historyOnlyRecordsPressureWithoutCollectingDiagnostics() {
     try (var history = new OperationalHistory(4)) {
-      queue.enableMonitoring(false, history, 7, "TCP");
+      queue.enableMonitoring(false, history, 7, "STREAM");
       queue.configureMaxSize(1);
       var packet = mock(Packet.class);
       queue.put(packet);

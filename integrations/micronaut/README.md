@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/congcoi123/tenio"><img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat&logo=openjdk&logoColor=white" alt="Java 21 or newer"></a>
-  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO 2.0.0 source">
+  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO source">
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat" alt="MIT license"></a>
 </p>
 
@@ -28,12 +28,11 @@
 <p align="center">
   <a href="../../README.md">Core guide</a> ·
   <a href="#install">Installation</a> ·
-  <a href="#license">License</a> ·
-  <a href="../../CHANGELOG.md">Changelog</a>
+  <a href="#license">License</a>
 </p>
 
-> This 2.0.0 source adapter depends on `tenio-runtime` 2.0.0. Build both in
-> an isolated Maven repository. External 1.x example projects use the earlier release.
+> This adapter depends on the matching `tenio-runtime` version. Build both in
+> an isolated Maven repository.
 
 Micronaut creates application beans and injects their services. TenIO registers those same instances and handles the network, events and commands. Closing the Micronaut application context shuts down the TenIO server before Micronaut destroys its beans.
 
@@ -46,7 +45,7 @@ Micronaut creates application beans and injects their services. TenIO registers 
 When building from source, use an isolated repository from the TenIO Core root. Install the pinned Common project there first if needed.
 
 ```cmd
-set "TENIO_M2=%TEMP%\tenio-migration-%RANDOM%-%RANDOM%"
+set "TENIO_M2=%TEMP%\tenio-build-%RANDOM%-%RANDOM%"
 mvn.cmd "-Dmaven.repo.local=%TENIO_M2%" install
 mvn.cmd "-Dmaven.repo.local=%TENIO_M2%" -f integrations/micronaut/pom.xml -Dgpg.skip=true install
 ```
@@ -102,12 +101,9 @@ public final class ReadyCommand extends AbstractClientCommandHandler<Player, Dat
 }
 ```
 
-Add a `ClientCommandPolicy` singleton annotated with TenIO's `@Component` to route incoming messages to the command. The standalone SDK client in [Published 1.x Example 16](https://github.com/congcoi123/tenio-examples/blob/master/docs/example16.md) demonstrates login, routing and a reply produced by an injected Micronaut service.
+Add a `ClientCommandPolicy` singleton annotated with TenIO’s `@Component` to route incoming messages to the command.
 
 ## Override XML configuration
-
-The external example is a published 1.x walkthrough, not verification of the
-2.0.0 API. Use the local adapter and instructions for the current coordinates.
 
 See [Configuration overrides](../../docs/configuration-overrides.md#embedded-integrations) for the override settings this adapter accepts.
 
@@ -115,9 +111,6 @@ See [Configuration overrides](../../docs/configuration-overrides.md#embedded-int
 ## License
 
 TenIO is available under the [MIT License](../../LICENSE).
-
-## Changelog
-See the [changelog](../../CHANGELOG.md) for version history.
 
 ## Contributing
 See the [checklist](../../CHECKLIST.md) and [contribution guide](../../CONTRIBUTING.md).

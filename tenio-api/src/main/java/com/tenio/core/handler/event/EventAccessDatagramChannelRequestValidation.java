@@ -30,7 +30,7 @@ import com.tenio.core.entity.Player;
 import java.util.Optional;
 
 /**
- * When a player attempts to connect to UDP channel to send and receive messages.
+ * When a player requests authentication of a Datagram companion to send and receive messages.
  *
  * @param <D> message data type
  */
@@ -38,7 +38,7 @@ import java.util.Optional;
 public interface EventAccessDatagramChannelRequestValidation<D extends DataCollection> {
 
     /**
-     * When a player attempts to connect to UDP channel to send and receive messages.
+     * When a player requests authentication of a Datagram companion to send and receive messages.
      *
      * @param message an instance of {@link D} sent by client to identify its corresponding player
      *                on the server

@@ -41,6 +41,46 @@ import java.util.Optional;
 @Component
 public final class MixinsEventHandler {
 
+    /**
+     * Ingress drop count parameter.
+     */
+    private static final int READ_DROPS_PARAMETER = 2;
+
+    /**
+     * Egress byte count parameter.
+     */
+    private static final int WRITTEN_BYTES_PARAMETER = 3;
+
+    /**
+     * Egress packet count parameter.
+     */
+    private static final int WRITTEN_PACKETS_PARAMETER = 4;
+
+    /**
+     * Policy rejection count parameter.
+     */
+    private static final int POLICY_DROPS_PARAMETER = 5;
+
+    /**
+     * Queue saturation drop count parameter.
+     */
+    private static final int QUEUE_DROPS_PARAMETER = 6;
+
+    /**
+     * Used memory sample parameter.
+     */
+    private static final int USED_MEMORY_PARAMETER = 2;
+
+    /**
+     * Free memory sample parameter.
+     */
+    private static final int FREE_MEMORY_PARAMETER = 3;
+
+    /**
+     * Platform thread count parameter.
+     */
+    private static final int THREAD_COUNT_PARAMETER = 4;
+
   /**
    * Creates the handler that registers mixin events.
    */
@@ -103,11 +143,11 @@ public final class MixinsEventHandler {
         event -> eventManager.on(ServerEvent.FETCHED_BANDWIDTH_INFO, params -> {
           long readBytes = (long) params[0];
           long readPackets = (long) params[1];
-          long readDroppedPackets = (long) params[2];
-          long writtenBytes = (long) params[3];
-          long writtenPackets = (long) params[4];
-          long writtenDroppedPacketsByPolicy = (long) params[5];
-          long writtenDroppedPacketsByFull = (long) params[6];
+          long readDroppedPackets = (long) params[READ_DROPS_PARAMETER];
+          long writtenBytes = (long) params[WRITTEN_BYTES_PARAMETER];
+          long writtenPackets = (long) params[WRITTEN_PACKETS_PARAMETER];
+          long writtenDroppedPacketsByPolicy = (long) params[POLICY_DROPS_PARAMETER];
+          long writtenDroppedPacketsByFull = (long) params[QUEUE_DROPS_PARAMETER];
 
           event.onFetchedBandwidthInfo(readBytes, readPackets, readDroppedPackets, writtenBytes, writtenPackets,
               writtenDroppedPacketsByPolicy, writtenDroppedPacketsByFull);
@@ -128,9 +168,9 @@ public final class MixinsEventHandler {
         params -> {
           double cpuUsage = (double) params[0];
           long totalMemory = (long) params[1];
-          long usedMemory = (long) params[2];
-          long freeMemory = (long) params[3];
-          long platformThreads = (long) params[4];
+          long usedMemory = (long) params[USED_MEMORY_PARAMETER];
+          long freeMemory = (long) params[FREE_MEMORY_PARAMETER];
+          long platformThreads = (long) params[THREAD_COUNT_PARAMETER];
 
           event.onSystemMonitoring(cpuUsage, totalMemory, usedMemory, freeMemory, platformThreads);
 

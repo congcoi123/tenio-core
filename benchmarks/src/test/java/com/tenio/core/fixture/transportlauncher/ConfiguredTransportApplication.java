@@ -38,6 +38,11 @@ import java.util.concurrent.TimeUnit;
 /** Disposable application entry point used only by the actual launcher integration test. */
 @Bootstrap
 public final class ConfiguredTransportApplication {
+
+  /**
+   * Retry pause milliseconds for this fixture.
+   */
+  private static final int RETRY_PAUSE_MILLISECONDS = 25;
   private ConfiguredTransportApplication() { }
 
   /**
@@ -97,7 +102,7 @@ public final class ConfiguredTransportApplication {
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
     while (server.getConnectionManager().getConnectionCount() != count
         && System.nanoTime() - deadline < 0) {
-      Thread.sleep(25);
+      Thread.sleep(RETRY_PAUSE_MILLISECONDS);
     }
     if (server.getConnectionManager().getConnectionCount() != count) {
       throw new IllegalStateException("Fixture Core connections failed to reach " + count);

@@ -50,6 +50,16 @@ import java.util.Optional;
 @Component
 public final class PlayerEventHandler {
 
+    /**
+     * Replacement connection parameter.
+     */
+    private static final int REPLACEMENT_CONNECTION_PARAMETER = 2;
+
+    /**
+     * Rejected client command code parameter.
+     */
+    private static final int COMMAND_CODE_PARAMETER = 2;
+
   /**
    * Creates the handler that routes Player lifecycle events.
    */
@@ -126,7 +136,7 @@ public final class PlayerEventHandler {
         event -> eventManager.on(ServerEvent.PLAYER_CONNECTION_REPLACING, params -> {
           var player = (Player) params[0];
           var oldConnection = (Connection) params[1];
-          var replacementConnection = (Connection) params[2];
+          var replacementConnection = (Connection) params[REPLACEMENT_CONNECTION_PARAMETER];
 
           event.onPlayerConnectionReplacing(player, oldConnection, replacementConnection);
 
@@ -158,7 +168,7 @@ public final class PlayerEventHandler {
         event -> eventManager.on(ServerEvent.PLAYER_REQUEST_REJECTED, params -> {
           var player = (Player) params[0];
           var reason = (PlayerRequestRejectionReason) params[1];
-          var commandCode = Optional.ofNullable((Short) params[2]);
+          var commandCode = Optional.ofNullable((Short) params[COMMAND_CODE_PARAMETER]);
           event.onPlayerRequestRejected(player, reason, commandCode);
           return null;
         }));

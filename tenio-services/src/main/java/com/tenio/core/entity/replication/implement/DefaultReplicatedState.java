@@ -46,7 +46,33 @@ import java.util.Set;
  */
 public final class DefaultReplicatedState implements ReplicatedState {
 
+    /**
+     * Maximum aggregate replicated-state byte budget.
+     */
+    private static final int MAX_STATE_BYTES = 1024 * 1024;
+
+    /**
+     * Maximum encoded byte length for a field name.
+     */
+    private static final int MAX_FIELD_NAME_BYTES = 64;
+
+    /**
+     * Encoded size of an integer value.
+     */
+    private static final int INTEGER_VALUE_BYTES = Integer.BYTES;
+
+    /**
+     * Encoded size of a long value.
+     */
+    private static final int LONG_VALUE_BYTES = Long.BYTES;
+
+    /**
+     * Maximum number of declared replicated-state fields.
+     */
     private static final int MAX_FIELDS = 64;
+    /**
+     * Maximum queued deltas for a subscription before resynchronization.
+     */
     private static final int DELTA_CAPACITY = 128;
     private final String owner;
     private final boolean playerScope;
@@ -79,10 +105,10 @@ public final class DefaultReplicatedState implements ReplicatedState {
         if (schema.isEmpty()
                 || schema.size() > MAX_FIELDS
                 || maximumBytes < 1
-                || maximumBytes > 1024 * 1024
+                || maximumBytes > MAX_STATE_BYTES
                 || maximumSubscribers < 1
                 || schema.keySet().stream()
-                .anyMatch(name -> name.isBlank() || name.getBytes(StandardCharsets.UTF_8).length > 64)) {
+                .anyMatch(name -> name.isBlank() || name.getBytes(StandardCharsets.UTF_8).length > MAX_FIELD_NAME_BYTES)) {
             throw new IllegalArgumentException("Invalid replicated state schema/bounds");
         }
         this.maximumBytes = maximumBytes;
@@ -112,7 +138,7 @@ public final class DefaultReplicatedState implements ReplicatedState {
         if (value instanceof Boolean) {
             return 1;
         }
-        return value instanceof Integer ? 4 : 8;
+        return value instanceof Integer ? INTEGER_VALUE_BYTES : LONG_VALUE_BYTES;
     }
 
     /**

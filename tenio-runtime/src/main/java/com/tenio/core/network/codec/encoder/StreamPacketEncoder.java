@@ -57,7 +57,7 @@ public final class StreamPacketEncoder implements Function<Packet, ByteBuffer> {
     Packet encodedPacket = Objects.requireNonNull(encoder.encode(encodingCopy), "encoded packet");
     byte[] data = Objects.requireNonNull(encodedPacket.getData(), "encoded packet data");
     if (data.length == 0) {
-      throw new IllegalArgumentException("Encoded TCP packet is empty");
+      throw new IllegalArgumentException("Encoded Stream packet is empty");
     }
     return ByteBuffer.wrap(data).asReadOnlyBuffer();
   }

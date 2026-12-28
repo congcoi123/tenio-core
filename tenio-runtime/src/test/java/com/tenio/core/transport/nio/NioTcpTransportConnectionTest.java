@@ -57,6 +57,21 @@ import org.junit.jupiter.api.Test;
  */
 class NioTcpTransportConnectionTest {
 
+  /**
+   * Latch wait seconds for this fixture.
+   */
+  private static final int LATCH_WAIT_SECONDS = 5;
+
+  /**
+   * Future wait seconds for this fixture.
+   */
+  private static final int FUTURE_WAIT_SECONDS = 2;
+
+  /**
+   * Socket read timeout milliseconds for this fixture.
+   */
+  private static final int SOCKET_READ_TIMEOUT_MILLISECONDS = 2000;
+
     /**
      * Creates a test instance for JUnit.
      */
@@ -134,7 +149,7 @@ class NioTcpTransportConnectionTest {
     CountDownLatch release = new CountDownLatch(1);
     doAnswer(invocation -> {
       closing.countDown();
-      assertTrue(release.await(5, TimeUnit.SECONDS));
+      assertTrue(release.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
       return null;
     }).when(channel).close();
 
@@ -142,13 +157,13 @@ class NioTcpTransportConnectionTest {
     try (var pool = Executors.newFixedThreadPool(2)) {
       var owner = pool.submit(connection::closeAsync);
       try {
-        assertTrue(closing.await(5, TimeUnit.SECONDS));
-        var concurrent = pool.submit(connection::closeAsync).get(2, TimeUnit.SECONDS);
+        assertTrue(closing.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
+        var concurrent = pool.submit(connection::closeAsync).get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
         assertTrue(concurrent.toCompletableFuture().cancel(false));
         assertFalse(concurrent.toCompletableFuture().isDone());
         release.countDown();
-        assertSame(concurrent, owner.get(2, TimeUnit.SECONDS));
-        concurrent.toCompletableFuture().get(2, TimeUnit.SECONDS);
+        assertSame(concurrent, owner.get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS));
+        concurrent.toCompletableFuture().get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
       } finally {
         release.countDown();
       }
@@ -174,9 +189,9 @@ class NioTcpTransportConnectionTest {
         var adapter = new NioTcpTransportConnection(accepted, key);
         var binding = new DefaultClientConnection("nio-tcp", adapter);
         assertEquals(peer.getLocalAddress(), adapter.remoteAddress().orElseThrow());
-        peer.socket().setSoTimeout(2000);
+        peer.socket().setSoTimeout(SOCKET_READ_TIMEOUT_MILLISECONDS);
 
-        binding.closeAsync().toCompletableFuture().get(2, TimeUnit.SECONDS);
+        binding.closeAsync().toCompletableFuture().get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
 
         assertEquals(ClientConnection.State.CLOSED, binding.state());
         assertTrue(binding.closedAt().isPresent());

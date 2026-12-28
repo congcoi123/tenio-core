@@ -45,6 +45,22 @@ import java.util.concurrent.TimeUnit;
  * @since 2.0.0
  */
 public class ProbeDatagramProvider implements DatagramListenerProvider {
+
+    /**
+     * Maximum datagram payload permitted by this canary provider.
+     */
+    private static final int MAX_PAYLOAD_BYTES = 8192;
+
+    /**
+     * Maximum datagrams read per iteration.
+     */
+    private static final int RECEIVE_BATCH_LIMIT = 256;
+
+    /**
+     * Maximum time to join the canary worker.
+     */
+    private static final long SHUTDOWN_WAIT_SECONDS = 5;
+
     /** Creates a provider without allocating resources. */
     public ProbeDatagramProvider() {
     }
@@ -57,7 +73,7 @@ public class ProbeDatagramProvider implements DatagramListenerProvider {
     @Override
     public void validate(TransportServerConfig config, int maxPayloadBytes) {
         if (!config.options().keySet().equals(Map.of("receive-ceiling", "").keySet())
-                || ceiling(config) < maxPayloadBytes || ceiling(config) > 8192) {
+                || ceiling(config) < maxPayloadBytes || ceiling(config) > MAX_PAYLOAD_BYTES) {
             throw new IllegalArgumentException("Invalid independent datagram receive-ceiling");
         }
     }
@@ -155,7 +171,7 @@ public class ProbeDatagramProvider implements DatagramListenerProvider {
                 try {
                     selector.select();
                     selector.selectedKeys().clear();
-                    for (int count = 0; count < 256 && !closed; count++) {
+                    for (int count = 0; count < RECEIVE_BATCH_LIMIT && !closed; count++) {
                         buffer.clear();
                         var peer = channel.receive(buffer);
                         if (peer == null) {
@@ -187,7 +203,7 @@ public class ProbeDatagramProvider implements DatagramListenerProvider {
 
         @Override
         public int send(ByteBuffer payload, SocketAddress peer) throws IOException {
-            if (!isAvailable() || !payload.hasRemaining() || payload.remaining() > 8192) {
+            if (!isAvailable() || !payload.hasRemaining() || payload.remaining() > MAX_PAYLOAD_BYTES) {
                 return 0;
             }
             return channel.send(payload.asReadOnlyBuffer(), peer);
@@ -208,7 +224,7 @@ public class ProbeDatagramProvider implements DatagramListenerProvider {
             }
             if (worker != Thread.currentThread() && worker.isAlive()) {
                 try {
-                    worker.join(TimeUnit.SECONDS.toMillis(5));
+                    worker.join(TimeUnit.SECONDS.toMillis(SHUTDOWN_WAIT_SECONDS));
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     throw new IOException("Datagram probe shutdown interrupted", interrupted);

@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/congcoi123/tenio"><img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat&logo=openjdk&logoColor=white" alt="Java 21 or newer"></a>
-  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO 2.0.0 source">
+  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO source">
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat" alt="MIT license"></a>
 </p>
 
@@ -40,7 +40,8 @@ Transport provider contracts, capabilities, channel and configuration primitives
 
 Direct reactor dependencies: none (JDK 21 only).
 
-No third-party runtime dependency is declared by this module. The shared integration tests are in the runtime module.
+No third-party runtime dependency is declared by this module. The contracts use no
+native selector or socket-channel implementation types. The shared integration tests are in the runtime module.
 
 ## Provider-owned configuration
 
@@ -93,7 +94,7 @@ A Datagram configuration schema must resolve its complete-payload receive limit 
 
 ## Installation
 
-Build from the repository root using Java 21 and Maven. See the [installation guide](../../README.md#installation) for the 2.0.0 source coordinates.
+Build from the repository root using Java 21 and Maven. See the [installation guide](../../README.md#installation) for the source coordinates.
 
 ```cmd
 mvn.cmd -pl tenio-transport-spi -am package
@@ -112,9 +113,6 @@ mvn clean verify checkstyle:check
 ## License
 
 TenIO is available under the [MIT License](../../LICENSE).
-
-## Changelog
-See the [changelog](../../CHANGELOG.md) for version history.
 
 ## Contributing
 See the [checklist](../../CHECKLIST.md) and [contribution guide](../../CONTRIBUTING.md).

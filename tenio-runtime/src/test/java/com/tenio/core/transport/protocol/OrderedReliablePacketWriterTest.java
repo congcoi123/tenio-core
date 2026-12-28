@@ -54,6 +54,21 @@ import org.junit.jupiter.api.Test;
 class OrderedReliablePacketWriterTest {
 
     /**
+     * Latch wait seconds for this fixture.
+     */
+    private static final int LATCH_WAIT_SECONDS = 5;
+
+    /**
+     * Short future wait seconds for this fixture.
+     */
+    private static final int SHORT_FUTURE_WAIT_SECONDS = 2;
+
+    /**
+     * Long future wait seconds for this fixture.
+     */
+    private static final int LONG_FUTURE_WAIT_SECONDS = 5;
+
+    /**
      * Creates a test instance for JUnit.
      */
     OrderedReliablePacketWriterTest() {
@@ -246,7 +261,7 @@ class OrderedReliablePacketWriterTest {
     stream.onWrite = value -> {
       arrived.countDown();
       try {
-        assertTrue(release.await(5, TimeUnit.SECONDS));
+        assertTrue(release.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
       } catch (InterruptedException exception) {
         Thread.currentThread().interrupt();
         throw new AssertionError(exception);
@@ -256,14 +271,14 @@ class OrderedReliablePacketWriterTest {
     try (var pool = Executors.newFixedThreadPool(2)) {
       var writeCall = pool.submit(() -> writer.write(ByteBuffer.wrap(new byte[] {1})));
       try {
-        assertTrue(arrived.await(5, TimeUnit.SECONDS));
-        var close = pool.submit(writer::closeAsync).get(2, TimeUnit.SECONDS);
+        assertTrue(arrived.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
+        var close = pool.submit(writer::closeAsync).get(SHORT_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
         assertFalse(close.toCompletableFuture().isDone());
         release.countDown();
-        var write = writeCall.get(5, TimeUnit.SECONDS);
+        var write = writeCall.get(LONG_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
         stream.pending.getFirst().complete(null);
-        write.toCompletableFuture().get(2, TimeUnit.SECONDS);
-        close.toCompletableFuture().get(2, TimeUnit.SECONDS);
+        write.toCompletableFuture().get(SHORT_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
+        close.toCompletableFuture().get(SHORT_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
         assertEquals(1, stream.closeCalls);
       } finally {
         release.countDown();
@@ -318,7 +333,7 @@ class OrderedReliablePacketWriterTest {
 
     stream.pending.getFirst().complete(null);
 
-    close.toCompletableFuture().get(5, TimeUnit.SECONDS);
+    close.toCompletableFuture().get(LONG_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
     assertEquals(expected, stream.started);
     for (CompletionStage<Void> result : accepted) {
       result.toCompletableFuture().join();

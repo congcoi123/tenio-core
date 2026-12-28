@@ -69,7 +69,15 @@ import java.util.function.LongSupplier;
  */
 public class ConnectionImpl extends AbstractLogger implements ConnectionContext {
 
+    /**
+     * Milliseconds per second for receive inactivity calculations.
+     */
+    private static final long MILLIS_PER_SECOND = 1000L;
+
     private static final AtomicLong ID_COUNTER = new AtomicLong(1L);
+    /**
+     * Grace interval before an unowned connection can be removed.
+     */
     private static final long ORPHAN_ALLOWANCE_TIME_IN_MILLISECONDS = 3000L;
 
     private final long id;
@@ -606,7 +614,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
 
     private boolean isConnectionIdle() {
         return (maxIdleTimeInSecond > 0) &&
-                ((now() - getLastActivityTime()) / 1000L > maxIdleTimeInSecond);
+                ((now() - getLastActivityTime()) / MILLIS_PER_SECOND > maxIdleTimeInSecond);
     }
 
     @Override

@@ -27,18 +27,18 @@ package com.tenio.core.network.datagram;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * This class takes responsibility to provide an available UDP Channel Port, UDP Convey ID, ... when required.
+ * Issues convey identifiers for authenticated Datagram companion associations.
  */
 public class DatagramChannelManager {
 
-  private final AtomicInteger udpConveyIdGenerator;
+  private final AtomicInteger datagramConveyIdGenerator;
 
   private DatagramChannelManager() {
-    udpConveyIdGenerator = new AtomicInteger(0);
+    datagramConveyIdGenerator = new AtomicInteger(0);
   }
 
   /**
-   * Creates a new UDP channel manager instance.
+   * Creates a new Datagram channel manager instance.
    *
    * @return a new instance of {@link DatagramChannelManager}
    */
@@ -47,13 +47,13 @@ public class DatagramChannelManager {
   }
 
   /**
-   * Retrieves the current available UDP Convey ID.
+   * Issues the next Datagram convey identifier.
    *
-   * @return an {@code integer} value of a UDP Convey ID
+   * @return the next convey identifier
    * @since 0.6.0
    */
   public int nextDatagramConveyId() {
-    return udpConveyIdGenerator.getAndIncrement();
+    return datagramConveyIdGenerator.getAndIncrement();
   }
 
 }

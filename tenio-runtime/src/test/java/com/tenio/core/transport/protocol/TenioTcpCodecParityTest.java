@@ -29,7 +29,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -68,17 +67,12 @@ import com.tenio.core.transport.channel.ReliableStream;
 import com.tenio.core.transport.channel.StreamId;
 import com.tenio.core.transport.channel.StreamListener;
 import com.tenio.core.transport.configuration.TransportServerConfig;
-import com.tenio.core.transport.legacy.protocol.OutboundQueueDispatcher;
+import com.tenio.core.network.entity.outbound.internal.OutboundQueueDispatcher;
 import com.tenio.core.transport.nio.NioTcpStreamTransportProvider;
-import com.tenio.core.transport.staging.LocalStagingPilot;
-import com.tenio.core.transport.staging.StagedPlayerDirectory;
-import com.tenio.core.transport.staging.StagedPlayerEndpoint;
-import com.tenio.core.transport.staging.StreamPacketEndpoint;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -88,11 +82,9 @@ import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
@@ -108,16 +100,19 @@ class TenioTcpCodecParityTest {
    */
   TenioTcpCodecParityTest() {
   }
+  /**
+   * Maximum fixture operation wait in seconds.
+   */
   private static final int TIMEOUT_SECONDS = 5;
 
   /**
-   * Tests split length and body then coalesced next frame matches legacy framer.
+   * Tests split length and body then coalesced next frame matches direct framer.
    *
    * @param payloadLength fixture payload length
    */
   @ParameterizedTest
   @ValueSource(ints = {16, 40_000, 70_000})
-  void splitLengthAndBodyThenCoalescedNextFrameMatchesLegacyFramer(int payloadLength) {
+  void splitLengthAndBodyThenCoalescedNextFrameMatchesDirectFramer(int payloadLength) {
     byte[] payload = new byte[payloadLength];
     new Random(31).nextBytes(payload);
     byte[] first = encode(DataUtility.newZeroMap().putString("name", "first")
@@ -128,14 +123,14 @@ class TenioTcpCodecParityTest {
     assertEquals(big, CodecUtility.decodeFirstHeaderByte(first[0]).isBigSized());
 
     var baseline = new ArrayList<DataCollection>();
-    var legacyConnection = new FramingConnection();
-    legacyFramer(baseline::add).framing(legacyConnection, wire);
+    var directConnection = new FramingConnection();
+    frameDecoder(baseline::add).framing(directConnection, wire);
 
     var observed = new ArrayList<DataCollection>();
     var candidateConnection = new FramingConnection();
-    var parser = legacyFramer(observed::add);
+    var parser = frameDecoder(observed::add);
     var chunkSource = new ChunkSource();
-    ReliablePacketStream.attach(chunkSource, bytes -> parser.frame(candidateConnection, bytes),
+    ReliablePacketStream.attach(chunkSource, bytes -> parser.framing(candidateConnection, bytes),
         ignored -> { });
 
     int headerLength = 1 + (big ? Integer.BYTES : Short.BYTES);
@@ -156,18 +151,18 @@ class TenioTcpCodecParityTest {
       assertArrayEquals(payload, decoded.getByteArray("payload"));
       assertEquals("second", ((MsgPackMap) result.get(1)).getString("name"));
     }
-    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(legacyConnection).getPacketReadState());
+    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(directConnection).getPacketReadState());
     assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(candidateConnection).getPacketReadState());
   }
 
   /**
-   * Tests length boundary keeps exact legacy prefix and payload.
+   * Tests length boundary keeps exact prefix and payload.
    *
    * @param encodedLength fixture encoded length
    */
   @ParameterizedTest
   @ValueSource(ints = {65_535, 65_536})
-  void lengthBoundaryKeepsExactLegacyPrefixAndPayload(int encodedLength) {
+  void lengthBoundaryKeepsExactPrefixAndPayload(int encodedLength) {
     var data = DataUtility.newZeroMap().putByteArray("payload", new byte[0]);
     int overhead = data.toBinaries().length;
     byte[] payload = new byte[encodedLength - overhead];
@@ -184,9 +179,9 @@ class TenioTcpCodecParityTest {
 
     var output = new ArrayList<DataCollection>();
     var admittedConnection = new FramingConnection();
-    var parser = legacyFramer(output::add);
+    var parser = frameDecoder(output::add);
     var chunks = new ChunkSource();
-    ReliablePacketStream.attach(chunks, bytes -> parser.frame(admittedConnection, bytes), ignored -> { });
+    ReliablePacketStream.attach(chunks, bytes -> parser.framing(admittedConnection, bytes), ignored -> { });
     int split = expectedPrefix.length - 1;
     chunks.deliver(packet, 0, split);
     assertTrue(output.isEmpty());
@@ -228,8 +223,8 @@ class TenioTcpCodecParityTest {
     });
     var routeA = new ChunkSource();
     var routeB = new ChunkSource();
-    ReliablePacketStream.attach(routeA, bytes -> framer.frame(connectionA, bytes), ignored -> { });
-    ReliablePacketStream.attach(routeB, bytes -> framer.frame(connectionB, bytes), ignored -> { });
+    ReliablePacketStream.attach(routeA, bytes -> framer.framing(connectionA, bytes), ignored -> { });
+    ReliablePacketStream.attach(routeB, bytes -> framer.framing(connectionB, bytes), ignored -> { });
 
     routeA.deliver(compressed, 0, 2);
     routeB.deliver(plain, 0, 4);
@@ -258,16 +253,16 @@ class TenioTcpCodecParityTest {
    * @throws Exception if the fixture operation fails
    */
   @Test
-  void optInTcpDeliversRealCodecMessagesAndFlushesExactFinalBytesBeforeEof() throws Exception {
+  void streamDeliversRealCodecMessagesAndFlushesExactFinalBytesBeforeEof() throws Exception {
     byte[] first = encode(DataUtility.newZeroMap().putString("name", "oak"));
     byte[] following = encode(DataUtility.newMsgMap().putString("name", "pine"));
     byte[] wire = join(first, following);
-    withOptInSocket((peer, stream) -> {
+    withLoopbackStream((peer, stream) -> {
       var inbox = new LinkedBlockingQueue<DataCollection>();
       var terminated = new CompletableFuture<Throwable>();
       var admittedConnection = new FramingConnection();
-      var parser = legacyFramer(inbox::add);
-      var bridge = ReliablePacketStream.attach(stream, bytes -> parser.frame(admittedConnection, bytes),
+      var parser = frameDecoder(inbox::add);
+      var bridge = ReliablePacketStream.attach(stream, bytes -> parser.framing(admittedConnection, bytes),
           terminated::complete);
       peer.getOutputStream().write(wire);
       peer.getOutputStream().flush();
@@ -288,14 +283,14 @@ class TenioTcpCodecParityTest {
   }
 
   /**
-   * Tests legacy handler routes messages and real outbound queue writes in order.
+   * Tests stream handler routes messages and real outbound queue writes in order.
    *
    * @param associated fixture associated
    * @throws Exception if the fixture operation fails
    */
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
-  void legacyHandlerRoutesMessagesAndRealOutboundQueueWritesInOrder(boolean associated)
+  void streamHandlerRoutesMessagesAndRealOutboundQueueWritesInOrder(boolean associated)
       throws Exception {
     var events = routingEvents();
     var admittedConnection = new RoutingConnection(associated);
@@ -327,7 +322,7 @@ class TenioTcpCodecParityTest {
     assertEquals(OutboundQueue.Admission.ENQUEUED,
         queue.put(packet(DataUtility.newZeroMap().putString("name", "must not be sent"))));
 
-    withOptInSocket((peer, stream) -> {
+    withLoopbackStream((peer, stream) -> {
       try (var application = Executors.newVirtualThreadPerTaskExecutor()) {
         var ingress = new SerialPacketIngress(application,
             bytes -> handler.connectionRead(admittedConnection, bytes), 16, 64 * 1024);
@@ -398,252 +393,6 @@ class TenioTcpCodecParityTest {
   }
 
   /**
-   * Tests staged endpoint uses the real handler queue and application cleanup.
-   *
-   * @throws Exception if the fixture operation fails
-   */
-  @Test
-  void stagedEndpointUsesTheRealHandlerQueueAndApplicationCleanup() throws Exception {
-    var applicationConnection = new RoutingConnection(true);
-    var events = routingEvents();
-    var handler = new StreamIngress(events);
-    handler.setPacketDecoder(new BinaryPacketDecoderImpl());
-    handler.setNetworkReaderStatistic(NetworkReaderStatistic.newInstance());
-
-    var queue = OutboundQueueImpl.newInstance();
-    queue.configureMaxSize(4);
-    queue.configureOutboundQueuePolicy((ignored, packet, capacityExceeded) -> Decision.ACCEPT);
-    var route = new CompletableFuture<OutboundQueueDispatcher>();
-    var closed = new CompletableFuture<Throwable>();
-    var callbacks = new AtomicInteger();
-
-    try (var application = Executors.newVirtualThreadPerTaskExecutor()) {
-      var endpoint = StreamPacketEndpoint.withApplicationLifecycle(new NioTcpStreamTransportProvider(),
-              0, 1, 16, 64 * 1024,
-          application, connection -> {
-            route.complete(OutboundQueueDispatcher.withFinalPacketClose(queue, connection,
-                new StreamPacketEncoder(new BinaryPacketEncoderImpl()),
-                failure -> connection.closeAsync(), connection::closeAsync));
-            return new StreamPacketEndpoint.ApplicationBinding() {
-              @Override public void onBytes(byte[] bytes) {
-                handler.connectionRead(applicationConnection, bytes);
-              }
-
-              @Override public void onClosed(Throwable cause) {
-                callbacks.incrementAndGet();
-                closed.complete(cause);
-              }
-            };
-          }, closed::completeExceptionally);
-      try {
-        get(endpoint.start());
-        try (var peer = new Socket()) {
-          peer.connect(endpoint.localAddress().orElseThrow(), TIMEOUT_SECONDS * 1000);
-          peer.setSoTimeout(TIMEOUT_SECONDS * 1000);
-          peer.getOutputStream().write(encode(DataUtility.newZeroMap().putString("name", "request")));
-          assertEquals("request", ((ZeroMap) take(applicationConnection.inbound)).getString("name"));
-
-          var data = DataUtility.newMsgMap().putString("name", "final response");
-          byte[] expected = encode(data);
-          Packet last = packet(data);
-          last.setMarkedAsLast(true);
-          assertEquals(OutboundQueue.Admission.ENQUEUED, queue.put(last));
-          var dispatched = get(route).dispatchNext();
-          assertArrayEquals(expected, peer.getInputStream().readNBytes(expected.length));
-          assertEquals(-1, peer.getInputStream().read());
-          assertTrue(get(dispatched), "final response completion must include application cleanup");
-          assertNull(get(closed));
-          assertEquals(1, callbacks.get());
-          assertEquals(0, endpoint.activeRoutes());
-        }
-      } finally {
-        get(endpoint.stop());
-      }
-    }
-  }
-
-  /**
-   * Tests staged player replacement uses real codec and final queue without leaking to old peer.
-   *
-   * @throws Exception if the fixture operation fails
-   */
-  @Test
-  void stagedPlayerReplacementUsesRealCodecAndFinalQueueWithoutLeakingToOldPeer()
-      throws Exception {
-    var handler = new StreamIngress(routingEvents());
-    handler.setPacketDecoder(new BinaryPacketDecoderImpl());
-    handler.setNetworkReaderStatistic(NetworkReaderStatistic.newInstance());
-    var accepted = new LinkedBlockingQueue<TestPlayerConnection>();
-    var stopped = new LinkedBlockingQueue<StagedPlayerDirectory.Attachment>();
-    var failures = new LinkedBlockingQueue<Throwable>();
-    String approvedId = "fixture-authorized-player";
-
-    try (var application = Executors.newVirtualThreadPerTaskExecutor()) {
-      var staged = StagedPlayerEndpoint.createIfEnabled(new NioTcpStreamTransportProvider(),
-          new StagedPlayerEndpoint.Settings(true, 0, 2, 16, 64 * 1024), application,
-          (connection, player) -> {
-            // Fixed, out-of-band approval for the test only; bytes do not select identity.
-            player.associate(approvedId);
-            var admittedConnection = new RoutingConnection(true);
-            accepted.add(new TestPlayerConnection(admittedConnection, connection, player));
-            return new StreamPacketEndpoint.ApplicationBinding() {
-              @Override public void onBytes(byte[] bytes) { handler.connectionRead(admittedConnection, bytes); }
-              @Override public void onClosed(Throwable cause) { stopped.add(player); }
-            };
-          }, failures::add).orElseThrow();
-
-      try {
-        get(staged.start());
-        var address = staged.localAddress().orElseThrow();
-        try (var oldPeer = connectedPeer(address)) {
-          var old = accepted.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-          assertNotNull(old);
-          oldPeer.getOutputStream().write(encode(DataUtility.newZeroMap().putString("name", "old")));
-          assertEquals("old", ((ZeroMap) take(old.admittedConnection().inbound)).getString("name"));
-          var originalOwner = staged.owner(approvedId).orElseThrow();
-
-          try (var newPeer = connectedPeer(address)) {
-            var next = accepted.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            assertNotNull(next);
-            var replacement = staged.owner(approvedId).orElseThrow();
-            assertEquals(originalOwner.incarnationId(), replacement.incarnationId());
-            assertTrue(replacement.generation() > originalOwner.generation());
-            assertThrows(ExecutionException.class,
-                () -> get(old.player().write(ByteBuffer.wrap(new byte[] {1}))));
-
-            oldPeer.getOutputStream().write(encode(DataUtility.newZeroMap().putString("name", "stale")));
-            assertEquals(-1, oldPeer.getInputStream().read());
-            assertEquals(old.player(), stopped.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS));
-            assertTrue(old.admittedConnection().inbound.isEmpty());
-            assertEquals(replacement, staged.owner(approvedId).orElseThrow());
-
-            newPeer.getOutputStream().write(encode(DataUtility.newMsgMap().putString("name", "new")));
-            assertEquals("new", ((MsgPackMap) take(next.admittedConnection().inbound)).getString("name"));
-            var queue = OutboundQueueImpl.newInstance();
-            queue.configureMaxSize(4);
-            queue.configureOutboundQueuePolicy((ignored, packet, capacityExceeded) -> Decision.ACCEPT);
-            var dispatcher = OutboundQueueDispatcher.withFinalPacketClose(queue, next.player(),
-                new StreamPacketEncoder(new BinaryPacketEncoderImpl()),
-                failure -> next.connection().closeAsync(), next.connection()::closeAsync);
-            var reply = DataUtility.newZeroMap().putString("name", "final staged reply");
-            Packet last = packet(reply);
-            last.setMarkedAsLast(true);
-            assertEquals(OutboundQueue.Admission.ENQUEUED, queue.put(last));
-            var finalDispatch = dispatcher.dispatchNext();
-            byte[] expected = encode(reply);
-            assertArrayEquals(expected, newPeer.getInputStream().readNBytes(expected.length));
-            assertEquals(-1, newPeer.getInputStream().read());
-            assertTrue(get(finalDispatch));
-            assertEquals(next.player(), stopped.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS));
-            assertTrue(staged.owner(approvedId).isEmpty());
-            assertTrue(failures.isEmpty());
-          }
-        }
-      } finally {
-        get(staged.stop());
-      }
-    }
-  }
-
-  /**
-   * Tests pilot delivers actual tenio frames and drains final response.
-   *
-   * @param zeroRequest fixture zero request
-   * @throws Exception if the fixture operation fails
-   */
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void pilotDeliversActualTenioFramesAndDrainsFinalResponse(boolean zeroRequest) throws Exception {
-    var events = routingEvents();
-    var stats = NetworkReaderStatistic.newInstance();
-    var handler = new StreamIngress(events);
-    handler.setPacketDecoder(new BinaryPacketDecoderImpl());
-    handler.setNetworkReaderStatistic(stats);
-    var routes = new LinkedBlockingQueue<PilotWireRoute>();
-    var errors = new LinkedBlockingQueue<Throwable>();
-    DataCollection approvedRequest = zeroRequest
-        ? DataUtility.newZeroMap().putString("name", "candidate-request")
-        : DataUtility.newMsgMap().putString("name", "candidate-request");
-    DataCollection response = zeroRequest
-        ? DataUtility.newMsgMap().putString("name", "candidate-response")
-        : DataUtility.newZeroMap().putString("name", "candidate-response");
-
-    try (var application = Executors.newFixedThreadPool(2)) {
-      var plan = new LocalStagingPilot.Plan(new StagedPlayerEndpoint.Settings(
-          true, 0, 2, 16, 64 * 1024), StreamPacketEndpoint.DrainPolicy.defaults());
-      var pilot = new LocalStagingPilot(new NioTcpStreamTransportProvider(),
-              plan, application, (connection, player) -> {
-        player.associate("approved-test-fixture");
-        var admittedConnection = new RoutingConnection(true);
-        var queue = OutboundQueueImpl.newInstance();
-        queue.configureMaxSize(4);
-        queue.configureOutboundQueuePolicy((ignored, packet, capacityExceeded) -> Decision.ACCEPT);
-        var dispatcher = OutboundQueueDispatcher.withFinalPacketClose(queue, player,
-            new StreamPacketEncoder(new BinaryPacketEncoderImpl()), errors::add,
-            connection::closeAsync);
-        routes.add(new PilotWireRoute(admittedConnection, queue, dispatcher));
-        return bytes -> handler.connectionRead(admittedConnection, bytes);
-      }, errors::add);
-      try {
-        get(pilot.start());
-        try (var peer = connectedPeer(pilot.snapshot().address().orElseThrow())) {
-          var route = routes.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-          assertNotNull(route);
-          byte[] encodedRequest = encode(approvedRequest);
-          peer.getOutputStream().write(encodedRequest, 0, 1);
-          peer.getOutputStream().write(encodedRequest, 1, encodedRequest.length - 1);
-          DataCollection accepted = take(route.admittedConnection().inbound);
-          assertEquals(approvedRequest.getType(), accepted.getType());
-          assertArrayEquals(approvedRequest.toBinaries(), accepted.toBinaries());
-
-          var finalPacket = packet(response);
-          finalPacket.setMarkedAsLast(true);
-          assertEquals(OutboundQueue.Admission.ENQUEUED, route.queue().put(finalPacket));
-          var sent = route.dispatcher().dispatchNext();
-          byte[] expected = encode(response);
-          assertArrayEquals(expected, peer.getInputStream().readNBytes(expected.length));
-          assertEquals(-1, peer.getInputStream().read());
-          assertTrue(get(sent));
-          assertTrue(route.queue().isSnapshotEmpty());
-        }
-      } finally {
-        get(pilot.stop());
-      }
-      var finished = pilot.snapshot();
-      assertEquals(LocalStagingPilot.State.STOPPED, finished.state());
-      assertEquals(1, finished.routes().retired());
-      assertEquals(0, finished.identities().active());
-      assertEquals(1L, stats.getReadPackets());
-      assertTrue(errors.isEmpty());
-    }
-  }
-
-  /**
-   * Carries {@code admittedConnection}, {@code queue}, {@code dispatcher} for {@code TenioTcpCodecParityTest}.
-   */
-  private record PilotWireRoute(RoutingConnection admittedConnection, OutboundQueue queue,
-                                OutboundQueueDispatcher dispatcher) { }
-
-  private static Socket connectedPeer(InetSocketAddress address) throws Exception {
-    var socket = new Socket();
-    try {
-      socket.connect(address, TIMEOUT_SECONDS * 1000);
-      socket.setSoTimeout(TIMEOUT_SECONDS * 1000);
-      return socket;
-    } catch (Exception failure) {
-      socket.close();
-      throw failure;
-    }
-  }
-
-  /**
-   * Carries {@code admittedConnection}, {@code connection}, {@code player} for {@code TenioTcpCodecParityTest}.
-   */
-  private record TestPlayerConnection(RoutingConnection admittedConnection,
-      StreamPacketEndpoint.ApplicationConnection connection,
-      StagedPlayerDirectory.Attachment player) { }
-
-  /**
    * Test loopback exercise used by {@code TenioTcpCodecParityTest}, with {@code run} operations.
    */
   @FunctionalInterface
@@ -651,7 +400,7 @@ class TenioTcpCodecParityTest {
     void run(Socket peer, ReliableStream stream) throws Exception;
   }
 
-  private static void withOptInSocket(LoopbackExercise exercise) throws Exception {
+  private static void withLoopbackStream(LoopbackExercise exercise) throws Exception {
     var accepted = new CompletableFuture<TransportConnection>();
     var server = new NioTcpStreamTransportProvider()
         .createServer(new TransportServerConfig("127.0.0.1", 0, Map.of()));
@@ -716,7 +465,7 @@ class TenioTcpCodecParityTest {
     return ByteBuffer.allocate(first.length + second.length).put(first).put(second).array();
   }
 
-  private static BinaryPacketFramer legacyFramer(Consumer<DataCollection> packets) {
+  private static BinaryPacketFramer frameDecoder(Consumer<DataCollection> packets) {
     var framer = new BinaryPacketFramer();
     framer.setBinaryPacketDecoder(new BinaryPacketDecoderImpl());
     framer.setPacketFramingResult((admittedConnection, packet) -> packets.accept(packet));

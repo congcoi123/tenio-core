@@ -40,6 +40,9 @@ import java.util.TreeSet;
 final class ConfigurationLog {
 
     private static final JsonFactory JSON_FACTORY = new JsonFactory();
+    /**
+     * Suffix identifying an overridden configuration setting in diagnostics.
+     */
     private static final String OVERRIDDEN = " [overridden]";
 
     private ConfigurationLog() {

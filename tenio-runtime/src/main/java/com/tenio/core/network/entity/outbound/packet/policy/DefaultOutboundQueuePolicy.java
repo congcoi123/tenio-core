@@ -28,7 +28,7 @@ import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 
 /**
- * The default transport-based congestion admission policy. Incoming UDP packets are rejected
+ * The default transport-based congestion admission policy. Newly offered Datagram packets are rejected
  * silently at 90 percent queue occupancy or on a hard capacity rejection. Other transports
  * remain eligible until the queue is full; their capacity rejections remain visible in logs.
  * Delivery mode does not override admission. This policy neither reorders queued packets nor
@@ -44,6 +44,9 @@ public class DefaultOutboundQueuePolicy implements OutboundQueuePolicy {
     public DefaultOutboundQueuePolicy() {
     }
 
+    /**
+     * Queue utilization percentage used for the near-capacity delivery policy.
+     */
     private static final float NINETY_PERCENT_FULL = 90.0f;
 
     @Override

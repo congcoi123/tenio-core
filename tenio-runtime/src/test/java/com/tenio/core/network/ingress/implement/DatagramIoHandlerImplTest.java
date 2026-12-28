@@ -122,7 +122,7 @@ class DatagramIoHandlerImplTest {
   @DisplayName("channelException does not throw and emits no event")
   void testChannelExceptionDoesNothing() {
     DatagramSender datagramChannel = mock(DatagramSender.class);
-    Exception exception = new RuntimeException("udp error");
+    Exception exception = new RuntimeException("datagram error");
 
     assertDoesNotThrow(() -> handler.channelException(datagramChannel, exception));
   }

@@ -66,7 +66,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentMatchers;
 
 /**
- * Exercises recovery processor behavior through {@code tcpAndWebSocketUseTheSameValidatedRecoveryAndEventOrder},
+ * Exercises recovery processor behavior through {@code streamAndMessageUseTheSameValidatedRecoveryAndEventOrder},
  * {@code invalidRecoveryCannotFallBackToNormalLoginOrLegacyRetry}.
  */
 class RecoveryProcessorTest {
@@ -78,7 +78,7 @@ class RecoveryProcessorTest {
     }
 
     /**
-     * Tests tcp and web socket use the same validated recovery and event order.
+     * Tests stream and message use the same validated recovery and event order.
      *
      * @param transport fixture transport
      */
@@ -87,7 +87,7 @@ class RecoveryProcessorTest {
             value = TransportKind.class,
             names = {"STREAM", "MESSAGE"}
     )
-    void tcpAndWebSocketUseTheSameValidatedRecoveryAndEventOrder(TransportKind transport) {
+    void streamAndMessageUseTheSameValidatedRecoveryAndEventOrder(TransportKind transport) {
         var events = mock(EventManager.class);
         var api = mock(ServerApi.class);
         var player = RecoveryManagerTest.player("alice");

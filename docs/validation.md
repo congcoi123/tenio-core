@@ -1,15 +1,13 @@
-# TenIO 2.0.0 validation
+# TenIO validation
 
-## Windows 2.0.0 source verification
+## Windows source verification
 
-The Windows JDK 21 release gate passed 2,186 full-suite tests, three
-772-test focused passes, Checkstyle, JavaDocs, eight artifact and license
-checks, packaged standalone and 16 packaged Cluster checks. The local
-quick benchmark passed all 809 scenarios.
+Run the clean Windows JDK 21 release gate against the current sources. The gate checks the full and focused suites, Checkstyle, JavaDocs, module artifacts and licenses, packaged standalone and Cluster acceptance. Benchmark results are separately reported by the [benchmark runner](../benchmarks/README.md).
 
-All four host adapters built against those exact 2.0.0 artifacts. Spring
+All four host adapters were built at an earlier framework checkpoint. Spring
 Boot passed six tests, Micronaut passed two and Vert.x passed one. Quarkus
-coverage was compilation, JavaDocs and packaging. Publication is separate.
+coverage was compilation, JavaDocs and packaging. Repeat acceptance using
+the exact release artifacts. Publication is separate.
 
 ## Build and test
 
@@ -21,6 +19,11 @@ mvn clean verify checkstyle:check
 
 This builds the parent and all eight JAR modules, runs the test suite, checks
 production and test source style, and produces main, source and JavaDoc JARs.
+The production MagicNumber check rejects unexplained numeric policy literals.
+Named scalar constants have JavaDocs and shared fixture wait bounds are
+named; inline test data and independently specified expected results remain
+readable. See the [Java conventions](../CONTRIBUTING.md#java-conventions).
+
 The runtime module contains the shared integration tests, including compilation
 of the published Java examples. No additional local scripts are required for
 the Maven build. Normal verification does not sign, install or publish artifacts.
@@ -42,10 +45,10 @@ leaf packages: SPI contracts in transport-spi, NIO in transport-nio, Netty
 in transport-websocket, and the Jetty container in tenio-http. Runtime
 composes these providers and owns the application codec and admission.
 The source and artifact gates reject misplaced provider classes, duplicate
-types, unexpected leaf dependencies and new concrete NIO/Jetty dependencies
-in runtime. Benchmark sources own the historical Zero implementation, socket settings and
-obsolete backlog-depth warning behavior; packaged runtime retains only actual
-outbound rejection warning gates.
+types, unexpected leaf dependencies, and concrete provider/native network
+channel references in shared modules. The Maven module boundary test also
+checks production identifiers, diagnostics and JavaDocs for provider-neutral
+transport vocabulary, so the public CI enforces the same rule. Benchmarks exercise the current provider APIs and actual outbound rejection warning gates.
 The API owns Packet, ConnectionAdmission, ConnectionRefusal and the unified establishment and packet-write events.
 The launcher tests cover simultaneous named listeners, disabling a companion, exact capacity,
 occupied HTTP and transport ports, fresh-process switchback and authenticated recovery.
@@ -63,7 +66,7 @@ The optional adapters are separate Maven builds. On Windows, run from the Core
 checkout with Java 21 and point both Core and the adapters at the same isolated
 Maven repository outside the checkout. The module boundary tests exclude
 checkout-local dependencies. The Core installation runs its tests and generates the API and
-test JavaDocs. Each adapter compiles and packages against the installed 2.0.0 runtime.
+test JavaDocs. Each adapter compiles and packages against the installed runtime.
 
 ```powershell
 $verificationRepo = Join-Path ([System.IO.Path]::GetTempPath()) ('tenio-adapters-' + [guid]::NewGuid())
@@ -88,12 +91,11 @@ it. Its synthetic results describe individual operations.
 Measure the actual workload, memory, CPU, garbage collection, queue pressure
 and recovery behavior before deploying a game server.
 
-### Primary TCP transition
+### Primary Stream acceptance
 Verify the named `nio-tcp` normal-port launcher, authenticated UDP, WebSocket,
 Player recovery and standalone packaging. Repeat with Ashihara's normal TCP
 listener, desktop movement, reconnect, border crossing and pressure tests.
-The former Zero engine is retained only in benchmark source. The current NIO
-path supports the exclusive default and validated multi-channel topology.
+The NIO path supports the exclusive default and validated multi-channel topology.
 
 Verify the primary NIO UDP group through the independent NIO module with two independent readers, two channels
 per reader, two authenticated peers, forged convey rejection, occupied port

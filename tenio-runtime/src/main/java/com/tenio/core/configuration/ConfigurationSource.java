@@ -46,6 +46,11 @@ import java.util.Set;
  */
 public final class ConfigurationSource {
 
+    /**
+     * Length of the command-line option prefix.
+     */
+    private static final int OPTION_PREFIX_LENGTH = 2;
+
     private final Document document;
     private final String description;
     private final String path;
@@ -130,11 +135,11 @@ public final class ConfigurationSource {
                     continue;
                 }
                 int separator = argument.indexOf('=');
-                if (!argument.startsWith("--") || separator <= 2) {
+                if (!argument.startsWith("--") || separator <= OPTION_PREFIX_LENGTH) {
                     throw new IllegalArgumentException(
                             "Expected TenIO argument " + (i + 1) + " in the form --key=value");
                 }
-                String key = argument.substring(2, separator);
+                String key = argument.substring(OPTION_PREFIX_LENGTH, separator);
                 String value = argument.substring(separator + 1);
                 if ("config".equals(key)) {
                     if (path != null) {

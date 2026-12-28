@@ -43,6 +43,16 @@ import org.eclipse.jetty.util.thread.QueuedThreadPool;
  */
 public final class JettyHttpServer {
 
+  /**
+   * Minimum configured maximum size of the Jetty thread pool.
+   */
+  private static final int MINIMUM_MAX_THREADS = 16;
+
+  /**
+   * Minimum size of the Jetty thread pool.
+   */
+  private static final int MINIMUM_THREADS = 8;
+
   private final Server server;
   private final ServerConnector connector;
 
@@ -59,7 +69,7 @@ public final class JettyHttpServer {
                          Map<String, HttpServlet> servletMap, String bindAddress) {
     // Create a Jetty server
     // A fixed small selector budget does not depend on the machine's processor count.
-    var threadPool = new QueuedThreadPool(Math.max(threadPoolSize, 16), 8);
+    var threadPool = new QueuedThreadPool(Math.max(threadPoolSize, MINIMUM_MAX_THREADS), MINIMUM_THREADS);
     threadPool.setName(name);
     threadPool.setDaemon(true);
     server = new Server(threadPool);

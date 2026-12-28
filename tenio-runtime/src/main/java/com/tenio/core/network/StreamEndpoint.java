@@ -38,6 +38,7 @@ import com.tenio.core.network.entity.connection.internal.DatagramAssociationScop
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.connection.manager.DatagramAssociationPolicy;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
+import com.tenio.core.network.entity.outbound.internal.OutboundQueueDispatcher;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
@@ -48,7 +49,6 @@ import com.tenio.core.transport.api.DrainableStreamTransportProvider;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.TransportServerConfig;
-import com.tenio.core.transport.legacy.protocol.OutboundQueueDispatcher;
 import com.tenio.core.transport.lifecycle.StagedTransportRetirement;
 import com.tenio.core.transport.staging.StreamPacketEndpoint;
 import java.io.IOException;
@@ -78,9 +78,18 @@ public final class StreamEndpoint implements OutboundEndpoint {
       Thread.ofVirtual().name("tenio-stream-application-", 0).factory());
   private final StagedTransportRetirement retirement = new StagedTransportRetirement(application);
   private final StreamPacketEndpoint endpoint;
+  /**
+   * Maximum bytes submitted in one stream write chunk.
+   */
   private static final int WRITE_CHUNK_BYTES = 64 * 1024;
   private final NetworkWriterStatistic writeStats;
+  /**
+   * Maximum pending input chunks on a primary stream route.
+   */
   private static final int PRIMARY_INPUT_CHUNKS = 256;
+  /**
+   * Maximum pending input bytes on a primary stream route.
+   */
   private static final int PRIMARY_INPUT_BYTES = 1024 * 1024;
   private final LongAdder admittedPackets = new LongAdder();
   private final LongAdder rejectedCapacity = new LongAdder();

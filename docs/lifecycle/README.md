@@ -1,8 +1,8 @@
-# TenIO 2.0 object lifecycle
+# TenIO object lifecycle
 
 This guide describes the framework's ownership and cleanup contracts. Application
 state (gameplay, persistence and authentication credentials) remains the
-application's responsibility. The guide applies to Core 2.0.0.
+application's responsibility.
 
 ## Ownership overview
 
@@ -47,10 +47,16 @@ stateDiagram-v2
 ```
 
 Validate named listener configuration, provider availability, addresses and
-options before activation. Named startup uses only its resolved plans, and a Stream bind failure aborts startup and releases the other owned endpoints without disturbing the current port owner. HTTP verifies its configured address and port before readiness. Providers own physical I/O. Stream, Message and
+options before activation. Named startup uses only its resolved plans, and a
+Stream bind failure aborts startup and releases the other owned endpoints
+without disturbing the current port owner. HTTP verifies its configured
+address and port before readiness. A provider whose HTTP initialization fails
+is retired before reporting the original failure. A failure during normal HTTP
+retirement is logged and cleanup continues for the remaining endpoints.
+Providers own physical I/O. Stream, Message and
 Datagram capabilities are not additional authenticated Players. A provider can
 bind inactive and activate only when framework setup permits it. Core
-2.0.0 supports independently named Stream, Message and Datagram listener
+TenIO supports independently named Stream, Message and Datagram listener
 instances and one HTTP service. Each reliable listener has an exact provider
 owner and distinct reliable port. Datagram listeners have their own distinct
 bound endpoint and a validated OR set of eligible named Streams. The topology
@@ -79,11 +85,12 @@ Named configuration carries provider worker, buffer and TLS options directly in 
 On shutdown, stop dispatch, emit server teardown, close admission with a bounded wait, stop maintenance and recovery
 services, close network listeners and physical resources,
 then close remaining incarnation records and clear those closed references from the final Player snapshot. Standalone operation does not require
-TenIO Cluster. Cluster is optional in 2.0 and requires explicit configuration and
-the corresponding event implementation; QUIC, WebTransport and KCP are planned
-for 2.1. They are not current implemented transports.
+TenIO Cluster. Cluster is optional and requires explicit configuration and
+the corresponding event implementation.
 
 ## Application execution lifecycle
+
+See the [transport data flow](../transports/data-flow.md) for the complete input and response pipeline.
 
     Decoded input
       |-- Initial login / companion auth -> bounded virtual admission -> lifecycle / recovery
@@ -101,7 +108,7 @@ automatic commands are alternative routes: do not invoke both for one input.
 
 ## Connection lifecycle
 
-The runtime registers the exact provider facade after successful address admission. The StreamIngress component receives ordered bytes for the current Connection and retains only framing and application admission logic. The physical socket, selector key and native retirement belong to the transport provider, not the runtime Connection or connection manager. The historical Zero engine maintains its own native index and closure logic exclusively in test sources.
+The runtime registers the exact provider facade after successful address admission. The StreamIngress component receives ordered bytes for the current Connection and retains only framing and application admission logic. The physical socket, selector key and native retirement belong to the transport provider, not the runtime Connection or connection manager.
 
 
 ```mermaid
@@ -115,7 +122,7 @@ stateDiagram-v2
 
 The runtime Connection state is INITIALIZED, ACTIVATED or TERMINATED. The
 provider-side physical facade independently tracks OPEN, CLOSING and CLOSED.
-Admission is distinct from authentication; a WebSocket upgrade precedes the
+Admission is distinct from authentication; a provider’s Message-channel negotiation precedes the
 first complete binary message that initiates framework admission. An address
 policy refusal emits `EventConnectionEstablishedResult` with a typed
 `ConnectionAdmission` and immutable refused-peer metadata, but without a live
@@ -352,3 +359,5 @@ features separate from implemented guarantees.
 Cluster selects the active responder and validates provider settings before binding.
 Core publishes readiness after application startup and closes the peer service during
 startup rollback or shutdown. See the [Cluster guide](../cluster.md).
+
+> Happy coding !

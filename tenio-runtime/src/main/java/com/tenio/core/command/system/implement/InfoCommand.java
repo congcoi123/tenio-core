@@ -42,6 +42,11 @@ import java.util.Locale;
 public final class InfoCommand extends AbstractSystemCommandHandler {
 
   /**
+   * Maximum snapshot rows shown by the information command.
+   */
+  private static final int DISPLAY_LIMIT = 10;
+
+  /**
    * Creates the command that displays server information.
    */
   public InfoCommand() {
@@ -58,7 +63,7 @@ public final class InfoCommand extends AbstractSystemCommandHandler {
   }
 
   private void showSnapshot(String entity, List<?> snapshot) {
-    int shown = Math.min(snapshot.size(), 10);
+    int shown = Math.min(snapshot.size(), DISPLAY_LIMIT);
     String output = "Showing " + shown + " of " + snapshot.size() + " " + entity + " > " + snapshot.subList(0, shown);
     if (shown < snapshot.size()) {
       output += "\nUse info " + (entity.equals("players") ? "player" : "room") + " all for the full table.";

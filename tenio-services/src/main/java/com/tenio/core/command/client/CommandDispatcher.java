@@ -40,6 +40,11 @@ import java.util.concurrent.TimeUnit;
  */
 public final class CommandDispatcher implements AutoCloseable {
 
+    /**
+     * Maximum wait for command shutdown and drain.
+     */
+    private static final long SHUTDOWN_TIMEOUT_SECONDS = 5;
+
     private final int capacity;
     private final int concurrency;
     private final Map<Object, ArrayDeque<Runnable>> lanes = new HashMap<>();
@@ -199,7 +204,7 @@ public final class CommandDispatcher implements AutoCloseable {
             running = Set.copyOf(workers);
         }
         running.forEach(Thread::interrupt);
-        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS);
         for (Thread worker : running) {
             if (worker == Thread.currentThread()) {
                 continue;

@@ -45,6 +45,79 @@ import java.util.Objects;
  */
 public final class ServerInspection {
 
+    /**
+     * Number of words in a command with one argument.
+     */
+    private static final int COMMAND_ARGUMENT_COUNT = 2;
+
+    /**
+     * Nanoseconds per microsecond for command latency output.
+     */
+    private static final int NANOS_PER_MICROSECOND = 1000;
+
+    /**
+     * History query range when no duration is supplied.
+     */
+    private static final int DEFAULT_HISTORY_MINUTES = 60;
+
+    /**
+     * Maximum history range accepted in minutes.
+     */
+    private static final int MAX_HISTORY_MINUTES = 10080;
+
+    /**
+     * Seconds per minute for the history query.
+     */
+    private static final long SECONDS_PER_MINUTE = 60L;
+
+    /**
+     * Maximum history points in the inspection view.
+     */
+    private static final int MAX_HISTORY_POINTS = 50;
+
+    /**
+     * Multiplier for expressing queue use as a percentage.
+     */
+    private static final long PERCENT_SCALE = 100L;
+
+    /**
+     * Queue utilization percentage reported as pressure.
+     */
+    private static final long PRESSURE_THRESHOLD_PERCENT = 80L;
+
+    /**
+     * Milliseconds per second for human-readable elapsed times.
+     */
+    private static final int MILLIS_PER_SECOND = 1000;
+
+    /**
+     * Durations shorter than this are reported as just now.
+     */
+    private static final int SHORT_DURATION_SECONDS = 5;
+
+    /**
+     * Number of seconds in a minute.
+     */
+    private static final int MINUTE_SECONDS = 60;
+
+    /**
+     * Number of seconds in an hour.
+     */
+    private static final int HOUR_SECONDS = 3600;
+
+    /**
+     * Number of seconds in a day.
+     */
+    private static final int DAY_SECONDS = 86400;
+
+    /**
+     * Maximum displayed characters of an inspection value.
+     */
+    private static final int MAX_INSPECTION_TEXT_LENGTH = 240;
+
+    /**
+     * Maximum rows included in a compact inspection result.
+     */
     private static final int MAX_ROWS = 50;
     private static final DateTimeFormatter EVENT_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss.SSS XXX", Locale.ROOT);
     private final Server server;
@@ -111,7 +184,7 @@ public final class ServerInspection {
             rooms.forEach(room -> rows.add("Room " + room.getId(), room.getName()));
             rows.add("Rooms", rooms.size());
         } else if (words[0].equals("connection") || words[0].equals("room")) {
-            if (words.length != 2) {
+            if (words.length != COMMAND_ARGUMENT_COUNT) {
                 return InspectionResult.message(words[0].equals("room") ? "Usage: room <id> [all]" : "Usage: connection <id>");
             }
             long id;
@@ -182,8 +255,8 @@ public final class ServerInspection {
                     rows.add("Commands executing or queued", execution.outstanding());
                     rows.add("Application execution rejections", commands.rejectedCommands());
                     rows.add("Command execution failures", execution.failures());
-                    rows.add("Command execution p95 upper bound (µs)", execution.p95UpperBoundNanos() / 1000);
-                    rows.add("Command execution maximum (µs)", execution.maximumNanos() / 1000);
+                    rows.add("Command execution p95 upper bound (µs)", execution.p95UpperBoundNanos() / NANOS_PER_MICROSECOND);
+                    rows.add("Command execution maximum (µs)", execution.maximumNanos() / NANOS_PER_MICROSECOND);
                 }
             }
         } else if (input.equals("network pressure")) {
@@ -208,15 +281,15 @@ public final class ServerInspection {
             if (performance == null) {
                 return InspectionResult.message("Performance history is disabled. Add performance to the startup profile.");
             }
-            int minutes = 60;
+            int minutes = DEFAULT_HISTORY_MINUTES;
             try {
-                if (words.length > 2) {
+                if (words.length > COMMAND_ARGUMENT_COUNT) {
                     throw new IllegalArgumentException();
                 }
-                if (words.length == 2) {
+                if (words.length == COMMAND_ARGUMENT_COUNT) {
                     minutes = Integer.parseInt(words[1]);
                 }
-                if (minutes < 1 || minutes > 10080) {
+                if (minutes < 1 || minutes > MAX_HISTORY_MINUTES) {
                     throw new IllegalArgumentException();
                 }
             } catch (IllegalArgumentException invalid) {
@@ -224,7 +297,7 @@ public final class ServerInspection {
             }
             var end = Instant.now();
             try {
-                var samples = performance.query(end.minusSeconds(minutes * 60L), end, 50);
+                var samples = performance.query(end.minusSeconds(minutes * SECONDS_PER_MINUTE), end, MAX_HISTORY_POINTS);
                 for (var sample : samples) {
                     rows.add(
                             EVENT_TIME.withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(sample.timestamp())),
@@ -247,12 +320,12 @@ public final class ServerInspection {
                 return InspectionResult.message("Cannot read performance history: " + failure.getMessage());
             }
         } else if (words[0].equals("history")) {
-            if (words.length > 2) {
+            if (words.length > COMMAND_ARGUMENT_COUNT) {
                 return InspectionResult.message("Usage: history [id] [all]");
             }
             Long connectionId;
             try {
-                connectionId = words.length == 2 ? Long.valueOf(words[1]) : null;
+                connectionId = words.length == COMMAND_ARGUMENT_COUNT ? Long.valueOf(words[1]) : null;
             } catch (NumberFormatException invalid) {
                 return InspectionResult.message("Expected a numeric connection ID");
             }
@@ -348,24 +421,24 @@ public final class ServerInspection {
     }
 
     private static boolean underPressure(int depth, int capacity) {
-        return capacity > 0 && depth * 100L >= capacity * 80L;
+        return capacity > 0 && depth * PERCENT_SCALE >= capacity * PRESSURE_THRESHOLD_PERCENT;
     }
 
     static String formatUptime(long milliseconds) {
-        long seconds = milliseconds / 1000;
-        if (seconds < 5) {
+        long seconds = milliseconds / MILLIS_PER_SECOND;
+        if (seconds < SHORT_DURATION_SECONDS) {
             return "just now";
         }
-        if (seconds < 60) {
+        if (seconds < MINUTE_SECONDS) {
             return duration(seconds, "second");
         }
-        if (seconds < 3600) {
-            return duration(seconds / 60, "minute");
+        if (seconds < HOUR_SECONDS) {
+            return duration(seconds / MINUTE_SECONDS, "minute");
         }
-        if (seconds < 86400) {
-            return duration(seconds / 3600, "hour");
+        if (seconds < DAY_SECONDS) {
+            return duration(seconds / HOUR_SECONDS, "hour");
         }
-        return duration(seconds / 86400, "day");
+        return duration(seconds / DAY_SECONDS, "day");
     }
 
     private static String duration(long amount, String unit) {
@@ -392,7 +465,7 @@ public final class ServerInspection {
                 case Long count -> String.format(Locale.US, "%,d", count);
                 default -> value.toString();
             };
-            values.add(text.length() > 240 ? text.substring(0, 240) : text);
+            values.add(text.length() > MAX_INSPECTION_TEXT_LENGTH ? text.substring(0, MAX_INSPECTION_TEXT_LENGTH) : text);
         }
 
         int size() {

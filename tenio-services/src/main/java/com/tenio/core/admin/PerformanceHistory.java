@@ -54,6 +54,106 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class PerformanceHistory extends SystemLogger implements AutoCloseable {
 
     /**
+     * Number of fields in the original history record format.
+     */
+    private static final int BASE_RECORD_FIELDS = 13;
+
+    /**
+     * Number of fields in a record containing command timing metrics.
+     */
+    private static final int EXTENDED_RECORD_FIELDS = 16;
+
+    /**
+     * Column position for the player count value in a history record.
+     */
+    private static final int PLAYER_COUNT_FIELD = 2;
+
+    /**
+     * Column position for the room count value in a history record.
+     */
+    private static final int ROOM_COUNT_FIELD = 3;
+
+    /**
+     * Column position for the connection count value in a history record.
+     */
+    private static final int CONNECTION_COUNT_FIELD = 4;
+
+    /**
+     * Column position for the cpu value in a history record.
+     */
+    private static final int CPU_FIELD = 5;
+
+    /**
+     * Column position for the heap value in a history record.
+     */
+    private static final int HEAP_FIELD = 6;
+
+    /**
+     * Column position of cumulative garbage collection time.
+     */
+    private static final int GC_MILLIS_FIELD = 7;
+
+    /**
+     * Column position of incoming bytes per second.
+     */
+    private static final int READ_BYTES_PER_SECOND_FIELD = 8;
+
+    /**
+     * Column position of outgoing bytes per second.
+     */
+    private static final int WRITTEN_BYTES_PER_SECOND_FIELD = 9;
+
+    /**
+     * Column position of cumulative incoming packet drops.
+     */
+    private static final int INBOUND_DROPS_FIELD = 10;
+
+    /**
+     * Column position of cumulative outgoing packet drops.
+     */
+    private static final int OUTBOUND_DROPS_FIELD = 11;
+
+    /**
+     * Column position of queued and running commands.
+     */
+    private static final int COMMAND_OUTSTANDING_FIELD = 12;
+
+    /**
+     * Column position of the command latency percentile.
+     */
+    private static final int COMMAND_P95_FIELD = BASE_RECORD_FIELDS;
+
+    /**
+     * Column position of maximum command latency.
+     */
+    private static final int COMMAND_MAXIMUM_FIELD = 14;
+
+    /**
+     * Column position of failed commands.
+     */
+    private static final int COMMAND_FAILURES_FIELD = 15;
+
+    /**
+     * Minimum query resolution to preserve both endpoints.
+     */
+    private static final int MIN_QUERY_POINTS = 2;
+
+    /**
+     * Maximum points returned by a history query.
+     */
+    private static final int MAX_QUERY_POINTS = 2000;
+
+    /**
+     * Polling interval for pending performance archive records.
+     */
+    private static final long WRITER_POLL_MILLIS = 100;
+
+    /**
+     * Maximum wait for performance archive writer shutdown.
+     */
+    private static final long WRITER_JOIN_MILLIS = 5000;
+
+    /**
      * One UTC sample. Rates are measured over actual elapsed monotonic time, not assumed intervals.
      *
      * @param timestamp             epoch milliseconds
@@ -179,33 +279,48 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
 
         static Sample parse(String line) {
             var p = line.split("\t");
-            if (p.length != 13 && p.length != 16) {
+            if (p.length != BASE_RECORD_FIELDS && p.length != EXTENDED_RECORD_FIELDS) {
                 throw new IllegalArgumentException("Invalid performance sample");
             }
             return new Sample(
                     Long.parseLong(p[0]),
                     p[1],
-                    Integer.parseInt(p[2]),
-                    Integer.parseInt(p[3]),
-                    Integer.parseInt(p[4]),
-                    Double.parseDouble(p[5]),
-                    Long.parseLong(p[6]),
-                    Long.parseLong(p[7]),
-                    Long.parseLong(p[8]),
-                    Long.parseLong(p[9]),
-                    Long.parseLong(p[10]),
-                    Long.parseLong(p[11]),
-                    Integer.parseInt(p[12]),
-                    p.length == 16 ? Long.parseLong(p[13]) : 0,
-                    p.length == 16 ? Long.parseLong(p[14]) : 0,
-                    p.length == 16 ? Long.parseLong(p[15]) : 0);
+                    Integer.parseInt(p[PLAYER_COUNT_FIELD]),
+                    Integer.parseInt(p[ROOM_COUNT_FIELD]),
+                    Integer.parseInt(p[CONNECTION_COUNT_FIELD]),
+                    Double.parseDouble(p[CPU_FIELD]),
+                    Long.parseLong(p[HEAP_FIELD]),
+                    Long.parseLong(p[GC_MILLIS_FIELD]),
+                    Long.parseLong(p[READ_BYTES_PER_SECOND_FIELD]),
+                    Long.parseLong(p[WRITTEN_BYTES_PER_SECOND_FIELD]),
+                    Long.parseLong(p[INBOUND_DROPS_FIELD]),
+                    Long.parseLong(p[OUTBOUND_DROPS_FIELD]),
+                    Integer.parseInt(p[COMMAND_OUTSTANDING_FIELD]),
+                    p.length == EXTENDED_RECORD_FIELDS ? Long.parseLong(p[COMMAND_P95_FIELD]) : 0,
+                    p.length == EXTENDED_RECORD_FIELDS ? Long.parseLong(p[COMMAND_MAXIMUM_FIELD]) : 0,
+                    p.length == EXTENDED_RECORD_FIELDS ? Long.parseLong(p[COMMAND_FAILURES_FIELD]) : 0);
         }
     }
 
+    /**
+     * Filename prefix for performance history archives.
+     */
     private static final String PREFIX = "tenio-performance-";
+    /**
+     * Maximum pending entries held by the bounded queue.
+     */
     private static final int QUEUE_CAPACITY = 256;
+    /**
+     * Maximum retained performance archive files.
+     */
     private static final int RETAINED_FILES = 7;
+    /**
+     * Maximum performance archive size in bytes before rotation.
+     */
     private static final long FILE_BYTES = 8 * 1024 * 1024;
+    /**
+     * Maximum recent performance samples retained in memory.
+     */
     private static final int MEMORY_SAMPLES = 720;
     private final ArrayBlockingQueue<Sample> pending = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
     private final ArrayDeque<Sample> recent;
@@ -320,7 +435,7 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
      * @throws IOException when archive access fails
      */
     public List<Sample> query(Instant from, Instant to, int maximumPoints) throws IOException {
-        if (maximumPoints < 2 || maximumPoints > 2000 || to.isBefore(from)) {
+        if (maximumPoints < MIN_QUERY_POINTS || maximumPoints > MAX_QUERY_POINTS || to.isBefore(from)) {
             throw new IllegalArgumentException("Invalid performance query range or point limit");
         }
         var buckets = new TreeMap<Integer, Sample>();
@@ -343,7 +458,7 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
                         if (latest == null || sample.timestamp > latest.timestamp) {
                             latest = sample;
                         }
-                        int bucket = Math.min(maximumPoints - 2, (int) ((sample.timestamp - first) / width));
+                        int bucket = Math.min(maximumPoints - MIN_QUERY_POINTS, (int) ((sample.timestamp - first) / width));
                         var previous = buckets.get(bucket);
                         if (previous == null || sample.cpuPercent >= previous.cpuPercent) {
                             buckets.put(bucket, sample);
@@ -407,7 +522,7 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
             while (!closing || !pending.isEmpty()) {
                 Sample sample;
                 try {
-                    sample = pending.poll(100, TimeUnit.MILLISECONDS);
+                    sample = pending.poll(WRITER_POLL_MILLIS, TimeUnit.MILLISECONDS);
                 } catch (InterruptedException interrupted) {
                     continue;
                 }
@@ -468,7 +583,7 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
         }
         writer.interrupt();
         try {
-            writer.join(5000);
+            writer.join(WRITER_JOIN_MILLIS);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         }

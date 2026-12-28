@@ -79,7 +79,7 @@ public interface Server {
     void shutdown();
 
     /**
-     * Returns the active TCP and WebSocket connection filter.
+     * Returns the active reliable connection filter.
      *
      * @return the configured incoming connection filter, or null if unavailable
      */
@@ -132,7 +132,7 @@ public interface Server {
     ChannelManager getChannelManager();
 
     /**
-     * Retrieves a data channel manager object which allows managing UDP related information.
+     * Returns the manager that issues Datagram convey identifiers.
      *
      * @return an instance of {@link DatagramChannelManager}
      */
@@ -176,7 +176,7 @@ public interface Server {
      * @param response runtime-created response builder
      * @param markedAsLast whether only explicitly addressed reliable connections are allowed
      * @throws IllegalArgumentException if the response is not a runtime-owned builder
-     * @throws IllegalStateException if a final write has logical or UDP-only targets
+     * @throws IllegalStateException if a final write has logical or Datagram-only targets
      * @since 2.0.0
      */
     void write(Response response, boolean markedAsLast);

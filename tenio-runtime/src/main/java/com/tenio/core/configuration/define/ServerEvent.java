@@ -24,7 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.configuration.define;
 
-import com.tenio.core.bootstrap.annotation.Asynchronous;
 import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidation;
 import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidationResult;
 import com.tenio.core.handler.event.EventChannelCreated;
@@ -64,7 +63,6 @@ public enum ServerEvent {
   /**
    * When a new connection requests to connect to the server.
    */
-  @Asynchronous
   CONNECTION_REQUESTED,
   /**
    * When a connection is going to disconnect to the server.
@@ -73,14 +71,12 @@ public enum ServerEvent {
   /**
    * When a message from client side sent to a connection.
    */
-  @Asynchronous
   CONNECTION_READ_MESSAGE,
   /**
    * When a message sent to a connection.
    *
    * @see EventWriteMessageToConnection
    */
-  @Asynchronous
   CONNECTION_WRITE_MESSAGE,
   /**
    * When a message sent to the sever from client side via datagram channel at the first time,
@@ -88,7 +84,6 @@ public enum ServerEvent {
    * registered or not to decide which event should be emitted.
    * Datagram ingress validates the current physical association before dispatching requests.
    */
-  @Asynchronous
   DATAGRAM_CHANNEL_REQUEST_ACCESS,
   /**
    * When the server finished initialization and is ready.
@@ -235,13 +230,13 @@ public enum ServerEvent {
    */
   BROADCAST_TO_CHANNEL,
   /**
-   * When the server validates a UDP channel accessing request from a player.
+   * When the server validates a Datagram channel accessing request from a player.
    *
    * @see EventAccessDatagramChannelRequestValidation
    */
   ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION,
   /**
-   * When the server responds a UDP channel accessing request from a player.
+   * When the server responds a Datagram channel accessing request from a player.
    *
    * @see EventAccessDatagramChannelRequestValidationResult
    */

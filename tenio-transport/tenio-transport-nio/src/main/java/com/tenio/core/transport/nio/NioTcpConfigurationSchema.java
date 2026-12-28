@@ -36,7 +36,13 @@ import java.util.Map;
  */
 public final class NioTcpConfigurationSchema implements TransportConfigurationSchema {
 
+    /**
+     * Default configured provider buffer size in bytes.
+     */
     private static final int DEFAULT_BUFFER = 32_768;
+    /**
+     * Maximum eligible configured provider buffer size in bytes.
+     */
     private static final int MAX_BUFFER_BYTES = 1024 * 1024;
     private static final Map<String, TransportOption> OPTIONS = Map.of(
             "max-connections", TransportOption.integer(

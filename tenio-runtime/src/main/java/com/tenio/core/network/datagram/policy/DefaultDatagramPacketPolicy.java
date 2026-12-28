@@ -48,30 +48,30 @@ public final class DefaultDatagramPacketPolicy implements DatagramPacketPolicy {
 
   @Override
   public Pair<Integer, DataCollection> applyPolicy(DataCollection dataCollection) {
-    int udpConvey = Connection.EMPTY_DATAGRAM_CONVEY_ID;
+    int datagramConvey = Connection.EMPTY_DATAGRAM_CONVEY_ID;
     DataCollection content = null;
     if (dataCollection instanceof ZeroMap zeroMap) {
-      if (zeroMap.containsKey(CoreConstant.DEFAULT_KEY_UDP_CONVEY_ID)) {
-        udpConvey = zeroMap.getInteger(CoreConstant.DEFAULT_KEY_UDP_CONVEY_ID);
+      if (zeroMap.containsKey(CoreConstant.DEFAULT_KEY_DATAGRAM_CONVEY_ID)) {
+        datagramConvey = zeroMap.getInteger(CoreConstant.DEFAULT_KEY_DATAGRAM_CONVEY_ID);
       }
-      if (zeroMap.containsKey(CoreConstant.DEFAULT_KEY_UDP_MESSAGE_DATA)) {
-        content = zeroMap.getDataCollection(CoreConstant.DEFAULT_KEY_UDP_MESSAGE_DATA);
+      if (zeroMap.containsKey(CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA)) {
+        content = zeroMap.getDataCollection(CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA);
       }
     } else if (dataCollection instanceof ZeroArray zeroArray) {
       int length = zeroArray.size();
       if (length > 0) {
-        udpConvey = zeroArray.getInteger(length - 1);
+        datagramConvey = zeroArray.getInteger(length - 1);
         zeroArray.removeElementAt(length - 1);
         content = zeroArray;
       }
     } else if (dataCollection instanceof MsgPackMap msgPackMap) {
-      if (msgPackMap.contains(CoreConstant.DEFAULT_KEY_UDP_CONVEY_ID)) {
-        udpConvey = msgPackMap.getInteger(CoreConstant.DEFAULT_KEY_UDP_CONVEY_ID);
+      if (msgPackMap.contains(CoreConstant.DEFAULT_KEY_DATAGRAM_CONVEY_ID)) {
+        datagramConvey = msgPackMap.getInteger(CoreConstant.DEFAULT_KEY_DATAGRAM_CONVEY_ID);
       }
-      if (msgPackMap.containsKey(CoreConstant.DEFAULT_KEY_UDP_MESSAGE_DATA)) {
-        content = msgPackMap.getMsgPackMap(CoreConstant.DEFAULT_KEY_UDP_MESSAGE_DATA);
+      if (msgPackMap.containsKey(CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA)) {
+        content = msgPackMap.getMsgPackMap(CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA);
       }
     }
-    return Pair.of(udpConvey, content);
+    return Pair.of(datagramConvey, content);
   }
 }

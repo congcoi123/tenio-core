@@ -38,6 +38,11 @@ import java.util.Objects;
 public record TransportServerConfig(String bindAddress, int port, Map<String, String> options) {
 
     /**
+     * Highest valid configured listener port.
+     */
+    private static final int MAX_PORT = 65535;
+
+    /**
      * Validates the bind endpoint and makes an immutable copy of provider options.
      */
     public TransportServerConfig {
@@ -45,7 +50,7 @@ public record TransportServerConfig(String bindAddress, int port, Map<String, St
         if (bindAddress.isEmpty()) {
             throw new IllegalArgumentException("Bind address cannot be blank");
         }
-        if (port < 0 || port > 65535) {
+        if (port < 0 || port > MAX_PORT) {
             throw new IllegalArgumentException("Port must be between 0 and 65535");
         }
         options = Map.copyOf(Objects.requireNonNull(options, "options"));

@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/congcoi123/tenio"><img src="https://img.shields.io/badge/Java-21%2B-ED8B00?style=flat&logo=openjdk&logoColor=white" alt="Java 21 or newer"></a>
-  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO 2.0.0 source">
+  <img src="https://img.shields.io/badge/Source-2.0.0-orange?style=flat" alt="TenIO source">
   <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?style=flat" alt="MIT license"></a>
 </p>
 
@@ -28,12 +28,11 @@
 <p align="center">
   <a href="../../README.md">Core guide</a> ·
   <a href="#install">Installation</a> ·
-  <a href="#license">License</a> ·
-  <a href="../../CHANGELOG.md">Changelog</a>
+  <a href="#license">License</a>
 </p>
 
-> This 2.0.0 source adapter depends on `tenio-runtime` 2.0.0. Build both in
-> an isolated Maven repository. External 1.x example projects use the earlier release.
+> This adapter depends on the matching `tenio-runtime` version. Build both in
+> an isolated Maven repository.
 
 Deploy `TenioVerticle` to start an embedded TenIO server. Deploy and undeploy complete asynchronously. The adapter runs TenIO startup and shutdown on the Vert.x worker pool, while TenIO processes network traffic using its own runtime.
 
@@ -46,7 +45,7 @@ Deploy `TenioVerticle` to start an embedded TenIO server. Deploy and undeploy co
 When building from source, use an isolated repository from the TenIO Core root. Install the pinned Common project there first if needed.
 
 ```cmd
-set "TENIO_M2=%TEMP%\tenio-migration-%RANDOM%-%RANDOM%"
+set "TENIO_M2=%TEMP%\tenio-build-%RANDOM%-%RANDOM%"
 mvn.cmd "-Dmaven.repo.local=%TENIO_M2%" install
 mvn.cmd "-Dmaven.repo.local=%TENIO_M2%" -f integrations/vertx/pom.xml -Dgpg.skip=true install
 ```
@@ -76,12 +75,8 @@ The returned future completes when startup finishes. The adapter shuts TenIO dow
 
 TenIO XML profiles control which components register. See [TenIO profiles and host-managed beans](../../README.md#tenio-profiles-and-host-managed-beans). A component that uses a Vert.x service can compose a future and send its TenIO response from the callback. Keep event-loop callbacks short.
 
-[Published 1.x Example 18](https://github.com/congcoi123/tenio-examples/blob/master/docs/example18.md) uses the Vert.x event bus to compute the reply to a TenIO TCP command.
 
 ## Override XML configuration
-
-The external example is a published 1.x walkthrough, not verification of the
-2.0.0 API. Use the local adapter and instructions for the current coordinates.
 
 See [Configuration overrides](../../docs/configuration-overrides.md#embedded-integrations) for the override settings this adapter accepts.
 
@@ -89,9 +84,6 @@ See [Configuration overrides](../../docs/configuration-overrides.md#embedded-int
 ## License
 
 TenIO is available under the [MIT License](../../LICENSE).
-
-## Changelog
-See the [changelog](../../CHANGELOG.md) for version history.
 
 ## Contributing
 See the [checklist](../../CHECKLIST.md) and [contribution guide](../../CONTRIBUTING.md).

@@ -64,6 +64,81 @@ import javax.swing.table.DefaultTableModel;
 public final class AdminWindow implements AutoCloseable {
 
     /**
+     * Initial row count for the command output.
+     */
+    private static final int OUTPUT_ROWS = 8;
+
+    /**
+     * Initial text column count for the command output.
+     */
+    private static final int OUTPUT_COLUMNS = 64;
+
+    /**
+     * Spacing in pixels between administration panel components.
+     */
+    private static final int PANEL_GAP = 4;
+
+    /**
+     * Initial proportion of available space reserved for the upper pane.
+     */
+    private static final double INITIAL_SPLIT_WEIGHT = 0.6;
+
+    /**
+     * Initial administration window width in pixels.
+     */
+    private static final int WINDOW_WIDTH = 680;
+
+    /**
+     * Initial administration window height in pixels.
+     */
+    private static final int WINDOW_HEIGHT = 500;
+
+    /**
+     * Time between administration refreshes in milliseconds.
+     */
+    private static final int REFRESH_MILLIS = 5000;
+
+    /**
+     * Number of components in a command help row.
+     */
+    private static final int HELP_SPLIT_LIMIT = 2;
+
+    /**
+     * Number of columns in the inspection table.
+     */
+    private static final int RESULT_COLUMN_COUNT = 2;
+
+    /**
+     * Preferred inspection label column width.
+     */
+    private static final int RESULT_LABEL_WIDTH = 310;
+
+    /**
+     * Preferred inspection value column width.
+     */
+    private static final int RESULT_VALUE_WIDTH = 520;
+
+    /**
+     * Initial inspection dialog width.
+     */
+    private static final int DIALOG_WIDTH = 870;
+
+    /**
+     * Initial inspection dialog height.
+     */
+    private static final int DIALOG_HEIGHT = 450;
+
+    /**
+     * Maximum buffered command-output characters before trimming.
+     */
+    private static final int OUTPUT_MAX_CHARS = 32000;
+
+    /**
+     * Number of oldest command-output characters removed on trimming.
+     */
+    private static final int OUTPUT_TRIM_CHARS = 16000;
+
+    /**
      * Runs an inspection query from the administration window.
      */
     @FunctionalInterface
@@ -162,7 +237,7 @@ public final class AdminWindow implements AutoCloseable {
         };
         chart = new Chart();
         chart.setBorder(BorderFactory.createTitledBorder("Connected players (last 60 samples)"));
-        output = new JTextArea(8, 64);
+        output = new JTextArea(OUTPUT_ROWS, OUTPUT_COLUMNS);
         output.setEditable(false);
         input = new JTextField();
         input.setToolTipText("Press Up or Down to recall commands");
@@ -174,20 +249,20 @@ public final class AdminWindow implements AutoCloseable {
         if (performanceHistory != null) {
             tabs.addTab("Performance history", new PerformancePanel(performanceHistory, worker));
         }
-        var lower = new JPanel(new BorderLayout(4, 4));
+        var lower = new JPanel(new BorderLayout(PANEL_GAP, PANEL_GAP));
         lower.add(new JScrollPane(output));
-        var commandPanel = new JPanel(new BorderLayout(4, 4));
+        var commandPanel = new JPanel(new BorderLayout(PANEL_GAP, PANEL_GAP));
         commandPanel.add(new JLabel(AdminCommands.shortcuts()), BorderLayout.NORTH);
         commandPanel.add(input, BorderLayout.CENTER);
         lower.add(commandPanel, BorderLayout.SOUTH);
         var split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tabs, lower);
-        split.setResizeWeight(0.6);
+        split.setResizeWeight(INITIAL_SPLIT_WEIGHT);
         frame.add(split);
-        frame.setSize(new Dimension(680, 500));
+        frame.setSize(new Dimension(WINDOW_WIDTH, WINDOW_HEIGHT));
         frame.setLocationByPlatform(true);
         frame.setVisible(true);
         input.requestFocusInWindow();
-        refresh = new Timer(5000, e -> {
+        refresh = new Timer(REFRESH_MILLIS, e -> {
             if ((frame.getExtendedState() & JFrame.ICONIFIED) == 0) {
                 execute("stats", false);
             }
@@ -274,9 +349,9 @@ public final class AdminWindow implements AutoCloseable {
         var values = new ArrayList<>(builtInHelp.values());
         if (commands != null) {
             commands.execute("help all", text -> {
-                String[] details = text.split(" - ", 2);
+                String[] details = text.split(" - ", HELP_SPLIT_LIMIT);
                 labels.add(details[0]);
-                values.add(details.length == 2
+                values.add(details.length == HELP_SPLIT_LIMIT
                         ? details[1].lines().map(String::strip).collect(Collectors.joining(" | "))
                         : "");
             });
@@ -297,7 +372,7 @@ public final class AdminWindow implements AutoCloseable {
 
             @Override
             public int getColumnCount() {
-                return 2;
+                return RESULT_COLUMN_COUNT;
             }
 
             @Override
@@ -312,8 +387,8 @@ public final class AdminWindow implements AutoCloseable {
         };
         var results = new JTable(model);
         results.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        results.getColumnModel().getColumn(0).setPreferredWidth(310);
-        results.getColumnModel().getColumn(1).setPreferredWidth(520);
+        results.getColumnModel().getColumn(0).setPreferredWidth(RESULT_LABEL_WIDTH);
+        results.getColumnModel().getColumn(1).setPreferredWidth(RESULT_VALUE_WIDTH);
         var dialog = new JDialog(frame, "TenIO | " + command, false);
         fullListDialog = dialog;
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
@@ -326,15 +401,15 @@ public final class AdminWindow implements AutoCloseable {
             }
         });
         dialog.add(new JScrollPane(results));
-        dialog.setSize(870, 450);
+        dialog.setSize(DIALOG_WIDTH, DIALOG_HEIGHT);
         dialog.setLocationRelativeTo(frame);
         dialog.setVisible(true);
     }
 
     private void append(String text) {
         if (!closed.get()) {
-            if (output.getDocument().getLength() > 32000) {
-                output.replaceRange("", 0, 16000);
+            if (output.getDocument().getLength() > OUTPUT_MAX_CHARS) {
+                output.replaceRange("", 0, OUTPUT_TRIM_CHARS);
             }
             output.append(text + System.lineSeparator());
             output.setCaretPosition(output.getDocument().getLength());
@@ -361,8 +436,54 @@ public final class AdminWindow implements AutoCloseable {
      */
     private static final class Chart extends JPanel {
 
+        /**
+         * Extra left margin for vertical axis labels.
+         */
+        private static final int AXIS_LABEL_PADDING = 16;
+
+        /**
+         * Chart right margin in pixels.
+         */
+        private static final int RIGHT_PADDING = 14;
+
+        /**
+         * Chart vertical padding and label clearance in pixels.
+         */
+        private static final int VERTICAL_PADDING = 8;
+
+        /**
+         * Left padding of the chart title.
+         */
+        private static final int TITLE_LEFT_PADDING = 6;
+
+        /**
+         * Vertical axis tick length in pixels.
+         */
+        private static final int TICK_LENGTH = 4;
+
+        /**
+         * Divisor for centering the tick label baseline.
+         */
+        private static final int LABEL_BASELINE_DIVISOR = 2;
+
+        /**
+         * Radius of the first plotted sample marker.
+         */
+        private static final int POINT_RADIUS = 2;
+
+        /**
+         * Diameter of the first plotted sample marker.
+         */
+        private static final int POINT_DIAMETER = POINT_RADIUS + POINT_RADIUS;
+
         private final ArrayDeque<Integer> samples = new ArrayDeque<>();
+        /**
+         * Maximum recent samples retained for the live chart.
+         */
         private static final int SAMPLE_LIMIT = 60;
+        /**
+         * Target number of evenly spaced ticks on the live chart.
+         */
         private static final int TARGET_TICKS = 4;
 
         void addSample(int count) {
@@ -381,23 +502,23 @@ public final class AdminWindow implements AutoCloseable {
             long maximum = Math.ceilDiv(peak, step) * step;
             var formatter = NumberFormat.getIntegerInstance(Locale.US);
             var font = g.getFontMetrics();
-            int left = Math.max(font.stringWidth("Players"), font.stringWidth(formatter.format(maximum))) + 16;
-            int right = getWidth() - 14;
-            int top = getInsets().top + font.getHeight() + 8;
-            int bottom = getHeight() - font.getDescent() - 8;
+            int left = Math.max(font.stringWidth("Players"), font.stringWidth(formatter.format(maximum))) + AXIS_LABEL_PADDING;
+            int right = getWidth() - RIGHT_PADDING;
+            int top = getInsets().top + font.getHeight() + VERTICAL_PADDING;
+            int bottom = getHeight() - font.getDescent() - VERTICAL_PADDING;
             if (right <= left || bottom <= top) {
                 return;
             }
 
             g.setColor(getForeground());
-            g.drawString("Players", 6, top - 8);
+            g.drawString("Players", TITLE_LEFT_PADDING, top - VERTICAL_PADDING);
             g.drawLine(left, top, left, bottom);
             g.drawLine(left, bottom, right, bottom);
             for (long count = 0; count <= maximum; count += step) {
                 int y = bottom - (int) Math.round((double) count / maximum * (bottom - top));
                 String label = formatter.format(count);
-                g.drawLine(left - 4, y, left, y);
-                g.drawString(label, left - 8 - font.stringWidth(label), y + font.getAscent() / 2);
+                g.drawLine(left - TICK_LENGTH, y, left, y);
+                g.drawString(label, left - VERTICAL_PADDING - font.stringWidth(label), y + font.getAscent() / LABEL_BASELINE_DIVISOR);
             }
 
             int index = 0;
@@ -407,7 +528,7 @@ public final class AdminWindow implements AutoCloseable {
                 int x = left + index * (right - left) / (SAMPLE_LIMIT - 1);
                 int y = bottom - (int) Math.round((double) count / maximum * (bottom - top));
                 if (index == 0) {
-                    g.fillOval(x - 2, y - 2, 4, 4);
+                    g.fillOval(x - POINT_RADIUS, y - POINT_RADIUS, POINT_DIAMETER, POINT_DIAMETER);
                 } else {
                     g.drawLine(previousX, previousY, x, y);
                 }

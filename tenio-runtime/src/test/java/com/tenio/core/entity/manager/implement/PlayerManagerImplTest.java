@@ -65,6 +65,16 @@ import org.mockito.ArgumentMatchers;
 @DisplayName("Unit Test Cases For PlayerManagerImpl")
 class PlayerManagerImplTest {
 
+  /**
+   * Latch wait seconds for this fixture.
+   */
+  private static final int LATCH_WAIT_SECONDS = 5;
+
+  /**
+   * Future wait seconds for this fixture.
+   */
+  private static final int FUTURE_WAIT_SECONDS = 6;
+
     /**
      * Creates a test instance for JUnit.
      */
@@ -85,7 +95,7 @@ class PlayerManagerImplTest {
     var barrier = new CyclicBarrier(2);
     try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
       Callable<Boolean> attempt = () -> {
-        barrier.await(5, TimeUnit.SECONDS);
+        barrier.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS);
         try {
           playerManager.createPlayer(Thread.currentThread().getName() + Thread.currentThread().threadId());
           return true;
@@ -96,7 +106,7 @@ class PlayerManagerImplTest {
       };
       var first = executor.submit(attempt);
       var second = executor.submit(attempt);
-      assertNotEquals(first.get(6, TimeUnit.SECONDS), second.get(6, TimeUnit.SECONDS));
+      assertNotEquals(first.get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS), second.get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS));
     }
     assertEquals(1, playerManager.getSnapshotPlayerCount());
     playerManager.removePlayerByIdentity(playerManager.getPlayersList().getFirst().getIdentity());

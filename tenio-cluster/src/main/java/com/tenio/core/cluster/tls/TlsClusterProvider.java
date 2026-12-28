@@ -53,6 +53,51 @@ import org.w3c.dom.Node;
  */
 public final class TlsClusterProvider implements ClusterProvider {
 
+    /**
+     * XML cluster node identifier attribute.
+     */
+    private static final String ID_ATTRIBUTE = "id";
+
+    /**
+     * XML cluster node bind or peer address attribute.
+     */
+    private static final String ADDRESS_ATTRIBUTE = "address";
+
+    /**
+     * XML cluster node listener port attribute.
+     */
+    private static final String PORT_ATTRIBUTE = "port";
+
+    /**
+     * Maximum configured cluster queue capacity.
+     */
+    private static final int MAX_QUEUE_CAPACITY = 1024;
+
+    /**
+     * Maximum configured cluster message size in bytes.
+     */
+    private static final int MAX_MESSAGE_BYTES = 1048576;
+
+    /**
+     * Maximum configured cluster deadline in milliseconds.
+     */
+    private static final int MAX_TIMEOUT_MILLIS = 60000;
+
+    /**
+     * Maximum aggregate configured cluster buffer budget.
+     */
+    private static final long MAX_BUFFERED_BYTES = 67108864L;
+
+    /**
+     * Maximum configured remote cluster peers.
+     */
+    private static final int MAX_PEERS = 256;
+
+    /**
+     * Highest valid IP transport port.
+     */
+    private static final int MAX_PORT = 65535;
+
     /** Creates the provider without reading credentials or binding a socket. */
     public TlsClusterProvider() {
     }
@@ -74,14 +119,14 @@ public final class TlsClusterProvider implements ClusterProvider {
 
     private ClusterService configure(Element root, EventClusterRequest responder)
             throws IOException, GeneralSecurityException {
-        attributes(root, "enabled", "provider", "id", "address", "port", "store", "password-env",
+        attributes(root, "enabled", "provider", ID_ATTRIBUTE, ADDRESS_ATTRIBUTE, PORT_ATTRIBUTE, "store", "password-env",
                 "capacity", "max-bytes", "timeout-ms");
-        String local = identifier(root.getAttribute("id"));
+        String local = identifier(root.getAttribute(ID_ATTRIBUTE));
         InetSocketAddress bind = address(root);
-        int capacity = limit(root, "capacity", 1024);
-        int bytes = limit(root, "max-bytes", 1048576);
-        int timeout = limit(root, "timeout-ms", 60000);
-        require((long) capacity * bytes <= 67108864);
+        int capacity = limit(root, "capacity", MAX_QUEUE_CAPACITY);
+        int bytes = limit(root, "max-bytes", MAX_MESSAGE_BYTES);
+        int timeout = limit(root, "timeout-ms", MAX_TIMEOUT_MILLIS);
+        require((long) capacity * bytes <= MAX_BUFFERED_BYTES);
         KeyStore keys = KeyStore.getInstance("PKCS12");
         KeyStore trust = KeyStore.getInstance("PKCS12");
         trust.load(null, null);
@@ -104,8 +149,8 @@ public final class TlsClusterProvider implements ClusterProvider {
             if (node instanceof Element child) {
                 require(child.getTagName().equals("Peer") && child.getTextContent().isBlank()
                         && child.getElementsByTagName("*").getLength() == 0);
-                attributes(child, "id", "address", "port", "routes");
-                String id = identifier(child.getAttribute("id"));
+                attributes(child, ID_ATTRIBUTE, ADDRESS_ATTRIBUTE, PORT_ATTRIBUTE, "routes");
+                String id = identifier(child.getAttribute(ID_ATTRIBUTE));
                 var remote = address(child);
                 require(!local.equals(id) && endpoints.add(remote) && keys.isCertificateEntry(id));
                 X509Certificate certificate = certificate(keys, id);
@@ -118,7 +163,7 @@ public final class TlsClusterProvider implements ClusterProvider {
                 require(node.getNodeType() == Node.COMMENT_NODE || node.getTextContent().isBlank());
             }
         }
-        require(!peers.isEmpty() && peers.size() <= 256 && keys.size() == peers.size() + 1);
+        require(!peers.isEmpty() && peers.size() <= MAX_PEERS && keys.size() == peers.size() + 1);
         var trustManagers = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
         trustManagers.init(trust);
         var context = SSLContext.getInstance("TLSv1.3");
@@ -155,12 +200,12 @@ public final class TlsClusterProvider implements ClusterProvider {
     }
 
     private static InetSocketAddress address(Element element) throws IOException {
-        String literal = element.getAttribute("address");
+        String literal = element.getAttribute(ADDRESS_ATTRIBUTE);
         require(literal.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}"));
         var address = InetAddress.getByName(literal);
         require(address.getHostAddress().equals(literal)
                 && (address.isSiteLocalAddress() || address.isLoopbackAddress()));
-        return new InetSocketAddress(address, limit(element, "port", 65535));
+        return new InetSocketAddress(address, limit(element, PORT_ATTRIBUTE, MAX_PORT));
     }
 
     private static void require(boolean valid) {

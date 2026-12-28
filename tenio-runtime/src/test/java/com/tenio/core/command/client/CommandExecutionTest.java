@@ -63,6 +63,11 @@ import org.junit.jupiter.api.Test;
 class CommandExecutionTest {
 
     /**
+     * Latch wait milliseconds for this fixture.
+     */
+    private static final int LATCH_WAIT_MILLISECONDS = 250;
+
+    /**
      * Creates a test instance for JUnit.
      */
     CommandExecutionTest() {
@@ -159,7 +164,7 @@ class CommandExecutionTest {
             assertTrue(connections.attach(player, replacement, new ConnectionBinding()));
             commands.invokeAuthenticated((short) 61, player, ZeroUtility.newZeroMap().putString("value", "new"),
                     connections, replacement, connections.capture(logical).orElseThrow());
-            assertFalse(handler.newEntered.await(250, TimeUnit.MILLISECONDS));
+            assertFalse(handler.newEntered.await(LATCH_WAIT_MILLISECONDS, TimeUnit.MILLISECONDS));
             handler.release.countDown();
             CommandDispatcherTest.await(handler.newEntered);
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);

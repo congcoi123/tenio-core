@@ -45,6 +45,9 @@ import java.util.function.IntConsumer;
     description = "Stops the server or requests a restart from its supervisor")
 public final class ServerCommand extends AbstractSystemCommandHandler {
 
+  /**
+   * Process exit code signaling a requested restart to the launcher.
+   */
   private static final int RESTART_EXIT_CODE = 75;
   private final AtomicBoolean stopping = new AtomicBoolean();
   private final Runnable shutdown;
