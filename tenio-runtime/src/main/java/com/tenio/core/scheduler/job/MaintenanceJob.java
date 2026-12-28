@@ -33,7 +33,7 @@ import com.tenio.core.scheduler.ScheduledJobs;
 import com.tenio.core.scheduler.task.AutoCleanOrphanConnectionTask;
 import com.tenio.core.scheduler.task.AutoDisconnectPlayerTask;
 import com.tenio.core.scheduler.task.AutoRemoveRoomTask;
-import com.tenio.core.scheduler.task.AutoScanAliveMainConnectionTask;
+import com.tenio.core.scheduler.task.PrimaryConnectionReceiveTimeoutTask;
 import com.tenio.core.server.ServerImpl;
 
 /**
@@ -57,8 +57,8 @@ public final class MaintenanceJob {
     private final AutoDisconnectPlayerTask idlePlayers = new AutoDisconnectPlayerTask();
     private final AutoCleanOrphanConnectionTask orphanConnections = new AutoCleanOrphanConnectionTask();
 
-    private static final String KEEPALIVE_TASK_NAME = "SCAN_MAIN_CONNECTION_KEEPALIVE";
-    private final AutoScanAliveMainConnectionTask keepalive = new AutoScanAliveMainConnectionTask();
+    private static final String PRIMARY_RECEIVE_TIMEOUT_TASK_NAME = "SCAN_PRIMARY_CONNECTION_RECEIVE_TIMEOUT";
+    private final PrimaryConnectionReceiveTimeoutTask primaryReceiveTimeout = new PrimaryConnectionReceiveTimeoutTask();
 
     /**
      * Binds the information and scheduler used by the maintenance jobs.
@@ -72,12 +72,12 @@ public final class MaintenanceJob {
         emptyRooms.setRoomManager(server.getRoomManager());
         idlePlayers.setPlayerManager(server.getPlayerManager());
         orphanConnections.setConnectionManager(connections);
-        keepalive.setPlayerManager(server.getPlayerManager());
-        int timeout = optionalSeconds(configuration, CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS);
-        int interval = optionalSeconds(configuration, CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN);
-        keepalive.setTimeoutSeconds(timeout);
+        primaryReceiveTimeout.setPlayerManager(server.getPlayerManager());
+        int timeout = optionalSeconds(configuration, CoreConfigurationType.PROP_PRIMARY_CONNECTION_RECEIVE_TIMEOUT_SECONDS);
+        int interval = optionalSeconds(configuration, CoreConfigurationType.INTERVAL_PRIMARY_CONNECTION_RECEIVE_SCAN);
+        primaryReceiveTimeout.setTimeoutSeconds(timeout);
         if (timeout > 0 && interval > 0) {
-            jobs.registerInterval(KEEPALIVE_TASK_NAME, () -> keepalive.scan(System.currentTimeMillis()), interval);
+            jobs.registerInterval(PRIMARY_RECEIVE_TIMEOUT_TASK_NAME, () -> primaryReceiveTimeout.scan(System.currentTimeMillis()), interval);
         }
     }
 

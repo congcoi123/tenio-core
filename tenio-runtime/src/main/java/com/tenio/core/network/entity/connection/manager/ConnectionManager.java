@@ -29,7 +29,6 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.manager.Manager;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
@@ -54,16 +53,12 @@ import java.util.function.LongConsumer;
  *
  * @since 2.0.0
  */
-public interface ConnectionManager extends Manager {
+public interface ConnectionManager {
 
   /**
    * Default the maximum size value of an outbound queue.
    */
   int DEFAULT_MAX_OUTBOUND_QUEUE_SIZE = 100;
-  /**
-   * Default the threshold for warning of slow consuming outbound queue.
-   */
-  int DEFAULT_SLOW_CONSUMING_OUTBOUND_QUEUE_WARNING_THRESHOLD = 10;
 
   /**
    * Ensures the calculation on the connection list is thread-safe.
@@ -164,13 +159,6 @@ public interface ConnectionManager extends Manager {
   void configureOutboundQueueSize(int queueSize);
 
 
-  /**
-   * Sets the threshold for warning of slow consuming outbound queue.
-   *
-   * @param threshold the {@code integer} value of threshold
-   * @since 0.7.0
-   */
-  void configureSlowConsumingOutboundQueueWarningThreshold(int threshold);
 
   /**
    * Removes a connection from its manager, this method should not be invoked directly. Calls

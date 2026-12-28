@@ -47,7 +47,7 @@ import java.util.function.Supplier;
  * @param <T> the type of elements stored in the queues
  * @since 0.6.6
  */
-public class ConcurrentQueueManager<T> implements Manager {
+public class ConcurrentQueueManager<T> {
 
   /**
    * List of internal queues, each holding elements of type {@code T}.

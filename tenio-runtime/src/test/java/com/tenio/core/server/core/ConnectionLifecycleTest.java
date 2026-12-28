@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.eq;
@@ -39,18 +40,29 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.api.ServerApi;
+import com.tenio.core.command.client.ClientCommandManager;
+import com.tenio.core.command.client.AuthenticatedCommandScope;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerLeaveRoomMode;
 import com.tenio.core.entity.define.result.AccessDatagramChannelResult;
+import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
+import com.tenio.core.entity.define.result.PlayerRequestRejectionReason;
 import com.tenio.core.entity.internal.PlayerOwnership;
+import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.network.MessageIngress;
+import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
+import com.tenio.core.network.ingress.implement.AbstractIoHandler;
+import com.tenio.core.network.ingress.implement.DatagramIoHandlerImpl;
+import com.tenio.core.network.ingress.implement.StreamIngress;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -58,19 +70,36 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.datagram.DatagramChannelManager;
 import com.tenio.core.service.admission.BoundedAdmission;
+import com.tenio.core.service.admission.BoundedAdmission.SubmissionResult;
+import com.tenio.core.server.player.PlayerLifecycleManager;
+import com.tenio.core.transport.binding.ConnectionBinding;
 import com.tenio.core.transport.channel.DatagramSender;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.LoggerConfig;
+import org.apache.logging.log4j.core.config.Property;
+import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -717,24 +746,151 @@ public class ConnectionLifecycleTest {
   }
 
   /**
-   * Tests cover subscribe lambda for connection read message.
+   * Tests a full Player mailbox drops one request per transport, preserves its connection and resumes execution.
+   *
+   * @throws Exception if the asynchronous fixture fails
    */
   @Test
-  public void shouldCoverSubscribeLambdaForConnectionReadMessage() {
+  public void shouldCoverSubscribeLambdaForConnectionReadMessage() throws Exception {
     var realEventManager = EventManager.newInstance();
     var realProcessor = ConnectionLifecycleImpl.newInstance(
         realEventManager, serverApi, datagramChannelManager);
-    realProcessor.setConnectionManager(playerLifecycle);
+    var commands = new ClientCommandManager();
+    var entered = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    var resumed = new CountDownLatch(1);
+    var rejections = new AtomicInteger();
+    when(connection.isActivated()).thenReturn(true);
+    when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(player);
     realProcessor.setPlayerManager(playerManager);
-    realProcessor.setMaxNumberPlayers(MAX_PLAYERS);
-    realProcessor.setKeepPlayerOnDisconnection(false);
     realProcessor.setNetworkReaderStatistic(networkReaderStatistic);
-    realProcessor.setNetworkWriterStatistic(networkWriterStatistic);
+    realProcessor.configureClientCommands(commands, null);
+    realProcessor.configureMailboxCapacities(1, 2);
     realProcessor.initialize();
     realProcessor.subscribe(true, true);
+    realEventManager.on(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER, params -> {
+      resumed.countDown();
+      return null;
+    });
+    realEventManager.on(ServerEvent.PLAYER_REQUEST_REJECTED, params -> {
+      assertEquals(player, params[0]);
+      assertEquals(PlayerRequestRejectionReason.MAILBOX_FULL, params[1]);
+      assertEquals(null, params[2]);
+      if (rejections.incrementAndGet() == 3) {
+        throw new IllegalStateException("fixture rejection observer failure");
+      }
+      return null;
+    });
     realEventManager.subscribe();
-    realEventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message);
-    realProcessor.shutdown();
+    try {
+      commands.submitInbound(player, connection, () -> {
+        entered.countDown();
+        try {
+          assertTrue(release.await(5, TimeUnit.SECONDS));
+        } catch (InterruptedException stopped) {
+          Thread.currentThread().interrupt();
+        }
+      });
+      assertTrue(entered.await(5, TimeUnit.SECONDS));
+
+      var stream = new StreamIngress(realEventManager);
+      stream.setNetworkReaderStatistic(networkReaderStatistic);
+      stream.onFramedResult(connection, message);
+      var decoder = mock(BinaryPacketDecoder.class);
+      byte[] packet = {1};
+      when(decoder.decode(packet)).thenReturn(message);
+      new MessageIngress(realEventManager, decoder, networkReaderStatistic).receive(connection, packet);
+      var datagram = DatagramIoHandlerImpl.newInstance(realEventManager);
+      ((AbstractIoHandler) datagram).setNetworkReaderStatistic(networkReaderStatistic);
+      datagram.connectionRead(connection, message);
+      verify(networkReaderStatistic, times(3)).updateReadDroppedPackets(1);
+      assertEquals(3L, commands.rejectedCommands());
+      assertEquals(3, rejections.get());
+      assertEquals(1, commands.outstandingCommands());
+      verify(connection, never()).close();
+
+      release.countDown();
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+      while (commands.outstandingCommands() > 0 && System.nanoTime() < deadline) {
+        Thread.onSpinWait();
+      }
+      assertEquals(0, commands.outstandingCommands());
+      assertEquals(Boolean.TRUE, realEventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message));
+      assertTrue(resumed.await(5, TimeUnit.SECONDS));
+      verify(connection, never()).close();
+    } finally {
+      release.countDown();
+      realProcessor.shutdown();
+    }
+  }
+
+  /**
+   * A rejection reply is scoped to the original authenticated generation and does not
+   * follow a Player to a replacement connection.
+   *
+   * @throws Exception if the asynchronous fixture fails
+   */
+  @Test
+  void mailboxRejectionUsesOriginalGenerationAndSkipsStaleSender() throws Exception {
+    var events = EventManager.newInstance();
+    var manager = new ClientCommandManager();
+    var owners = new PlayerLifecycleManager();
+    var actual = DefaultPlayer.newInstance("rejection-owner");
+    var original = mock(ConnectionContext.class);
+    when(original.isActivated()).thenReturn(true);
+    when(original.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+    when(original.getName()).thenReturn("rejection-owner");
+    when(original.getId()).thenReturn(11L);
+    PlayerOwnership.require(actual).setConnection(original);
+    when(playerManager.getPlayerByIdentity("rejection-owner")).thenReturn(actual);
+    var incarnation = owners.login(actual, original, new ConnectionBinding());
+    var owner = owners.capture(incarnation).orElseThrow();
+    var lifecycle = ConnectionLifecycleImpl.newInstance(events, serverApi, datagramChannelManager);
+    lifecycle.setPlayerManager(playerManager);
+    lifecycle.setPlayerLifecycleManager(owners);
+    lifecycle.configureClientCommands(manager, null);
+    lifecycle.configureMailboxCapacities(1, 2);
+    lifecycle.initialize();
+    lifecycle.subscribe(true, false);
+    var entered = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    var rejected = new AtomicInteger();
+    events.on(ServerEvent.PLAYER_REQUEST_REJECTED, params -> {
+      assertEquals(actual, params[0]);
+      assertEquals(owner, AuthenticatedCommandScope.forPlayer(actual).orElseThrow());
+      rejected.incrementAndGet();
+      return null;
+    });
+    events.subscribe();
+    try {
+      manager.submitInbound(actual, original, () -> {
+        entered.countDown();
+        try {
+          assertTrue(release.await(5, TimeUnit.SECONDS));
+        } catch (InterruptedException stopped) {
+          Thread.currentThread().interrupt();
+        }
+      });
+      assertTrue(entered.await(5, TimeUnit.SECONDS));
+      assertEquals(Boolean.FALSE, events.emit(ServerEvent.CONNECTION_READ_MESSAGE, original, message));
+      assertEquals(1, rejected.get());
+      assertTrue(AuthenticatedCommandScope.forPlayer(actual).isEmpty());
+
+      var replacement = mock(ConnectionContext.class);
+      when(replacement.isActivated()).thenReturn(true);
+      when(replacement.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+      when(replacement.getName()).thenReturn("rejection-owner");
+      when(replacement.getId()).thenReturn(12L);
+      PlayerOwnership.require(actual).setConnection(replacement);
+      assertTrue(owners.attach(actual, replacement, new ConnectionBinding()));
+      assertEquals(Boolean.TRUE, events.emit(ServerEvent.CONNECTION_READ_MESSAGE, original, message));
+      assertEquals(1, rejected.get());
+      verify(original, never()).close();
+      verify(replacement, never()).close();
+    } finally {
+      release.countDown();
+      lifecycle.shutdown();
+    }
   }
 
   /**
@@ -886,6 +1042,139 @@ public class ConnectionLifecycleTest {
   }
 
   /**
+   * Shared admission capacity rejects Stream, Message and Datagram without authentication.
+   * Installed application observers receive typed results without duplicate framework warnings.
+   * Without observers, one bounded warning covers the burst.
+   *
+   * @param observe whether application result handlers are installed
+   * @throws Exception if a fixture operation fails
+   */
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void saturatedAdmissionReportsTypedResultsOrBoundedFallback(boolean observe) throws Exception {
+    var events = EventManager.newInstance();
+    var lifecycle = ConnectionLifecycleImpl.newInstance(events, serverApi, datagramChannelManager);
+    lifecycle.setConnectionManager(playerLifecycle);
+    lifecycle.setPlayerManager(playerManager);
+    lifecycle.setNetworkReaderStatistic(networkReaderStatistic);
+    lifecycle.setAdmissionCapacity(1);
+    lifecycle.initialize();
+    lifecycle.subscribe(true, true);
+    var started = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    var validationCount = new AtomicInteger();
+    var reliableResults = new ArrayList<ConnectionAdmission<?>>();
+    var datagramResults = new AtomicInteger();
+    events.on(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION, params -> {
+      validationCount.incrementAndGet();
+      started.countDown();
+      try {
+        release.await();
+      } catch (InterruptedException stopped) {
+        Thread.currentThread().interrupt();
+      }
+      return Optional.empty();
+    });
+    if (observe) {
+      events.on(ServerEvent.CONNECTION_ESTABLISHED_RESULT, params -> {
+        var result = (ConnectionAdmission<?>) params[0];
+        reliableResults.add(result);
+        assertEquals(ConnectionEstablishedResult.REACHED_MAX_CONCURRENT_ADMISSIONS, result.result());
+        assertTrue(result.isRefused());
+        if (reliableResults.size() == 2) {
+          throw new IllegalStateException("fixture observer failure");
+        }
+        return null;
+      });
+      events.on(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT, params -> {
+        if (params[2] == AccessDatagramChannelResult.REACHED_MAX_CONCURRENT_ADMISSIONS) {
+          assertNull(params[0]);
+          assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, params[1]);
+          datagramResults.incrementAndGet();
+        }
+        return null;
+      });
+    }
+    events.subscribe();
+    var context = (LoggerContext) LogManager.getContext(false);
+    var configuration = context.getConfiguration();
+    var names = new String[]{ConnectionLifecycleImpl.class.getName(), EventManager.class.getName()};
+    var prior = new LoggerConfig[names.length];
+    var log = new AdmissionRecordingAppender();
+    log.start();
+    for (int i = 0; i < names.length; i++) {
+      prior[i] = configuration.getLoggers().get(names[i]);
+      var capture = new LoggerConfig(names[i], Level.DEBUG, false);
+      capture.addAppender(log, Level.DEBUG, null);
+      configuration.removeLogger(names[i]);
+      configuration.addLogger(names[i], capture);
+    }
+    context.updateLoggers();
+    try {
+      // Unstarted service is not saturation and cannot publish a capacity result.
+      var inactive = mock(ConnectionContext.class);
+      events.emit(ServerEvent.CONNECTION_REQUESTED, inactive, message);
+      verify(inactive).close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
+      assertTrue(reliableResults.isEmpty());
+
+      lifecycle.activate();
+      events.emit(ServerEvent.DATAGRAM_CHANNEL_REQUEST_ACCESS, datagramChannel, REMOTE_ADDRESS, message);
+      assertTrue(started.await(5, TimeUnit.SECONDS));
+      var stream = mock(ConnectionContext.class);
+      when(stream.isStream()).thenReturn(true);
+      var browser = mock(ConnectionContext.class);
+      when(browser.isMessage()).thenReturn(true);
+      events.emit(ServerEvent.CONNECTION_REQUESTED, stream, message);
+      events.emit(ServerEvent.CONNECTION_REQUESTED, browser, message);
+      events.emit(ServerEvent.DATAGRAM_CHANNEL_REQUEST_ACCESS, datagramChannel, REMOTE_ADDRESS, message);
+
+      verify(stream).close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
+      verify(browser).close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
+      verify(connection, never()).close(any(), any());
+      verify(networkReaderStatistic, times(4)).updateReadDroppedPackets(1);
+      assertEquals(1, validationCount.get());
+      assertEquals(observe ? 2 : 0, reliableResults.size());
+      assertEquals(observe ? 1 : 0, datagramResults.get());
+      if (observe) {
+        assertEquals(stream, reliableResults.getFirst().connection().orElseThrow());
+        assertEquals(browser, reliableResults.getLast().connection().orElseThrow());
+        assertEquals(message, reliableResults.getFirst().message().orElseThrow());
+      }
+      assertEquals(observe ? 0 : 1, log.events.stream().filter(event -> event.getLevel() == Level.WARN
+          && event.getMessage().getFormattedMessage().contains("ADMISSION CAPACITY")).count());
+      assertFalse(log.events.stream().anyMatch(event -> event.getLevel() == Level.DEBUG
+          && (event.getMessage().getFormattedMessage().contains("CONNECTION_ESTABLISHED_RESULT")
+          || event.getMessage().getFormattedMessage().contains("ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT"))));
+    } finally {
+      release.countDown();
+      lifecycle.shutdown();
+      for (int i = 0; i < names.length; i++) {
+        configuration.removeLogger(names[i]);
+        if (prior[i] != null) {
+          configuration.addLogger(names[i], prior[i]);
+        }
+      }
+      context.updateLoggers();
+      log.stop();
+    }
+  }
+
+  /** Captures admission logs without relying on console formatting. */
+  private static final class AdmissionRecordingAppender extends AbstractAppender {
+    private final List<LogEvent> events = new CopyOnWriteArrayList<>();
+
+    private AdmissionRecordingAppender() {
+      super("AdmissionRecordingAppender", null, PatternLayout.createDefaultLayout(), false, Property.EMPTY_ARRAY);
+    }
+
+    /** @param event the captured log event */
+    @Override
+    public void append(LogEvent event) {
+      events.add(event.toImmutable());
+    }
+  }
+
+  /**
    * Tests admission rejects burst beyond live task limit.
    *
    * @throws Exception if the fixture operation fails
@@ -897,7 +1186,7 @@ public class ConnectionLifecycleTest {
     var release = new CountDownLatch(1);
     service.activate();
     try {
-      assertTrue(service.submit(() -> {
+      assertEquals(SubmissionResult.ACCEPTED, service.submit(() -> {
         started.countDown();
         try {
           release.await();
@@ -906,7 +1195,7 @@ public class ConnectionLifecycleTest {
         }
       }));
       assertTrue(started.await(5, TimeUnit.SECONDS));
-      assertFalse(service.submit(() -> fail("A saturated request cannot be queued")));
+      assertEquals(SubmissionResult.SATURATED, service.submit(() -> fail("A saturated request cannot be queued")));
       assertEquals(1, service.activeCount());
       assertEquals(1, service.rejectedCount());
     } finally {
@@ -926,7 +1215,7 @@ public class ConnectionLifecycleTest {
     var done = new CountDownLatch(1);
     service.activate();
     try {
-      assertTrue(service.submit(() -> {
+      assertEquals(SubmissionResult.ACCEPTED, service.submit(() -> {
         done.countDown();
         throw new IllegalStateException("fixture failure");
       }));
@@ -936,7 +1225,7 @@ public class ConnectionLifecycleTest {
         Thread.sleep(1);
       }
       assertEquals(0, service.activeCount());
-      assertTrue(service.submit(() -> { }));
+      assertEquals(SubmissionResult.ACCEPTED, service.submit(() -> { }));
     } finally {
       assertTrue(service.close(Duration.ofSeconds(5)));
     }
@@ -961,9 +1250,9 @@ public class ConnectionLifecycleTest {
   @Test
   public void admissionRejectsInactiveAndClosedWithoutExecuting() {
     var service = new BoundedAdmission(1);
-    assertFalse(service.submit(() -> fail("Inactive admission must reject")));
+    assertEquals(SubmissionResult.NOT_ACCEPTING, service.submit(() -> fail("Inactive admission must reject")));
     assertTrue(service.close(Duration.ZERO));
-    assertFalse(service.submit(() -> fail("Closed admission must reject")));
+    assertEquals(SubmissionResult.NOT_ACCEPTING, service.submit(() -> fail("Closed admission must reject")));
     assertThrows(IllegalStateException.class, service::activate);
   }
 }

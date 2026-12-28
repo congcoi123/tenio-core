@@ -35,17 +35,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Exercises core keepalive configuration behavior through {@code
- * embeddedDefaultsDisableMainConnectionExpiryAndScheduling}, {@code
- * customXmlLoadsBothMainConnectionKeepaliveSettings}, {@code
+ * Exercises primary receive timeout configuration behavior through {@code
+ * embeddedDefaultsDisablePrimaryReceiveExpiryAndScheduling}, {@code
+ * customXmlLoadsBothPrimaryReceiveTimeoutSettings}, {@code
  * omittedOptionalSettingsResolveToDisabledDefaults}.
  */
-class CoreKeepaliveConfigurationTest {
+class PrimaryConnectionReceiveTimeoutConfigurationTest {
 
     /**
      * Creates a test instance for JUnit.
      */
-    CoreKeepaliveConfigurationTest() {
+    PrimaryConnectionReceiveTimeoutConfigurationTest() {
     }
 
   /**
@@ -55,33 +55,33 @@ class CoreKeepaliveConfigurationTest {
   Path temporaryDirectory;
 
   /**
-   * Tests embedded defaults disable main connection expiry and scheduling.
+   * Tests embedded defaults disable primary receive expiry and scheduling.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  void embeddedDefaultsDisableMainConnectionExpiryAndScheduling() throws Exception {
+  void embeddedDefaultsDisablePrimaryReceiveExpiryAndScheduling() throws Exception {
     DefaultCoreConfiguration configuration = new DefaultCoreConfiguration();
 
     configuration.load(null);
 
     assertTrue(configuration.isDefined(
-        CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS));
+        CoreConfigurationType.PROP_PRIMARY_CONNECTION_RECEIVE_TIMEOUT_SECONDS));
     assertTrue(configuration.isDefined(
-        CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN));
+        CoreConfigurationType.INTERVAL_PRIMARY_CONNECTION_RECEIVE_SCAN));
     assertEquals(0, configuration.getInt(
-        CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS));
+        CoreConfigurationType.PROP_PRIMARY_CONNECTION_RECEIVE_TIMEOUT_SECONDS));
     assertEquals(0, configuration.getInt(
-        CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN));
+        CoreConfigurationType.INTERVAL_PRIMARY_CONNECTION_RECEIVE_SCAN));
   }
 
   /**
-   * Tests custom xml loads both main connection keepalive settings.
+   * Tests custom xml loads both primary receive timeout settings.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  void customXmlLoadsBothMainConnectionKeepaliveSettings() throws Exception {
+  void customXmlLoadsBothPrimaryReceiveTimeoutSettings() throws Exception {
     Path file = temporaryDirectory.resolve("keepalive.xml");
     Files.writeString(file, """
         <Server>
@@ -90,8 +90,8 @@ class CoreKeepaliveConfigurationTest {
           <Properties><Property name="profile">test</Property></Properties>
           <Configuration>
             <Properties>
-              <Property name="main-connection-keepalive-scan-interval">7</Property>
-              <Property name="main-connection-keepalive-timeout-seconds">45</Property>
+              <Property name="primary-connection-receive-scan-interval-seconds">7</Property>
+              <Property name="primary-connection-receive-timeout-seconds">45</Property>
             </Properties>
           </Configuration>
         </Server>
@@ -101,9 +101,9 @@ class CoreKeepaliveConfigurationTest {
     configuration.load(file.toString());
 
     assertEquals(45, configuration.getInt(
-        CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS));
+        CoreConfigurationType.PROP_PRIMARY_CONNECTION_RECEIVE_TIMEOUT_SECONDS));
     assertEquals(7, configuration.getInt(
-        CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN));
+        CoreConfigurationType.INTERVAL_PRIMARY_CONNECTION_RECEIVE_SCAN));
   }
 
   /**
@@ -124,8 +124,8 @@ class CoreKeepaliveConfigurationTest {
     configuration.load(file.toString());
 
     assertEquals(0, configuration.getInt(
-        CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS));
+        CoreConfigurationType.PROP_PRIMARY_CONNECTION_RECEIVE_TIMEOUT_SECONDS));
     assertEquals(0, configuration.getInt(
-        CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN));
+        CoreConfigurationType.INTERVAL_PRIMARY_CONNECTION_RECEIVE_SCAN));
   }
 }

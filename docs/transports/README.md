@@ -157,7 +157,8 @@ the configured dependency and advertised port. A known convey ID without the
 expected scope and remote endpoint is insufficient. Retirement removes the exact
 physical association; a replacement Connection is authenticated separately.
 Reconnection can retain the Player but cannot silently reuse the old physical
-Datagram association. Connectionless packets do not extend reliable keepalive.
+Datagram association. Connectionless packets do not extend the optional primary
+Stream or Message receive timeout; only reliable application input renews it.
 
 ## 5. Selecting delivery
 

@@ -44,6 +44,7 @@ import com.tenio.core.handler.event.EventPlayerConnectionResumed;
 import com.tenio.core.handler.event.EventPlayerSubscribedChannel;
 import com.tenio.core.handler.event.EventPlayerUnsubscribedChannel;
 import com.tenio.core.handler.event.EventReceivedMessageFromPlayer;
+import com.tenio.core.handler.event.EventPlayerRequestRejected;
 import com.tenio.core.handler.event.EventRoomCreatedResult;
 import com.tenio.core.handler.event.EventRoomWillBeRemoved;
 import com.tenio.core.handler.event.EventBroadcastToChannel;
@@ -143,6 +144,13 @@ public enum ServerEvent {
    * @see EventReceivedMessageFromPlayer
    */
   RECEIVED_MESSAGE_FROM_PLAYER,
+  /**
+   * When an authenticated request is rejected by execution capacity or its command rate limit.
+   *
+   * @see EventPlayerRequestRejected
+   * @since 2.0.0
+   */
+  PLAYER_REQUEST_REJECTED,
   /**
    * When the server responds a room creation request.
    *

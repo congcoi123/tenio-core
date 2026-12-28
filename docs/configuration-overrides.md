@@ -21,7 +21,7 @@ copy it into production without reviewing listener exposure and resource limits.
 - [Authentication and execution limits](#authentication-and-execution-limits)
 - [Connection queues](#connection-queues)
 - [Players, rooms and disconnection](#players-rooms-and-disconnection)
-- [TCP keepalive](#tcp-keepalive)
+- [Primary connection receive timeout](#primary-connection-receive-timeout)
 - [Application extensions](#application-extensions)
 - [Program arguments and embedded configuration](#program-arguments-and-embedded-configuration)
 - [Configuration recipes](#configuration-recipes)
@@ -38,7 +38,7 @@ The root is `<Server schemaVersion="2">`. Its sections are:
 | `Network/Transports` | Named TCP, UDP and WebSocket listeners | Yes; may be empty for HTTP-only/no game listeners |
 | `Network/Properties` | Shared connection admission and packet settings | No |
 | `Services` | Named HTTP services | No |
-| `Configuration/Properties` | Connection queues, player/room limits, idle and keepalive | No |
+| `Configuration/Properties` | Connection queues, player/room limits, idle and primary receive timeout | No |
 | `Extension/Properties` | Application-specific settings | No |
 
 Names and XML element names are case-sensitive. Use the exact property keys in
@@ -113,15 +113,15 @@ loopback for TCP/UDP/WebSocket. The optional HTTP service is disabled.
         <Properties>
             <Property name="max-concurrent-admissions">256</Property>
             <Property name="max-pending-player-commands">100</Property>
+            <Property name="max-pending-room-commands">64</Property>
             <Property name="max-connection-response-queue-size">100</Property>
 
-            <Property name="slow-consuming-warning-connection-response-threshold">10</Property>
             <Property name="keep-player-on-disconnection">false</Property>
             <Property name="max-number-players">1000</Property>
             <Property name="max-number-rooms">1000</Property>
             <Property name="max-player-idle-time">180</Property>
-            <Property name="main-connection-keepalive-scan-interval">0</Property>
-            <Property name="main-connection-keepalive-timeout-seconds">0</Property>
+            <Property name="primary-connection-receive-scan-interval-seconds">0</Property>
+            <Property name="primary-connection-receive-timeout-seconds">0</Property>
         </Properties>
     </Configuration>
     <Extension>
@@ -407,13 +407,34 @@ Path: Server/Configuration/Properties/Property.
 | Name | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
 | max-concurrent-admissions | 256 | Positive integer, active tasks | Maximum live authentication, recovery and Datagram companion access tasks. Each accepted task runs on an on-demand virtual thread; excess work is explicitly rejected without waiting in a request queue. |
-| max-pending-player-commands | 100 | Positive integer, admitted queued plus running | Shared authenticated Player incarnation execution lane limit; the stricter registered Player command mailbox capacity also applies. |
+| max-pending-player-commands | 100 | Positive integer, admitted queued plus running | Shared authenticated Player incarnation execution lane limit for all command codes and event-mode messages. |
+| max-pending-room-commands | 64 | Positive integer, admitted queued plus running | Shared Room execution lane limit for all ROOM command codes and players in that room. |
+
+For example, with the default 256 active admission slots, 256 slow login or
+recovery callbacks may run simultaneously; a further admission is rejected
+rather than queued. The limit is shared by all eligible listener types and does
+not restrict the number of already authenticated Players. A saturated initial
+Stream or Message admission closes only the new connection as REFUSED_CONNECTION;
+a saturated Datagram access request is ignored before resolving a Player.
+Both outcomes carry `REACHED_MAX_CONCURRENT_ADMISSIONS` in the respective
+`EventConnectionEstablishedResult` and `EventAccessDatagramChannelRequestValidationResult`.
+The latter has a null Player and empty convey ID. An implemented handler
+receives the result without duplicate framework logging; otherwise WARN
+fallback is limited to once per 30 seconds across the server. Inactive/shutdown
+admission is not reported as capacity exhaustion. Every rejection contributes
+to the dropped-read counter; each active slot is released when its task completes.
+See the [application example](examples/AdmissionCapacityObserver.java).
+Choose a limit appropriate for the downstream authentication service (e.g. the
+available database connections), and use bounded timeouts in callbacks.
 
 The old Configuration/Workers processor, RequestPolicy priority queue and
 Connection-owned inbound queue settings are retired for named configuration.
 Provider-specific options remain on their listeners. The common execution service
 has global outstanding and active lane limits, not one permanent queue consumer
-per connection. Monitor actual rejection and latency metrics; virtual threads do
+per connection. Full Player or Room application mailboxes reject new work and count the drop without
+closing an authenticated connection. Implement the optional `EventPlayerRequestRejected`
+for application-specific busy/retry responses; the expected-rejection DEBUG fallback then stays quiet.
+Monitor actual rejection and latency metrics; virtual threads do
 not make CPU-bound work faster or unbounded blocking work safe. Use external I/O
 timeouts. Event-only applications and annotated commands retain explicit ordering
 and stale-owner protection.
@@ -429,14 +450,15 @@ for delivery modes, expiry and admission policies.
 | Name | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
 | `max-connection-response-queue-size` | 100 | Integer >= 0, queued responses per connection | Bound queued outbound responses. 0 removes the configured queue size restriction. |
-| `slow-consuming-warning-connection-response-threshold` | 10 | Integer >= 0, pending response count | Warning threshold for an outbound backlog. 0 disables this warning. |
 
 Queue capacity is a message count, not a byte budget and not a throughput
 guarantee. An unrestricted queue can grow with a stalled consumer; prefer
 bounded queues. A warning does not raise capacity or guarantee that a message
 was sent. Reaching capacity triggers the applicable queue admission policy.
-Choose warning thresholds below or equal to configured capacity if you want
-early visibility of pressure. A custom outbound policy can define how
+Actual non-silent capacity or policy rejections warn at most once per connection
+every 30 seconds; each drop is still counted. The retired backlog threshold
+`slow-consuming-warning-connection-response-threshold` must be removed from XML
+and command-line overrides; it is now rejected as unknown. A custom outbound policy can define how
 different message kinds are admitted or rejected. Monitor actual queue depth,
 rejections, latency and memory.
 
@@ -462,39 +484,45 @@ cleanup need not take place at the exact second indicated by the timeout.
 The repository's full example explicitly sets retention to true; the bundled
 default and an omitted named setting use false.
 
-## TCP keepalive
+## Primary connection receive timeout
 
 Path: `Server/Configuration/Properties/Property`.
 
 | Name | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
-| `main-connection-keepalive-scan-interval` | 0 | Integer >= 0, seconds | Delay between checks of authenticated active primary TCP connections. |
-| `main-connection-keepalive-timeout-seconds` | 0 | Integer >= 0, seconds | Maximum reliable inbound TCP silence before expiry is eligible. |
+| `primary-connection-receive-scan-interval-seconds` | 0 | Integer >= 0, seconds | Delay between checks of authenticated active primary Stream and Message connections. |
+| `primary-connection-receive-timeout-seconds` | 0 | Integer >= 0, seconds | Maximum reliable inbound application-data silence before expiry is eligible. |
 
-Both values must be positive to schedule `SCAN_MAIN_CONNECTION_KEEPALIVE`.
+Both values must be positive to schedule `SCAN_PRIMARY_CONNECTION_RECEIVE_TIMEOUT`.
 
 | Scan interval | Receive timeout | Result |
 | --- | --- | --- |
-| omitted / 0 | omitted / 0 | Disabled; no scheduled keepalive scan. |
+| omitted / 0 | omitted / 0 | Disabled; no scheduled primary receive-timeout scan. |
 | > 0 | 0 | Disabled. |
 | 0 | > 0 | Disabled. |
 | > 0 | > 0 | Enabled; checks run at the configured interval. |
 
-For a client sending regular TCP heartbeats every 10 seconds, a possible
+For a client sending reliable application heartbeats every 10 seconds, a possible
 starting configuration is:
 
 ```xml
-<Property name="main-connection-keepalive-scan-interval">5</Property>
-<Property name="main-connection-keepalive-timeout-seconds">45</Property>
+<Property name="primary-connection-receive-scan-interval-seconds">5</Property>
+<Property name="primary-connection-receive-timeout-seconds">45</Property>
 <Property name="keep-player-on-disconnection">true</Property>
 <Property name="max-player-idle-time">180</Property>
 ```
 
 Allow enough margin for actual network delays, pauses and reconnect behavior.
-Any reliable inbound TCP traffic renews the deadline, not just heartbeat
-packets. Outbound traffic, UDP and auxiliary WebSocket traffic do not renew
-it. This scan does not expire primary WebSocket connections. The normal close
-pipeline handles disconnection; player retention/removal is a separate policy.
+Any nonempty reliable Stream bytes or complete Message application data renew
+the deadline, not just heartbeat requests. Transport-control frames (such as
+WebSocket ping/pong), outbound data and Datagram packets do not renew it.
+The normal close pipeline closes the stale primary connection as IDLE /
+CONNECTION_LOST; Player retention/removal and reconnect grace are separate.
+This is not a server-generated ping or a gameplay-idle timer. If enabled,
+a quiet client should send a reliable application heartbeat before the timeout.
+The former main-connection-keepalive-scan-interval and
+main-connection-keepalive-timeout-seconds settings are rejected; use the two
+primary receive settings in the table above.
 With a zero timeout or zero scan interval the runtime does not schedule this
 job. A missing named value is explicitly resolved to 0 and shown in
 `Defaults applied`; it is not an undefined property after loading.
@@ -551,6 +579,9 @@ in-memory configuration, not the source file.
 | `--<shared-property>=<value>` | `--profile=default,metrics` | Change a documented shared property. |
 | `--max-concurrent-admissions=<count>` | `--max-concurrent-admissions=128` | Bound active virtual authentication tasks. |
 | `--max-pending-player-commands=<count>` | `--max-pending-player-commands=100` | Bound outstanding Player lane work. |
+| `--max-pending-room-commands=<count>` | `--max-pending-room-commands=64` | Bound outstanding Room lane work. |
+| `--primary-connection-receive-scan-interval-seconds=<seconds>` | `--primary-connection-receive-scan-interval-seconds=5` | Select the primary receive check interval. |
+| `--primary-connection-receive-timeout-seconds=<seconds>` | `--primary-connection-receive-timeout-seconds=45` | Select the reliable receive deadline; both settings must be positive. |
 | `--transport.<name>.port=<port>` | `--transport.game-tcp.port=8039` | Change the declared listener port. |
 | `--transport.<name>.enabled=<bool>` | `--transport.game-udp.enabled=false` | Enable or disable a declaration. |
 | `--transport.<name>.property.<key>=<value>` | `--transport.browser.property.ssl=true` | Change a supported option for that provider. |
@@ -642,7 +673,7 @@ configuration prints the effective provider names, addresses/ports, enabled
 state, worker allocation and option values. `Defaults applied` lists omitted
 settings resolved by the parser. The effective runtime log labels overridden
 fields with `[overridden]` where those fields have runtime log paths; the
-provider summary also shows disabled endpoints and the derived effective datagram receive limit in bytes. Application admission and Player execution limits are separate from outbound delivery (PROP_MAX_CONCURRENT_ADMISSIONS, PROP_MAX_PENDING_PLAYER_COMMANDS, PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE and the outbound warning threshold). Retired request-queue settings and legacy queue property names are rejected for named configuration. Provider options are not represented by artificial global scalar values.
+provider summary also shows disabled endpoints and the derived effective datagram receive limit in bytes. Application admission and Player/Room execution limits are separate from outbound delivery (PROP_MAX_CONCURRENT_ADMISSIONS, PROP_MAX_PENDING_PLAYER_COMMANDS, PROP_MAX_PENDING_ROOM_COMMANDS, PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE and the outbound warning threshold). Retired request-queue settings and legacy queue property names are rejected for named configuration. Provider options are not represented by artificial global scalar values.
 
 For an invalid named provider configuration, startup fails with the offending
 field, the allowed value or range and a reference to this manual and the full
@@ -662,7 +693,7 @@ XML example. It does not silently change a bad port or select another provider.
 | Boolean/integer error | Use `true`/`false` and integers in the documented range. |
 | Missing reconnect/datagram subscriber | Register the required active-profile application handlers. |
 | TLS initializer error | Check the JKS file, secret password, keys and certificate trust. |
-| Keepalive not scheduled | Check that both scan interval and timeout are positive; the default is 0 for each. |
+| Primary receive timeout not scheduled | Check that both scan interval and timeout are positive; the default is 0 for each. |
 | Local client rejected under load | Check the shared per-IP limit, player limit, application validation and actual pending connections before adjusting limits. |
 | Missing external config | Verify path and working directory; use explicit `--config=` for standalone startup. |
 

@@ -42,8 +42,11 @@ public interface EventConnectionEstablishedResult<D extends DataCollection> {
     /**
      * Receives the result once for an establishment attempt. Pre-registration refusals expose
      * peer metadata only. Use {@link ConnectionAdmission#isRefused()} to identify every refusal.
-     * For {@link ConnectionEstablishedResult#REACHED_MAX_CONNECTION},
-     * the connection may be used for a final response before the runtime closes it.
+     * For {@link ConnectionEstablishedResult#REACHED_MAX_CONNECTION} or
+     * {@link ConnectionEstablishedResult#REACHED_MAX_CONCURRENT_ADMISSIONS}, the registered
+     * connection may be used for a final response before the runtime closes it. A concurrency
+     * refusal can run synchronously on the admitting transport thread; keep that callback short,
+     * nonblocking and thread-safe. It must not authenticate a Player.
      *
      * @param admission the typed outcome
      * @see ConnectionResponse

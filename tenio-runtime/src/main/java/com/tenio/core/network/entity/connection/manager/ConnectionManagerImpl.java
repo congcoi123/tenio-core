@@ -76,7 +76,6 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   private OutboundQueuePolicy outboundQueuePolicy;
   private ConnectionFilter connectionFilter;
   private int outboundQueueSize;
-  private int slowConsumingOutboundQueueWarningThreshold;
   private int maxIdleTimeInSeconds;
   private volatile boolean monitoring;
   private volatile OperationalHistory history;
@@ -90,7 +89,6 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     bindingsByConnectionId = new HashMap<>();
     snapshotConnectionsList = new ArrayList<>();
     outboundQueueSize = DEFAULT_MAX_OUTBOUND_QUEUE_SIZE;
-    slowConsumingOutboundQueueWarningThreshold = DEFAULT_SLOW_CONSUMING_OUTBOUND_QUEUE_WARNING_THRESHOLD;
   }
 
   /**
@@ -287,11 +285,6 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public void configureSlowConsumingOutboundQueueWarningThreshold(int threshold) {
-    slowConsumingOutboundQueueWarningThreshold = threshold;
-  }
-
-  @Override
   public void removeConnection(Connection connection) {
     if (connection == null) {
       return;
@@ -440,7 +433,6 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     var context = ConnectionContext.require(connection);
     context.configureConnectionManager(this);
     context.configureOutboundQueue(configureNewOutboundQueue(connection));
-    context.configureSlowConsumingOutboundQueueWarningThreshold(slowConsumingOutboundQueueWarningThreshold);
     context.configureConnectionFilter(connectionFilter);
     ConnectionContext.require(connection).configureMaxIdleTimeInSeconds(maxIdleTimeInSeconds);
   }

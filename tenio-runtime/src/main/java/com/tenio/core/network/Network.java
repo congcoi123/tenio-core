@@ -179,13 +179,6 @@ public interface Network extends Service {
 
 
 
-  /**
-   * Sets the threshold for warning of slow consuming {@link Connection} outbound queue.
-   *
-   * @param threshold the {@code integer} value of threshold
-   * @since 2.0.0
-   */
-  void setConnectionSlowConsumingOutboundQueueWarningThreshold(int threshold);
 
   /**
    * Sets the policy for connection-owned outbound queues before initialization.

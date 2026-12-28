@@ -34,20 +34,20 @@ import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Monitors keepalive activity on authenticated main connections, currently primary stream connections.
- * Closes connections that stop receiving client bytes; this is not a heartbeat-packet-only timer.
- * All inbound TCP traffic counts, including application heartbeats. Outbound snapshots,
- * UDP traffic, auxiliary WebSocket traffic and gameplay inactivity do not renew this deadline.
+ * Monitors authenticated primary reliable connections, whether Stream or Message.
+ * Closes a connection that stops receiving reliable application bytes or messages; heartbeat
+ * input counts, but outbound traffic and Datagram activity do not renew the deadline.
  * The normal connection-close pipeline emits connection loss and detaches the connection;
- * this task never removes the logical player or decides room and reconnect-grace policy.
+ * this task never removes the Player or decides room and reconnect-grace policy.
  *
+ * @since 2.0.0
  */
-public final class AutoScanAliveMainConnectionTask extends SystemLogger {
+public final class PrimaryConnectionReceiveTimeoutTask extends SystemLogger {
 
     /**
      * Creates the task that checks primary connection liveness.
      */
-    public AutoScanAliveMainConnectionTask() {
+    public PrimaryConnectionReceiveTimeoutTask() {
     }
 
     private PlayerManager playerManager;
@@ -70,14 +70,14 @@ public final class AutoScanAliveMainConnectionTask extends SystemLogger {
      */
     public void setTimeoutSeconds(int timeoutSeconds) {
         if (timeoutSeconds < 0) {
-            throw new IllegalArgumentException("main-connection-keepalive-timeout-seconds must not be negative");
+            throw new IllegalArgumentException("primary-connection-receive-timeout-seconds must not be negative");
         }
         timeoutMillis = TimeUnit.SECONDS.toMillis(timeoutSeconds);
     }
 
     /**
-     * Scans current primary stream connections without removing retained logical players.
-     * Replaced, inactive and non-stream connections are skipped; one failed close cannot prevent
+     * Scans current primary reliable connections without removing retained Players.
+     * Replaced, inactive and non-reliable connections are skipped; one failed close cannot prevent
      * another player from being checked. A future read timestamp is treated as recent activity.
      * A zero timeout makes this method a no-op.
      *
@@ -91,7 +91,7 @@ public final class AutoScanAliveMainConnectionTask extends SystemLogger {
         for (Player player : playerManager.getSnapshotPlayersList()) {
             try {
                 Connection connection = player.getConnection().orElse(null);
-                if (connection != null && connection.isStream() && connection.isActivated()
+                if (connection != null && (connection.isStream() || connection.isMessage()) && connection.isActivated()
                         && player.getConnection().orElse(null) == connection
                         && currentTimeMillis - connection.getLastReliableReadTime() >= receiveTimeoutMillis) {
                     connection.close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);

@@ -27,7 +27,6 @@ package com.tenio.core.network.ingress.implement;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.configuration.define.ServerEvent;
-import java.io.IOException;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
@@ -81,15 +80,8 @@ public class StreamIngress extends AbstractIoHandler implements PacketFramingLis
       }
     } else if (connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
       if (Boolean.FALSE.equals(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message))) {
-          networkReaderStatistic.updateReadDroppedPackets(1);
-          try {
-            connection.close();
-          } catch (IOException failure) {
-            if (isErrorEnabled()) {
-              error(failure, "Reliable input execution capacity exhausted");
-            }
-          }
-        }
+        networkReaderStatistic.updateReadDroppedPackets(1);
+      }
     }
   }
 
@@ -100,7 +92,7 @@ public class StreamIngress extends AbstractIoHandler implements PacketFramingLis
    */
   public void connectionRead(Connection connection, byte[] binaries) {
     if (binaries.length > 0) {
-      // Record stream receipt before decoding; datagrams share the inbound processor.
+      // Record reliable Stream receipt before decoding; Datagram traffic must not renew this timestamp.
       ConnectionContext.require(connection).setLastReliableReadTime(TimeUtility.currentTimeMillis());
     }
     binaryPacketFramer.framing(connection, binaries);

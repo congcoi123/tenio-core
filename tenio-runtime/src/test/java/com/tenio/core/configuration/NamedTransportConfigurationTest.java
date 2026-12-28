@@ -122,7 +122,8 @@ class NamedTransportConfigurationTest {
         "transport.game-tcp.property.max-connections", "256",
         "transport.game-udp.enabled", "false",
         "transport.browser.port", "19004",
-        "max-pending-player-commands", "256"));
+        "max-pending-player-commands", "256",
+        "max-pending-room-commands", "32"));
     var config = load(source);
     assertEquals(19003, config.configuredStreams().get("game-tcp").config().port());
     assertEquals(19004, config.configuredMessages().get("browser").config().port());
@@ -130,6 +131,7 @@ class NamedTransportConfigurationTest {
     assertFalse(config.toString().contains("NETWORK_TCP_TRANSPORT_SELECTION"));
     assertEquals(256, config.configuredStreams().get("game-tcp").maxConnections());
     assertEquals(256, config.getInt(CoreConfigurationType.PROP_MAX_PENDING_PLAYER_COMMANDS));
+    assertEquals(32, config.getInt(CoreConfigurationType.PROP_MAX_PENDING_ROOM_COMMANDS));
     assertTrue(source.description().contains("game-udp (nio-udp): disabled"));
     assertTrue(source.formatStartupLog(config.toString()).contains("[overridden]"));
     assertTrue(Files.readString(Path.of(source.path())).contains("port=\"8032\""));
@@ -144,7 +146,10 @@ class NamedTransportConfigurationTest {
   void missingUdpReaderCountDefaultsToOneAndDisabledUdpDoesNotBind() throws Exception {
     String bare = "<Transport name=\"game-tcp\" provider=\"nio-tcp\" port=\"8032\"/>";
     var withUdp = source(bare + UDP, "", Map.of());
-    assertFalse(load(withUdp).toString().contains("WORKER_SOCKET_READER"));
+    var defaults = load(withUdp);
+    assertEquals(100, defaults.getInt(CoreConfigurationType.PROP_MAX_PENDING_PLAYER_COMMANDS));
+    assertEquals(64, defaults.getInt(CoreConfigurationType.PROP_MAX_PENDING_ROOM_COMMANDS));
+    assertFalse(defaults.toString().contains("WORKER_SOCKET_READER"));
     assertTrue(withUdp.description().contains("game-udp.reader-workers=1"));
     var withoutUdp = source(bare, "", Map.of());
     assertFalse(load(withoutUdp).toString().contains("WORKER_SOCKET_READER"));
@@ -249,9 +254,32 @@ class NamedTransportConfigurationTest {
   void namedSchemaRejectsRetiredQueueAndProviderGlobalKeys() {
     for (String key : List.of("max-session-request-queue-size", "max-session-response-queue-size",
         "slow-consuming-warning-session-request-threshold", "slow-consuming-warning-session-response-threshold",
+        "slow-consuming-warning-connection-response-threshold",
+        "main-connection-keepalive-scan-interval", "main-connection-keepalive-timeout-seconds",
         "socket-reader", "websocket-using-ssl", "socket-reader-buffer-size")) {
       var failure = assertThrows(IllegalArgumentException.class,
           () -> source(TCP + UDP + WS, "", Map.of(key, "1")));
+      assertTrue(failure.getMessage().contains(key));
+      assertTrue(failure.getMessage().contains("docs/configuration-overrides.md"));
+    }
+  }
+
+  /**
+   * Retired warning and keepalive names are rejected in XML as well as override input.
+   *
+   * @throws Exception if the temporary configuration cannot be written
+   */
+  @Test
+  void rejectsRetiredWarningAndKeepaliveXmlProperties() throws Exception {
+    for (String key : List.of("slow-consuming-warning-connection-response-threshold",
+        "main-connection-keepalive-scan-interval", "main-connection-keepalive-timeout-seconds")) {
+      var path = Files.createTempFile(directory, "retired-", ".xml");
+      Files.writeString(path, "<Server schemaVersion=\"2\"><Properties>"
+          + "<Property name=\"server-address\">127.0.0.1</Property></Properties><Network><Transports>"
+          + TCP + "</Transports></Network><Configuration><Properties><Property name=\""
+          + key + "\">1</Property></Properties></Configuration></Server>");
+      var failure = assertThrows(IllegalArgumentException.class,
+          () -> ConfigurationSource.read(path.toString(), getClass().getClassLoader(), Map.of()));
       assertTrue(failure.getMessage().contains(key));
       assertTrue(failure.getMessage().contains("docs/configuration-overrides.md"));
     }
@@ -388,7 +416,11 @@ class NamedTransportConfigurationTest {
         Map.of("max-connections-per-ip", "-1"),
         Map.of("processor", "0"),
         Map.of("max-concurrent-admissions", "0"),
+        Map.of("primary-connection-receive-scan-interval-seconds", "-1"),
+        Map.of("primary-connection-receive-timeout-seconds", "-1"),
         Map.of("max-pending-player-commands", "0"),
+        Map.of("max-pending-room-commands", "0"),
+        Map.of("max-pending-room-commands", "-1"),
         Map.of("max-connection-request-queue-size", "100"),
         Map.of("unknown-setting", "1"),
         Map.of("max-pending-player-commands", "-1"))) {

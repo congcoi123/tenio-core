@@ -27,7 +27,6 @@ package com.tenio.core.network;
 import com.tenio.common.logger.SystemLogger;
 import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.configuration.define.ServerEvent;
-import java.io.IOException;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.Connection;
@@ -112,15 +111,8 @@ public final class MessageIngress extends SystemLogger {
       }
     } else if (connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
       if (Boolean.FALSE.equals(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message))) {
-          networkReaderStatistic.updateReadDroppedPackets(1);
-          try {
-            connection.close();
-          } catch (IOException failure) {
-            if (isErrorEnabled()) {
-              error(failure, "Reliable input execution capacity exhausted");
-            }
-          }
-        }
+        networkReaderStatistic.updateReadDroppedPackets(1);
+      }
     }
   }
 }

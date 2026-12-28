@@ -79,7 +79,7 @@ Named configuration carries provider worker, buffer and TLS options directly in 
 On shutdown, stop dispatch, emit server teardown, close admission with a bounded wait, stop maintenance and recovery
 services, close network listeners and physical resources,
 then close remaining incarnation records and clear those closed references from the final Player snapshot. Standalone operation does not require
-TenIO Cluster. Cluster is planned for 2.0 and requires explicit configuration and
+TenIO Cluster. Cluster is optional in 2.0 and requires explicit configuration and
 the corresponding event implementation; QUIC, WebTransport and KCP are planned
 for 2.1. They are not current implemented transports.
 
@@ -87,10 +87,11 @@ for 2.1. They are not current implemented transports.
 
     Decoded input
       |-- Initial login / companion auth -> bounded virtual admission -> lifecycle / recovery
+      |       (Capacity exceeded -> refuse only new reliable Connection or Datagram access)
       +-- Authenticated -> shared Player incarnation lane -> exact generation check
                   |-- Event mode -> EventReceivedMessageFromPlayer
                   +-- Command mode -> annotated handler
-                  (Capacity exceeded -> close reliable sender or count Datagram drop)
+                  (Mailbox exceeded -> reject only new request; EventPlayerRequestRejected)
 
 Connection has no decoded request queue or permanent application consumer.
 The common execution service preserves Player ordering, with Room or concurrent
@@ -108,7 +109,7 @@ stateDiagram-v2
     [*] --> INITIALIZED
     INITIALIZED --> ACTIVATED
     INITIALIZED --> TERMINATED: rejected or failed admission
-    ACTIVATED --> TERMINATED: closed
+    ACTIVATED --> TERMINATED: closed or primary receive timeout
     TERMINATED --> [*]
 ```
 
@@ -120,10 +121,19 @@ policy refusal emits `EventConnectionEstablishedResult` with a typed
 `ConnectionAdmission` and immutable refused-peer metadata, but without a live
 Connection or initial application message. The same `isRefused()` predicate identifies
 all refusals. Admission outcomes for a registered connection carry the Connection and
-the initial request; server Player capacity refusal allows a final reply before closing.
+the initial request; server Player capacity or live admission concurrency refusal allows
+a final reply before closing only the new Connection. Datagram admission saturation
+reports the existing validation result with no resolved Player and no convey ID;
+it does not close an existing reliable Connection.
 The event is not an upgrade veto
 or a universal counter for login rejection, malformed frames, or provider
 capacity failures. Successful recovery remains a separate Player lifecycle event.
+
+When configured, the primary receive timeout checks authenticated Stream and
+Message Connections. Reliable application input renews that Connection's deadline;
+Datagram and outbound activity do not. Expiration closes the exact stale Connection,
+not a replacement bound to the same Player. The normal connection-close and
+Player recovery policy handles the result. See the [configuration manual](../configuration-overrides.md#primary-connection-receive-timeout).
 
 ```mermaid
 stateDiagram-v2

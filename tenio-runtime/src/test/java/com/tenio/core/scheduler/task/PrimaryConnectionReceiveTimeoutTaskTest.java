@@ -49,18 +49,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Exercises auto scan alive main connection task behavior through {@code closesAtDeadlineUsingConnectionLostPolicy},
- * {@code verifyNoInteractionsExceptRead}, {@code recentTcpTrafficKeepsConnectionAlive} and related scenarios.
+ * Exercises primary reliable connection receive timeout through {@code closesAtDeadlineUsingConnectionLostPolicy},
+ * {@code verifyNoInteractionsExceptRead}, {@code recentReliableTrafficKeepsConnectionAlive} and related scenarios.
  */
-class AutoScanAliveMainConnectionTaskTest {
+class PrimaryConnectionReceiveTimeoutTaskTest {
 
     /**
      * Creates a test instance for JUnit.
      */
-    AutoScanAliveMainConnectionTaskTest() {
+    PrimaryConnectionReceiveTimeoutTaskTest() {
     }
 
-  private AutoScanAliveMainConnectionTask task;
+  private PrimaryConnectionReceiveTimeoutTask task;
   private PlayerManager players;
   private Player player;
   private Connection connection;
@@ -70,7 +70,7 @@ class AutoScanAliveMainConnectionTaskTest {
    */
   @BeforeEach
   void setUp() {
-    task = new AutoScanAliveMainConnectionTask();
+    task = new PrimaryConnectionReceiveTimeoutTask();
     players = mock(PlayerManager.class);
     player = mock(PlayerOwnership.class);
     connection = mock(ConnectionContext.class);
@@ -102,12 +102,12 @@ class AutoScanAliveMainConnectionTaskTest {
   }
 
   /**
-   * Tests recent tcp traffic keeps connection alive.
+   * Tests recent reliable traffic keeps the connection alive.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  void recentTcpTrafficKeepsConnectionAlive() throws IOException {
+  void recentReliableTrafficKeepsConnectionAlive() throws IOException {
     task.scan(30999L);
     verify(connection, never()).close(any(), any());
   }
@@ -125,12 +125,12 @@ class AutoScanAliveMainConnectionTaskTest {
   }
 
   /**
-   * Tests general reads and outbound writes cannot conceal silent tcp.
+   * Tests general reads and outbound writes cannot conceal a silent primary connection.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  void generalReadsAndOutboundWritesCannotConcealSilentTcp() throws IOException {
+  void generalReadsAndOutboundWritesCannotConcealSilentPrimary() throws IOException {
     when(connection.getLastReadTime()).thenReturn(31000L);
     when(connection.getLastWriteTime()).thenReturn(31000L);
     task.scan(31000L);
@@ -162,13 +162,40 @@ class AutoScanAliveMainConnectionTaskTest {
   }
 
   /**
-   * Tests skips non tcp primary connection.
+   * Tests skips non-reliable primary connection.
    *
    * @throws IOException if the fixture operation fails
    */
   @Test
-  void skipsNonTcpPrimaryConnection() throws IOException {
+  void skipsNonReliablePrimaryConnection() throws IOException {
     when(connection.isStream()).thenReturn(false);
+    task.scan(31000L);
+    verify(connection, never()).close(any(), any());
+  }
+
+  /**
+   * Message primaries receive the same expiry policy as Stream primaries.
+   *
+   * @throws IOException if the fixture close fails
+   */
+  @Test
+  void silentMessagePrimaryClosesAtDeadline() throws IOException {
+    when(connection.isStream()).thenReturn(false);
+    when(connection.isMessage()).thenReturn(true);
+    task.scan(31000L);
+    verify(connection).close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);
+  }
+
+  /**
+   * Recent Message application input renews the reliable receive deadline.
+   *
+   * @throws IOException if the fixture close fails
+   */
+  @Test
+  void recentMessageInputKeepsPrimaryAlive() throws IOException {
+    when(connection.isStream()).thenReturn(false);
+    when(connection.isMessage()).thenReturn(true);
+    when(connection.getLastReliableReadTime()).thenReturn(30000L);
     task.scan(31000L);
     verify(connection, never()).close(any(), any());
   }

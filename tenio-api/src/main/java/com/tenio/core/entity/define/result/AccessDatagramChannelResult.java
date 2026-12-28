@@ -44,7 +44,14 @@ public enum AccessDatagramChannelResult {
     /**
      * Accessing to a datagram channel is failed cause the connection protocol is invalid.
      */
-    INVALID_TRANSPORT_KIND;
+    INVALID_TRANSPORT_KIND,
+    /**
+     * Access was rejected before validation because the shared max-concurrent-admissions
+     * limit was reached. No Player has been resolved and no Datagram association was created.
+     *
+     * @since 2.0.0
+     */
+    REACHED_MAX_CONCURRENT_ADMISSIONS;
 
     @Override
     public String toString() {

@@ -51,6 +51,7 @@ class ServerEventTest {
   void testExpectedConstantsExist() {
     assertNotNull(ServerEvent.valueOf("SERVER_INITIALIZATION"));
     assertNotNull(ServerEvent.valueOf("PLAYER_LOGIN"));
+    assertNotNull(ServerEvent.valueOf("PLAYER_REQUEST_REJECTED"));
     assertNotNull(ServerEvent.valueOf("PLAYER_CONNECTION_RETRY"));
     assertNotNull(ServerEvent.valueOf("PLAYER_CONNECTION_REPLACING"));
     assertNotNull(ServerEvent.valueOf("PLAYER_CONNECTION_RESUMED"));
@@ -70,12 +71,12 @@ class ServerEventTest {
   }
 
   /**
-   * Tests total number of ServerEvent values is 33.
+   * Tests total number of ServerEvent values is 34.
    */
   @Test
-  @DisplayName("Total number of ServerEvent values is 33")
+  @DisplayName("Total number of ServerEvent values is 34")
   void testTotalCount() {
-    assertEquals(33, ServerEvent.values().length);
+    assertEquals(34, ServerEvent.values().length);
   }
 
   /**

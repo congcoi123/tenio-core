@@ -194,7 +194,8 @@ public interface Connection {
     long getLastReadTime();
 
     /**
-     * Retrieves the last reliable transport byte-receipt time.
+     * Retrieves the last reliable Stream byte or Message application-data receipt time.
+     * Datagram traffic and outbound writes do not renew this timestamp.
      *
      * @return last reliable receipt timestamp, or creation time before the first receipt
      */

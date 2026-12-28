@@ -82,11 +82,6 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
 public @interface ClientCommand {
 
     /**
-     * Default maximum outstanding ordered requests.
-     */
-    int DEFAULT_MAILBOX_CAPACITY = 128;
-
-    /**
      * Startup profiles allowing this annotated element to participate. An empty array or blank
      * restriction is unrestricted. Values are trimmed, case-sensitive OR alternatives; each entry may
      * also contain comma-separated names. Java supports a single string shorthand or an array, but
@@ -106,18 +101,12 @@ public @interface ClientCommand {
     short value();
 
     /**
-     * Selects how commands are dispatched.
+     * Selects how commands are dispatched. Player and Room mailbox capacities are configured
+     * at server startup, independently of command codes.
      *
      * @return optional dispatch policy; inline preserves existing execution
      */
     ExecutionMode execution() default ExecutionMode.INLINE;
-
-    /**
-     * Configures the ordered lane bound.
-     *
-     * @return maximum outstanding requests for this Player or room lane; must be positive
-     */
-    int mailboxCapacity() default DEFAULT_MAILBOX_CAPACITY;
 
     /**
      * Optional display name. The handler class name is used when this is blank.

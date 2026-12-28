@@ -297,11 +297,13 @@ class SocketIoHandlerImplTest {
   }
 
   /**
-   * Tests onFramedResult with DONE state and full inbound queue updates dropped packets.
+   * Tests that a full execution mailbox counts the Stream drop without closing the connection.
+   *
+   * @throws IOException if the fixture operation fails
    */
   @Test
   @DisplayName("onFramedResult with DONE state and full inbound queue updates dropped packets")
-  void testOnFramedResultWithDoneStateAndFullQueueUpdatesDroppedPackets() {
+  void testOnFramedResultWithDoneStateAndFullQueueUpdatesDroppedPackets() throws IOException {
     Connection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
     when(connection.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(false);
@@ -312,6 +314,7 @@ class SocketIoHandlerImplTest {
     handler.onFramedResult(connection, message);
 
     verify(readerStatistic).updateReadDroppedPackets(1);
+    verify(connection, never()).close();
   }
 
   /**

@@ -39,7 +39,10 @@ default slot/credential policies, responses, provider-neutral event
 callbacks, recovery policy/results, annotations, replication and room discovery.
 Room implementations own their membership through the `Room` contract.
 Uses the JDK and TenIO Common for shared data messages and room-builder logging.
-No runtime or transport-provider dependency.
+No runtime or transport-provider dependency. The empty `Manager` marker has
+been removed; concrete lifecycle and service contracts remain independent.
+`EventPlayerRequestRejected` and `PlayerRequestRejectionReason` describe optional
+mailbox and rate-limit notifications without exposing runtime execution internals.
 
 The initial Cluster request contract provides immutable payloads, exact route
 identifiers and an asynchronous peer request handler. These types can be used
@@ -86,12 +89,14 @@ See the [checklist](../CHECKLIST.md) and [contribution guide](../CONTRIBUTING.md
 
 Public `EventConnectionEstablishedResult` accepts a single `ConnectionAdmission<D>` value.
 Use `isRefused()` for every rejection and `result()` for the precise reason:
-server Player capacity, per-IP capacity or a banned peer. Only SUCCESS permits
+server Player capacity, live admission capacity, per-IP capacity or a banned peer. Only SUCCESS permits
 application login, not automatic authentication. A refusal before registration has
 `refusal()` peer metadata and empty `connection()` and `message()`. A refusal due to
-server Player capacity retains the registered Connection for a final reply before the
+server Player or live admission capacity retains the registered Connection for a final reply before the
 runtime closes it; `refusal()` is empty because it describes pre-registration peers only.
-No expected address-policy rejection is exposed as an exception.
+No expected address-policy rejection is exposed as an exception. Datagram access
+also reports `REACHED_MAX_CONCURRENT_ADMISSIONS` before validation, with null Player
+and an empty convey ID. Capacity observers must be nonblocking and thread-safe.
 
 `EventWriteMessageToConnection` uses the API Packet contract.
 No concrete provider facade crosses this application boundary.

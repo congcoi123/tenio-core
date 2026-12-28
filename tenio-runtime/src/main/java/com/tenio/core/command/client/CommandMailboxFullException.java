@@ -22,10 +22,26 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.manager;
+package com.tenio.core.command.client;
+
+import java.util.concurrent.RejectedExecutionException;
 
 /**
- * The common APIs using for all managers.
+ * Identifies an expected rejection by the bounded command execution service, rather than a failure
+ * thrown by application code. Network routing consumes this exception without closing the sender.
+ *
+ * @since 2.0.0
  */
-public interface Manager {
+public final class CommandMailboxFullException extends RejectedExecutionException {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Creates a rejection with the affected execution scope.
+     *
+     * @param message the rejection description
+     */
+    public CommandMailboxFullException(String message) {
+        super(message);
+    }
 }

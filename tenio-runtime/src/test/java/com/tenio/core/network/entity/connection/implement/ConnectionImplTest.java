@@ -561,16 +561,6 @@ class ConnectionImplTest {
     assertEquals(queue, ConnectionContext.require(connection).fetchOutboundQueue());
   }
 
-  /**
-   * Tests getRemainingSlowConsumingOutboundQueue returns 0 when threshold is 0.
-   */
-  @Test
-  @DisplayName("Test getRemainingSlowConsumingOutboundQueue returns 0 when threshold is 0")
-  void testGetRemainingSlowConsumingOutboundQueueThresholdZero() {
-    Connection connection = ConnectionImpl.newInstance();
-    ConnectionContext.require(connection).configureSlowConsumingOutboundQueueWarningThreshold(0);
-    assertEquals(0, ConnectionContext.require(connection).getRemainingSlowConsumingOutboundQueue());
-  }
 
 
 
@@ -735,33 +725,7 @@ class ConnectionImplTest {
     assertNull(ConnectionContext.require(connection).getPendingPacket());
   }
 
-  /**
-   * Tests getRemainingSlowConsumingOutboundQueue when threshold above zero.
-   */
-  @Test
-  @DisplayName("Test getRemainingSlowConsumingOutboundQueue when threshold above zero")
-  void testGetRemainingSlowConsumingOutboundQueueAboveThreshold() {
-    Connection connection = ConnectionImpl.newInstance();
-    OutboundQueue queue = mock(OutboundQueue.class);
-    when(queue.getSnapshotSize()).thenReturn(200);
-    ConnectionContext.require(connection).configureOutboundQueue(queue);
-    ConnectionContext.require(connection).configureSlowConsumingOutboundQueueWarningThreshold(100);
-    assertEquals(200, ConnectionContext.require(connection).getRemainingSlowConsumingOutboundQueue());
-  }
 
-  /**
-   * Tests getRemainingSlowConsumingOutboundQueue below threshold returns 0.
-   */
-  @Test
-  @DisplayName("Test getRemainingSlowConsumingOutboundQueue below threshold returns 0")
-  void testGetRemainingSlowConsumingOutboundQueueBelowThreshold() {
-    Connection connection = ConnectionImpl.newInstance();
-    OutboundQueue queue = mock(OutboundQueue.class);
-    when(queue.getSnapshotSize()).thenReturn(50);
-    ConnectionContext.require(connection).configureOutboundQueue(queue);
-    ConnectionContext.require(connection).configureSlowConsumingOutboundQueueWarningThreshold(100);
-    assertEquals(0, ConnectionContext.require(connection).getRemainingSlowConsumingOutboundQueue());
-  }
 
   /**
    * Tests configureSocketChannel duplicate transport throws IllegalCallerException.

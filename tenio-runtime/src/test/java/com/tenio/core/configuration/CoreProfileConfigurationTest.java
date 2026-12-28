@@ -209,10 +209,10 @@ class CoreProfileConfigurationTest {
       schedules.append("<Task name='").append(name).append("'>invalid</Task>");
     }
     schedules.append("<Task name='removed-room-scan-interval'>17</Task>");
-    schedules.append("<Task name='main-connection-keepalive-scan-interval'>5</Task></Schedules></Configuration>");
+    schedules.append("<Task name='primary-connection-receive-scan-interval-seconds'>5</Task></Schedules></Configuration>");
     assertThrows(IllegalArgumentException.class, () -> configuration.load(
         writeXml("<Properties><Property name='profile'>world</Property></Properties>" + schedules).toString()));
-    assertFalse(configuration.isDefined(CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN));
+    assertFalse(configuration.isDefined(CoreConfigurationType.INTERVAL_PRIMARY_CONNECTION_RECEIVE_SCAN));
     assertTrue(CoreConfigurationType.getByValue("removed-room-scan-interval") == null);
     assertFalse(configuration.isDefined(CoreConfigurationType.PROFILE));
   }

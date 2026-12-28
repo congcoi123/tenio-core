@@ -77,8 +77,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 
 /**
- * Exercises slow queue warning logging behavior through {@code captureWarnings}, {@code restoreLogging}, {@code
- * inboundWarnsAtThresholdThenSuppressesUntilReminder} and related scenarios.
+ * Exercises historical Zero backlog warnings and current outbound rejection warning behavior.
  */
 class SlowQueueWarningLoggingTest {
 
@@ -91,6 +90,7 @@ class SlowQueueWarningLoggingTest {
     private final List<LoggerConfig> previous = new ArrayList<>();
     private final List<LoggerConfig> captures = new ArrayList<>();
     private final List<String> names = List.of(ConnectionImpl.class.getName(), ZeroWriterImpl.class.getName(), NettyWebSocketImpl.class.getName());
+    private final HistoricalOutboundWarnings historicalWarnings = spy(new HistoricalOutboundWarnings());
     private LoggerContext context;
     private RecordingAppender appender;
 
@@ -144,37 +144,36 @@ class SlowQueueWarningLoggingTest {
         var queue = mock(OutboundQueue.class);
         when(queue.put(any(Packet.class))).thenReturn(OutboundQueue.Admission.ENQUEUED);
         ConnectionContext.require(connection).configureOutboundQueue(queue);
-        ConnectionContext.require(connection).configureSlowConsumingOutboundQueueWarningThreshold(2);
-        var time = installGate(connection, "outboundQueueWarning", 2);
+        historicalWarnings.configure(connection, 2, System::nanoTime);
+        var time = installGate(connection, 2);
         when(queue.getSnapshotSize()).thenReturn(2);
-        assertEquals(2, ConnectionContext.require(connection).getRemainingSlowConsumingOutboundQueue());
-        assertEquals(2, ConnectionContext.require(connection).getRemainingSlowConsumingOutboundQueue());
-        assertEquals(2, ConnectionContext.require(connection).pollSlowConsumingOutboundQueueWarning());
-        assertEquals(0, ConnectionContext.require(connection).pollSlowConsumingOutboundQueueWarning());
+        assertEquals(2, historicalWarnings.remaining(connection));
+        assertEquals(2, historicalWarnings.remaining(connection));
+        assertEquals(2, historicalWarnings.poll(connection));
+        assertEquals(0, historicalWarnings.poll(connection));
         time.addAndGet(SlowQueueWarning.REMINDER_INTERVAL_NANOS);
-        assertEquals(2, ConnectionContext.require(connection).pollSlowConsumingOutboundQueueWarning());
+        assertEquals(2, historicalWarnings.poll(connection));
         when(queue.getSnapshotSize()).thenReturn(1);
-        assertEquals(0, ConnectionContext.require(connection).pollSlowConsumingOutboundQueueWarning());
+        assertEquals(0, historicalWarnings.poll(connection));
         when(queue.getSnapshotSize()).thenReturn(2);
-        assertEquals(2, ConnectionContext.require(connection).pollSlowConsumingOutboundQueueWarning());
+        assertEquals(2, historicalWarnings.poll(connection));
     }
 
     /**
-     * Tests non positive thresholds allocate no gates and do not read outbound queue.
+     * Tests non-positive thresholds disable warnings and do not read the outbound queue.
      *
      * @throws Exception if the fixture operation fails
      */
     @Test
-    void nonPositiveThresholdsAllocateNoGatesAndDoNotReadOutboundQueue() throws Exception {
+    void nonPositiveThresholdsDisableWarningsAndDoNotReadOutboundQueue() throws Exception {
         var connection = ConnectionImpl.newInstance();
         var queue = mock(OutboundQueue.class);
         when(queue.put(any(Packet.class))).thenReturn(OutboundQueue.Admission.ENQUEUED);
         ConnectionContext.require(connection).configureOutboundQueue(queue);
         for (int threshold : new int[]{0, -1}) {
-            ConnectionContext.require(connection).configureSlowConsumingOutboundQueueWarningThreshold(threshold);
-            assertNull(field(connection, "outboundQueueWarning"));
-            assertEquals(0, ConnectionContext.require(connection).getRemainingSlowConsumingOutboundQueue());
-            assertEquals(0, ConnectionContext.require(connection).pollSlowConsumingOutboundQueueWarning());
+            historicalWarnings.configure(connection, threshold, System::nanoTime);
+            assertEquals(0, historicalWarnings.remaining(connection));
+            assertEquals(0, historicalWarnings.poll(connection));
         }
         verifyNoInteractions(queue);
     }
@@ -193,9 +192,9 @@ class SlowQueueWarningLoggingTest {
         when(queue.put(any(Packet.class))).thenReturn(OutboundQueue.Admission.ENQUEUED);
         when(queue.getSnapshotSize()).thenReturn(1);
         ConnectionContext.require(connection).configureOutboundQueue(queue);
-        ConnectionContext.require(connection).configureSlowConsumingOutboundQueueWarningThreshold(1);
-        var time = installGate(connection, "outboundQueueWarning", 1);
-        var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
+        historicalWarnings.configure(connection, 1, System::nanoTime);
+        var time = installGate(connection, 1);
+        var writer = ZeroWriterImpl.newInstance(mock(EventManager.class), historicalWarnings);
         writer.setNetworkWriterStatistic(mock(NetworkWriterStatistic.class));
         writer.setThreadPoolSize(1);
         writer.onInitialized();
@@ -207,11 +206,11 @@ class SlowQueueWarningLoggingTest {
         time.addAndGet(SlowQueueWarning.REMINDER_INTERVAL_NANOS);
         enqueue(writer, connection, packet);
         assertEquals(2, warnings("Outbound"));
-        verify(ConnectionContext.require(connection), times(3)).pollSlowConsumingOutboundQueueWarning();
+        verify(historicalWarnings, times(3)).poll(connection);
         captures.get(1).setLevel(Level.ERROR);
         context.updateLoggers();
         enqueue(writer, connection, packet);
-        verify(ConnectionContext.require(connection), times(3)).pollSlowConsumingOutboundQueueWarning();
+        verify(historicalWarnings, times(3)).poll(connection);
         verify(queue, times(4)).put(packet);
     }
 
@@ -227,7 +226,7 @@ class SlowQueueWarningLoggingTest {
     void fullQueuesLogBoundedWarningsWithoutStackTracesAndKeepAllDropCounts(boolean bestEffort) throws Exception {
         var connection = spy(ConnectionImpl.newInstance());
         when(connection.isActivated()).thenReturn(true);
-        ConnectionContext.require(connection).configureSlowConsumingOutboundQueueWarningThreshold(0);
+        historicalWarnings.configure(connection, 0, System::nanoTime);
         var time = new AtomicLong();
         setField(connection, "fullQueueWarnings", new ConnectionImpl.FullQueueWarnings(time::get));
         var queue = OutboundQueueImpl.newInstance();
@@ -237,7 +236,7 @@ class SlowQueueWarningLoggingTest {
         queue.put(PacketImpl.newInstance());
         ConnectionContext.require(connection).configureOutboundQueue(queue);
         var stats = mock(NetworkWriterStatistic.class);
-        var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
+        var writer = ZeroWriterImpl.newInstance(mock(EventManager.class), historicalWarnings);
         writer.setNetworkWriterStatistic(stats);
         var packet = PacketImpl.newInstance();
         if (bestEffort) {
@@ -279,7 +278,7 @@ class SlowQueueWarningLoggingTest {
         when(queue.put(any(Packet.class))).thenReturn(OutboundQueue.Admission.ENQUEUED);
         when(queue.put(any(Packet.class))).thenReturn(OutboundQueue.Admission.DROPPED);
         ConnectionContext.require(connection).configureOutboundQueue(queue);
-        var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
+        var writer = ZeroWriterImpl.newInstance(mock(EventManager.class), historicalWarnings);
         writer.setNetworkWriterStatistic(mock(NetworkWriterStatistic.class));
         enqueue(writer, connection, PacketImpl.newInstance());
         assertNull(field(connection, "fullQueueWarnings"));
@@ -307,9 +306,9 @@ class SlowQueueWarningLoggingTest {
             queue.put(PacketImpl.newInstance());
         }
         ConnectionContext.require(connection).configureOutboundQueue(queue);
-        ConnectionContext.require(connection).configureSlowConsumingOutboundQueueWarningThreshold(1);
+        historicalWarnings.configure(connection, 1, System::nanoTime);
         var stats = mock(NetworkWriterStatistic.class);
-        var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
+        var writer = ZeroWriterImpl.newInstance(mock(EventManager.class), historicalWarnings);
         writer.setNetworkWriterStatistic(stats);
         var udp = PacketImpl.newInstance();
         udp.setTransportKind(TransportKind.DATAGRAM);
@@ -343,9 +342,9 @@ class SlowQueueWarningLoggingTest {
                 queue.put(PacketImpl.newInstance());
             }
             ConnectionContext.require(connection).configureOutboundQueue(queue);
-            ConnectionContext.require(connection).configureSlowConsumingOutboundQueueWarningThreshold(1);
+            historicalWarnings.configure(connection, 1, System::nanoTime);
             var stats = mock(NetworkWriterStatistic.class);
-            var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
+            var writer = ZeroWriterImpl.newInstance(mock(EventManager.class), historicalWarnings);
             writer.setNetworkWriterStatistic(stats);
             for (var options : new DeliveryOptions[]{
                     null, DeliveryOptions.important(),
@@ -379,7 +378,7 @@ class SlowQueueWarningLoggingTest {
         queue.enableMonitoring(null, connection.getId(), "TCP");
         ConnectionContext.require(connection).configureOutboundQueue(queue);
         var stats = mock(NetworkWriterStatistic.class);
-        var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
+        var writer = ZeroWriterImpl.newInstance(mock(EventManager.class), historicalWarnings);
         writer.setNetworkWriterStatistic(stats);
         var tcp = PacketImpl.newInstance();
         tcp.setTransportKind(TransportKind.STREAM);
@@ -413,9 +412,9 @@ class SlowQueueWarningLoggingTest {
                     silent ? OutboundQueuePolicy.Decision.REJECT_SILENTLY : OutboundQueuePolicy.Decision.REJECT);
             queue.enableMonitoring(null, connection.getId(), "TCP");
             ConnectionContext.require(connection).configureOutboundQueue(queue);
-            ConnectionContext.require(connection).configureSlowConsumingOutboundQueueWarningThreshold(1);
+            historicalWarnings.configure(connection, 1, System::nanoTime);
             var stats = mock(NetworkWriterStatistic.class);
-            var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
+            var writer = ZeroWriterImpl.newInstance(mock(EventManager.class), historicalWarnings);
             writer.setNetworkWriterStatistic(stats);
             var packet = PacketImpl.newInstance();
             packet.setTransportKind(transport);
@@ -426,7 +425,7 @@ class SlowQueueWarningLoggingTest {
             assertEquals(10, queue.statistics().policyDrops());
             assertEquals(0, queue.getSize());
             verify(stats, times(10)).updateWrittenDroppedPacketsByPolicy(1);
-            verify(ConnectionContext.require(connection), Mockito.never()).pollSlowConsumingOutboundQueueWarning();
+            assertEquals(0, warnings("Outbound"));
             assertEquals(silent ? 0 : 1, appender.events.size());
             if (silent) {
                 assertNull(field(connection, "fullQueueWarnings"));
@@ -479,7 +478,7 @@ class SlowQueueWarningLoggingTest {
      */
     @Test
     void unexpectedWriterFailuresStillLogTheirStackTracesEveryTime() throws Exception {
-        var writer = ZeroWriterImpl.newInstance(mock(EventManager.class));
+        var writer = ZeroWriterImpl.newInstance(mock(EventManager.class), historicalWarnings);
         @SuppressWarnings("unchecked")
         var tickets = (BlockingQueue<Connection>) mock(BlockingQueue.class);
         when(tickets.poll(50, TimeUnit.MILLISECONDS))
@@ -494,6 +493,42 @@ class SlowQueueWarningLoggingTest {
                 && event.getMessage().getFormattedMessage().contains("java.lang.IllegalStateException")
                 && event.getMessage().getFormattedMessage().contains("\tat ")).count()
         );
+    }
+
+    /**
+     * Tests historical diagnostic reads return zero when disabled.
+     */
+    @Test
+    void testGetRemainingSlowConsumingOutboundQueueThresholdZero() {
+        Connection connection = ConnectionImpl.newInstance();
+        historicalWarnings.configure(connection, 0, System::nanoTime);
+        assertEquals(0, historicalWarnings.remaining(connection));
+    }
+
+    /**
+     * Tests historical diagnostic reads at or above the threshold.
+     */
+    @Test
+    void testGetRemainingSlowConsumingOutboundQueueAboveThreshold() {
+        Connection connection = ConnectionImpl.newInstance();
+        OutboundQueue queue = mock(OutboundQueue.class);
+        when(queue.getSnapshotSize()).thenReturn(200);
+        ConnectionContext.require(connection).configureOutboundQueue(queue);
+        historicalWarnings.configure(connection, 100, System::nanoTime);
+        assertEquals(200, historicalWarnings.remaining(connection));
+    }
+
+    /**
+     * Tests historical diagnostic reads below the threshold return zero.
+     */
+    @Test
+    void testGetRemainingSlowConsumingOutboundQueueBelowThreshold() {
+        Connection connection = ConnectionImpl.newInstance();
+        OutboundQueue queue = mock(OutboundQueue.class);
+        when(queue.getSnapshotSize()).thenReturn(50);
+        ConnectionContext.require(connection).configureOutboundQueue(queue);
+        historicalWarnings.configure(connection, 100, System::nanoTime);
+        assertEquals(0, historicalWarnings.remaining(connection));
     }
 
     private long fullWarnings(String direction) {
@@ -513,9 +548,9 @@ class SlowQueueWarningLoggingTest {
                 .count();
     }
 
-    private AtomicLong installGate(Connection connection, String name, int threshold) throws Exception {
+    private AtomicLong installGate(Connection connection, int threshold) {
         var time = new AtomicLong();
-        setField(connection, name, new SlowQueueWarning(threshold, time::get));
+        historicalWarnings.configure(connection, threshold, time::get);
         return time;
     }
 

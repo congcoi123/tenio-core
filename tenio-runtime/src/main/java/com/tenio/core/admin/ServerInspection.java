@@ -153,8 +153,8 @@ public final class ServerInspection {
                     rows.add("Last datagram read age (ms)", "unavailable");
                 }
                 rows.add("Last read age (ms)", age(connection.getLastReadTime()));
-                if (connection.isStream()) {
-                    rows.add("Last reliable stream read age (ms)", age(connection.getLastReliableReadTime()));
+                if (connection.isStream() || connection.isMessage()) {
+                    rows.add("Last reliable receive age (ms)", age(connection.getLastReliableReadTime()));
                 }
                 rows.add("Last write age (ms)", age(connection.getLastWriteTime()));
                 if (queueDiagnostics) {

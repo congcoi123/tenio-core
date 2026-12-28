@@ -46,6 +46,11 @@ coordinates attachment and event delivery. The internal PlayerOwnership and
 ConnectionOwnership capabilities publish binding state on the same instances;
 custom players should extend DefaultPlayer or provide equivalent atomic ownership.
 
+BoundedAdmission starts on-demand virtual authentication tasks without a waiting
+request queue. Its typed submission result distinguishes saturation from an inactive
+or stopping service. CommandDispatcher separately provides the shared bounded
+Player/Room execution layer; provider callbacks do not own decoded-message queues.
+
 ## Installation
 
 Build from the repository root using Java 21 and Maven. See the [installation guide](../README.md#installation) for the 2.0.0 source coordinates.
@@ -71,9 +76,5 @@ See the [changelog](../CHANGELOG.md) for version history.
 
 ## Contributing
 See the [checklist](../CHECKLIST.md) and [contribution guide](../CONTRIBUTING.md).
-
-> Happy coding !
-
-BoundedAdmission starts on-demand virtual authentication tasks without a waiting request queue. CommandDispatcher provides a shared bounded Player/Room execution layer; provider callbacks do not own decoded-message queues.
 
 > Happy coding !

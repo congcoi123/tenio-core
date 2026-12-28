@@ -31,6 +31,7 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.entity.define.result.PlayerRequestRejectionReason;
 import com.tenio.core.event.handler.implement.PlayerEventHandler;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.handler.event.EventDisconnectPlayer;
@@ -38,10 +39,12 @@ import com.tenio.core.handler.event.EventPlayerConnectionResumed;
 import com.tenio.core.handler.event.EventPlayerConnectionRetry;
 import com.tenio.core.handler.event.EventPlayerLogin;
 import com.tenio.core.handler.event.EventReceivedMessageFromPlayer;
+import com.tenio.core.handler.event.EventPlayerRequestRejected;
 import com.tenio.core.handler.event.EventSendMessageToPlayer;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import java.lang.reflect.Field;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -135,6 +138,29 @@ class PlayerEventHandlerTest {
     Connection connection = mock(ConnectionContext.class);
     em.emit(ServerEvent.PLAYER_CONNECTION_RESUMED, player, connection);
     verify(mockEvent).onPlayerConnectionResumed(player, connection);
+  }
+
+  /**
+   * Tests optional rejection dispatch for requests before and after command resolution.
+   *
+   * @throws Exception if the fixture operation fails
+   */
+  @SuppressWarnings("unchecked")
+  @Test
+  void testPlayerRequestRejectedEvent() throws Exception {
+    PlayerEventHandler handler = new PlayerEventHandler();
+    EventManager events = EventManager.newInstance();
+    EventPlayerRequestRejected<Player> observer = mock(EventPlayerRequestRejected.class);
+    Field field = PlayerEventHandler.class.getDeclaredField("eventPlayerRequestRejected");
+    field.setAccessible(true);
+    field.set(handler, observer);
+    handler.initialize(events);
+    events.subscribe();
+    Player player = mock(Player.class);
+    events.emit(ServerEvent.PLAYER_REQUEST_REJECTED, player, PlayerRequestRejectionReason.MAILBOX_FULL, null);
+    events.emit(ServerEvent.PLAYER_REQUEST_REJECTED, player, PlayerRequestRejectionReason.RATE_LIMITED, (short) 42);
+    verify(observer).onPlayerRequestRejected(player, PlayerRequestRejectionReason.MAILBOX_FULL, Optional.empty());
+    verify(observer).onPlayerRequestRejected(player, PlayerRequestRejectionReason.RATE_LIMITED, Optional.of((short) 42));
   }
 
   /**

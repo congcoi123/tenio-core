@@ -40,7 +40,6 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.RejectedExecutionException;
 
 /**
  * The commands' management class.
@@ -89,6 +88,11 @@ public final class ClientCommandManager extends SystemLogger {
     private record CommandMetadata(Class<?> handlerClass, String name, String description) {
     }
 
+    /** Default maximum outstanding work for one Player lane. */
+    public static final int DEFAULT_PLAYER_MAILBOX_CAPACITY = 100;
+    /** Default maximum outstanding work for one Room lane. */
+    public static final int DEFAULT_ROOM_MAILBOX_CAPACITY = 64;
+
     private static final int DISPATCH_CAPACITY = 1024;
     private static final int DISPATCH_CONCURRENCY = 128;
 
@@ -100,7 +104,9 @@ public final class ClientCommandManager extends SystemLogger {
     private volatile CommandDispatcher dispatcher;
     private volatile CommandTiming timing;
     private volatile boolean executionFeatures;
-    private int playerLaneCapacity = Integer.MAX_VALUE;
+    private int playerLaneCapacity = DEFAULT_PLAYER_MAILBOX_CAPACITY;
+    private int roomLaneCapacity = DEFAULT_ROOM_MAILBOX_CAPACITY;
+    private boolean inboundDispatchEnabled;
 
     /** Creates a manager that reads TenIO annotations through Java reflection. */
     public ClientCommandManager() {
@@ -131,12 +137,6 @@ public final class ClientCommandManager extends SystemLogger {
         // gets command data
         var binding = annotations.find(command.getClass(), ClientCommand.class);
         if (binding != null) {
-            if (binding.mailboxCapacity() <= 0) {
-                throw new IllegalArgumentException("Command mailbox capacity must be positive");
-            }
-            if (binding.execution() == ExecutionMode.PLAYER) {
-                playerLaneCapacity = Math.min(playerLaneCapacity, binding.mailboxCapacity());
-            }
             if (binding.execution() != ExecutionMode.INLINE && dispatcher == null) {
                 dispatcher = new CommandDispatcher(DISPATCH_CAPACITY, DISPATCH_CONCURRENCY);
                 executionFeatures = true;
@@ -273,9 +273,10 @@ public final class ClientCommandManager extends SystemLogger {
      * @param code    The messaged used to invoke the command
      * @param player  The receiver which gets command from its client
      * @param message The message as command
+     * @return false only when the command rate limit rejects the request; not a completion receipt
      */
-    public void invoke(Short code, Player player, DataCollection message) {
-        invokeInternal(code, player, message, null);
+    public boolean invoke(Short code, Player player, DataCollection message) {
+        return invokeInternal(code, player, message, null);
     }
 
     /**
@@ -290,31 +291,56 @@ public final class ClientCommandManager extends SystemLogger {
      * @param manager the runtime connection authority
      * @param connection the actual sending connection
      * @param binding the exact authenticated ownership generation captured on admission
+     * @return false only when the command rate limit rejects the request; not a completion receipt
      * @since 2.0.0
      */
-    public void invokeAuthenticated(Short code, Player player, DataCollection message, PlayerLifecycleManager manager,
+    public boolean invokeAuthenticated(Short code, Player player, DataCollection message, PlayerLifecycleManager manager,
             Connection connection, Binding binding) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(manager, "manager");
         Objects.requireNonNull(connection, "connection");
         Objects.requireNonNull(binding, "binding");
-        invokeInternal(code, player, message, new InvocationOwner(manager, connection, binding));
+        return invokeInternal(code, player, message, new InvocationOwner(manager, connection, binding));
     }
 
-    private void invokeInternal(Short code, Player player, DataCollection message, InvocationOwner owner) {
+    private boolean invokeInternal(Short code, Player player, DataCollection message, InvocationOwner owner) {
         var handler = getHandler(code);
         if (handler == null || (owner != null && !owner.current(player))) {
-            return;
+            return true;
         }
         var activeLimits = limits;
-        if (activeLimits == null || !activeLimits.enabled()
-                || activeLimits.allow(code, player == null ? null : player.getIdentity())) {
-            if (executionFeatures) {
-                dispatch(handler, player, message, owner);
-            } else if (owner == null || owner.current(player)) {
-                runWithOwner(owner, player, () -> handler.execute(player, message));
-            }
+        if (activeLimits != null && activeLimits.enabled()
+                && !activeLimits.allow(code, player == null ? null : player.getIdentity())) {
+            return false;
         }
+        if (executionFeatures) {
+            dispatch(handler, player, message, owner);
+        } else if (owner == null || owner.current(player)) {
+            runWithOwner(owner, player, () -> handler.execute(player, message));
+        }
+        return true;
+    }
+
+    /**
+     * Configures the outstanding-work limits for every ordered execution lane of each scope.
+     * Call once during server setup, before processing requests. The shared dispatcher still
+     * enforces its independent global capacity and worker limit.
+     *
+     * @param playerCapacity positive queued plus running limit for each Player
+     * @param roomCapacity positive queued plus running limit for each Room
+     * @throws IllegalArgumentException if either capacity is not positive
+     * @throws IllegalStateException if inbound dispatch has already started
+     * @since 2.0.0
+     */
+    public void configureMailboxCapacities(int playerCapacity, int roomCapacity) {
+        if (playerCapacity <= 0 || roomCapacity <= 0) {
+            throw new IllegalArgumentException("Player and Room mailbox capacities must be positive");
+        }
+        if (inboundDispatchEnabled) {
+            throw new IllegalStateException("Mailbox capacities cannot change after inbound dispatch starts");
+        }
+        playerLaneCapacity = playerCapacity;
+        roomLaneCapacity = roomCapacity;
     }
 
     /**
@@ -322,6 +348,7 @@ public final class ClientCommandManager extends SystemLogger {
      * Received events and commands use the same bounded execution service.
      */
     public void enableInboundDispatch() {
+        inboundDispatchEnabled = true;
         if (dispatcher == null) {
             dispatcher = new CommandDispatcher(DISPATCH_CAPACITY, DISPATCH_CONCURRENCY);
         }
@@ -333,19 +360,16 @@ public final class ClientCommandManager extends SystemLogger {
      * The caller supplies generation validation; no provider callback waits for application code.
      * @param player authenticated Player at admission
      * @param connection actual sending connection
-     * @param capacity maximum outstanding work for the lane
      * @param work the validated processing callback
-     * @return true when the common dispatcher accepts the work
+     * @throws CommandMailboxFullException if admission is full or the dispatcher is stopped
      */
-    public boolean submitInbound(Player player, Connection connection, int capacity, Runnable work) {
+    public void submitInbound(Player player, Connection connection, Runnable work) {
         var active = dispatcher;
-        if (active == null) {
-            return false;
-        }
         var incarnation = PlayerOwnership.incarnationOf(player).orElse(null);
-        return active.submit(new Lane(ExecutionMode.PLAYER,
-                incarnation == null ? connection.getId() : incarnation),
-                Math.min(capacity, playerLaneCapacity), work);
+        if (active == null || !active.submit(new Lane(ExecutionMode.PLAYER,
+                incarnation == null ? connection.getId() : incarnation), playerLaneCapacity, work)) {
+            throw new CommandMailboxFullException("Player execution mailbox is full or stopped");
+        }
     }
 
     /**
@@ -429,9 +453,14 @@ public final class ClientCommandManager extends SystemLogger {
         var detached = message == null
                 ? null
                 : DataUtility.binariesToCollection(message.getType(), message.toBinaries());
+        int laneCapacity = switch (mode) {
+            case PLAYER -> playerLaneCapacity;
+            case ROOM -> roomLaneCapacity;
+            default -> 1; // Independent concurrent work has its own unique lane.
+        };
         boolean accepted = active.submit(
                 key,
-                binding.mailboxCapacity(),
+                laneCapacity,
                 () -> {
                     // A replacement connection or room change invalidates previously admitted mutations.
                     if ((owner != null && !owner.current(player)) || (player != null
@@ -446,7 +475,7 @@ public final class ClientCommandManager extends SystemLogger {
                 }
         );
         if (!accepted) {
-            throw new RejectedExecutionException("Client command mailbox is full");
+            throw new CommandMailboxFullException("Client command mailbox is full");
         }
     }
 
@@ -496,7 +525,9 @@ public final class ClientCommandManager extends SystemLogger {
         dispatcher = null;
         timing = null;
         executionFeatures = false;
-        playerLaneCapacity = Integer.MAX_VALUE;
+        playerLaneCapacity = DEFAULT_PLAYER_MAILBOX_CAPACITY;
+        roomLaneCapacity = DEFAULT_ROOM_MAILBOX_CAPACITY;
+        inboundDispatchEnabled = false;
         commands.clear();
         metadata.clear();
         if (limits != null) {

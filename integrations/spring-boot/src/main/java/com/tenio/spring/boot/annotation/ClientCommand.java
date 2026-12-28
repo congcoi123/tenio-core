@@ -69,14 +69,6 @@ public @interface ClientCommand {
     ExecutionMode execution() default ExecutionMode.INLINE;
 
     /**
-     * Limits the pending command invocations on each execution lane.
-     *
-     * @return the maximum pending command count per execution lane
-     */
-    @AliasFor(annotation = com.tenio.core.bootstrap.annotation.ClientCommand.class, attribute = "mailboxCapacity")
-    int mailboxCapacity() default com.tenio.core.bootstrap.annotation.ClientCommand.DEFAULT_MAILBOX_CAPACITY;
-
-    /**
      * Names the command in diagnostic output.
      *
      * @return the display name for command diagnostics

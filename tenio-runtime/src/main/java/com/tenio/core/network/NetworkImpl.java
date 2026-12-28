@@ -444,11 +444,6 @@ public final class NetworkImpl extends AbstractManager implements Network {
   }
 
   @Override
-  public void setConnectionSlowConsumingOutboundQueueWarningThreshold(int threshold) {
-    connectionManager.configureSlowConsumingOutboundQueueWarningThreshold(threshold);
-  }
-
-  @Override
   public void setConnectionOutboundQueuePolicy(OutboundQueuePolicy outboundQueuePolicy) {
     connectionManager.configureOutboundQueuePolicy(outboundQueuePolicy);
   }

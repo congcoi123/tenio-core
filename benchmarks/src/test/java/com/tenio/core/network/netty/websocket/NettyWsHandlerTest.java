@@ -483,5 +483,6 @@ class NettyWsHandlerTest {
     assertDoesNotThrow(() -> handler.channelRead(ctx, frame));
 
     verify(networkReaderStatistic).updateReadDroppedPackets(1);
+    verify(connection, never()).close();
   }
 }

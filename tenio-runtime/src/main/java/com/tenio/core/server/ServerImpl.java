@@ -535,7 +535,6 @@ public final class ServerImpl extends SystemLogger implements Server {
         }
         network.setConnectionOutboundQueuePolicy(outboundQueuePolicy);
         network.setConnectionOutboundQueueSize(configuration.getInt(CoreConfigurationType.PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE));
-        network.setConnectionSlowConsumingOutboundQueueWarningThreshold(configuration.getInt(CoreConfigurationType.PROP_SLOW_CONSUMING_WARNING_CONNECTION_RESPONSE_THRESHOLD));
 
         DatagramPacketPolicy datagramPacketPolicy = bootstrapHandler.getBeanByClazz(DatagramPacketPolicy.class);
         if (datagramPacketPolicy == null) {
@@ -564,8 +563,13 @@ public final class ServerImpl extends SystemLogger implements Server {
     private void setupInternalProcessorService(Configuration configuration, BootstrapHandler bootstrapHandler) {
         var commandPolicy = bootstrapHandler.getBeanByClazz(ClientCommandPolicy.class);
         connectionLifecycle.configureClientCommands(clientCommandManager, commandPolicy);
-        connectionLifecycle.configureInboundCapacity(configuration.get(CoreConfigurationType.PROP_MAX_PENDING_PLAYER_COMMANDS) == null
-                ? 100 : configuration.getInt(CoreConfigurationType.PROP_MAX_PENDING_PLAYER_COMMANDS));
+        connectionLifecycle.configureMailboxCapacities(
+                configuration.get(CoreConfigurationType.PROP_MAX_PENDING_PLAYER_COMMANDS) == null
+                        ? ClientCommandManager.DEFAULT_PLAYER_MAILBOX_CAPACITY
+                        : configuration.getInt(CoreConfigurationType.PROP_MAX_PENDING_PLAYER_COMMANDS),
+                configuration.get(CoreConfigurationType.PROP_MAX_PENDING_ROOM_COMMANDS) == null
+                        ? ClientCommandManager.DEFAULT_ROOM_MAILBOX_CAPACITY
+                        : configuration.getInt(CoreConfigurationType.PROP_MAX_PENDING_ROOM_COMMANDS));
         boolean registeredCommands = clientCommandManager != null && !clientCommandManager.getHandlers().isEmpty();
         boolean commandMode = commandPolicy != null && registeredCommands;
         if (isInfoEnabled()) {

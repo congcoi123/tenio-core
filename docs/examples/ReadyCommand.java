@@ -43,7 +43,6 @@ import java.util.Map;
         name = "ready",
         profile = "capabilities-example",
         execution = ExecutionMode.ROOM,
-        mailboxCapacity = 64,
         requestsPerSecond = 2,
         burst = 4)
 public final class ReadyCommand extends AbstractClientCommandHandler<Player, DataCollection> {

@@ -29,6 +29,7 @@ import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.implement.HistoricalOutboundWarnings;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
@@ -53,13 +54,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWriter {
 
     private final AtomicInteger id;
+    private final HistoricalOutboundWarnings historicalWarnings;
     private ConnectionTicketsQueueManager connectionTicketsQueueManager;
     private NetworkWriterStatistic networkWriterStatistic;
     private BinaryPacketEncoder binaryPacketEncoder;
     private LegacyWritableRetryScheduler writableRetryScheduler;
 
-    private ZeroWriterImpl(EventManager eventManager) {
+    private ZeroWriterImpl(EventManager eventManager, HistoricalOutboundWarnings historicalWarnings) {
         super(eventManager);
+        this.historicalWarnings = historicalWarnings;
         id = new AtomicInteger(0);
         setName("writer");
     }
@@ -71,7 +74,18 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
      * @return a new instance of {@link ZeroWriter}
      */
     public static ZeroWriter newInstance(EventManager eventManager) {
-        return new ZeroWriterImpl(eventManager);
+        return new ZeroWriterImpl(eventManager, new HistoricalOutboundWarnings());
+    }
+
+    /**
+     * Creates a historical writer with an explicitly configured backlog-warning fixture.
+     *
+     * @param eventManager event manager
+     * @param historicalWarnings benchmark-only warning configuration
+     * @return the historical writer
+     */
+    public static ZeroWriter newInstance(EventManager eventManager, HistoricalOutboundWarnings historicalWarnings) {
+        return new ZeroWriterImpl(eventManager, historicalWarnings);
     }
 
     private WriterHandler createSocketWriterHandler() {
@@ -240,7 +254,7 @@ public final class ZeroWriterImpl extends AbstractZeroEngine implements ZeroWrit
 
     private void warnSlowQueue(Connection connection) {
         if (isWarnEnabled()) {
-            int remaining = ConnectionContext.require(connection).pollSlowConsumingOutboundQueueWarning();
+            int remaining = historicalWarnings.poll(connection);
             if (remaining > 0) {
                 warn("[Slow Consuming Outbound Queue] Remaining: ", remaining, " > ", connection);
             }

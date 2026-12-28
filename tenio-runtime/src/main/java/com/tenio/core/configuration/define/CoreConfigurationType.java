@@ -97,18 +97,24 @@ public enum CoreConfigurationType implements ConfigurationType {
    */
   PROP_MAX_CONCURRENT_ADMISSIONS("max-concurrent-admissions"),
   /**
-   * Delay between main-connection keepalive scans, in seconds. Scheduling requires
+   * Delay between primary-connection receive-timeout scans, in seconds. Scheduling requires
    * both a positive interval and a positive receive timeout; zero disables it.
    *
-   * @since 0.7.4
+   * @since 2.0.0
    */
-  INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN("main-connection-keepalive-scan-interval"),
+  INTERVAL_PRIMARY_CONNECTION_RECEIVE_SCAN("primary-connection-receive-scan-interval-seconds"),
   /**
    * Sets the maximum outstanding messages in an authenticated Player execution lane.
    *
    * @since 2.0.0
    */
   PROP_MAX_PENDING_PLAYER_COMMANDS("max-pending-player-commands"),
+  /**
+   * Sets the maximum outstanding invocations in each shared Room execution lane.
+   *
+   * @since 2.0.0
+   */
+  PROP_MAX_PENDING_ROOM_COMMANDS("max-pending-room-commands"),
   /**
    * Sets the maximum number of pending responses in an outbound queue. Notes that every {@link Connection} has
    * its own queue, and this setting applies for all of them.
@@ -118,12 +124,6 @@ public enum CoreConfigurationType implements ConfigurationType {
    * @see OutboundQueue.Admission
    */
   PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE("max-connection-response-queue-size"),
-  /**
-   * Sets the threshold value to show warning when it slowly consumes the {@link Connection} outbound queue.
-   *
-   * @since 2.0.0
-   */
-  PROP_SLOW_CONSUMING_WARNING_CONNECTION_RESPONSE_THRESHOLD("slow-consuming-warning-connection-response-threshold"),
   /**
    * Determines whether a disconnected connection could be held for a while or be removed
    * immediately.
@@ -142,9 +142,10 @@ public enum CoreConfigurationType implements ConfigurationType {
    */
   PROP_MAX_PLAYER_IDLE_TIME("max-player-idle-time"),
   /**
-   * Maximum main-connection silence for an authenticated player connection, in seconds.
+   * Maximum reliable receive silence for an authenticated primary Stream or Message connection, in seconds.
+   * @since 2.0.0
    */
-  PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS("main-connection-keepalive-timeout-seconds"),
+  PROP_PRIMARY_CONNECTION_RECEIVE_TIMEOUT_SECONDS("primary-connection-receive-timeout-seconds"),
   /**
    * Sets packet compression threshold in bytes at that the packet will be compressed.
    */

@@ -23,6 +23,21 @@ Local source version. Publication is pending.
   `EventConnectionEstablishedResult.onConnectionEstablishedResult(ConnectionAdmission<D>)`.
   Expected address-policy rejections are typed results rather than exceptions;
   `isRefused()` also identifies server Player capacity rejection.
+- Remove the empty `Manager` marker interface. Individual manager contracts and
+  shared runtime manager behavior remain unchanged.
+- Move command mailbox capacity from `@ClientCommand` to the server's shared
+  Player and Room execution configuration. Full application mailboxes reject the
+  new request without disconnecting the authenticated connection.
+- Report live admission-capacity exhaustion through existing connection and Datagram result
+  events, with bounded warning fallback only when no corresponding observer is registered.
+- Generalize primary connection receive timeout to Stream and Message; rename
+  the two timing settings, keep the default disabled and exclude Datagram activity.
+- Retire the obsolete slow outbound backlog warning setting and runtime state. Actual
+  capacity and policy rejection warnings and counters remain; historical warning
+  behavior is confined to the Zero benchmark fixtures.
+- Expose optional `EventPlayerRequestRejected` for mailbox and rate-limit refusals,
+  with command code when available, fenced replies and DEBUG fallback only when no
+  observer is registered.
 
 ### Networking and execution
 

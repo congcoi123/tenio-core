@@ -29,7 +29,7 @@ import com.tenio.core.entity.define.result.AccessDatagramChannelResult;
 import com.tenio.core.network.entity.connection.Connection;
 
 /**
- * When the server responds to the request from client side which requires using the UDP channel.
+ * Observes an attempt to obtain a Datagram companion, including admission-capacity refusal.
  *
  * @param <P> player type
  */
@@ -37,14 +37,16 @@ import com.tenio.core.network.entity.connection.Connection;
 public interface EventAccessDatagramChannelRequestValidationResult<P extends Player> {
 
     /**
-     * When the server responds to the request from client side which requires using the UDP channel.
+     * Observes an attempt to obtain a Datagram companion, including admission-capacity refusal.
      *
-     * @param player  the instance of {@link Player} (nullable) which requires using UDP channel
-     * @param udpConv the UDP convey ID created when it is successfully accessed to the UDP channel
-     *                , otherwise it can be left as {@link Connection#EMPTY_DATAGRAM_CONVEY_ID}
-     * @param result  the responded {@link AccessDatagramChannelResult} from the server, if the result
-     *                equals to {@link AccessDatagramChannelResult#PLAYER_NOT_FOUND} then the returned
-     *                player is empty, otherwise it is present
+     * A concurrency refusal occurs before authentication on the admitting transport thread.
+     * Keep that callback short, nonblocking and thread-safe; there is no authenticated reply route.
+     *
+     * @param player  the resolved {@link Player}, or null for PLAYER_NOT_FOUND and
+     *                REACHED_MAX_CONCURRENT_ADMISSIONS
+     * @param udpConv the Datagram convey ID on success, otherwise
+     *                {@link Connection#EMPTY_DATAGRAM_CONVEY_ID}
+     * @param result  the exact {@link AccessDatagramChannelResult}
      * @see EventAccessDatagramChannelRequestValidation
      */
     void onAccessDatagramChannelRequestValidationResult(P player, int udpConv, AccessDatagramChannelResult result);

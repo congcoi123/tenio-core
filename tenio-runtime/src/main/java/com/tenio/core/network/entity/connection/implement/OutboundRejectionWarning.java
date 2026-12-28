@@ -28,51 +28,44 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
 /**
- * Per-connection, per-direction warning gate. Queue observations below the threshold rearm the gate;
- * sustained congestion allows one warning every 30 seconds. No timer or background task is used.
- * The gate is created only when a positive warning threshold is configured.
+ * Rate-limits actual outbound capacity or policy rejection warnings per connection.
+ * The first rejection warns immediately, then at most once per 30 seconds.
+ * No backlog threshold, background task or timer is required.
+ *
+ * @since 2.0.0
  */
-final class SlowQueueWarning {
+final class OutboundRejectionWarning {
 
-    static final long REMINDER_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(30);
-
-    private final int threshold;
+    private static final long REMINDER_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(30);
     private final LongSupplier clock;
-    private volatile boolean congested;
+    private volatile boolean warned;
     private volatile long lastWarningNanos;
 
-    SlowQueueWarning(int threshold) {
-        this(threshold, System::nanoTime);
-    }
-
-    SlowQueueWarning(int threshold, LongSupplier clock) {
-        this.threshold = threshold;
+    /**
+     * Creates a gate using the supplied monotonic clock.
+     *
+     * @param clock monotonic nanosecond clock
+     */
+    OutboundRejectionWarning(LongSupplier clock) {
         this.clock = clock;
     }
 
-    int threshold() {
-        return threshold;
-    }
-
-    boolean shouldWarn(int depth) {
-        if (depth < threshold) {
-            if (congested) {
-                synchronized (this) {
-                    congested = false;
-                }
-            }
-            return false;
-        }
+    /**
+     * Reserves the next available warning slot.
+     *
+     * @return true when the actual rejection should be logged
+     */
+    boolean shouldWarn() {
         long now = clock.getAsLong();
-        if (congested && now - lastWarningNanos < REMINDER_INTERVAL_NANOS) {
+        if (warned && now - lastWarningNanos < REMINDER_INTERVAL_NANOS) {
             return false;
         }
         synchronized (this) {
-            if (congested && now - lastWarningNanos < REMINDER_INTERVAL_NANOS) {
+            if (warned && now - lastWarningNanos < REMINDER_INTERVAL_NANOS) {
                 return false;
             }
             lastWarningNanos = now;
-            congested = true;
+            warned = true;
             return true;
         }
     }

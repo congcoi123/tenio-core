@@ -31,6 +31,7 @@ import com.tenio.core.admin.OperationalHistory;
 import com.tenio.core.api.ServerApi;
 import com.tenio.core.command.client.AuthenticatedCommandScope;
 import com.tenio.core.command.client.ClientCommandManager;
+import com.tenio.core.command.client.CommandMailboxFullException;
 import com.tenio.core.command.client.ClientCommandPolicy;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
@@ -38,6 +39,8 @@ import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerLeaveRoomMode;
 import com.tenio.core.entity.define.result.AccessDatagramChannelResult;
+import com.tenio.core.entity.define.result.PlayerRequestRejectionReason;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry.Binding;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
@@ -49,6 +52,7 @@ import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.datagram.DatagramChannelManager;
 import com.tenio.core.manager.AbstractManager;
 import com.tenio.core.service.admission.BoundedAdmission;
+import com.tenio.core.service.admission.BoundedAdmission.SubmissionResult;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.recovery.RecoveryPolicy;
 import com.tenio.core.server.player.PlayerLifecycleManager;
@@ -58,7 +62,8 @@ import java.io.IOException;
 import java.net.SocketAddress;
 import java.time.Duration;
 import java.util.Optional;
-import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Coordinates connection authentication, recovery, Datagram association and message routing without a processor request queue.
@@ -75,6 +80,8 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
     /** Default maximum live authentication tasks, not a worker count. */
     public static final int DEFAULT_ADMISSION_CAPACITY = 256;
     private static final Duration SHUTDOWN_TIMEOUT = Duration.ofSeconds(10);
+    private static final long ADMISSION_WARNING_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(30);
+    private final AtomicLong lastAdmissionWarning = new AtomicLong(Long.MIN_VALUE);
     private int admissionCapacity = DEFAULT_ADMISSION_CAPACITY;
     private BoundedAdmission admission;
     private NetworkReaderStatistic readerStatistics;
@@ -83,8 +90,6 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
     private RecoveryManager recoveryManager;
     private RecoveryPolicy recoveryPolicy;
     private ClientCommandManager clientCommandManager;
-    private static final int DEFAULT_PLAYER_CAPACITY = 100;
-    private int inboundCapacity = DEFAULT_PLAYER_CAPACITY;
     private ClientCommandPolicy clientCommandPolicy;
     // Established once before worker publication. No registry queries on the disabled receive path.
     private boolean automaticClientCommands;
@@ -172,8 +177,11 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
         admissionCapacity = capacity;
     }
 
-    private boolean admit(Runnable task) {
-        return admission != null && admission.submit(() -> {
+    private SubmissionResult admit(Runnable task) {
+        if (admission == null) {
+            return SubmissionResult.NOT_ACCEPTING;
+        }
+        return admission.submit(() -> {
             try {
                 task.run();
             } catch (RuntimeException | Error failure) {
@@ -201,6 +209,26 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
         }
     }
 
+    private void notifyAdmissionCapacity(ServerEvent event, Object... params) {
+        if (eventManager.hasSubscriber(event)) {
+            try {
+                eventManager.emit(event, params);
+            } catch (RuntimeException failure) {
+                if (isErrorEnabled()) {
+                    error(failure, "Admission capacity observer failed");
+                }
+            }
+        } else if (isWarnEnabled()) {
+            long now = System.nanoTime();
+            long previous = lastAdmissionWarning.get();
+            if ((previous == Long.MIN_VALUE || now - previous >= ADMISSION_WARNING_INTERVAL_NANOS)
+                    && lastAdmissionWarning.compareAndSet(previous, now)) {
+                warn("ADMISSION CAPACITY", "Reached max-concurrent-admissions=", admissionCapacity,
+                        "; rejected admissions=", admission.rejectedCount());
+            }
+        }
+    }
+
     private boolean admissionClosed() {
         return admission != null && admission.isClosed();
     }
@@ -211,17 +239,25 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
             eventManager.on(ServerEvent.CONNECTION_REQUESTED, params -> {
                 var connection = (Connection) params[0];
                 var message = (DataCollection) params[1];
-                if (!admit(() -> {
+                var result = admit(() -> {
                     try {
                         processLogin(connection, message);
                     } catch (RuntimeException | Error failure) {
                         closeRejectedAdmission(connection);
                         throw failure;
                     }
-                })) {
+                });
+                if (result != SubmissionResult.ACCEPTED) {
                     accountRejectedAdmission();
-                    // Initial admission reservation cannot be left stranded.
-                    closeRejectedAdmission(connection);
+                    // Initial admission reservation cannot be left stranded, even if an observer fails.
+                    try {
+                        if (result == SubmissionResult.SATURATED) {
+                            notifyAdmissionCapacity(ServerEvent.CONNECTION_ESTABLISHED_RESULT,
+                                    ConnectionAdmission.admissionCapacityRefused(connection, message));
+                        }
+                    } finally {
+                        closeRejectedAdmission(connection);
+                    }
                 }
                 return null;
             });
@@ -249,9 +285,15 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
                 var datagramChannel = (DatagramSender) params[0];
                 var remoteAddress = (SocketAddress) params[1];
                 var message = (DataCollection) params[2];
-                if (!admit(() -> processDatagramAccess(datagramChannel, remoteAddress, message))) {
-                    // Datagram admission is unreliable; a saturated endpoint rejects the request.
+                var result = admit(() -> processDatagramAccess(datagramChannel, remoteAddress, message));
+                if (result != SubmissionResult.ACCEPTED) {
                     accountRejectedAdmission();
+                    if (result == SubmissionResult.SATURATED) {
+                        // No authenticated Player or return association has been resolved.
+                        notifyAdmissionCapacity(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
+                                null, Connection.EMPTY_DATAGRAM_CONVEY_ID,
+                                AccessDatagramChannelResult.REACHED_MAX_CONCURRENT_ADMISSIONS);
+                    }
                 }
                 return null;
             });
@@ -573,11 +615,14 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
     // when it is being handled in the connection established phase
     // The common Player execution lane owns decoded message ordering.
     @Override
-    public void configureInboundCapacity(int capacity) {
-        if (capacity <= 0 || admission != null) {
-            throw new IllegalArgumentException("Positive Player lane capacity required before initialization");
+    public void configureMailboxCapacities(int playerCapacity, int roomCapacity) {
+        if (admission != null) {
+            throw new IllegalStateException("Configure mailbox capacities before initialization");
         }
-        inboundCapacity = capacity;
+        if (clientCommandManager == null) {
+            clientCommandManager = new ClientCommandManager();
+        }
+        clientCommandManager.configureMailboxCapacities(playerCapacity, roomCapacity);
     }
 
     private boolean submitIncoming(Connection connection, DataCollection message) {
@@ -596,13 +641,20 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
         if (playerLifecycle != null && !playerLifecycle.isCurrent(player, connection, owner)) {
             return true;
         }
-        return clientCommandManager.submitInbound(player, connection, inboundCapacity, () -> {
-            if (!admissionClosed() && connection.isActivated()
-                    && player.getConnection().orElse(null) == connection
-                    && (playerLifecycle == null || playerLifecycle.isCurrent(player, connection, owner))) {
-                processConnectionReadMessage(connection, message);
-            }
-        });
+        try {
+            clientCommandManager.submitInbound(player, connection, () -> {
+                if (!admissionClosed() && connection.isActivated()
+                        && player.getConnection().orElse(null) == connection
+                        && (playerLifecycle == null || playerLifecycle.isCurrent(player, connection, owner))) {
+                    processConnectionReadMessage(connection, message);
+                }
+            });
+            return true;
+        } catch (CommandMailboxFullException full) {
+            // The ingress counts this rejected message once and keeps the connection.
+            notifyRequestRejected(player, connection, owner, PlayerRequestRejectionReason.MAILBOX_FULL, null);
+            return false;
+        }
     }
 
     private void processConnectionReadMessage(Connection connection, DataCollection message) {
@@ -682,16 +734,45 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
             return;
         }
         try {
-            if (playerLifecycle == null) {
-                clientCommandManager.invoke(command.code(), player, command.content());
-            } else {
-                clientCommandManager.invokeAuthenticated(command.code(), player, command.content(),
-                        playerLifecycle, connection, owner);
+            boolean notRateLimited = playerLifecycle == null
+                    ? clientCommandManager.invoke(command.code(), player, command.content())
+                    : clientCommandManager.invokeAuthenticated(command.code(), player, command.content(),
+                            playerLifecycle, connection, owner);
+            if (!notRateLimited) {
+                notifyRequestRejected(player, connection, owner, PlayerRequestRejectionReason.RATE_LIMITED,
+                        command.code());
             }
-        } catch (RejectedExecutionException full) {
+        } catch (CommandMailboxFullException full) {
             accountRejectedAdmission();
+            notifyRequestRejected(player, connection, owner, PlayerRequestRejectionReason.MAILBOX_FULL,
+                    command.code());
+        }
+    }
+
+    private void notifyRequestRejected(Player player, Connection connection, Binding owner,
+                                       PlayerRequestRejectionReason reason, Short commandCode) {
+        if (admissionClosed() || !connection.isActivated() || player.getConnection().orElse(null) != connection
+                || (playerLifecycle != null && !playerLifecycle.isCurrent(player, connection, owner))) {
+            return;
+        }
+        if (!eventManager.hasSubscriber(ServerEvent.PLAYER_REQUEST_REJECTED)) {
             if (isDebugEnabled()) {
-                debug("CLIENT_COMMAND", "Rejected command: execution mailbox is full");
+                debug("CLIENT_COMMAND", "Rejected request: ", reason, " command: ", commandCode);
+            }
+            return;
+        }
+        // Do not enqueue another callback into the already saturated mailbox. The application must
+        // keep this synchronous notification short and nonblocking. Replies remain generation-fenced.
+        try {
+            Runnable notify = () -> eventManager.emit(ServerEvent.PLAYER_REQUEST_REJECTED, player, reason, commandCode);
+            if (playerLifecycle == null) {
+                notify.run();
+            } else {
+                AuthenticatedCommandScope.runIfCurrent(playerLifecycle, player, connection, owner, notify);
+            }
+        } catch (RuntimeException failure) {
+            if (isErrorEnabled()) {
+                error(failure, "Player request rejection observer failed");
             }
         }
     }

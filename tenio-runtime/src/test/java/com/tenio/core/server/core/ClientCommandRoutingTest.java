@@ -29,9 +29,11 @@ import com.tenio.common.data.DataUtility;
 import com.tenio.core.api.ServerApi;
 import com.tenio.core.command.client.AbstractClientCommandHandler;
 import com.tenio.core.command.client.ClientCommandManager;
+import com.tenio.core.command.client.CommandMailboxFullException;
 import com.tenio.core.command.client.ClientCommandPolicy;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
+import com.tenio.core.entity.define.result.PlayerRequestRejectionReason;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
@@ -44,12 +46,10 @@ import org.junit.jupiter.api.Test;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.RejectedExecutionException;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -86,6 +86,7 @@ class ClientCommandRoutingTest {
     void setUp() {
         processor = ConnectionLifecycleImpl.newInstance(events, mock(ServerApi.class), mock(DatagramChannelManager.class));
         processor.setPlayerManager(players);
+        when(connection.isActivated()).thenReturn(true);
         when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
         when(connection.getName()).thenReturn("alice");
         when(players.getPlayerByIdentity("alice")).thenReturn(player);
@@ -146,6 +147,7 @@ class ClientCommandRoutingTest {
         configureCommands();
         var payload = DataUtility.newZeroMap().putString("text", "hello");
         when(policy.applyPolicy(message)).thenReturn(new ClientCommandPolicy.CommandRequest((short) 42, payload));
+        when(commands.invoke((short) 42, player, payload)).thenReturn(true);
         receive();
         verify(commands).invoke((short) 42, player, payload);
         verify(events, never()).emit(eq(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER), any(), any());
@@ -202,14 +204,50 @@ class ClientCommandRoutingTest {
     void fullMailboxDoesNotFallBackOrTerminateReceiveProcessing() throws Exception {
         configureCommands();
         when(policy.applyPolicy(message)).thenReturn(new ClientCommandPolicy.CommandRequest((short) 42, message));
-        doThrow(new RejectedExecutionException())
-                .doNothing()
-                .when(commands)
-                .invoke((short) 42, player, message);
+        when(events.hasSubscriber(ServerEvent.PLAYER_REQUEST_REJECTED)).thenReturn(true);
+        when(commands.invoke((short) 42, player, message))
+                .thenThrow(new CommandMailboxFullException("full"))
+                .thenReturn(true);
         receive();
         receive();
         verify(commands, times(2)).invoke((short) 42, player, message);
-        verifyNoInteractions(events);
+        verify(events).emit(ServerEvent.PLAYER_REQUEST_REJECTED, player,
+                PlayerRequestRejectionReason.MAILBOX_FULL, (short) 42);
+        verify(events, never()).emit(eq(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER), any(), any());
+    }
+
+    /**
+     * Rate-limited commands notify the optional handler with the resolved code, never the message event.
+     *
+     * @throws Exception if the fixture operation fails
+     */
+    @Test
+    void rateLimitedRequestNotifiesOnlyTheRejectionEvent() throws Exception {
+        configureCommands();
+        when(policy.applyPolicy(message)).thenReturn(new ClientCommandPolicy.CommandRequest((short) 42, message));
+        when(commands.invoke((short) 42, player, message)).thenReturn(false);
+        when(events.hasSubscriber(ServerEvent.PLAYER_REQUEST_REJECTED)).thenReturn(true);
+        receive();
+        verify(events).emit(ServerEvent.PLAYER_REQUEST_REJECTED, player,
+                PlayerRequestRejectionReason.RATE_LIMITED, (short) 42);
+        verify(events, never()).emit(eq(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER), any(), any());
+        verify(connection, never()).close();
+    }
+
+    /**
+     * Without a rejection handler, rejected requests remain ignored without emitting an event.
+     *
+     * @throws Exception if the fixture operation fails
+     */
+    @Test
+    void noRejectionHandlerDoesNotEmitAnEventOrCloseConnection() throws Exception {
+        configureCommands();
+        when(policy.applyPolicy(message)).thenReturn(new ClientCommandPolicy.CommandRequest((short) 42, message));
+        when(commands.invoke((short) 42, player, message)).thenReturn(false);
+        receive();
+        verify(events).hasSubscriber(ServerEvent.PLAYER_REQUEST_REJECTED);
+        verify(events, never()).emit(eq(ServerEvent.PLAYER_REQUEST_REJECTED), any(), any(), any());
+        verify(connection, never()).close();
     }
 
     /**

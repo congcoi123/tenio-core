@@ -49,7 +49,15 @@ public enum ConnectionEstablishedResult {
      * Admission refused because the remote address has exhausted its concurrent connection limit.
      * No Connection is registered.
      */
-    REACHED_MAX_CONNECTION_PER_IP;
+    REACHED_MAX_CONNECTION_PER_IP,
+    /**
+     * Admission refused because live login, recovery and Datagram authentication tasks
+     * reached the shared max-concurrent-admissions limit. The registered connection will
+     * be closed; application authentication has not run.
+     *
+     * @since 2.0.0
+     */
+    REACHED_MAX_CONCURRENT_ADMISSIONS;
 
     /**
      * Indicates whether the server refused admission, including post-registration capacity refusal.

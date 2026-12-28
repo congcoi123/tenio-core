@@ -24,7 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.network.entity.connection.internal;
 
-import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.internal.ConnectionOwnership;
 import com.tenio.core.network.codec.packet.PacketReadState;
@@ -235,13 +234,6 @@ public interface ConnectionContext extends ConnectionOwnership {
      */
     void remove();
 
-    /**
-     * Sets the threshold for warning of slow consuming outbound queue.
-     *
-     * @param threshold queued message count that triggers a warning; non-positive disables warnings
-     * @since 0.7.0
-     */
-    void configureSlowConsumingOutboundQueueWarningThreshold(int threshold);
 
     /**
      * Retrieves an outbound queue of connection which is using to send messages to clients side.
@@ -258,31 +250,13 @@ public interface ConnectionContext extends ConnectionOwnership {
      */
     void configureOutboundQueue(OutboundQueue outboundQueue) throws IllegalStateException;
 
-    /**
-     * Determines whether the outbound queue is being slowly consumed by the configurations.
-     *
-     * @return an {@code integer} greater than {@code 0} if it's being slowly consumed - the remaining elements,
-     * otherwise returns {@code 0}
-     * @see CoreConfigurationType#PROP_SLOW_CONSUMING_WARNING_CONNECTION_RESPONSE_THRESHOLD
-     * @since 0.7.0
-     */
-    int getRemainingSlowConsumingOutboundQueue();
 
-    /**
-     * Returns the outbound backlog when a slow-queue warning is due, consuming that warning slot.
-     * Call only when the writer's WARN logging is enabled. The standard connection warns on the first
-     * observed backlog at or above its threshold, then at most once every 30 seconds while it stays
-     * congested. An observation below the threshold rearms the next warning immediately.
-     *
-     * @return the queued message count when a warning is due, otherwise {@code 0}
-     */
-    int pollSlowConsumingOutboundQueueWarning();
 
     /**
      * Reserves an outbound rejection warning slot shared by capacity and policy warnings.
      * Call only after a rejection whose policy permits logging and when
      * WARN logging is enabled. The standard connection permits the first warning immediately, then at
-     * most one per 30 seconds, independently of inbound capacity and slow-queue warnings.
+     * most one per 30 seconds for the connection.
      *
      * @return {@code true} when the writer should log this outbound rejection warning
      */

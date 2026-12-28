@@ -59,6 +59,8 @@ import com.tenio.core.entity.setting.strategy.implement.DefaultRoomPlayerSlotGen
 import com.tenio.core.handler.AbstractHandler;
 import com.tenio.core.handler.event.EventPlayerConnectionReplacing;
 import com.tenio.core.handler.event.EventPlayerLogin;
+import com.tenio.core.handler.event.EventPlayerRequestRejected;
+import com.tenio.core.entity.define.result.PlayerRequestRejectionReason;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.StreamEndpoint;
 import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
@@ -309,6 +311,7 @@ class ModuleBoundaryTest {
      */
     @Test
     void classesLoadFromSeparateReactorOutputs() throws Exception {
+        assertThrows(ClassNotFoundException.class, () -> Class.forName("com.tenio.core.manager.Manager"));
         var moduleTypes = Map.of(
                 "tenio-api", Player.class,
                 "tenio-services", PlayerIncarnationRegistry.class,
@@ -342,6 +345,7 @@ class ModuleBoundaryTest {
                 RecoveryManager.class, RecoveryPolicy.class,
                 EventPlayerLogin.class,
                 EventPlayerConnectionReplacing.class,
+                EventPlayerRequestRejected.class, PlayerRequestRejectionReason.class,
                 ReplicatedState.class,
                 StateReplication.class,
                 RoomDirectory.class,

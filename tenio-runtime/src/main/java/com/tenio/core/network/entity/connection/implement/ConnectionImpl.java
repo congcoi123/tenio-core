@@ -91,7 +91,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private DatagramSender datagramChannel;
     private ClientConnection messageConnection;
     private ConnectionFilter connectionFilter;
-    private SlowQueueWarning outboundQueueWarning;
     private volatile FullQueueWarnings fullQueueWarnings;
     private final Object warningLock = new Object();
     private OutboundQueue outboundQueue;
@@ -251,11 +250,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public void configureSlowConsumingOutboundQueueWarningThreshold(int threshold) {
-        outboundQueueWarning = threshold > 0 ? new SlowQueueWarning(threshold) : null;
-    }
-
-    @Override
     public OutboundQueue fetchOutboundQueue() {
         return outboundQueue;
     }
@@ -266,28 +260,8 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public int getRemainingSlowConsumingOutboundQueue() {
-        var warning = outboundQueueWarning;
-        if (warning == null) {
-            return 0;
-        }
-        int remaining = outboundQueue.getSnapshotSize();
-        return remaining >= warning.threshold() ? remaining : 0;
-    }
-
-    @Override
-    public int pollSlowConsumingOutboundQueueWarning() {
-        var warning = outboundQueueWarning;
-        if (warning == null) {
-            return 0;
-        }
-        int remaining = outboundQueue.getSnapshotSize();
-        return warning.shouldWarn(remaining) ? remaining : 0;
-    }
-
-    @Override
     public boolean pollOutboundQueueFullWarning() {
-        return fullQueueWarnings().outbound.shouldWarn(1);
+        return fullQueueWarnings().outbound.shouldWarn();
     }
 
     private FullQueueWarnings fullQueueWarnings() {
@@ -802,14 +776,14 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
      */
     static final class FullQueueWarnings {
 
-        private final SlowQueueWarning outbound;
+        private final OutboundRejectionWarning outbound;
 
         FullQueueWarnings() {
             this(System::nanoTime);
         }
 
         FullQueueWarnings(LongSupplier clock) {
-            outbound = new SlowQueueWarning(1, clock);
+            outbound = new OutboundRejectionWarning(clock);
         }
     }
 }

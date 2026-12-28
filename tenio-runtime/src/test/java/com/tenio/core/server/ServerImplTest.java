@@ -314,21 +314,21 @@ class ServerImplTest {
     var configuration = mock(Configuration.class);
     var jobs = mock(ScheduledJobs.class);
     configureOptionalInteger(configuration,
-        CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS, timeout);
+        CoreConfigurationType.PROP_PRIMARY_CONNECTION_RECEIVE_TIMEOUT_SECONDS, timeout);
     configureOptionalInteger(configuration,
-        CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN, interval);
+        CoreConfigurationType.INTERVAL_PRIMARY_CONNECTION_RECEIVE_SCAN, interval);
 
     new MaintenanceJob().configure(mock(ConnectionManager.class), configuration, jobs);
     if (expectedTimeout > 0 && expectedInterval > 0) {
-      verify(jobs).registerInterval(eq("SCAN_MAIN_CONNECTION_KEEPALIVE"), any(), eq(expectedInterval));
+      verify(jobs).registerInterval(eq("SCAN_PRIMARY_CONNECTION_RECEIVE_TIMEOUT"), any(), eq(expectedInterval));
     } else {
       verifyNoInteractions(jobs);
     }
     if (timeout == null) {
-      verify(configuration, never()).getInt(CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS);
+      verify(configuration, never()).getInt(CoreConfigurationType.PROP_PRIMARY_CONNECTION_RECEIVE_TIMEOUT_SECONDS);
     }
     if (interval == null) {
-      verify(configuration, never()).getInt(CoreConfigurationType.INTERVAL_MAIN_CONNECTION_KEEPALIVE_SCAN);
+      verify(configuration, never()).getInt(CoreConfigurationType.INTERVAL_PRIMARY_CONNECTION_RECEIVE_SCAN);
     }
   }
 
@@ -340,13 +340,13 @@ class ServerImplTest {
   void setupScheduleShouldRejectExplicitNegativeTimeout() {
     var configuration = mock(Configuration.class);
     configureOptionalInteger(configuration,
-        CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS, "-1");
+        CoreConfigurationType.PROP_PRIMARY_CONNECTION_RECEIVE_TIMEOUT_SECONDS, "-1");
 
     var exception = assertThrows(IllegalArgumentException.class,
         () -> new MaintenanceJob().configure(mock(ConnectionManager.class), configuration, mock(ScheduledJobs.class)));
 
     assertTrue(exception.getMessage().contains("must not be negative"));
-    verify(configuration).getInt(CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS);
+    verify(configuration).getInt(CoreConfigurationType.PROP_PRIMARY_CONNECTION_RECEIVE_TIMEOUT_SECONDS);
   }
 
   /**
@@ -357,9 +357,9 @@ class ServerImplTest {
   void setupScheduleShouldPreserveMalformedConfigurationFailure() {
     var configuration = mock(Configuration.class);
     var invalidValue = new NumberFormatException("invalid keepalive timeout");
-    when(configuration.getString(CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS))
+    when(configuration.getString(CoreConfigurationType.PROP_PRIMARY_CONNECTION_RECEIVE_TIMEOUT_SECONDS))
         .thenReturn("invalid");
-    when(configuration.getInt(CoreConfigurationType.PROP_MAIN_CONNECTION_KEEPALIVE_TIMEOUT_SECONDS))
+    when(configuration.getInt(CoreConfigurationType.PROP_PRIMARY_CONNECTION_RECEIVE_TIMEOUT_SECONDS))
         .thenThrow(invalidValue);
 
     assertSame(invalidValue, assertThrows(NumberFormatException.class,

@@ -31,7 +31,6 @@ import com.tenio.core.entity.setting.InitialRoomSetting;
 import com.tenio.core.entity.setting.strategy.RoomCredentialValidatedStrategy;
 import com.tenio.core.exception.AddedDuplicatedRoomException;
 import com.tenio.core.exception.CreatedRoomException;
-import com.tenio.core.manager.Manager;
 
 import java.util.Iterator;
 import java.util.List;
@@ -41,7 +40,7 @@ import java.util.function.Consumer;
 /**
  * All supported APIs for the room management.
  */
-public interface RoomManager extends Manager {
+public interface RoomManager {
 
     /**
      * Default maximum number of rooms.

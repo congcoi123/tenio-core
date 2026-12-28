@@ -68,13 +68,16 @@ class ConnectionAdmissionTest {
         var message = mock(DataCollection.class);
         var accepted = ConnectionAdmission.accepted(connection, message);
         var refused = ConnectionAdmission.refused(connection, message);
+        var saturated = ConnectionAdmission.admissionCapacityRefused(connection, message);
         assertEquals(ConnectionEstablishedResult.SUCCESS, accepted.result());
         assertEquals(ConnectionEstablishedResult.REACHED_MAX_CONNECTION, refused.result());
         assertFalse(accepted.result().isRefused());
         assertFalse(accepted.isRefused());
         assertTrue(refused.result().isRefused());
         assertTrue(refused.isRefused());
-        for (var admission : new ConnectionAdmission<?>[] {accepted, refused}) {
+        assertEquals(ConnectionEstablishedResult.REACHED_MAX_CONCURRENT_ADMISSIONS, saturated.result());
+        assertTrue(saturated.isRefused());
+        for (var admission : new ConnectionAdmission<?>[] {accepted, refused, saturated}) {
             assertSame(connection, admission.connection().orElseThrow());
             assertSame(message, admission.message().orElseThrow());
             assertTrue(admission.refusal().isEmpty());

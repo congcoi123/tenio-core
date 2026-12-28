@@ -67,7 +67,11 @@ See the [complete XML configuration manual](../docs/configuration-overrides.md)
 for named transports, services, all XML properties, defaults, startup validation,
 CLI overrides, and deployment examples. The [bundled configuration](src/main/resources/configuration.tenio.xml)
 starts TCP only; the [complete example](../configuration.example.xml) demonstrates
-all supported providers.
+all supported providers. Admission saturation is reported by the existing typed
+connection and Datagram validation result events; the fallback warning is bounded.
+Only actual outbound capacity or policy rejection warnings remain in production.
+The optional primary receive timeout applies to authenticated Stream and Message
+connections, not Datagram activity or Player reconnect grace.
 
 ## Verification
 

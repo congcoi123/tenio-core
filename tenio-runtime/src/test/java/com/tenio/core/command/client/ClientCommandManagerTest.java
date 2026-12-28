@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.command.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -261,9 +262,9 @@ class ClientCommandManagerTest {
     var handler = stubHandler();
     manager.registerCommand((short) 1, handler);
     manager.getLimits().configure((short) 1, 1, 1);
-    manager.invoke((short) 1, first, message);
-    manager.invoke((short) 1, first, message);
-    manager.invoke((short) 1, second, message);
+    assertTrue(manager.invoke((short) 1, first, message));
+    assertFalse(manager.invoke((short) 1, first, message));
+    assertTrue(manager.invoke((short) 1, second, message));
     assertEquals(new CommandLimits.Counts(2, 1), manager.getLimits().counts().get((short) 1));
   }
 }

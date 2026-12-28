@@ -211,14 +211,6 @@ class ConnectionManagerImplTest {
   }
 
 
-  /**
-   * Tests configureSlowConsumingOutboundQueueWarningThreshold does not throw.
-   */
-  @Test
-  @DisplayName("Test configureSlowConsumingOutboundQueueWarningThreshold does not throw")
-  void testConfigureSlowConsumingOutboundQueueWarningThreshold() {
-    connectionManager.configureSlowConsumingOutboundQueueWarningThreshold(100);
-  }
 
   /**
    * Tests configureMaxIdleTimeInSeconds does not throw.

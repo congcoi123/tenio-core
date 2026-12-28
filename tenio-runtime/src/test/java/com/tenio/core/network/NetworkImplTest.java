@@ -415,14 +415,6 @@ class NetworkImplTest {
   }
 
 
-  /**
-   * Tests setConnectionSlowConsumingOutboundQueueWarningThreshold() does not throw.
-   */
-  @Test
-  @DisplayName("Test setConnectionSlowConsumingOutboundQueueWarningThreshold() does not throw")
-  void testSetConnectionSlowConsumingOutboundQueueWarningThreshold() {
-    assertDoesNotThrow(() -> service.setConnectionSlowConsumingOutboundQueueWarningThreshold(100));
-  }
 
   /**
    * Tests setConnectionOutboundQueuePolicy() does not throw.

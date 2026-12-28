@@ -27,7 +27,6 @@ package com.tenio.core.entity.manager;
 import com.tenio.core.entity.Player;
 import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.RemovedNonExistentPlayerException;
-import com.tenio.core.manager.Manager;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.scheduler.task.AutoDisconnectPlayerTask;
 import java.util.Iterator;
@@ -62,7 +61,7 @@ import java.util.function.Consumer;
  * @see RemovedNonExistentPlayerException
  * @since 0.5.0
  */
-public interface PlayerManager extends Manager {
+public interface PlayerManager {
 
   /**
    * Bounds registration under the same lock as player publication, including retained players.

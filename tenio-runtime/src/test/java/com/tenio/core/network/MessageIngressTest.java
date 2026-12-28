@@ -24,7 +24,9 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
+import static org.mockito.Mockito.anyLong;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -74,6 +76,7 @@ class MessageIngressTest {
     verify(events).emit(ServerEvent.CONNECTION_REQUESTED, connection, message);
     verify(statistics, times(2)).updateReadPackets(1);
     verify(connection, times(2)).addReadBytes(packet.length);
+    verify(connection, times(2)).setLastReliableReadTime(anyLong());
   }
 
   /** Inactive, empty and associating input must not reach packet decoding. */
@@ -118,6 +121,8 @@ class MessageIngressTest {
     verify(events).emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message);
     verify(statistics).updateReadBytes(packet.length);
     verify(statistics).updateReadDroppedPackets(1);
+    verify(connection).setLastReliableReadTime(anyLong());
+    verify(connection, never()).close();
     verifyNoMoreInteractions(events);
   }
 }

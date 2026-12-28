@@ -123,10 +123,11 @@ public interface ConnectionLifecycle extends Service {
     void configureClientCommands(ClientCommandManager clientCommandManager, ClientCommandPolicy clientCommandPolicy);
 
     /**
-     * Sets the maximum accepted Player lane occupancy before network activation.
-     * @param capacity positive outstanding work limit
+     * Sets the maximum accepted Player and Room lane occupancy before network activation.
+     * @param playerCapacity positive outstanding work limit per Player
+     * @param roomCapacity positive outstanding work limit per Room
      */
-    void configureInboundCapacity(int capacity);
+    void configureMailboxCapacities(int playerCapacity, int roomCapacity);
 
     /**
      * Installs optional recovery before processing begins.

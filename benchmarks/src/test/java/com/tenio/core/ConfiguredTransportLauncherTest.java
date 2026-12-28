@@ -159,12 +159,13 @@ class ConfiguredTransportLauncherTest {
       child.awaitLine(READY + "named-stream:nio-tcp:2048");
       String configLog = child.log();
       for (String queueSetting : List.of("PROP_MAX_PENDING_PLAYER_COMMANDS",
-          "PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE",
-          "PROP_SLOW_CONSUMING_WARNING_CONNECTION_RESPONSE_THRESHOLD")) {
+          "PROP_MAX_PENDING_ROOM_COMMANDS",
+          "PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE")) {
         assertTrue(configLog.contains(queueSetting),
             () -> "Named startup did not report " + queueSetting + "\n" + configLog);
       }
-      for (String retired : List.of("PROP_MAX_CONNECTION_REQUEST_QUEUE_SIZE", "WORKER_SOCKET_READER",
+      for (String retired : List.of("PROP_MAX_CONNECTION_REQUEST_QUEUE_SIZE", "PROP_SLOW_CONSUMING_WARNING_CONNECTION_RESPONSE_THRESHOLD",
+          "WORKER_SOCKET_READER",
           "WORKER_SOCKET_WRITER", "WORKER_WEBSOCKET_PRODUCER", "WORKER_WEBSOCKET_CONSUMER",
           "NETWORK_PROP_SOCKET_READER_BUFFER_SIZE", "NETWORK_PROP_WEBSOCKET_USING_SSL",
           "NETWORK_TCP_TRANSPORT_SELECTION")) {

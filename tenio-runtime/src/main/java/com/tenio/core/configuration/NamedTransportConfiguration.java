@@ -70,13 +70,13 @@ final class NamedTransportConfiguration {
   private static final Map<String, String> GENERAL_DEFAULTS = Map.ofEntries(
       Map.entry("max-concurrent-admissions", "256"),
       Map.entry("max-pending-player-commands", "100"),
+      Map.entry("max-pending-room-commands", "64"),
       Map.entry("max-connection-response-queue-size", "100"),
-      Map.entry("slow-consuming-warning-connection-response-threshold", "10"),
       Map.entry("keep-player-on-disconnection", "false"),
       Map.entry("max-number-players", "1000"), Map.entry("max-number-rooms", "1000"),
       Map.entry("max-player-idle-time", "180"),
-      Map.entry("main-connection-keepalive-scan-interval", "0"),
-      Map.entry("main-connection-keepalive-timeout-seconds", "0"));
+      Map.entry("primary-connection-receive-scan-interval-seconds", "0"),
+      Map.entry("primary-connection-receive-timeout-seconds", "0"));
 
   private NamedTransportConfiguration() {
   }
@@ -174,7 +174,8 @@ final class NamedTransportConfiguration {
         bool("Configuration." + entry.getKey(), entry.getValue());
       } else {
         integer("Configuration." + entry.getKey(), entry.getValue(),
-            Set.of("max-number-players", "max-number-rooms", "max-concurrent-admissions", "max-pending-player-commands").contains(entry.getKey()) ? 1 : 0);
+            Set.of("max-number-players", "max-number-rooms", "max-concurrent-admissions", "max-pending-player-commands",
+                "max-pending-room-commands").contains(entry.getKey()) ? 1 : 0);
       }
     }
 

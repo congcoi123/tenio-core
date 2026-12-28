@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -143,11 +144,13 @@ class DatagramIoHandlerImplTest {
   }
 
   /**
-   * Tests connectionRead with InboundQueueFullException updates dropped packets statistic.
+   * Tests that a full application mailbox drops the Datagram request without closing its connection.
+   *
+   * @throws IOException if the fixture operation fails
    */
   @Test
-  @DisplayName("connectionRead with InboundQueueFullException updates dropped packets statistic")
-  void testConnectionReadWithFullQueueUpdatesDroppedPackets() {
+  @DisplayName("connectionRead with full mailbox counts a drop without disconnect")
+  void testConnectionReadWithFullQueueUpdatesDroppedPackets() throws IOException {
     Connection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
@@ -157,6 +160,7 @@ class DatagramIoHandlerImplTest {
     assertDoesNotThrow(() -> handler.connectionRead(connection, message));
 
     verify(statistic).updateReadDroppedPackets(1);
+    verify(connection, never()).close();
   }
 
   /**

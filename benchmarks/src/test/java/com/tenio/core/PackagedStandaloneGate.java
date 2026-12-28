@@ -39,6 +39,8 @@ import com.tenio.core.entity.internal.ConnectionOwnership;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.handler.event.EventPlayerConnectionReplacing;
 import com.tenio.core.handler.event.EventConnectionEstablishedResult;
+import com.tenio.core.handler.event.EventPlayerRequestRejected;
+import com.tenio.core.entity.define.result.PlayerRequestRejectionReason;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
 import com.tenio.core.network.entity.connection.ConnectionRefusal;
 import com.tenio.core.service.admission.BoundedAdmission;
@@ -217,7 +219,9 @@ public final class PackagedStandaloneGate {
         try (var jar = new JarFile(runtimeJar.toFile())) {
             for (String fixture : List.of("transport/staging/LocalStagingPilot", "transport/staging/StagedPlayerEndpoint",
                     "transport/staging/StagedPlayerDirectory", "network/configuration/SocketConfiguration",
-                    "network/configuration/SocketConfigurationType")) {
+                    "network/configuration/SocketConfigurationType",
+                    "network/entity/connection/implement/SlowQueueWarning",
+                    "network/entity/connection/implement/HistoricalOutboundWarnings")) {
                 if (jar.getJarEntry("com/tenio/core/" + fixture + ".class") != null) {
                     throw new IllegalStateException("Historical fixture escaped into runtime: " + fixture);
                 }
@@ -231,6 +235,9 @@ public final class PackagedStandaloneGate {
                 throw new IllegalStateException("Runtime package loaded outside its JAR: " + internal.getName());
             }
         }
+        if (Player.class.getClassLoader().getResource("com/tenio/core/manager/Manager.class") != null) {
+            throw new IllegalStateException("Retired Manager marker still packaged");
+        }
         var entityOrigins = Map.ofEntries(
                 Map.entry(Player.class, "tenio-api"),
                 Map.entry(Room.class, "tenio-api"),
@@ -239,6 +246,8 @@ public final class PackagedStandaloneGate {
                 Map.entry(Response.class, "tenio-api"),
                 Map.entry(EventPlayerConnectionReplacing.class, "tenio-api"),
                 Map.entry(EventConnectionEstablishedResult.class, "tenio-api"),
+                Map.entry(EventPlayerRequestRejected.class, "tenio-api"),
+                Map.entry(PlayerRequestRejectionReason.class, "tenio-api"),
                 Map.entry(ConnectionAdmission.class, "tenio-api"),
                 Map.entry(EventWriteMessageToConnection.class, "tenio-api"),
                 Map.entry(ConnectionRefusal.class, "tenio-api"),
@@ -319,7 +328,8 @@ public final class PackagedStandaloneGate {
         for (String retired : List.of("com.tenio.core.network.define.TransportType",
                 "com.tenio.core.network.LocalStagedTcp",
                 "com.tenio.core.transport.staging.StagedTcpPacketEndpoint",
-                "com.tenio.core.transport.legacy.protocol.LegacyTcpPacketEncoder")) {
+                "com.tenio.core.transport.legacy.protocol.LegacyTcpPacketEncoder",
+                "com.tenio.core.scheduler.task.AutoScanAliveMainConnectionTask")) {
             try {
                 Class.forName(retired);
                 throw new IllegalStateException("Retired metadata/stream name still packaged: " + retired);

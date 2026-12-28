@@ -26,6 +26,9 @@ package com.tenio.core.event.implement;
 
 import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.entity.define.result.AccessDatagramChannelResult;
+import com.tenio.core.entity.define.result.ConnectionAdmission;
+import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.event.Subscriber;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -94,6 +97,11 @@ public final class EventManager extends SystemLogger {
    * @see EventProducer#emit(ServerEvent, Object...)
    */
   public Object emit(ServerEvent event, Object... params) {
+    if (isAdmissionCapacityRefusal(event, params)) {
+      // The lifecycle supplies a bounded fallback when no observer is subscribed.
+      // Never log the per-request payload for an expected capacity refusal.
+      return eventProducer.emit(event, params);
+    }
     if (isEventForTracing(event)) {
       if (isTraceEnabled()) {
         trace(event.toString(), params);
@@ -168,9 +176,21 @@ public final class EventManager extends SystemLogger {
     eventProducer.clear();
   }
 
+  private boolean isAdmissionCapacityRefusal(ServerEvent event, Object[] params) {
+    return switch (event) {
+      case CONNECTION_ESTABLISHED_RESULT -> params.length > 0
+          && params[0] instanceof ConnectionAdmission<?> admission
+          && admission.result() == ConnectionEstablishedResult.REACHED_MAX_CONCURRENT_ADMISSIONS;
+      case ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT -> params.length > 2
+          && params[2] == AccessDatagramChannelResult.REACHED_MAX_CONCURRENT_ADMISSIONS;
+      default -> false;
+    };
+  }
+
   private boolean isEventForTracing(ServerEvent event) {
     return switch (event) {
       case DATAGRAM_CHANNEL_REQUEST_ACCESS, RECEIVED_MESSAGE_FROM_PLAYER, CONNECTION_READ_MESSAGE,
+           PLAYER_REQUEST_REJECTED,
            SEND_MESSAGE_TO_PLAYER, CONNECTION_WRITE_MESSAGE -> true;
       default -> false;
     };

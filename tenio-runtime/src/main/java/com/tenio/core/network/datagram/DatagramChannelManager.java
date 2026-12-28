@@ -24,13 +24,12 @@ THE SOFTWARE.
 
 package com.tenio.core.network.datagram;
 
-import com.tenio.core.manager.Manager;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * This class takes responsibility to provide an available UDP Channel Port, UDP Convey ID, ... when required.
  */
-public class DatagramChannelManager implements Manager {
+public class DatagramChannelManager {
 
   private final AtomicInteger udpConveyIdGenerator;
 

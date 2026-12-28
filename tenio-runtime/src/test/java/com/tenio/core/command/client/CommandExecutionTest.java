@@ -74,6 +74,7 @@ class CommandExecutionTest {
     @Test
     void detachesQueuedInputAndPreservesConnectionOrder() {
         var manager = new ClientCommandManager();
+        manager.configureMailboxCapacities(2, 64);
         var handler = new Ordered();
         Player player = mock(PlayerOwnership.class);
         Connection connection = mock(ConnectionContext.class);
@@ -85,7 +86,10 @@ class CommandExecutionTest {
             manager.invoke((short) 10, player, ZeroUtility.newZeroMap());
             CommandDispatcherTest.await(handler.entered);
             var input = ZeroUtility.newZeroMap().putString("value", "before");
-            manager.invoke((short) 10, player, input);
+            manager.registerCommand((short) 11, handler);
+            manager.invoke((short) 11, player, input);
+            assertThrows(RejectedExecutionException.class,
+                    () -> manager.invoke((short) 10, player, ZeroUtility.newZeroMap()));
             input.putString("value", "after");
             handler.release.countDown();
             CommandDispatcherTest.await(handler.done);
@@ -136,6 +140,7 @@ class CommandExecutionTest {
     @Test
     void authenticatedReplacementUsesTheSameLogicalLaneAndDropsOldQueuedWork() throws Exception {
         var commands = new ClientCommandManager();
+        commands.configureMailboxCapacities(4, 64);
         var connections = new PlayerLifecycleManager();
         var handler = new LogicalOrdered();
         Player player = DefaultPlayer.newInstance("alice");
@@ -214,6 +219,7 @@ class CommandExecutionTest {
     @Test
     void sharedPlayerAdmissionOwnsSerialExecution() {
         var manager = new ClientCommandManager();
+        manager.configureMailboxCapacities(2, 64);
         manager.enableInboundDispatch();
         Player first = mock(PlayerOwnership.class);
         Player second = mock(PlayerOwnership.class);
@@ -228,22 +234,22 @@ class CommandExecutionTest {
         var order = new CopyOnWriteArrayList<Integer>();
         var isVirtual = new AtomicReference<Boolean>();
         try {
-            assertTrue(manager.submitInbound(first, firstConnection, 2, () -> {
+            manager.submitInbound(first, firstConnection, () -> {
                 isVirtual.set(Thread.currentThread().isVirtual());
                 started.countDown();
                 CommandDispatcherTest.await(release);
                 order.add(1);
                 completed.countDown();
-            }));
+            });
             CommandDispatcherTest.await(started);
-            assertTrue(manager.submitInbound(first, firstConnection, 2, () -> {
+            manager.submitInbound(first, firstConnection, () -> {
                 order.add(2);
                 completed.countDown();
-            }));
-            assertFalse(manager.submitInbound(first, firstConnection, 2,
-                    () -> order.add(3)));
+            });
+            assertThrows(RejectedExecutionException.class,
+                    () -> manager.submitInbound(first, firstConnection, () -> order.add(3)));
             assertEquals(1, manager.rejectedCommands());
-            assertTrue(manager.submitInbound(second, secondConnection, 2, independent::countDown));
+            manager.submitInbound(second, secondConnection, independent::countDown);
             CommandDispatcherTest.await(independent);
             assertTrue(order.isEmpty());
             release.countDown();
@@ -264,15 +270,17 @@ class CommandExecutionTest {
         manager.stopDispatching();
         var player = mock(PlayerOwnership.class);
         var connection = mock(ConnectionContext.class);
-        assertFalse(manager.submitInbound(player, connection, 2,
-                () -> { throw new AssertionError("Unexpected callback"); }));
+        assertThrows(RejectedExecutionException.class,
+                () -> manager.submitInbound(player, connection,
+                        () -> { throw new AssertionError("Unexpected callback"); }));
+        assertThrows(IllegalStateException.class, () -> manager.configureMailboxCapacities(4, 4));
         manager.clear();
     }
 
     /**
      * Test logical ordered used by {@code CommandExecutionTest}, with {@code execute} operations.
      */
-    @ClientCommand(value = 61, execution = ExecutionMode.PLAYER, mailboxCapacity = 4)
+    @ClientCommand(value = 61, execution = ExecutionMode.PLAYER)
     static class LogicalOrdered extends AbstractClientCommandHandler<Player, DataCollection> {
 
         /**
@@ -336,6 +344,7 @@ class CommandExecutionTest {
     @Test
     void differentPlayersAndHandlersShareTheRoomMailboxBound() {
         var manager = new ClientCommandManager();
+        manager.configureMailboxCapacities(100, 2);
         var first = new RoomOrdered();
         var second = new RoomOrdered();
         var room = mock(Room.class);
@@ -376,7 +385,7 @@ class CommandExecutionTest {
     /**
      * Test ordered used by {@code CommandExecutionTest}, with {@code execute} operations.
      */
-    @ClientCommand(value = 10, execution = ExecutionMode.PLAYER, mailboxCapacity = 2)
+    @ClientCommand(value = 10, execution = ExecutionMode.PLAYER)
     static class Ordered extends AbstractClientCommandHandler<Player, DataCollection> {
 
         /**
@@ -416,7 +425,7 @@ class CommandExecutionTest {
     /**
      * Fixture room ordered type used by {@code CommandExecutionTest}.
      */
-    @ClientCommand(value = 12, execution = ExecutionMode.ROOM, mailboxCapacity = 2)
+    @ClientCommand(value = 12, execution = ExecutionMode.ROOM)
     static class RoomOrdered extends Ordered {
 
         /**

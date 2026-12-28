@@ -140,6 +140,7 @@ EventPlayerConnectionResumed
 EventPlayerConnectionRetry
 EventPlayerJoinedRoomResult
 EventPlayerLogin
+EventPlayerRequestRejected
 EventPlayerSubscribedChannel
 EventPlayerUnsubscribedChannel
 EventReceivedMessageFromPlayer
@@ -157,7 +158,10 @@ EventWriteMessageToConnection
 `EventConnectionEstablishedResult` reports acceptance and refusal in one event.
 Use `admission.isRefused()` for all rejection reasons, including server Player
 capacity, and `admission.result()` for the specific reason. A registered Connection
-on a capacity refusal is available for a final reply, not login. See the
+on a capacity refusal is available for a final reply, not login. The global live
+admission limit reports `REACHED_MAX_CONCURRENT_ADMISSIONS` in the existing
+connection or Datagram validation result event; a Datagram refusal has no
+resolved Player. No extra request queue or duplicate rejection log is created. See the
 [connection lifecycle guide](docs/lifecycle/README.md).
 
 ## Extension points and default rules
@@ -199,7 +203,7 @@ TenIO implementations can override them; an unavailable diagnostic is not the sa
 | `Room` | Short `addPlayer` overloads delegate without a password, with the default slot and participant role; short spectator promotion uses the default slot. `clear()` throws unless implemented. | Override only to customize those defaults; implement cleanup for a custom room. |
 | `RoomManager` | Ownerless creation delegates with `null` owner. `clear()` and discovery enablement throw unless supported; `getDirectory()` returns `null`. `refreshDiscovery(room)` refreshes an existing directory, otherwise does nothing. | Custom managers must implement discovery/cleanup. Publish rooms explicitly; direct room mutations require refresh. |
 | `ChannelManager` | `createChannel(id)` delegates with `null` properties. | Supply properties through the full overload. |
-| `Connection` | `close()` uses `EXCEPTION` for connection and player reasons. The Connection owns no application request queue. `pollSlowConsumingOutboundQueueWarning()` delegates to the backlog getter; `pollOutboundQueueFullWarning()` permits reporting an outbound capacity/policy rejection. | Use explicit close reasons; custom connections implement diagnostics and warning suppression if offered. `ConnectionImpl` supports monitor-gated diagnostics and per-connection warning suppression. |
+| `Connection` | `close()` uses `EXCEPTION` for connection and player reasons. The Connection owns no application request queue. `pollOutboundQueueFullWarning()` permits reporting an outbound capacity/policy rejection. | Use explicit close reasons; custom connections implement diagnostics and warning suppression if offered. `ConnectionImpl` supports monitor-gated diagnostics and per-connection warning suppression. |
 | `ConnectionManager` | `getOperationalHistory()` returns `null`. | Custom managers return their configured recorder; callers handle absence. |
 | `Response` | Delivery methods have no fallback implementation. `ResponseImpl` starts with no delivery options and basic FIFO behavior. | Custom responses implement `delivery(...)` and `getDeliveryOptions()`; queue policy controls admission independently of mode. |
 | `Packet` | Delivery methods have no fallback implementation. `PacketImpl` starts with no options and deadline `0` (none). | Custom packets implement the delivery metadata contract. |
@@ -253,12 +257,20 @@ Rate limits apply before handler dispatch; bounded mailboxes control outstanding
 
 ```java
 @ClientCommand(value = 42, name = "ready", execution = ExecutionMode.ROOM,
-    mailboxCapacity = 64, requestsPerSecond = 2, burst = 4)
+    requestsPerSecond = 2, burst = 4)
 ```
 
-| Attribute | Meaning in this example | Default |
+Configure mailbox capacities once under `Server/Configuration/Properties`:
+
+```xml
+<Property name="max-pending-player-commands">100</Property>
+<Property name="max-pending-room-commands">64</Property>
+```
+
+| Setting | Meaning in this example | Default |
 | --- | --- | --- |
-| `mailboxCapacity = 64` | Up to 64 outstanding invocations in the shared room lane, including the running one (1 running + 63 waiting). This protects against a slow handler or a busy room. | 128 |
+| `max-pending-player-commands = 100` | Up to 100 outstanding invocations per Player lane, including the running one. | 100 |
+| `max-pending-room-commands = 64` | Up to 64 outstanding invocations in the shared room lane (1 running + 63 waiting). | 64 |
 | `requestsPerSecond = 2` | Each authenticated player earns two command tokens per second for code 42, or one every 500 ms. This controls sustained request frequency. | 0 (unlimited by this rule) |
 | `burst = 4` | A full token bucket allows four rapid requests from the same player for code 42, even within one second. A fifth immediate request is rejected. | 0 (use the rate when enabled) |
 
@@ -269,10 +281,11 @@ If the room already has 64 outstanding invocations, an additional ROOM invocatio
 with this capacity is rejected even when its sender has a token.
 
 The rate limiter does not guarantee execution, and a mailbox is not a request-per-second
-limit. The server-wide dispatcher limits still apply. `PLAYER` mode uses the
-stricter of `max-pending-player-commands` and the registered PLAYER command capacities
-for authenticated network input; `INLINE` and `CONCURRENT` do not create an
-annotation-sized ordered mailbox of their own.
+limit. The same configured capacity applies to all commands sharing a Player or Room lane;
+`mailboxCapacity` is no longer an annotation attribute. `INLINE` network input uses the
+Player lane; `CONCURRENT` has no separate ordered mailbox. Global dispatcher limits still apply.
+If a mailbox is full, TenIO rejects only the new request. For network input it catches the
+rejection and counts the drop, without closing the connection or retrying the request.
 
 Import `ExecutionMode` from `com.tenio.core.command.client`. See the working
 [ReadyCommand example](docs/examples/ReadyCommand.java) and the
@@ -358,23 +371,34 @@ Decoded authenticated inputs use a shared bounded command execution service, not
 a physical Connection-owned inbox or permanent per-connection consumer thread.
 The Player incarnation lane serializes event-mode and inline/Player-mode handling;
 Room and independent concurrent commands retain the appropriate ordering policies.
-max-pending-player-commands (default 100, positive) limits accepted outstanding
-work per Player lane. For annotated Player commands the stricter registered
-mailbox capacity also applies. Total queued-plus-running and active lane quotas
-remain bounded. Stale work after replacement must not execute. A reliable
-input whose application lane rejects admission is closed rather than silently
-dropping the frame; a Datagram rejection is counted.
+`max-pending-player-commands` (default 100) and `max-pending-room-commands`
+(default 64) are positive limits on outstanding work per Player and Room lane.
+Total queued-plus-running and active lane quotas remain bounded. Stale work after
+replacement must not execute. Full application execution mailboxes reject only the
+new request using `RejectedExecutionException`; network routing catches the exception,
+counts the drop across Stream, Message and Datagram, and preserves the connection.
+An optional `EventPlayerRequestRejected` handler receives mailbox or rate-limit rejections
+and can send an application-specific response; the expected-rejection DEBUG fallback
+runs only when no handler is registered. Previously admitted messages retain FIFO order. Authentication admission and transport
+failure policies are unchanged.
 EventReceivedMessageFromPlayer remains valid in event mode;
 registered automatic command mode does not dispatch the same input again as an event.
 
-### Slow outbound queue warnings
+### Outbound rejection warnings
 
-slow-consuming-warning-connection-response-threshold controls outbound backlog warnings.
-A non-positive value disables this warning. Slow and full outbound queue warnings
-are rate-limited per connection, capacity and policy rejection counters remain
-separate, and warning state is allocated lazily. Physical protocol framing and
+Actual outbound capacity or policy rejection warnings are rate-limited per
+connection; capacity and policy rejection counters remain separate, and warning
+state is allocated lazily. The retired backlog-depth threshold is no longer
+accepted in configuration. The historical Zero writer retains its old warning
+behavior only in benchmark tests. Physical protocol framing and
 bounded write buffers remain necessary and are not application request queues.
 Inspect command outstanding/rejection metrics for incoming execution pressure.
+
+The optional primary connection receive timeout detects silent Stream and
+Message primaries without depending on a particular transport provider. Both
+timing settings default to zero (disabled). Datagram traffic and outbound
+messages do not renew it; Player reconnection grace is separate. See the
+[configuration manual](docs/configuration-overrides.md#primary-connection-receive-timeout).
 
 ## Rooms and shared state
 

@@ -103,6 +103,21 @@ public record ConnectionAdmission<D extends DataCollection>(
     }
 
     /**
+     * Reports a registered connection rejected before authentication due to the live admission limit.
+     *
+     * @param connection the registered connection that will be closed
+     * @param message the initial request, if any
+     * @param <D> request data type
+     * @return the refused outcome
+     * @since 2.0.0
+     */
+    public static <D extends DataCollection> ConnectionAdmission<D> admissionCapacityRefused(Connection connection,
+            D message) {
+        return new ConnectionAdmission<>(ConnectionEstablishedResult.REACHED_MAX_CONCURRENT_ADMISSIONS,
+                Optional.of(connection), Optional.ofNullable(message), Optional.empty());
+    }
+
+    /**
      * Reports a refused physical peer without exposing a registered connection.
      *
      * @param refusal immutable observation of the rejected peer

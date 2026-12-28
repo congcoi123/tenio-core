@@ -31,6 +31,7 @@ import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
+import com.tenio.core.entity.define.result.PlayerRequestRejectionReason;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.handler.event.EventDisconnectPlayer;
 import com.tenio.core.handler.event.EventPlayerLogin;
@@ -38,6 +39,7 @@ import com.tenio.core.handler.event.EventPlayerConnectionRetry;
 import com.tenio.core.handler.event.EventPlayerConnectionReplacing;
 import com.tenio.core.handler.event.EventPlayerConnectionResumed;
 import com.tenio.core.handler.event.EventReceivedMessageFromPlayer;
+import com.tenio.core.handler.event.EventPlayerRequestRejected;
 import com.tenio.core.handler.event.EventSendMessageToPlayer;
 import com.tenio.core.network.entity.connection.Connection;
 import java.util.Optional;
@@ -68,6 +70,9 @@ public final class PlayerEventHandler {
 
   @AutowiredAcceptNull
   private EventReceivedMessageFromPlayer<Player, DataCollection> eventReceivedMessageFromPlayer;
+
+  @AutowiredAcceptNull
+  private EventPlayerRequestRejected<Player> eventPlayerRequestRejected;
 
   @AutowiredAcceptNull
   private EventSendMessageToPlayer<Player, DataCollection> eventSendMessageToPlayer;
@@ -146,6 +151,15 @@ public final class PlayerEventHandler {
 
           event.onReceivedMessageFromPlayer(player, message);
 
+          return null;
+        }));
+
+    Optional.ofNullable(eventPlayerRequestRejected).ifPresent(
+        event -> eventManager.on(ServerEvent.PLAYER_REQUEST_REJECTED, params -> {
+          var player = (Player) params[0];
+          var reason = (PlayerRequestRejectionReason) params[1];
+          var commandCode = Optional.ofNullable((Short) params[2]);
+          event.onPlayerRequestRejected(player, reason, commandCode);
           return null;
         }));
 

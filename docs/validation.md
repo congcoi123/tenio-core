@@ -29,8 +29,8 @@ the Maven build. Normal verification does not sign, install or publish artifacts
 | --- | --- |
 | Modules | Independent compilation of transport and Player-incarnation components; class origins; dependency and physical ownership separation. |
 | Networking | TCP, UDP, WebSocket and HTTP startup; packet framing, ordering, queue limits, exact outbound ownership, native Stream bridge absence, provider-neutral transport kind and coalescing, named startup isolation, provider-owned option/receive bounds, canonical connection queue settings, multiple named Stream, Message and Datagram listeners and per-listener capacity, shared OR and isolated Datagram ownership and per-connection companion advertisement, pre-ready admission fencing, collision rollback and clean rebind, transport lifecycle and shutdown. |
-| Player lifecycle | Authentication, replacement, cross-transport recovery, token rotation, bounded replay, stale generation fencing and termination. |
-| Commands | Event/command routing, rate limits, FIFO mailboxes, bounded concurrency and cancellation. |
+| Player lifecycle | Authentication, typed admission saturation and warning suppression, replacement, cross-transport recovery, token rotation, bounded replay, stale generation fencing, primary Stream/Message receive timeout and termination. |
+| Commands | Event/command routing, rate limits, shared FIFO mailboxes, rejection notifications without disconnect, bounded concurrency and cancellation. |
 | Rooms | Membership, discovery, typed replication, audience visibility and revisioned updates. |
 | Operations | Configuration overrides, metrics, monitoring, history and bounded performance archive export. |
 | Standalone | Separate JVMs launched through the application entry point; mixed transports, recovery and profile selection. |
@@ -43,7 +43,9 @@ in transport-websocket, and the Jetty container in tenio-http. Runtime
 composes these providers and owns the application codec and admission.
 The source and artifact gates reject misplaced provider classes, duplicate
 types, unexpected leaf dependencies and new concrete NIO/Jetty dependencies
-in runtime. Benchmark sources own the historical Zero implementation and its socket settings.
+in runtime. Benchmark sources own the historical Zero implementation, socket settings and
+obsolete backlog-depth warning behavior; packaged runtime retains only actual
+outbound rejection warning gates.
 The API owns Packet, ConnectionAdmission, ConnectionRefusal and the unified establishment and packet-write events.
 The launcher tests cover simultaneous named listeners, disabling a companion, exact capacity,
 occupied HTTP and transport ports, fresh-process switchback and authenticated recovery.

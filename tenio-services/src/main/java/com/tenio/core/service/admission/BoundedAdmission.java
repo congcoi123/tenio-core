@@ -40,6 +40,20 @@ import java.util.concurrent.TimeUnit;
  */
 public final class BoundedAdmission {
 
+  /**
+   * Synchronous admission decision; no rejected task is queued.
+   *
+   * @since 2.0.0
+   */
+  public enum SubmissionResult {
+    /** A task started and owns an admission slot. */
+    ACCEPTED,
+    /** Live admission capacity is exhausted. */
+    SATURATED,
+    /** The service has not started or has stopped accepting tasks. */
+    NOT_ACCEPTING
+  }
+
   private final int capacity;
   private final Set<Thread> active = new HashSet<>();
   private boolean accepting;
@@ -77,13 +91,17 @@ public final class BoundedAdmission {
   /**
    * Accepts and starts a task only when an execution slot is available.
    * @param work the complete admission task
-   * @return true if started, false if admission is closed or saturated
+   * @return the exact submission result
    */
-  public synchronized boolean submit(Runnable work) {
+  public synchronized SubmissionResult submit(Runnable work) {
     Objects.requireNonNull(work, "work");
-    if (!accepting || closed || active.size() >= capacity) {
+    if (!accepting || closed) {
       rejected++;
-      return false;
+      return SubmissionResult.NOT_ACCEPTING;
+    }
+    if (active.size() >= capacity) {
+      rejected++;
+      return SubmissionResult.SATURATED;
     }
     Thread thread = Thread.ofVirtual().name("tenio-admission").unstarted(() -> {
       try {
@@ -102,7 +120,7 @@ public final class BoundedAdmission {
       active.remove(thread);
       throw failure;
     }
-    return true;
+    return SubmissionResult.ACCEPTED;
   }
 
   /**

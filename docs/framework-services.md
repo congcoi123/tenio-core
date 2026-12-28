@@ -12,7 +12,7 @@ existing wire formats and reserves no application operation codes.
 
 ```java
 @ClientCommand(value = 42, name = "ready", execution = ExecutionMode.ROOM,
-    mailboxCapacity = 64, requestsPerSecond = 2, burst = 4)
+    requestsPerSecond = 2, burst = 4)
 public final class ReadyCommand extends AbstractClientCommandHandler<Player, DataCollection> {
   @Override
   public void execute(Player player, DataCollection message) {
@@ -47,19 +47,35 @@ TenIO does not reserve the `op` field or the command code 42.
 | `INLINE` (default) | Synchronous handler execution on the caller. Authenticated network input already runs on the shared Player lane. Manual invocations run on the calling thread. |
 | `PLAYER` | Shared FIFO mailbox for one authenticated Player incarnation, including different commands. An admitted Connection is required. |
 | `ROOM` | Shared FIFO mailbox for one room, including different players and handlers. Membership and an admitted Connection are required. |
-| `CONCURRENT` | Independent virtual-thread invocations, subject to the shared admission bound. |
+| `CONCURRENT` | Independent virtual-thread invocations, subject to the shared command-dispatch bound (separate from authentication admission). |
 
-### What the three limits control
+### Mailbox capacity and command rate limits
 
-| Attribute | Unit and scope | Default and validation |
+Configure the shared execution lanes in the server XML, not in individual annotations:
+
+```xml
+<Configuration>
+    <Properties>
+        <Property name="max-pending-player-commands">100</Property>
+        <Property name="max-pending-room-commands">64</Property>
+    </Properties>
+</Configuration>
+```
+
+Both settings have the CLI override and positive integer validation described in the
+[configuration manual](configuration-overrides.md). Restart to change capacities.
+The former `mailboxCapacity` annotation attribute has been removed.
+
+| Setting | Unit and scope | Default and validation |
 | --- | --- | --- |
-| `mailboxCapacity = 64` | Maximum outstanding ordered work (queued **plus running**) in the applicable Player or Room lane. | 128; must be positive. |
+| `max-pending-player-commands = 100` | Maximum outstanding work (queued **plus running**) per authenticated Player lane. | 100; must be positive. |
+| `max-pending-room-commands = 64` | Maximum outstanding work (queued **plus running**) per Room lane. | 64; must be positive. |
 | `requestsPerSecond = 2` | Sustained token refill rate for each authenticated player identity and command code, at the command manager. | 0 disables this command's limiter; must be non-negative. |
 | `burst = 4` | Maximum saved tokens in that same bucket. It allows a short burst above the sustained rate. | 0 uses `requestsPerSecond` when positive; must be non-negative. A positive burst alone does not enable limiting. |
 
 #### Example 1: a busy lobby mailbox
 
-A ROOM command with `mailboxCapacity = 64` allows one running invocation and up to
+A room with `max-pending-room-commands = 64` allows one running invocation and up to
 63 waiting. Suppose the handler is still running while 63 more requests have passed their
 individual rate limits and joined the lane:
 
@@ -71,20 +87,15 @@ individual rate limits and joined the lane:
 | 63 (after one completes) | Admitted if all other limits permit | 64 |
 
 All ROOM commands for the same room share this FIFO lane, not 64 slots for each player
-or handler. When multiple ROOM handlers declare different capacities, the incoming handler's
-capacity is compared with the current shared occupancy. For example, a command with capacity 16
-is rejected if 16 are already outstanding, even if a different handler allows 64.
-Choose a consistent capacity for handlers sharing the same room. Other rooms have their own lanes
-and may execute independently, subject to the dispatcher-wide limits.
+or handler. Every Room lane has the same configured capacity regardless of command code.
+Other rooms have their own lanes and may execute independently, subject to the dispatcher-wide limits.
 
 A PLAYER command is useful for inventory or personal settings, where one player's operations
-must be ordered but other players can proceed independently. For authenticated network input, the
-Player lane is bounded by the smaller of the server's `max-pending-player-commands` (default 100)
-and the smallest registered PLAYER command capacity. For instance, PLAYER handlers declaring
-64 and 16 together make the effective network Player lane capacity 16 under the default setting.
-Commands already executing on their own Player lane run there without a second enqueue.
+must be ordered but other players can proceed independently. The server's
+`max-pending-player-commands` (default 100) applies to both authenticated input and manual PLAYER
+command dispatch. Commands already executing on their own Player lane run there without a second enqueue.
 ROOM commands can move from the Player lane to the room lane; their per-room capacity is separate.
-For INLINE or CONCURRENT, the annotation does not specify a separate ordered mailbox.
+INLINE does not create an additional mailbox and CONCURRENT uses independent worker admission.
 
 #### Example 2: four quick ready clicks, then two per second
 
@@ -115,25 +126,37 @@ not universal production defaults. Choose values based on the workload and measu
 ```java
 // Chat: allow short bursts, suppress sustained spam.
 @ClientCommand(value = 43, name = "chat", execution = ExecutionMode.PLAYER,
-    mailboxCapacity = 32, requestsPerSecond = 2, burst = 4)
+    requestsPerSecond = 2, burst = 4)
 
 // Turn-based game: serialize moves from both players in the same room.
 @ClientCommand(value = 44, name = "play-turn", execution = ExecutionMode.ROOM,
-    mailboxCapacity = 16, requestsPerSecond = 2, burst = 2)
+    requestsPerSecond = 2, burst = 2)
 
 // Movement samples: allow a faster input stream; still keep outstanding work bounded.
 @ClientCommand(value = 45, name = "move", execution = ExecutionMode.PLAYER,
-    mailboxCapacity = 32, requestsPerSecond = 20, burst = 5)
+    requestsPerSecond = 20, burst = 5)
 ```
 
-Attach each annotation to its own handler class. Because PLAYER capacity is shared,
-registering both `chat` and `move` as shown sets a common maximum of 32 for the
-network Player lane, assuming the server setting and any other PLAYER handlers allow it.
-The two commands keep independent rate buckets. Movement remains subject to server-side
+Attach each annotation to its own handler class. Both `chat` and `move` share the
+same Player lane and its configured capacity of 100 by default. Their rate buckets remain independent. Movement remains subject to server-side
 validation, sequence handling and application simulation rules; rate limiting does not provide
 those rules. For room mutations, use the ROOM lane or another explicit shared mutation context.
 A small mailbox limits accumulated latency; a larger one is not a throughput increase.
 Prefer short handlers, bounded I/O, and measure queue pressure before raising capacities.
+
+### Connection and Datagram admission pressure
+
+The global `max-concurrent-admissions` setting limits live authentication,
+recovery and companion-access tasks, not authenticated command execution. With
+capacity 256, the 257th concurrent admission is rejected immediately rather than
+queued. The existing connection result and Datagram validation result callbacks
+receive `REACHED_MAX_CONCURRENT_ADMISSIONS`. A reliable refusal carries the new
+Connection for an optional final response; a Datagram refusal has a null Player
+and empty convey ID because validation never ran. Neither may start new login
+work. Keep these callbacks nonblocking; the runtime counts each rejection and
+uses a bounded WARN fallback only if the corresponding event is not implemented.
+See the [admission-capacity observer example](examples/AdmissionCapacityObserver.java)
+and [configuration manual](configuration-overrides.md#authentication-and-execution-limits).
 
 ### Admission, rejection and diagnostics
 
@@ -145,18 +168,75 @@ across lanes and 128 active workers. A new lane or independent CONCURRENT invoca
 can be rejected if no worker slot is available; an existing lane can accept further work
 within its bounds. These limits can reject a request even when its own rate bucket allows it.
 
-- If the initial Player lane rejects reliable input, the connection is closed rather than
-  silently dropping its frame; a rejected Datagram is counted as a drop.
-- If the command rate limit rejects an invocation, the handler is skipped; no built-in
-  busy/retry response or event fallback is sent.
+- If the initial Player lane rejects admission, the command manager throws `RejectedExecutionException`.
+  The internal connection lifecycle catches it; Stream, Message and Datagram ingress count the
+  rejected message once and do not close the connection. The previously accepted work stays queued.
+  When capacity is free, a subsequent request can be accepted. This does not change initial authentication
+  admission or transport/protocol failure handling.
+- If the command rate limit rejects an invocation, the handler is skipped and its rate-rejection
+  counter is incremented. The ordinary player-message event is never used as a fallback.
 - If subsequent command dispatch rejects admission, a deliberate manual
-  `ClientCommandManager.invoke` can throw `RejectedExecutionException`. Automatic network
-  routing catches it and accounts for the rejection; it does not automatically send a
-  busy/retry response. If application-level retry feedback is needed, design it explicitly.
+  `ClientCommandManager.invoke` can throw `CommandMailboxFullException` (a
+  `RejectedExecutionException`). It returns false for a rate-limit rejection, not a completion receipt. Automatic network
+  routing catches it and accounts for the rejection without closing the connection; it does not
+  automatically send a busy/retry response. If application-level retry feedback is needed, design it explicitly.
 - Rate-limit acceptance is counted before command dispatch and is not refunded when dispatch
   later rejects it. In particular, rate acceptance is neither mailbox admission nor handler
   completion. The `limits` monitor command shows cumulative accepted/rejected rate checks
   by code; use execution diagnostics and application acknowledgments separately.
+
+### Notify the application of rejected requests
+
+Implement the optional `EventPlayerRequestRejected<Player>` from `tenio-api` on a
+scanned event handler. It receives the authenticated Player, a
+`PlayerRequestRejectionReason` and an `Optional<Short>` containing the command code
+if command routing already resolved it.
+
+| Reason | When | Command code |
+| --- | --- | --- |
+| `MAILBOX_FULL` | Player mailbox, Room mailbox or shared execution capacity cannot admit the request. | Empty before envelope routing, otherwise present. |
+| `RATE_LIMITED` | The resolved command's per-Player token bucket has no available token. | Present. |
+
+For example, the application may send its own busy response (see the compiled
+[RequestRejections.java](examples/RequestRejections.java) example):
+
+```java
+import com.tenio.core.bootstrap.annotation.EventHandler;
+import com.tenio.core.entity.Player;
+import com.tenio.core.entity.define.result.PlayerRequestRejectionReason;
+import com.tenio.core.handler.AbstractHandler;
+import com.tenio.core.handler.event.EventPlayerRequestRejected;
+import java.util.Optional;
+
+@EventHandler
+public final class RequestRejections extends AbstractHandler
+    implements EventPlayerRequestRejected<Player> {
+
+    @Override
+    public void onPlayerRequestRejected(Player player, PlayerRequestRejectionReason reason,
+                                        Optional<Short> commandCode) {
+        var content = map().putString("error", reason.name());
+        commandCode.ifPresent(code -> content.putShort("op", code));
+        response().setContent(content).setRecipientPlayer(player).write();
+    }
+}
+```
+
+The example envelope is application-defined, not a reserved TenIO protocol. The
+client decides whether to retry, with backoff and application-level idempotency
+where needed. Consider rate-limiting busy replies to avoid adding outbound pressure.
+The callback must return quickly: initial Player mailbox saturation can notify on an
+ingress thread, while resolved command rejections can notify on the Player lane.
+It does not enqueue new work in a full mailbox. Synchronous Player replies are
+fenced to the original connection generation; stale or closed senders are not notified.
+Do not perform blocking I/O or ordered state mutations in this observer.
+TenIO catches unexpected observer failures separately and does not disconnect a Player
+because a request was rejected.
+
+When the observer is registered, the expected-rejection DEBUG fallback is suppressed.
+Without an observer, the rejection is still counted and optionally logged at DEBUG.
+Rate-limit counters and execution/network drop counters retain their distinct meanings.
+No automatic response, retry or ordinary message-event fallback occurs.
 
 Accepted async commands receive a detached Zero/MessagePack input copy when crossing
 execution contexts. Queued work is skipped if its original physical binding is stale or
@@ -283,8 +363,10 @@ mode. Enum decisions/results require no allocation. Unexpected failures retain n
 The default policy silently rejects datagrams at 90% occupancy or at a hard packet/byte bound. Reliable stream and message capacity rejections remain visible through the standard connection's rate-limited warning
 gate. Connection/network totals are recorded even without monitor; queue diagnostics require monitor.
 BEST_EFFORT capacity rejections also update their dedicated diagnostics when monitor is enabled.
-Outbound visible capacity/policy rejections share at most one WARN per 30 seconds. Inbound full
-queues use the same rate limit. Expected rejection warnings omit stack traces. Never use
+Outbound visible capacity/policy rejections share at most one WARN per 30 seconds.
+Application mailbox rejections are counted and delivered to an optional rejection observer;
+otherwise they may be logged at DEBUG without a stack trace.
+Expected outbound rejection warnings omit stack traces. Never use
 replaceable/best-effort for purchases or final match results.
 
 Responses with no delivery metadata retain basic FIFO behavior without replacement or expiry,

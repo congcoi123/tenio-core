@@ -181,7 +181,8 @@ Zero source types are retained only under
 as historical correctness/comparison fixtures. They are **not shipped in
 any production JAR**, cannot be selected in XML, and cannot be started
 by the runtime. Shared packet policies and application handlers are not
-the retired engine.
+the retired engine. Historical backlog warnings retain the old depth threshold
+and 30-second reminder in test-only fixtures; they are not configurable in production.
 
 Run alongside current-runtime checks (Java 21 and Maven required):
 
