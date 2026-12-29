@@ -93,7 +93,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private volatile String name;
     private ConnectionManager connectionManager;
     private ApplicationConnection streamConnection;
-    private DatagramAssociationScope namedStreamScope;
+    private DatagramAssociationScope namedReliableScope;
     private CompletableFuture<Void> streamCleanup;
     private final AtomicReference<Runnable> retirementAction = new AtomicReference<>();
     private DatagramSender datagramChannel;
@@ -352,7 +352,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
             throw new IllegalArgumentException("Fresh provider stream connection and permitted peer required");
         }
         var connection = new ConnectionImpl();
-        connection.namedStreamScope = Objects.requireNonNull(scope, "scope");
+        connection.namedReliableScope = Objects.requireNonNull(scope, "scope");
         connection.streamConnection = stream;
         connection.streamCleanup = new CompletableFuture<>();
         connection.configureStreamTransport(remote);
@@ -360,8 +360,8 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public DatagramAssociationScope namedStreamScope() {
-        return namedStreamScope;
+    public DatagramAssociationScope namedReliableScope() {
+        return namedReliableScope;
     }
 
     /**
@@ -399,12 +399,20 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
      * Creates a physical runtime connection for a reliable message provider.
      * @param provider current provider connection
      * @param remote transport-observed peer address
+     * @param scope exact named reliable listener ownership
      * @return configured but inactive connection
      */
-    public static Connection newProviderMessage(ClientConnection provider, InetSocketAddress remote) {
+    public static Connection newProviderMessage(ClientConnection provider, InetSocketAddress remote,
+                                                DatagramAssociationScope scope) {
         var connection = new ConnectionImpl();
+        connection.namedReliableScope = Objects.requireNonNull(scope, "scope");
         connection.configureMessageConnection(provider, remote);
         return connection;
+    }
+
+    @Override
+    public boolean hasManagedMessage() {
+        return messageConnection != null;
     }
 
     @Override

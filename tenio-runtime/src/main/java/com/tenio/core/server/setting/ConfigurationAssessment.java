@@ -98,7 +98,7 @@ public final class ConfigurationAssessment {
   public void assess() throws NotDefinedSubscribersException, ConfigurationException {
     checkSubscriberReconnection();
     checkSubscriberRequestAccessingDatagramChannelHandler();
-    checkDatagramStreamDependency();
+    checkDatagramReliableDependency();
   }
 
   /**
@@ -123,7 +123,7 @@ public final class ConfigurationAssessment {
    */
   private void checkSubscriberRequestAccessingDatagramChannelHandler()
       throws NotDefinedSubscribersException {
-    if (containsStreamConfiguration() && containsDatagramConfiguration()) {
+    if (containsReliableConfiguration() && containsDatagramConfiguration()) {
       if (!eventManager.hasSubscriber(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION)
           || !eventManager.hasSubscriber(
           ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT)) {
@@ -134,24 +134,24 @@ public final class ConfigurationAssessment {
   }
 
   /**
-   * Verifies that a configured Datagram companion has a reliable Stream listener.
+   * Verifies that a configured Datagram companion has a reliable Stream or Message listener.
    *
-   * @throws ConfigurationException if a Datagram listener has no Stream listener
+   * @throws ConfigurationException if a Datagram listener has no reliable listener
    */
-  private void checkDatagramStreamDependency() throws ConfigurationException {
-    if (!containsStreamConfiguration() && containsDatagramConfiguration()) {
-      throw new ConfigurationException("Stream connection was not defined");
+  private void checkDatagramReliableDependency() throws ConfigurationException {
+    if (!containsReliableConfiguration() && containsDatagramConfiguration()) {
+      throw new ConfigurationException("Reliable connection was not defined");
     }
   }
 
   /**
-   * Checks if a reliable Stream listener is configured.
+   * Checks if a reliable Stream or Message listener is configured.
    *
-   * @return {@code true} if a Stream listener exists
+   * @return {@code true} if a Stream or Message listener exists
    */
-  private boolean containsStreamConfiguration() {
+  private boolean containsReliableConfiguration() {
     return configuration instanceof CoreConfiguration core && core.hasNamedTransportPlan()
-        && !core.configuredStreams().isEmpty();
+        && (!core.configuredStreams().isEmpty() || !core.configuredMessages().isEmpty());
   }
 
   /**

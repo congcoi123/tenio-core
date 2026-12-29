@@ -84,7 +84,7 @@ public interface ConnectionManager {
   }
 
   /**
-   * Associates a datagram return path with the current authenticated managed stream.
+   * Associates a datagram return path with the current authenticated managed reliable connection.
    * The default is disabled for connection managers without this capability.
    *
    * @param datagramChannel existing shared datagram sender
@@ -101,10 +101,11 @@ public interface ConnectionManager {
   /**
    * Admits a fresh physical reliable message connection through the address filter.
    * @param provider current provider facade
+   * @param scope exact named reliable listener ownership
    * @return registered runtime connection, or null when the address is refused
    * @since 2.0.0
    */
-  Connection createMessageConnection(ClientConnection provider);
+  Connection createMessageConnection(ClientConnection provider, DatagramAssociationScope scope);
 
   /**
    * Retrieves a connection by its authenticated datagram identifier.

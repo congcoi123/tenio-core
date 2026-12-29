@@ -34,7 +34,7 @@ import java.util.OptionalInt;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Runtime-only identity of one bound Datagram companion and its eligible named Streams.
+ * Runtime-only identity of one bound Datagram companion and its eligible named reliable listeners.
  * A scope is compared by object identity, never by provider ID, listener name or numerical port.
  * Rebinding the same configuration in a fresh lifecycle creates a distinct identity.
  *
@@ -47,7 +47,7 @@ public final class DatagramAssociationScope {
      */
     private static final int MAX_LISTENER_PORT = 65_535;
 
-  private final List<String> streamNames;
+  private final List<String> reliableNames;
   private final int port;
   private final AtomicReference<State> state = new AtomicReference<>(State.CREATED);
 
@@ -61,44 +61,44 @@ public final class DatagramAssociationScope {
 
   /**
    * Creates the scope before either endpoint publishes application traffic.
-   * @param streamName exact named Stream listener
+   * @param reliableName exact named reliable listener
    * @param port companion port, or zero when no Datagram companion is configured
    */
-  public DatagramAssociationScope(String streamName, int port) {
-    this(List.of(streamName), port);
+  public DatagramAssociationScope(String reliableName, int port) {
+    this(List.of(reliableName), port);
   }
 
   /**
-   * Creates the scope for all explicitly eligible Streams of one bound companion.
-   * @param streamNames exact configured Stream names
+   * Creates the scope for all explicitly eligible reliable listeners of one bound companion.
+   * @param reliableNames exact configured reliable listener names
    * @param port companion port
    */
-  public DatagramAssociationScope(List<String> streamNames, int port) {
-    this.streamNames = List.copyOf(streamNames);
-    if (this.streamNames.isEmpty() || this.streamNames.stream().anyMatch(String::isBlank)
-        || this.streamNames.stream().distinct().count() != this.streamNames.size()
-        || port < 0 || port > MAX_LISTENER_PORT || (port == 0 && this.streamNames.size() != 1)) {
-      throw new IllegalArgumentException("Invalid named Stream companion scope");
+  public DatagramAssociationScope(List<String> reliableNames, int port) {
+    this.reliableNames = List.copyOf(reliableNames);
+    if (this.reliableNames.isEmpty() || this.reliableNames.stream().anyMatch(String::isBlank)
+        || this.reliableNames.stream().distinct().count() != this.reliableNames.size()
+        || port < 0 || port > MAX_LISTENER_PORT || (port == 0 && this.reliableNames.size() != 1)) {
+      throw new IllegalArgumentException("Invalid named reliable companion scope");
     }
     this.port = port;
   }
 
   /**
-   * Lists the Stream listeners eligible for this association.
+   * Lists the reliable listeners eligible for this association.
    *
-   * @return exact configured eligible Stream names for lifecycle validation
+   * @return exact configured eligible reliable listener names for lifecycle validation
    */
-  public List<String> streamNames() {
-    return streamNames;
+  public List<String> reliableNames() {
+    return reliableNames;
   }
 
   /**
    * Publishes companion availability only after a successful physical bind and activation.
-   * An unpaired Stream can never advertise a Datagram port.
+   * An unpaired reliable listener can never advertise a Datagram port.
    */
   public void activate() {
     if (port == 0) {
-      throw new IllegalStateException("Stream has no configured Datagram companion");
+      throw new IllegalStateException("Reliable listener has no configured Datagram companion");
     }
     if (!state.compareAndSet(State.CREATED, State.ACTIVE)) {
       throw new IllegalStateException("Companion scope has already activated or retired");
@@ -135,13 +135,13 @@ public final class DatagramAssociationScope {
    */
   public DatagramSender sender(DatagramSender sender) {
     if (port == 0) {
-      throw new IllegalStateException("Cannot create a sender for an unpaired Stream");
+      throw new IllegalStateException("Cannot create a sender for an unpaired reliable listener");
     }
     return new ScopedSender(this, Objects.requireNonNull(sender, "sender"));
   }
 
   /**
-   * Checks that an observed sender belongs to the exact Stream companion scope.
+   * Checks that an observed sender belongs to the exact reliable companion scope.
    * @param scope physical Connection's immutable listener identity
    * @param sender the actual return route from the receive callback
    * @return true only for the same active named scope

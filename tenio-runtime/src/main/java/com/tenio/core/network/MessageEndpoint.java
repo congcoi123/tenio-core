@@ -33,6 +33,8 @@ import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
+import com.tenio.core.network.entity.connection.manager.DatagramAssociationPolicy;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
@@ -60,18 +62,7 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
   private final BinaryPacketEncoder encoder;
   private final NetworkWriterStatistic writerStatistics;
   private final BooleanSupplier admitting;
-
-  /**
-   * Creates the runtime bridge for one selected provider listener.
-   * @param manager physical connection registry and filter
-   * @param ingress bounded application message dispatcher
-   * @param encoder application packet encoder
-   * @param writerStatistics shared outbound accounting
-   */
-  MessageEndpoint(ConnectionManager manager, MessageIngress ingress,
-      BinaryPacketEncoder encoder, NetworkWriterStatistic writerStatistics) {
-    this(manager, ingress, encoder, writerStatistics, () -> true);
-  }
+  private final DatagramAssociationScope scope;
 
   /**
    * Creates the bridge with a shared topology admission gate.
@@ -80,10 +71,13 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
    * @param encoder application encoder
    * @param writerStatistics outbound accounting
    * @param admitting whether the complete topology admits clients
+   * @param scope exact named reliable listener ownership
    */
   MessageEndpoint(ConnectionManager manager, MessageIngress ingress,
-      BinaryPacketEncoder encoder, NetworkWriterStatistic writerStatistics, BooleanSupplier admitting) {
+      BinaryPacketEncoder encoder, NetworkWriterStatistic writerStatistics, BooleanSupplier admitting,
+      DatagramAssociationScope scope) {
     this.admitting = admitting;
+    this.scope = scope;
     this.manager = manager;
     this.ingress = ingress;
     this.encoder = encoder;
@@ -101,7 +95,7 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
     }
     Connection connection = connections.get(peer);
     if (connection == null) {
-      connection = manager.createMessageConnection(peer);
+      connection = manager.createMessageConnection(peer, scope);
       if (connection == null) {
         peer.closeAsync();
         return;
@@ -135,27 +129,75 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
 
   @Override
   public boolean owns(Connection connection, DeliveryRoute path) {
-    if (path != DeliveryRoute.RELIABLE) {
+    if (path == DeliveryRoute.PREFER_DATAGRAM) {
       return false;
     }
     var peer = manager.getConnectionBinding(connection.getId())
         .flatMap(binding -> binding.clientConnection()).orElse(null);
-    return peer != null && connections.get(peer) == connection;
+    return peer != null && connections.get(peer) == connection
+        && (path != DeliveryRoute.DATAGRAM_ONLY
+            || (peer.state() == ClientConnection.State.OPEN && connection.hasDatagramRoute()
+                && ConnectionContext.require(connection).namedReliableScope() == scope));
   }
 
   @Override
   public void dispatch(OutboundDispatch response, List<Connection> recipients, DeliveryRoute path,
                        boolean markedAsLast, EventManager events) {
-    if (path != DeliveryRoute.RELIABLE) {
+    if (path == DeliveryRoute.PREFER_DATAGRAM) {
       return;
     }
     var current = recipients.stream().filter(connection -> owns(connection, path)).toList();
     if (current.isEmpty()) {
       return;
     }
-    var packet = OutboundPackets.create(response, current, TransportKind.MESSAGE, markedAsLast);
-    write(packet);
+    var kind = path == DeliveryRoute.DATAGRAM_ONLY ? TransportKind.DATAGRAM : TransportKind.MESSAGE;
+    var packet = OutboundPackets.create(response, current, kind, markedAsLast);
+    if (path == DeliveryRoute.DATAGRAM_ONLY) {
+      writeDatagrams(packet);
+    } else {
+      write(packet);
+    }
     current.forEach(connection -> events.emit(ServerEvent.CONNECTION_WRITE_MESSAGE, connection, packet));
+  }
+
+  /**
+   * Sends unprefixed Datagram packets through the exact authenticated companion of each
+   * Message connection. A failed local send never falls back to or closes the reliable route.
+   * @param packet resolved Datagram packet and physical recipients
+   */
+  void writeDatagrams(Packet packet) {
+    byte[] encoded = null;
+    for (Connection connection : packet.getRecipients()) {
+      if (!connection.isActivated() || !owns(connection, DeliveryRoute.DATAGRAM_ONLY)
+          || !connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
+        continue;
+      }
+      var context = ConnectionContext.require(connection);
+      try {
+        if (encoded == null) {
+          var copy = packet.deepCopy();
+          copy.hasLengthPrefixed(false);
+          encoded = encoder.encode(copy).getData();
+        }
+        var sender = context.fetchDatagramChannel();
+        var peer = connection.getDatagramRemoteAddress();
+        if (encoded != null && encoded.length > 0 && connection.hasDatagramRoute()
+            && DatagramAssociationScope.matches(scope, sender)
+            && DatagramAssociationPolicy.matchesPeer(connection.getReliableRemoteAddress(), peer)
+            && connection.isActivated()
+            && connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)
+            && owns(connection, DeliveryRoute.DATAGRAM_ONLY)
+            && sender.send(ByteBuffer.wrap(encoded).asReadOnlyBuffer(), peer) == encoded.length) {
+          context.addWrittenBytes(encoded.length);
+          writerStatistics.updateWrittenBytes(encoded.length);
+          writerStatistics.updateWrittenPackets(1);
+          continue;
+        }
+      } catch (IOException | RuntimeException failure) {
+        // A failed Datagram offer never closes the reliable Message connection.
+      }
+      context.addDroppedPackets(1);
+    }
   }
 
   /**

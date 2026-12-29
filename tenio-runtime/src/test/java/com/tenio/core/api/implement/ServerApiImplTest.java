@@ -750,16 +750,16 @@ class ServerApiImplTest {
     when(registry.getConnectionById(42L)).thenReturn(connection);
 
     var scope = new DatagramAssociationScope("game", 9090);
-    when(connection.namedStreamScope()).thenReturn(scope);
+    when(connection.namedReliableScope()).thenReturn(scope);
     assertTrue(api.getDatagramPort(connection).isEmpty());
     scope.activate();
     assertEquals(OptionalInt.of(9090), api.getDatagramPort(connection));
     when(registry.getConnectionById(42L)).thenReturn(null);
     assertTrue(api.getDatagramPort(connection).isEmpty());
     when(registry.getConnectionById(42L)).thenReturn(connection);
-    when(connection.namedStreamScope()).thenReturn(new DatagramAssociationScope("other", 0));
+    when(connection.namedReliableScope()).thenReturn(new DatagramAssociationScope("other", 0));
     assertTrue(api.getDatagramPort(connection).isEmpty());
-    when(connection.namedStreamScope()).thenReturn(scope);
+    when(connection.namedReliableScope()).thenReturn(scope);
     scope.deactivate();
     assertTrue(api.getDatagramPort(connection).isEmpty());
     assertTrue(api.getDatagramPort(null).isEmpty());

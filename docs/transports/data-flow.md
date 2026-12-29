@@ -44,7 +44,8 @@ flowchart TD
     Outbound --> StreamQueue["StreamEndpoint<br/>bounded outbound queue + dispatcher"]
     StreamQueue -->|reliable framed packet| StreamIO
     StreamQueue -->|authenticated companion packet| DatagramIO
-    Outbound --> MessageWrite["MessageEndpoint<br/>direct bounded complete message write"] --> MessageIO
+    MessageWrite -->|authenticated companion packet| DatagramIO
+    Outbound --> MessageWrite["MessageEndpoint<br/>direct complete payload delivery"] --> MessageIO
 ```
 
 HTTP and Cluster are separate services, not Player delivery paths. An HTTP
@@ -125,7 +126,9 @@ flowchart TD
     Route -->|reliable| K{"Exact reliable endpoint kind"}
     K -->|Stream| Q["Bounded Stream outbound queue<br/>capacity / policy / replace / expiry"]
     K -->|Message| M["Complete message<br/>channel writability and send"]
-    Route -->|Datagram available| Q
+    Route -->|Datagram available| Owner{"Current reliable owner"}
+    Owner -->|Stream| Q
+    Owner -->|Message| D
     Route -->|Datagram-only unavailable| Skip["Skip recipient"]
     Route -->|prefer Datagram, unavailable| K
     Q --> Claim["OutboundQueueDispatcher<br/>claim one packet"]
@@ -153,8 +156,10 @@ flowchart TD
   application acknowledgement. A failed or uncertain send is not replayed
   through another path. A final reliable packet addresses the exact physical
   connection and closes it through its owning endpoint.
+- A Message owner offers Datagram-only responses directly through its authenticated companion sender;
+  Stream owners retain their ordered outbound queues. Neither failure reroutes the packet.
 - Datagram associations are scoped to one current physical Connection, eligible
-  named Stream listener and validated peer. A replacement binding invalidates
+  named reliable listener and validated peer. A replacement binding invalidates
   the old association; the new one must authenticate separately.
 
 ## Capacity and failure boundaries

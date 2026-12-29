@@ -265,7 +265,8 @@ public final class StreamEndpoint implements OutboundEndpoint {
 
   @Override
   public boolean owns(Connection connection, DeliveryRoute path) {
-    return path != DeliveryRoute.PREFER_DATAGRAM && owns(connection);
+    return path != DeliveryRoute.PREFER_DATAGRAM && owns(connection)
+        && (path != DeliveryRoute.DATAGRAM_ONLY || connection.hasDatagramRoute());
   }
 
   @Override
@@ -382,6 +383,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
         var encoded = encoder.encode(copy).getData();
         synchronized (this) {
           if (!closed && connection.isActivated() && connection.hasDatagramAssociation()
+              && connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)
               && encoded != null && encoded.length > 0
               && sendDatagram(encoded)) {
             datagramsSent.increment();

@@ -416,12 +416,12 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
 
     @Override
     public OptionalInt getDatagramPort(Connection connection) {
-        if (!ConnectionContext.hasManagedStream(connection) || !connection.isActivated()
+        if (!ConnectionContext.hasManagedReliable(connection) || !connection.isActivated()
             || server.getConnectionManager().getConnectionById(connection.getId())
             != connection) {
             return OptionalInt.empty();
         }
-        var scope = ConnectionContext.require(connection).namedStreamScope();
+        var scope = ConnectionContext.require(connection).namedReliableScope();
         return scope == null ? OptionalInt.empty() : scope.availablePort();
     }
 

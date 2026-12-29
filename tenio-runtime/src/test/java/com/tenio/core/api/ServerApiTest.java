@@ -479,7 +479,7 @@ class ServerApiTest {
     Assertions.assertEquals(OptionalInt.empty(), serverApi.getDatagramPort(physical));
     var scope = new DatagramAssociationScope("game", 8048);
     scope.activate();
-    Mockito.when(physical.namedStreamScope()).thenReturn(scope);
+    Mockito.when(physical.namedReliableScope()).thenReturn(scope);
     Assertions.assertEquals(OptionalInt.of(8048), serverApi.getDatagramPort(physical));
 
     // getStartedTime

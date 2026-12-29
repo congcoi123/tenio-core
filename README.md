@@ -48,7 +48,7 @@ Java package names stay under `com.tenio.core`.
 
 Built-in provider implementations support TCP, UDP and WebSocket. Named XML uses `nio-tcp`,
 `nio-udp` and `netty-websocket`; HTTP is a separate service. NIO is the built-in TCP/UDP engine. Transport modules register their own configuration schemas; a compatible
-single-stream, reliable Message, or compatible Datagram provider can be installed as a separate SPI JAR. Multiple independently named Stream listeners may share a provider on distinct ports, with independent admission and exact outbound ownership; multiple named Message and Datagram listeners have exact owners, and a Datagram companion may explicitly admit several named Streams (OR eligibility). See the [transport relationship guide](docs/transports/README.md). Message listeners use the same provider
+single-stream, reliable Message, or compatible Datagram provider can be installed as a separate SPI JAR. Multiple independently named Stream listeners may share a provider on distinct ports, with independent admission and exact outbound ownership; multiple named Message and Datagram listeners have exact owners, and a Datagram companion may explicitly admit named Stream or Message listeners (OR eligibility). See the [transport relationship guide](docs/transports/README.md). Message listeners use the same provider
 lifecycle and response route; WebSocket negotiation and framing stay in its module. Optional [TenIO Cluster](docs/cluster.md) adds authenticated server-to-server
 requests and demand-driven snapshots. Add `tenio-cluster` to peer applications
 and enable it with valid configuration and a registered request handler.
@@ -83,7 +83,7 @@ The public `TransportKind` describes communication boundaries, not concrete prov
 `Connection.getTransportKind()` describes the primary path. A datagram companion
 does not create another authenticated connection. Use `hasReliableRoute()`,
 `hasDatagramRoute()` and `DeliveryRoute` for delivery, rather than a protocol name.
-Declare each endpoint by name and provider ID. Named configuration validates each provider and its options before listener startup. A shared Datagram companion authenticates each eligible physical Stream connection separately.
+Declare each endpoint by name and provider ID. Named configuration validates each provider and its options before listener startup. A shared Datagram companion authenticates each eligible physical reliable connection separately.
 Player, Room, Channel and Connection contracts are in API. Decoder state, queues, admission transitions and traffic accounting are runtime internals. Native sockets and selector keys live in their transport providers, not runtime. StreamIngress handles ordered-byte framing.
 Player incarnation and connection association publication is framework-owned rather than
 part of the application-facing contracts. Use `api().login(...)` and `api().logout(...)`;
@@ -169,7 +169,7 @@ selected explicitly on `InitialRoomSetting.Builder` and are created per room ins
 | Interface | Built-in behavior when no override is supplied | How to change it |
 | --- | --- | --- |
 | `ConnectionFilter` | `DefaultConnectionFilter` rejects banned IPs and connections above `max-connections-per-ip`. The configured limit is applied at startup. | Register a filter bean implementing the complete admission/counting/ban contract. |
-| `OutboundQueuePolicy` | `DefaultOutboundQueuePolicy` silently rejects Datagram packets at 90% packet occupancy or a hard capacity bound. Reliable Stream packets remain eligible until full, with visible capacity rejections. Delivery modes do not override admission, reorder queued packets or promise delivery. Current direct reliable Message-channel writes bypass the shared queue. | Register a policy bean to change admission rules; hard packet/byte bounds still apply. |
+| `OutboundQueuePolicy` | `DefaultOutboundQueuePolicy` silently rejects Datagram packets at 90% packet occupancy or a hard capacity bound. Reliable Stream packets remain eligible until full, with visible capacity rejections. Delivery modes do not override admission, reorder queued packets or promise delivery. Message-channel writes and their Datagram companion sends use direct provider delivery rather than the Stream queue. | Register a policy bean to change admission rules; hard packet/byte bounds still apply. |
 | `DatagramPacketPolicy` | `DefaultDatagramPacketPolicy`: `ZeroMap`/`MsgPackMap` use integer `u` (convey ID) and nested `d` (payload). `ZeroArray` takes its last integer as convey ID and removes that element from the payload. Missing/unsupported content is not routed as a player command. | Register a policy bean matching your client's Datagram envelope. It does not extract application command codes. |
 | `BinaryPacketCompressor` | No application compressor is installed. | Register a compressor bean and implement the matching client codec. |
 | `BinaryPacketEncryptor` | No application encryptor is installed. | Register an encryptor bean and implement the matching client codec. |

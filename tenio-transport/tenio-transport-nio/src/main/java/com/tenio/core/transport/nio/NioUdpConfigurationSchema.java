@@ -27,16 +27,21 @@ package com.tenio.core.transport.nio;
 import com.tenio.core.transport.configuration.TransportConfigurationSchema;
 import com.tenio.core.transport.configuration.TransportOption;
 import java.util.Map;
-import java.util.Optional;
 
 /**
- * Declares the independent datagram endpoint options and authenticated TCP companion bounds.
+ * Declares the independent datagram endpoint options and authenticated reliable companion bounds.
  *
  * @since 2.0.0
  */
 public final class NioUdpConfigurationSchema implements TransportConfigurationSchema {
 
+    /** Maximum accepted datagram payload option, in bytes. */
+    static final String MAX_PAYLOAD_OPTION = "max-payload-bytes";
+    /** NIO stream's configured reader buffer option. */
+    private static final String STREAM_READER_BUFFER_OPTION = "reader-buffer-size";
     private static final Map<String, TransportOption> OPTIONS = Map.of(
+            MAX_PAYLOAD_OPTION, TransportOption.integer(LocalDatagramDelivery.MAX_PAYLOAD_BYTES,
+                    1, LocalDatagramDelivery.MAX_PAYLOAD_BYTES),
             "reader-workers", TransportOption.integer(1, 1, LocalDatagramDelivery.MAX_READERS),
             "cache-size", TransportOption.integer(1, 1, LocalDatagramDelivery.MAX_CHANNELS));
 
@@ -60,11 +65,6 @@ public final class NioUdpConfigurationSchema implements TransportConfigurationSc
     }
 
     @Override
-    public Optional<String> requiredPeerProvider() {
-        return Optional.of("nio-tcp");
-    }
-
-    @Override
     public void validatePeer(Map<String, String> options, Map<String, String> peerOptions) {
         LocalDatagramDelivery.configuredChannelCount(
                 Integer.parseInt(options.get("reader-workers")),
@@ -74,11 +74,17 @@ public final class NioUdpConfigurationSchema implements TransportConfigurationSc
 
     @Override
     public int datagramReceiveLimit(Map<String, String> options, Map<String, String> peerOptions) {
-        int payloadBytes = Integer.parseInt(peerOptions.get("reader-buffer-size"));
+        int limit = Integer.parseInt(options.getOrDefault(MAX_PAYLOAD_OPTION,
+                String.valueOf(LocalDatagramDelivery.MAX_PAYLOAD_BYTES)));
+        String readerBuffer = peerOptions.get(STREAM_READER_BUFFER_OPTION);
+        if (readerBuffer == null) {
+            return limit;
+        }
+        int payloadBytes = Integer.parseInt(readerBuffer);
         if (payloadBytes > LocalDatagramDelivery.MAX_PAYLOAD_BYTES) {
             throw new IllegalArgumentException("configured NIO UDP requires reader-buffer-size <= "
                     + LocalDatagramDelivery.MAX_PAYLOAD_BYTES);
         }
-        return payloadBytes;
+        return Math.min(payloadBytes, limit);
     }
 }

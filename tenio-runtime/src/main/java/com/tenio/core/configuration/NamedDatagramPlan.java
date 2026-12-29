@@ -29,24 +29,24 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * An enabled Datagram listener and the explicitly eligible named Stream listeners it accompanies.
+ * An enabled Datagram listener and the explicitly eligible named reliable listeners it accompanies.
  * Provider identities and payload sizing are retained in the validated provider settings.
  *
  * @param name unique Datagram listener name
- * @param streamNames immutable ordered list of eligible Stream listener dependencies
+ * @param reliableNames immutable ordered list of eligible reliable listener dependencies
  * @param settings validated provider-owned bind and receive settings
  * @since 2.0.0
  */
-public record NamedDatagramPlan(String name, List<String> streamNames,
+public record NamedDatagramPlan(String name, List<String> reliableNames,
     ConfiguredDatagramListener settings) {
 
   /** Rejects a missing dependency or incomplete provider plan before startup. */
   public NamedDatagramPlan {
-    streamNames = List.copyOf(streamNames);
-    if (name == null || name.isBlank() || streamNames.isEmpty()
-        || streamNames.stream().anyMatch(peer -> peer.isBlank() || name.equals(peer))
-        || streamNames.stream().distinct().count() != streamNames.size()) {
-      throw new IllegalArgumentException("Expected distinct named Datagram and Stream listeners");
+    reliableNames = List.copyOf(reliableNames);
+    if (name == null || name.isBlank() || reliableNames.isEmpty()
+        || reliableNames.stream().anyMatch(peer -> peer.isBlank() || name.equals(peer))
+        || reliableNames.stream().distinct().count() != reliableNames.size()) {
+      throw new IllegalArgumentException("Expected distinct named Datagram and reliable listeners");
     }
     Objects.requireNonNull(settings, "settings");
   }

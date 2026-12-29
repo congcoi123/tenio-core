@@ -62,6 +62,7 @@ Local source version. Publication is pending.
   provider vocabulary and native network channel dependencies.
 - Describe current functionality in READMEs and document the full inbound,
   execution and outbound flow in [Transport data flow](docs/transports/data-flow.md).
+- Support Datagram companions for either Stream or Message listeners, including shared OR eligibility, exact outbound ownership, and fresh authentication after replacement.
 - Support independent named Stream, Message and Datagram listeners. A Datagram
   companion can accept explicit Stream listeners with OR eligibility. Enforce
   provider-owned receive bounds, exact endpoint ownership and startup rollback.

@@ -452,7 +452,7 @@ class NetworkImplTest {
         DatagramPacketPolicy.class));
     service.configureDatagramListener(new NamedDatagramPlan("motion", List.of("game"),
         new ConfiguredDatagramListener(new NioDatagramListenerProvider(),
-            new TransportServerConfig("127.0.0.1", port, Map.of("reader-workers", "1", "cache-size", "1")), 1024)));
+            new TransportServerConfig("127.0.0.1", port, Map.of("reader-workers", "1", "cache-size", "1", "max-payload-bytes", "65507")), 1024)));
     service.initialize();
     try {
       service.start();
@@ -612,6 +612,7 @@ class NetworkImplTest {
     when(stream.owns(first, DeliveryRoute.RELIABLE)).thenReturn(true);
     when(message.owns(second, DeliveryRoute.RELIABLE)).thenReturn(true);
     when(stream.owns(first, DeliveryRoute.DATAGRAM_ONLY)).thenReturn(true);
+    when(message.owns(second, DeliveryRoute.DATAGRAM_ONLY)).thenReturn(true);
 
     OutboundRouter.dispatch(response, List.of(first, second, stale, first), DeliveryRoute.RELIABLE,
         false, List.of(stream, message), eventManager);
@@ -621,9 +622,60 @@ class NetworkImplTest {
     verify(stream).dispatch(response, List.of(first), DeliveryRoute.RELIABLE, false, eventManager);
     verify(message).dispatch(response, List.of(second), DeliveryRoute.RELIABLE, false, eventManager);
     verify(stream).dispatch(response, List.of(first), DeliveryRoute.DATAGRAM_ONLY, false, eventManager);
-    verify(message, Mockito.never()).dispatch(Mockito.any(), Mockito.anyList(),
-        Mockito.eq(DeliveryRoute.DATAGRAM_ONLY), Mockito.anyBoolean(), Mockito.any());
+    verify(message).dispatch(response, List.of(second), DeliveryRoute.DATAGRAM_ONLY, false, eventManager);
     Mockito.verifyNoInteractions(first, second, stale);
+  }
+
+  /**
+   * Network.write resolves mixed reliable and companion owners for every delivery policy,
+   * sends once to each selected path, and never falls back after the route has been resolved.
+   * @throws Exception if the fixture catalogue cannot be published
+   */
+  @Test
+  void networkWriteRoutesMixedReliableAndDatagramRecipients() throws Exception {
+    var stream = mock(OutboundEndpoint.class);
+    var message = mock(OutboundEndpoint.class);
+    var first = mock(ConnectionContext.class);
+    var second = mock(ConnectionContext.class);
+    var unpaired = mock(ConnectionContext.class);
+    for (var connection : List.of(first, second, unpaired)) {
+      when(connection.hasReliableRoute()).thenReturn(true);
+    }
+    when(first.hasDatagramRoute()).thenReturn(true);
+    when(second.hasDatagramRoute()).thenReturn(true);
+    when(stream.owns(first, DeliveryRoute.RELIABLE)).thenReturn(true);
+    when(stream.owns(first, DeliveryRoute.DATAGRAM_ONLY)).thenReturn(true);
+    when(message.owns(second, DeliveryRoute.RELIABLE)).thenReturn(true);
+    when(message.owns(second, DeliveryRoute.DATAGRAM_ONLY)).thenReturn(true);
+    when(message.owns(unpaired, DeliveryRoute.RELIABLE)).thenReturn(true);
+    var catalogue = NetworkImpl.class.getDeclaredField("outboundEndpoints");
+    catalogue.setAccessible(true);
+    catalogue.set(service, List.of(stream, message));
+
+    DataCollection content = mock(DataCollection.class);
+    when(content.getType()).thenReturn(DataType.ZERO);
+    when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
+    var recipients = List.<Connection>of(first, second, unpaired);
+    var reliable = ResponseImpl.newInstance().setContent(content).route(DeliveryRoute.RELIABLE)
+        .setRecipientConnections(recipients);
+    service.write(reliable, false);
+    verify(stream).dispatch(reliable, List.of(first), DeliveryRoute.RELIABLE, false, eventManager);
+    verify(message).dispatch(reliable, List.of(second, unpaired), DeliveryRoute.RELIABLE, false, eventManager);
+
+    var preferred = ResponseImpl.newInstance().setContent(content).route(DeliveryRoute.PREFER_DATAGRAM)
+        .setRecipientConnections(recipients);
+    service.write(preferred, false);
+    verify(stream).dispatch(preferred, List.of(first), DeliveryRoute.DATAGRAM_ONLY, false, eventManager);
+    verify(message).dispatch(preferred, List.of(second), DeliveryRoute.DATAGRAM_ONLY, false, eventManager);
+    verify(message).dispatch(preferred, List.of(unpaired), DeliveryRoute.RELIABLE, false, eventManager);
+
+    var only = ResponseImpl.newInstance().setContent(content).route(DeliveryRoute.DATAGRAM_ONLY)
+        .setRecipientConnections(recipients);
+    service.write(only, false);
+    verify(stream).dispatch(only, List.of(first), DeliveryRoute.DATAGRAM_ONLY, false, eventManager);
+    verify(message).dispatch(only, List.of(second), DeliveryRoute.DATAGRAM_ONLY, false, eventManager);
+    verify(message, Mockito.never()).dispatch(Mockito.eq(only), Mockito.anyList(),
+        Mockito.eq(DeliveryRoute.RELIABLE), Mockito.anyBoolean(), Mockito.any());
   }
 
   /**

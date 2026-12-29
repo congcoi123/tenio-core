@@ -7,7 +7,9 @@
 <h1 align="center">TenIO Transport WebSocket</h1>
 
 <p align="center">
-  Netty WebSocket listener and physical connection adapter.
+  Netty WebSocket listener and physical connection adapter. A named WebSocket listener can be
+an eligible reliable owner of an independently configured Datagram companion. Native clients can
+use both; browser clients use WebSocket alone because they cannot open raw UDP sockets.
 </p>
 
 <p align="center">
@@ -34,7 +36,9 @@
 
 ## Module boundary
 
-Netty WebSocket listener and physical connection adapter.
+Netty WebSocket listener and physical connection adapter. A named WebSocket listener can be
+an eligible reliable owner of an independently configured Datagram companion. Native clients can
+use both; browser clients use WebSocket alone because they cannot open raw UDP sockets.
 
 Direct reactor dependencies: [tenio-transport-spi](../tenio-transport-spi/README.md)
 

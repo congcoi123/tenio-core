@@ -99,7 +99,7 @@ public final class PackagedStandaloneGate {
     /**
      * Expected number of packaged standalone acceptance checks.
      */
-    private static final long EXPECTED_TESTS = 17L;
+    private static final long EXPECTED_TESTS = 18L;
 
     private PackagedStandaloneGate() {
     }
@@ -399,6 +399,8 @@ public final class PackagedStandaloneGate {
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "namedTopologySharesDatagramAndIsolatesMultipleMessageListeners"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
+                                "messageOnlyTopologySupportsDatagramCompanion"),
+                        selectMethod(ConfiguredTransportLauncherTest.class,
                                 "boundedVirtualAdmissionRejectsSaturationAndReusesCapacity"),
                         selectMethod(ConfiguredTransportLauncherTest.class,
                                 "eventAndCommandRoutesSerializeRealPlayerInputsExactlyOnce"),
@@ -435,8 +437,8 @@ public final class PackagedStandaloneGate {
             summary.printFailuresTo(new PrintWriter(System.err, true));
             throw new IllegalStateException("Packaged standalone verification did not pass all selected tests");
         }
-        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=17 playerLifecycle=merged"
+        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=18 playerLifecycle=merged"
                 + " deliveryRoute=capability outboundOwner=exact nativeStreamBridge=retired transportKind=capability namedStartup=independent"
-                + " providerOptions=isolated namedStreamTopology=verified scopedDatagram=verified multiListenerTopology=verified boundedAdmission=verified sharedExecution=verified");
+                + " providerOptions=isolated namedStreamTopology=verified scopedDatagram=verified messageDatagram=verified multiListenerTopology=verified boundedAdmission=verified sharedExecution=verified");
     }
 }

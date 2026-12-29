@@ -32,7 +32,8 @@ flowchart LR
     WS --> Message["MESSAGE: complete messages"]
     Motion["motion :20004<br/>Datagram listener"] --> UDP["nio-udp"]
     UDP --> Datagram["DATAGRAM: complete unreliable packets"]
-    Motion -. "depends-on = game" .-> Game
+    Motion -. "OR: depends-on = game,web" .-> Game
+    Motion -. "OR" .-> Web
 ```
 
 This is the recommended named topology: one game Stream, one motion Datagram
@@ -57,7 +58,7 @@ flowchart TD
     Conn -->|or| Message["Message: complete reliable messages"]
     Stream -->|optional, separately authenticated| Dgram["Datagram route"]
     Dgram --> Scope["Exact configured companion listener scope"]
-    Message -. "current Message providers have no companion" .-> NoCompanion["No Datagram route"]
+    Message -->|optional, separately authenticated| Dgram
 ```
 
 The arrows to Stream and Message are alternatives. A named Datagram listener is
@@ -74,40 +75,44 @@ Recommended XML inside a `Server schemaVersion="2"` element:
 <Network>
   <Transports>
     <Transport name="game" provider="nio-tcp" port="8032"/>
-    <Transport name="motion" provider="nio-udp" port="20004" depends-on="game"/>
+    <Transport name="motion" provider="nio-udp" port="20004" depends-on="game,web"/>
     <Transport name="web" provider="netty-websocket" port="8033"/>
   </Transports>
 </Network>
 ```
 
-Players admitted by game can authenticate a motion association; web Players
-have reliable Message delivery without a Datagram companion. All authenticated
+Players admitted by game or web can authenticate a motion association. Native
+clients may open the additional Datagram socket; Web browsers cannot open raw UDP
+sockets and use their reliable Message route alone. The server verifies that the observed
+Datagram and reliable peer addresses match; deployments using a reliable proxy must
+preserve compatible peer identity or omit the companion. All authenticated
 Players still have at most one current primary reliable Connection.
 
 For an optional second Stream listener named game2, use the same provider on a
-different port and declare `depends-on="game,game2"` on motion:
+different port and declare `depends-on="game,game2,web"` on motion:
 
 ```mermaid
 flowchart LR
     G1["game :8032"] -. "OR" .-> M["motion :20004"]
     G2["game2 :8035"] -. "OR" .-> M
+    W["web :8033"] -. "OR" .-> M
     G3["other :8036"] -. "depends-on" .-> O["other-motion :20005"]
 ```
 
 The comma-separated list gives **OR** eligibility: authentication through either
-game or game2 qualifies for motion, not both. Every listed dependency must exist,
+game, game2 or web qualifies for motion, not all of them. Every listed dependency must exist,
 be enabled and be compatible before binding. Duplicate names and assigning one
-Stream to two companions are rejected. Each Datagram listener retains its own
+reliable listener to two companions are rejected. Each Datagram listener retains its own
 bound identity; an association forged against a different listener is rejected,
 even from the same peer address with a known convey ID. Reconnecting on another
-eligible Stream requires authenticating the new association; the old connection
+eligible reliable listener requires authenticating the new association; the old connection
 generation remains invalid. A second association cannot replace an existing convey on the same physical connection.
 Unscoped senders and retired scopes cannot attach. Removal checks the exact physical owner before updating the registry.
 
 The shared Datagram's effective receive limit is the strictest limit returned
 by the provider schema for all eligible peers. For example, 1024 and 4096 byte
 NIO Stream reader buffers select a 1024 byte shared Datagram ceiling. A separate
-companion for only the second Stream selects 4096. Independent providers own
+companion for only the second Stream selects 4096. The NIO UDP max-payload-bytes option bounds either reliable kind. Independent providers own
 their receive-limit rule; runtime does not interpret NIO-specific options.
 Reliable listeners and HTTP require distinct ports. A Datagram can use the
 same numerical port as a reliable listener but not another enabled Datagram.
@@ -118,7 +123,7 @@ See the [configuration manual](../configuration-overrides.md).
 ```mermaid
 sequenceDiagram
     participant Client as Client
-    participant Stream as Named Stream listener
+    participant Stream as Named reliable listener
     participant Core as Runtime / Player lifecycle
     participant DG as Datagram companion
     Client->>Stream: Establish reliable physical connection

@@ -211,7 +211,7 @@ public final class ConfigurationSource {
     }
 
     /**
-     * Retrieves the validated Datagram listener plan and exact named Stream dependency.
+     * Retrieves the validated Datagram listener plan and exact named reliable dependencies.
      * @return configured listener, or empty
      * @since 2.0.0
      */

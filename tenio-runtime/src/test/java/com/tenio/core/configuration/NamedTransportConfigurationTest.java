@@ -208,9 +208,9 @@ class NamedTransportConfigurationTest {
     assertTrue(source.description().contains("reader-workers=2"));
     var plan = source.datagramListeners().get("game-udp");
     assertEquals("game-udp", plan.name());
-    assertEquals(List.of("game-tcp"), plan.streamNames());
+    assertEquals(List.of("game-tcp"), plan.reliableNames());
     assertEquals("nio-udp", plan.settings().provider().id());
-    assertEquals(Map.of("reader-workers", "2", "cache-size", "2"),
+    assertEquals(Map.of("reader-workers", "2", "cache-size", "2", "max-payload-bytes", "65507"),
         plan.settings().config().options());
     assertEquals(source.datagramListeners(), configuration.configuredDatagrams());
     for (Map<String, String> invalid : List.of(
@@ -340,7 +340,7 @@ class NamedTransportConfigurationTest {
     var configuration = load(source);
     var plan = configuration.configuredDatagrams().get("game-udp");
     assertEquals("game-udp", plan.name());
-    assertEquals(List.of("secondary"), plan.streamNames());
+    assertEquals(List.of("secondary"), plan.reliableNames());
     assertEquals(4096, plan.settings().maxPayloadBytes());
     assertEquals(List.of("game-tcp", "secondary"),
         List.copyOf(configuration.configuredStreams().keySet()));
@@ -369,9 +369,9 @@ class NamedTransportConfigurationTest {
     assertEquals(Set.of("game-udp", "other-motion"), config.configuredDatagrams().keySet());
     assertEquals(Set.of("browser", "other-web"), config.configuredMessages().keySet());
     assertEquals(List.of("game-tcp", "secondary"),
-        config.configuredDatagrams().get("game-udp").streamNames());
+        config.configuredDatagrams().get("game-udp").reliableNames());
     assertEquals(1024, config.configuredDatagrams().get("game-udp").settings().maxPayloadBytes());
-    assertEquals(List.of("third"), config.configuredDatagrams().get("other-motion").streamNames());
+    assertEquals(List.of("third"), config.configuredDatagrams().get("other-motion").reliableNames());
     assertThrows(IllegalArgumentException.class, () -> source(TCP + secondary + shared
         + separate.replace("depends-on=\"third\"", "depends-on=\"secondary\""), "", Map.of()));
     assertThrows(IllegalArgumentException.class, () -> source(TCP + secondary + shared, "",
@@ -380,18 +380,42 @@ class NamedTransportConfigurationTest {
         + shared.replace("game-tcp, secondary", "game-tcp, game-tcp"), "", Map.of()));
   }
 
-  /** Rejects a Datagram dependency on a missing or non-Stream endpoint. */
+  /** Rejects missing dependencies. */
   @Test
   void datagramCompanionRejectsInvalidNamedDependencies() {
     for (String invalid : List.of(
         UDP.replace("depends-on=\"game-tcp\"", "depends-on=\"missing\""),
-        UDP.replace("depends-on=\"game-tcp\"", "depends-on=\"browser\""),
         UDP.replace(" depends-on=\"game-tcp\"", ""))) {
       var failure = assertThrows(IllegalArgumentException.class,
           () -> source(TCP + WS + invalid, "", Map.of()));
       assertTrue(failure.getMessage().contains("depends-on"));
       assertTrue(failure.getMessage().contains("docs/configuration-overrides.md"));
     }
+  }
+
+  /**
+   * Message-only and mixed reliable dependencies retain exact scopes and a shared receive ceiling.
+   * @throws Exception if configuration loading fails
+   */
+  @Test
+  void datagramSupportsMessageOnlyAndMixedReliableDependencies() throws Exception {
+    String messageOnly = UDP.replace("depends-on=\"game-tcp\"", "depends-on=\"browser\"");
+    var config = load(source(WS + messageOnly, "", Map.of(
+        "transport.game-udp.property.max-payload-bytes", "2048")));
+    var plan = config.configuredDatagrams().get("game-udp");
+    assertEquals(List.of("browser"), plan.reliableNames());
+    assertEquals(2048, plan.settings().maxPayloadBytes());
+    assertTrue(config.configuredStreams().isEmpty());
+
+    String mixed = UDP.replace("depends-on=\"game-tcp\"", "depends-on=\"game-tcp,browser\"");
+    config = load(source(TCP + WS + mixed, "", Map.of(
+        "transport.game-tcp.property.reader-buffer-size", "1024",
+        "transport.game-udp.property.max-payload-bytes", "2048")));
+    assertEquals(List.of("game-tcp", "browser"),
+        config.configuredDatagrams().get("game-udp").reliableNames());
+    assertEquals(1024, config.configuredDatagrams().get("game-udp").settings().maxPayloadBytes());
+    assertThrows(IllegalArgumentException.class, () -> source(TCP + WS + mixed, "",
+        Map.of("transport.browser.enabled", "false")));
   }
 
   /**
@@ -478,7 +502,7 @@ class NamedTransportConfigurationTest {
     assertThrows(IllegalArgumentException.class, () -> tcp.get("max-connections").normalize("65536"));
     var udp = schemas.get("nio-udp");
     assertTrue(udp.datagramPort());
-    assertEquals("nio-tcp", udp.requiredPeerProvider().orElseThrow());
+    assertTrue(udp.requiredPeerProvider().isEmpty());
     assertThrows(IllegalArgumentException.class, () -> udp.validatePeer(
         Map.of("reader-workers", "16", "cache-size", "5"), Map.of("reader-buffer-size", "32768")));
     assertThrows(IllegalArgumentException.class,

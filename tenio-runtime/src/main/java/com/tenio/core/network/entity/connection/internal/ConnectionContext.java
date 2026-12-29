@@ -75,16 +75,34 @@ public interface ConnectionContext extends ConnectionOwnership {
     }
 
     /**
-     * Retrieves the exact named Stream scope assigned before physical connection admission.
-     * @return immutable scope identity, or null only for unscoped historical connections
+     * Tests whether the exact physical connection belongs to a managed reliable endpoint.
+     * @param connection physical connection candidate
+     * @return true for a provider-managed Stream or Message connection
+     */
+    static boolean hasManagedReliable(Connection connection) {
+        return connection instanceof ConnectionContext context
+                && (context.hasManagedStream() || context.hasManagedMessage());
+    }
+
+    /**
+     * Distinguishes a provider-managed Message route from metadata-only connections.
+     * @return whether the exact physical connection has a managed Message route
+     */
+    default boolean hasManagedMessage() {
+        return false;
+    }
+
+    /**
+     * Retrieves the exact named reliable scope assigned before physical connection admission.
+     * @return immutable scope identity, or null for a connection without named listener ownership
      * @since 2.0.0
      */
-    default DatagramAssociationScope namedStreamScope() {
+    default DatagramAssociationScope namedReliableScope() {
         return null;
     }
 
     /**
-     * Distinguishes the current managed stream from the test-only historical engine.
+     * Distinguishes provider-managed Stream I/O from other reliable routes.
      * @return whether a managed stream endpoint owns this connection
      */
     default boolean hasManagedStream() {

@@ -54,8 +54,9 @@ listener ownership and peer associations.
 Bounded admission accepts authentication tasks without a waiting request queue.
 Decoded Player input uses the shared virtual-thread execution service. The
 Stream endpoint owns bounded byte handoff, ordered output and drain; the Message
-endpoint uses the provider message channel. OutboundRouter resolves the exact
-physical endpoint for reliable and Datagram output.
+endpoint uses the provider message channel and its authenticated companion sender.
+OutboundRouter resolves the exact physical endpoint for reliable and Datagram output.
+Either named reliable listener kind may have an explicitly configured Datagram companion.
 
 See the [transport relationship guide](../docs/transports/README.md) and
 [transport data flow](../docs/transports/data-flow.md) for admission, framing,

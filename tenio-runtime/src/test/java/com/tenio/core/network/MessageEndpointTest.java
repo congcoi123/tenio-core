@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -34,14 +35,18 @@ import static org.mockito.Mockito.when;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
+import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.TransportConnection;
+import com.tenio.core.transport.channel.DatagramSender;
 import com.tenio.core.transport.channel.ReliableMessageChannel;
 import com.tenio.core.transport.binding.ConnectionBinding;
+import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Optional;
@@ -68,22 +73,23 @@ class MessageEndpointTest {
    */
   @Test
   void samePeerUsesOneConnection() throws Exception {
+    var scope = new DatagramAssociationScope("web", 0);
     var manager = mock(ConnectionManager.class);
     var ingress = mock(MessageIngress.class);
     var peer = mock(ClientConnection.class);
     var connection = mock(ConnectionContext.class);
     when(peer.state()).thenReturn(ClientConnection.State.OPEN);
-    when(manager.createMessageConnection(peer)).thenReturn(connection);
+    when(manager.createMessageConnection(peer, scope)).thenReturn(connection);
     when(connection.isActivated()).thenReturn(true);
     var endpoint = new MessageEndpoint(manager, ingress,
-        mock(BinaryPacketEncoder.class), mock(NetworkWriterStatistic.class));
+        mock(BinaryPacketEncoder.class), mock(NetworkWriterStatistic.class), () -> true, scope);
 
     byte[] bytes = {1, 2};
     endpoint.received(peer, bytes);
     endpoint.received(peer, bytes);
     endpoint.closed(peer, true, null);
 
-    verify(manager).createMessageConnection(peer);
+    verify(manager).createMessageConnection(peer, scope);
     verify(ingress, times(2)).receive(connection, bytes);
     verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
   }
@@ -91,13 +97,14 @@ class MessageEndpointTest {
   /** A previously reported address-filter rejection closes the exact peer without dispatch. */
   @Test
   void rejectedPeerDoesNotDispatch() {
+    var scope = new DatagramAssociationScope("web", 0);
     var manager = mock(ConnectionManager.class);
     var ingress = mock(MessageIngress.class);
     var peer = mock(ClientConnection.class);
     when(peer.state()).thenReturn(ClientConnection.State.OPEN);
-    when(manager.createMessageConnection(peer)).thenReturn(null);
+    when(manager.createMessageConnection(peer, scope)).thenReturn(null);
     var endpoint = new MessageEndpoint(manager, ingress, mock(BinaryPacketEncoder.class),
-        mock(NetworkWriterStatistic.class));
+        mock(NetworkWriterStatistic.class), () -> true, scope);
 
     endpoint.received(peer, new byte[] {1});
 
@@ -112,6 +119,7 @@ class MessageEndpointTest {
    */
   @Test
   void finalMessageWaitsForLocalCompletion() throws Exception {
+    var scope = new DatagramAssociationScope("web", 0);
     var manager = mock(ConnectionManager.class);
     var ingress = mock(MessageIngress.class);
     var encoder = mock(BinaryPacketEncoder.class);
@@ -130,7 +138,7 @@ class MessageEndpointTest {
     when(peer.transportConnection()).thenReturn(transport);
     when(transport.messages()).thenReturn(Optional.of(channel));
     when(channel.isWritable()).thenReturn(true);
-    when(manager.createMessageConnection(peer)).thenReturn(connection);
+    when(manager.createMessageConnection(peer, scope)).thenReturn(connection);
     when(connection.getId()).thenReturn(1L);
     when(manager.getConnectionBinding(1L)).thenReturn(Optional.of(binding));
     when(packet.getRecipients()).thenReturn(List.of(connection));
@@ -141,7 +149,7 @@ class MessageEndpointTest {
     byte[] bytes = {1, 2};
     when(copy.getData()).thenReturn(bytes);
     when(channel.send(ByteBuffer.wrap(bytes).asReadOnlyBuffer())).thenReturn(write);
-    var endpoint = new MessageEndpoint(manager, ingress, encoder, statistics);
+    var endpoint = new MessageEndpoint(manager, ingress, encoder, statistics, () -> true, scope);
     endpoint.received(peer, bytes);
     endpoint.write(packet);
 
@@ -150,5 +158,56 @@ class MessageEndpointTest {
     write.complete(null);
     verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
     verify(statistics).updateWrittenPackets(1);
+  }
+
+  /**
+   * An authenticated Message owner sends via its exact Datagram peer and never retries a failed
+   * send over the reliable Message route. Retiring the scope also prevents subsequent offers.
+   * @throws Exception if mock Datagram delivery fails
+   */
+  @Test
+  void datagramWritesUseExactMessageOwnerAndDropFailures() throws Exception {
+    var scope = new DatagramAssociationScope("web", 20004);
+    scope.activate();
+    var manager = mock(ConnectionManager.class);
+    var encoder = mock(BinaryPacketEncoder.class);
+    var statistics = mock(NetworkWriterStatistic.class);
+    var physical = mock(ConnectionContext.class);
+    var peer = mock(ClientConnection.class);
+    var sender = mock(DatagramSender.class);
+    var packet = mock(Packet.class);
+    var copy = mock(Packet.class);
+    var remote = new InetSocketAddress("127.0.0.1", 20005);
+    var binding = new ConnectionBinding();
+    binding.bind(peer);
+    when(peer.state()).thenReturn(ClientConnection.State.OPEN);
+    when(manager.createMessageConnection(peer, scope)).thenReturn(physical);
+    when(manager.getConnectionBinding(1L)).thenReturn(Optional.of(binding));
+    when(physical.getId()).thenReturn(1L);
+    when(physical.isActivated()).thenReturn(true);
+    when(physical.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+    when(physical.hasDatagramRoute()).thenReturn(true);
+    when(physical.namedReliableScope()).thenReturn(scope);
+    when(physical.getReliableRemoteAddress()).thenReturn(remote);
+    when(physical.getDatagramRemoteAddress()).thenReturn(remote);
+    when(sender.isAvailable()).thenReturn(true);
+    when(physical.fetchDatagramChannel()).thenReturn(scope.sender(sender));
+    when(packet.getRecipients()).thenReturn(List.of(physical));
+    when(packet.deepCopy()).thenReturn(copy);
+    when(encoder.encode(copy)).thenReturn(copy);
+    when(copy.getData()).thenReturn(new byte[]{1, 2});
+    when(sender.send(any(ByteBuffer.class), eq(remote))).thenReturn(2, 0);
+    var endpoint = new MessageEndpoint(manager, mock(MessageIngress.class),
+        encoder, statistics, () -> true, scope);
+    endpoint.received(peer, new byte[]{1});
+    endpoint.writeDatagrams(packet);
+    endpoint.writeDatagrams(packet);
+    scope.deactivate();
+    endpoint.writeDatagrams(packet);
+    verify(sender, times(2)).send(any(ByteBuffer.class), eq(remote));
+    verify(statistics).updateWrittenPackets(1);
+    verify(physical, times(2)).addDroppedPackets(1);
+    verify(peer, never()).transportConnection();
+    verify(peer, never()).closeAsync();
   }
 }

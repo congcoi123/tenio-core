@@ -871,7 +871,7 @@ class ConnectionImplTest {
     var original = newMessageConnection(9090);
     var replacement = newMessageConnection(9091);
     var connection = ConnectionImpl.newProviderMessage(original,
-        (InetSocketAddress) original.remoteAddress().orElseThrow());
+        (InetSocketAddress) original.remoteAddress().orElseThrow(), new DatagramAssociationScope("web", 0));
     assertThrows(IllegalCallerException.class, () -> ConnectionContext.require(connection)
         .configureMessageConnection(replacement,
             (InetSocketAddress) replacement.remoteAddress().orElseThrow()));

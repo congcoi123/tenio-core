@@ -107,7 +107,7 @@ import java.util.Map;
  * delivery policy, statistics, and orderly shutdown coordination. The current
  * runtime supports multiple named reliable Stream and Message listeners, and multiple
  * connectionless Datagram companions. Each Datagram listener may depend on one or
- * more eligible named Stream listeners; a connection must use one of those Stream
+ * more eligible named Stream or Message listeners; a connection must use one of those reliable
  * listeners and authenticate the exact companion association. Configuration dependency, advertised
  * companion port, authenticated association and currently available send route
  * are separate states.
@@ -126,7 +126,7 @@ import java.util.Map;
 public interface Network extends Service {
 
     /**
-     * Selects the validated named Datagram listener and exact Stream dependency before initialization.
+     * Selects the validated named Datagram listener and exact reliable dependencies before initialization.
      *
      * @param settings resolved named companion and provider settings
      * @since 2.0.0

@@ -347,7 +347,7 @@ class StreamEndpointConnectionTest {
     network.configureDatagramListener(new NamedDatagramPlan("motion", List.of("game"),
         new ConfiguredDatagramListener(new NioDatagramListenerProvider(),
             new TransportServerConfig("127.0.0.1", companionPort,
-                Map.of("reader-workers", "1", "cache-size", "1")), 1024)));
+                Map.of("reader-workers", "1", "cache-size", "1", "max-payload-bytes", "65507")), 1024)));
     events.on(ServerEvent.CONNECTION_REQUESTED, args -> {
       observed.add((Connection) args[0]);
       return null;
@@ -374,7 +374,7 @@ class StreamEndpointConnectionTest {
         client.getOutputStream().write(encode(DataUtility.newZeroMap().putString("name", "udp")));
         connection = observed.poll(TIMEOUT, TimeUnit.SECONDS);
         assertNotNull(connection);
-        sender = ConnectionContext.require(connection).namedStreamScope().sender(physical);
+        sender = ConnectionContext.require(connection).namedReliableScope().sender(physical);
         assertFalse(manager.attachAuthenticatedDatagram(sender, 31, connection, peer));
         assertTrue(ConnectionContext.require(connection).associatePlayer(mock(PlayerOwnership.class)));
         assertFalse(manager.attachAuthenticatedDatagram(

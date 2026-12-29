@@ -137,9 +137,9 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   @Override
   public boolean attachAuthenticatedDatagram(DatagramSender datagramChannel, int datagramConvey,
       Connection connection, SocketAddress remote) {
-    if (connection == null || !ConnectionContext.hasManagedStream(connection) || datagramChannel == null
+    if (connection == null || !ConnectionContext.hasManagedReliable(connection) || datagramChannel == null
         || !datagramChannel.isAvailable()
-        || !DatagramAssociationScope.matches(ConnectionContext.require(connection).namedStreamScope(),
+        || !DatagramAssociationScope.matches(ConnectionContext.require(connection).namedReliableScope(),
             datagramChannel)
         || datagramConvey < 0 || !DatagramAssociationPolicy.matchesPeer(connection.getReliableRemoteAddress(), remote)) {
       return false;
@@ -150,7 +150,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
       if (connectionByIds.get(connection.getId()) != connection || !connection.isActivated()
           || !connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)
           || connectionByDatagrams.containsKey(datagramConvey)
-          || !DatagramAssociationScope.matches(ConnectionContext.require(connection).namedStreamScope(),
+          || !DatagramAssociationScope.matches(ConnectionContext.require(connection).namedReliableScope(),
               datagramChannel)
           || connection.hasDatagramAssociation()) {
         return false;
@@ -191,14 +191,14 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public Connection createMessageConnection(ClientConnection provider) {
+  public Connection createMessageConnection(ClientConnection provider, DatagramAssociationScope scope) {
     if (connectionFilter == null || provider == null
         || !(provider.remoteAddress().orElse(null) instanceof InetSocketAddress remote)
         || remote.getAddress() == null || provider.state() != ClientConnection.State.OPEN) {
       throw new IllegalArgumentException("Message provider requires an active filter and resolved peer");
     }
     String address = remote.getAddress().getHostAddress();
-    var connection = ConnectionImpl.newProviderMessage(provider, remote);
+    var connection = ConnectionImpl.newProviderMessage(provider, remote, scope);
     if (!validateAddress(provider, address)) {
       return null;
     }

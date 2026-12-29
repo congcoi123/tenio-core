@@ -159,6 +159,8 @@ public final class ConfiguredTransportEcho
         verifyInitialOwner(proof, connection);
       }
       var webReply = DataUtility.newMsgMap().putString("proof", proof).putString("route", route);
+      webReply.putInteger("datagramPort",
+          ServerImpl.getInstance().getApi().getDatagramPort(connection).orElse(-1));
       ServerImpl.getInstance().getConnectionManager().getConnectionBinding(connection.getId())
           .flatMap(binding -> binding.clientConnection())
           .ifPresent(provider -> webReply.putString("messageProvider", provider.providerId()));

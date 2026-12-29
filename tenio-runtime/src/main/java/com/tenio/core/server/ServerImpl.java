@@ -409,14 +409,16 @@ public final class ServerImpl extends SystemLogger implements Server {
             }
         }
         var datagramPorts = new HashSet<Integer>();
+        var reliableNames = new HashSet<>(plans.keySet());
+        reliableNames.addAll(configuration.configuredMessages().keySet());
         var dependencies = new HashSet<String>();
         for (var entry : configuration.configuredDatagrams().entrySet()) {
             var plan = entry.getValue();
-            if (!entry.getKey().equals(plan.name()) || !plans.keySet().containsAll(plan.streamNames())
+            if (!entry.getKey().equals(plan.name()) || !reliableNames.containsAll(plan.reliableNames())
                     || !datagramPorts.add(plan.settings().config().port())
                     || !configuration.getString(CoreConfigurationType.SERVER_ADDRESS)
                         .equals(plan.settings().config().bindAddress())
-                    || plan.streamNames().stream().anyMatch(name -> !dependencies.add(name))) {
+                    || plan.reliableNames().stream().anyMatch(name -> !dependencies.add(name))) {
                 throw new IllegalArgumentException("Prepared Datagram configuration changed: " + entry.getKey());
             }
         }

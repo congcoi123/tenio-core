@@ -182,7 +182,7 @@ Path: `Server/Network/Transports/Transport`.
 | `provider` | Yes | ID of an installed provider, such as `nio-tcp`, `nio-udp` or `netty-websocket`. |
 | `port` | Yes | Fixed integer 1–65535, including on disabled declarations; select an available unprivileged port when possible. |
 | `enabled` | No | `true` (default) or `false`. A disabled declaration does not bind or accept clients. Its explicit settings are still validated. |
-| `depends-on` | For enabled Datagram | Comma-separated names of enabled compatible Streams. Every named peer must validate. The NIO UDP schema requires an NIO TCP listener. |
+| `depends-on` | For enabled Datagram | Comma-separated names of enabled compatible Stream or Message listeners. Every named peer must validate; one reliable listener may belong to only one Datagram companion. |
 | `bind-address` | No | If supplied, must equal the effective `server-address`; independent per-listener binds are not supported. |
 
 No game transport is implicitly created in a custom file. The bundled
@@ -194,9 +194,9 @@ on distinct ports in one JVM. Each has its own validated options, admission
 capacity and exact physical route. The server-wide connection-per-IP limit
 still applies across all listeners. Multiple named Message and Datagram listeners
 are supported; HTTP remains one separate service. An enabled Datagram companion
-must explicitly list compatible Stream listener names through `depends-on`.
+must explicitly list compatible Stream or Message listener names through `depends-on`.
 A comma-separated list gives OR eligibility, with every dependency validated.
-Each Stream can name at most one Datagram companion.
+Each reliable listener can name at most one Datagram companion.
 All reliable listeners and
 HTTP require distinct ports. A Datagram port may use the same number as a
 Stream port because it uses a separate socket type.
@@ -223,7 +223,7 @@ the game2 admission cap. The motion receive limit is the strictest result from
 the provider schema for both eligible peers (1024 bytes in this example).
 A Player authenticating via either game or game2 can separately authenticate
 motion. An additional Datagram or Message listener has its own unique name and
-port; each Stream can be assigned only one Datagram companion. Disabled,
+port; each reliable listener can be assigned only one Datagram companion. Disabled,
 missing, incompatible or duplicate dependencies fail validation before startup.
 See the [transport relationship guide](transports/README.md).
 
@@ -249,12 +249,14 @@ identifier as its datagram schema. The validated plan carries the provider
 options, common bind address, exact port and receive limit; the provider validates
 before startup and must report the actual bound address. The current runtime
 supports multiple enabled connectionless companions. Each companion lists one
-or more enabled compatible Stream listeners with OR eligibility; each Stream
-listener belongs to at most one companion. Additional unpaired Stream listeners
+or more enabled compatible Stream or Message listeners with OR eligibility; each reliable
+listener belongs to at most one companion. Additional unpaired reliable listeners
 can remain active. Association must match the runtime listener identity, not merely
 its name, port or provider ID.
-The built-in NIO UDP companion still requires nio-tcp by schema, and its
-receive limit follows the stream's reader-buffer-size, as determined by the NIO UDP schema. Other datagram providers must implement their own `datagramReceiveLimit` rule and may declare their own option and companion rules. Runtime never interprets the companion's provider-specific buffer name. Disabled external schemas
+The built-in NIO UDP companion accepts either reliable kind. Its `max-payload-bytes`
+option defaults to 65507 bytes and bounds complete Datagram payloads. An NIO Stream's
+`reader-buffer-size` can impose a smaller receive ceiling; a shared listener uses the
+strictest eligible peer's ceiling. A Message-only companion uses the explicit Datagram limit. Other datagram providers must implement their own `datagramReceiveLimit` rule and may declare their own option and companion rules. Runtime never interprets the companion's provider-specific buffer name. Disabled external schemas
 may be validated without starting a listener.
 A reliable message provider registers `MessageListenerProvider` with its named
 schema ID. The runtime validates and binds each active reliable message listener
@@ -293,12 +295,10 @@ independent reader. Explicit multi-channel settings use operating-system shared 
 
 ### UDP (nio-udp)
 
-For the primary NIO TCP and local replacement routes, UDP binding, receive
-selectors and bounded dispatch are owned by the independent NIO module, not
-the Zero TCP reader engine. Runtime validates the authenticated
-current Stream connection and Datagram peer before dispatching application messages.
+UDP binding, receive selectors and bounded dispatch are owned by the independent NIO module. Runtime validates the authenticated
+current reliable connection and Datagram peer before dispatching application messages.
 
-Unreliable datagrams associated with an existing authenticated TCP connection.
+Unreliable datagrams associated with an existing authenticated Stream or Message connection (TCP or WebSocket).
 Use for application messages that tolerate loss and reordering; do not assume
 UDP has the same reliable delivery semantics as TCP.
 
@@ -307,15 +307,17 @@ UDP has the same reliable delivery semantics as TCP.
            depends-on="game-tcp">
     <Property name="reader-workers">1</Property>
     <Property name="cache-size">1</Property>
+    <Property name="max-payload-bytes">65507</Property>
 </Transport>
 ```
 
 | Provider property | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
-| `cache-size` | 1 | 1–64 for NIO TCP | Number of datagram channels assigned to each reader. |
-| `reader-workers` | 1 | 1–16 for NIO TCP | Independent UDP reader/dispatch lanes. Total channels (readers × cache-size) cannot exceed 64. |
+| `cache-size` | 1 | 1–64 | Number of datagram channels assigned to each reader. |
+| `max-payload-bytes` | 65507 | 1–65507 bytes | Maximum complete Datagram payload received. Shared receive bounds also respect eligible NIO Stream reader buffers. |
+| `reader-workers` | 1 | 1–16 | Independent UDP reader/dispatch lanes. Total channels (readers × cache-size) cannot exceed 64. |
 
-An enabled UDP endpoint must reference an enabled TCP endpoint by name.
+An enabled UDP endpoint must reference one or more enabled compatible reliable endpoints by name.
 The application must provide the datagram access validation and result
 handlers (`EventAccessDatagramChannelRequestValidation` and
 `EventAccessDatagramChannelRequestValidationResult`). UDP is not an
@@ -687,8 +689,8 @@ XML example. It does not silently change a bad port or select another provider.
 | Unknown property or override | Match the exact XML key and provider scope. Check the tables above. |
 | Duplicate endpoint name | Give each transport and HTTP service a unique name. |
 | Duplicate reliable port or listener name | Use unique names and distinct reliable ports. Multiple Stream declarations of one provider are valid. |
-| Invalid Datagram dependency | Use the exact name of an enabled compatible Stream listener; a provider ID, disabled listener or Message endpoint is not a valid dependency. |
-| Built-in NIO companion dependency error | Point `depends-on` to enabled compatible Stream declarations. |
+| Invalid Datagram dependency | Use the exact name of an enabled compatible Stream or Message listener; a provider ID, disabled listener or Datagram endpoint is not a valid dependency. |
+| Built-in NIO companion dependency error | Point `depends-on` to enabled compatible reliable declarations. |
 | Reader count error with UDP | For NIO keep the total channels within 64, readers within 16 and the reader buffer within 65507. |
 | Port conflict in XML | Assign distinct reliable listener and HTTP ports; Datagram listeners may share a numerical reliable port. |
 | Bind failure after validation | Check whether the address exists on the host or a process already occupies the endpoint. |

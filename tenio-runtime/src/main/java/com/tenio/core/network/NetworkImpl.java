@@ -56,6 +56,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -95,7 +96,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
     private final Map<String, BoundDatagramListener> datagramServers;
     private final Map<String, NamedDatagramPlan> configuredDatagrams;
     private final Map<String, DatagramAssociationScope> datagramScopes;
-    private final Map<String, DatagramAssociationScope> streamScopes;
+    private final Map<String, DatagramAssociationScope> reliableScopes;
     private final Map<String, ConfiguredMessageListener> configuredMessages;
     private final Map<String, BoundMessageListener> messageServers;
     private final AtomicBoolean namedStreamAdmission;
@@ -119,7 +120,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
         datagramServers = new LinkedHashMap<>();
         configuredDatagrams = new LinkedHashMap<>();
         datagramScopes = new LinkedHashMap<>();
-        streamScopes = new LinkedHashMap<>();
+        reliableScopes = new LinkedHashMap<>();
         configuredMessages = new LinkedHashMap<>();
         messageServers = new LinkedHashMap<>();
         namedStreamAdmission = new AtomicBoolean();
@@ -213,12 +214,14 @@ public final class NetworkImpl extends AbstractManager implements Network {
         }
         var opened = new LinkedHashMap<String, StreamEndpoint>();
         try {
-            if (!listeners.keySet().containsAll(streamScopes.keySet())) {
-                throw new IllegalStateException("Named Datagram dependency is not an active Stream");
+            var available = new HashSet<>(listeners.keySet());
+            available.addAll(messageServers.keySet());
+            if (!available.containsAll(reliableScopes.keySet())) {
+                throw new IllegalStateException("Named Datagram dependency is not an active reliable listener");
             }
             for (var entry : listeners.entrySet()) {
                 var settings = entry.getValue();
-                var scope = streamScopes.get(entry.getKey());
+                var scope = reliableScopes.get(entry.getKey());
                 if (scope == null) {
                     scope = new DatagramAssociationScope(entry.getKey(), 0);
                 }
@@ -340,7 +343,8 @@ public final class NetworkImpl extends AbstractManager implements Network {
                 var bridge = new MessageEndpoint(connectionManager,
                     new MessageIngress(eventManager, stagedDecoder, networkReaderStatistic),
                     stagedEncoder, networkWriterStatistic,
-                    namedStreamAdmission::get);
+                    namedStreamAdmission::get, reliableScopes.getOrDefault(entry.getKey(),
+                        new DatagramAssociationScope(entry.getKey(), 0)));
                 opened.put(entry.getKey(), bridge);
                 var server = plan.provider().bind(plan.config(), bridge);
                 messageServers.put(entry.getKey(), server);
@@ -374,14 +378,14 @@ public final class NetworkImpl extends AbstractManager implements Network {
     public void configureDatagramListener(NamedDatagramPlan settings) {
         Objects.requireNonNull(settings, "settings");
         if (initialized || configuredDatagrams.containsKey(settings.name())
-            || settings.streamNames().stream().anyMatch(streamScopes::containsKey)) {
+            || settings.reliableNames().stream().anyMatch(reliableScopes::containsKey)) {
             throw new IllegalStateException("Select distinct Datagram companions before initialization");
         }
         configuredDatagrams.put(settings.name(), settings);
-        var scope = new DatagramAssociationScope(settings.streamNames(),
+        var scope = new DatagramAssociationScope(settings.reliableNames(),
             settings.settings().config().port());
         datagramScopes.put(settings.name(), scope);
-        settings.streamNames().forEach(name -> streamScopes.put(name, scope));
+        settings.reliableNames().forEach(name -> reliableScopes.put(name, scope));
     }
 
     private void startDatagramListeners() {
@@ -564,6 +568,7 @@ public final class NetworkImpl extends AbstractManager implements Network {
             }
         }
 
+        // Each exact reliable owner handles its own associated Datagram path as well.
         var endpoints = outboundEndpoints;
         OutboundRouter.dispatch(response, response.getRecipientReliableConnections(), DeliveryRoute.RELIABLE,
             markedAsLast, endpoints, eventManager);

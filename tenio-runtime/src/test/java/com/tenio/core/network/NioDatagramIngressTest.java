@@ -39,6 +39,7 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
+import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -102,7 +103,7 @@ class NioDatagramIngressTest {
     var endpoint = new InetSocketAddress("127.0.0.1", port);
     var provider = DatagramListenerProviders.discover(getClass().getClassLoader()).get("nio-udp");
     var config = new TransportServerConfig("127.0.0.1", port,
-        Map.of("reader-workers", "1", "cache-size", "1"));
+        Map.of("reader-workers", "1", "cache-size", "1", "max-payload-bytes", "65507"));
     try (var server = provider.bind(config, 8, ingress);
          var sender = DatagramChannel.open()) {
       server.activate();
@@ -148,10 +149,11 @@ class NioDatagramIngressTest {
     when(manager.getConnectionByDatagram(17)).thenReturn(connection);
     when(connection.isActivated()).thenReturn(true);
     when(connection.hasManagedStream()).thenReturn(true);
+    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
     when(connection.hasDatagramAssociation()).thenReturn(true);
     when(connection.getDatagramConveyId()).thenReturn(17);
     when(connection.getDatagramRemoteAddress()).thenReturn(remote);
-    when(connection.namedStreamScope()).thenReturn(correct);
+    when(connection.namedReliableScope()).thenReturn(correct);
 
     var wrong = new DatagramIngress(manager, decoder, policy, statistics, io, stale);
     var ingress = new DatagramIngress(manager, decoder, policy, statistics, io, correct);

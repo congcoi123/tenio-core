@@ -26,6 +26,7 @@ package com.tenio.core.network;
 
 import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
+import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -107,9 +108,11 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
       return;
     }
     // A convey ID alone is not sufficient to change the authenticated Datagram endpoint.
-    if (!connection.isActivated() || !ConnectionContext.hasManagedStream(connection) || !connection.hasDatagramAssociation()
+    if (!connection.isActivated() || !ConnectionContext.hasManagedReliable(connection)
+        || !connection.hasDatagramAssociation()
+        || !connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)
         || connection.getDatagramConveyId() != convey
-        || scope != ConnectionContext.require(connection).namedStreamScope()
+        || scope != ConnectionContext.require(connection).namedReliableScope()
         || (!scope.isAvailable())
         || !Objects.equals(connection.getDatagramRemoteAddress(), remote)) {
       dropped();

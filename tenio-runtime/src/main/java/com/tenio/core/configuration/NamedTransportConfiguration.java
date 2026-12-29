@@ -357,7 +357,7 @@ final class NamedTransportConfiguration {
           + (endpoint.service ? "HTTP service" : address)
           + ":" + endpoint.port + " " + endpoint.options);
     }
-    var pairedStreams = new HashSet<String>();
+    var pairedReliable = new HashSet<String>();
     for (Endpoint endpoint : active) {
       if (endpoint.schema == null || (endpoint.schema.requiredPeerProvider().isEmpty()
           && endpoint.datagramProvider == null)) {
@@ -376,17 +376,18 @@ final class NamedTransportConfiguration {
         var peer = named.get(dependency);
         if (peer == null || !peer.enabled
             || (requiredProvider.isPresent() && !requiredProvider.orElseThrow().equals(peer.provider))
-            || (endpoint.datagramProvider != null && !streamListeners.containsKey(dependency))) {
+            || (endpoint.datagramProvider != null && !streamListeners.containsKey(dependency)
+                && !messageListeners.containsKey(dependency))) {
           throw invalid(endpoint.name + ".depends-on",
-              "must name enabled compatible Stream endpoints"
+              "must name enabled compatible reliable endpoints"
                   + requiredProvider.map(id -> " (" + id + ")").orElse(""));
         }
         try {
           endpoint.schema.validatePeer(Map.copyOf(endpoint.options), Map.copyOf(peer.options));
           if (endpoint.datagramProvider != null) {
-            if (!pairedStreams.add(dependency)) {
+            if (!pairedReliable.add(dependency)) {
               throw invalid(endpoint.name + ".depends-on",
-                  "a Stream may have only one Datagram companion: " + dependency);
+                  "a reliable listener may have only one Datagram companion: " + dependency);
             }
             // One shared listener must respect every admitted peer's bound.
             receiveLimit = Math.min(receiveLimit, endpoint.schema.datagramReceiveLimit(

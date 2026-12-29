@@ -336,11 +336,11 @@ A Datagram association alone does not establish an available sender: the peer
 address and bound, nonblocking sender must still exist. Response preparation
 chooses the path once for the captured binding. The router has no protocol-name
 switch, and the owning endpoint rechecks exact physical identity before the
-offer. The Stream endpoint owns its ordered queue and associated datagram
-send; the Message endpoint owns complete-message writes. Losing the selected
-path after preparation is not a reason to redirect or retry. At this stage
-multiple same-capability configured listeners and native multiplexing remain
-outside the implemented topology.
+offer. The Stream endpoint owns its ordered queue and associated Datagram
+send; the Message endpoint owns complete-message writes and sends its associated
+Datagram through the authenticated companion sender. Losing the selected path after
+preparation is not a reason to redirect or retry. Multiple same-capability named
+listeners are supported; native multiplexing remains a separate provider capability.
 
 ## Maintainers
 

@@ -829,10 +829,10 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
                 if (playerLifecycle != null && !playerLifecycle.isCurrent(player, connection)) {
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
                             player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.CONNECTION_NOT_FOUND);
-                } else if (!connection.isStream()) {
+                } else if (!connection.isStream() && !connection.isMessage()) {
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
                             player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.INVALID_TRANSPORT_KIND);
-                } else if (ConnectionContext.hasManagedStream(connection)) {
+                } else if (ConnectionContext.hasManagedReliable(connection)) {
                     int datagramConvey = datagramChannelManager.nextDatagramConveyId();
                     boolean attached;
                     synchronized (player) {

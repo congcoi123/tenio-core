@@ -54,7 +54,7 @@ public final class ConfiguredTransportDatagram
     if (message instanceof ZeroMap map) {
       String proof = map.getString("proof");
       if (proof != null && (proof.startsWith("udp-auth-")
-          || proof.startsWith("ws-auth-recovery-"))) {
+          || proof.startsWith("ws-auth-"))) {
         return Optional.ofNullable(
             ServerImpl.getInstance().getPlayerManager().getPlayerByIdentity(proof));
       }
@@ -73,7 +73,7 @@ public final class ConfiguredTransportDatagram
       System.out.println("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
       return;
     }
-    // Access results use the current reliable route's format. WebSocket is never a UDP owner.
+    // Access results use the current reliable route's format.
     var connection = player.getConnection().orElse(null);
     if (connection == null) {
       if (udpConv != Connection.EMPTY_DATAGRAM_CONVEY_ID

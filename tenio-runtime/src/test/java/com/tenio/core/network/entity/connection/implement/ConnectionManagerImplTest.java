@@ -285,7 +285,7 @@ class ConnectionManagerImplTest {
   void testCreateMessageConnection() {
     ClientConnection channel = newMessageConnection(8080);
 
-    Connection connection = connectionManager.createMessageConnection(channel);
+    Connection connection = connectionManager.createMessageConnection(channel, new DatagramAssociationScope("web", 0));
 
     assertNotNull(connection);
     assertTrue(connection.isActivated());
@@ -302,7 +302,7 @@ class ConnectionManagerImplTest {
   void testRemoveMessageConnectionById() {
     ClientConnection channel = newMessageConnection(8080);
 
-    Connection connection = connectionManager.createMessageConnection(channel);
+    Connection connection = connectionManager.createMessageConnection(channel, new DatagramAssociationScope("web", 0));
     assertEquals(1, connectionManager.getSnapshotConnectionCount());
 
     connectionManager.removeConnection(connection);
@@ -374,7 +374,7 @@ class ConnectionManagerImplTest {
   @DisplayName("Message removal closes only its physical placeholder, not the player connection")
   void testMessageRemovalDoesNotClosePlayerConnection() {
     ClientConnection channel = newMessageConnection(8081);
-    Connection physical = connectionManager.createMessageConnection(channel);
+    Connection physical = connectionManager.createMessageConnection(channel, new DatagramAssociationScope("web", 0));
     ConnectionBinding binding = connectionManager.getConnectionBinding(physical.getId()).orElseThrow();
     PlayerIncarnationRegistry.Binding owner =
         incarnationRegistry.bind("message-player", physical.getId());

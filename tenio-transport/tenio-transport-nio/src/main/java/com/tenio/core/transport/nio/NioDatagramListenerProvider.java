@@ -50,11 +50,14 @@ public final class NioDatagramListenerProvider implements DatagramListenerProvid
 
     @Override
     public void validate(TransportServerConfig config, int maxPayloadBytes) {
-        if (!Set.of("reader-workers", "cache-size").equals(config.options().keySet())) {
-            throw new IllegalArgumentException("Expected normalized NIO UDP reader-workers and cache-size");
+        if (!Set.of("reader-workers", "cache-size", NioUdpConfigurationSchema.MAX_PAYLOAD_OPTION)
+                .equals(config.options().keySet())) {
+            throw new IllegalArgumentException("Expected normalized NIO UDP reader-workers, cache-size and max-payload-bytes");
         }
         LocalDatagramDelivery.configuredChannelCount(readers(config), channels(config));
-        if (maxPayloadBytes < 1 || maxPayloadBytes > LocalDatagramDelivery.MAX_PAYLOAD_BYTES) {
+        int configuredLimit = Integer.parseInt(config.options().get(NioUdpConfigurationSchema.MAX_PAYLOAD_OPTION));
+        if (configuredLimit < 1 || configuredLimit > LocalDatagramDelivery.MAX_PAYLOAD_BYTES
+                || maxPayloadBytes < 1 || maxPayloadBytes > configuredLimit) {
             throw new IllegalArgumentException("Invalid bounded UDP receive buffer");
         }
     }

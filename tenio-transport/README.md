@@ -43,7 +43,7 @@ It is a Maven POM, not a game runtime JAR.
 - [NIO](tenio-transport-nio/README.md)
 - [WebSocket](tenio-transport-websocket/README.md)
 
-Stream protocol, application admission and outbound owner routing live in [runtime](../tenio-runtime/README.md). Each named Stream listener is a separate provider instance and owns its bound port and cap; provider identity alone does not select an outbound route. Datagram companions are associated with an explicit OR set of named Streams, not an implementation ID. Physical provider I/O remains in its transport module. See the [transport relationship guide](../docs/transports/README.md).
+Stream protocol, application admission and outbound owner routing live in [runtime](../tenio-runtime/README.md). Each named Stream listener is a separate provider instance and owns its bound port and cap; provider identity alone does not select an outbound route. Datagram companions are associated with an explicit OR set of named Stream or Message listeners, not an implementation ID. Physical provider I/O remains in its transport module. See the [transport relationship guide](../docs/transports/README.md).
 
 ## Verification
 

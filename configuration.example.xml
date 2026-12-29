@@ -31,6 +31,7 @@
                 <!-- NIO TCP defaults to one exclusive UDP reader/channel; opt-in shared binding is OS-dependent. -->
                 <Property name="reader-workers">1</Property>
                 <Property name="cache-size">1</Property>
+                <Property name="max-payload-bytes">65507</Property>
             </Transport>
             <Transport name="web" provider="netty-websocket" port="8033">
                 <Property name="producer-workers">1</Property>
