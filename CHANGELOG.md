@@ -43,6 +43,11 @@ Local source version. Publication is pending.
 
 ### Networking and execution
 
+- Resolve command execution metadata at registration and expose read-only handler registries.
+  Reuse provisioned outbound listener snapshots, authenticated Cluster peer indexes, strategy
+  constructors and bound scheduled callbacks instead of repeating setup work in runtime paths.
+  Continue checking live connection ownership, admission, authorization and lifecycle state.
+
 - Place all developer-facing registration annotations in API; remove the
   unused Asynchronous event marker.
 - Discover HTTP service factories and host the server, configuration and REST

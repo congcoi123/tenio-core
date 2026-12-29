@@ -49,6 +49,10 @@ TenIO does not reserve the `op` field or the command code 42.
 | `ROOM` | Shared FIFO mailbox for one room, including different players and handlers. Membership and an admitted Connection are required. |
 | `CONCURRENT` | Independent virtual-thread invocations, subject to the shared command-dispatch bound (separate from authentication admission). |
 
+Command registration resolves its annotation and execution mode once, alongside the display metadata
+and rate limits. Dispatch uses the registered metadata rather than looking up annotations on each request.
+The handler map is read-only; register commands through the manager to keep routing and rate limits consistent.
+
 ### Mailbox capacity and command rate limits
 
 Configure the shared execution lanes in the server XML, not in individual annotations:

@@ -35,6 +35,7 @@ import static org.mockito.Mockito.verify;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.bootstrap.annotation.ClientCommand;
+import com.tenio.core.bootstrap.injector.ComponentAnnotations;
 import com.tenio.core.entity.Player;
 import com.tenio.core.exception.AddedDuplicatedClientCommandException;
 import org.junit.jupiter.api.BeforeEach;
@@ -219,10 +220,35 @@ class ClientCommandManagerTest {
     assertEquals("11 | join-room | Joins a room using an invite code", manager.describeCommand((short) 11, true));
     assertEquals("11 | join-room", manager.describeCommand((short) 11, false));
 
-    manager.getHandlers().put((short) 11, new BurstOnlyCommand());
-    assertEquals("11 | BurstOnlyCommand", manager.describeCommand((short) 11, true));
+    assertThrows(UnsupportedOperationException.class,
+        () -> manager.getHandlers().put((short) 11, new BurstOnlyCommand()));
+    assertEquals("11 | join-room", manager.describeCommand((short) 11, false));
     manager.clear();
     assertEquals("11", manager.describeCommand((short) 11, true));
+  }
+
+  /**
+   * Verifies that registration resolves annotations once even when the shared dispatcher is active.
+   */
+  @Test
+  void reusesRegisteredMetadataDuringDispatchAndInspection() {
+    var resolver = mock(ComponentAnnotations.class);
+    var handler = new BurstOnlyCommand();
+    Mockito.when(resolver.find(BurstOnlyCommand.class, ClientCommand.class))
+        .thenReturn(BurstOnlyCommand.class.getAnnotation(ClientCommand.class));
+    var commands = new ClientCommandManager(resolver);
+    try {
+      commands.registerCommand((short) 10, handler);
+      commands.enableInboundDispatch();
+      assertTrue(commands.invoke((short) 10, null, null));
+      assertTrue(commands.invoke((short) 10, null, null));
+      assertEquals(2, handler.invocations);
+      assertEquals("10 | BurstOnlyCommand", commands.describeCommand((short) 10, true));
+      verify(resolver).find(BurstOnlyCommand.class, ClientCommand.class);
+      Mockito.verifyNoMoreInteractions(resolver);
+    } finally {
+      commands.clear();
+    }
   }
 
   /**

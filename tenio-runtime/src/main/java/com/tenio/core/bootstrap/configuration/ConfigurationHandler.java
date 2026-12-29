@@ -24,10 +24,10 @@ THE SOFTWARE.
 
 package com.tenio.core.bootstrap.configuration;
 
+import com.tenio.common.configuration.Configuration;
 import com.tenio.core.bootstrap.annotation.Autowired;
 import com.tenio.core.bootstrap.annotation.AutowiredAcceptNull;
 import com.tenio.core.bootstrap.annotation.Component;
-import com.tenio.common.configuration.Configuration;
 
 /**
  * Provides access to the server's configuration instance.
@@ -54,21 +54,21 @@ import com.tenio.common.configuration.Configuration;
 @Component
 public final class ConfigurationHandler {
 
-  /**
-   * Creates the handler that loads the server configuration.
-   */
-  public ConfigurationHandler() {
-  }
+    @AutowiredAcceptNull
+    private Configuration configuration;
 
-  @AutowiredAcceptNull
-  private Configuration configuration;
+    /**
+     * Creates the handler that loads the server configuration.
+     */
+    public ConfigurationHandler() {
+    }
 
-  /**
-   * Retrieves a configuration instance for the server.
-   *
-   * @return the server's {@link Configuration}
-   */
-  public Configuration getConfiguration() {
-    return configuration;
-  }
+    /**
+     * Retrieves a configuration instance for the server.
+     *
+     * @return the server's {@link Configuration}
+     */
+    public Configuration getConfiguration() {
+        return configuration;
+    }
 }

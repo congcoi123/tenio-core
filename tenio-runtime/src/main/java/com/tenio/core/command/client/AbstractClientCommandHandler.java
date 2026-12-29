@@ -31,45 +31,43 @@ import com.tenio.core.handler.AbstractHandler;
 /**
  * The base class for all self defined commands.
  *
- *
  * @param <P> Player type accepted by the handler
  * @param <D> decoded command payload type
  * @since 0.5.0
  */
-public abstract class AbstractClientCommandHandler<P extends Player, D extends DataCollection>
-    extends AbstractHandler {
+public abstract class AbstractClientCommandHandler<P extends Player, D extends DataCollection> extends AbstractHandler {
 
-  /**
-   * Creates a handler whose command context is assigned when it is registered.
-   */
-  public AbstractClientCommandHandler() {
-  }
+    private ClientCommandManager clientCommandManager;
 
-  private ClientCommandManager clientCommandManager;
+    /**
+     * Creates a handler whose command context is assigned when it is registered.
+     */
+    public AbstractClientCommandHandler() {
+    }
 
-  /**
-   * Retrieves the client command manager.
-   *
-   * @return an instance of {@link ClientCommandManager}
-   */
-  public ClientCommandManager getCommandManager() {
-    return clientCommandManager;
-  }
+    /**
+     * Retrieves the client command manager.
+     *
+     * @return an instance of {@link ClientCommandManager}
+     */
+    public ClientCommandManager getCommandManager() {
+        return clientCommandManager;
+    }
 
-  /**
-   * Sets value for the client command manager.
-   *
-   * @param clientCommandManager an instance of {@link ClientCommandManager}
-   */
-  public void setCommandManager(ClientCommandManager clientCommandManager) {
-    this.clientCommandManager = clientCommandManager;
-  }
+    /**
+     * Sets value for the client command manager.
+     *
+     * @param clientCommandManager an instance of {@link ClientCommandManager}
+     */
+    public void setCommandManager(ClientCommandManager clientCommandManager) {
+        this.clientCommandManager = clientCommandManager;
+    }
 
-  /**
-   * It is called when the server invokes a command.
-   *
-   * @param player  The receiver which gets command from its client
-   * @param message The message as command
-   */
-  public abstract void execute(P player, D message);
+    /**
+     * It is called when the server invokes a command.
+     *
+     * @param player  The receiver which gets command from its client
+     * @param message The message as command
+     */
+    public abstract void execute(P player, D message);
 }

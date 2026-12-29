@@ -28,6 +28,7 @@ import com.tenio.core.bootstrap.annotation.SystemCommand;
 import com.tenio.core.handler.AbstractHandler;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Abstract base class for implementing system-level command handlers.
@@ -102,6 +103,14 @@ public abstract class AbstractSystemCommandHandler extends AbstractHandler {
   public AbstractSystemCommandHandler() {
   }
 
+  /** Caches directly annotated metadata for handlers queried before registration. */
+  private static final ClassValue<Optional<SystemCommand>> DIRECT_ANNOTATIONS = new ClassValue<>() {
+    @Override
+    protected Optional<SystemCommand> computeValue(Class<?> type) {
+      return Optional.ofNullable(type.getAnnotation(SystemCommand.class));
+    }
+  };
+
   private SystemCommandManager systemCommandManager;
   private SystemCommand commandAnnotation;
 
@@ -110,7 +119,7 @@ public abstract class AbstractSystemCommandHandler extends AbstractHandler {
   }
 
   private SystemCommand commandAnnotation() {
-    return commandAnnotation == null ? getClass().getAnnotation(SystemCommand.class) : commandAnnotation;
+    return commandAnnotation == null ? DIRECT_ANNOTATIONS.get(getClass()).orElse(null) : commandAnnotation;
   }
 
   /**

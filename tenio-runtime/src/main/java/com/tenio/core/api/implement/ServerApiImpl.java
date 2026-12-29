@@ -55,6 +55,7 @@ import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.server.Server;
 import com.tenio.core.transport.binding.ConnectionBinding;
+
 import java.io.IOException;
 import java.util.Iterator;
 import java.util.List;
@@ -111,14 +112,13 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
         try {
             var connections = server.getConnectionManager();
             ConnectionBinding physical = connection == null || connections == null ? null
-                    : connections.getConnectionBinding(connection.getId()).orElse(null);
+                : connections.getConnectionBinding(connection.getId()).orElse(null);
             server.getPlayerLifecycleManager().login(player, connection, physical);
         } catch (RuntimeException failure) {
             // Refuse the connection outside the player monitor. The close callback may need it.
             if (connection != null) {
                 try {
-                    connection.close(ConnectionDisconnectMode.REFUSED_CONNECTION,
-                            PlayerDisconnectMode.CONNECTION_LOST);
+                    connection.close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
                 } catch (IOException | RuntimeException cleanup) {
                     failure.addSuppressed(cleanup);
                 }
@@ -127,8 +127,8 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
             // login with the same identity or a replacement connection.
             synchronized (player) {
                 if (getPlayerManager().getPlayerByIdentity(player.getIdentity()) == player
-                        && PlayerOwnership.incarnationOf(player).isEmpty()
-                        && (player.getConnection().isEmpty() || player.getConnection().orElse(null) == connection)) {
+                    && PlayerOwnership.incarnationOf(player).isEmpty()
+                    && (player.getConnection().isEmpty() || player.getConnection().orElse(null) == connection)) {
                     try {
                         getPlayerManager().removePlayerByIdentity(player.getIdentity());
                         player.clean();
@@ -178,7 +178,7 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
                     logical.detach(player, connection);
                 }
                 if (logical != null && PlayerOwnership.incarnationOf(player).isPresent()
-                        && logical.currentBinding(player.getIdentity()).isPresent()) {
+                    && logical.currentBinding(player.getIdentity()).isPresent()) {
                     return;
                 }
                 var replication = getStateReplication();
@@ -216,16 +216,14 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
             } else {
                 room = getRoomManager().createRoomWithOwner(roomSetting, roomOwner);
             }
-            getEventManager().emit(ServerEvent.ROOM_CREATED_RESULT, room,
-                    roomSetting, RoomCreatedResult.SUCCESS);
+            getEventManager().emit(ServerEvent.ROOM_CREATED_RESULT, room, roomSetting, RoomCreatedResult.SUCCESS);
         } catch (IllegalArgumentException exception) {
             getEventManager().emit(ServerEvent.ROOM_CREATED_RESULT, null, roomSetting,
-                    RoomCreatedResult.INVALID_NAME_OR_PASSWORD);
+                RoomCreatedResult.INVALID_NAME_OR_PASSWORD);
         } catch (CreatedRoomException exception) {
             getEventManager().emit(ServerEvent.ROOM_CREATED_RESULT, null, roomSetting,
-                    exception.getResult());
+                exception.getResult());
         }
-
         return room;
     }
 
@@ -233,15 +231,14 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
     public Room addRoom(Room room, InitialRoomSetting roomSetting, Player roomOwner) {
         try {
             getRoomManager().addRoomWithOwner(room, roomSetting, roomOwner);
-            getEventManager().emit(ServerEvent.ROOM_CREATED_RESULT, room,
-                    roomSetting, RoomCreatedResult.SUCCESS);
+            getEventManager().emit(ServerEvent.ROOM_CREATED_RESULT, room, roomSetting, RoomCreatedResult.SUCCESS);
             return room;
         } catch (IllegalArgumentException exception) {
             getEventManager().emit(ServerEvent.ROOM_CREATED_RESULT, null, roomSetting,
-                    RoomCreatedResult.INVALID_NAME_OR_PASSWORD);
+                RoomCreatedResult.INVALID_NAME_OR_PASSWORD);
         } catch (CreatedRoomException exception) {
             getEventManager().emit(ServerEvent.ROOM_CREATED_RESULT, null, roomSetting,
-                    exception.getResult());
+                exception.getResult());
         }
         return null;
     }
@@ -290,13 +287,13 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
     public void joinRoom(Player player, Room room, String roomPassword, int slotInRoom, boolean asSpectator) {
         if (player == null || room == null) {
             getEventManager().emit(ServerEvent.PLAYER_JOINED_ROOM_RESULT, player, room,
-                    PlayerJoinedRoomResult.PLAYER_OR_ROOM_UNAVAILABLE);
+                PlayerJoinedRoomResult.PLAYER_OR_ROOM_UNAVAILABLE);
             return;
         }
 
         if (player.isInRoom()) {
             getEventManager().emit(ServerEvent.PLAYER_JOINED_ROOM_RESULT, player, room,
-                    PlayerJoinedRoomResult.PLAYER_IS_IN_ANOTHER_ROOM);
+                PlayerJoinedRoomResult.PLAYER_IS_IN_ANOTHER_ROOM);
             return;
         }
 
@@ -306,14 +303,12 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
                 player.setCurrentRoom(room);
             }
             refreshDiscovery(room);
-            getEventManager().emit(ServerEvent.PLAYER_JOINED_ROOM_RESULT, player, room,
-                    PlayerJoinedRoomResult.SUCCESS);
+            getEventManager().emit(ServerEvent.PLAYER_JOINED_ROOM_RESULT, player, room, PlayerJoinedRoomResult.SUCCESS);
         } catch (PlayerJoinedRoomException exception) {
-            getEventManager().emit(ServerEvent.PLAYER_JOINED_ROOM_RESULT, player, room,
-                    exception.getResult());
+            getEventManager().emit(ServerEvent.PLAYER_JOINED_ROOM_RESULT, player, room, exception.getResult());
         } catch (AddedDuplicatedPlayerException exception) {
             getEventManager().emit(ServerEvent.PLAYER_JOINED_ROOM_RESULT, player, room,
-                    PlayerJoinedRoomResult.DUPLICATED_PLAYER);
+                PlayerJoinedRoomResult.DUPLICATED_PLAYER);
         }
     }
 
@@ -321,7 +316,7 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
     public void changeRoom(Player player, Room room, String roomPassword, int slotInRoom, boolean asSpectator) {
         if (player == null || room == null) {
             getEventManager().emit(ServerEvent.PLAYER_JOINED_ROOM_RESULT, player, room,
-                    PlayerJoinedRoomResult.PLAYER_OR_ROOM_UNAVAILABLE);
+                PlayerJoinedRoomResult.PLAYER_OR_ROOM_UNAVAILABLE);
             return;
         }
 
@@ -336,7 +331,7 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
     public void leaveRoom(Player player, PlayerLeaveRoomMode leaveRoomMode) {
         if (!player.isInRoom()) {
             getEventManager().emit(ServerEvent.PLAYER_AFTER_LEFT_ROOM, player, null,
-                    leaveRoomMode, PlayerLeftRoomResult.PLAYER_ALREADY_LEFT_ROOM);
+                leaveRoomMode, PlayerLeftRoomResult.PLAYER_ALREADY_LEFT_ROOM);
             return;
         }
 
@@ -350,10 +345,10 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
                 refreshDiscovery(room);
             }
             getEventManager().emit(ServerEvent.PLAYER_AFTER_LEFT_ROOM, player, room,
-                    leaveRoomMode, PlayerLeftRoomResult.SUCCESS);
+                leaveRoomMode, PlayerLeftRoomResult.SUCCESS);
         } catch (RemovedNonExistentPlayerException exception) {
             getEventManager().emit(ServerEvent.PLAYER_AFTER_LEFT_ROOM, player, room,
-                    leaveRoomMode, PlayerLeftRoomResult.PLAYER_ALREADY_LEFT_ROOM);
+                leaveRoomMode, PlayerLeftRoomResult.PLAYER_ALREADY_LEFT_ROOM);
         }
     }
 
@@ -422,8 +417,8 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
     @Override
     public OptionalInt getDatagramPort(Connection connection) {
         if (!ConnectionContext.hasManagedStream(connection) || !connection.isActivated()
-                || server.getConnectionManager().getConnectionById(connection.getId())
-                    != connection) {
+            || server.getConnectionManager().getConnectionById(connection.getId())
+            != connection) {
             return OptionalInt.empty();
         }
         var scope = ConnectionContext.require(connection).namedStreamScope();

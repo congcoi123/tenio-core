@@ -196,9 +196,13 @@ public final class DefaultRoomDirectory implements RoomDirectory {
     public synchronized Page query(Query query) {
         requireOpen();
         validateAttributes(query.attributes());
+        var group = groups.get(query.group());
+        if (group == null) {
+            return new Page(revision, 0, List.of());
+        }
         var found = new ArrayList<Summary>();
         int total = 0;
-        for (Summary room : groups.getOrDefault(query.group(), new LinkedHashMap<>()).values()) {
+        for (Summary room : group.values()) {
             if ((query.gameType() == null || query.gameType().equals(room.gameType()))
                     && (query.state() == null || query.state().equals(room.state()))
                     && room.availableSlots() >= query.minimumSlots()

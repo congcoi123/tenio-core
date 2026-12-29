@@ -82,8 +82,7 @@ public enum HttpUtility {
    */
   public JSONObject getBodyJson(HttpServletRequest request) {
     var body = "{}";
-    if (request.getMethod().equals("POST") || request.getMethod().equals("PUT")
-        || request.getMethod().equals("DELETE")) {
+    if (hasBodyMethod(request.getMethod())) {
       var builder = new StringBuilder();
       BufferedReader bufferedReader = null;
 
@@ -122,8 +121,7 @@ public enum HttpUtility {
    */
   public String getBodyText(HttpServletRequest request) {
     var body = "";
-    if (request.getMethod().equals("POST") || request.getMethod().equals("PUT")
-        || request.getMethod().equals("DELETE")) {
+    if (hasBodyMethod(request.getMethod())) {
       var builder = new StringBuilder();
       BufferedReader bufferedReader = null;
 
@@ -152,6 +150,13 @@ public enum HttpUtility {
       body = builder.toString();
     }
     return body;
+  }
+
+  private static boolean hasBodyMethod(String method) {
+    return switch (method) {
+      case "POST", "PUT", "DELETE" -> true;
+      default -> false;
+    };
   }
 
   /**

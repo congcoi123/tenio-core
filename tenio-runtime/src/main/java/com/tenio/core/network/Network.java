@@ -28,6 +28,7 @@ import com.tenio.core.configuration.NamedDatagramPlan;
 import com.tenio.core.http.HttpServiceProvider;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
+import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
@@ -38,14 +39,15 @@ import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.network.security.filter.DefaultConnectionFilter;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
-import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
 import com.tenio.core.service.Service;
 import com.tenio.core.transport.channel.DatagramChannel;
+import com.tenio.core.transport.channel.DatagramSender;
 import com.tenio.core.transport.channel.ReliableMessageChannel;
 import com.tenio.core.transport.channel.ReliableStream;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import jakarta.servlet.http.HttpServlet;
+
 import java.util.Map;
 
 /**
@@ -117,144 +119,142 @@ import java.util.Map;
  * @see ReliableStream
  * @see ReliableMessageChannel
  * @see DatagramChannel
- * @see com.tenio.core.transport.channel.DatagramSender
+ * @see DatagramSender
  * @see OutboundQueue
  * @since 0.3.0
  */
 public interface Network extends Service {
 
-  /**
-   * Selects the validated named Datagram listener and exact Stream dependency before initialization.
-   * @param settings resolved named companion and provider settings
-   * @since 2.0.0
-   */
-  void configureDatagramListener(NamedDatagramPlan settings);
+    /**
+     * Selects the validated named Datagram listener and exact Stream dependency before initialization.
+     *
+     * @param settings resolved named companion and provider settings
+     * @since 2.0.0
+     */
+    void configureDatagramListener(NamedDatagramPlan settings);
 
-  /**
-   * Registers an independent Message listener by its exact configuration name.
-   * @param name unique listener name
-   * @param settings validated listener settings
-   * @since 2.0.0
-   */
-  void configureMessageListener(String name, ConfiguredMessageListener settings);
+    /**
+     * Registers an independent Message listener by its exact configuration name.
+     *
+     * @param name     unique listener name
+     * @param settings validated listener settings
+     * @since 2.0.0
+     */
+    void configureMessageListener(String name, ConfiguredMessageListener settings);
 
-  /**
-   * Binds each named Stream listener and enables application admission only when all bind.
-   * Any failure is terminal for this startup attempt; the server must unwind its services.
-   *
-   * @param listeners the prepared provider plans indexed by unique listener name
-   * @since 2.0.0
-   */
-  void openNamedStreams(Map<String, ConfiguredStreamListener> listeners);
+    /**
+     * Binds each named Stream listener and enables application admission only when all bind.
+     * Any failure is terminal for this startup attempt; the server must unwind its services.
+     *
+     * @param listeners the prepared provider plans indexed by unique listener name
+     * @since 2.0.0
+     */
+    void openNamedStreams(Map<String, ConfiguredStreamListener> listeners);
 
-  /**
-   * Declares a collection of path configurations for the HTTP service.
-   *
-   * @param provider       selected HTTP service factory, or null when disabled
-   * @param threadPoolSize the number of workers in HTTP service
-   * @param bindAddress    server bind address
-   * @param port           the port number for the HTTP service
-   * @param servletMap     a collection of {@link HttpServlet}
-   * @see Map
-   * @since 2.0.0
-   */
-  void setHttpConfiguration(HttpServiceProvider provider, int threadPoolSize,
-      String bindAddress, int port, Map<String, HttpServlet> servletMap);
+    /**
+     * Declares a collection of path configurations for the HTTP service.
+     *
+     * @param provider       selected HTTP service factory, or null when disabled
+     * @param threadPoolSize the number of workers in HTTP service
+     * @param bindAddress    server bind address
+     * @param port           the port number for the HTTP service
+     * @param servletMap     a collection of {@link HttpServlet}
+     * @see Map
+     * @since 2.0.0
+     */
+    void setHttpConfiguration(HttpServiceProvider provider, int threadPoolSize,
+                              String bindAddress, int port, Map<String, HttpServlet> servletMap);
 
-  /**
-   * Sets a connection filter.
-   *
-   * @param connectionFilter    instance of {@link ConnectionFilter}
-   * @param maxConnectionsPerIp maximum number of connections per ip address
-   * @see DefaultConnectionFilter
-   */
-  void setConnectionFilterClass(ConnectionFilter connectionFilter, int maxConnectionsPerIp);
+    /**
+     * Sets a connection filter.
+     *
+     * @param connectionFilter    instance of {@link ConnectionFilter}
+     * @param maxConnectionsPerIp maximum number of connections per ip address
+     * @see DefaultConnectionFilter
+     */
+    void setConnectionFilterClass(ConnectionFilter connectionFilter, int maxConnectionsPerIp);
 
-  /**
-   * Sets the maximum time in seconds which allows the connection to get in IDLE state (Do not
-   * perform any action, such as reading or writing data).
-   *
-   * @param seconds the maximum time in seconds ({@code integer} value) which allows the
-   *                connection to get in IDLE state
-   */
-  void setConnectionIdleTimeoutSeconds(int seconds);
+    /**
+     * Sets the maximum time in seconds which allows the connection to get in IDLE state (Do not
+     * perform any action, such as reading or writing data).
+     *
+     * @param seconds the maximum time in seconds ({@code integer} value) which allows the
+     *                connection to get in IDLE state
+     */
+    void setConnectionIdleTimeoutSeconds(int seconds);
 
+    /**
+     * Sets the policy for connection-owned outbound queues before initialization.
+     *
+     * @param outboundQueuePolicy instance of {@link OutboundQueuePolicy}
+     * @see OutboundQueue
+     * @see DefaultOutboundQueuePolicy
+     * @since 2.0.0
+     */
+    void setConnectionOutboundQueuePolicy(OutboundQueuePolicy outboundQueuePolicy);
 
+    /**
+     * Sets the {@link Connection} outbound queue size.
+     *
+     * @param queueSize the new size ({@code integer} value) for the outbound queue
+     * @see OutboundQueue
+     * @see OutboundQueuePolicy
+     * @since 2.0.0
+     */
+    void setConnectionOutboundQueueSize(int queueSize);
 
+    /**
+     * Sets an instance of packet encoder to encode packets for sending to clients.
+     *
+     * @param packetEncoder an instance of {@link BinaryPacketEncoder}
+     */
+    void setPacketEncoder(BinaryPacketEncoder packetEncoder);
 
-  /**
-   * Sets the policy for connection-owned outbound queues before initialization.
-   *
-   * @param outboundQueuePolicy instance of {@link OutboundQueuePolicy}
-   * @since 2.0.0
-   * @see OutboundQueue
-   * @see DefaultOutboundQueuePolicy
-   */
-  void setConnectionOutboundQueuePolicy(OutboundQueuePolicy outboundQueuePolicy);
+    /**
+     * Sets an instance of packet decoder to decode packets sent from clients.
+     *
+     * @param packetDecoder an instance of {@link BinaryPacketDecoder}
+     */
+    void setPacketDecoder(BinaryPacketDecoder packetDecoder);
 
+    /**
+     * Sets a datagram packet policy.
+     *
+     * @param datagramPacketPolicy instance of {@link DatagramPacketPolicy}
+     * @since 0.6.7
+     */
+    void setDatagramPacketPolicy(DatagramPacketPolicy datagramPacketPolicy);
 
-  /**
-   * Sets the {@link Connection} outbound queue size.
-   *
-   * @param queueSize the new size ({@code integer} value) for the outbound queue
-   * @since 2.0.0
-   * @see OutboundQueue
-   * @see OutboundQueuePolicy
-   */
-  void setConnectionOutboundQueueSize(int queueSize);
+    /**
+     * Retrieves the connection manager instance.
+     *
+     * @return an instance of {@link ConnectionManager}
+     */
+    ConnectionManager getConnectionManager();
 
-  /**
-   * Sets an instance of packet encoder to encode packets for sending to clients.
-   *
-   * @param packetEncoder an instance of {@link BinaryPacketEncoder}
-   */
-  void setPacketEncoder(BinaryPacketEncoder packetEncoder);
+    /**
+     * Retrieves a network reader statistic instance which takes responsibility recording the
+     * receiving data from clients.
+     *
+     * @return a {@link NetworkReaderStatistic} instance
+     */
+    NetworkReaderStatistic getNetworkReaderStatistic();
 
-  /**
-   * Sets an instance of packet decoder to decode packets sent from clients.
-   *
-   * @param packetDecoder an instance of {@link BinaryPacketDecoder}
-   */
-  void setPacketDecoder(BinaryPacketDecoder packetDecoder);
+    /**
+     * Retrieves a network writer statistic instance which takes responsibility recording the
+     * sending data from the network.
+     *
+     * @return a {@link NetworkWriterStatistic} instance
+     */
+    NetworkWriterStatistic getNetworkWriterStatistic();
 
-  /**
-   * Sets a datagram packet policy.
-   *
-   * @param datagramPacketPolicy instance of {@link DatagramPacketPolicy}
-   * @since 0.6.7
-   */
-  void setDatagramPacketPolicy(DatagramPacketPolicy datagramPacketPolicy);
-
-  /**
-   * Retrieves the connection manager instance.
-   *
-   * @return an instance of {@link ConnectionManager}
-   */
-  ConnectionManager getConnectionManager();
-
-  /**
-   * Retrieves a network reader statistic instance which takes responsibility recording the
-   * receiving data from clients.
-   *
-   * @return a {@link NetworkReaderStatistic} instance
-   */
-  NetworkReaderStatistic getNetworkReaderStatistic();
-
-  /**
-   * Retrieves a network writer statistic instance which takes responsibility recording the
-   * sending data from the network.
-   *
-   * @return a {@link NetworkWriterStatistic} instance
-   */
-  NetworkWriterStatistic getNetworkWriterStatistic();
-
-  /**
-   * Encodes and dispatches a resolved outbound view into its physical recipient groups.
-   * The runtime must prepare logical routing before invoking this internal network operation.
-   *
-   * @param response the resolved {@link OutboundDispatch} view
-   * @param markedAsLast whether this is the final reliable write
-   * @since 2.0.0
-   */
-  void write(OutboundDispatch response, boolean markedAsLast);
+    /**
+     * Encodes and dispatches a resolved outbound view into its physical recipient groups.
+     * The runtime must prepare logical routing before invoking this internal network operation.
+     *
+     * @param response     the resolved {@link OutboundDispatch} view
+     * @param markedAsLast whether this is the final reliable write
+     * @since 2.0.0
+     */
+    void write(OutboundDispatch response, boolean markedAsLast);
 }

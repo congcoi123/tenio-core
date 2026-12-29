@@ -25,9 +25,10 @@ THE SOFTWARE.
 package com.tenio.core.command.client;
 
 import com.tenio.core.entity.Player;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry.Binding;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.server.player.PlayerLifecycleManager;
-import com.tenio.core.entity.internal.PlayerIncarnationRegistry.Binding;
+
 import java.util.Objects;
 import java.util.Optional;
 
@@ -42,12 +43,6 @@ import java.util.Optional;
  * @since 2.0.0
  */
 public final class AuthenticatedCommandScope {
-
-    /**
-     * Captures the player and its exact connection binding for the duration of a command invocation.
-     */
-    private record Context(Player player, Binding binding) {
-    }
 
     private static final ThreadLocal<Context> CURRENT = new ThreadLocal<>();
 
@@ -70,16 +65,16 @@ public final class AuthenticatedCommandScope {
      * Runs a synchronous authenticated event callback only for the actual captured sender.
      * Responses addressed within this invocation are fenced to that sender's generation.
      *
-     * @param manager the runtime connection authority
-     * @param player the authenticated player
+     * @param manager    the runtime connection authority
+     * @param player     the authenticated player
      * @param connection the actual sending connection
-     * @param binding the captured owner token
+     * @param binding    the captured owner token
      * @param invocation the synchronous callback
      * @return whether the invocation ran
      * @since 2.0.0
      */
     public static boolean runIfCurrent(PlayerLifecycleManager manager, Player player, Connection connection,
-            Binding binding, Runnable invocation) {
+                                       Binding binding, Runnable invocation) {
         Objects.requireNonNull(invocation, "invocation");
         if (!manager.isCurrent(player, connection, binding)) {
             return false;
@@ -100,5 +95,11 @@ public final class AuthenticatedCommandScope {
                 CURRENT.set(previous);
             }
         }
+    }
+
+    /**
+     * Captures the player and its exact connection binding for the duration of a command invocation.
+     */
+    private record Context(Player player, Binding binding) {
     }
 }

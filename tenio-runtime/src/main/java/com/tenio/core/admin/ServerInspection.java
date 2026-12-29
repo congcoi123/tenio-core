@@ -30,6 +30,7 @@ import com.tenio.core.network.Network;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.server.Server;
+
 import java.io.IOException;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -127,7 +128,7 @@ public final class ServerInspection {
     /**
      * Creates a local inspector for the running server.
      *
-     * @param server the inspected server
+     * @param server  the inspected server
      * @param network the network that supplies transport information
      */
     public ServerInspection(Server server, Network network) {
@@ -137,14 +138,91 @@ public final class ServerInspection {
     /**
      * Creates a local inspector for the running server.
      *
-     * @param server the inspected server
-     * @param network the network that supplies transport information
+     * @param server           the inspected server
+     * @param network          the network that supplies transport information
      * @param queueDiagnostics whether to include detailed queue metrics
      */
     public ServerInspection(Server server, Network network, boolean queueDiagnostics) {
         this.server = server;
         this.network = network;
         this.queueDiagnostics = queueDiagnostics;
+    }
+
+    private static void addQueueDetails(Rows rows, Connection connection) {
+        var queue = ConnectionContext.require(connection).fetchOutboundQueue();
+        if (queue != null) {
+            var delivery = queue.deliveryStatistics();
+            if (delivery != null && delivery.queuedBytes() >= 0) {
+                rows.add("Outbound serialized bytes queued", delivery.queuedBytes());
+                rows.add("Outbound updates discarded (expired)", delivery.expired());
+                rows.add("Outbound updates superseded (newer state)", delivery.replaced());
+                rows.add("Outbound best-effort updates dropped (capacity)", delivery.bestEffortDrops());
+            }
+        }
+        var outbound = queue == null ? null : queue.statistics();
+        rows.add("Outbound depth", outbound == null ? "unavailable" : outbound.depth());
+        rows.add("Outbound capacity", outbound == null || outbound.capacity() < 0
+            ? "unavailable" : outbound.capacity() == Integer.MAX_VALUE ? "unlimited" : outbound.capacity());
+        rows.add("Outbound high-water mark", outbound == null || outbound.highWater() < 0
+            ? "unavailable" : outbound.highWater());
+        rows.add("Outbound packets dropped (queue full)", outbound == null || outbound.fullDrops() < 0
+            ? "unavailable" : outbound.fullDrops());
+        rows.add("Outbound packets dropped (queue policy)", outbound == null || outbound.policyDrops() < 0
+            ? "unavailable" : outbound.policyDrops());
+    }
+
+    private static void addNetworkPressure(Rows rows, List<Connection> connections, int rowLimit) {
+        int outboundCount = 0;
+        for (Connection connection : connections) {
+            var queue = ConnectionContext.require(connection).fetchOutboundQueue();
+            if (queue != null) {
+                var outbound = queue.statistics();
+                if (outbound.capacity() != Integer.MAX_VALUE && underPressure(outbound.depth(), outbound.capacity())) {
+                    outboundCount++;
+                    if (rows.size() < rowLimit) {
+                        rows.add("Connection " + connection.getId() + " outbound", outbound.depth() + "/" + outbound.capacity()
+                            + " for " + outbound.pressureAgeMillis() + " ms");
+                    }
+                }
+            }
+        }
+        rows.add("Matching queues", shown(rows.size(), outboundCount,
+            "matching queue rows", "network pressure all"));
+        rows.add("Connections under outbound pressure", outboundCount);
+    }
+
+    private static String shown(int displayed, long total, String unit, String fullCommand) {
+        String summary = String.format(Locale.US, "Showing %,d of %,d %s", displayed, total, unit);
+        return displayed < total ? summary + ". Use " + fullCommand + " for the full table." : summary;
+    }
+
+    private static boolean underPressure(int depth, int capacity) {
+        return capacity > 0 && depth * PERCENT_SCALE >= capacity * PRESSURE_THRESHOLD_PERCENT;
+    }
+
+    static String formatUptime(long milliseconds) {
+        long seconds = milliseconds / MILLIS_PER_SECOND;
+        if (seconds < SHORT_DURATION_SECONDS) {
+            return "just now";
+        }
+        if (seconds < MINUTE_SECONDS) {
+            return duration(seconds, "second");
+        }
+        if (seconds < HOUR_SECONDS) {
+            return duration(seconds / MINUTE_SECONDS, "minute");
+        }
+        if (seconds < DAY_SECONDS) {
+            return duration(seconds / HOUR_SECONDS, "hour");
+        }
+        return duration(seconds / DAY_SECONDS, "day");
+    }
+
+    private static String duration(long amount, String unit) {
+        return String.format(Locale.US, "%,d %s%s", amount, unit, amount == 1 ? "" : "s");
+    }
+
+    private static String age(long time) {
+        return time <= 0 ? "unavailable" : Long.toString(Math.max(0, System.currentTimeMillis() - time));
     }
 
     /**
@@ -251,13 +329,11 @@ public final class ServerInspection {
             var commands = server.getClientCommandManager();
             if (commands != null) {
                 var execution = commands.executionStatistics();
-                if (execution != null) {
-                    rows.add("Commands executing or queued", execution.outstanding());
-                    rows.add("Application execution rejections", commands.rejectedCommands());
-                    rows.add("Command execution failures", execution.failures());
-                    rows.add("Command execution p95 upper bound (µs)", execution.p95UpperBoundNanos() / NANOS_PER_MICROSECOND);
-                    rows.add("Command execution maximum (µs)", execution.maximumNanos() / NANOS_PER_MICROSECOND);
-                }
+                rows.add("Commands executing or queued", execution.outstanding());
+                rows.add("Application execution rejections", commands.rejectedCommands());
+                rows.add("Command execution failures", execution.failures());
+                rows.add("Command execution p95 upper bound (µs)", execution.p95UpperBoundNanos() / NANOS_PER_MICROSECOND);
+                rows.add("Command execution maximum (µs)", execution.maximumNanos() / NANOS_PER_MICROSECOND);
             }
         } else if (input.equals("network pressure")) {
             if (!queueDiagnostics) {
@@ -271,8 +347,8 @@ public final class ServerInspection {
             }
             var counts = commands.limitCounts();
             counts.entrySet().stream().sorted(Map.Entry.comparingByKey())
-                    .limit(rowLimit).forEach(e -> rows.add("Command " + commands.describeCommand(e.getKey(), false),
-                            e.getValue().accepted() + " accepted, " + e.getValue().rejected() + " rejected"));
+                .limit(rowLimit).forEach(e -> rows.add("Command " + commands.describeCommand(e.getKey(), false),
+                    e.getValue().accepted() + " accepted, " + e.getValue().rejected() + " rejected"));
             if (counts.size() > rowLimit) {
                 rows.add("Counters shown", shown(rowLimit, counts.size(), "counters", "limits all"));
             }
@@ -300,8 +376,8 @@ public final class ServerInspection {
                 var samples = performance.query(end.minusSeconds(minutes * SECONDS_PER_MINUTE), end, MAX_HISTORY_POINTS);
                 for (var sample : samples) {
                     rows.add(
-                            EVENT_TIME.withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(sample.timestamp())),
-                            "players="
+                        EVENT_TIME.withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(sample.timestamp())),
+                        "players="
                             + sample.players()
                             + ", rooms="
                             + sample.rooms()
@@ -332,18 +408,18 @@ public final class ServerInspection {
             var history = connections.getOperationalHistory();
             if (history == null) {
                 return InspectionResult.message(
-                        "History is disabled. Add history to the configuration profile (for example,"
-                                + " monitor,history) and restart TenIO.");
+                    "History is disabled. Add history to the configuration profile (for example,"
+                        + " monitor,history) and restart TenIO.");
             }
             if (history.file() != null) {
                 return InspectionResult.message("History is written to " + history.file().toAbsolutePath());
             }
             var events = history.snapshot().reversed().stream()
-                    .filter(event -> connectionId == null || connectionId == event.connectionId())
-                    .toList();
+                .filter(event -> connectionId == null || connectionId == event.connectionId())
+                .toList();
             if (events.isEmpty()) {
                 rows.add("History", connectionId == null ? "No events recorded yet."
-                        : "No events recorded for connection #" + connectionId + ".");
+                    : "No events recorded for connection #" + connectionId + ".");
             }
             var time = EVENT_TIME.withZone(ZoneId.systemDefault());
             for (var event : events.subList(0, Math.min(events.size(), rowLimit))) {
@@ -355,7 +431,7 @@ public final class ServerInspection {
                     case PRESSURE_END -> "Outbound queue recovered";
                 };
                 String reason = "EXCEPTION".equals(event.reason()) ? "Connection error"
-                        : Objects.toString(event.reason(), "").replace('_', ' ').toLowerCase(Locale.ROOT);
+                    : Objects.toString(event.reason(), "").replace('_', ' ').toLowerCase(Locale.ROOT);
                 String detail = description + " (" + event.transport() + ")";
                 rows.add(label, reason.isBlank() ? detail : detail + " — " + reason);
             }
@@ -370,83 +446,6 @@ public final class ServerInspection {
             return InspectionResult.message("Commands: " + AdminCommands.shortcuts());
         }
         return rows.result();
-    }
-
-    private static void addQueueDetails(Rows rows, Connection connection) {
-        var queue = ConnectionContext.require(connection).fetchOutboundQueue();
-        if (queue != null) {
-            var delivery = queue.deliveryStatistics();
-            if (delivery != null && delivery.queuedBytes() >= 0) {
-                rows.add("Outbound serialized bytes queued", delivery.queuedBytes());
-                rows.add("Outbound updates discarded (expired)", delivery.expired());
-                rows.add("Outbound updates superseded (newer state)", delivery.replaced());
-                rows.add("Outbound best-effort updates dropped (capacity)", delivery.bestEffortDrops());
-            }
-        }
-        var outbound = queue == null ? null : queue.statistics();
-        rows.add("Outbound depth", outbound == null ? "unavailable" : outbound.depth());
-        rows.add("Outbound capacity", outbound == null || outbound.capacity() < 0
-                ? "unavailable" : outbound.capacity() == Integer.MAX_VALUE ? "unlimited" : outbound.capacity());
-        rows.add("Outbound high-water mark", outbound == null || outbound.highWater() < 0
-                ? "unavailable" : outbound.highWater());
-        rows.add("Outbound packets dropped (queue full)", outbound == null || outbound.fullDrops() < 0
-                ? "unavailable" : outbound.fullDrops());
-        rows.add("Outbound packets dropped (queue policy)", outbound == null || outbound.policyDrops() < 0
-                ? "unavailable" : outbound.policyDrops());
-    }
-
-    private static void addNetworkPressure(Rows rows, List<Connection> connections, int rowLimit) {
-        int outboundCount = 0;
-        for (Connection connection : connections) {
-            var queue = ConnectionContext.require(connection).fetchOutboundQueue();
-            if (queue != null) {
-                var outbound = queue.statistics();
-                if (outbound.capacity() != Integer.MAX_VALUE && underPressure(outbound.depth(), outbound.capacity())) {
-                    outboundCount++;
-                    if (rows.size() < rowLimit) {
-                        rows.add("Connection " + connection.getId() + " outbound", outbound.depth() + "/" + outbound.capacity()
-                                + " for " + outbound.pressureAgeMillis() + " ms");
-                    }
-                }
-            }
-        }
-        rows.add("Matching queues", shown(rows.size(), (long) outboundCount,
-                "matching queue rows", "network pressure all"));
-        rows.add("Connections under outbound pressure", outboundCount);
-    }
-
-    private static String shown(int displayed, long total, String unit, String fullCommand) {
-        String summary = String.format(Locale.US, "Showing %,d of %,d %s", displayed, total, unit);
-        return displayed < total ? summary + ". Use " + fullCommand + " for the full table." : summary;
-    }
-
-    private static boolean underPressure(int depth, int capacity) {
-        return capacity > 0 && depth * PERCENT_SCALE >= capacity * PRESSURE_THRESHOLD_PERCENT;
-    }
-
-    static String formatUptime(long milliseconds) {
-        long seconds = milliseconds / MILLIS_PER_SECOND;
-        if (seconds < SHORT_DURATION_SECONDS) {
-            return "just now";
-        }
-        if (seconds < MINUTE_SECONDS) {
-            return duration(seconds, "second");
-        }
-        if (seconds < HOUR_SECONDS) {
-            return duration(seconds / MINUTE_SECONDS, "minute");
-        }
-        if (seconds < DAY_SECONDS) {
-            return duration(seconds / HOUR_SECONDS, "hour");
-        }
-        return duration(seconds / DAY_SECONDS, "day");
-    }
-
-    private static String duration(long amount, String unit) {
-        return String.format(Locale.US, "%,d %s%s", amount, unit, amount == 1 ? "" : "s");
-    }
-
-    private static String age(long time) {
-        return time <= 0 ? "unavailable" : Long.toString(Math.max(0, System.currentTimeMillis() - time));
     }
 
     /**

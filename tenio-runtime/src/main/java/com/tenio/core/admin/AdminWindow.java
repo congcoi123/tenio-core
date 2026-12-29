@@ -24,21 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.admin;
 
-import java.awt.BorderLayout;
-import java.awt.Dimension;
-import java.awt.Graphics;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
-import java.text.NumberFormat;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Consumer;
-import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
@@ -57,6 +42,22 @@ import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.WindowConstants;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableModel;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.io.Serial;
+import java.text.NumberFormat;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /**
  * Local desktop console with the operating system look and feel.
@@ -137,43 +138,13 @@ public final class AdminWindow implements AutoCloseable {
      * Number of oldest command-output characters removed on trimming.
      */
     private static final int OUTPUT_TRIM_CHARS = 16000;
-
-    /**
-     * Runs an inspection query from the administration window.
-     */
-    @FunctionalInterface
-    public interface Query {
-        /**
-         * Runs a query supplied by the administration window.
-         *
-         * @param input the local query text
-         * @return the inspection rows
-         * @throws Exception if the query fails
-         */
-        InspectionResult run(String input) throws Exception;
-    }
-
-    /**
-     * Routes local console commands to the administration window.
-     */
-    @FunctionalInterface
-    public interface LocalCommands {
-        /**
-         * Runs a local console command and sends its output to the window.
-         *
-         * @param command the command text
-         * @param output the recipient for output lines
-         * @return true if the command was handled
-         */
-        boolean execute(String command, Consumer<String> output);
-    }
-
     private final Query query;
     private final LocalCommands commands;
     private final AtomicBoolean closed = new AtomicBoolean();
     private final ExecutorService worker = Executors.newSingleThreadExecutor(
-            Thread.ofPlatform().daemon(true).name("tenio-admin-ui-query").factory()
+        Thread.ofPlatform().daemon(true).name("tenio-admin-ui-query").factory()
     );
+    private final PerformanceHistory performanceHistory;
     private JFrame frame;
     private JDialog fullListDialog;
     private Timer refresh;
@@ -182,15 +153,14 @@ public final class AdminWindow implements AutoCloseable {
     private CommandHistory commandHistory;
     private DefaultTableModel table;
     private Chart chart;
-    private final PerformanceHistory performanceHistory;
     private boolean busy;
     private String pending;
 
     /**
      * Opens the administration window on the Swing event thread.
      *
-     * @param title the window title
-     * @param query handler for inspection queries
+     * @param title    the window title
+     * @param query    handler for inspection queries
      * @param commands handler for local console commands
      */
     public AdminWindow(String title, Query query, LocalCommands commands) {
@@ -200,10 +170,10 @@ public final class AdminWindow implements AutoCloseable {
     /**
      * Opens the administration window on the Swing event thread.
      *
-     * @param title the window title
-     * @param query handler for inspection queries
+     * @param title    the window title
+     * @param query    handler for inspection queries
      * @param commands handler for local console commands
-     * @param history optional history used by the live chart
+     * @param history  optional history used by the live chart
      */
     public AdminWindow(String title, Query query, LocalCommands commands, PerformanceHistory history) {
         this.performanceHistory = history;
@@ -230,6 +200,10 @@ public final class AdminWindow implements AutoCloseable {
             }
         });
         table = new DefaultTableModel(new Object[]{"Metric", "Value"}, 0) {
+
+            @Serial
+            private static final long serialVersionUID = 1085936742573677037L;
+
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -299,7 +273,7 @@ public final class AdminWindow implements AutoCloseable {
                 String normalized = AdminCommands.normalize(command);
                 boolean fullHelp = normalized.equals("help all");
                 boolean handled = manual && !AdminCommands.handles(command) && commands != null
-                        && commands.execute(command, text -> SwingUtilities.invokeLater(() -> append(text)));
+                    && commands.execute(command, text -> SwingUtilities.invokeLater(() -> append(text)));
                 if (normalized.equals("help") || !handled) {
                     var result = fullHelp ? fullHelp() : query.run(normalized);
                     SwingUtilities.invokeLater(() -> {
@@ -315,7 +289,7 @@ public final class AdminWindow implements AutoCloseable {
                                 }
                             }
                         } else if (manual && AdminCommands.opensFullList(normalized)
-                                && !result.labels().equals(List.of("Result"))) {
+                            && !result.labels().equals(List.of("Result"))) {
                             showFullList(normalized, result);
                         } else if (manual) {
                             for (int i = 0; i < result.labels().size(); i++) {
@@ -352,8 +326,8 @@ public final class AdminWindow implements AutoCloseable {
                 String[] details = text.split(" - ", HELP_SPLIT_LIMIT);
                 labels.add(details[0]);
                 values.add(details.length == HELP_SPLIT_LIMIT
-                        ? details[1].lines().map(String::strip).collect(Collectors.joining(" | "))
-                        : "");
+                    ? details[1].lines().map(String::strip).collect(Collectors.joining(" | "))
+                    : "");
             });
         }
         return new InspectionResult(labels, values);
@@ -365,6 +339,10 @@ public final class AdminWindow implements AutoCloseable {
         }
 
         var model = new AbstractTableModel() {
+
+            @Serial
+            private static final long serialVersionUID = 4752507403571234510L;
+
             @Override
             public int getRowCount() {
                 return result.labels().size();
@@ -385,6 +363,7 @@ public final class AdminWindow implements AutoCloseable {
                 return column == 0 ? result.labels().get(row) : result.values().get(row);
             }
         };
+
         var results = new JTable(model);
         results.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         results.getColumnModel().getColumn(0).setPreferredWidth(RESULT_LABEL_WIDTH);
@@ -432,6 +411,36 @@ public final class AdminWindow implements AutoCloseable {
     }
 
     /**
+     * Runs an inspection query from the administration window.
+     */
+    @FunctionalInterface
+    public interface Query {
+        /**
+         * Runs a query supplied by the administration window.
+         *
+         * @param input the local query text
+         * @return the inspection rows
+         * @throws Exception if the query fails
+         */
+        InspectionResult run(String input) throws Exception;
+    }
+
+    /**
+     * Routes local console commands to the administration window.
+     */
+    @FunctionalInterface
+    public interface LocalCommands {
+        /**
+         * Runs a local console command and sends its output to the window.
+         *
+         * @param command the command text
+         * @param output  the recipient for output lines
+         * @return true if the command was handled
+         */
+        boolean execute(String command, Consumer<String> output);
+    }
+
+    /**
      * Renders bounded recent performance samples in the desktop administration window.
      */
     private static final class Chart extends JPanel {
@@ -475,8 +484,6 @@ public final class AdminWindow implements AutoCloseable {
          * Diameter of the first plotted sample marker.
          */
         private static final int POINT_DIAMETER = POINT_RADIUS + POINT_RADIUS;
-
-        private final ArrayDeque<Integer> samples = new ArrayDeque<>();
         /**
          * Maximum recent samples retained for the live chart.
          */
@@ -485,6 +492,8 @@ public final class AdminWindow implements AutoCloseable {
          * Target number of evenly spaced ticks on the live chart.
          */
         private static final int TARGET_TICKS = 4;
+
+        private final ArrayDeque<Integer> samples = new ArrayDeque<>();
 
         void addSample(int count) {
             if (samples.size() == SAMPLE_LIMIT) {

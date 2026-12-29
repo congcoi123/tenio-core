@@ -241,7 +241,8 @@ command if needed, rather than also registering `EventReceivedMessageFromPlayer`
 
 ### Execution modes
 
-TenIO dispatches registered commands with the execution mode declared on `@ClientCommand`.
+TenIO resolves `@ClientCommand` metadata during registration and reuses the configured execution mode
+on every request. Command registry views are read-only; register handlers through the manager.
 Rate limits apply before handler dispatch; bounded mailboxes control outstanding work.
 
 | Execution mode | Behavior |

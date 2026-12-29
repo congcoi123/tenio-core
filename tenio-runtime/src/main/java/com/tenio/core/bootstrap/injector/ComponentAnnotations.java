@@ -44,13 +44,13 @@ public interface ComponentAnnotations {
      * Registration annotations recognized during component discovery.
      */
     List<Class<? extends Annotation>> TYPES = List.of(
-            Component.class,
-            EventHandler.class,
-            Setting.class,
-            BeanFactory.class,
-            RestController.class,
-            ClientCommand.class,
-            SystemCommand.class
+        Component.class,
+        EventHandler.class,
+        Setting.class,
+        BeanFactory.class,
+        RestController.class,
+        ClientCommand.class,
+        SystemCommand.class
     );
 
     /**

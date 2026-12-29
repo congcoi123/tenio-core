@@ -44,12 +44,11 @@ import com.tenio.core.bootstrap.annotation.BeanFactory;
  * <p>Note: This record is primarily used internally by the {@link Injector}
  * for bean management and should not be used directly in application code.
  *
+ * @param clazz concrete class eligible for injection
+ * @param name  name used to identify the registration
  * @see Injector
  * @see Bean
  * @see BeanFactory
- *
- * @param clazz concrete class eligible for injection
- * @param name name used to identify the registration
  * @since 0.5.0
  */
 public record BeanClass(Class<?> clazz, String name) {

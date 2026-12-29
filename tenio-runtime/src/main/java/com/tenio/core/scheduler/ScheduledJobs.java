@@ -28,7 +28,8 @@ import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.bootstrap.annotation.Scheduled;
 import com.tenio.core.bootstrap.injector.ProfileSelection;
 
-import java.lang.reflect.InvocationTargetException;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.time.Instant;
@@ -85,7 +86,7 @@ public final class ScheduledJobs extends SystemLogger {
                         || method.getReturnType() != void.class || !method.trySetAccessible()) {
                     throw new IllegalArgumentException("Invalid scheduled method " + method);
                 }
-                Runnable job = guarded(method.toString(), named(schedule.threadName(), () -> invoke(bean, method)));
+                Runnable job = guarded(method.toString(), named(schedule.threadName(), bindJob(bean, method)));
                 if (schedule.cron().isBlank()) {
                     interval(job, schedule.initialDelaySeconds(), schedule.intervalSeconds());
                 } else {
@@ -103,17 +104,22 @@ public final class ScheduledJobs extends SystemLogger {
         }
     }
 
-    private static void invoke(Object bean, Method method) {
+    private static Runnable bindJob(Object bean, Method method) {
+        final MethodHandle callback;
         try {
-            method.invoke(bean);
-        } catch (InvocationTargetException exception) {
-            if (exception.getCause() instanceof Error error) {
-                throw error;
-            }
-            throw new IllegalStateException(exception.getCause());
+            callback = MethodHandles.lookup().unreflect(method).bindTo(bean);
         } catch (IllegalAccessException exception) {
-            throw new IllegalStateException(exception);
+            throw new IllegalArgumentException("Cannot bind scheduled method " + method, exception);
         }
+        return () -> {
+            try {
+                callback.invokeExact();
+            } catch (Error error) {
+                throw error;
+            } catch (Throwable failure) {
+                throw new IllegalStateException(failure);
+            }
+        };
     }
 
     static Runnable named(String name, Runnable job) {

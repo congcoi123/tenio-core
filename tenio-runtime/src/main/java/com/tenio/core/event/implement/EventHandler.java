@@ -28,6 +28,7 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.Emitter;
 
 import java.util.EnumMap;
+import java.util.Objects;
 
 /**
  * Handles events and their subscribers in a type-safe manner.
@@ -70,10 +71,11 @@ public final class EventHandler<T> {
    * Create a link between an event and its list of event handlers.
    *
    * @param event   see {@link ServerEvent}
-   * @param emitter see {@link Emitter}
+   * @param emitter non-null {@link Emitter}
+   * @throws NullPointerException if the emitter is null
    */
   public void subscribe(ServerEvent event, Emitter<T> emitter) {
-    delegate.put(event, emitter);
+    delegate.put(event, Objects.requireNonNull(emitter, "emitter"));
   }
 
   /**
@@ -85,10 +87,8 @@ public final class EventHandler<T> {
    */
   @SafeVarargs
   public final Object emit(ServerEvent event, T... params) {
-    if (delegate.containsKey(event)) {
-      return delegate.get(event).emit(params);
-    }
-    return null;
+    var emitter = delegate.get(event);
+    return emitter == null ? null : emitter.emit(params);
   }
 
   /**

@@ -31,6 +31,7 @@ import com.tenio.core.entity.setting.strategy.RoomPlayerSlotGeneratedStrategy;
 import com.tenio.core.entity.setting.strategy.implement.DefaultRoomCredentialValidatedStrategy;
 import com.tenio.core.entity.setting.strategy.implement.DefaultRoomPlayerSlotGeneratedStrategy;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.util.Map;
 
@@ -161,6 +162,21 @@ public final class InitialRoomSetting {
      * The builder class for collecting setups information.
      */
     public static class Builder extends SystemLogger {
+
+        /**
+         * Resolves custom strategy constructors once per class without retaining class loaders.
+         * Each room still receives its own strategy instance.
+         */
+        private static final ClassValue<Constructor<?>> STRATEGY_CONSTRUCTORS = new ClassValue<>() {
+            @Override
+            protected Constructor<?> computeValue(Class<?> type) {
+                try {
+                    return type.getDeclaredConstructor();
+                } catch (NoSuchMethodException exception) {
+                    throw new IllegalArgumentException("Strategy requires a no-argument constructor", exception);
+                }
+            }
+        };
 
         private String name;
         private String password;
@@ -304,12 +320,10 @@ public final class InitialRoomSetting {
          */
         public InitialRoomSetting build() {
             if (credentialValidatedStrategy == null) {
-                credentialValidatedStrategy = (RoomCredentialValidatedStrategy) createNewInstance(
-                    DefaultRoomCredentialValidatedStrategy.class);
+                credentialValidatedStrategy = new DefaultRoomCredentialValidatedStrategy();
             }
             if (playerSlotGeneratedStrategy == null) {
-                playerSlotGeneratedStrategy = (RoomPlayerSlotGeneratedStrategy) createNewInstance(
-                    DefaultRoomPlayerSlotGeneratedStrategy.class);
+                playerSlotGeneratedStrategy = new DefaultRoomPlayerSlotGeneratedStrategy();
             }
             return new InitialRoomSetting(this);
         }
@@ -317,9 +331,9 @@ public final class InitialRoomSetting {
         private Object createNewInstance(Class<?> clazz) {
             Object object = null;
             try {
-                object = clazz.getDeclaredConstructor().newInstance();
+                object = STRATEGY_CONSTRUCTORS.get(clazz).newInstance();
             } catch (InstantiationException | IllegalAccessException
-                     | InvocationTargetException | NoSuchMethodException
+                     | InvocationTargetException | IllegalArgumentException
                      | SecurityException exception) {
                 if (isErrorEnabled()) {
                     error(exception);

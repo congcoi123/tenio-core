@@ -30,11 +30,13 @@ import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.bootstrap.annotation.ClientCommand;
 import com.tenio.core.bootstrap.injector.ComponentAnnotations;
 import com.tenio.core.entity.Player;
+import com.tenio.core.entity.internal.PlayerIncarnationRegistry.Binding;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.exception.AddedDuplicatedClientCommandException;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.server.player.PlayerLifecycleManager;
-import com.tenio.core.entity.internal.PlayerIncarnationRegistry.Binding;
+
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -49,50 +51,13 @@ import java.util.Objects;
 public final class ClientCommandManager extends SystemLogger {
 
     /**
-     * Coarse lifetime duration diagnostics; p95 is the upper bound of a power-of-two bucket.
-     *
-     * @param completed number of completed invocations
-     * @param failures number of invocations that failed
-     * @param averageNanos mean observed execution time in nanoseconds
-     * @param p95UpperBoundNanos upper bound of the bucket containing the 95th percentile, in nanoseconds
-     * @param maximumNanos maximum observed execution time in nanoseconds
-     * @param outstanding number of queued and running invocations
+     * Default maximum outstanding work for one Player lane.
      */
-    public record ExecutionStatistics(
-            long completed,
-            long failures,
-            long averageNanos,
-            long p95UpperBoundNanos,
-            long maximumNanos,
-            int outstanding) {
-    }
-
-    /**
-     * Identifies the ordering lane by execution mode and logical identity.
-     */
-    private record Lane(ExecutionMode mode, Object identity) {
-    }
-
-    /**
-     * Binds an authenticated invocation to the captured connection and logical generation.
-     */
-    private record InvocationOwner(PlayerLifecycleManager manager, Connection connection, Binding binding) {
-        boolean current(Player player) {
-            return manager.isCurrent(player, connection, binding);
-        }
-    }
-
-    /**
-     * Captures the handler type, name and description used by command registration.
-     */
-    private record CommandMetadata(Class<?> handlerClass, String name, String description) {
-    }
-
-    /** Default maximum outstanding work for one Player lane. */
     public static final int DEFAULT_PLAYER_MAILBOX_CAPACITY = 100;
-    /** Default maximum outstanding work for one Room lane. */
+    /**
+     * Default maximum outstanding work for one Room lane.
+     */
     public static final int DEFAULT_ROOM_MAILBOX_CAPACITY = 64;
-
     /**
      * Default pending command capacity for the dispatch service.
      */
@@ -103,10 +68,11 @@ public final class ClientCommandManager extends SystemLogger {
     private static final int DISPATCH_CONCURRENCY = 128;
 
     private final Map<Short, AbstractClientCommandHandler<Player, DataCollection>> commands = new HashMap<>();
+    private final Map<Short, AbstractClientCommandHandler<Player, DataCollection>> handlerView =
+        Collections.unmodifiableMap(commands);
     private final Map<Short, CommandMetadata> metadata = new HashMap<>();
     private final ComponentAnnotations annotations;
     private volatile CommandLimits limits;
-
     private volatile CommandDispatcher dispatcher;
     private volatile CommandTiming timing;
     private volatile boolean executionFeatures;
@@ -114,7 +80,9 @@ public final class ClientCommandManager extends SystemLogger {
     private int roomLaneCapacity = DEFAULT_ROOM_MAILBOX_CAPACITY;
     private boolean inboundDispatchEnabled;
 
-    /** Creates a manager that reads TenIO annotations through Java reflection. */
+    /**
+     * Creates a manager that reads TenIO annotations through Java reflection.
+     */
     public ClientCommandManager() {
         this(ComponentAnnotations.REFLECTION);
     }
@@ -128,8 +96,30 @@ public final class ClientCommandManager extends SystemLogger {
         this.annotations = annotations;
     }
 
+    private static CommandMetadata commandMetadata(AbstractClientCommandHandler<Player, DataCollection> handler, ClientCommand binding) {
+        var type = handler.getClass();
+        String name = binding == null ? "" : binding.name().strip();
+        if (name.isEmpty()) {
+            name = type.getSimpleName();
+            if (name.isEmpty()) {
+                name = type.getName();
+            }
+        }
+        String description = binding == null ? "" : binding.description().strip();
+        return new CommandMetadata(handler, binding == null ? ExecutionMode.INLINE : binding.execution(),
+            name.replaceAll("\\s+", " "), description.replaceAll("\\s+", " "));
+    }
+
+    private static void runWithOwner(InvocationOwner owner, Player player, Runnable work) {
+        if (owner == null) {
+            work.run();
+        } else {
+            AuthenticatedCommandScope.run(player, owner.binding(), work);
+        }
+    }
+
     /**
-     * Registers a command handler.
+     * Registers a command handler and resolves its immutable metadata during setup.
      *
      * @param code    The command code
      * @param command The command handler
@@ -142,8 +132,9 @@ public final class ClientCommandManager extends SystemLogger {
 
         // gets command data
         var binding = annotations.find(command.getClass(), ClientCommand.class);
+        var registered = commandMetadata(command, binding);
         if (binding != null) {
-            if (binding.execution() != ExecutionMode.INLINE && dispatcher == null) {
+            if (registered.mode() != ExecutionMode.INLINE && dispatcher == null) {
                 dispatcher = new CommandDispatcher(DISPATCH_CAPACITY, DISPATCH_CONCURRENCY);
                 executionFeatures = true;
             }
@@ -156,22 +147,8 @@ public final class ClientCommandManager extends SystemLogger {
                 getLimits().configure(code, rate, burst == 0 ? rate : burst);
             }
         }
-        var display = commandMetadata(command, binding);
         commands.put(code, command);
-        metadata.put(code, display);
-    }
-
-    private static CommandMetadata commandMetadata(AbstractClientCommandHandler<Player, DataCollection> handler, ClientCommand binding) {
-        var type = handler.getClass();
-        String name = binding == null ? "" : binding.name().strip();
-        if (name.isEmpty()) {
-            name = type.getSimpleName();
-            if (name.isEmpty()) {
-                name = type.getName();
-            }
-        }
-        String description = binding == null ? "" : binding.description().strip();
-        return new CommandMetadata(type, name.replaceAll("\\s+", " "), description.replaceAll("\\s+", " "));
+        metadata.put(code, registered);
     }
 
     /**
@@ -182,19 +159,13 @@ public final class ClientCommandManager extends SystemLogger {
      * @return the code and available display metadata
      */
     public String describeCommand(Short code, boolean includeDescription) {
-        var handler = commands.get(code);
-        if (handler == null) {
-            return String.valueOf(code);
-        }
-
         var display = metadata.get(code);
-        if (display == null || display.handlerClass() != handler.getClass()) {
-            // The live handler map can be updated directly by application code.
-            display = commandMetadata(handler, annotations.find(handler.getClass(), ClientCommand.class));
+        if (display == null) {
+            return String.valueOf(code);
         }
         String label = code + " | " + display.name();
         return includeDescription && !display.description().isEmpty()
-                ? label + " | " + display.description() : label;
+            ? label + " | " + display.description() : label;
     }
 
     /**
@@ -207,12 +178,13 @@ public final class ClientCommandManager extends SystemLogger {
     }
 
     /**
-     * Retrieves a map of all registered commands.
+     * Retrieves a read-only view of all registered commands. Use registration to add handlers,
+     * so execution metadata and rate limits cannot be bypassed.
      *
-     * @return a {@link Map} of all registered commands
+     * @return an unmodifiable view of the registered commands
      */
     public Map<Short, AbstractClientCommandHandler<Player, DataCollection>> getHandlers() {
-        return commands;
+        return handlerView;
     }
 
     /**
@@ -291,17 +263,17 @@ public final class ClientCommandManager extends SystemLogger {
      * connection identity, including across physical reconnects. A running handler is not
      * retroactively interrupted and remains responsible for application-level atomic state changes.
      *
-     * @param code the registered command code
-     * @param player the authenticated player
-     * @param message the decoded command payload
-     * @param manager the runtime connection authority
+     * @param code       the registered command code
+     * @param player     the authenticated player
+     * @param message    the decoded command payload
+     * @param manager    the runtime connection authority
      * @param connection the actual sending connection
-     * @param binding the exact authenticated ownership generation captured on admission
+     * @param binding    the exact authenticated ownership generation captured on admission
      * @return false only when the command rate limit rejects the request; not a completion receipt
      * @since 2.0.0
      */
     public boolean invokeAuthenticated(Short code, Player player, DataCollection message, PlayerLifecycleManager manager,
-            Connection connection, Binding binding) {
+                                       Connection connection, Binding binding) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(manager, "manager");
         Objects.requireNonNull(connection, "connection");
@@ -310,19 +282,19 @@ public final class ClientCommandManager extends SystemLogger {
     }
 
     private boolean invokeInternal(Short code, Player player, DataCollection message, InvocationOwner owner) {
-        var handler = getHandler(code);
-        if (handler == null || (owner != null && !owner.current(player))) {
+        var registered = metadata.get(code);
+        if (registered == null || (owner != null && !owner.current(player))) {
             return true;
         }
         var activeLimits = limits;
         if (activeLimits != null && activeLimits.enabled()
-                && !activeLimits.allow(code, player == null ? null : player.getIdentity())) {
+            && !activeLimits.allow(code, player == null ? null : player.getIdentity())) {
             return false;
         }
         if (executionFeatures) {
-            dispatch(handler, player, message, owner);
+            dispatch(code, registered, player, message, owner);
         } else if (owner == null || owner.current(player)) {
-            runWithOwner(owner, player, () -> handler.execute(player, message));
+            runWithOwner(owner, player, () -> registered.handler().execute(player, message));
         }
         return true;
     }
@@ -333,9 +305,9 @@ public final class ClientCommandManager extends SystemLogger {
      * enforces its independent global capacity and worker limit.
      *
      * @param playerCapacity positive queued plus running limit for each Player
-     * @param roomCapacity positive queued plus running limit for each Room
+     * @param roomCapacity   positive queued plus running limit for each Room
      * @throws IllegalArgumentException if either capacity is not positive
-     * @throws IllegalStateException if inbound dispatch has already started
+     * @throws IllegalStateException    if inbound dispatch has already started
      * @since 2.0.0
      */
     public void configureMailboxCapacities(int playerCapacity, int roomCapacity) {
@@ -364,16 +336,17 @@ public final class ClientCommandManager extends SystemLogger {
     /**
      * Admits decoded client work into the Player incarnation lane before application code runs.
      * The caller supplies generation validation; no provider callback waits for application code.
-     * @param player authenticated Player at admission
+     *
+     * @param player     authenticated Player at admission
      * @param connection actual sending connection
-     * @param work the validated processing callback
+     * @param work       the validated processing callback
      * @throws CommandMailboxFullException if admission is full or the dispatcher is stopped
      */
     public void submitInbound(Player player, Connection connection, Runnable work) {
         var active = dispatcher;
         var incarnation = PlayerOwnership.incarnationOf(player).orElse(null);
         if (active == null || !active.submit(new Lane(ExecutionMode.PLAYER,
-                incarnation == null ? connection.getId() : incarnation), playerLaneCapacity, work)) {
+            incarnation == null ? connection.getId() : incarnation), playerLaneCapacity, work)) {
             throw new CommandMailboxFullException("Player execution mailbox is full or stopped");
         }
     }
@@ -399,9 +372,9 @@ public final class ClientCommandManager extends SystemLogger {
     }
 
     private void execute(
-            AbstractClientCommandHandler<Player, DataCollection> handler,
-            Player player,
-            DataCollection message
+        AbstractClientCommandHandler<Player, DataCollection> handler,
+        Player player,
+        DataCollection message
     ) {
         var monitor = timing;
         if (monitor == null) {
@@ -419,33 +392,37 @@ public final class ClientCommandManager extends SystemLogger {
     }
 
     private void dispatch(
-            AbstractClientCommandHandler<Player, DataCollection> handler,
-            Player player,
-            DataCollection message, InvocationOwner owner) {
+        Short code,
+        CommandMetadata registered,
+        Player player,
+        DataCollection message,
+        InvocationOwner owner) {
         var active = dispatcher;
-        var binding = active == null ? null : annotations.find(handler.getClass(), ClientCommand.class);
-        if (active == null || binding == null || binding.execution() == ExecutionMode.INLINE) {
+        var handler = registered.handler();
+        var mode = registered.mode();
+        if (active == null || mode == ExecutionMode.INLINE) {
             if (owner == null || owner.current(player)) {
                 runWithOwner(owner, player, () -> execute(handler, player, message));
             }
             return;
         }
         var connection = owner == null ? (player == null ? null : player.getConnection().orElse(null))
-                : owner.connection();
-        var room = player == null ? null : player.getCurrentRoom().orElse(null);
-        var mode = binding.execution();
+            : owner.connection();
+        var room = mode == ExecutionMode.ROOM && player != null ? player.getCurrentRoom().orElse(null) : null;
         if ((mode == ExecutionMode.PLAYER && connection == null)
-                || (mode == ExecutionMode.ROOM && (room == null || connection == null))) {
+            || (mode == ExecutionMode.ROOM && (room == null || connection == null))) {
             if (isDebugEnabled()) {
-                debug("CLIENT_COMMAND", "Rejected command ", binding.value(),
-                        ": required connection/room context is unavailable for ", mode);
+                debug("CLIENT_COMMAND", "Rejected command ", code,
+                    ": required connection/room context is unavailable for ", mode);
             }
             return;
         }
-        Object logicalLane = owner == null ? (player == null ? null : PlayerOwnership.incarnationOf(player).orElse(null))
-                : owner.binding().incarnation();
         Object key = switch (mode) {
-            case PLAYER -> new Lane(mode, logicalLane == null ? connection.getId() : logicalLane);
+            case PLAYER -> {
+                var logicalLane = owner == null ? PlayerOwnership.incarnationOf(player).orElse(null)
+                    : owner.binding().incarnation();
+                yield new Lane(mode, logicalLane == null ? connection.getId() : logicalLane);
+            }
             case ROOM -> new Lane(mode, room.getId());
             default -> null;
         };
@@ -457,39 +434,31 @@ public final class ClientCommandManager extends SystemLogger {
         }
         // Detach the input before it crosses threads; retain its wire type.
         var detached = message == null
-                ? null
-                : DataUtility.binariesToCollection(message.getType(), message.toBinaries());
+            ? null
+            : DataUtility.binariesToCollection(message.getType(), message.toBinaries());
         int laneCapacity = switch (mode) {
             case PLAYER -> playerLaneCapacity;
             case ROOM -> roomLaneCapacity;
             default -> 1; // Independent concurrent work has its own unique lane.
         };
         boolean accepted = active.submit(
-                key,
-                laneCapacity,
-                () -> {
-                    // A replacement connection or room change invalidates previously admitted mutations.
-                    if ((owner != null && !owner.current(player)) || (player != null
-                            && ((connection != null
-                            && (!connection.isActivated()
-                            || player.getConnection().orElse(null) != connection))
-                            || (mode == ExecutionMode.ROOM
-                            && player.getCurrentRoom().orElse(null) != room)))) {
-                        return;
-                    }
-                    runWithOwner(owner, player, () -> execute(handler, player, detached));
+            key,
+            laneCapacity,
+            () -> {
+                // A replacement connection or room change invalidates previously admitted mutations.
+                if ((owner != null && !owner.current(player)) || (player != null
+                    && ((connection != null
+                    && (!connection.isActivated()
+                    || player.getConnection().orElse(null) != connection))
+                    || (mode == ExecutionMode.ROOM
+                    && player.getCurrentRoom().orElse(null) != room)))) {
+                    return;
                 }
+                runWithOwner(owner, player, () -> execute(handler, player, detached));
+            }
         );
         if (!accepted) {
             throw new CommandMailboxFullException("Client command mailbox is full");
-        }
-    }
-
-    private static void runWithOwner(InvocationOwner owner, Player player, Runnable work) {
-        if (owner == null) {
-            work.run();
-        } else {
-            AuthenticatedCommandScope.run(player, owner.binding(), work);
         }
     }
 
@@ -509,8 +478,8 @@ public final class ClientCommandManager extends SystemLogger {
     public ExecutionStatistics executionStatistics() {
         var active = timing;
         return active == null
-                ? new ExecutionStatistics(0, 0, 0, 0, 0, outstandingCommands())
-                : active.snapshot(outstandingCommands());
+            ? new ExecutionStatistics(0, 0, 0, 0, 0, outstandingCommands())
+            : active.snapshot(outstandingCommands());
     }
 
     /**
@@ -540,5 +509,51 @@ public final class ClientCommandManager extends SystemLogger {
             limits.clear();
             limits = null;
         }
+    }
+
+    /**
+     * Coarse lifetime duration diagnostics; p95 is the upper bound of a power-of-two bucket.
+     *
+     * @param completed          number of completed invocations
+     * @param failures           number of invocations that failed
+     * @param averageNanos       mean observed execution time in nanoseconds
+     * @param p95UpperBoundNanos upper bound of the bucket containing the 95th percentile, in nanoseconds
+     * @param maximumNanos       maximum observed execution time in nanoseconds
+     * @param outstanding        number of queued and running invocations
+     */
+    public record ExecutionStatistics(
+        long completed,
+        long failures,
+        long averageNanos,
+        long p95UpperBoundNanos,
+        long maximumNanos,
+        int outstanding) {
+    }
+
+    /**
+     * Identifies the ordering lane by execution mode and logical identity.
+     */
+    private record Lane(ExecutionMode mode, Object identity) {
+    }
+
+    /**
+     * Binds an authenticated invocation to the captured connection and logical generation.
+     */
+    private record InvocationOwner(PlayerLifecycleManager manager, Connection connection, Binding binding) {
+        boolean current(Player player) {
+            return manager.isCurrent(player, connection, binding);
+        }
+    }
+
+    /**
+     * Immutable dispatch and diagnostic metadata resolved once per command registration.
+     *
+     * @param handler     registered application handler
+     * @param mode        configured execution mode, or INLINE for an unannotated handler
+     * @param name        display name
+     * @param description display description
+     */
+    private record CommandMetadata(AbstractClientCommandHandler<Player, DataCollection> handler,
+                                   ExecutionMode mode, String name, String description) {
     }
 }

@@ -191,7 +191,7 @@ public final class Injector extends SystemLogger {
         suppliedBeans = Map.copyOf(beans);
         for (var entry : suppliedBeans.entrySet()) {
             if (entry.getKey() != entry.getValue().getClass()
-                    || suppliedTypes == null || !suppliedTypes.contains(entry.getKey())) {
+                || suppliedTypes == null || !suppliedTypes.contains(entry.getKey())) {
                 throw new IllegalArgumentException("Invalid supplied bean: " + entry.getKey());
             }
         }
@@ -221,14 +221,14 @@ public final class Injector extends SystemLogger {
      * @throws DuplicatedBeanCreationException if a bean is created more than once
      */
     public void scanPackages(Class<?> entryClass, String... packages)
-            throws InstantiationException,
-            IllegalAccessException,
-            ClassNotFoundException,
-            IllegalArgumentException,
-            InvocationTargetException,
-            NoSuchMethodException,
-            SecurityException,
-            DuplicatedBeanCreationException {
+        throws InstantiationException,
+        IllegalAccessException,
+        ClassNotFoundException,
+        IllegalArgumentException,
+        InvocationTargetException,
+        NoSuchMethodException,
+        SecurityException,
+        DuplicatedBeanCreationException {
         // A failed scan must not leave a partially wired generation available to subsequent lookups.
         cleanup();
         boolean completed = false;
@@ -244,12 +244,12 @@ public final class Injector extends SystemLogger {
 
     @SuppressWarnings("unchecked")
     private void scanSelectedPackages(Class<?> entryClass, String... packages)
-            throws InstantiationException,
-            IllegalAccessException,
-            ClassNotFoundException,
-            InvocationTargetException,
-            NoSuchMethodException,
-            DuplicatedBeanCreationException {
+        throws InstantiationException,
+        IllegalAccessException,
+        ClassNotFoundException,
+        InvocationTargetException,
+        NoSuchMethodException,
+        DuplicatedBeanCreationException {
         var allPackageNames = new HashSet<String>();
 
         if (entryClass != null) {
@@ -263,10 +263,10 @@ public final class Injector extends SystemLogger {
         // fetches all classes that are in the same package as the root one
         var candidates = suppliedTypes == null ? ClassLoaderUtility.getClasses(allPackageNames) : suppliedTypes;
         var allClasses = candidates.stream()
-                .filter(profiles::matches)
-                .filter(clazz -> !Modifier.isAbstract(clazz.getModifiers()) && !clazz.isInterface())
-                .sorted(Comparator.comparing(Class::getName))
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+            .filter(profiles::matches)
+            .filter(clazz -> !Modifier.isAbstract(clazz.getModifiers()) && !clazz.isInterface())
+            .sorted(Comparator.comparing(Class::getName))
+            .collect(Collectors.toCollection(LinkedHashSet::new));
 
         // Step 1: We collect classes
         // The implemented class is defined with the "Component" annotation declared inside it
@@ -274,7 +274,7 @@ public final class Injector extends SystemLogger {
         var listAnnotations = new Class[]{Component.class, EventHandler.class, Setting.class};
         // scans all interfaces with their implemented classes
         allClasses.stream().filter(type -> isClassAnnotated(type, listAnnotations))
-                .forEach(type -> classesMap.put(type, implementedTypes(type)));
+            .forEach(type -> classesMap.put(type, implementedTypes(type)));
 
         // Retrieves all classes those are declared by the @Bean annotation
         var implementedBeanClasses = new HashSet<Class<?>>();
@@ -282,8 +282,8 @@ public final class Injector extends SystemLogger {
         for (var configurationClass : beanFactoryClasses) {
             for (var method : configurationClass.getMethods()) {
                 if (method.isAnnotationPresent(Bean.class)
-                        && profiles.matches(method)
-                        && profiles.matches(method.getReturnType())
+                    && profiles.matches(method)
+                    && profiles.matches(method.getReturnType())
                 ) {
                     if (Modifier.isPublic(method.getModifiers())) {
                         var clazz = method.getReturnType();
@@ -337,8 +337,8 @@ public final class Injector extends SystemLogger {
                 var beanFactoryInstance = instanceFor(clazz);
                 for (var method : clazz.getMethods()) {
                     if (method.isAnnotationPresent(Bean.class)
-                            && profiles.matches(method)
-                            && profiles.matches(method.getReturnType())) {
+                        && profiles.matches(method)
+                        && profiles.matches(method.getReturnType())) {
                         if (Modifier.isPublic(method.getModifiers())) {
                             var methodClazz = method.getReturnType();
                             if (methodClazz.isPrimitive()) {
@@ -347,7 +347,7 @@ public final class Injector extends SystemLogger {
                                 throw new IllegalReturnTypeException();
                             } else {
                                 var beanClass =
-                                        new BeanClass(methodClazz, method.getAnnotation(Bean.class).value());
+                                    new BeanClass(methodClazz, method.getAnnotation(Bean.class).value());
                                 if (classBeansMap.containsKey(beanClass)) {
                                     throw new DuplicatedBeanCreationException(beanClass.clazz(), beanClass.name());
                                 }
@@ -375,9 +375,9 @@ public final class Injector extends SystemLogger {
                                 throw new InvalidRestMappingClassException();
                             } else {
                                 String uri = String.join(
-                                        "/",
-                                        StringUtility.trimStringByString(annotations.find(clazz, RestController.class).value(), "/"),
-                                        StringUtility.trimStringByString(method.getAnnotation(RestMapping.class).value(), "/"));
+                                    "/",
+                                    StringUtility.trimStringByString(annotations.find(clazz, RestController.class).value(), "/"),
+                                    StringUtility.trimStringByString(method.getAnnotation(RestMapping.class).value(), "/"));
                                 uri = StringUtility.trimStringByString(uri, "/");
 
                                 beanClass = new BeanClass(methodClazz, uri);
@@ -466,14 +466,14 @@ public final class Injector extends SystemLogger {
             return null;
         }
         var candidates = classBeansMap.entrySet().stream()
-                .filter(entry -> entry.getKey().name().isEmpty() && clazz.isInstance(entry.getValue()))
-                .map(Entry::getValue)
-                .distinct()
-                .toList();
+            .filter(entry -> entry.getKey().name().isEmpty() && clazz.isInstance(entry.getValue()))
+            .map(Entry::getValue)
+            .distinct()
+            .toList();
         if (candidates.size() > 1) {
             warnAmbiguousDependency(clazz, "getBean()", "", null);
             throw new IllegalStateException("Multiple active beans implement " + clazz.getName()
-                    + "; select disjoint profiles or use an injection qualifier");
+                + "; select disjoint profiles or use an injection qualifier");
         }
         return candidates.isEmpty() ? null : clazz.cast(candidates.getFirst());
     }
@@ -558,21 +558,21 @@ public final class Injector extends SystemLogger {
      * @throws DuplicatedBeanCreationException               if a bean is created more than once
      */
     private Object getBeanInstanceForInjector(Class<?> classInterface, String nameQualifier, Class<?> classQualifier)
-            throws NoSuchMethodException,
-            InvocationTargetException,
-            InstantiationException,
-            IllegalAccessException,
-            NoImplementedClassFoundException,
-            MultipleImplementedClassForInterfaceException,
-            DuplicatedBeanCreationException {
+        throws NoSuchMethodException,
+        InvocationTargetException,
+        InstantiationException,
+        IllegalAccessException,
+        NoImplementedClassFoundException,
+        MultipleImplementedClassForInterfaceException,
+        DuplicatedBeanCreationException {
 
         if (classQualifier != null) {
             // Factories may declare an interface return type; qualify their active runtime instances too.
             Set<Object> candidates = Collections.newSetFromMap(new IdentityHashMap<>());
             classBeansMap.forEach((key, candidate) -> {
                 if (key.name().equals(nameQualifier)
-                        && classInterface.isInstance(candidate)
-                        && classQualifier.isInstance(candidate)) {
+                    && classInterface.isInstance(candidate)
+                    && classQualifier.isInstance(candidate)) {
                     candidates.add(candidate);
                 }
             });
@@ -609,10 +609,10 @@ public final class Injector extends SystemLogger {
     }
 
     private Object instanceFor(Class<?> type)
-            throws NoSuchMethodException,
-            InstantiationException,
-            IllegalAccessException,
-            InvocationTargetException {
+        throws NoSuchMethodException,
+        InstantiationException,
+        IllegalAccessException,
+        InvocationTargetException {
         var existing = suppliedBeans.get(type);
         return existing == null ? type.getDeclaredConstructor().newInstance() : existing;
     }
@@ -648,17 +648,17 @@ public final class Injector extends SystemLogger {
         for (Class<?> definition : definitions) {
             if (annotations.find(definition, ClientCommand.class) != null) {
                 warnRegistration(
-                        registrations,
-                        "client-command:" + annotations.find(definition, ClientCommand.class).value(),
-                        definition.getName()
+                    registrations,
+                    "client-command:" + annotations.find(definition, ClientCommand.class).value(),
+                    definition.getName()
                 );
             }
 
             if (annotations.find(definition, SystemCommand.class) != null) {
                 warnRegistration(
-                        registrations,
-                        "system-command:" + annotations.find(definition, SystemCommand.class).label(),
-                        definition.getName()
+                    registrations,
+                    "system-command:" + annotations.find(definition, SystemCommand.class).label(),
+                    definition.getName()
                 );
             }
 
@@ -668,28 +668,28 @@ public final class Injector extends SystemLogger {
                 }
 
                 if (annotations.find(definition, BeanFactory.class) != null
-                        && method.isAnnotationPresent(Bean.class)
-                        && profiles.matches(method.getReturnType())) {
+                    && method.isAnnotationPresent(Bean.class)
+                    && profiles.matches(method.getReturnType())) {
                     warnRegistration(
-                            registrations,
-                            "bean:"
-                                    + method.getReturnType().getName()
-                                    + ":"
-                                    + method.getAnnotation(Bean.class).value(),
-                            method.toString()
+                        registrations,
+                        "bean:"
+                            + method.getReturnType().getName()
+                            + ":"
+                            + method.getAnnotation(Bean.class).value(),
+                        method.toString()
                     );
                 }
 
                 if (annotations.find(definition, RestController.class) != null
-                        && method.isAnnotationPresent(RestMapping.class)) {
+                    && method.isAnnotationPresent(RestMapping.class)) {
                     String uri = String.join(
-                            "/",
-                            StringUtility.trimStringByString(annotations.find(definition, RestController.class).value(), "/"),
-                            StringUtility.trimStringByString(method.getAnnotation(RestMapping.class).value(), "/"));
+                        "/",
+                        StringUtility.trimStringByString(annotations.find(definition, RestController.class).value(), "/"),
+                        StringUtility.trimStringByString(method.getAnnotation(RestMapping.class).value(), "/"));
                     warnRegistration(
-                            registrations,
-                            "rest:" + StringUtility.trimStringByString(uri, "/"),
-                            method.toString()
+                        registrations,
+                        "rest:" + StringUtility.trimStringByString(uri, "/"),
+                        method.toString()
                     );
                 }
             }
@@ -700,15 +700,15 @@ public final class Injector extends SystemLogger {
         String previous = registrations.putIfAbsent(key, definition);
         if (previous != null) {
             warn(
-                    "[PROFILE COLLISION] ",
-                    "Active profiles ",
-                    profiles.activeProfiles(),
-                    " select duplicate ",
-                    key,
-                    ": ",
-                    previous,
-                    " and ",
-                    definition
+                "[PROFILE COLLISION] ",
+                "Active profiles ",
+                profiles.activeProfiles(),
+                " select duplicate ",
+                key,
+                ": ",
+                previous,
+                " and ",
+                definition
             );
         }
     }
@@ -719,13 +719,13 @@ public final class Injector extends SystemLogger {
     private void warnAmbiguousDependency(Class<?> type, String target, String nameQualifier, Class<?> classQualifier) {
         if (isWarnEnabled()) {
             warn(
-                    "[INJECTION AMBIGUITY] ",
-                    "Active profiles ", profiles.activeProfiles(),
-                    " cannot resolve ", target,
-                    " of type ", type.getName(),
-                    " (name='", nameQualifier,
-                    "', classQualifier=", classQualifier == null ? "<none>" : classQualifier.getName(),
-                    "): multiple providers match"
+                "[INJECTION AMBIGUITY] ",
+                "Active profiles ", profiles.activeProfiles(),
+                " cannot resolve ", target,
+                " of type ", type.getName(),
+                " (name='", nameQualifier,
+                "', classQualifier=", classQualifier == null ? "<none>" : classQualifier.getName(),
+                "): multiple providers match"
             );
         }
     }
@@ -741,16 +741,16 @@ public final class Injector extends SystemLogger {
 
     private Class<?> getImplementedClass(Class<?> classInterface, Class<?> classQualifier) {
         var implementedClasses = classesMap.entrySet().stream()
-                .filter(entry -> entry.getValue().contains(classInterface))
-                .collect(Collectors.toSet());
+            .filter(entry -> entry.getValue().contains(classInterface))
+            .collect(Collectors.toSet());
 
         if (classQualifier != null) {
             // A profile-excluded qualified provider must never fall back to another active provider.
             return implementedClasses.stream()
-                    .map(Entry::getKey)
-                    .filter(classQualifier::equals)
-                    .findFirst()
-                    .orElseThrow(() -> new NoImplementedClassFoundException(classQualifier));
+                .map(Entry::getKey)
+                .filter(classQualifier::equals)
+                .findFirst()
+                .orElseThrow(() -> new NoImplementedClassFoundException(classQualifier));
         }
 
         if (implementedClasses.isEmpty()) {
@@ -777,13 +777,13 @@ public final class Injector extends SystemLogger {
      * @throws DuplicatedBeanCreationException if a bean is created more than once
      */
     private void autowireBeans() throws
-            InstantiationException,
-            IllegalAccessException,
-            IllegalArgumentException,
-            InvocationTargetException,
-            NoSuchMethodException,
-            SecurityException,
-            DuplicatedBeanCreationException {
+        InstantiationException,
+        IllegalAccessException,
+        IllegalArgumentException,
+        InvocationTargetException,
+        NoSuchMethodException,
+        SecurityException,
+        DuplicatedBeanCreationException {
         var pending = new ArrayDeque<>();
         Set<Object> scheduled = Collections.newSetFromMap(new IdentityHashMap<>());
         for (var bean : classBeansMap.values()) {
@@ -816,10 +816,10 @@ public final class Injector extends SystemLogger {
                     fieldInstance = getBeanInstanceForInjector(field.getType(), nameQualifier, classQualifier);
                 } catch (MultipleImplementedClassForInterfaceException exception) {
                     warnAmbiguousDependency(
-                            field.getType(),
-                            "field " + field.getDeclaringClass().getName() + "." + field.getName(),
-                            nameQualifier,
-                            classQualifier
+                        field.getType(),
+                        "field " + field.getDeclaringClass().getName() + "." + field.getName(),
+                        nameQualifier,
+                        classQualifier
                     );
                     throw exception;
                 } catch (NoImplementedClassFoundException exception) {
@@ -857,7 +857,7 @@ public final class Injector extends SystemLogger {
         while (clazz != null) {
             for (var field : clazz.getDeclaredFields()) {
                 if (field.isAnnotationPresent(Autowired.class)
-                        || field.isAnnotationPresent(AutowiredAcceptNull.class)) {
+                    || field.isAnnotationPresent(AutowiredAcceptNull.class)) {
                     field.setAccessible(true);
                     fields.add(field);
                 }

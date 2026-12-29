@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -154,6 +155,19 @@ class InitialRoomSettingTest {
     assertEquals(props, setting.getProperties());
     assertNotNull(setting.toString());
     assertTrue(setting.toString().contains("room1"));
+  }
+
+  /**
+   * Verifies that caching constructor metadata does not share mutable strategy instances between rooms.
+   */
+  @Test
+  void cachedConstructorsCreateIndependentStrategies() {
+    var first = InitialRoomSetting.Builder.newInstance()
+        .setRoomPlayerSlotGeneratedStrategy(DefaultRoomPlayerSlotGeneratedStrategy.class).build();
+    var second = InitialRoomSetting.Builder.newInstance()
+        .setRoomPlayerSlotGeneratedStrategy(DefaultRoomPlayerSlotGeneratedStrategy.class).build();
+    assertNotSame(first.getRoomPlayerSlotGeneratedStrategy(), second.getRoomPlayerSlotGeneratedStrategy());
+    assertNotSame(first.getRoomCredentialValidatedStrategy(), second.getRoomCredentialValidatedStrategy());
   }
 
   /**

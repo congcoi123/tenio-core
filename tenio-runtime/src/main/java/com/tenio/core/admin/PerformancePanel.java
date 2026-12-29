@@ -24,6 +24,11 @@ THE SOFTWARE.
 
 package com.tenio.core.admin;
 
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Graphics;
@@ -36,11 +41,6 @@ import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
 
 /**
  * Local-only, explicit range queries. Archive I/O never runs on the Swing event thread.
@@ -146,22 +146,21 @@ final class PerformancePanel extends JPanel {
      * Color used for consecutive points in the same boot.
      */
     private static final Color PLOT_COLOR = new Color(35, 100, 175);
-
-    private List<PerformanceHistory.Sample> points = List.of();
     private final JComboBox<String> metric = new JComboBox<>(
-            new String[]{
-                    "Players",
-                    "CPU %",
-                    "Heap MiB",
-                    "Read B/s",
-                    "Written B/s",
-                    "Command p95 µs",
-                    "Command maximum µs"
-            }
+        new String[]{
+            "Players",
+            "CPU %",
+            "Heap MiB",
+            "Read B/s",
+            "Written B/s",
+            "Command p95 µs",
+            "Command maximum µs"
+        }
     );
     private final JComboBox<Integer> minutes = new JComboBox<>(RANGE_MINUTES);
     private final AtomicBoolean loading = new AtomicBoolean();
     private final JLabel status = new JLabel("Choose a range and Load. Points preserve CPU peaks when downsampled.");
+    private List<PerformanceHistory.Sample> points = List.of();
 
     PerformancePanel(PerformanceHistory history, Executor worker) {
         super(new BorderLayout());
@@ -183,38 +182,38 @@ final class PerformancePanel extends JPanel {
         add(status, BorderLayout.SOUTH);
         metric.addActionListener(event -> plot.repaint());
         load.addActionListener(
-                event -> {
-                    if (!loading.compareAndSet(false, true)) {
-                        return;
-                    }
-                    int range = (Integer) minutes.getSelectedItem();
-                    load.setEnabled(false);
-                    try {
-                        worker.execute(() -> {
-                            try {
-                                var end = Instant.now();
-                                var samples = history.query(end.minusSeconds(range * SECONDS_PER_MINUTE), end, MAX_PLOT_POINTS);
-                                SwingUtilities.invokeLater(
-                                        () -> {
-                                            points = samples;
-                                            plot.repaint();
-                                            status.setText(samples.size()
-                                                    + " retained points; export losses: "
-                                                    + history.droppedExports());
-                                        }
-                                );
-                            } catch (Exception failure) {
-                                SwingUtilities.invokeLater(() -> status.setText("Unable to read archive: " + failure.getMessage()));
-                            } finally {
-                                loading.set(false);
-                                SwingUtilities.invokeLater(() -> load.setEnabled(true));
-                            }
-                        });
-                    } catch (RejectedExecutionException closed) {
-                        loading.set(false);
-                        load.setEnabled(true);
-                    }
-                });
+            event -> {
+                if (!loading.compareAndSet(false, true)) {
+                    return;
+                }
+                int range = (Integer) minutes.getSelectedItem();
+                load.setEnabled(false);
+                try {
+                    worker.execute(() -> {
+                        try {
+                            var end = Instant.now();
+                            var samples = history.query(end.minusSeconds(range * SECONDS_PER_MINUTE), end, MAX_PLOT_POINTS);
+                            SwingUtilities.invokeLater(
+                                () -> {
+                                    points = samples;
+                                    plot.repaint();
+                                    status.setText(samples.size()
+                                        + " retained points; export losses: "
+                                        + history.droppedExports());
+                                }
+                            );
+                        } catch (Exception failure) {
+                            SwingUtilities.invokeLater(() -> status.setText("Unable to read archive: " + failure.getMessage()));
+                        } finally {
+                            loading.set(false);
+                            SwingUtilities.invokeLater(() -> load.setEnabled(true));
+                        }
+                    });
+                } catch (RejectedExecutionException closed) {
+                    loading.set(false);
+                    load.setEnabled(true);
+                }
+            });
     }
 
     private double value(PerformanceHistory.Sample point) {
@@ -231,9 +230,9 @@ final class PerformancePanel extends JPanel {
 
     private void draw(Graphics2D g, int width, int height) {
         int left = PLOT_LEFT,
-                top = PLOT_TOP,
-                right = Math.max(left + 1, width - PLOT_RIGHT_MARGIN),
-                bottom = Math.max(top + 1, height - PLOT_BOTTOM_MARGIN);
+            top = PLOT_TOP,
+            right = Math.max(left + 1, width - PLOT_RIGHT_MARGIN),
+            bottom = Math.max(top + 1, height - PLOT_BOTTOM_MARGIN);
         g.setColor(Color.GRAY);
         g.drawLine(left, top, left, bottom);
         g.drawLine(left, bottom, right, bottom);
@@ -243,7 +242,7 @@ final class PerformancePanel extends JPanel {
         }
         double maximum = Math.max(1, points.stream().mapToDouble(this::value).max().orElse(1));
         long start = points.getFirst().timestamp(),
-                span = Math.max(1, points.getLast().timestamp() - start);
+            span = Math.max(1, points.getLast().timestamp() - start);
         g.drawString(String.format(Locale.ROOT, "%,.1f", maximum), MAXIMUM_LABEL_INSET, top + MAXIMUM_LABEL_INSET);
         g.drawString("0", left - ZERO_LABEL_OFFSET, bottom);
         g.drawString((String) metric.getSelectedItem(), left, TITLE_BASELINE);

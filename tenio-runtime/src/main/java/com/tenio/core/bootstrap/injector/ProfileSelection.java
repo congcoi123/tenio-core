@@ -129,9 +129,9 @@ public final class ProfileSelection {
     public boolean matches(AnnotatedElement element) {
         for (Annotation annotation : element.getAnnotations()) {
             if (!annotation
-                    .annotationType()
-                    .getPackageName()
-                    .equals(BOOTSTRAP_ANNOTATION)) {
+                .annotationType()
+                .getPackageName()
+                .equals(BOOTSTRAP_ANNOTATION)) {
                 continue;
             }
             if (!matchesProfile(annotation)) {

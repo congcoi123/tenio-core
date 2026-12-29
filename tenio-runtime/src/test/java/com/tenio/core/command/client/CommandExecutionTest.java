@@ -31,12 +31,15 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.zero.ZeroMap;
 import com.tenio.common.data.zero.utility.ZeroUtility;
 import com.tenio.core.bootstrap.annotation.ClientCommand;
+import com.tenio.core.bootstrap.injector.ComponentAnnotations;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
 import com.tenio.core.entity.implement.DefaultPlayer;
@@ -78,7 +81,10 @@ class CommandExecutionTest {
      */
     @Test
     void detachesQueuedInputAndPreservesConnectionOrder() {
-        var manager = new ClientCommandManager();
+        var resolver = mock(ComponentAnnotations.class);
+        when(resolver.find(Ordered.class, ClientCommand.class))
+                .thenReturn(Ordered.class.getAnnotation(ClientCommand.class));
+        var manager = new ClientCommandManager(resolver);
         manager.configureMailboxCapacities(2, 64);
         var handler = new Ordered();
         Player player = mock(PlayerOwnership.class);
@@ -99,6 +105,7 @@ class CommandExecutionTest {
             handler.release.countDown();
             CommandDispatcherTest.await(handler.done);
             assertEquals("before", handler.observed.get());
+            verify(resolver, times(2)).find(Ordered.class, ClientCommand.class);
         } finally {
             handler.release.countDown();
             manager.clear();

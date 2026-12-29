@@ -117,6 +117,7 @@ class SystemCommandManagerTest {
     manager.registerCommand("cmd", new StubCommandHandler());
     assertTrue(manager.getHandlers().containsKey("cmd"));
     assertEquals(1, manager.getHandlers().size());
+    assertThrows(UnsupportedOperationException.class, () -> manager.getHandlers().clear());
   }
 
   /**

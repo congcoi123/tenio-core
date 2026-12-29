@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -49,6 +50,7 @@ import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
+import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
@@ -118,9 +120,30 @@ class NetworkImplTest {
     httpProvider = mock(HttpServiceProvider.class);
     Mockito.lenient().when(httpProvider.create()).thenReturn(httpService);
     messageEndpoint = mock(MessageEndpoint.class);
-    Field endpoint = NetworkImpl.class.getDeclaredField("messageEndpoints");
-    endpoint.setAccessible(true);
-    endpoint.set(service, Map.of("web", messageEndpoint));
+    var publish = NetworkImpl.class.getDeclaredMethod("publishMessageEndpoints", Map.class);
+    publish.setAccessible(true);
+    publish.invoke(service, Map.of("web", messageEndpoint));
+  }
+
+  /**
+   * Verifies that writes reuse the published endpoint catalogue and retirement removes it.
+   *
+   * @throws Exception if the fixture operation fails
+   */
+  @Test
+  void outboundCatalogueIsReusedUntilPublicationChanges() throws Exception {
+    var catalogue = NetworkImpl.class.getDeclaredField("outboundEndpoints");
+    catalogue.setAccessible(true);
+    var original = catalogue.get(service);
+    assertEquals(List.of(messageEndpoint), original);
+    var response = mock(OutboundDispatch.class);
+    service.write(response, false);
+    service.write(response, false);
+    assertSame(original, catalogue.get(service));
+    var publish = NetworkImpl.class.getDeclaredMethod("publishMessageEndpoints", Map.class);
+    publish.setAccessible(true);
+    publish.invoke(service, Map.of());
+    assertEquals(List.of(), catalogue.get(service));
   }
 
   /**

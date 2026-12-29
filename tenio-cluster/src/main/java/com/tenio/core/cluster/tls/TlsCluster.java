@@ -38,6 +38,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -54,7 +55,9 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.LongAdder;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLServerSocketFactory;
 import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 
 /**
  * One authenticated exchange per socket. Separate gates preserve inbound progress during outgoing traffic.
@@ -71,9 +74,11 @@ final class TlsCluster implements ClusterService {
      * Version of the cluster envelope protocol.
      */
     private static final int VERSION = 1;
-    private final SSLContext context;
+    private final SSLServerSocketFactory serverSocketFactory;
+    private final SSLSocketFactory socketFactory;
     private final InetSocketAddress bind;
     private final Map<String, Peer> peers;
+    private final Map<X509Certificate, String> peerIdsByCertificate;
     private final EventClusterRequest responder;
     private final int maximum;
     private final int timeout;
@@ -90,9 +95,17 @@ final class TlsCluster implements ClusterService {
 
     TlsCluster(SSLContext context, InetSocketAddress bind, Map<String, Peer> peers,
                EventClusterRequest responder, int capacity, int maximum, int timeout) {
-        this.context = context;
+        serverSocketFactory = context.getServerSocketFactory();
+        socketFactory = context.getSocketFactory();
         this.bind = bind;
-        this.peers = peers;
+        this.peers = Map.copyOf(peers);
+        var peerIds = new HashMap<X509Certificate, String>();
+        this.peers.forEach((id, peer) -> {
+            if (peerIds.putIfAbsent(peer.certificate(), id) != null) {
+                throw new IllegalArgumentException("Duplicate Cluster peer certificate");
+            }
+        });
+        peerIdsByCertificate = Map.copyOf(peerIds);
         this.responder = Objects.requireNonNull(responder);
         this.maximum = maximum;
         this.timeout = timeout;
@@ -109,7 +122,7 @@ final class TlsCluster implements ClusterService {
             throw new IllegalStateException("Cluster already started or closed");
         }
         try {
-            listener = (SSLServerSocket) context.getServerSocketFactory().createServerSocket();
+            listener = (SSLServerSocket) serverSocketFactory.createServerSocket();
             listener.setEnabledProtocols(new String[] {"TLSv1.3"});
             listener.setNeedClientAuth(true);
             listener.bind(bind, inbound.availablePermits());
@@ -179,10 +192,11 @@ final class TlsCluster implements ClusterService {
                 socket.setSoTimeout(timeout);
                 socket.startHandshake();
                 X509Certificate remote = identity(socket);
-                var match = peers.entrySet().stream().filter(e -> e.getValue().certificate().equals(remote))
-                        .findFirst().orElseThrow();
-                var peer = match.getValue();
-                String sender = match.getKey();
+                String sender = peerIdsByCertificate.get(remote);
+                if (sender == null) {
+                    return;
+                }
+                var peer = peers.get(sender);
                 var input = new DataInputStream(socket.getInputStream());
                 var output = new DataOutputStream(socket.getOutputStream());
                 if (input.readInt() != VERSION) {
@@ -278,7 +292,7 @@ final class TlsCluster implements ClusterService {
         var result = new CompletableFuture<ClusterPayload>();
         stats.pending.increment();
         try {
-            var socket = (SSLSocket) context.getSocketFactory().createSocket();
+            var socket = (SSLSocket) socketFactory.createSocket();
             result.whenComplete((value, error) -> discard(socket));
             if (submit(socket, () -> exchange(socket, peer, request, started, end, result, stats))) {
                 return result;

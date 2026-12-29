@@ -49,12 +49,6 @@ import java.util.Set;
 @Component
 public final class BootstrapHandler {
 
-    /**
-     * Creates a bootstrap handler for configuring application services.
-     */
-    public BootstrapHandler() {
-    }
-
     @Autowired
     private EventHandler eventHandler;
 
@@ -69,8 +63,14 @@ public final class BootstrapHandler {
     private ClientCommandManager clientCommandManager;
     private Map<Class<?>, Class<?>> reversedClassesMap;
     private Map<BeanClass, Object> classBeansMap;
-
     private ScheduledJobs scheduledJobs;
+    private Map<String, HttpServlet> servletMap;
+
+    /**
+     * Creates a bootstrap handler for configuring application services.
+     */
+    public BootstrapHandler() {
+    }
 
     /**
      * Returns the injector-owned job manager.
@@ -90,7 +90,14 @@ public final class BootstrapHandler {
         this.scheduledJobs = scheduledJobs;
     }
 
-    private Map<String, HttpServlet> servletMap;
+    /**
+     * Exposes the startup selection for configuration consistency validation.
+     *
+     * @return startup selection, or null for externally assembled handlers
+     */
+    public Set<String> getActiveProfiles() {
+        return activeProfiles;
+    }
 
     /**
      * Records the selection used to construct this bootstrap generation.
@@ -99,15 +106,6 @@ public final class BootstrapHandler {
      */
     public void setActiveProfiles(Set<String> profiles) {
         activeProfiles = Set.copyOf(profiles);
-    }
-
-    /**
-     * Exposes the startup selection for configuration consistency validation.
-     *
-     * @return startup selection, or null for externally assembled handlers
-     */
-    public Set<String> getActiveProfiles() {
-        return activeProfiles;
     }
 
     /**
@@ -180,7 +178,7 @@ public final class BootstrapHandler {
      * Collects active instances by identity after profile selection and injection.
      *
      * @param type event contract to resolve
-     * @param <T> event listener type
+     * @param <T>  event listener type
      * @return all distinct registered instances implementing the contract
      * @since 2.0.0
      */

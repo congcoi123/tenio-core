@@ -32,6 +32,7 @@ import com.tenio.core.bootstrap.injector.ComponentAnnotations;
 import com.tenio.core.exception.AddedDuplicatedCommandException;
 import com.tenio.core.utility.CommandUtility;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
@@ -42,6 +43,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 
 /**
  * The commands' management class.
@@ -55,7 +57,11 @@ public final class SystemCommandManager extends SystemLogger {
    */
   private static final long SHUTDOWN_TIMEOUT_SECONDS = 10;
 
+  /** Whitespace separator for parsing system commands. */
+  private static final Pattern COMMAND_SEPARATOR = Pattern.compile("\\s+");
+
   private final Map<String, AbstractSystemCommandHandler> commands = new HashMap<>();
+  private final Map<String, AbstractSystemCommandHandler> handlerView = Collections.unmodifiableMap(commands);
   private final Map<String, SystemCommand> annotations = new HashMap<>();
   private final ComponentAnnotations componentAnnotations;
   private final ExecutorService executors;
@@ -131,12 +137,12 @@ public final class SystemCommandManager extends SystemLogger {
   }
 
   /**
-   * Retrieves all handlers.
+   * Retrieves a read-only view of the registered handlers, preserving annotation registration.
    *
-   * @return a {@link Map} of all handlers which are managed
+   * @return an unmodifiable map view of registered handlers
    */
   public Map<String, AbstractSystemCommandHandler> getHandlers() {
-    return commands;
+    return handlerView;
   }
 
   /**
@@ -175,7 +181,7 @@ public final class SystemCommandManager extends SystemLogger {
     }
 
     // parses message
-    var split = rawMessage.split("\\s+");
+    var split = COMMAND_SEPARATOR.split(rawMessage);
     var args = new LinkedList<>(Arrays.asList(split));
     var label = args.remove(0).toLowerCase(Locale.ROOT);
 
