@@ -52,16 +52,22 @@ public interface ConnectionLifecycle extends Service {
     void subscribe(boolean supportSocketConnection, boolean supportDatagramChannel);
 
     /**
-     * Configures the maximum concurrently executing login/recovery and Datagram admissions.
-     * @param capacity positive live-task limit
+     * Configures the shared limit on live initial reliable login, recovery and Datagram
+     * companion-authentication tasks before initialization. Each slot is held until its entire
+     * task exits, including blocked callbacks. Saturation rejects without queuing; established
+     * gameplay and idle connections do not consume slots.
+     *
+     * @param capacity positive live-task limit (zero is invalid)
+     * @throws IllegalArgumentException if nonpositive or already initialized
      */
     void setAdmissionCapacity(int capacity);
 
     /**
-     * Sets the maximum number of players allowed participating on the server.
+     * Sets the admission precheck for new registered Players. Retained detached Players and
+     * connectionless bots also count. The Player registry enforces the same configured bound
+     * atomically during registration. Existing validated recovery does not create another Player.
      *
-     * @param maxPlayers {@code integer} value, the maximum number of players allowed
-     *                   participating on the server
+     * @param maxPlayers positive maximum number of registered Players
      */
     void setMaxNumberPlayers(int maxPlayers);
 

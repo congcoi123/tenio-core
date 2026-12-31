@@ -42,13 +42,14 @@ import com.tenio.core.handler.event.EventConnectionEstablishedResult;
 import com.tenio.core.handler.event.EventConnectionWillBeClosed;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
 import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.ConnectionRefusal;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import java.lang.reflect.Field;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import com.tenio.core.network.entity.connection.DatagramConnection;
 
 /**
  * Exercises connection event handler behavior through {@code testInitialize}, {@code
@@ -116,7 +117,7 @@ class ConnectionEventHandlerTest {
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
     var admission = ConnectionAdmission.accepted(connection, message);
     em.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT, admission);
@@ -139,7 +140,7 @@ class ConnectionEventHandlerTest {
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     em.emit(ServerEvent.CONNECTION_WILL_BE_CLOSED, connection, PlayerDisconnectMode.CLIENT_REQUEST);
     verify(mockEvent).onConnectionWillBeClosed(connection, PlayerDisconnectMode.CLIENT_REQUEST);
   }
@@ -160,7 +161,7 @@ class ConnectionEventHandlerTest {
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     Packet packet = mock(Packet.class);
     em.emit(ServerEvent.CONNECTION_WRITE_MESSAGE, connection, packet);
     verify(mockEvent).onWriteMessageToConnection(connection, packet);
@@ -210,9 +211,10 @@ class ConnectionEventHandlerTest {
     handler.initialize(em);
     em.subscribe();
     Player player = mock(Player.class);
-    em.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT, player, 7,
+    var datagram = mock(DatagramConnection.class);
+    em.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT, player, datagram,
         AccessDatagramChannelResult.SUCCESS);
-    verify(mockEvent).onAccessDatagramChannelRequestValidationResult(player, 7,
+    verify(mockEvent).onAccessDatagramChannelRequestValidationResult(player, datagram,
         AccessDatagramChannelResult.SUCCESS);
   }
 
@@ -235,9 +237,9 @@ class ConnectionEventHandlerTest {
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    em.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT, null, 0,
+    em.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT, null, null,
         AccessDatagramChannelResult.PLAYER_NOT_FOUND);
-    verify(mockEvent).onAccessDatagramChannelRequestValidationResult(null, 0,
+    verify(mockEvent).onAccessDatagramChannelRequestValidationResult(null, null,
         AccessDatagramChannelResult.PLAYER_NOT_FOUND);
   }
 }

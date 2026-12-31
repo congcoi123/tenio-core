@@ -29,7 +29,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * An explicitly registered entity's revisioned, audience-filtered state.
+ * An explicitly registered entity's revision, audience-filtered state.
  *
  * @since 2.0.0
  */

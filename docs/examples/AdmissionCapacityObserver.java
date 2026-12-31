@@ -34,6 +34,7 @@ import com.tenio.core.handler.AbstractHandler;
 import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidationResult;
 import com.tenio.core.handler.event.EventConnectionEstablishedResult;
 import java.util.concurrent.atomic.LongAdder;
+import com.tenio.core.network.entity.connection.DatagramConnection;
 
 /**
  * Demonstrates a nonblocking application-specific admission saturation metric.
@@ -63,7 +64,7 @@ public final class AdmissionCapacityObserver extends AbstractHandler
     }
 
     @Override
-    public void onAccessDatagramChannelRequestValidationResult(Player player, int conveyId,
+    public void onAccessDatagramChannelRequestValidationResult(Player player, DatagramConnection datagramConnection,
                                                                AccessDatagramChannelResult result) {
         if (result == AccessDatagramChannelResult.REACHED_MAX_CONCURRENT_ADMISSIONS) {
             datagram.increment();

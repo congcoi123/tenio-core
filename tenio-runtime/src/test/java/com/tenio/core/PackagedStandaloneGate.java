@@ -52,7 +52,7 @@ import com.tenio.core.network.Network;
 import com.tenio.core.network.StreamEndpoint;
 import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
 import com.tenio.core.network.define.TransportKind;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.ConnectionResponse;
@@ -88,6 +88,12 @@ import java.util.jar.JarFile;
 import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder;
 import org.junit.platform.launcher.core.LauncherFactory;
 import org.junit.platform.launcher.listeners.SummaryGeneratingListener;
+import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.DatagramConnection;
+import com.tenio.core.network.entity.connection.StreamConnection;
+import com.tenio.core.network.entity.connection.MessageConnection;
+import com.tenio.core.network.entity.connection.internal.DatagramConnectionContext;
+import java.util.stream.Collectors;
 
 /**
  * Executes selected real standalone subprocess tests against the exact packaged runtime and leaves.
@@ -249,6 +255,11 @@ public final class PackagedStandaloneGate {
                 Map.entry(Player.class, "tenio-api"),
                 Map.entry(Room.class, "tenio-api"),
                 Map.entry(Connection.class, "tenio-api"),
+                Map.entry(ReliableConnection.class, "tenio-api"),
+                Map.entry(StreamConnection.class, "tenio-api"),
+                Map.entry(MessageConnection.class, "tenio-api"),
+                Map.entry(DatagramConnection.class, "tenio-api"),
+                Map.entry(DatagramConnectionContext.class, "tenio-runtime"),
                 Map.entry(ServerApi.class, "tenio-api"),
                 Map.entry(Response.class, "tenio-api"),
                 Map.entry(EventPlayerConnectionReplacing.class, "tenio-api"),
@@ -301,8 +312,18 @@ public final class PackagedStandaloneGate {
             throw new IllegalStateException("Unexpected packaged Player lifecycle or route API");
         }
 
-        if (Connection.class.getMethod("hasReliableRoute").getReturnType() != boolean.class
-                || Connection.class.getMethod("hasDatagramRoute").getReturnType() != boolean.class
+        if (ReliableConnection.class.getMethod("hasReliableRoute").getReturnType() != boolean.class
+                || !Connection.class.isAssignableFrom(ReliableConnection.class)
+                || !ReliableConnection.class.isAssignableFrom(StreamConnection.class)
+                || !ReliableConnection.class.isAssignableFrom(MessageConnection.class)
+                || !Connection.class.isAssignableFrom(DatagramConnection.class)
+                || ReliableConnection.class.isAssignableFrom(DatagramConnection.class)
+                || !Set.of("getId", "getTransportKind", "getRemoteAddress", "isActivated").equals(
+                    Arrays.stream(Connection.class.getDeclaredMethods()).map(method -> method.getName())
+                        .collect(Collectors.toSet()))
+                || Arrays.stream(ReliableConnection.class.getMethods()).anyMatch(method ->
+                    Set.of("hasDatagramRoute", "hasDatagramAssociation", "getDatagramConveyId",
+                        "getDatagramRemoteAddress", "isStream", "isMessage").contains(method.getName()))
                 || Arrays.stream(OutboundDispatch.class.getMethods()).anyMatch(method ->
                     Set.of("getRecipientSocketConnections", "getRecipientWebSocketConnections")
                         .contains(method.getName()))) {
@@ -314,11 +335,11 @@ public final class PackagedStandaloneGate {
         Path apiJar = reactor.resolve("tenio-api/target/tenio-api-" + version + ".jar").toRealPath();
         if (!apiJar.equals(Path.of(TransportKind.class.getProtectionDomain().getCodeSource()
                 .getLocation().toURI()).toRealPath())
-                || Connection.class.getMethod("getTransportKind").getReturnType() != TransportKind.class
+                || ReliableConnection.class.getMethod("getTransportKind").getReturnType() != TransportKind.class
                 || Packet.class.getMethod("getTransportKind").getReturnType() != TransportKind.class
                 || !Set.of(TransportKind.values()).equals(Set.of(TransportKind.UNKNOWN, TransportKind.STREAM,
                     TransportKind.MESSAGE, TransportKind.DATAGRAM))
-                || Arrays.stream(Connection.class.getMethods()).anyMatch(method ->
+                || Arrays.stream(ReliableConnection.class.getMethods()).anyMatch(method ->
                     Set.of("getTransportType", "isTcp", "isWebSocket", "containsUdp", "isStagedTcp",
                         "hasManagedStream", "getUdpConveyId", "getSocketRemoteAddress").contains(method.getName()))
                 || Arrays.stream(Packet.class.getMethods()).anyMatch(method ->

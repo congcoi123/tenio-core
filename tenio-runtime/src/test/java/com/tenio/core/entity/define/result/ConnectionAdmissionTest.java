@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 import com.tenio.common.data.DataCollection;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.ConnectionRefusal;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -61,16 +61,16 @@ class ConnectionAdmissionTest {
         }
     }
 
-    /** The registered path preserves exact Connection and initial message identity. */
+    /** The registered path preserves exact ReliableConnection and initial message identity. */
     @Test
     void registeredResultKeepsConnectionAndRequest() {
-        var connection = mock(Connection.class);
+        var connection = mock(ReliableConnection.class);
         var message = mock(DataCollection.class);
         var accepted = ConnectionAdmission.accepted(connection, message);
         var refused = ConnectionAdmission.refused(connection, message);
         var saturated = ConnectionAdmission.admissionCapacityRefused(connection, message);
         assertEquals(ConnectionEstablishedResult.SUCCESS, accepted.result());
-        assertEquals(ConnectionEstablishedResult.REACHED_MAX_CONNECTION, refused.result());
+        assertEquals(ConnectionEstablishedResult.REACHED_MAX_PLAYERS, refused.result());
         assertFalse(accepted.result().isRefused());
         assertFalse(accepted.isRefused());
         assertTrue(refused.result().isRefused());
@@ -88,14 +88,14 @@ class ConnectionAdmissionTest {
     @Test
     void rejectsMixedAdmissionShapes() {
         var peer = new ConnectionRefusal("peer", "provider", Optional.empty());
-        var connection = mock(Connection.class);
+        var connection = mock(ReliableConnection.class);
         var message = mock(DataCollection.class);
         assertThrows(IllegalArgumentException.class, () -> ConnectionAdmission.refused(
                 peer, ConnectionEstablishedResult.SUCCESS));
         assertThrows(IllegalArgumentException.class, () -> new ConnectionAdmission<>(
                 ConnectionEstablishedResult.ADDRESS_BANNED, Optional.of(connection), Optional.of(message), Optional.empty()));
         assertThrows(IllegalArgumentException.class, () -> ConnectionAdmission.refused(
-                peer, ConnectionEstablishedResult.REACHED_MAX_CONNECTION));
+                peer, ConnectionEstablishedResult.REACHED_MAX_PLAYERS));
         assertThrows(IllegalArgumentException.class, () -> new ConnectionAdmission<>(
                 ConnectionEstablishedResult.ADDRESS_BANNED, Optional.empty(), Optional.of(message), Optional.of(peer)));
     }

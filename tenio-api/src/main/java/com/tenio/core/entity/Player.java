@@ -25,7 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.entity;
 
 import com.tenio.core.entity.define.room.PlayerRoleInRoom;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -216,11 +216,11 @@ public interface Player {
     /**
      * Retrieves the player's connection.
      *
-     * @return an instance of optional {@link Connection}
+     * @return an instance of optional {@link ReliableConnection}
      * @see Optional
      * @since 2.0.0
      */
-    Optional<Connection> getConnection();
+    Optional<ReliableConnection> getConnection();
 
     /**
      * Returns the authenticated incarnation identifier, stable through recovery.
@@ -367,6 +367,7 @@ public interface Player {
      * @see Player#onUpdateListener(Consumer)
      */
     enum Field {
+
         /**
          * The player state.
          */

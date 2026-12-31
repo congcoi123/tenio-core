@@ -44,7 +44,7 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
@@ -62,6 +62,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
+import com.tenio.core.network.entity.connection.DatagramConnection;
 
 /**
  * Exercises logical response routing behavior through {@code
@@ -109,7 +110,7 @@ class LogicalResponseRoutingTest {
     /**
      * Carries {@code connection}, {@code binding} for {@code LogicalResponseRoutingTest}.
      */
-    private record Physical(Connection connection, ConnectionBinding binding) {
+    private record Physical(ReliableConnection connection, ConnectionBinding binding) {
     }
 
     /**
@@ -411,14 +412,16 @@ class LogicalResponseRoutingTest {
     }
 
     private Physical register(Player owner, long id, boolean stream, boolean datagram) {
-        Connection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ConnectionContext.class);
         ConnectionBinding binding = new ConnectionBinding();
         when(connection.getId()).thenReturn(id);
         when(connection.getName()).thenReturn(IDENTITY);
         when(connection.isActivated()).thenReturn(true);
-        when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+        when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
         when(connection.hasReliableRoute()).thenReturn(true);
-        when(connection.hasDatagramRoute()).thenReturn(datagram);
+        var connectionDatagram = mock(DatagramConnection.class);
+        when(connectionDatagram.isAvailable()).thenReturn(datagram);
+        when(connection.getDatagramConnection()).thenReturn(Optional.of(connectionDatagram));
         when(connections.getConnectionById(id)).thenReturn(connection);
         when(connections.getConnectionBinding(id)).thenReturn(Optional.of(binding));
         PlayerOwnership.require(owner).setConnection(connection);

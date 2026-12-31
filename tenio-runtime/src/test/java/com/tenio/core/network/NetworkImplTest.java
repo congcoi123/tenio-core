@@ -47,7 +47,7 @@ import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.define.TransportKind;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
@@ -82,6 +82,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
+import com.tenio.core.network.entity.connection.DatagramConnection;
+import java.util.Optional;
 
 /**
  * Exercises network impl behavior through {@code testStartAndShutdown}, {@code testInitialize}, {@code
@@ -556,9 +558,9 @@ class NetworkImplTest {
   @Test
   @DisplayName("Test write() with unowned TCP cannot fall back")
   void testWriteWithTcpConnection() {
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     Mockito.when(connection.hasReliableRoute()).thenReturn(true);
-    Mockito.when(connection.hasDatagramRoute()).thenReturn(false);
+    when(connection.getDatagramConnection()).thenReturn(Optional.empty());
 
     DataCollection content = mock(DataCollection.class);
     Mockito.when(content.getType()).thenReturn(DataType.ZERO);
@@ -578,7 +580,7 @@ class NetworkImplTest {
   @Test
   @DisplayName("Test write() with WebSocket connection adds to websocket connections")
   void testWriteWithWebSocketConnection() {
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
 
     Mockito.when(connection.hasReliableRoute()).thenReturn(true);
 
@@ -605,9 +607,9 @@ class NetworkImplTest {
   void reliableAndDatagramOwnersAreSelectedWithoutProtocolNames() {
     var stream = mock(OutboundEndpoint.class);
     var message = mock(OutboundEndpoint.class);
-    Connection first = mock(ConnectionContext.class);
-    Connection second = mock(ConnectionContext.class);
-    Connection stale = mock(ConnectionContext.class);
+    ReliableConnection first = mock(ConnectionContext.class);
+    ReliableConnection second = mock(ConnectionContext.class);
+    ReliableConnection stale = mock(ConnectionContext.class);
     var response = ResponseImpl.newInstance();
     when(stream.owns(first, DeliveryRoute.RELIABLE)).thenReturn(true);
     when(message.owns(second, DeliveryRoute.RELIABLE)).thenReturn(true);
@@ -641,8 +643,12 @@ class NetworkImplTest {
     for (var connection : List.of(first, second, unpaired)) {
       when(connection.hasReliableRoute()).thenReturn(true);
     }
-    when(first.hasDatagramRoute()).thenReturn(true);
-    when(second.hasDatagramRoute()).thenReturn(true);
+    var firstDatagram = mock(DatagramConnection.class);
+    when(firstDatagram.isAvailable()).thenReturn(true);
+    when(first.getDatagramConnection()).thenReturn(Optional.of(firstDatagram));
+    var secondDatagram = mock(DatagramConnection.class);
+    when(secondDatagram.isAvailable()).thenReturn(true);
+    when(second.getDatagramConnection()).thenReturn(Optional.of(secondDatagram));
     when(stream.owns(first, DeliveryRoute.RELIABLE)).thenReturn(true);
     when(stream.owns(first, DeliveryRoute.DATAGRAM_ONLY)).thenReturn(true);
     when(message.owns(second, DeliveryRoute.RELIABLE)).thenReturn(true);
@@ -655,7 +661,7 @@ class NetworkImplTest {
     DataCollection content = mock(DataCollection.class);
     when(content.getType()).thenReturn(DataType.ZERO);
     when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
-    var recipients = List.<Connection>of(first, second, unpaired);
+    var recipients = List.<ReliableConnection>of(first, second, unpaired);
     var reliable = ResponseImpl.newInstance().setContent(content).route(DeliveryRoute.RELIABLE)
         .setRecipientConnections(recipients);
     service.write(reliable, false);
@@ -685,8 +691,8 @@ class NetworkImplTest {
   void ambiguousOutboundOwnershipIsRejectedBeforeDispatch() {
     var owner = mock(OutboundEndpoint.class);
     var duplicate = mock(OutboundEndpoint.class);
-    Connection first = mock(ConnectionContext.class);
-    Connection ambiguous = mock(ConnectionContext.class);
+    ReliableConnection first = mock(ConnectionContext.class);
+    ReliableConnection ambiguous = mock(ConnectionContext.class);
     var response = ResponseImpl.newInstance();
     when(owner.owns(first, DeliveryRoute.RELIABLE)).thenReturn(true);
     when(owner.owns(ambiguous, DeliveryRoute.RELIABLE)).thenReturn(true);
@@ -741,9 +747,11 @@ class NetworkImplTest {
     DataCollection content = mock(DataCollection.class);
     Mockito.when(content.getType()).thenReturn(DataType.ZERO);
     Mockito.when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     Mockito.when(connection.hasReliableRoute()).thenReturn(true);
-    Mockito.when(connection.hasDatagramRoute()).thenReturn(true);
+    var connectionDatagram = mock(DatagramConnection.class);
+    when(connectionDatagram.isAvailable()).thenReturn(true);
+    when(connection.getDatagramConnection()).thenReturn(Optional.of(connectionDatagram));
 
     ResponseImpl response = ResponseImpl.newInstance();
     response.setContent(content);
@@ -777,11 +785,13 @@ class NetworkImplTest {
   @DisplayName("Primary NIO refuses legacy configuration and stale legacy packet routes")
   void primaryNioCannotActivateOrWriteThroughTheLegacyEngine() {
 
-    Connection tcp = mock(ConnectionContext.class);
+    ReliableConnection tcp = mock(ConnectionContext.class);
     when(tcp.hasReliableRoute()).thenReturn(true);
-    Connection udp = mock(ConnectionContext.class);
+    ReliableConnection udp = mock(ConnectionContext.class);
     when(udp.hasReliableRoute()).thenReturn(true);
-    when(udp.hasDatagramRoute()).thenReturn(true);
+    var udpDatagram = mock(DatagramConnection.class);
+    when(udpDatagram.isAvailable()).thenReturn(true);
+    when(udp.getDatagramConnection()).thenReturn(Optional.of(udpDatagram));
     DataCollection content = mock(DataCollection.class);
     when(content.getType()).thenReturn(DataType.ZERO);
     when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
@@ -806,22 +816,26 @@ class NetworkImplTest {
     eventManager.subscribe();
     service.initialize();
     service.activate();
-    Connection tcp = mock(ConnectionContext.class);
+    ReliableConnection tcp = mock(ConnectionContext.class);
     when(tcp.hasReliableRoute()).thenReturn(true);
-    Connection udp = mock(ConnectionContext.class);
+    ReliableConnection udp = mock(ConnectionContext.class);
     when(udp.hasReliableRoute()).thenReturn(true);
-    when(udp.hasDatagramRoute()).thenReturn(true);
-    Connection web = mock(ConnectionContext.class);
+    var udpDatagram = mock(DatagramConnection.class);
+    when(udpDatagram.isAvailable()).thenReturn(true);
+    when(udp.getDatagramConnection()).thenReturn(Optional.of(udpDatagram));
+    ReliableConnection web = mock(ConnectionContext.class);
     when(web.hasReliableRoute()).thenReturn(true);
     when(messageEndpoint.owns(web, DeliveryRoute.RELIABLE)).thenReturn(true);
     Mockito.doCallRealMethod().when(messageEndpoint).dispatch(Mockito.any(), Mockito.anyList(),
         Mockito.any(), Mockito.anyBoolean(), Mockito.any());
-    Connection stale = mock(ConnectionContext.class);
+    ReliableConnection stale = mock(ConnectionContext.class);
     when(stale.hasReliableRoute()).thenReturn(true);
     when(stale.getId()).thenReturn(999L);
-    Connection staleUdp = mock(ConnectionContext.class);
+    ReliableConnection staleUdp = mock(ConnectionContext.class);
     when(staleUdp.hasReliableRoute()).thenReturn(true);
-    when(staleUdp.hasDatagramRoute()).thenReturn(true);
+    var staleUdpDatagram = mock(DatagramConnection.class);
+    when(staleUdpDatagram.isAvailable()).thenReturn(true);
+    when(staleUdp.getDatagramConnection()).thenReturn(Optional.of(staleUdpDatagram));
     when(staleUdp.getId()).thenReturn(1000L);
     DataCollection content = mock(DataCollection.class);
     when(content.getType()).thenReturn(DataType.ZERO);
@@ -845,8 +859,8 @@ class NetworkImplTest {
     }
   }
 
-  private void verifyWebSocketOnly(DataCollection content, byte[] bytes, Connection web,
-                                   List<Connection> recipients) {
+  private void verifyWebSocketOnly(DataCollection content, byte[] bytes, ReliableConnection web,
+                                   List<ReliableConnection> recipients) {
     Mockito.clearInvocations(messageEndpoint);
     service.write(ResponseImpl.newInstance().setContent(content).route(DeliveryRoute.PREFER_DATAGRAM)
         .setRecipientConnections(recipients), false);
@@ -868,7 +882,7 @@ class NetworkImplTest {
     DataCollection content = mock(DataCollection.class);
     Mockito.when(content.getType()).thenReturn(DataType.ZERO);
     Mockito.when(content.toBinaries()).thenReturn(new byte[]{1});
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
 
     Mockito.when(connection.hasReliableRoute()).thenReturn(true);
     when(messageEndpoint.owns(connection, DeliveryRoute.RELIABLE)).thenReturn(true);

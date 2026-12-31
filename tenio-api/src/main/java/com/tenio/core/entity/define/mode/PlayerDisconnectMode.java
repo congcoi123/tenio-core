@@ -61,10 +61,5 @@ public enum PlayerDisconnectMode {
      *
      * @since 0.5.0
      */
-    RECONNECTION;
-
-    @Override
-    public String toString() {
-        return this.name();
-    }
+    RECONNECTION
 }

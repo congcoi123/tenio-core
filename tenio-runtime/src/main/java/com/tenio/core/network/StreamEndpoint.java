@@ -32,7 +32,7 @@ import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
 import com.tenio.core.network.define.TransportKind;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -66,6 +66,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.BooleanSupplier;
+import com.tenio.core.network.entity.connection.DatagramConnection;
+import com.tenio.core.network.entity.connection.internal.DatagramConnectionContext;
 
 /**
  * Provider-managed stream endpoint using the current connection and packet lifecycle.
@@ -138,7 +140,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
           if (!(remote instanceof InetSocketAddress peer)) {
             throw new IllegalStateException("Stream peer has no internet socket address");
           }
-          Connection connection = connections.createNamedStreamConnection(stream, peer, provider.id(), scope);
+          ReliableConnection connection = connections.createNamedStreamConnection(stream, peer, provider.id(), scope);
           if (connection == null) {
             return null;
           }
@@ -167,7 +169,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
               routes.remove(connection.getId(), route);
               route.finish();
               closeConnection(connection, false);
-              // A final reply or replacement can have already won Connection.close on
+              // A final reply or replacement can have already won ReliableConnection.close on
               // another thread. EOF is not proof that its Core callbacks have returned.
               ConnectionContext.require(connection).streamCleanup().toCompletableFuture().join();
             }
@@ -264,16 +266,17 @@ public final class StreamEndpoint implements OutboundEndpoint {
   }
 
   @Override
-  public boolean owns(Connection connection, DeliveryRoute path) {
+  public boolean owns(ReliableConnection connection, DeliveryRoute path) {
     return path != DeliveryRoute.PREFER_DATAGRAM && owns(connection)
-        && (path != DeliveryRoute.DATAGRAM_ONLY || connection.hasDatagramRoute());
+        && (path != DeliveryRoute.DATAGRAM_ONLY
+            || connection.getDatagramConnection().filter(DatagramConnection::isAvailable).isPresent());
   }
 
   @Override
-  public void dispatch(OutboundDispatch response, List<Connection> recipients, DeliveryRoute path,
+  public void dispatch(OutboundDispatch response, List<ReliableConnection> recipients, DeliveryRoute path,
                        boolean markedAsLast, EventManager events) {
     var type = path == DeliveryRoute.DATAGRAM_ONLY ? TransportKind.DATAGRAM : TransportKind.STREAM;
-    for (Connection connection : recipients) {
+    for (ReliableConnection connection : recipients) {
       if (!owns(connection, path)) {
         continue;
       }
@@ -283,12 +286,12 @@ public final class StreamEndpoint implements OutboundEndpoint {
     }
   }
 
-  boolean owns(Connection connection) {
+  boolean owns(ReliableConnection connection) {
     var route = routes.get(connection.getId());
     return route != null && route.connection == connection;
   }
 
-  void send(Connection connection, Packet packet) {
+  void send(ReliableConnection connection, Packet packet) {
     var route = routes.get(connection.getId());
     if (route != null && route.connection == connection) {
       route.offer(packet);
@@ -310,7 +313,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
     return completion;
   }
 
-  private static void closeConnection(Connection connection, boolean requested) {
+  private static void closeConnection(ReliableConnection connection, boolean requested) {
     try {
       connection.close(requested ? ConnectionDisconnectMode.CLIENT_REQUEST
               : ConnectionDisconnectMode.LOST_IN_READ,
@@ -345,7 +348,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
    * Owns a staged connection application route, its queue and serialized dispatch and retirement.
    */
   private final class Route {
-    private final Connection connection;
+    private final ReliableConnection connection;
     private final StreamPacketEndpoint.ApplicationConnection stream;
     private final OutboundQueue queue;
     private final OutboundQueueDispatcher dispatcher;
@@ -353,7 +356,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
     private boolean closed;
     private boolean finalQueued;
 
-    Route(Connection connection, StreamPacketEndpoint.ApplicationConnection stream,
+    Route(ReliableConnection connection, StreamPacketEndpoint.ApplicationConnection stream,
         StreamPacketEncoder framing, BinaryPacketEncoder encoder) {
       this.connection = connection;
       this.stream = stream;
@@ -382,8 +385,8 @@ public final class StreamEndpoint implements OutboundEndpoint {
         copy.hasLengthPrefixed(false);
         var encoded = encoder.encode(copy).getData();
         synchronized (this) {
-          if (!closed && connection.isActivated() && connection.hasDatagramAssociation()
-              && connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)
+          if (!closed && connection.isActivated()
+              && connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)
               && encoded != null && encoded.length > 0
               && sendDatagram(encoded)) {
             datagramsSent.increment();
@@ -401,10 +404,14 @@ public final class StreamEndpoint implements OutboundEndpoint {
     }
 
     private boolean sendDatagram(byte[] encoded) throws IOException {
-      var sender = ConnectionContext.require(connection).fetchDatagramChannel();
-      var peer = connection.getDatagramRemoteAddress();
-      return sender != null && sender.isAvailable()
-          && DatagramAssociationPolicy.matchesPeer(connection.getReliableRemoteAddress(), peer)
+      var datagram = connection.getDatagramConnection().orElse(null);
+      if (!(datagram instanceof DatagramConnectionContext route)) {
+        return false;
+      }
+      var sender = route.sender();
+      var peer = route.getRemoteAddress();
+      return route.isAvailable()
+          && DatagramAssociationPolicy.matchesPeer(connection.getRemoteAddress(), peer)
           && sender.send(ByteBuffer.wrap(encoded), peer) == encoded.length;
     }
 

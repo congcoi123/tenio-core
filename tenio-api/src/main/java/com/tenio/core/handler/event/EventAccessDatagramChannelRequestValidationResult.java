@@ -26,7 +26,7 @@ package com.tenio.core.handler.event;
 
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.result.AccessDatagramChannelResult;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.DatagramConnection;
 
 /**
  * Observes an attempt to obtain a Datagram companion, including admission-capacity refusal.
@@ -38,17 +38,17 @@ public interface EventAccessDatagramChannelRequestValidationResult<P extends Pla
 
     /**
      * Observes an attempt to obtain a Datagram companion, including admission-capacity refusal.
-     *
+     * <p>
      * A concurrency refusal occurs before authentication on the admitting transport thread.
      * Keep that callback short, nonblocking and thread-safe; there is no authenticated reply route.
      *
      * @param player  the resolved {@link Player}, or null for PLAYER_NOT_FOUND and
      *                REACHED_MAX_CONCURRENT_ADMISSIONS
-     * @param datagramConvey the Datagram convey ID on success, otherwise
-     *                {@link Connection#EMPTY_DATAGRAM_CONVEY_ID}
+     * @param datagram the exact authenticated companion on success, or {@code null} on refusal
      * @param result  the exact {@link AccessDatagramChannelResult}
      * @see EventAccessDatagramChannelRequestValidation
+     * @since 2.0.0
      */
-    void onAccessDatagramChannelRequestValidationResult(P player, int datagramConvey,
-                                                               AccessDatagramChannelResult result);
+    void onAccessDatagramChannelRequestValidationResult(P player, DatagramConnection datagram,
+            AccessDatagramChannelResult result);
 }

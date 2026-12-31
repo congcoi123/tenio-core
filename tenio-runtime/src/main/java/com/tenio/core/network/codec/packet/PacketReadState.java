@@ -44,10 +44,5 @@ public enum PacketReadState {
   /**
    * Waits for the data to process.
    */
-  WAIT_DATA;
-
-  @Override
-  public String toString() {
-    return name();
-  }
+  WAIT_DATA
 }

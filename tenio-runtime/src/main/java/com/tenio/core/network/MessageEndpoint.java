@@ -31,7 +31,7 @@ import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.define.TransportKind;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.DatagramAssociationPolicy;
@@ -47,6 +47,8 @@ import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
+import com.tenio.core.network.entity.connection.DatagramConnection;
+import com.tenio.core.network.entity.connection.internal.DatagramConnectionContext;
 
 /**
  * Connects provider-owned complete messages to the runtime connection and packet lifecycle.
@@ -56,7 +58,7 @@ import java.util.function.BooleanSupplier;
  */
 final class MessageEndpoint extends SystemLogger implements BoundMessageListener.Listener, OutboundEndpoint {
 
-  private final ConcurrentHashMap<ClientConnection, Connection> connections = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<ClientConnection, ReliableConnection> connections = new ConcurrentHashMap<>();
   private final ConnectionManager manager;
   private final MessageIngress ingress;
   private final BinaryPacketEncoder encoder;
@@ -93,7 +95,7 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
     if (peer.state() != ClientConnection.State.OPEN || message.length == 0) {
       return;
     }
-    Connection connection = connections.get(peer);
+    ReliableConnection connection = connections.get(peer);
     if (connection == null) {
       connection = manager.createMessageConnection(peer, scope);
       if (connection == null) {
@@ -107,14 +109,14 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
 
   @Override
   public void closed(ClientConnection peer, boolean orderly, Throwable cause) {
-    Connection connection = connections.remove(peer);
+    ReliableConnection connection = connections.remove(peer);
     if (connection == null || !connection.isActivated()) {
       return;
     }
     close(connection, orderly);
   }
 
-  private void close(Connection connection, boolean orderly) {
+  private void close(ReliableConnection connection, boolean orderly) {
     try {
       if (connection.isActivated()) {
         connection.close(orderly ? ConnectionDisconnectMode.CLIENT_REQUEST : ConnectionDisconnectMode.LOST_IN_READ,
@@ -128,7 +130,7 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
   }
 
   @Override
-  public boolean owns(Connection connection, DeliveryRoute path) {
+  public boolean owns(ReliableConnection connection, DeliveryRoute path) {
     if (path == DeliveryRoute.PREFER_DATAGRAM) {
       return false;
     }
@@ -136,12 +138,13 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
         .flatMap(binding -> binding.clientConnection()).orElse(null);
     return peer != null && connections.get(peer) == connection
         && (path != DeliveryRoute.DATAGRAM_ONLY
-            || (peer.state() == ClientConnection.State.OPEN && connection.hasDatagramRoute()
+            || (peer.state() == ClientConnection.State.OPEN
+                && connection.getDatagramConnection().filter(DatagramConnection::isAvailable).isPresent()
                 && ConnectionContext.require(connection).namedReliableScope() == scope));
   }
 
   @Override
-  public void dispatch(OutboundDispatch response, List<Connection> recipients, DeliveryRoute path,
+  public void dispatch(OutboundDispatch response, List<ReliableConnection> recipients, DeliveryRoute path,
                        boolean markedAsLast, EventManager events) {
     if (path == DeliveryRoute.PREFER_DATAGRAM) {
       return;
@@ -167,9 +170,9 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
    */
   void writeDatagrams(Packet packet) {
     byte[] encoded = null;
-    for (Connection connection : packet.getRecipients()) {
+    for (ReliableConnection connection : packet.getRecipients()) {
       if (!connection.isActivated() || !owns(connection, DeliveryRoute.DATAGRAM_ONLY)
-          || !connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
+          || !connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)) {
         continue;
       }
       var context = ConnectionContext.require(connection);
@@ -179,13 +182,18 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
           copy.hasLengthPrefixed(false);
           encoded = encoder.encode(copy).getData();
         }
-        var sender = context.fetchDatagramChannel();
-        var peer = connection.getDatagramRemoteAddress();
-        if (encoded != null && encoded.length > 0 && connection.hasDatagramRoute()
+        var datagram = connection.getDatagramConnection().orElse(null);
+        if (!(datagram instanceof DatagramConnectionContext route)) {
+          context.addDroppedPackets(1);
+          continue;
+        }
+        var sender = route.sender();
+        var peer = route.getRemoteAddress();
+        if (encoded != null && encoded.length > 0 && route.isAvailable()
             && DatagramAssociationScope.matches(scope, sender)
-            && DatagramAssociationPolicy.matchesPeer(connection.getReliableRemoteAddress(), peer)
+            && DatagramAssociationPolicy.matchesPeer(connection.getRemoteAddress(), peer)
             && connection.isActivated()
-            && connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)
+            && connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)
             && owns(connection, DeliveryRoute.DATAGRAM_ONLY)
             && sender.send(ByteBuffer.wrap(encoded).asReadOnlyBuffer(), peer) == encoded.length) {
           context.addWrittenBytes(encoded.length);
@@ -208,7 +216,7 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
   void write(Packet packet) {
     byte[] encoded = null;
     int originalSize = packet.getOriginalSize();
-    for (Connection connection : packet.getRecipients()) {
+    for (ReliableConnection connection : packet.getRecipients()) {
       if (!connection.isActivated()) {
         continue;
       }

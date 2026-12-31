@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Server schemaVersion="2">
+    <Properties>
+        <Property name="profile">application-reconnect-example</Property>
+        <Property name="server-name">Reconnection demonstration</Property>
+        <Property name="server-id">reconnection-application</Property>
+        <Property name="server-address">127.0.0.1</Property>
+        <Property name="version-code">1</Property>
+        <Property name="version-name">1.0</Property>
+    </Properties>
+    <Network>
+        <Transports>
+            <!-- Local-only Message listener. Use trusted TLS for real credentials. -->
+            <Transport name="web" provider="netty-websocket" port="19071">
+                <Property name="ssl">false</Property>
+            </Transport>
+        </Transports>
+        <Properties>
+            <Property name="packet-compression-threshold-bytes">0</Property>
+            <Property name="max-connections-per-ip">10</Property>
+        </Properties>
+    </Network>
+    <Configuration>
+        <Properties>
+            <!-- Unenrolled Player retention. Token enrollment follows the policy independently. -->
+            <Property name="keep-player-on-disconnection">true</Property>
+            <!-- Detached Player cleanup also applies to enrolled Players. -->
+            <Property name="max-player-idle-time">180</Property>
+        </Properties>
+    </Configuration>
+</Server>

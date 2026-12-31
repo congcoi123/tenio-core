@@ -41,7 +41,7 @@ import com.tenio.core.handler.event.EventPlayerConnectionResumed;
 import com.tenio.core.handler.event.EventReceivedMessageFromPlayer;
 import com.tenio.core.handler.event.EventPlayerRequestRejected;
 import com.tenio.core.handler.event.EventSendMessageToPlayer;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import java.util.Optional;
 
 /**
@@ -126,7 +126,7 @@ public final class PlayerEventHandler {
 
     eventPlayerConnectionRetryOp.ifPresent(
             event -> eventManager.on(ServerEvent.PLAYER_CONNECTION_RETRY, params -> {
-          var connection = (Connection) params[0];
+          var connection = (ReliableConnection) params[0];
           var message = (DataCollection) params[1];
 
           return event.onPlayerConnectionRetry(connection, message);
@@ -135,8 +135,8 @@ public final class PlayerEventHandler {
     eventPlayerConnectionReplacingOp.ifPresent(
         event -> eventManager.on(ServerEvent.PLAYER_CONNECTION_REPLACING, params -> {
           var player = (Player) params[0];
-          var oldConnection = (Connection) params[1];
-          var replacementConnection = (Connection) params[REPLACEMENT_CONNECTION_PARAMETER];
+          var oldConnection = (ReliableConnection) params[1];
+          var replacementConnection = (ReliableConnection) params[REPLACEMENT_CONNECTION_PARAMETER];
 
           event.onPlayerConnectionReplacing(player, oldConnection, replacementConnection);
 
@@ -146,7 +146,7 @@ public final class PlayerEventHandler {
     eventPlayerConnectionResumedOp.ifPresent(
         event -> eventManager.on(ServerEvent.PLAYER_CONNECTION_RESUMED, params -> {
           var player = (Player) params[0];
-          var connection = (Connection) params[1];
+          var connection = (ReliableConnection) params[1];
 
           event.onPlayerConnectionResumed(player, connection);
 

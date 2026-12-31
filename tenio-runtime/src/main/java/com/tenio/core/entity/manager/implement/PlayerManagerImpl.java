@@ -31,7 +31,7 @@ import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.RemovedNonExistentPlayerException;
 import com.tenio.core.manager.AbstractManager;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -107,7 +107,7 @@ public final class PlayerManagerImpl extends AbstractManager implements PlayerMa
   }
 
   @Override
-  public Player createPlayerWithConnection(String playerName, Connection connection) {
+  public Player createPlayerWithConnection(String playerName, ReliableConnection connection) {
     if (connection == null) {
       throw new NullPointerException("Unable to assign a null connection to the player");
     }
@@ -221,7 +221,7 @@ public final class PlayerManagerImpl extends AbstractManager implements PlayerMa
    * The connection owns the synchronization for association publication, so close cannot change the
    * association to CLOSING between the state transition and the player-side reference update.
    */
-  private boolean associateConnection(Player player, Connection connection) {
+  private boolean associateConnection(Player player, ReliableConnection connection) {
     return ConnectionContext.require(connection).associatePlayer(player);
   }
 }

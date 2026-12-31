@@ -42,7 +42,8 @@ public interface EventSwitchParticipantToSpectatorResult<P extends Player, R ext
      *
      * @param player the considering {@link Player}
      * @param room   the player's {@link Room}
-     * @param result the result {@link SwitchedPlayerRoleInRoomResult} of processing
+     * @param result the switch outcome; {@link SwitchedPlayerRoleInRoomResult#TARGET_ROLE_FULL}
+     *               indicates that spectator capacity is exhausted
      */
     void onSwitchParticipantToSpectatorResult(P player, R room, SwitchedPlayerRoleInRoomResult result);
 }

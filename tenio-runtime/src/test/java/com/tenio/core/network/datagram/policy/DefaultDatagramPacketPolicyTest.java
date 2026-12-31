@@ -33,7 +33,6 @@ import com.tenio.common.data.zero.ZeroArray;
 import com.tenio.common.data.zero.ZeroMap;
 import com.tenio.common.data.zero.utility.ZeroUtility;
 import com.tenio.core.configuration.constant.CoreConstant;
-import com.tenio.core.network.entity.connection.Connection;
 import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,7 +57,7 @@ class DefaultDatagramPacketPolicyTest {
   @DisplayName("Test applying policy with ZeroMap")
   void testApplyPolicyWithZeroMap() {
     ZeroMap zeroMap = ZeroUtility.newZeroMap();
-    zeroMap.putInteger(CoreConstant.DEFAULT_KEY_DATAGRAM_CONVEY_ID, 42);
+    zeroMap.putInteger(CoreConstant.DEFAULT_KEY_DATAGRAM_ROUTING_ID, 42);
     ZeroMap messageData = ZeroUtility.newZeroMap();
     messageData.putString("key", "value");
     zeroMap.putZeroMap(CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA, messageData);
@@ -78,7 +77,7 @@ class DefaultDatagramPacketPolicyTest {
   void testApplyPolicyWithZeroArray() {
     ZeroArray zeroArray = ZeroUtility.newZeroArray();
     zeroArray.addString("data1");
-    zeroArray.addInteger(99); // DATAGRAM convey ID at the end
+    zeroArray.addInteger(99); // DATAGRAM routing ID at the end
 
     DefaultDatagramPacketPolicy policy = new DefaultDatagramPacketPolicy();
     Pair<Integer, DataCollection> result = policy.applyPolicy(zeroArray);
@@ -96,7 +95,7 @@ class DefaultDatagramPacketPolicyTest {
   @DisplayName("Test applying policy with MsgPackMap")
   void testApplyPolicyWithMsgPackMap() {
     MsgPackMap msgPackMap = MsgPackMap.newInstance();
-    msgPackMap.putInteger(CoreConstant.DEFAULT_KEY_DATAGRAM_CONVEY_ID, 7);
+    msgPackMap.putInteger(CoreConstant.DEFAULT_KEY_DATAGRAM_ROUTING_ID, 7);
     MsgPackMap messageData = MsgPackMap.newInstance();
     messageData.putString("foo", "bar");
     msgPackMap.putMsgPackMap(CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA, messageData);
@@ -116,7 +115,7 @@ class DefaultDatagramPacketPolicyTest {
   void testApplyPolicyWithEmptyData() {
     DefaultDatagramPacketPolicy policy = new DefaultDatagramPacketPolicy();
     Pair<Integer, DataCollection> result = policy.applyPolicy(ZeroUtility.newZeroMap());
-    assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, result.getLeft());
+    assertNull(result.getLeft());
     assertNull(result.getRight());
   }
 }

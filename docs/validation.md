@@ -98,9 +98,17 @@ listener, desktop movement, reconnect, border crossing and pressure tests.
 The NIO path supports the exclusive default and validated multi-channel topology.
 
 Verify the primary NIO UDP group through the independent NIO module with two independent readers, two channels
-per reader, two authenticated peers, forged convey rejection, occupied port
+per reader, two authenticated peers, forged routing ID rejection, occupied port
 rejection and cleanup. The single-channel default must remain exclusive.
 Multiple channels do not guarantee balanced receive load on every OS.
+
+### Reconnection walkthroughs
+
+The [reconnection guide](reconnection.md#run-both-real-local-examples) includes two executable
+local examples covering application-managed and token-based recovery, using the current
+reactor classpath and real loopback Message connections. They assert retained Player identity,
+rejection of invalid credentials, active replacement and token rotation/reuse rejection. They
+complement, rather than replace, the reactor and packaged standalone verification.
 
 ### Independent provider acceptance
 The packaged gate runs separate reliable Stream, reliable Message and connectionless
@@ -108,3 +116,9 @@ Datagram provider canaries compiled against the SPI only. Verify real authentica
 unknown provider options, missing and duplicate provider rejection, shutdown
 and exact rebind. Keep the seven non-Cluster host artifact hashes unchanged during the
 checks. Application acceptance in Ashihara remains separate.
+
+### Connection contract verification
+
+Connection contract verification includes the exact reliable subtype, immutable Datagram peer,
+optional association results, refusal, retirement and Stream/Message recovery without wire changes.
+See [transport contracts and examples](transports/README.md).

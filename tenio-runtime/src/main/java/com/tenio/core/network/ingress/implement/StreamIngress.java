@@ -29,7 +29,7 @@ import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.ingress.frame.BinaryPacketFramer;
 import com.tenio.core.network.ingress.frame.PacketFramingListener;
@@ -53,7 +53,7 @@ public class StreamIngress extends AbstractIoHandler implements PacketFramingLis
   }
 
   @Override
-  public void onFramedResult(Connection connection, DataCollection message) {
+  public void onFramedResult(ReliableConnection connection, DataCollection message) {
     if (message == null) {
       if (isDebugEnabled()) {
         debug("READ STREAM", "Trying to decode a null message on connection: ",
@@ -64,21 +64,21 @@ public class StreamIngress extends AbstractIoHandler implements PacketFramingLis
 
     networkReaderStatistic.updateReadPackets(1);
 
-    if (connection.isAssociatedToPlayer(Connection.AssociatedState.DOING)) {
+    if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DOING)) {
       if (isDebugEnabled()) {
-        debug("READ STREAM", "Connection is associating to a player: ", connection.toString(),
+        debug("READ STREAM", "ReliableConnection is associating to a player: ", connection.toString(),
             " Rejected message: ", message);
       }
       return;
     }
 
-    if (connection.isAssociatedToPlayer(Connection.AssociatedState.NONE)) {
+    if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.NONE)) {
       // Reserve before the asynchronous event; a second pre-admission frame
       // must not compete with the first connection request.
       if (ConnectionContext.require(connection).tryQueueInitialConnectionRequest()) {
         eventManager.emit(ServerEvent.CONNECTION_REQUESTED, connection, message);
       }
-    } else if (connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
+    } else if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)) {
       if (Boolean.FALSE.equals(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message))) {
         networkReaderStatistic.updateReadDroppedPackets(1);
       }
@@ -90,7 +90,7 @@ public class StreamIngress extends AbstractIoHandler implements PacketFramingLis
    * @param connection current connection
    * @param binaries received bytes
    */
-  public void connectionRead(Connection connection, byte[] binaries) {
+  public void connectionRead(ReliableConnection connection, byte[] binaries) {
     if (binaries.length > 0) {
       // Record reliable Stream receipt before decoding; Datagram traffic must not renew this timestamp.
       ConnectionContext.require(connection).setLastReliableReadTime(TimeUtility.currentTimeMillis());

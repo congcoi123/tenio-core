@@ -47,14 +47,11 @@ public enum AccessDatagramChannelResult {
     INVALID_TRANSPORT_KIND,
     /**
      * Access was rejected before validation because the shared max-concurrent-admissions
-     * limit was reached. No Player has been resolved and no Datagram association was created.
+     * limit was reached. Reliable login, recovery and Datagram companion authentication share
+     * this limit. No Player has been resolved, no Datagram association was created and no reply
+     * route exists; the access request is dropped rather than delayed in a request queue.
      *
      * @since 2.0.0
      */
-    REACHED_MAX_CONCURRENT_ADMISSIONS;
-
-    @Override
-    public String toString() {
-        return this.name();
-    }
+    REACHED_MAX_CONCURRENT_ADMISSIONS
 }

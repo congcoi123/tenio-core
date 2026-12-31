@@ -32,7 +32,7 @@ import com.tenio.core.network.codec.packet.PacketHeader;
 import com.tenio.core.network.codec.packet.PacketReadState;
 import com.tenio.core.network.codec.packet.PendingPacket;
 import com.tenio.core.network.codec.packet.ProcessedPacket;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import java.nio.ByteBuffer;
 
@@ -55,11 +55,11 @@ public final class BinaryPacketFramer {
   /**
    * Processes streaming binaries data sent from connections.
    *
-   * @param connection  the {@link Connection} sends data
+   * @param connection  the {@link ReliableConnection} sends data
    * @param binaries the binaries data is being sent. This might not be completed, so the process
    *                 will ensure it chunks or waits for the data to finally provide a full packet
    */
-  public void framing(Connection connection, byte[] binaries) {
+  public void framing(ReliableConnection connection, byte[] binaries) {
     ConnectionContext context = ConnectionContext.require(connection);
     PacketReadState readState = context.getPacketReadState();
 

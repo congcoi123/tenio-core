@@ -25,7 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network;
 
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import java.util.ArrayList;
@@ -54,7 +54,7 @@ final class OutboundRouter {
    * @param endpoints snapshot of active outbound endpoints
    * @param eventManager runtime event dispatcher
    */
-  static void dispatch(OutboundDispatch response, Collection<Connection> connections,
+  static void dispatch(OutboundDispatch response, Collection<ReliableConnection> connections,
                         DeliveryRoute path, boolean markedAsLast, List<OutboundEndpoint> endpoints,
                         EventManager eventManager) {
     if (path == DeliveryRoute.PREFER_DATAGRAM || (markedAsLast && path != DeliveryRoute.RELIABLE)) {
@@ -63,9 +63,9 @@ final class OutboundRouter {
     if (connections == null || connections.isEmpty()) {
       return;
     }
-    Map<OutboundEndpoint, List<Connection>> routes = new IdentityHashMap<>();
-    var seen = Collections.newSetFromMap(new IdentityHashMap<Connection, Boolean>());
-    for (Connection connection : connections) {
+    Map<OutboundEndpoint, List<ReliableConnection>> routes = new IdentityHashMap<>();
+    var seen = Collections.newSetFromMap(new IdentityHashMap<ReliableConnection, Boolean>());
+    for (ReliableConnection connection : connections) {
       if (!seen.add(connection)) {
         continue;
       }

@@ -55,7 +55,7 @@ import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.CreatedRoomException;
 import com.tenio.core.exception.PlayerJoinedRoomException;
 import com.tenio.core.exception.RemovedNonExistentPlayerException;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -394,7 +394,7 @@ class ServerApiImplTest {
   @DisplayName("logout calls connection.close() when connection is activated")
   void testLogoutCallsCloseOnActivatedConnection() throws IOException {
     Player player = mock(PlayerOwnership.class);
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     when(player.getConnection()).thenReturn(Optional.of(connection));
     when(connection.isActivated()).thenReturn(true);
 
@@ -449,13 +449,13 @@ class ServerApiImplTest {
   }
 
   /**
-   * Tests login(String, Connection) creates player with connection and emits PLAYER_LOGIN.
+   * Tests login(String, ReliableConnection) creates player with connection and emits PLAYER_LOGIN.
    */
   @Test
-  @DisplayName("login(String, Connection) creates player with connection and emits PLAYER_LOGIN")
+  @DisplayName("login(String, ReliableConnection) creates player with connection and emits PLAYER_LOGIN")
   void testLoginWithPlayerNameAndConnection() {
     Player player = mock(PlayerOwnership.class);
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     when(playerManager.createPlayerWithConnection("alice", connection)).thenReturn(player);
     api.login("alice", connection);
     verify(playerManager).createPlayerWithConnection("alice", connection);
@@ -794,7 +794,7 @@ class ServerApiImplTest {
   @DisplayName("logout catches IOException from connection.close without propagating")
   void testLogoutHandlesIOExceptionFromConnectionClose() throws IOException {
     Player player = mock(PlayerOwnership.class);
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     when(player.getConnection()).thenReturn(Optional.of(connection));
     when(connection.isActivated()).thenReturn(true);
     doThrow(new IOException("close failed")).when(connection).close(
@@ -829,7 +829,7 @@ class ServerApiImplTest {
   @DisplayName("logout removes an active player even when connection close retains it")
   void testLogoutRemovesActivePlayerAfterConnectionClose() throws IOException {
     Player player = mock(PlayerOwnership.class);
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     when(player.getConnection()).thenReturn(Optional.of(connection));
     when(connection.isActivated()).thenReturn(true);
     when(player.isInRoom()).thenReturn(false);

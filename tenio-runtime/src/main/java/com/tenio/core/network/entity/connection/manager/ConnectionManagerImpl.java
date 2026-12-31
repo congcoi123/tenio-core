@@ -31,7 +31,7 @@ import com.tenio.core.admin.OperationalHistory;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.manager.AbstractManager;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
@@ -57,6 +57,7 @@ import java.util.Optional;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
+import com.tenio.core.network.entity.connection.DatagramConnection;
 
 /**
  * Maintains the physical connection indexes and retires provider bindings.
@@ -67,11 +68,11 @@ import java.util.function.LongConsumer;
  */
 public final class ConnectionManagerImpl extends AbstractManager implements ConnectionManager {
 
-  private final Map<Long, Connection> connectionByIds;
-  private final Map<Integer, Connection> connectionByDatagrams;
+  private final Map<Long, ReliableConnection> connectionByIds;
+  private final Map<Integer, ReliableConnection> connectionByDatagrams;
   private final ReentrantReadWriteLock lock;
   private final Map<Long, ConnectionBinding> bindingsByConnectionId;
-  private volatile List<Connection> snapshotConnectionsList;
+  private volatile List<ReliableConnection> snapshotConnectionsList;
   private volatile int snapshotConnectionCount;
   private OutboundQueuePolicy outboundQueuePolicy;
   private ConnectionFilter connectionFilter;
@@ -102,8 +103,8 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public void computeConnections(Consumer<Iterator<Connection>> onComputed) {
-    List<Connection> connections;
+  public void computeConnections(Consumer<Iterator<ReliableConnection>> onComputed) {
+    List<ReliableConnection> connections;
     lock.readLock().lock();
     try {
       connections = new ArrayList<>(connectionByIds.values());
@@ -114,13 +115,13 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public Connection createNamedStreamConnection(ApplicationConnection route,
+  public ReliableConnection createNamedStreamConnection(ApplicationConnection route,
       InetSocketAddress remote, String providerId, DatagramAssociationScope scope) {
     return createProviderStream(route, remote, providerId,
         Objects.requireNonNull(scope, "scope"));
   }
 
-  private Connection createProviderStream(ApplicationConnection route, InetSocketAddress remote,
+  private ReliableConnection createProviderStream(ApplicationConnection route, InetSocketAddress remote,
       String providerId, DatagramAssociationScope scope) {
     if (connectionFilter == null || remote == null || remote.getAddress() == null) {
       throw new IllegalArgumentException("Provider stream requires an active filter and permitted peer");
@@ -135,48 +136,47 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public boolean attachAuthenticatedDatagram(DatagramSender datagramChannel, int datagramConvey,
-      Connection connection, SocketAddress remote) {
+  public Optional<DatagramConnection> attachAuthenticatedDatagram(DatagramSender datagramChannel, int datagramRoutingId,
+      ReliableConnection connection, SocketAddress remote) {
     if (connection == null || !ConnectionContext.hasManagedReliable(connection) || datagramChannel == null
         || !datagramChannel.isAvailable()
         || !DatagramAssociationScope.matches(ConnectionContext.require(connection).namedReliableScope(),
             datagramChannel)
-        || datagramConvey < 0 || !DatagramAssociationPolicy.matchesPeer(connection.getReliableRemoteAddress(), remote)) {
-      return false;
+        || datagramRoutingId < 0 || !DatagramAssociationPolicy.matchesPeer(connection.getRemoteAddress(), remote)) {
+      return Optional.empty();
     }
     lock.writeLock().lock();
     try {
-      // Serialize attachment with removal, and reject reattachment and convey collisions.
+      // Serialize attachment with removal, and reject reattachment and routing ID collisions.
       if (connectionByIds.get(connection.getId()) != connection || !connection.isActivated()
-          || !connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)
-          || connectionByDatagrams.containsKey(datagramConvey)
+          || !connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)
+          || connectionByDatagrams.containsKey(datagramRoutingId)
           || !DatagramAssociationScope.matches(ConnectionContext.require(connection).namedReliableScope(),
               datagramChannel)
-          || connection.hasDatagramAssociation()) {
-        return false;
+          || connection.getDatagramConnection().isPresent()) {
+        return Optional.empty();
       }
 
-      ConnectionContext.require(connection).setDatagramRemoteAddress(remote);
-      ConnectionContext.require(connection).configureDatagramChannel(datagramChannel, datagramConvey);
-      connectionByDatagrams.put(datagramConvey, connection);
-      return true;
+      var datagram = ConnectionContext.require(connection).attachDatagram(datagramChannel, datagramRoutingId, remote);
+      connectionByDatagrams.put(datagramRoutingId, connection);
+      return Optional.of(datagram);
     } finally {
       lock.writeLock().unlock();
     }
   }
 
   @Override
-  public Connection getConnectionByDatagram(int datagramConvey) {
+  public ReliableConnection getConnectionByDatagram(int datagramRoutingId) {
     lock.readLock().lock();
     try {
-      return connectionByDatagrams.get(datagramConvey);
+      return connectionByDatagrams.get(datagramRoutingId);
     } finally {
       lock.readLock().unlock();
     }
   }
 
   @Override
-  public Connection getConnectionById(long id) {
+  public ReliableConnection getConnectionById(long id) {
     lock.readLock().lock();
     try {
       return connectionByIds.get(id);
@@ -191,7 +191,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public Connection createMessageConnection(ClientConnection provider, DatagramAssociationScope scope) {
+  public ReliableConnection createMessageConnection(ClientConnection provider, DatagramAssociationScope scope) {
     if (connectionFilter == null || provider == null
         || !(provider.remoteAddress().orElse(null) instanceof InetSocketAddress remote)
         || remote.getAddress() == null || provider.state() != ClientConnection.State.OPEN) {
@@ -215,9 +215,9 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
    * @return the activated runtime connection
    * @since 2.0.0
    */
-  Connection registerAdmittedConnection(Connection connection, ClientConnection provider) {
+  ReliableConnection registerAdmittedConnection(ReliableConnection connection, ClientConnection provider) {
     if (connection == null || provider == null || connection.isActivated()
-        || !(connection.getReliableRemoteAddress() instanceof InetSocketAddress remote)
+        || !(connection.getRemoteAddress() instanceof InetSocketAddress remote)
         || remote.getAddress() == null) {
       throw new IllegalArgumentException("Fresh admitted connection and resolved peer required");
     }
@@ -268,7 +268,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
       emitEvent(ServerEvent.CONNECTION_ESTABLISHED_RESULT, admission);
     } catch (RuntimeException | Error callbackFailure) {
       if (isErrorEnabled()) {
-        error(callbackFailure, "Connection refusal observer failed");
+        error(callbackFailure, "ReliableConnection refusal observer failed");
       }
     }
     return false;
@@ -285,16 +285,16 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public void removeConnection(Connection connection) {
+  public void removeConnection(ReliableConnection connection) {
     if (connection == null) {
       return;
     }
     lock.writeLock().lock();
     try {
-      if (connection.hasDatagramAssociation()) {
-        connectionByDatagrams.remove(connection.getDatagramConveyId(), connection);
-        ConnectionContext.require(connection).configureDatagramChannel(null, Connection.EMPTY_DATAGRAM_CONVEY_ID);
-      }
+      connection.getDatagramConnection().ifPresent(datagram -> {
+        connectionByDatagrams.remove(datagram.getRoutingId(), connection);
+        ConnectionContext.require(connection).detachDatagram(datagram);
+      });
       if (connectionByIds.get(connection.getId()) != connection) {
         return;
       }
@@ -310,12 +310,12 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
   }
 
   @Override
-  public List<Connection> getSnapshotConnectionsList() {
+  public List<ReliableConnection> getSnapshotConnectionsList() {
     return snapshotConnectionsList;
   }
 
   @Override
-  public List<Connection> getConnectionsList() {
+  public List<ReliableConnection> getConnectionsList() {
     lock.readLock().lock();
     try {
       return new ArrayList<>(connectionByIds.values());
@@ -380,7 +380,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     }
   }
 
-  private void registerConnectionBinding(Connection physicalConnection,
+  private void registerConnectionBinding(ReliableConnection physicalConnection,
       ClientConnection providerConnection) {
     ConnectionBinding binding = new ConnectionBinding();
     if (providerConnection != null) {
@@ -394,7 +394,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     }
   }
 
-  private void retireConnectionBinding(Connection physicalConnection) {
+  private void retireConnectionBinding(ReliableConnection physicalConnection) {
     ConnectionBinding binding;
     lock.writeLock().lock();
     try {
@@ -417,7 +417,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     snapshotConnectionCount = snapshotConnectionsList.size();
   }
 
-  private OutboundQueue configureNewOutboundQueue(Connection connection) {
+  private OutboundQueue configureNewOutboundQueue(ReliableConnection connection) {
     var outboundQueue = OutboundQueueImpl.newInstance();
     var operationalHistory = history;
     boolean diagnostics = monitoring;
@@ -429,7 +429,7 @@ public final class ConnectionManagerImpl extends AbstractManager implements Conn
     return outboundQueue;
   }
 
-  private void configureConnection(Connection connection) {
+  private void configureConnection(ReliableConnection connection) {
     var context = ConnectionContext.require(connection);
     context.configureConnectionManager(this);
     context.configureOutboundQueue(configureNewOutboundQueue(connection));

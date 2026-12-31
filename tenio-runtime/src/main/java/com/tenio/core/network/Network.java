@@ -29,7 +29,7 @@ import com.tenio.core.http.HttpServiceProvider;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
@@ -93,7 +93,7 @@ import java.util.Map;
  * Do not silently retry or reroute datagrams through a reliable transport.
  *
  * <h2>Ownership and routing</h2>
- * <p>A Connection owns its available physical channels; a Player carries the
+ * <p>A ReliableConnection owns its available physical channels; a Player carries the
  * authenticated incarnation and application state. A Stream, Message or Datagram
  * does not by itself create a Player. A transport may support multiple
  * delivery semantics on one connection. Cross-channel order is not guaranteed,
@@ -194,7 +194,7 @@ public interface Network extends Service {
     void setConnectionOutboundQueuePolicy(OutboundQueuePolicy outboundQueuePolicy);
 
     /**
-     * Sets the {@link Connection} outbound queue size.
+     * Sets the {@link ReliableConnection} outbound queue size.
      *
      * @param queueSize the new size ({@code integer} value) for the outbound queue
      * @see OutboundQueue

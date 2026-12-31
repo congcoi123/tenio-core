@@ -25,7 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network;
 
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import java.util.List;
@@ -43,7 +43,7 @@ interface OutboundEndpoint {
    * @param path resolved reliable or datagram-only path (never a preference)
    * @return true only for the endpoint that owns this path
    */
-  boolean owns(Connection connection, DeliveryRoute path);
+  boolean owns(ReliableConnection connection, DeliveryRoute path);
 
   /**
    * Offers an already-resolved group to its owner. The owner rechecks physical identity;
@@ -54,6 +54,6 @@ interface OutboundEndpoint {
    * @param markedAsLast whether this reliable write ends the connection
    * @param events runtime event dispatcher
    */
-  void dispatch(OutboundDispatch response, List<Connection> recipients, DeliveryRoute path,
+  void dispatch(OutboundDispatch response, List<ReliableConnection> recipients, DeliveryRoute path,
                 boolean markedAsLast, EventManager events);
 }

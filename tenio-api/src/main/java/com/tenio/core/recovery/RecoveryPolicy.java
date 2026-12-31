@@ -26,7 +26,7 @@ package com.tenio.core.recovery;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.entity.Player;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 
 import java.time.Duration;
 import java.util.function.Supplier;
@@ -135,7 +135,7 @@ public interface RecoveryPolicy {
      * @param message    application handshake
      * @return credentials or null
      */
-    Credentials credentials(Connection connection, DataCollection message);
+    Credentials credentials(ReliableConnection connection, DataCollection message);
 
     /**
      * Captures application state consistently with record() calls; implement under the application's
@@ -156,7 +156,7 @@ public interface RecoveryPolicy {
      * @param connection newly associated connection
      * @param result     immutable recovery material
      */
-    void resumed(Player player, Connection connection, RecoveryManager.Result result);
+    void resumed(Player player, ReliableConnection connection, RecoveryManager.Result result);
 
     /**
      * Runs capture and response delivery in the application's mutation context. Override when other
@@ -168,7 +168,7 @@ public interface RecoveryPolicy {
      * @param connection newly associated connection
      * @param capture    synchronous recovery-material supplier
      */
-    default void recover(Player player, Connection connection, Supplier<RecoveryManager.Result> capture) {
+    default void recover(Player player, ReliableConnection connection, Supplier<RecoveryManager.Result> capture) {
         resumed(player, connection, capture.get());
     }
 

@@ -27,14 +27,14 @@ package com.tenio.core.network.datagram;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Issues convey identifiers for authenticated Datagram companion associations.
+ * Issues routing identifiers for authenticated Datagram companion associations.
  */
 public class DatagramChannelManager {
 
-  private final AtomicInteger datagramConveyIdGenerator;
+  private final AtomicInteger datagramRoutingIdGenerator;
 
   private DatagramChannelManager() {
-    datagramConveyIdGenerator = new AtomicInteger(0);
+    datagramRoutingIdGenerator = new AtomicInteger(0);
   }
 
   /**
@@ -47,13 +47,13 @@ public class DatagramChannelManager {
   }
 
   /**
-   * Issues the next Datagram convey identifier.
+   * Issues the next Datagram routing identifier.
    *
-   * @return the next convey identifier
-   * @since 0.6.0
+   * @return the next routing identifier
+   * @since 2.0.0
    */
-  public int nextDatagramConveyId() {
-    return datagramConveyIdGenerator.getAndIncrement();
+  public int nextDatagramRoutingId() {
+    return datagramRoutingIdGenerator.getAndIncrement();
   }
 
 }

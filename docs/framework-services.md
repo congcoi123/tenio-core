@@ -150,17 +150,100 @@ Prefer short handlers, bounded I/O, and measure queue pressure before raising ca
 
 ### Connection and Datagram admission pressure
 
-The global `max-concurrent-admissions` setting limits live authentication,
-recovery and companion-access tasks, not authenticated command execution. With
-capacity 256, the 257th concurrent admission is rejected immediately rather than
-queued. The existing connection result and Datagram validation result callbacks
+The global `max-concurrent-admissions` setting limits live initial reliable login,
+recovery and companion-access tasks, not authenticated command execution. A single shared
+positive limit covers all configured eligible listeners. A task owns a virtual-thread
+slot until it completes, including time spent waiting on an application database or
+other I/O. There is no separate per-transport admission pool and no pending admission
+queue. Zero is invalid.
+
+| Task | Uses a live admission slot? |
+| --- | --- |
+| Initial login, including authentication callback | Yes, for the complete task |
+| Recovery/reconnect to an existing Player | Yes, for the complete task |
+| Datagram companion access validation | Yes, for the complete task |
+| Accepted connection waiting for its initial message | No |
+| Established Player input, command handler, game chat | No |
+| Connected or retained detached Player at rest | No |
+| HTTP/Cluster exchange | No; separately bounded |
+
+With capacity 256, 200 logins + 40 recoveries + 16 Datagram access validations
+exhaust the shared limit. The next task is rejected immediately rather than queued,
+whether the server has 10 or 1,000 registered Players. The existing connection result and Datagram validation result callbacks
 receive `REACHED_MAX_CONCURRENT_ADMISSIONS`. A reliable refusal carries the new
 Connection for an optional final response; a Datagram refusal has a null Player
-and empty convey ID because validation never ran. Neither may start new login
+and an null `DatagramConnection` because validation never ran. Neither may start new login
 work. Keep these callbacks nonblocking; the runtime counts each rejection and
 uses a bounded WARN fallback only if the corresponding event is not implemented.
 See the [admission-capacity observer example](examples/AdmissionCapacityObserver.java)
 and [configuration manual](configuration-overrides.md#authentication-and-execution-limits).
+
+### Connection admission refusals
+
+The `EventConnectionEstablishedResult<D>` callback receives a typed `ConnectionAdmission<D>`.
+Every outcome other than `SUCCESS` is a refusal; only success permits new Player authentication.
+Physical transport admission, address filtering, Player registration and live admission task capacity
+are separate limits. The per-address filter counts reliable Connections even before authentication;
+its slot releases when the physical connection retires. The Player registry instead counts
+registered attached Players, retained detached Players and bots until removal. A successful
+connection admission does not reserve a Player slot and the later login call can still fail
+if capacity becomes exhausted concurrently.
+
+| Result | Trigger | Registered Connection? | Client reply |
+| --- | --- | --- | --- |
+| `SUCCESS` | Initial admission accepted | Yes | Normal application login may continue. |
+| `REACHED_MAX_PLAYERS` | `max-number-players`: registered Players including retained Players | Yes | Optional final reliable reply, then close. |
+| `REACHED_MAX_CONCURRENT_ADMISSIONS` | `max-concurrent-admissions`: live login/recovery/companion admission tasks | Yes | Optional final reliable reply, then close. |
+| `REACHED_MAX_CONNECTION_PER_IP` | `max-connections-per-ip`: simultaneous admitted physical connections from one IP | No | Immediate closure, no application reply. |
+| `ADDRESS_BANNED` | Banned remote address | No | Immediate closure, no application reply. |
+
+The Player limit is not a physical connection limit. An existing Player may recover
+through its normal recovery policy; this result refers to new Player admission.
+Named listener capacity is a separate provider-level resource limit. A peer rejected
+before application Connection registration must not acquire a Connection solely to
+send a rejection packet. This preserves the address-based protection; the server-side
+event retains `admission.refusal()` metadata for diagnostics. A client seeing an early
+close cannot distinguish every security refusal from an unavailable server or network
+failure. Show a generic connection failure and use bounded backoff instead of tight
+reconnection loops.
+
+For registered refusals, send a final reply synchronously inside the event callback
+using the connection-scoped response builder. The reliable writer owns the reply and
+subsequent close once `writeThenClose()` is called; the lifecycle must not immediately
+retire the transport behind it. If no final response is requested, the runtime closes
+after the event. Delivery remains best-effort; failed serialization, queue rejection,
+transport failure or shutdown may close without a reply. Ordinary `write()` or a response
+scheduled after the callback does not transfer final-close ownership.
+
+For example, integrate the following branch into a registered handler extending
+`AbstractHandler` (the success path remains the application's authentication logic):
+
+```java
+@Override
+public void onConnectionEstablishedResult(ConnectionAdmission<DataCollection> admission) {
+    if (!admission.isRefused()) {
+        // Continue the application's normal login path here.
+        return;
+    }
+    switch (admission.result()) {
+        case REACHED_MAX_PLAYERS, REACHED_MAX_CONCURRENT_ADMISSIONS ->
+            admission.connection().ifPresent(connection ->
+                connectionResponse()
+                    .setContent(DataUtility.newZeroMap().putString("error", admission.result().name()))
+                    .setRecipientConnection(connection)
+                    .writeThenClose());
+        case ADDRESS_BANNED, REACHED_MAX_CONNECTION_PER_IP -> {
+            // Server-side diagnostics only; never attempt application delivery.
+        }
+        default -> { }
+    }
+}
+```
+
+Choose the data format agreed with the initiating client (the snippet uses Zero).
+The application's protocol owns the displayed error messages. These refusal handlers must not
+authenticate a Player, wait for the remote recipient, or start another admission.
+The admission-capacity observer can run on a transport caller thread.
 
 ### Admission, rejection and diagnostics
 
@@ -268,8 +351,20 @@ On Linux/macOS, replace `mvn.cmd` with `mvn`. The existing tests cover the
 2-per-second/4-token bucket, concurrent calls, ordered Player and Room work,
 shared mailbox saturation, stale generation handling, and command routing.
 
+## Application-managed reconnection
+
+Set `keep-player-on-disconnection=true` and register active `EventPlayerConnectionRetry`
+and `EventPlayerConnectionResumed` handlers. The former authenticates a fresh reliable
+handshake and returns the original Player; the latter delivers current application state.
+The ordinary login handler must reject failed explicit resume requests rather than create
+another Player. `max-player-idle-time` controls the detached Player lifetime.
+See the [complete reconnection guide](reconnection.md#application-managed-reconnection)
+for configuration, sequence diagrams, examples and failure handling.
+
 ## Authenticated recovery
 
+The [token-based walkthrough](reconnection.md#token-based-authenticated-recovery) includes
+both policy and login components, a client, and real loopback verification.
 Provide one scanned `@Component`/`@Bean` implementing `RecoveryPolicy`. Without that bean, all
 existing retry/disconnection behavior is retained. A policy enables the shared reliable Stream/Message
 handshake path and a one-second expiry job through the Injector-owned scheduler.
@@ -427,6 +522,33 @@ Without the graphical window, no recent-sample ring is allocated. Without `perfo
 export thread, archive or sampling job is created. Operational `history` continues to record events
 independently, with its existing storage behavior.
 
+## Room role switching
+
+A room owns the membership, participant slots and spectator capacity of its
+original Player instances. Use `Room.switchParticipantToSpectator(player)` to
+release a participant slot, or `Room.switchSpectatorToParticipant(player, targetSlot)`
+to reserve one. The overload without a target slot selects a free slot automatically.
+A direct Room call completes successfully or throws `SwitchedPlayerRoleInRoomException`;
+its `getResult()` supplies the reason. The direction-specific
+`EventSwitchParticipantToSpectatorResult` and `EventSwitchSpectatorToParticipantResult`
+contracts share the same result enum, so they do not need separate capacity codes.
+
+| Result | Meaning |
+| --- | --- |
+| `SUCCESS` | The requested role switch completed. |
+| `PLAYER_NOT_IN_ROOM` | The supplied Player is not the current member instance. |
+| `TARGET_ROLE_FULL` | The requested role has reached its configured capacity, including zero permitted members. |
+| `TARGET_SLOT_UNAVAILABLE` | There is participant capacity, but the explicit participant slot is invalid or already occupied. |
+
+For example, if all spectator capacity is used, a participant requesting spectator
+status receives `TARGET_ROLE_FULL`. A spectator requesting a participant role
+receives the same reason when all participant capacity is used. If a participant
+slot is still available but the requested numbered slot is occupied, the reason
+is `TARGET_SLOT_UNAVAILABLE` instead. Capacity is checked before explicit slot
+selection. On these failures the default Room leaves the member's role and slot
+unchanged; successful role changes preserve Player authentication and connection
+ownership.
+
 ## Public room discovery
 
 ```java
@@ -514,6 +636,17 @@ Server shutdown closes the registry. Client adapters must apply ordered revision
 revisions, request a fresh snapshot, and check the resync marker. State changes are not automatically
 written to sockets: applications choose their envelopes, authentication and send cadence.
 
+## Cluster messaging
+
+Optional Cluster connects application servers over authenticated private peer requests.
+Applications use `EventClusterRequest` to route incoming operations and
+`EventClusterLifecycle` to acquire the ready `ClusterClient`. The client provides asynchronous
+request/response, demand-driven complete snapshots and per-peer outbound statistics. It does
+not automatically distribute room or player ownership. Keep authoritative state and command
+execution in the application, use bounded payloads and idempotent retry rules, and configure
+explicit inbound route permissions for each peer. See the [Cluster guide](cluster.md) for
+complete setup, security, usage and diagnostic examples.
+
 ## Validation
 
 Run `mvn clean verify checkstyle:check` at the repository root on Java 21. The suite includes
@@ -548,8 +681,10 @@ Select delivery capability with `route(DeliveryRoute.RELIABLE)` (default),
 `DeliveryOptions`. Datagram preference permits fallback only before dispatch
 when no eligible Datagram path exists; it does not retransmit uncertain sends.
 Final connection replies always use the reliable path, and Datagram-only final
-writes are rejected. Connection.hasReliableRoute and hasDatagramRoute report
-route availability independently of the provider label. The runtime groups
+writes are rejected. `ReliableConnection.hasReliableRoute()` reports configured
+reliable capability; the optional `getDatagramConnection()` and its
+`isAvailable()` report companion attachment and availability independently of
+the provider label. The runtime groups
 recipients by exact owner; no owner means no send, and ambiguous owners are
 rejected before that group is dispatched. Each endpoint retains its framing,
 queue and local completion behavior.

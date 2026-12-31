@@ -64,10 +64,5 @@ public enum PlayerLeaveRoomMode {
     /**
      * For other reasons.
      */
-    UNKNOWN;
-
-    @Override
-    public String toString() {
-        return this.name();
-    }
+    UNKNOWN
 }

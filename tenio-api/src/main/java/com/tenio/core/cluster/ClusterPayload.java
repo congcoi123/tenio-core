@@ -43,9 +43,9 @@ public final class ClusterPayload {
      * @throws NullPointerException if the buffer is null
      */
     public ClusterPayload(ByteBuffer source) {
-        ByteBuffer view = Objects.requireNonNull(source, "source").duplicate();
-        bytes = new byte[view.remaining()];
-        view.get(bytes);
+        Objects.requireNonNull(source, "source");
+        bytes = new byte[source.remaining()];
+        source.get(source.position(), bytes);
     }
 
     /**

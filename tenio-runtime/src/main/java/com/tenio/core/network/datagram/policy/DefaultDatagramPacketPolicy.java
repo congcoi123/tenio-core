@@ -29,7 +29,6 @@ import com.tenio.common.data.msgpack.element.MsgPackMap;
 import com.tenio.common.data.zero.ZeroArray;
 import com.tenio.common.data.zero.ZeroMap;
 import com.tenio.core.configuration.constant.CoreConstant;
-import com.tenio.core.network.entity.connection.Connection;
 import org.apache.commons.lang3.tuple.Pair;
 
 /**
@@ -40,6 +39,7 @@ import org.apache.commons.lang3.tuple.Pair;
  */
 public final class DefaultDatagramPacketPolicy implements DatagramPacketPolicy {
 
+
   /**
    * Creates the default Datagram packet policy.
    */
@@ -48,11 +48,11 @@ public final class DefaultDatagramPacketPolicy implements DatagramPacketPolicy {
 
   @Override
   public Pair<Integer, DataCollection> applyPolicy(DataCollection dataCollection) {
-    int datagramConvey = Connection.EMPTY_DATAGRAM_CONVEY_ID;
+    Integer datagramRoutingId = null;
     DataCollection content = null;
     if (dataCollection instanceof ZeroMap zeroMap) {
-      if (zeroMap.containsKey(CoreConstant.DEFAULT_KEY_DATAGRAM_CONVEY_ID)) {
-        datagramConvey = zeroMap.getInteger(CoreConstant.DEFAULT_KEY_DATAGRAM_CONVEY_ID);
+      if (zeroMap.containsKey(CoreConstant.DEFAULT_KEY_DATAGRAM_ROUTING_ID)) {
+        datagramRoutingId = zeroMap.getInteger(CoreConstant.DEFAULT_KEY_DATAGRAM_ROUTING_ID);
       }
       if (zeroMap.containsKey(CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA)) {
         content = zeroMap.getDataCollection(CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA);
@@ -60,18 +60,18 @@ public final class DefaultDatagramPacketPolicy implements DatagramPacketPolicy {
     } else if (dataCollection instanceof ZeroArray zeroArray) {
       int length = zeroArray.size();
       if (length > 0) {
-        datagramConvey = zeroArray.getInteger(length - 1);
+        datagramRoutingId = zeroArray.getInteger(length - 1);
         zeroArray.removeElementAt(length - 1);
         content = zeroArray;
       }
     } else if (dataCollection instanceof MsgPackMap msgPackMap) {
-      if (msgPackMap.contains(CoreConstant.DEFAULT_KEY_DATAGRAM_CONVEY_ID)) {
-        datagramConvey = msgPackMap.getInteger(CoreConstant.DEFAULT_KEY_DATAGRAM_CONVEY_ID);
+      if (msgPackMap.contains(CoreConstant.DEFAULT_KEY_DATAGRAM_ROUTING_ID)) {
+        datagramRoutingId = msgPackMap.getInteger(CoreConstant.DEFAULT_KEY_DATAGRAM_ROUTING_ID);
       }
       if (msgPackMap.containsKey(CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA)) {
         content = msgPackMap.getMsgPackMap(CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA);
       }
     }
-    return Pair.of(datagramConvey, content);
+    return Pair.of(datagramRoutingId, content);
   }
 }

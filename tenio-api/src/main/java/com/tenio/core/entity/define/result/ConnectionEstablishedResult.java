@@ -32,28 +32,38 @@ package com.tenio.core.entity.define.result;
 public enum ConnectionEstablishedResult {
 
     /**
-     * Admission accepted; the application may continue login. This does not authenticate a Player.
+     * Admission accepted; the application may continue login. This does not authenticate a Player
+     * or reserve a Player registry slot. Actual Player registration checks its own capacity.
      */
     SUCCESS,
     /**
      * Admission refused because the server has reached its configured Player capacity
-     * (max-number-players). The physical connection is already registered and may be used
-     * for a final response during the event; the runtime then closes it.
+     * (max-number-players, including retained Players and connectionless bots), not a physical
+     * listener connection limit or a live admission-task limit.
+     * The connection is registered but not authenticated as a new Player. The event handler may
+     * submit a final reliable response via ConnectionResponse.writeThenClose(); otherwise the
+     * runtime closes it immediately after the callback. Final delivery is best-effort.
+     *
+     * @since 2.0.0
      */
-    REACHED_MAX_CONNECTION,
+    REACHED_MAX_PLAYERS,
     /**
      * Admission refused because the remote address is banned. No Connection is registered.
+     * Only peer metadata is exposed to the server event; no application response is available.
      */
     ADDRESS_BANNED,
     /**
-     * Admission refused because the remote address has exhausted its concurrent connection limit.
-     * No Connection is registered.
+     * Admission refused because the remote address has exhausted max-connections-per-ip.
+     * Counts simultaneous admitted physical connections, not Players or requests.
+     * No Connection is registered and only peer metadata is exposed; no application response is available.
      */
     REACHED_MAX_CONNECTION_PER_IP,
     /**
      * Admission refused because live login, recovery and Datagram authentication tasks
-     * reached the shared max-concurrent-admissions limit. The registered connection will
-     * be closed; application authentication has not run.
+     * reached the shared max-concurrent-admissions limit. Every live task holds a slot until it
+     * completes, even while blocked in an application callback. The registered connection will
+     * be closed; application authentication has not run. The event may submit a final reliable
+     * response via ConnectionResponse.writeThenClose(); otherwise the runtime closes it immediately.
      *
      * @since 2.0.0
      */
@@ -67,10 +77,5 @@ public enum ConnectionEstablishedResult {
      */
     public boolean isRefused() {
         return this != SUCCESS;
-    }
-
-    @Override
-    public String toString() {
-        return name();
     }
 }

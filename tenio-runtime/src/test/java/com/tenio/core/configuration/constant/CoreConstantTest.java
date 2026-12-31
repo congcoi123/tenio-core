@@ -84,12 +84,12 @@ class CoreConstantTest {
   }
 
   /**
-   * Tests dEFAULT_KEY_DATAGRAM_CONVEY_ID constant value.
+   * Tests dEFAULT_KEY_DATAGRAM_ROUTING_ID constant value.
    */
   @Test
-  @DisplayName("Test DEFAULT_KEY_DATAGRAM_CONVEY_ID constant value")
-  void testDefaultKeyDatagramConveyIdConstant() {
-    assertEquals("u", CoreConstant.DEFAULT_KEY_DATAGRAM_CONVEY_ID);
+  @DisplayName("Test DEFAULT_KEY_DATAGRAM_ROUTING_ID constant value")
+  void testDefaultKeyDatagramRoutingIdConstant() {
+    assertEquals("u", CoreConstant.DEFAULT_KEY_DATAGRAM_ROUTING_ID);
   }
 
   /**

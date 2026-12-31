@@ -26,12 +26,14 @@ package com.tenio.core.handler.event;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.entity.Player;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 
 import java.util.Optional;
 
 /**
- * When a player sends a request to reconnect to the server.
+ * Authenticates an application-managed retry before ordinary new-Player admission.
+ * When a recovery policy recognizes token-recovery credentials, the runtime validates its
+ * token claim instead of invoking this event.
  *
  * @param <P> player type
  * @param <D> message data type
@@ -40,15 +42,15 @@ import java.util.Optional;
 public interface EventPlayerConnectionRetry<P extends Player, D extends DataCollection> {
 
     /**
-     * When a player tried to reconnect to the server. The situation happens if the player gets in
-     * an IDLE state for long time enough to be disconnected from the server automatically.
+     * Validates the application's reconnect credentials and identifies the existing registered Player.
+     * Returning an empty value permits ordinary connection admission; its handler must reject a
+     * failed explicit resume rather than create a new Player. Do not authorize by identity alone.
      *
-     * @param connection a new {@link Connection} which the player is using to reconnect to the server
-     * @param message    a {@link D} message that the client side tries to send to the server to judge
-     *                   if the corresponding player could reconnect
-     * @return an instance of {@link Player} if available
+     * @param connection the fresh reliable connection, not yet associated with the Player
+     * @param message    the application handshake containing authentication or recovery intent
+     * @return the authorized existing Player, or empty to continue ordinary admission
      * @see EventPlayerConnectionResumed
      * @since 0.5.0
      */
-    Optional<P> onPlayerConnectionRetry(Connection connection, D message);
+    Optional<P> onPlayerConnectionRetry(ReliableConnection connection, D message);
 }

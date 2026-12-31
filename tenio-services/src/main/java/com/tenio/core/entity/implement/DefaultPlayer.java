@@ -31,7 +31,7 @@ import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.room.PlayerRoleInRoom;
 import com.tenio.core.entity.internal.ConnectionOwnership;
 import com.tenio.core.entity.internal.PlayerOwnership;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.entity.internal.PlayerIncarnation;
 import java.util.Map;
 import java.util.Optional;
@@ -56,7 +56,7 @@ public class DefaultPlayer implements PlayerOwnership {
   private Consumer<Field> updateConsumer;
 
   private volatile Room currentRoom;
-  private volatile Connection connection;
+  private volatile ReliableConnection connection;
   private final AtomicReference<PlayerIncarnation> incarnation = new AtomicReference<>();
 
   private volatile long lastLoginTime;
@@ -87,7 +87,7 @@ public class DefaultPlayer implements PlayerOwnership {
    * @param identity the player unique name
    * @param connection  a connection which associates to the player
    */
-  public DefaultPlayer(String identity, Connection connection) {
+  public DefaultPlayer(String identity, ReliableConnection connection) {
     this.identity = identity;
     properties = new ConcurrentHashMap<>();
     state = new AtomicReference<>();
@@ -118,7 +118,7 @@ public class DefaultPlayer implements PlayerOwnership {
    * @param connection a connection associated to the player
    * @return a new instance
    */
-  public static Player newInstance(String name, Connection connection) {
+  public static Player newInstance(String name, ReliableConnection connection) {
     return new DefaultPlayer(name, connection);
   }
 
@@ -239,12 +239,12 @@ public class DefaultPlayer implements PlayerOwnership {
   }
 
   @Override
-  public Optional<Connection> getConnection() {
+  public Optional<ReliableConnection> getConnection() {
     return Optional.ofNullable(connection);
   }
 
   @Override
-  public synchronized void setConnection(Connection connection) {
+  public synchronized void setConnection(ReliableConnection connection) {
     ConnectionOwnership ownership = connection == null ? null : ConnectionOwnership.require(connection);
     // Runtime connection association owns the association lock before calling this method. Assign the
     // player-side reference before publishing DONE so that state is never visible without the
@@ -257,7 +257,7 @@ public class DefaultPlayer implements PlayerOwnership {
     this.connection = connection;
     if (ownership != null) {
       ownership.setName(identity);
-      ownership.setAssociatedToPlayer(Connection.AssociatedState.DONE);
+      ownership.setAssociatedToPlayer(ReliableConnection.AssociatedState.DONE);
     }
   }
 

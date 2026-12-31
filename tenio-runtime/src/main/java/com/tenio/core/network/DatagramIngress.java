@@ -26,7 +26,7 @@ package com.tenio.core.network;
 
 import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -98,8 +98,8 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
       return;
     }
     var decoded = policy.applyPolicy(decoder.decode(bytes));
-    int convey = decoded.getLeft();
-    var connection = connections.getConnectionByDatagram(convey);
+    Integer routing = decoded.getLeft();
+    var connection = routing == null ? null : connections.getConnectionByDatagram(routing);
     if (connection == null) {
       // Only the existing application access-validation event may authenticate a new Datagram peer.
       // Only an association request needs a tagged sender. Known packets do not allocate one.
@@ -107,14 +107,15 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
       handler.channelRead(sender, remote, decoded.getRight());
       return;
     }
-    // A convey ID alone is not sufficient to change the authenticated Datagram endpoint.
+    var datagram = connection.getDatagramConnection().orElse(null);
+    // A routing ID alone is not sufficient to change the authenticated Datagram endpoint.
     if (!connection.isActivated() || !ConnectionContext.hasManagedReliable(connection)
-        || !connection.hasDatagramAssociation()
-        || !connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)
-        || connection.getDatagramConveyId() != convey
+        || datagram == null || !datagram.isActivated()
+        || !connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)
+        || datagram.getRoutingId() != routing
         || scope != ConnectionContext.require(connection).namedReliableScope()
         || (!scope.isAvailable())
-        || !Objects.equals(connection.getDatagramRemoteAddress(), remote)) {
+        || !Objects.equals(datagram.getRemoteAddress(), remote)) {
       dropped();
       return;
     }

@@ -67,6 +67,47 @@ Connection. It supplies an optional return route attached to one exact
 authenticated physical incarnation. A named dependency authorizes the *listener
 relationship*, not the individual client's peer address.
 
+```mermaid
+classDiagram
+    Connection <|-- ReliableConnection
+    ReliableConnection <|-- StreamConnection
+    ReliableConnection <|-- MessageConnection
+    Connection <|-- DatagramConnection
+    Player "1" --> "0..1" ReliableConnection : current
+    ReliableConnection "1" --> "0..1" DatagramConnection : authenticated companion
+    class Connection {
+      +getId() long
+      +getTransportKind() TransportKind
+      +getRemoteAddress() SocketAddress
+      +isActivated() boolean
+    }
+    class ReliableConnection {
+      +getDatagramConnection() Optional
+      +close()
+    }
+    class DatagramConnection {
+      +getRoutingId() int
+      +getReliableConnection() ReliableConnection
+      +isAvailable() boolean
+    }
+```
+
+| Contract | Responsibility |
+| --- | --- |
+| `Connection` | Common physical route metadata only; no Player authentication, protocol-specific state or closing behavior. |
+| `ReliableConnection` | Primary authentication, lifetime, reliable receives, close and final reliable replies. Returns an optional authenticated companion. |
+| `StreamConnection` | Reliable continuous ordered bytes; runtime framing reconstructs complete packets. |
+| `MessageConnection` | Discrete reliable messages, preserving provider message boundaries. |
+| `DatagramConnection` | Immutable authenticated peer and routing identifier; borrows the shared listener, has independent route availability and an exact reliable owner. |
+
+A Datagram route has its own locally unique ID (`getId()`), distinct from its on-wire
+routing identifier (`getRoutingId()`). The existing integer `u` field in packets is unchanged. It is not independently registered as a Player-admission
+connection, and does not add a Player, reset reliable idle time, or close the
+shared listener. Traffic accounting continues to aggregate by the owning
+reliable connection. A temporarily unavailable sender does not remove a
+valid association, and retirement fences the exact companion.
+
+
 ## 3. Configuration pairing
 
 Recommended XML inside a `Server schemaVersion="2"` element:
@@ -104,9 +145,9 @@ game, game2 or web qualifies for motion, not all of them. Every listed dependenc
 be enabled and be compatible before binding. Duplicate names and assigning one
 reliable listener to two companions are rejected. Each Datagram listener retains its own
 bound identity; an association forged against a different listener is rejected,
-even from the same peer address with a known convey ID. Reconnecting on another
+even from the same peer address with a known routing ID. Reconnecting on another
 eligible reliable listener requires authenticating the new association; the old connection
-generation remains invalid. A second association cannot replace an existing convey on the same physical connection.
+generation remains invalid. A second association cannot replace an existing routing ID on the same physical connection.
 Unscoped senders and retired scopes cannot attach. Removal checks the exact physical owner before updating the registry.
 
 The shared Datagram's effective receive limit is the strictest limit returned
@@ -134,14 +175,14 @@ sequenceDiagram
     DG->>Core: Complete packet, exact listener scope and observed peer
     Core->>Core: Validate application credentials, current owner, scope and peer
     alt Authorized and compatible
-        Core-->>Client: Association result and convey ID over reliable route
-        Client->>DG: Datagram with convey ID
+        Core-->>Client: Association result and routing ID over reliable route
+        Client->>DG: Datagram with routing ID
         DG->>Core: Verify scope, current association and observed peer before dispatch
     else Wrong scope, stale owner or invalid credentials
         Core-->>Client: Reject association as appropriate
     end
     Client->>Stream: Disconnect or replace reliable route
-    Stream->>Core: Retire exact physical Connection and associated convey ID
+    Stream->>Core: Retire exact physical Connection and associated routing ID
     Core->>Core: Keep eligible Player incarnation or remove it per lifecycle policy
 ```
 
@@ -156,14 +197,51 @@ paired listener scope. The scope object is unique to the actual bound server
 lifecycle: recreating a listener with the same name or port does not resurrect
 an earlier association.
 
-`Connection.hasDatagramAssociation()` reports an attached peer;
-`hasDatagramRoute()` reports a currently usable route. Both are distinct from
-the configured dependency and advertised port. A known convey ID without the
+`ReliableConnection.getDatagramConnection()` returns an empty Optional
+before successful access validation. From the Player use
+`player.getConnection().flatMap(ReliableConnection::getDatagramConnection)`.
+If present, the companion's
+`isAvailable()` reports whether a send may be attempted. Both are distinct
+from the configured dependency and advertised port. A known routing ID without the
 expected scope and remote endpoint is insufficient. Retirement removes the exact
 physical association; a replacement Connection is authenticated separately.
 Reconnection can retain the Player but cannot silently reuse the old physical
 Datagram association. Connectionless packets do not extend the optional primary
 Stream or Message receive timeout; only reliable application input renews it.
+
+### Example: send the assigned identifier after successful validation
+
+Implement `EventAccessDatagramChannelRequestValidation<D>` to authenticate an
+access request against application credentials and return the exact registered
+Player. Do not trust a Player name alone. On success, the corresponding result
+contains the exact companion. In an application handler extending
+`AbstractHandler`:
+
+```java
+@Override
+public void onAccessDatagramChannelRequestValidationResult(
+        Player player, DatagramConnection datagram, AccessDatagramChannelResult result) {
+    if (result != AccessDatagramChannelResult.SUCCESS) {
+        return; // No companion; the application may log or report the permitted failure.
+    }
+    if (datagram == null || !datagram.isAvailable()) {
+        return;
+    }
+    ReliableConnection owner = datagram.getReliableConnection();
+    connectionResponse()
+            .setContent(DataUtility.newZeroMap().putInteger("routing", datagram.getRoutingId()))
+            .setRecipientConnection(owner)
+            .write();
+}
+```
+
+Use your application's negotiated data format and own handshake fields; the
+field `routing` above is the example application's envelope, not a Core-defined
+login response. A refusal supplies `null` for the companion, not an unassigned ID.
+A saturated pre-validation request has no authenticated Player or return
+route. Send success only to the exact owning reliable connection, never to
+a later replacement fetched from the Player. Both native Stream and Message
+clients can use the configured companion.
 
 ## 5. Selecting delivery
 

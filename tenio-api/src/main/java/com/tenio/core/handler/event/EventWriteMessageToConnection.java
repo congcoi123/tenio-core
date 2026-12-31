@@ -24,7 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.handler.event;
 
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 
 /**
@@ -36,8 +36,8 @@ public interface EventWriteMessageToConnection {
     /**
      * When the server sends a packet to a connection.
      *
-     * @param connection the {@link Connection} which is connecting to the server
+     * @param connection the {@link ReliableConnection} which is connecting to the server
      * @param packet     the sending {@link Packet}
      */
-    void onWriteMessageToConnection(Connection connection, Packet packet);
+    void onWriteMessageToConnection(ReliableConnection connection, Packet packet);
 }

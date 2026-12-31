@@ -125,10 +125,10 @@ public final class CoreConstant {
     public static final String PERFORMANCE_PROFILE = "performance";
 
     /**
-     * Default key for Datagram convey ID in packet data.
+     * Default key for Datagram routing ID in packet data.
      * Used for Datagram packet identification and routing.
      */
-    public static final String DEFAULT_KEY_DATAGRAM_CONVEY_ID = "u";
+    public static final String DEFAULT_KEY_DATAGRAM_ROUTING_ID = "u";
 
     /**
      * Default key for Datagram message data in packet data.

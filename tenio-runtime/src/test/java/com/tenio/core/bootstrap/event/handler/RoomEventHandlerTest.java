@@ -259,6 +259,14 @@ class RoomEventHandlerTest {
         SwitchedPlayerRoleInRoomResult.SUCCESS);
     verify(mockEvent).onSwitchParticipantToSpectatorResult(player, room,
         SwitchedPlayerRoleInRoomResult.SUCCESS);
+    em.emit(ServerEvent.SWITCH_PARTICIPANT_TO_SPECTATOR, player, room,
+        SwitchedPlayerRoleInRoomResult.TARGET_ROLE_FULL);
+    verify(mockEvent).onSwitchParticipantToSpectatorResult(player, room,
+        SwitchedPlayerRoleInRoomResult.TARGET_ROLE_FULL);
+    em.emit(ServerEvent.SWITCH_PARTICIPANT_TO_SPECTATOR, player, room,
+        SwitchedPlayerRoleInRoomResult.PLAYER_NOT_IN_ROOM);
+    verify(mockEvent).onSwitchParticipantToSpectatorResult(player, room,
+        SwitchedPlayerRoleInRoomResult.PLAYER_NOT_IN_ROOM);
   }
 
   /**
@@ -281,9 +289,9 @@ class RoomEventHandlerTest {
     em.subscribe();
     Player player = mock(Player.class);
     Room room = mock(Room.class);
-    em.emit(ServerEvent.SWITCH_SPECTATOR_TO_PARTICIPANT, player, room,
-        SwitchedPlayerRoleInRoomResult.SUCCESS);
-    verify(mockEvent).onSwitchSpectatorToParticipantResult(player, room,
-        SwitchedPlayerRoleInRoomResult.SUCCESS);
+    for (SwitchedPlayerRoleInRoomResult result : SwitchedPlayerRoleInRoomResult.values()) {
+      em.emit(ServerEvent.SWITCH_SPECTATOR_TO_PARTICIPANT, player, room, result);
+      verify(mockEvent).onSwitchSpectatorToParticipantResult(player, room, result);
+    }
   }
 }

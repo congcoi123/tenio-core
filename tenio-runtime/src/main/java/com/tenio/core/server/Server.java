@@ -132,7 +132,7 @@ public interface Server {
     ChannelManager getChannelManager();
 
     /**
-     * Returns the manager that issues Datagram convey identifiers.
+     * Returns the manager that issues Datagram routing identifiers.
      *
      * @return an instance of {@link DatagramChannelManager}
      */

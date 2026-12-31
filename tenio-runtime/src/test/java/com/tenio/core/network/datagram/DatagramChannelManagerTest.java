@@ -31,7 +31,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Verifies the initial convey identifier and increments of a Datagram channel manager.
+ * Verifies the initial routing identifier and increments of a Datagram channel manager.
  */
 @DisplayName("Unit Test Cases For DatagramChannelManager")
 class DatagramChannelManagerTest {
@@ -53,34 +53,34 @@ class DatagramChannelManagerTest {
   }
 
   /**
-   * Tests nextDatagramConveyId should start at zero.
+   * Tests nextDatagramRoutingId should start at zero.
    */
   @Test
-  @DisplayName("nextDatagramConveyId should start at zero")
-  void testGetCurrentDatagramConveyIdStartsAtZero() {
-    assertEquals(0, manager.nextDatagramConveyId());
+  @DisplayName("nextDatagramRoutingId should start at zero")
+  void testGetCurrentDatagramRoutingIdStartsAtZero() {
+    assertEquals(0, manager.nextDatagramRoutingId());
   }
 
   /**
-   * Tests nextDatagramConveyId should increment on each call.
+   * Tests nextDatagramRoutingId should increment on each call.
    */
   @Test
-  @DisplayName("nextDatagramConveyId should increment on each call")
-  void testGetCurrentDatagramConveyIdIncrements() {
-    manager.nextDatagramConveyId(); // 0
-    assertEquals(1, manager.nextDatagramConveyId());
-    assertEquals(2, manager.nextDatagramConveyId());
+  @DisplayName("nextDatagramRoutingId should increment on each call")
+  void testGetCurrentDatagramRoutingIdIncrements() {
+    manager.nextDatagramRoutingId(); // 0
+    assertEquals(1, manager.nextDatagramRoutingId());
+    assertEquals(2, manager.nextDatagramRoutingId());
   }
 
   /**
-   * Tests Datagram Convey ID counters are independent.
+   * Tests Datagram Routing ID counters are independent.
    */
   @Test
-  @DisplayName("DATAGRAM Convey ID counters are independent")
-  void testDatagramConveyIdsAreIndependent() {
-    manager.nextDatagramConveyId(); // advance DATAGRAM to 1
-    manager.nextDatagramConveyId(); // advance DATAGRAM to 2
+  @DisplayName("DATAGRAM Routing ID counters are independent")
+  void testDatagramRoutingIdsAreIndependent() {
+    manager.nextDatagramRoutingId(); // advance DATAGRAM to 1
+    manager.nextDatagramRoutingId(); // advance DATAGRAM to 2
     // DATAGRAM counter should now be at 2
-    assertEquals(2, manager.nextDatagramConveyId());
+    assertEquals(2, manager.nextDatagramRoutingId());
   }
 }

@@ -26,7 +26,7 @@ package com.tenio.core.network.entity.outbound.packet;
 
 import com.tenio.common.data.DataType;
 import com.tenio.core.network.define.TransportKind;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 
 import java.util.Collection;
 
@@ -39,7 +39,7 @@ import java.util.Collection;
  * <ul>
  *   <li>Stream, Message and Datagram framing kinds</li>
  *   <li>Transport-based queue admission</li>
- *   <li>Connection association</li>
+ *   <li>ReliableConnection association</li>
  *   <li>Deep copy capabilities</li>
  *   <li>Last packet marking for connection closure</li>
  * </ul>
@@ -48,7 +48,7 @@ import java.util.Collection;
  * within the runtime transmission lifecycle.
  *
  * @see TransportKind
- * @see Connection
+ * @see ReliableConnection
  */
 public interface Packet {
 
@@ -139,18 +139,18 @@ public interface Packet {
     /**
      * Retrieves a collection of connections which play roles as recipients.
      *
-     * @return an unmodifiable collection of {@link Connection}s and this can be empty
+     * @return an unmodifiable collection of {@link ReliableConnection}s and this can be empty
      * @see Collection
      */
-    Collection<Connection> getRecipients();
+    Collection<ReliableConnection> getRecipients();
 
     /**
      * Sets a collection of connections which play roles as recipients.
      *
-     * @param recipients a collection of {@link Connection}s and this can be empty
+     * @param recipients a collection of {@link ReliableConnection}s and this can be empty
      * @see Collection
      */
-    void setRecipients(Collection<Connection> recipients);
+    void setRecipients(Collection<ReliableConnection> recipients);
 
     /**
      * Retrieves the creation time of packet in milliseconds.

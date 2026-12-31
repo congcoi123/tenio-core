@@ -40,13 +40,14 @@ import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.tenio.core.network.define.TransportKind;
 
 /**
  * Exercises primary reliable connection receive timeout through {@code closesAtDeadlineUsingConnectionLostPolicy},
@@ -63,7 +64,7 @@ class PrimaryConnectionReceiveTimeoutTaskTest {
   private PrimaryConnectionReceiveTimeoutTask task;
   private PlayerManager players;
   private Player player;
-  private Connection connection;
+  private ReliableConnection connection;
 
   /**
    * Prepares the fixtures used by each test.
@@ -78,7 +79,7 @@ class PrimaryConnectionReceiveTimeoutTaskTest {
     task.setTimeoutSeconds(30);
     when(players.getSnapshotPlayersList()).thenReturn(List.of(player));
     when(player.getConnection()).thenReturn(Optional.of(connection));
-    when(connection.isStream()).thenReturn(true);
+    when(connection.getTransportKind()).thenReturn(TransportKind.STREAM);
     when(connection.isActivated()).thenReturn(true);
     when(connection.getLastReliableReadTime()).thenReturn(1000L);
   }
@@ -168,7 +169,7 @@ class PrimaryConnectionReceiveTimeoutTaskTest {
    */
   @Test
   void skipsNonReliablePrimaryConnection() throws IOException {
-    when(connection.isStream()).thenReturn(false);
+    when(connection.getTransportKind()).thenReturn(TransportKind.UNKNOWN);
     task.scan(31000L);
     verify(connection, never()).close(any(), any());
   }
@@ -180,8 +181,8 @@ class PrimaryConnectionReceiveTimeoutTaskTest {
    */
   @Test
   void silentMessagePrimaryClosesAtDeadline() throws IOException {
-    when(connection.isStream()).thenReturn(false);
-    when(connection.isMessage()).thenReturn(true);
+    when(connection.getTransportKind()).thenReturn(TransportKind.UNKNOWN);
+    when(connection.getTransportKind()).thenReturn(TransportKind.MESSAGE);
     task.scan(31000L);
     verify(connection).close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);
   }
@@ -193,8 +194,8 @@ class PrimaryConnectionReceiveTimeoutTaskTest {
    */
   @Test
   void recentMessageInputKeepsPrimaryAlive() throws IOException {
-    when(connection.isStream()).thenReturn(false);
-    when(connection.isMessage()).thenReturn(true);
+    when(connection.getTransportKind()).thenReturn(TransportKind.UNKNOWN);
+    when(connection.getTransportKind()).thenReturn(TransportKind.MESSAGE);
     when(connection.getLastReliableReadTime()).thenReturn(30000L);
     task.scan(31000L);
     verify(connection, never()).close(any(), any());
@@ -207,7 +208,7 @@ class PrimaryConnectionReceiveTimeoutTaskTest {
    */
   @Test
   void skipsReplacedConnection() throws IOException {
-    Connection replacement = mock(ConnectionContext.class);
+    ReliableConnection replacement = mock(ConnectionContext.class);
     when(player.getConnection()).thenReturn(Optional.of(connection), Optional.of(replacement));
     task.scan(31000L);
     verify(connection, never()).close(any(), any());
@@ -234,9 +235,9 @@ class PrimaryConnectionReceiveTimeoutTaskTest {
   @Test
   void continuesAfterOneCloseFails() throws IOException {
     Player other = mock(PlayerOwnership.class);
-    Connection otherConnection = mock(ConnectionContext.class);
+    ReliableConnection otherConnection = mock(ConnectionContext.class);
     when(other.getConnection()).thenReturn(Optional.of(otherConnection));
-    when(otherConnection.isStream()).thenReturn(true);
+    when(otherConnection.getTransportKind()).thenReturn(TransportKind.STREAM);
     when(otherConnection.isActivated()).thenReturn(true);
     when(players.getSnapshotPlayersList()).thenReturn(List.of(player, other));
     doThrow(new IOException("failed close")).when(connection).close(any(), any());

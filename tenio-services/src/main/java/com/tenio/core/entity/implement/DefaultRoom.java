@@ -333,12 +333,12 @@ public class DefaultRoom implements Room {
     if (members.get(player.getIdentity()) != player) {
       throw new SwitchedPlayerRoleInRoomException(
           String.format("Player %s was not in room", player.getIdentity()),
-          SwitchedPlayerRoleInRoomResult.PLAYER_WAS_NOT_IN_ROOM);
+          SwitchedPlayerRoleInRoomResult.PLAYER_NOT_IN_ROOM);
     }
 
     if (getSnapshotSpectatorCount() >= getMaxSpectators()) {
       throw new SwitchedPlayerRoleInRoomException("All spectator slots were already taken",
-          SwitchedPlayerRoleInRoomResult.SWITCH_NO_SPECTATOR_SLOTS_AVAILABLE);
+          SwitchedPlayerRoleInRoomResult.TARGET_ROLE_FULL);
     }
 
     roomPlayerSlotGeneratedStrategy.freeSlotWhenPlayerLeft(player.getPlayerSlotInCurrentRoom());
@@ -353,12 +353,12 @@ public class DefaultRoom implements Room {
     if (members.get(player.getIdentity()) != player) {
       throw new SwitchedPlayerRoleInRoomException(
           String.format("Player %s was not in room", player.getIdentity()),
-          SwitchedPlayerRoleInRoomResult.PLAYER_WAS_NOT_IN_ROOM);
+          SwitchedPlayerRoleInRoomResult.PLAYER_NOT_IN_ROOM);
     }
 
     if (getSnapshotParticipantCount() >= getMaxParticipants()) {
       throw new SwitchedPlayerRoleInRoomException("All participant slots were already taken",
-          SwitchedPlayerRoleInRoomResult.SWITCH_NO_PARTICIPANT_SLOTS_AVAILABLE);
+          SwitchedPlayerRoleInRoomResult.TARGET_ROLE_FULL);
     }
 
     if (targetSlot == DEFAULT_SLOT) {
@@ -372,7 +372,7 @@ public class DefaultRoom implements Room {
       } catch (IllegalArgumentException exception) {
         throw new SwitchedPlayerRoleInRoomException(String
             .format("Unable to set the target slot: %d for the participant: %s", targetSlot, player.getIdentity()),
-            SwitchedPlayerRoleInRoomResult.SLOT_UNAVAILABLE_IN_ROOM);
+            SwitchedPlayerRoleInRoomResult.TARGET_SLOT_UNAVAILABLE);
       }
     }
 

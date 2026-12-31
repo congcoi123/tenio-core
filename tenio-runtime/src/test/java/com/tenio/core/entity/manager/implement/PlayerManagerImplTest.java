@@ -48,7 +48,7 @@ import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.RemovedNonExistentPlayerException;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import java.lang.reflect.Field;
 import java.util.List;
@@ -199,7 +199,7 @@ class PlayerManagerImplTest {
   @Test
   @DisplayName("Test createPlayerWithConnection binds an active fresh connection after registering player")
   void testCreatePlayerWithConnection() {
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     when(ConnectionContext.require(connection).associatePlayer(ArgumentMatchers.any(Player.class))).thenReturn(true);
 
     Player player = playerManager.createPlayerWithConnection("dave", connection);

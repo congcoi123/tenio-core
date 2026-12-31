@@ -398,7 +398,7 @@ class DefaultRoomTest {
     when(player.getIdentity()).thenReturn("alice");
     SwitchedPlayerRoleInRoomException ex = assertThrows(SwitchedPlayerRoleInRoomException.class,
         () -> room.switchParticipantToSpectator(player));
-    assertEquals(SwitchedPlayerRoleInRoomResult.PLAYER_WAS_NOT_IN_ROOM, ex.getResult());
+    assertEquals(SwitchedPlayerRoleInRoomResult.PLAYER_NOT_IN_ROOM, ex.getResult());
   }
 
   /**
@@ -438,7 +438,7 @@ class DefaultRoomTest {
     when(player.getIdentity()).thenReturn("bob");
     SwitchedPlayerRoleInRoomException ex = assertThrows(SwitchedPlayerRoleInRoomException.class,
         () -> room.switchSpectatorToParticipant(player, 0));
-    assertEquals(SwitchedPlayerRoleInRoomResult.PLAYER_WAS_NOT_IN_ROOM, ex.getResult());
+    assertEquals(SwitchedPlayerRoleInRoomResult.PLAYER_NOT_IN_ROOM, ex.getResult());
   }
 
   /**
@@ -583,7 +583,7 @@ class DefaultRoomTest {
     room.addPlayer(player);
     SwitchedPlayerRoleInRoomException ex = assertThrows(SwitchedPlayerRoleInRoomException.class,
         () -> room.switchParticipantToSpectator(player));
-    assertEquals(SwitchedPlayerRoleInRoomResult.SWITCH_NO_SPECTATOR_SLOTS_AVAILABLE, ex.getResult());
+    assertEquals(SwitchedPlayerRoleInRoomResult.TARGET_ROLE_FULL, ex.getResult());
   }
 
   /**
@@ -604,7 +604,7 @@ class DefaultRoomTest {
     room.addPlayer(player, true);
     SwitchedPlayerRoleInRoomException ex = assertThrows(SwitchedPlayerRoleInRoomException.class,
         () -> room.switchSpectatorToParticipant(player, 0));
-    assertEquals(SwitchedPlayerRoleInRoomResult.SWITCH_NO_PARTICIPANT_SLOTS_AVAILABLE,
+    assertEquals(SwitchedPlayerRoleInRoomResult.TARGET_ROLE_FULL,
         ex.getResult());
   }
 
@@ -688,7 +688,7 @@ class DefaultRoomTest {
     room.addPlayer(player, true);
     SwitchedPlayerRoleInRoomException ex = assertThrows(SwitchedPlayerRoleInRoomException.class,
         () -> room.switchSpectatorToParticipant(player, 5));
-    assertEquals(SwitchedPlayerRoleInRoomResult.SLOT_UNAVAILABLE_IN_ROOM, ex.getResult());
+    assertEquals(SwitchedPlayerRoleInRoomResult.TARGET_SLOT_UNAVAILABLE, ex.getResult());
   }
 
   /**

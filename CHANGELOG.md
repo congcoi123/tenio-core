@@ -7,7 +7,20 @@ Local source version. Publication is pending.
 - Document and name framework policy constants, configuration keys and benchmark timing controls;
   enforce production magic-number checks without changing configured defaults or protocol values.
 
+- Remove redundant enum string overrides; the declared constant names and associated values remain unchanged.
+
+- Document application-managed reconnection and token-based recovery with end-to-end diagrams,
+  configuration and verified local examples.
+
 ### Breaking changes
+
+- Split physical route contracts into a metadata-only Connection, ReliableConnection
+  with StreamConnection and MessageConnection subtypes, and a distinct authenticated
+  DatagramConnection. Player and control reply/recovery contracts use ReliableConnection;
+  Datagram access results carry the exact DatagramConnection on success or null on refusal, without a public sentinel.
+  Use routing ID terminology and keep the integer u/d protocol fields unchanged.
+  Datagram peer, sender and owner are captured together, preserving wire IDs,
+  listener scoping, capacity, recovery and exact identity fencing.
 
 - Use `tenio-runtime` as the application dependency. `tenio-core` and
   `tenio-transport` are Maven parents. API contracts, default services,
@@ -17,13 +30,19 @@ Local source version. Publication is pending.
   the Player incarnation and fences work from previous bindings.
 - Rooms own membership, role snapshots and slots. Remove membership-store
   injection. Room operations preserve the registered Player's login and recovery state.
+- Unify room role-switch capacity failures as `TARGET_ROLE_FULL`, with
+  `PLAYER_NOT_IN_ROOM` and `TARGET_SLOT_UNAVAILABLE` distinguishing absent membership
+  and explicit participant slot failure.
 - Declare game listeners by name and provider. Remove raw socket XML, pilot startup,
   fixed protocol slots, retired queue settings and the global UDP port.
 - Use `TransportKind`, `DeliveryRoute`, `EventConnectionEstablishedResult` and
-  `ServerApi.getDatagramPort(Connection)` for capability-based metadata,
+  `ServerApi.getDatagramPort(ReliableConnection)` for capability-based metadata,
   delivery, refusal and companion discovery.
 - Unify connection admission and all refusal outcomes in
   `EventConnectionEstablishedResult.onConnectionEstablishedResult(ConnectionAdmission<D>)`.
+- Report new Player capacity as `REACHED_MAX_PLAYERS`; keep address-limit refusals
+  separate and pre-registration. Preserve the final reliable refusal response before closure
+  when requested by the registered Player-capacity or concurrent-admission event handler.
   Expected address-policy rejections are typed results rather than exceptions;
   `isRefused()` also identifies server Player capacity rejection.
 - Remove the empty `Manager` marker interface. Individual manager contracts and

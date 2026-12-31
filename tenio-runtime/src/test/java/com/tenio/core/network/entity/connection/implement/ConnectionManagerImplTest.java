@@ -42,7 +42,7 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.define.TransportKind;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -62,6 +62,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import com.tenio.core.network.entity.connection.DatagramConnection;
+import java.util.Optional;
+import com.tenio.core.network.entity.connection.internal.DatagramConnectionContext;
 
 /**
  * Exercises connection manager impl behavior through {@code testNewInstance}, {@code
@@ -143,10 +146,10 @@ class ConnectionManagerImplTest {
   }
 
   /**
-   * Tests getConnectionByDatagram returns null for unknown convey.
+   * Tests getConnectionByDatagram returns null for unknown routing ID.
    */
   @Test
-  @DisplayName("Test getConnectionByDatagram returns null for unknown convey")
+  @DisplayName("Test getConnectionByDatagram returns null for unknown routing ID")
   void testGetConnectionByDatagramReturnsNullForUnknown() {
     assertNull(connectionManager.getConnectionByDatagram(999));
   }
@@ -157,8 +160,8 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("Test addDatagramForConnection throws when connection is not STREAM")
   void testAddDatagramForConnectionThrowsWhenNotStream() {
-    Connection connection = mock(ConnectionContext.class);
-    assertFalse(connectionManager.attachAuthenticatedDatagram(null, 1, connection, null));
+    ReliableConnection connection = mock(ConnectionContext.class);
+    assertFalse(connectionManager.attachAuthenticatedDatagram(null, 1, connection, null).isPresent());
   }
 
   /**
@@ -218,7 +221,7 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("Test removeConnection with UNKNOWN transport type does not throw")
   void testRemoveConnectionWithUnknownTransport() {
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     when(connection.getTransportKind()).thenReturn(TransportKind.UNKNOWN);
     when(connection.getId()).thenReturn(99L);
     connectionManager.removeConnection(connection);
@@ -231,9 +234,9 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("Test removeConnection with STREAM transport removes from physical connection index")
   void testRemoveConnectionWithStreamTransport() {
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     when(connection.getTransportKind()).thenReturn(TransportKind.STREAM);
-    when(connection.hasDatagramAssociation()).thenReturn(false);
+    when(connection.getDatagramConnection()).thenReturn(Optional.empty());
     when(connection.getId()).thenReturn(1L);
     connectionManager.removeConnection(connection);
     assertEquals(0, connectionManager.getSnapshotConnectionCount());
@@ -245,10 +248,11 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("Test removeConnection with Stream connection with a Datagram companion removes its datagram entry")
   void testRemoveConnectionWithStreamAndDatagramTransport() {
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     when(connection.getTransportKind()).thenReturn(TransportKind.STREAM);
-    when(connection.hasDatagramAssociation()).thenReturn(true);
-    when(connection.getDatagramConveyId()).thenReturn(5);
+    var datagram = mock(DatagramConnection.class);
+    when(datagram.getRoutingId()).thenReturn(5);
+    when(connection.getDatagramConnection()).thenReturn(Optional.of(datagram));
     when(connection.getId()).thenReturn(2L);
     connectionManager.removeConnection(connection);
     assertEquals(0, connectionManager.getSnapshotConnectionCount());
@@ -260,7 +264,7 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("Test removeConnection with MESSAGE transport removes from connection index")
   void testRemoveConnectionWithMessageTransport() {
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     when(connection.getTransportKind()).thenReturn(TransportKind.MESSAGE);
     when(connection.getId()).thenReturn(3L);
     connectionManager.removeConnection(connection);
@@ -285,7 +289,7 @@ class ConnectionManagerImplTest {
   void testCreateMessageConnection() {
     ClientConnection channel = newMessageConnection(8080);
 
-    Connection connection = connectionManager.createMessageConnection(channel, new DatagramAssociationScope("web", 0));
+    ReliableConnection connection = connectionManager.createMessageConnection(channel, new DatagramAssociationScope("web", 0));
 
     assertNotNull(connection);
     assertTrue(connection.isActivated());
@@ -302,7 +306,7 @@ class ConnectionManagerImplTest {
   void testRemoveMessageConnectionById() {
     ClientConnection channel = newMessageConnection(8080);
 
-    Connection connection = connectionManager.createMessageConnection(channel, new DatagramAssociationScope("web", 0));
+    ReliableConnection connection = connectionManager.createMessageConnection(channel, new DatagramAssociationScope("web", 0));
     assertEquals(1, connectionManager.getSnapshotConnectionCount());
 
     connectionManager.removeConnection(connection);
@@ -316,8 +320,8 @@ class ConnectionManagerImplTest {
   @Test
   @DisplayName("STREAM replacement keeps the logical player connection after stale physical removal")
   void testStreamReplacementKeepsLogicalPlayerConnectionAfterStaleRemoval() {
-    Connection oldPhysical = createStreamConnection("old-stream");
-    Connection newPhysical = createStreamConnection("new-stream");
+    ReliableConnection oldPhysical = createStreamConnection("old-stream");
+    ReliableConnection newPhysical = createStreamConnection("new-stream");
 
     ConnectionBinding oldBinding = connectionManager.getConnectionBinding(oldPhysical.getId()).orElseThrow();
     ConnectionBinding newBinding = connectionManager.getConnectionBinding(newPhysical.getId()).orElseThrow();
@@ -374,7 +378,7 @@ class ConnectionManagerImplTest {
   @DisplayName("Message removal closes only its physical placeholder, not the player connection")
   void testMessageRemovalDoesNotClosePlayerConnection() {
     ClientConnection channel = newMessageConnection(8081);
-    Connection physical = connectionManager.createMessageConnection(channel, new DatagramAssociationScope("web", 0));
+    ReliableConnection physical = connectionManager.createMessageConnection(channel, new DatagramAssociationScope("web", 0));
     ConnectionBinding binding = connectionManager.getConnectionBinding(physical.getId()).orElseThrow();
     PlayerIncarnationRegistry.Binding owner =
         incarnationRegistry.bind("message-player", physical.getId());
@@ -391,17 +395,17 @@ class ConnectionManagerImplTest {
     assertTrue(incarnationRegistry.close("message-player"));
   }
 
-  private Connection pairedStream(int convey) {
+  private ReliableConnection pairedStream(int routingId) {
     var scope = new DatagramAssociationScope("game", 19002);
     scope.activate();
     var route = mock(ApplicationConnection.class);
-    when(route.id()).thenReturn(new ConnectionId("stream-" + convey));
+    when(route.id()).thenReturn(new ConnectionId("stream-" + routingId));
     var sender = mock(DatagramSender.class);
     when(sender.isAvailable()).thenReturn(true);
     var peer = new InetSocketAddress("127.0.0.1", 19001);
     var connection = connectionManager.createNamedStreamConnection(route, peer, "nio-tcp", scope);
     assertTrue(ConnectionContext.require(connection).associatePlayer(mock(PlayerOwnership.class)));
-    assertTrue(connectionManager.attachAuthenticatedDatagram(scope.sender(sender), convey, connection, peer));
+    assertTrue(connectionManager.attachAuthenticatedDatagram(scope.sender(sender), routingId, connection, peer).isPresent());
     return connection;
   }
 
@@ -411,14 +415,15 @@ class ConnectionManagerImplTest {
     var old = mock(ConnectionContext.class);
     var replacement = pairedStream(41);
     when(old.getId()).thenReturn(replacement.getId());
-    when(old.hasDatagramAssociation()).thenReturn(true);
-    when(old.getDatagramConveyId()).thenReturn(41);
+    var datagram = mock(DatagramConnection.class);
+    when(datagram.getRoutingId()).thenReturn(41);
+    when(old.getDatagramConnection()).thenReturn(Optional.of(datagram));
 
     connectionManager.removeConnection(old);
 
     assertSame(replacement, connectionManager.getConnectionById(replacement.getId()));
     assertSame(replacement, connectionManager.getConnectionByDatagram(41));
-    verify(old).configureDatagramChannel(null, Connection.EMPTY_DATAGRAM_CONVEY_ID);
+    verify(old).detachDatagram(datagram);
   }
 
 
@@ -444,18 +449,18 @@ class ConnectionManagerImplTest {
         route, streamPeer, "nio-tcp", scope);
     try {
       assertTrue(ConnectionContext.require(connection).associatePlayer(mock(PlayerOwnership.class)));
-      assertFalse(connectionManager.attachAuthenticatedDatagram(sender, 17, connection, datagramPeer));
+      assertFalse(connectionManager.attachAuthenticatedDatagram(sender, 17, connection, datagramPeer).isPresent());
       assertFalse(connectionManager.attachAuthenticatedDatagram(
-          stale.sender(sender), 17, connection, datagramPeer));
+          stale.sender(sender), 17, connection, datagramPeer).isPresent());
       assertNull(connectionManager.getConnectionByDatagram(17));
       var scoped = scope.sender(sender);
-      assertTrue(connectionManager.attachAuthenticatedDatagram(scoped, 17, connection, datagramPeer));
+      assertTrue(connectionManager.attachAuthenticatedDatagram(scoped, 17, connection, datagramPeer).isPresent());
       assertSame(connection, connectionManager.getConnectionByDatagram(17));
-      assertSame(scoped, ConnectionContext.require(connection).fetchDatagramChannel());
+      assertSame(scoped, ((DatagramConnectionContext) connection.getDatagramConnection().orElseThrow()).sender());
       scope.deactivate();
-      assertFalse(connection.hasDatagramRoute());
+      assertFalse(connection.getDatagramConnection().filter(DatagramConnection::isAvailable).isPresent());
       assertFalse(connectionManager.attachAuthenticatedDatagram(
-          scope.sender(sender), 18, connection, datagramPeer));
+          scope.sender(sender), 18, connection, datagramPeer).isPresent());
       assertSame(connection, connectionManager.getConnectionByDatagram(17));
     } finally {
       connection.close();
@@ -464,7 +469,7 @@ class ConnectionManagerImplTest {
     assertNull(connectionManager.getConnectionByDatagram(17));
   }
 
-  private Connection createStreamConnection(String id) {
+  private ReliableConnection createStreamConnection(String id) {
     var route = mock(ApplicationConnection.class);
     when(route.id()).thenReturn(new ConnectionId(id));
     var scope = new DatagramAssociationScope("game", 0);

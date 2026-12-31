@@ -49,7 +49,7 @@ import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.CreatedRoomException;
 import com.tenio.core.exception.PlayerJoinedRoomException;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -305,7 +305,7 @@ class ServerApiTest {
   @DisplayName("When it tries to logout a player which has connection, the connection should be closed")
   void itLogoutPlayerHasConnectionShouldCloseConnection() throws IOException {
     var player = Mockito.mock(Player.class);
-    Connection connection = Mockito.mock(ConnectionContext.class);
+    ReliableConnection connection = Mockito.mock(ConnectionContext.class);
     Mockito.when(server.getPlayerManager()).thenReturn(playerManager);
     Mockito.when(player.getConnection()).thenReturn(Optional.of(connection));
     Mockito.when(connection.isActivated()).thenReturn(true);
@@ -321,7 +321,7 @@ class ServerApiTest {
   @DisplayName("When it tries to logout a player which has connection, and the closed connection has IO exception")
   void itLogoutPlayerHasConnectionShouldHaveClosedConnectionIoException() {
     var player = Mockito.mock(Player.class);
-    Connection connection = Mockito.mock(ConnectionContext.class);
+    ReliableConnection connection = Mockito.mock(ConnectionContext.class);
     Mockito.when(server.getPlayerManager()).thenReturn(playerManager);
     Mockito.when(player.getConnection()).thenReturn(Optional.of(connection));
     Mockito.when(connection.isActivated()).thenReturn(true);

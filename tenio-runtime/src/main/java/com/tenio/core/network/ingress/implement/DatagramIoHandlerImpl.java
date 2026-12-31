@@ -27,7 +27,7 @@ package com.tenio.core.network.ingress.implement;
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.ingress.DatagramIoHandler;
 
 import java.io.IOException;
@@ -61,7 +61,7 @@ public final class DatagramIoHandlerImpl extends AbstractIoHandler implements Da
   }
 
   @Override
-  public void connectionRead(Connection connection, DataCollection message) {
+  public void connectionRead(ReliableConnection connection, DataCollection message) {
     if (Boolean.FALSE.equals(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message))) {
           networkReaderStatistic.updateReadDroppedPackets(1);
         }
@@ -73,12 +73,12 @@ public final class DatagramIoHandlerImpl extends AbstractIoHandler implements Da
   }
 
   @Override
-  public void connectionException(Connection connection, Exception exception) {
+  public void connectionException(ReliableConnection connection, Exception exception) {
       try {
           connection.close();
       } catch (IOException exception1) {
         if (isErrorEnabled()) {
-          error(exception1, "Connection closed with error: ", connection.toString());
+          error(exception1, "ReliableConnection closed with error: ", connection.toString());
         }
       }
   }

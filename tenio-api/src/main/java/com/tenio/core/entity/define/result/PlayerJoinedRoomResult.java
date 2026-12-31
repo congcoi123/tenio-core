@@ -61,10 +61,5 @@ public enum PlayerJoinedRoomResult {
      *
      * @since 0.5.0
      */
-    INVALID_CREDENTIALS;
-
-    @Override
-    public String toString() {
-        return this.name();
-    }
+    INVALID_CREDENTIALS
 }

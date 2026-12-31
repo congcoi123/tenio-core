@@ -63,7 +63,7 @@ import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.ingress.implement.AbstractIoHandler;
 import com.tenio.core.network.ingress.implement.DatagramIoHandlerImpl;
 import com.tenio.core.network.ingress.implement.StreamIngress;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -99,12 +99,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import com.tenio.core.network.entity.connection.DatagramConnection;
+import com.tenio.core.network.define.TransportKind;
 
 /**
  * Exercises connection lifecycle behavior through {@code processConnectionWillBeClosed}, {@code
@@ -185,41 +188,40 @@ public class ConnectionLifecycleTest {
     processor.subscribe(true, true);
 
     // Set up common connection behavior
-    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
-        Connection.AssociatedState.DOING))
+    when(ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE,
+        ReliableConnection.AssociatedState.DOING))
         .thenReturn(true);
-    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE))
+    when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE))
         .thenReturn(true);
     when(ConnectionContext.require(connection).beginPlayerAssociationClose()).thenReturn(true);
     when(ConnectionContext.require(connection).associatePlayer(player))
         .thenReturn(true);
     when(connection.getName())
         .thenReturn(PLAYER_IDENTITY);
-    when(connection.isStream())
-        .thenReturn(true);
+    when(connection.getTransportKind()).thenReturn(TransportKind.STREAM);
     when(player.getConnection())
         .thenReturn(Optional.of(connection));
   }
 
-  private void processConnectionWillBeClosed(Connection connection) throws Exception {
+  private void processConnectionWillBeClosed(ReliableConnection connection) throws Exception {
     processConnectionWillBeClosed(connection, ConnectionDisconnectMode.CLIENT_REQUEST,
         PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
-  private void processConnectionWillBeClosed(Connection connection,
+  private void processConnectionWillBeClosed(ReliableConnection connection,
                                           ConnectionDisconnectMode connectionDisconnectMode,
                                           PlayerDisconnectMode playerDisconnectMode) throws Exception {
     Method method =
         ConnectionLifecycleImpl.class.getDeclaredMethod("processConnectionWillBeClosed",
-            Connection.class, ConnectionDisconnectMode.class, PlayerDisconnectMode.class);
+            ReliableConnection.class, ConnectionDisconnectMode.class, PlayerDisconnectMode.class);
     method.setAccessible(true);
     method.invoke(processor, connection, connectionDisconnectMode, playerDisconnectMode);
   }
 
-  private void processConnectionReadMessage(Connection connection, DataCollection message) throws Exception {
+  private void processConnectionReadMessage(ReliableConnection connection, DataCollection message) throws Exception {
     Method method =
             ConnectionLifecycleImpl.class.getDeclaredMethod("processConnectionReadMessage",
-                    Connection.class, DataCollection.class);
+                    ReliableConnection.class, DataCollection.class);
     method.setAccessible(true);
     method.invoke(processor, connection, message);
   }
@@ -253,7 +255,7 @@ public class ConnectionLifecycleTest {
     verify(eventManager, never()).emit(ServerEvent.PLAYER_CONNECTION_RESUMED, player, connection);
   }
 
-  // Connection Handling Tests
+  // ReliableConnection Handling Tests
   /**
    * Tests establish new connection when below max.
    */
@@ -261,8 +263,8 @@ public class ConnectionLifecycleTest {
   public void shouldEstablishNewConnectionWhenBelowMax() {
     when(playerManager.getSnapshotPlayerCount()).thenReturn(MAX_PLAYERS - 1);
     when(connection.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
-        Connection.AssociatedState.DOING))
+    when(ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE,
+        ReliableConnection.AssociatedState.DOING))
         .thenReturn(true);
 
     processor.processLogin(connection, message);
@@ -280,16 +282,40 @@ public class ConnectionLifecycleTest {
   public void shouldRejectConnectionWhenReachedMax() throws Exception {
     when(playerManager.getSnapshotPlayerCount()).thenReturn(MAX_PLAYERS);
     when(connection.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
-        Connection.AssociatedState.DOING))
+    when(ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE,
+        ReliableConnection.AssociatedState.DOING))
         .thenReturn(true);
 
     processor.processLogin(connection, message);
 
     verify(eventManager).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
         eq(ConnectionAdmission.refused(connection, message)));
-    verify(connection).close(eq(ConnectionDisconnectMode.REACHED_MAX_CONNECTION),
+    verify(connection).close(eq(ConnectionDisconnectMode.REACHED_MAX_PLAYERS),
         eq(PlayerDisconnectMode.CONNECTION_LOST));
+  }
+
+  /**
+   * A registered player-capacity refusal with a pending final reply must leave closure to the writer.
+   *
+   * @throws Exception if the fixture operation fails
+   */
+  @Test
+  public void shouldPreserveFinalReplyWhenReachedMaxPlayers() throws Exception {
+    when(playerManager.getSnapshotPlayerCount()).thenReturn(MAX_PLAYERS);
+    when(connection.isActivated()).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE,
+        ReliableConnection.AssociatedState.DOING)).thenReturn(true);
+    when(eventManager.emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
+        eq(ConnectionAdmission.refused(connection, message)))).thenAnswer(invocation -> {
+          when(connection.isCloseAfterPendingWriteMarked()).thenReturn(true);
+          return null;
+        });
+
+    processor.processLogin(connection, message);
+
+    verify(eventManager).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT),
+        eq(ConnectionAdmission.refused(connection, message)));
+    verify(connection, never()).close(any(), any());
   }
 
   /**
@@ -297,8 +323,8 @@ public class ConnectionLifecycleTest {
    */
   @Test
   public void shouldHandlePlayerReconnectionSuccessfully() {
-    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
-        Connection.AssociatedState.DOING))
+    when(ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE,
+        ReliableConnection.AssociatedState.DOING))
         .thenReturn(true);
     when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(connection),
         eq(message)))
@@ -313,7 +339,7 @@ public class ConnectionLifecycleTest {
     verify(eventManager).emit(eq(ServerEvent.PLAYER_CONNECTION_RESUMED), eq(player), eq(connection));
   }
 
-  // Connection Management Tests
+  // ReliableConnection Management Tests
   /**
    * Tests handle connection will be closed.
    *
@@ -346,7 +372,7 @@ public class ConnectionLifecycleTest {
    */
   @Test
   public void shouldNotDisconnectPlayerWhenClosingStaleConnection() throws Exception {
-    Connection newerConnection = mock(ConnectionContext.class);
+    ReliableConnection newerConnection = mock(ConnectionContext.class);
     when(connection.getName()).thenReturn(PLAYER_IDENTITY);
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(player);
     when(player.getConnection()).thenReturn(Optional.of(newerConnection));
@@ -389,15 +415,17 @@ public class ConnectionLifecycleTest {
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
     when(player.getConnection()).thenReturn(Optional.of(connection));
-    when(connection.isStream()).thenReturn(true);
+    when(connection.getTransportKind()).thenReturn(TransportKind.STREAM);
     when(ConnectionContext.require(connection).hasManagedStream()).thenReturn(true);
-    when(playerLifecycle.attachAuthenticatedDatagram(datagramChannel, 1, connection, REMOTE_ADDRESS)).thenReturn(true);
-    when(datagramChannelManager.nextDatagramConveyId()).thenReturn(1);
+    var datagram = mock(DatagramConnection.class);
+    when(playerLifecycle.attachAuthenticatedDatagram(datagramChannel, 1, connection, REMOTE_ADDRESS))
+        .thenReturn(Optional.of(datagram));
+    when(datagramChannelManager.nextDatagramRoutingId()).thenReturn(1);
 
     processor.processDatagramAccess(datagramChannel, REMOTE_ADDRESS, message);
 
     verify(eventManager).emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT),
-        eq(player), eq(1), eq(AccessDatagramChannelResult.SUCCESS));
+        eq(player), eq(datagram), eq(AccessDatagramChannelResult.SUCCESS));
   }
 
   /**
@@ -409,34 +437,35 @@ public class ConnectionLifecycleTest {
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
     when(player.getConnection()).thenReturn(Optional.of(connection));
-    when(connection.isStream()).thenReturn(true);
+    when(connection.getTransportKind()).thenReturn(TransportKind.STREAM);
     when(ConnectionContext.require(connection).hasManagedStream()).thenReturn(true);
-    when(datagramChannelManager.nextDatagramConveyId()).thenReturn(5);
+    when(datagramChannelManager.nextDatagramRoutingId()).thenReturn(5);
+    var datagram = mock(DatagramConnection.class);
     when(playerLifecycle.attachAuthenticatedDatagram(datagramChannel, 5, connection, REMOTE_ADDRESS))
-        .thenReturn(true);
+        .thenReturn(Optional.of(datagram));
     processor.processDatagramAccess(datagramChannel, REMOTE_ADDRESS, message);
     verify(playerLifecycle).attachAuthenticatedDatagram(datagramChannel, 5, connection, REMOTE_ADDRESS);
     verify(eventManager).emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT),
-        eq(player), eq(5), eq(AccessDatagramChannelResult.SUCCESS));
+        eq(player), eq(datagram), eq(AccessDatagramChannelResult.SUCCESS));
   }
 
   /**
-   * Tests staged datagram failed association does not publish A usable convey.
+   * Tests staged datagram failed association does not publish A usable routing ID.
    */
   @Test
-  void stagedDatagramFailedAssociationDoesNotPublishAUsableConvey() {
+  void stagedDatagramFailedAssociationDoesNotPublishAUsableRoutingId() {
     when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
     when(player.getConnection()).thenReturn(Optional.of(connection));
-    when(connection.isStream()).thenReturn(true);
+    when(connection.getTransportKind()).thenReturn(TransportKind.STREAM);
     when(ConnectionContext.require(connection).hasManagedStream()).thenReturn(true);
-    when(datagramChannelManager.nextDatagramConveyId()).thenReturn(5);
+    when(datagramChannelManager.nextDatagramRoutingId()).thenReturn(5);
     when(playerLifecycle.attachAuthenticatedDatagram(datagramChannel, 5, connection, REMOTE_ADDRESS))
-        .thenReturn(false);
+        .thenReturn(Optional.empty());
     processor.processDatagramAccess(datagramChannel, REMOTE_ADDRESS, message);
     verify(eventManager).emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT),
-        eq(player), eq(Connection.EMPTY_DATAGRAM_CONVEY_ID),
+        eq(player), eq(null),
         eq(AccessDatagramChannelResult.INVALID_TRANSPORT_KIND));
   }
 
@@ -451,7 +480,7 @@ public class ConnectionLifecycleTest {
     processor.processDatagramAccess(datagramChannel, REMOTE_ADDRESS, message);
 
     verify(eventManager).emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT),
-        eq(null), eq(Connection.EMPTY_DATAGRAM_CONVEY_ID),
+        eq(null), eq(null),
         eq(AccessDatagramChannelResult.PLAYER_NOT_FOUND));
   }
 
@@ -465,8 +494,8 @@ public class ConnectionLifecycleTest {
     processor.setMaxNumberPlayers(newMaxPlayers);
     when(playerManager.getSnapshotPlayerCount()).thenReturn(newMaxPlayers);
     when(connection.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
-        Connection.AssociatedState.DOING))
+    when(ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE,
+        ReliableConnection.AssociatedState.DOING))
         .thenReturn(true);
 
     processor.processLogin(connection, message);
@@ -515,8 +544,8 @@ public class ConnectionLifecycleTest {
   @Test
   public void shouldReturnEarlyWhenTransitionStateFails() {
     when(connection.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
-        Connection.AssociatedState.DOING)).thenReturn(false);
+    when(ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE,
+        ReliableConnection.AssociatedState.DOING)).thenReturn(false);
     processor.processLogin(connection, message);
     verify(eventManager, never()).emit(eq(ServerEvent.CONNECTION_ESTABLISHED_RESULT), any());
   }
@@ -573,7 +602,7 @@ public class ConnectionLifecycleTest {
    */
   @Test
   public void shouldHandleConnectionReadMessageWhenNotAssociated() throws Exception {
-    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(false);
+    when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(false);
     processConnectionReadMessage(connection, message);
     verify(ConnectionContext.require(connection)).setLastReadTime(any(Long.class));
     verify(ConnectionContext.require(connection)).increaseReadMessages();
@@ -587,7 +616,7 @@ public class ConnectionLifecycleTest {
    */
   @Test
   public void shouldHandleConnectionReadMessageWhenPlayerIsNull() throws Exception {
-    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+    when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
     when(connection.getName()).thenReturn(PLAYER_IDENTITY);
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(null);
     processConnectionReadMessage(connection, message);
@@ -603,8 +632,8 @@ public class ConnectionLifecycleTest {
    */
   @Test
   public void shouldIgnoreMessageFromSupersededConnection() throws Exception {
-    Connection replacementConnection = mock(ConnectionContext.class);
-    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+    ReliableConnection replacementConnection = mock(ConnectionContext.class);
+    when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
     when(connection.getName()).thenReturn(PLAYER_IDENTITY);
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(player);
     when(player.getConnection()).thenReturn(Optional.of(replacementConnection));
@@ -636,7 +665,7 @@ public class ConnectionLifecycleTest {
     when(player.containsConnection()).thenReturn(false);
     processor.processDatagramAccess(datagramChannel, REMOTE_ADDRESS, message);
     verify(eventManager).emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT),
-        eq(player), eq(Connection.EMPTY_DATAGRAM_CONVEY_ID),
+        eq(player), eq(null),
         eq(AccessDatagramChannelResult.CONNECTION_NOT_FOUND));
   }
 
@@ -649,10 +678,10 @@ public class ConnectionLifecycleTest {
         .thenReturn(Optional.of(player));
     when(player.containsConnection()).thenReturn(true);
     when(player.getConnection()).thenReturn(Optional.of(connection));
-    when(connection.isStream()).thenReturn(false);
+    when(connection.getTransportKind()).thenReturn(TransportKind.UNKNOWN);
     processor.processDatagramAccess(datagramChannel, REMOTE_ADDRESS, message);
     verify(eventManager).emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT),
-        eq(player), eq(Connection.EMPTY_DATAGRAM_CONVEY_ID),
+        eq(player), eq(null),
         eq(AccessDatagramChannelResult.INVALID_TRANSPORT_KIND));
   }
 
@@ -663,11 +692,11 @@ public class ConnectionLifecycleTest {
    */
   @Test
   public void shouldCloseOldConnectionOnReconnectionWhenCurrentConnectionIsActivated() throws Exception {
-    Connection currentConnection = mock(ConnectionContext.class);
+    ReliableConnection currentConnection = mock(ConnectionContext.class);
     when(currentConnection.isActivated()).thenReturn(true);
     when(connection.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
-        Connection.AssociatedState.DOING)).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE,
+        ReliableConnection.AssociatedState.DOING)).thenReturn(true);
     when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(connection), eq(message)))
         .thenReturn(Optional.of(player));
     when(player.getConnection()).thenReturn(Optional.of(currentConnection));
@@ -684,12 +713,12 @@ public class ConnectionLifecycleTest {
    */
   @Test
   public void shouldLetWriterCloseOldConnectionAfterFinalResponseOnReconnection() throws Exception {
-    Connection currentConnection = mock(ConnectionContext.class);
+    ReliableConnection currentConnection = mock(ConnectionContext.class);
     when(currentConnection.isActivated()).thenReturn(true);
     when(currentConnection.isCloseAfterPendingWriteMarked()).thenReturn(true);
     when(connection.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
-        Connection.AssociatedState.DOING)).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE,
+        ReliableConnection.AssociatedState.DOING)).thenReturn(true);
     when(ConnectionContext.require(connection).associatePlayer(player)).thenReturn(true);
     when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(connection), eq(message)))
         .thenReturn(Optional.of(player));
@@ -712,8 +741,8 @@ public class ConnectionLifecycleTest {
   @Test
   public void shouldLeaveRoomOnReconnectionWhenPlayerIsInRoom() {
     when(connection.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
-        Connection.AssociatedState.DOING)).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE,
+        ReliableConnection.AssociatedState.DOING)).thenReturn(true);
     when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(connection), eq(message)))
         .thenReturn(Optional.of(player));
     when(player.getConnection()).thenReturn(Optional.empty());
@@ -859,7 +888,7 @@ public class ConnectionLifecycleTest {
     var actual = DefaultPlayer.newInstance("rejection-owner");
     var original = mock(ConnectionContext.class);
     when(original.isActivated()).thenReturn(true);
-    when(original.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+    when(original.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
     when(original.getName()).thenReturn("rejection-owner");
     when(original.getId()).thenReturn(11L);
     PlayerOwnership.require(actual).setConnection(original);
@@ -899,7 +928,7 @@ public class ConnectionLifecycleTest {
 
       var replacement = mock(ConnectionContext.class);
       when(replacement.isActivated()).thenReturn(true);
-      when(replacement.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+      when(replacement.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
       when(replacement.getName()).thenReturn("rejection-owner");
       when(replacement.getId()).thenReturn(12L);
       PlayerOwnership.require(actual).setConnection(replacement);
@@ -981,8 +1010,8 @@ public class ConnectionLifecycleTest {
   @Test
   public void shouldHandleExceptionThrownByPlayerConnectionRetryEmit() {
     when(connection.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
-        Connection.AssociatedState.DOING)).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE,
+        ReliableConnection.AssociatedState.DOING)).thenReturn(true);
     when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), any(), any()))
         .thenThrow(new RuntimeException("retry failed"));
     when(playerManager.getSnapshotPlayerCount()).thenReturn(0);
@@ -999,11 +1028,11 @@ public class ConnectionLifecycleTest {
    */
   @Test
   public void shouldHandleIOExceptionFromCurrentConnectionCloseOnReconnection() throws Exception {
-    Connection currentConnection = mock(ConnectionContext.class);
+    ReliableConnection currentConnection = mock(ConnectionContext.class);
     when(currentConnection.isActivated()).thenReturn(true);
     when(connection.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
-        Connection.AssociatedState.DOING)).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE,
+        ReliableConnection.AssociatedState.DOING)).thenReturn(true);
     when(eventManager.emit(eq(ServerEvent.PLAYER_CONNECTION_RETRY), eq(connection), eq(message)))
         .thenReturn(Optional.of(player));
     when(player.getConnection()).thenReturn(Optional.of(currentConnection));
@@ -1024,8 +1053,8 @@ public class ConnectionLifecycleTest {
   public void shouldHandleIOExceptionFromConnectionCloseAtMaxCapacity() throws Exception {
     when(playerManager.getSnapshotPlayerCount()).thenReturn(MAX_PLAYERS);
     when(connection.isActivated()).thenReturn(true);
-    when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE,
-        Connection.AssociatedState.DOING)).thenReturn(true);
+    when(ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE,
+        ReliableConnection.AssociatedState.DOING)).thenReturn(true);
     Mockito.doThrow(new IOException("close error")).when(connection).close(any(), any());
 
     processor.processLogin(connection, message);
@@ -1058,7 +1087,7 @@ public class ConnectionLifecycleTest {
 
     processor.processDatagramAccess(datagramChannel, REMOTE_ADDRESS, message);
     verify(eventManager).emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT),
-        eq(player), eq(Connection.EMPTY_DATAGRAM_CONVEY_ID),
+        eq(player), eq(null),
         eq(AccessDatagramChannelResult.CONNECTION_NOT_FOUND));
   }
 
@@ -1068,11 +1097,12 @@ public class ConnectionLifecycleTest {
    * Without observers, one bounded warning covers the burst.
    *
    * @param observe whether application result handlers are installed
+   * @param finalReply whether the first observer requests a final reliable response
    * @throws Exception if a fixture operation fails
    */
   @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void saturatedAdmissionReportsTypedResultsOrBoundedFallback(boolean observe) throws Exception {
+  @CsvSource({"true,false", "true,true", "false,false"})
+  void saturatedAdmissionReportsTypedResultsOrBoundedFallback(boolean observe, boolean finalReply) throws Exception {
     var events = EventManager.newInstance();
     var lifecycle = ConnectionLifecycleImpl.newInstance(events, serverApi, datagramChannelManager);
     lifecycle.setConnectionManager(playerLifecycle);
@@ -1102,6 +1132,9 @@ public class ConnectionLifecycleTest {
         reliableResults.add(result);
         assertEquals(ConnectionEstablishedResult.REACHED_MAX_CONCURRENT_ADMISSIONS, result.result());
         assertTrue(result.isRefused());
+        if (finalReply && reliableResults.size() == 1) {
+          when(result.connection().orElseThrow().isCloseAfterPendingWriteMarked()).thenReturn(true);
+        }
         if (reliableResults.size() == 2) {
           throw new IllegalStateException("fixture observer failure");
         }
@@ -1110,7 +1143,7 @@ public class ConnectionLifecycleTest {
       events.on(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT, params -> {
         if (params[2] == AccessDatagramChannelResult.REACHED_MAX_CONCURRENT_ADMISSIONS) {
           assertNull(params[0]);
-          assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, params[1]);
+          assertNull(params[1]);
           datagramResults.incrementAndGet();
         }
         return null;
@@ -1142,14 +1175,15 @@ public class ConnectionLifecycleTest {
       events.emit(ServerEvent.DATAGRAM_CHANNEL_REQUEST_ACCESS, datagramChannel, REMOTE_ADDRESS, message);
       assertTrue(started.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
       var stream = mock(ConnectionContext.class);
-      when(stream.isStream()).thenReturn(true);
+      when(stream.getTransportKind()).thenReturn(TransportKind.STREAM);
       var browser = mock(ConnectionContext.class);
-      when(browser.isMessage()).thenReturn(true);
+      when(browser.getTransportKind()).thenReturn(TransportKind.MESSAGE);
       events.emit(ServerEvent.CONNECTION_REQUESTED, stream, message);
       events.emit(ServerEvent.CONNECTION_REQUESTED, browser, message);
       events.emit(ServerEvent.DATAGRAM_CHANNEL_REQUEST_ACCESS, datagramChannel, REMOTE_ADDRESS, message);
 
-      verify(stream).close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
+      verify(stream, times(finalReply ? 0 : 1)).close(
+          ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
       verify(browser).close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
       verify(connection, never()).close(any(), any());
       verify(networkReaderStatistic, times(4)).updateReadDroppedPackets(1);

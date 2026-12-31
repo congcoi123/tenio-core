@@ -30,7 +30,7 @@ import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -87,7 +87,7 @@ class RecoveryRetentionTest {
     void enrollmentSelectsRecoveryOrLegacyRetention(boolean enrolled, boolean legacyKeep,
                                                     ConnectionDisconnectMode reason, boolean retained) throws Exception {
         var player = RecoveryManagerTest.player("alice");
-        Connection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ConnectionContext.class);
         var players = mock(PlayerManager.class);
         var api = mock(ServerApi.class);
         when(connection.getName()).thenReturn("alice");
@@ -102,7 +102,7 @@ class RecoveryRetentionTest {
             processor.setKeepPlayerOnDisconnection(legacyKeep);
             processor.configureRecovery(manager, policy);
             var method = ConnectionLifecycleImpl.class.getDeclaredMethod("processConnectionWillBeClosed",
-                    Connection.class, ConnectionDisconnectMode.class, PlayerDisconnectMode.class);
+                    ReliableConnection.class, ConnectionDisconnectMode.class, PlayerDisconnectMode.class);
             method.setAccessible(true);
             var playerReason = reason == ConnectionDisconnectMode.CLIENT_REQUEST
                     ? PlayerDisconnectMode.CLIENT_REQUEST
@@ -135,7 +135,7 @@ class RecoveryRetentionTest {
         var player = RecoveryManagerTest.player("alice");
         var connection = ConnectionImpl.newInstance();
         ConnectionContext.require(connection).configureConnectionManager(mock(ConnectionManager.class));
-        ConnectionContext.require(connection).setAssociatedToPlayer(Connection.AssociatedState.DONE);
+        ConnectionContext.require(connection).setAssociatedToPlayer(ReliableConnection.AssociatedState.DONE);
         ConnectionContext.require(connection).prepareForReplacement();
         assertFalse(ConnectionContext.require(connection).beginPlayerAssociationClose());
         var players = mock(PlayerManager.class);
@@ -147,7 +147,7 @@ class RecoveryRetentionTest {
             processor.setPlayerManager(players);
             processor.configureRecovery(manager, policy);
             var method = ConnectionLifecycleImpl.class.getDeclaredMethod("processConnectionWillBeClosed",
-                    Connection.class, ConnectionDisconnectMode.class, PlayerDisconnectMode.class);
+                    ReliableConnection.class, ConnectionDisconnectMode.class, PlayerDisconnectMode.class);
             method.setAccessible(true);
             method.invoke(processor, connection, ConnectionDisconnectMode.RECONNECTION, PlayerDisconnectMode.RECONNECTION);
             verify(player, never()).clean();

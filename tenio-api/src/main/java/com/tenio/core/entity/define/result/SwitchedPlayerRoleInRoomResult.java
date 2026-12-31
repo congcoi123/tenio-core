@@ -25,33 +25,32 @@ THE SOFTWARE.
 package com.tenio.core.entity.define.result;
 
 /**
- * The results when a player tried to switch to a spectator and vice versa.
+ * Describes the outcome of switching a room member between participant and spectator roles.
+ * The requested direction identifies the target role; capacity and slot failures are distinct.
  */
 public enum SwitchedPlayerRoleInRoomResult {
 
     /**
-     * Success.
+     * The role switch completed successfully.
      */
     SUCCESS,
     /**
-     * The player fails to switch its role cause it is not in the room anymore.
+     * The supplied Player instance is no longer a registered member of the room.
+     *
+     * @since 2.0.0
      */
-    PLAYER_WAS_NOT_IN_ROOM,
+    PLAYER_NOT_IN_ROOM,
     /**
-     * The player fails to switch to be a spectator cause there is no slot available in the room.
+     * The requested participant or spectator role has reached its configured capacity.
+     *
+     * @since 2.0.0
      */
-    SWITCH_NO_SPECTATOR_SLOTS_AVAILABLE,
+    TARGET_ROLE_FULL,
     /**
-     * The spectator fails to switch to be a participant cause there is no slot available in the room.
+     * The requested explicit participant slot is invalid or occupied, even though participant
+     * capacity remains available.
+     *
+     * @since 2.0.0
      */
-    SWITCH_NO_PARTICIPANT_SLOTS_AVAILABLE,
-    /**
-     * The player fails to switch to spectator cause it try to occupy an invalid slot in the room.
-     */
-    SLOT_UNAVAILABLE_IN_ROOM;
-
-    @Override
-    public String toString() {
-        return this.name();
-    }
+    TARGET_SLOT_UNAVAILABLE
 }

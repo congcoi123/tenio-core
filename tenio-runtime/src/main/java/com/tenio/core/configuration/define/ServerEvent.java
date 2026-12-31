@@ -264,10 +264,5 @@ public enum ServerEvent {
    *
    * @see EventServerTeardown
    */
-  SERVER_TEARDOWN;
-
-  @Override
-  public String toString() {
-    return this.name();
-  }
+  SERVER_TEARDOWN
 }

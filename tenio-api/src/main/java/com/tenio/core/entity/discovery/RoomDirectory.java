@@ -95,6 +95,7 @@ public interface RoomDirectory extends AutoCloseable {
      * Public directory event types.
      */
     enum Kind {
+
         /**
          * Newly visible room.
          */

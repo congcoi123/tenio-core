@@ -35,7 +35,7 @@ import static org.mockito.Mockito.when;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -52,6 +52,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
+import com.tenio.core.network.entity.connection.internal.DatagramConnectionContext;
 
 /**
  * Exercises provider-neutral message admission, rejection, outbound ownership, and close ordering.
@@ -185,13 +186,16 @@ class MessageEndpointTest {
     when(manager.getConnectionBinding(1L)).thenReturn(Optional.of(binding));
     when(physical.getId()).thenReturn(1L);
     when(physical.isActivated()).thenReturn(true);
-    when(physical.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
-    when(physical.hasDatagramRoute()).thenReturn(true);
+    when(physical.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
+    var datagram = mock(DatagramConnectionContext.class);
+    when(datagram.isAvailable()).thenReturn(true);
+    when(physical.getDatagramConnection()).thenReturn(Optional.of(datagram));
     when(physical.namedReliableScope()).thenReturn(scope);
-    when(physical.getReliableRemoteAddress()).thenReturn(remote);
-    when(physical.getDatagramRemoteAddress()).thenReturn(remote);
+    when(physical.getRemoteAddress()).thenReturn(remote);
+    when(datagram.getRemoteAddress()).thenReturn(remote);
     when(sender.isAvailable()).thenReturn(true);
-    when(physical.fetchDatagramChannel()).thenReturn(scope.sender(sender));
+    var scoped = scope.sender(sender);
+    when(datagram.sender()).thenReturn(scoped);
     when(packet.getRecipients()).thenReturn(List.of(physical));
     when(packet.deepCopy()).thenReturn(copy);
     when(encoder.encode(copy)).thenReturn(copy);

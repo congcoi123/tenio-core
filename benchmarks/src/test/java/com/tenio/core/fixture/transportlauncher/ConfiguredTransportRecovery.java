@@ -31,13 +31,14 @@ import com.tenio.common.data.zero.ZeroMap;
 import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.internal.PlayerOwnership;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.recovery.RecoveryPolicy;
 import com.tenio.core.server.ServerImpl;
 import java.util.Objects;
 import java.util.function.Supplier;
+import com.tenio.core.network.define.TransportKind;
 
 /** Opt-in test-only recovery authority; tokens never leave the disposable loopback fixture. */
 @Component(profile = "recovery-fixture")
@@ -58,7 +59,7 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
   static final String LOGICAL_MARKER = "fixture-logical-marker";
 
   @Override
-  public Credentials credentials(Connection connection, DataCollection message) {
+  public Credentials credentials(ReliableConnection connection, DataCollection message) {
     if (message instanceof ZeroMap map && "recover-resume".equals(map.getString("proof"))) {
       return new Credentials(map.getString("identity"), map.getString("token"),
           map.getInteger("cursor"));
@@ -80,14 +81,14 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
   }
 
   @Override
-  public void recover(Player player, Connection connection, Supplier<RecoveryManager.Result> capture) {
+  public void recover(Player player, ReliableConnection connection, Supplier<RecoveryManager.Result> capture) {
     synchronized (player) {
       resumed(player, connection, capture.get());
     }
   }
 
   @Override
-  public void resumed(Player player, Connection connection, RecoveryManager.Result result) {
+  public void resumed(Player player, ReliableConnection connection, RecoveryManager.Result result) {
     var room = player.getCurrentRoom().orElseThrow();
     if (room.getOwner().orElseThrow() != player
         || room.getPlayerByIdentity(player.getIdentity()).orElseThrow() != player
@@ -108,7 +109,7 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
       throw new IllegalStateException("Recovery snapshot lost the original connection");
     }
     DataCollection reply;
-    if (connection.isMessage()) {
+    if ((connection.getTransportKind() == TransportKind.MESSAGE)) {
       var webReply = DataUtility.newMsgMap().putString("proof", "recover-resumed")
           .putString("token", result.token()).putString("identity", player.getIdentity())
           .putString("logical", marker).putString("physical", physical);

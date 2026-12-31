@@ -106,7 +106,7 @@ final class ServerExtensionPointLogger extends SystemLogger {
                     if (configuration instanceof CoreConfiguration core && !core.configuredDatagrams().isEmpty()
                     && (datagramPolicy == null || datagramPolicy.getClass() == DefaultDatagramPacketPolicy.class)) {
                 warnings.add("DatagramPacketPolicy: Datagram listener is configured without an application override. Using DefaultDatagramPacketPolicy"
-                        + " (ZeroMap/MsgPackMap: integer 'u' and nested 'd'; ZeroArray: last integer is the convey ID)."
+                        + " (ZeroMap/MsgPackMap: integer 'u' and nested 'd'; ZeroArray: last integer is the routing ID)."
                         + " Check this default implementation or implement your own DatagramPacketPolicy.");
             }
             if (commandPolicy == null && commands != null && !commands.getHandlers().isEmpty()) {

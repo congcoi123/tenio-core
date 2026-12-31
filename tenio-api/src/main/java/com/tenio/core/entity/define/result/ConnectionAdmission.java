@@ -25,7 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.entity.define.result;
 
 import com.tenio.common.data.DataCollection;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.ConnectionRefusal;
 
 import java.util.Objects;
@@ -35,7 +35,8 @@ import java.util.Optional;
  * Outcome of a connection establishment attempt, before Player authentication.
  * Every non-success result is a refusal. A pre-registration refusal carries immutable peer metadata
  * instead of a registered connection. An accepted admission or a post-registration capacity refusal
- * carries the connection and, if available, its initial request.
+ * carries the connection and, if available, its initial request. Only registered refusals
+ * can request a final reliable response through ConnectionResponse.writeThenClose().
  *
  * @param <D>        initial message data type
  * @param result     establishment outcome
@@ -45,7 +46,7 @@ import java.util.Optional;
  * @since 2.0.0
  */
 public record ConnectionAdmission<D extends DataCollection>(
-    ConnectionEstablishedResult result, Optional<Connection> connection,
+    ConnectionEstablishedResult result, Optional<ReliableConnection> connection,
     Optional<D> message, Optional<ConnectionRefusal> refusal) {
 
     /**
@@ -83,22 +84,23 @@ public record ConnectionAdmission<D extends DataCollection>(
      * @param <D>        request data type
      * @return the outcome
      */
-    public static <D extends DataCollection> ConnectionAdmission<D> accepted(Connection connection, D message) {
+    public static <D extends DataCollection> ConnectionAdmission<D> accepted(ReliableConnection connection, D message) {
         return new ConnectionAdmission<>(ConnectionEstablishedResult.SUCCESS, Optional.of(connection),
             Optional.ofNullable(message), Optional.empty());
     }
 
     /**
      * Reports a refused admission after registration because the server reached Player capacity.
-     * The connection is available for a final response, but application login must not proceed.
+     * The connection is available for a final reliable response via ConnectionResponse.writeThenClose(),
+     * but application login must not proceed.
      *
      * @param connection the registered connection that will be closed
      * @param message    the initial request, if any
      * @param <D>        request data type
      * @return the refused outcome
      */
-    public static <D extends DataCollection> ConnectionAdmission<D> refused(Connection connection, D message) {
-        return new ConnectionAdmission<>(ConnectionEstablishedResult.REACHED_MAX_CONNECTION, Optional.of(connection),
+    public static <D extends DataCollection> ConnectionAdmission<D> refused(ReliableConnection connection, D message) {
+        return new ConnectionAdmission<>(ConnectionEstablishedResult.REACHED_MAX_PLAYERS, Optional.of(connection),
             Optional.ofNullable(message), Optional.empty());
     }
 
@@ -111,7 +113,7 @@ public record ConnectionAdmission<D extends DataCollection>(
      * @return the refused outcome
      * @since 2.0.0
      */
-    public static <D extends DataCollection> ConnectionAdmission<D> admissionCapacityRefused(Connection connection,
+    public static <D extends DataCollection> ConnectionAdmission<D> admissionCapacityRefused(ReliableConnection connection,
             D message) {
         return new ConnectionAdmission<>(ConnectionEstablishedResult.REACHED_MAX_CONCURRENT_ADMISSIONS,
                 Optional.of(connection), Optional.ofNullable(message), Optional.empty());

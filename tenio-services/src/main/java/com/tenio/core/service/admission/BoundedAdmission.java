@@ -33,8 +33,12 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Starts one virtual thread per accepted admission, with no pending-request queue.
- * Capacity counts actual live tasks, including a task that ignores interruption.
- * An inactive, full or closed admission service rejects synchronously.
+ * Capacity counts actual live tasks, including a task blocked on application I/O or ignoring
+ * interruption. In the runtime, one shared instance admits initial reliable login, recovery
+ * and Datagram companion-authentication tasks. Established application commands, connections
+ * waiting for input, and retained Players are not admission tasks. Capacity is released in
+ * the task's finally block when it exits, not when a Connection or Player is detached.
+ * An inactive, full or closed service rejects synchronously; inactive and closed are not saturation.
  *
  * @since 2.0.0
  */

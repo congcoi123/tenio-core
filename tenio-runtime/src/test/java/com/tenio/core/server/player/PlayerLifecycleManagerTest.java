@@ -37,7 +37,7 @@ import static org.mockito.Mockito.when;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.internal.PlayerOwnership;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.entity.internal.PlayerIncarnation;
 import com.tenio.core.transport.binding.ConnectionBinding;
@@ -235,12 +235,12 @@ class PlayerLifecycleManagerTest {
         assertTrue(PlayerOwnership.incarnationOf(player).isEmpty());
     }
 
-    private static Connection attachPhysical(Player player, long connectionId) {
-        Connection connection = mock(ConnectionContext.class);
+    private static ReliableConnection attachPhysical(Player player, long connectionId) {
+        ReliableConnection connection = mock(ConnectionContext.class);
         when(connection.getId()).thenReturn(connectionId);
         when(connection.getName()).thenReturn(player.getIdentity());
         when(connection.isActivated()).thenReturn(true);
-        when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+        when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
         PlayerOwnership.require(player).setConnection(connection);
         return connection;
     }

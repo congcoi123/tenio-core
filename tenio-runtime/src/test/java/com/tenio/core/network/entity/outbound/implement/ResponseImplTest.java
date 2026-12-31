@@ -39,7 +39,7 @@ import static org.mockito.Mockito.when;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataType;
 import com.tenio.core.entity.Player;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
@@ -53,6 +53,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
+import com.tenio.core.network.entity.connection.DatagramConnection;
 
 /**
  * Exercises response impl behavior through {@code testNewInstance}, {@code testNewInstanceCreatesNonNull}, {@code
@@ -199,9 +200,9 @@ class ResponseImplTest {
      */
     @Test
     void testSetRecipientStreamGoesToReliableConnections() {
-        Connection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ConnectionContext.class);
         when(connection.hasReliableRoute()).thenReturn(true);
-        when(connection.hasDatagramRoute()).thenReturn(false);
+        when(connection.getDatagramConnection()).thenReturn(Optional.empty());
 
         response.setRecipientConnection(connection);
 
@@ -215,9 +216,11 @@ class ResponseImplTest {
      */
     @Test
     void testSetRecipientConnectionStreamWithDatagramAndPrioritizedDatagramGoesToDatagramConnections() {
-        Connection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ConnectionContext.class);
         when(connection.hasReliableRoute()).thenReturn(true);
-        when(connection.hasDatagramRoute()).thenReturn(true);
+        var connectionDatagram = mock(DatagramConnection.class);
+        when(connectionDatagram.isAvailable()).thenReturn(true);
+        when(connection.getDatagramConnection()).thenReturn(Optional.of(connectionDatagram));
 
         response.route(DeliveryRoute.PREFER_DATAGRAM).setRecipientConnection(connection);
 
@@ -231,9 +234,11 @@ class ResponseImplTest {
      */
     @Test
     void testSetRecipientConnectionStreamWithDatagramAndOnlyDatagramGoesToDatagramConnections() {
-        Connection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ConnectionContext.class);
         when(connection.hasReliableRoute()).thenReturn(true);
-        when(connection.hasDatagramRoute()).thenReturn(true);
+        var connectionDatagram = mock(DatagramConnection.class);
+        when(connectionDatagram.isAvailable()).thenReturn(true);
+        when(connection.getDatagramConnection()).thenReturn(Optional.of(connectionDatagram));
 
         response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(connection);
 
@@ -247,9 +252,9 @@ class ResponseImplTest {
      */
     @Test
     void testSetRecipientConnectionWithoutDatagramIsIgnoredWhenOnlyDatagram() {
-        Connection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ConnectionContext.class);
         when(connection.hasReliableRoute()).thenReturn(true);
-        when(connection.hasDatagramRoute()).thenReturn(false);
+        when(connection.getDatagramConnection()).thenReturn(Optional.empty());
 
         response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(connection);
 
@@ -262,7 +267,7 @@ class ResponseImplTest {
      */
     @Test
     void testSetRecipientMessageIsIgnoredWhenOnlyDatagram() {
-        Connection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ConnectionContext.class);
 
         when(connection.hasReliableRoute()).thenReturn(true);
 
@@ -277,7 +282,7 @@ class ResponseImplTest {
      */
     @Test
     void testSetRecipientMessageGoesToReliableConnections() {
-        Connection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ConnectionContext.class);
 
         when(connection.hasReliableRoute()).thenReturn(true);
 
@@ -293,14 +298,12 @@ class ResponseImplTest {
      */
     @Test
     void preferredDatagramFallsBackWithoutConsultingProtocol() {
-        Connection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ConnectionContext.class);
         when(connection.hasReliableRoute()).thenReturn(true);
         response.route(DeliveryRoute.PREFER_DATAGRAM).setRecipientConnection(connection);
         assertEquals(List.of(connection), response.getRecipientReliableConnections());
         assertNull(response.getRecipientDatagramConnections());
-        verify(connection, never()).isStream();
-        verify(connection, never()).isMessage();
-        verify(connection, never()).hasDatagramAssociation();
+        verify(connection, never()).getTransportKind();
     }
 
     /**
@@ -308,12 +311,12 @@ class ResponseImplTest {
      */
     @Test
     void testSetRecipientConnectionsAddsMultiple() {
-        Connection s1 = mock(ConnectionContext.class);
-        Connection s2 = mock(ConnectionContext.class);
+        ReliableConnection s1 = mock(ConnectionContext.class);
+        ReliableConnection s2 = mock(ConnectionContext.class);
         when(s1.hasReliableRoute()).thenReturn(true);
-        when(s1.hasDatagramRoute()).thenReturn(false);
+        when(s1.getDatagramConnection()).thenReturn(Optional.empty());
         when(s2.hasReliableRoute()).thenReturn(true);
-        when(s2.hasDatagramRoute()).thenReturn(false);
+        when(s2.getDatagramConnection()).thenReturn(Optional.empty());
 
         response.setRecipientConnections(List.of(s1, s2));
 
@@ -349,7 +352,7 @@ class ResponseImplTest {
     @Test
     void playerWithPhysicalConnectionButNoLogicalAuthenticationCannotRoute() {
         Player player = mock(Player.class);
-        Connection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ConnectionContext.class);
         when(player.getConnection()).thenReturn(Optional.of(connection));
         response.setRecipientPlayer(player);
         response.prepareRecipients(mockServer, false);
@@ -392,7 +395,7 @@ class ResponseImplTest {
     void unassociatedAddressCannotAcquireLaterPhysicalConnection() {
         Player player = mock(Player.class);
         response.setRecipientPlayer(player);
-        Connection lateConnection = mock(ConnectionContext.class);
+        ReliableConnection lateConnection = mock(ConnectionContext.class);
         when(player.getConnection()).thenReturn(Optional.of(lateConnection));
         response.prepareRecipients(mockServer, false);
         assertNull(response.getRecipientReliableConnections());

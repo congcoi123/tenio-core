@@ -25,7 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.handler.event;
 
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 
 /**
  * When a connection is about to be closed on the server.
@@ -40,5 +40,5 @@ public interface EventConnectionWillBeClosed {
      * @param connection the physical connection that is about to be closed
      * @param mode       the reason that the player's connection is being closed
      */
-    void onConnectionWillBeClosed(Connection connection, PlayerDisconnectMode mode);
+    void onConnectionWillBeClosed(ReliableConnection connection, PlayerDisconnectMode mode);
 }

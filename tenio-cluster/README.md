@@ -35,7 +35,10 @@
 ## Usage
 
 Add the optional artifact to a peer application alongside tenio-runtime.
-See the [Cluster configuration guide](../docs/cluster.md).
+See the [Cluster configuration and usage guide](../docs/cluster.md) for reciprocal peer setup,
+certificate pinning, asynchronous request/response, demand-driven snapshots and application-level
+failure handling. The companion `tenio-examples` repository includes a dedicated Cluster Messaging
+example (Example 19, `docs/example19.md`) with two JVMs, complete configurations and runnable scripts.
 
 ## Verification
 

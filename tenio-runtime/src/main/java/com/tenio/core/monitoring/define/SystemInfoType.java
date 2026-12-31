@@ -88,9 +88,4 @@ public enum SystemInfoType {
   public final String getValue() {
     return this.value;
   }
-
-  @Override
-  public String toString() {
-    return this.name();
-  }
 }

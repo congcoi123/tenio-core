@@ -24,16 +24,16 @@ THE SOFTWARE.
 
 package com.tenio.core.entity.internal;
 
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 
 /**
  * Internal capability used by the default player and runtime to publish the physical
  * association. The same connection instance provides this capability; handlers
- * receive only the public Connection contract.
+ * receive only the public ReliableConnection contract.
  *
  * @since 2.0.0
  */
-public interface ConnectionOwnership extends Connection {
+public interface ConnectionOwnership extends ReliableConnection {
 
     /**
      * Requires a connection that supports framework-owned association publication.
@@ -42,11 +42,11 @@ public interface ConnectionOwnership extends Connection {
      * @return the same connection with its ownership capability
      * @throws IllegalArgumentException if the connection supports metadata only
      */
-    static ConnectionOwnership require(Connection connection) {
+    static ConnectionOwnership require(ReliableConnection connection) {
         if (connection instanceof ConnectionOwnership ownership) {
             return ownership;
         }
-        throw new IllegalArgumentException("Connection has no association ownership capability");
+        throw new IllegalArgumentException("ReliableConnection has no association ownership capability");
     }
 
     /**

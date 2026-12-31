@@ -38,6 +38,11 @@ ServerApi, Player, Room, Channel and Connection contracts, room settings,
 default slot/credential policies, responses, provider-neutral event
 callbacks, recovery policy/results, annotations, replication and room discovery.
 Room implementations own their membership through the `Room` contract.
+Both application-managed reconnection events and `RecoveryPolicy`/`RecoveryManager`
+contracts are available to applications; see the [reconnection guide](../docs/reconnection.md).
+`SwitchedPlayerRoleInRoomResult` distinguishes absent membership, target role
+capacity and explicit participant slot availability. Both directional role-switch
+events use this shared result. See the [room role switching guide](../docs/framework-services.md#room-role-switching).
 Uses the JDK and TenIO Common for shared data messages and room-builder logging.
 No runtime or transport-provider dependency. Application registration annotations, including `EventHandler` and `Setting`, are API contracts.
 `EventPlayerRequestRejected` and `PlayerRequestRejectionReason` describe optional
@@ -47,12 +52,18 @@ The Cluster request contract provides immutable payloads, exact route
 identifiers and an asynchronous peer request handler. These types can be used
 with the API JAR alone. The optional provider and its startup settings are described in the [Cluster guide](../docs/cluster.md).
 
-Connection exposes provider-neutral metadata and explicit close, not native
-handles, decoder state, mutable queues, association publication or transport
-accounting. Player exposes its authenticated incarnation ID and optional Connection without ownership setters.
-Ordinary responses address Player; control replies address Connection.
-`TransportKind` classifies Stream, Message and Datagram framing boundaries without exposing a fixed list of provider implementations. The primary kind is available via `getTransportKind()`; the `hasDatagramAssociation()` flag is distinct from current route availability. Connection reports reliable and available datagram routes; applications choose
-DeliveryRoute without inspecting the concrete transport. `ServerApi.getDatagramPort(Connection)` advertises an available separately bound companion only for the exact live connection; it does not imply peer authentication. See the [lifecycle guide](../docs/lifecycle/README.md) and [transport relationships](../docs/transports/README.md).
+`Connection` exposes common read-only identity, peer, kind and activation.
+`ReliableConnection` adds the authenticated primary route's lifecycle, close
+and accounting; its concrete public subtypes are `StreamConnection` and
+`MessageConnection`. `Player.getConnection()` exposes an optional reliable
+connection without ownership setters. The optional `DatagramConnection`
+exposes its own immutable peer, routing identifier (`getRoutingId()`) and exact reliable owner;
+absence is represented by `Optional.empty()`, not a sentinel. Availability
+is advisory and distinct from attachment. Ordinary responses address Player;
+control replies address the exact reliable owner. Applications choose
+`DeliveryRoute` independently of the provider. `ServerApi.getDatagramPort(ReliableConnection)`
+advertises an available separately bound companion only for the exact live
+reliable route; it does not imply peer authentication. See the [lifecycle guide](../docs/lifecycle/README.md) and [transport relationships](../docs/transports/README.md).
 Use server operations for login, logout and recovery. Connection admission
 results and packet-write callbacks use API values. Cluster event interfaces
 and peer messaging contracts do not depend on the optional implementation.
@@ -66,7 +77,7 @@ server Player or live admission capacity retains the registered Connection for a
 runtime closes it; `refusal()` is empty because it describes pre-registration peers only.
 No expected address-policy rejection is exposed as an exception. Datagram access
 also reports `REACHED_MAX_CONCURRENT_ADMISSIONS` before validation, with null Player
-and an empty convey ID. Capacity observers must be nonblocking and thread-safe.
+and an null `DatagramConnection`. Capacity observers must be nonblocking and thread-safe.
 
 `EventWriteMessageToConnection` uses the API Packet contract.
 No concrete provider facade crosses this application boundary.

@@ -26,7 +26,7 @@ package com.tenio.core.server.player;
 
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.internal.PlayerOwnership;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.entity.internal.PlayerIncarnation;
 import com.tenio.core.entity.internal.PlayerIncarnationRegistry.Binding;
@@ -67,7 +67,7 @@ public final class PlayerLifecycleManager {
      * @throws IllegalStateException if ownership cannot be published, or the identity already exists
      * @throws NullPointerException if the player is null
      */
-    public PlayerIncarnation login(Player player, Connection connection, ConnectionBinding physical) {
+    public PlayerIncarnation login(Player player, ReliableConnection connection, ConnectionBinding physical) {
         Objects.requireNonNull(player, "player");
         PlayerOwnership ownership = PlayerOwnership.require(player);
         synchronized (player) {
@@ -104,7 +104,7 @@ public final class PlayerLifecycleManager {
      * @param physical the registered provider binding
      * @return whether the exact current logical owner was attached
      */
-    public boolean attach(Player player, Connection connection, ConnectionBinding physical) {
+    public boolean attach(Player player, ReliableConnection connection, ConnectionBinding physical) {
         synchronized (player) {
             if (!eligible(player, connection, physical)) {
                 return false;
@@ -132,10 +132,10 @@ public final class PlayerLifecycleManager {
         }
     }
 
-    private static boolean eligible(Player player, Connection connection, ConnectionBinding physical) {
+    private static boolean eligible(Player player, ReliableConnection connection, ConnectionBinding physical) {
         return connection != null && physical != null && player.getConnection().orElse(null) == connection
                 && Objects.equals(player.getIdentity(), connection.getName()) && connection.isActivated()
-                && connection.isAssociatedToPlayer(Connection.AssociatedState.DONE);
+                && connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE);
     }
 
     /**
@@ -164,7 +164,7 @@ public final class PlayerLifecycleManager {
      * @param connection the captured connection being logged out
      * @return whether that exact owner was detached
      */
-    public boolean detach(Player player, Connection connection) {
+    public boolean detach(Player player, ReliableConnection connection) {
         synchronized (player) {
             PlayerIncarnation logical = PlayerOwnership.incarnationOf(player).orElse(null);
             return logical != null && currentBinding(player.getIdentity())
@@ -182,7 +182,7 @@ public final class PlayerLifecycleManager {
      * @param connection the connection sending the packet
      * @return whether the exact player and connection are still current
      */
-    public boolean isCurrent(Player player, Connection connection) {
+    public boolean isCurrent(Player player, ReliableConnection connection) {
         PlayerIncarnation logical = PlayerOwnership.incarnationOf(player).orElse(null);
         return logical != null && player.getConnection().orElse(null) == connection
                 && registry.currentBinding(player.getIdentity())
@@ -226,11 +226,11 @@ public final class PlayerLifecycleManager {
      * @return whether the exact generation remains eligible
      * @since 2.0.0
      */
-    public boolean isCurrent(Player player, Connection connection, Binding expected) {
+    public boolean isCurrent(Player player, ReliableConnection connection, Binding expected) {
         return expected != null && PlayerOwnership.incarnationOf(player).orElse(null) == expected.incarnation()
                 && player.getConnection().orElse(null) == connection
                 && connection.getId() == expected.physicalConnectionId()
-                && connection.isActivated() && connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)
+                && connection.isActivated() && connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)
                 && registry.matches(expected);
     }
 
@@ -244,11 +244,11 @@ public final class PlayerLifecycleManager {
      * @return the exact currently eligible physical connection, or empty
      * @since 2.0.0
      */
-    public Optional<Connection> resolve(Player player, Binding expected, ConnectionManager connections) {
+    public Optional<ReliableConnection> resolve(Player player, Binding expected, ConnectionManager connections) {
         if (expected == null || connections == null) {
             return Optional.empty();
         }
-        Connection physical = connections.getConnectionById(expected.physicalConnectionId());
+        ReliableConnection physical = connections.getConnectionById(expected.physicalConnectionId());
         if (physical == null || !isCurrent(player, physical, expected)) {
             return Optional.empty();
         }

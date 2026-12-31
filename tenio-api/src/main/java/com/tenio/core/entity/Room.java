@@ -407,34 +407,31 @@ public interface Room extends RoomSummarySource {
     void removePlayer(Player player) throws RemovedNonExistentPlayerException;
 
     /**
-     * Changes a player's role from "participant" to "spectator" in the room.
+     * Changes a participant to a spectator and releases its participant slot.
      *
-     * @param player the changing {@link Player}
-     * @throws SwitchedPlayerRoleInRoomException when the changing could not be done
+     * @param player the current room member
+     * @throws SwitchedPlayerRoleInRoomException if the member is absent or spectator capacity is exhausted
      */
     void switchParticipantToSpectator(Player player) throws SwitchedPlayerRoleInRoomException;
 
     /**
-     * Changes a player's role from "spectator" to "participant" in the room.
+     * Changes a spectator to a participant, reserving a participant slot.
      *
-     * @param player     the changing {@link Player}
-     * @param targetSlot a new slot position ({@code integer} value) set to the player in the
-     *                   room
-     * @throws SwitchedPlayerRoleInRoomException when the changing could not be done
+     * @param player     the current room member
+     * @param targetSlot the requested participant slot, or {@link Room#DEFAULT_SLOT} for automatic selection
+     * @throws SwitchedPlayerRoleInRoomException if the member is absent, participant capacity is exhausted,
+     *                                           or the explicit slot is invalid or occupied
      */
-    void switchSpectatorToParticipant(Player player, int targetSlot)
-        throws SwitchedPlayerRoleInRoomException;
+    void switchSpectatorToParticipant(Player player, int targetSlot) throws SwitchedPlayerRoleInRoomException;
 
     /**
-     * Changes a player's role from "spectator" to "participant" without consideration of its slot
-     * position in the room.
+     * Changes a spectator to a participant with automatic slot selection.
      *
-     * @param player the changing {@link Player}
-     * @throws SwitchedPlayerRoleInRoomException when the changing could not be done
+     * @param player the current room member
+     * @throws SwitchedPlayerRoleInRoomException if the member is absent or participant capacity is exhausted
      * @see Room#DEFAULT_SLOT
      */
-    default void switchSpectatorToParticipant(Player player)
-        throws SwitchedPlayerRoleInRoomException {
+    default void switchSpectatorToParticipant(Player player) throws SwitchedPlayerRoleInRoomException {
         switchSpectatorToParticipant(player, Room.DEFAULT_SLOT);
     }
 
@@ -516,8 +513,7 @@ public interface Room extends RoomSummarySource {
      * @param roomPlayerSlotGeneratedStrategy an implementation of
      *                                        {@link RoomPlayerSlotGeneratedStrategy}
      */
-    void configurePlayerSlotGeneratedStrategy(
-        RoomPlayerSlotGeneratedStrategy roomPlayerSlotGeneratedStrategy);
+    void configurePlayerSlotGeneratedStrategy(RoomPlayerSlotGeneratedStrategy roomPlayerSlotGeneratedStrategy);
 
     /**
      * Sets a strategy to validate credentials used to allow players get in the room.
@@ -525,8 +521,7 @@ public interface Room extends RoomSummarySource {
      * @param roomCredentialValidatedStrategy an implementation of
      *                                        {@link RoomCredentialValidatedStrategy}
      */
-    void configureRoomCredentialValidatedStrategy(
-        RoomCredentialValidatedStrategy roomCredentialValidatedStrategy);
+    void configureRoomCredentialValidatedStrategy(RoomCredentialValidatedStrategy roomCredentialValidatedStrategy);
 
     /**
      * Clears all information related to the room.

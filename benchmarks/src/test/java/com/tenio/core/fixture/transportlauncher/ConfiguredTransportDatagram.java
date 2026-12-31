@@ -29,13 +29,14 @@ import com.tenio.common.data.DataUtility;
 import com.tenio.common.data.zero.ZeroMap;
 import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.entity.Player;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.entity.define.result.AccessDatagramChannelResult;
 import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidation;
 import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidationResult;
-import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.server.ServerImpl;
 import java.util.Optional;
+import com.tenio.core.network.entity.connection.DatagramConnection;
 
 /** Verifies a real UDP access request reaches Core and rejects a nonexistent player. */
 @Component
@@ -48,6 +49,9 @@ public final class ConfiguredTransportDatagram
      */
     public ConfiguredTransportDatagram() {
     }
+
+  /** Value used only in the fixture application response when admission fails. */
+  private static final int REFUSED_ROUTING_ID = -1;
 
   @Override
   public Optional<Player> onAccessDatagramChannelRequestValidation(DataCollection message) {
@@ -63,10 +67,10 @@ public final class ConfiguredTransportDatagram
   }
 
   @Override
-  public void onAccessDatagramChannelRequestValidationResult(Player player, int udpConv,
-      AccessDatagramChannelResult result) {
+  public void onAccessDatagramChannelRequestValidationResult(Player player,
+      DatagramConnection datagram, AccessDatagramChannelResult result) {
     if (player == null) {
-      if (udpConv != Connection.EMPTY_DATAGRAM_CONVEY_ID
+      if (datagram != null
           || result != AccessDatagramChannelResult.PLAYER_NOT_FOUND) {
         throw new IllegalStateException("Unexpected UDP fixture result");
       }
@@ -74,21 +78,23 @@ public final class ConfiguredTransportDatagram
       return;
     }
     // Access results use the current reliable route's format.
-    var connection = player.getConnection().orElse(null);
+    var connection = datagram == null ? player.getConnection().orElse(null)
+        : datagram.getReliableConnection();
     if (connection == null) {
-      if (udpConv != Connection.EMPTY_DATAGRAM_CONVEY_ID
+      if (datagram != null
           || result != AccessDatagramChannelResult.CONNECTION_NOT_FOUND) {
         throw new IllegalStateException("Unexpected detached UDP fixture result");
       }
       return;
     }
+    int udpRoutingId = datagram == null ? REFUSED_ROUTING_ID : datagram.getRoutingId();
     DataCollection response;
-    if (connection.isMessage()) {
+    if (connection.getTransportKind() == TransportKind.MESSAGE) {
       var web = DataUtility.newMsgMap().putString("result", result.name());
-      web.putInteger("convey", udpConv);
+      web.putInteger("routing", udpRoutingId);
       response = web;
     } else {
-      response = DataUtility.newZeroMap().putInteger("convey", udpConv)
+      response = DataUtility.newZeroMap().putInteger("routing", udpRoutingId)
           .putString("result", result.name());
     }
     ServerImpl.getInstance().write(ResponseImpl.newInstance().setContent(response)

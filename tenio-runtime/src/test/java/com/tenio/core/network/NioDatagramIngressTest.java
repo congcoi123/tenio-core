@@ -39,7 +39,7 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -59,6 +59,8 @@ import java.nio.channels.DatagramChannel;
 import java.util.concurrent.TimeUnit;
 import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.Test;
+import com.tenio.core.network.entity.connection.DatagramConnection;
+import java.util.Optional;
 
 /**
  * Verifies bounded NIO receive dispatch reaches the runtime decoder only for complete datagrams.
@@ -92,7 +94,7 @@ class NioDatagramIngressTest {
     var statistics = NetworkReaderStatistic.newInstance();
     var data = mock(DataCollection.class);
     when(decoder.decode(any(byte[].class))).thenReturn(data);
-    when(policy.applyPolicy(data)).thenReturn(Pair.of(-1, data));
+    when(policy.applyPolicy(data)).thenReturn(Pair.of(null, data));
     int port;
     try (var reserve = new DatagramSocket(0, InetAddress.getByName("127.0.0.1"))) {
       port = reserve.getLocalPort();
@@ -125,7 +127,7 @@ class NioDatagramIngressTest {
   }
 
   /**
-   * A known convey and remote address do not authorize a different named listener incarnation.
+   * A known routing ID and remote address do not authorize a different named listener incarnation.
    * The same listener may deliver through several real provider return routes.
    */
   @Test
@@ -149,10 +151,12 @@ class NioDatagramIngressTest {
     when(manager.getConnectionByDatagram(17)).thenReturn(connection);
     when(connection.isActivated()).thenReturn(true);
     when(connection.hasManagedStream()).thenReturn(true);
-    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
-    when(connection.hasDatagramAssociation()).thenReturn(true);
-    when(connection.getDatagramConveyId()).thenReturn(17);
-    when(connection.getDatagramRemoteAddress()).thenReturn(remote);
+    when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
+    var datagram = mock(DatagramConnection.class);
+    when(datagram.isActivated()).thenReturn(true);
+    when(datagram.getRoutingId()).thenReturn(17);
+    when(datagram.getRemoteAddress()).thenReturn(remote);
+    when(connection.getDatagramConnection()).thenReturn(Optional.of(datagram));
     when(connection.namedReliableScope()).thenReturn(correct);
 
     var wrong = new DatagramIngress(manager, decoder, policy, statistics, io, stale);

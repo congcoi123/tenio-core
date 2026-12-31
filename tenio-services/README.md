@@ -40,9 +40,12 @@ discovery implementations, operational and performance history.
 
 Depends on [tenio-api](../tenio-api/README.md) and TenIO Common for shared messages, logging and the player clock. Runtime wires the services. Services do not select transports or perform native I/O. DefaultRoom owns its identity index and publishes immutable member and role list
 snapshots. Room admission keeps the original Player and preserves its authentication,
-retention and connection state.
+retention and connection state. Both directions of role switching use the same
+capacity result (`TARGET_ROLE_FULL`); invalid or occupied explicit participant
+slots report `TARGET_SLOT_UNAVAILABLE`.
 The recovery implementation owns tokens, expiry and replay retention; runtime
-coordinates attachment and event delivery. The internal PlayerOwnership and
+coordinates attachment and event delivery. See the [reconnection guide](../docs/reconnection.md)
+for retention, token claims and snapshot/replay examples. The internal PlayerOwnership and
 ConnectionOwnership capabilities publish binding state on the same instances;
 custom players should extend DefaultPlayer or provide equivalent atomic ownership.
 

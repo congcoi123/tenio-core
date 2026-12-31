@@ -42,7 +42,10 @@ public interface EventSwitchSpectatorToParticipantResult<P extends Player, R ext
      *
      * @param player the considering {@link Player}
      * @param room   the player's {@link Room}
-     * @param result the result {@link SwitchedPlayerRoleInRoomResult} of processing
+     * @param result the switch outcome; {@link SwitchedPlayerRoleInRoomResult#TARGET_ROLE_FULL}
+     *               indicates exhausted participant capacity, while
+     *               {@link SwitchedPlayerRoleInRoomResult#TARGET_SLOT_UNAVAILABLE} indicates
+     *               an invalid or occupied requested participant slot
      */
     void onSwitchSpectatorToParticipantResult(P player, R room, SwitchedPlayerRoleInRoomResult result);
 }

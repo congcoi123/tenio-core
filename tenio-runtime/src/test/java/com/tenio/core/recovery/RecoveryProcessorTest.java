@@ -48,7 +48,7 @@ import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.define.TransportKind;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.datagram.DatagramChannelManager;
@@ -91,8 +91,8 @@ class RecoveryProcessorTest {
         var events = mock(EventManager.class);
         var api = mock(ServerApi.class);
         var player = RecoveryManagerTest.player("alice");
-        Connection connection = mock(ConnectionContext.class);
-        var playerConnection = new AtomicReference<Connection>();
+        ReliableConnection connection = mock(ConnectionContext.class);
+        var playerConnection = new AtomicReference<ReliableConnection>();
         var playerIncarnation = new AtomicReference<PlayerIncarnation>();
         when(player.getConnection()).thenAnswer(call -> Optional.ofNullable(playerConnection.get()));
         when(PlayerOwnership.require(player).getIncarnation()).thenAnswer(call -> Optional.ofNullable(playerIncarnation.get()));
@@ -101,14 +101,14 @@ class RecoveryProcessorTest {
                 playerIncarnation.compareAndSet(call.getArgument(0), call.getArgument(1)));
         when(connection.isActivated()).thenReturn(true);
         when(connection.getTransportKind()).thenReturn(transport);
-        when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING))
+        when(ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE, ReliableConnection.AssociatedState.DOING))
                 .thenReturn(true);
         when(ConnectionContext.require(connection).associatePlayer(player)).thenAnswer(call -> {
             playerConnection.set(connection);
             return true;
         });
         when(connection.getName()).thenReturn("alice");
-        when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+        when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
         when(connection.getId()).thenReturn(2L);
         var order = new ArrayList<String>();
         var token = new String[1];
@@ -118,13 +118,13 @@ class RecoveryProcessorTest {
                     }
 
                     @Override
-                    public Credentials credentials(Connection s, DataCollection message) {
+                    public Credentials credentials(ReliableConnection s, DataCollection message) {
                         assertEquals(transport, s.getTransportKind());
                         return new Credentials("alice", token[0], 0);
                     }
 
                     @Override
-                    public void resumed(Player p, Connection s, RecoveryManager.Result result) {
+                    public void resumed(Player p, ReliableConnection s, RecoveryManager.Result result) {
                         assertSame(player, p);
                         assertSame(connection, s);
                         assertNotNull(result.snapshot());
@@ -168,13 +168,13 @@ class RecoveryProcessorTest {
     void invalidRecoveryCannotFallBackToNormalLoginOrLegacyRetry() throws Exception {
         var events = mock(EventManager.class);
         var api = mock(ServerApi.class);
-        Connection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ConnectionContext.class);
         when(connection.isActivated()).thenReturn(true);
-        when(ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING))
+        when(ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE, ReliableConnection.AssociatedState.DOING))
                 .thenReturn(true);
         var policy = new RecoveryManagerTest.Policy() {
                     @Override
-                    public Credentials credentials(Connection s, DataCollection message) {
+                    public Credentials credentials(ReliableConnection s, DataCollection message) {
                         return new Credentials("alice", "bad", 0);
                     }
                 };

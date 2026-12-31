@@ -36,10 +36,5 @@ public enum RoomRemoveMode {
     /**
      * Condition: Room is never removed.
      */
-    NEVER_REMOVE;
-
-    @Override
-    public String toString() {
-        return this.name();
-    }
+    NEVER_REMOVE
 }

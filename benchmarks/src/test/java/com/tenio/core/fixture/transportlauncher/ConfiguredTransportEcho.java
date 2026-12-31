@@ -37,7 +37,7 @@ import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.setting.InitialRoomSetting;
 import com.tenio.core.handler.event.EventConnectionEstablishedResult;
 import com.tenio.core.handler.event.EventReceivedMessageFromPlayer;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
@@ -46,6 +46,7 @@ import java.net.InetSocketAddress;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import com.tenio.core.network.define.TransportKind;
 
 /** Responds to an actual connection request, identifying the physical Core connection route. */
 @Component
@@ -116,13 +117,22 @@ public final class ConfiguredTransportEcho
     }
     var connection = admission.connection().orElseThrow();
     var message = admission.message().orElseThrow();
-    if (result != ConnectionEstablishedResult.SUCCESS) {
-      throw new IllegalStateException("Unexpected fixture admission result " + result);
+    if (result.isRefused()) {
+      DataCollection finalReply = null;
+      if (message instanceof ZeroMap zero && "capacity-refusal-reply".equals(zero.getString("proof"))) {
+        finalReply = DataUtility.newZeroMap().putString("result", result.name());
+      } else if (message instanceof MsgPackMap msg && "capacity-refusal-reply".equals(msg.getString("proof"))) {
+        finalReply = DataUtility.newMsgMap().putString("result", result.name());
+      }
+      if (finalReply != null) {
+        ResponseImpl.newInstance().setContent(finalReply).setRecipientConnection(connection).writeThenClose();
+      }
+      return;
     }
     String route = ConnectionContext.hasManagedStream(connection)
         ? ServerImpl.getInstance().getConnectionManager().getConnectionBinding(connection.getId())
                 .orElseThrow().clientConnection().orElseThrow().providerId()
-        : connection.isMessage() ? "websocket" : "unexpected";
+        : (connection.getTransportKind() == TransportKind.MESSAGE) ? "websocket" : "unexpected";
     DataCollection reply;
     if (message instanceof ZeroMap zero) {
       String proof = zero.getString("proof");
@@ -183,7 +193,7 @@ public final class ConfiguredTransportEcho
     if (message instanceof MsgPackMap msg) {
       String proof = msg.getString("proof");
       var connection = player.getConnection().orElseThrow();
-      if (!connection.isMessage() || !proof.startsWith("ws-data-")) {
+      if (!(connection.getTransportKind() == TransportKind.MESSAGE) || !proof.startsWith("ws-data-")) {
         throw new IllegalArgumentException("Unexpected fixture WebSocket message");
       }
       var reply = DataUtility.newMsgMap().putString("proof", proof);
@@ -222,7 +232,7 @@ public final class ConfiguredTransportEcho
     }
     ServerImpl.getInstance().write(response.setRecipientPlayer(player), false);
   }
-  private static void verifyInitialOwner(String identity, Connection connection) {
+  private static void verifyInitialOwner(String identity, ReliableConnection connection) {
     var server = ServerImpl.getInstance();
     var player = server.getPlayerManager().getPlayerByIdentity(identity);
     var logical = PlayerOwnership.incarnationOf(player).orElseThrow();
@@ -233,7 +243,7 @@ public final class ConfiguredTransportEcho
     }
   }
 
-  private static ZeroMap enroll(String identity, Connection connection) {
+  private static ZeroMap enroll(String identity, ReliableConnection connection) {
     var server = ServerImpl.getInstance();
     var player = server.getPlayerManager().getPlayerByIdentity(identity);
     player.setProperty(ConfiguredTransportRecovery.SCORE, 0);

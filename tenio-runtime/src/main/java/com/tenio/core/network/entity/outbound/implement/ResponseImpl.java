@@ -31,7 +31,7 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.internal.PlayerOwnership;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.ConnectionResponse;
 import com.tenio.core.network.entity.outbound.Response;
@@ -50,6 +50,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import com.tenio.core.network.entity.connection.DatagramConnection;
 
 /**
  * Mutable response builder. Logical targets capture an exact incarnation and ownership generation;
@@ -75,13 +76,13 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
     private DataCollection content;
     private Collection<Player> players;
     private Collection<Player> disconnectedPlayers;
-    private Collection<Connection> reliableConnections;
-    private Collection<Connection> datagramConnections;
-    private final List<Connection> explicitConnections = new ArrayList<>();
+    private Collection<ReliableConnection> reliableConnections;
+    private Collection<ReliableConnection> datagramConnections;
+    private final List<ReliableConnection> explicitConnections = new ArrayList<>();
     private final List<Address> addresses = new ArrayList<>();
     private final Map<PlayerIncarnation, Address> logicalAddresses = new IdentityHashMap<>();
     private final Map<Player, Address> unassociatedAddresses = new IdentityHashMap<>();
-    private final Map<Connection, Resolved> resolvedOwners = new IdentityHashMap<>();
+    private final Map<ReliableConnection, Resolved> resolvedOwners = new IdentityHashMap<>();
     private final Map<Player, Address> preparedOffline = new IdentityHashMap<>();
     private PlayerLifecycleManager preparedManager;
     private DeliveryOptions deliveryOptions;
@@ -135,7 +136,7 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
         }
         List<Player> current = new ArrayList<>(players.size());
         for (Player player : players) {
-            Connection connection = player.getConnection().orElse(null);
+            ReliableConnection connection = player.getConnection().orElse(null);
             Resolved resolved = resolvedOwners.get(connection);
             if (resolved != null && resolved.player() == player
                     && resolved.manager().isCurrent(player, connection, resolved.owner())) {
@@ -161,12 +162,12 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
     }
 
     @Override
-    public Collection<Connection> getRecipientReliableConnections() {
+    public Collection<ReliableConnection> getRecipientReliableConnections() {
         return currentConnections(reliableConnections);
     }
 
     @Override
-    public Collection<Connection> getRecipientDatagramConnections() {
+    public Collection<ReliableConnection> getRecipientDatagramConnections() {
         return currentConnections(datagramConnections);
     }
 
@@ -218,13 +219,13 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
     }
 
     @Override
-    public ResponseImpl setRecipientConnections(Collection<Connection> connections) {
+    public ResponseImpl setRecipientConnections(Collection<ReliableConnection> connections) {
         connections.forEach(this::setRecipientConnection);
         return this;
     }
 
     @Override
-    public ResponseImpl setRecipientConnection(Connection connection) {
+    public ResponseImpl setRecipientConnection(ReliableConnection connection) {
         Objects.requireNonNull(connection, "connection");
         if (!addresses.isEmpty()) {
             throw new IllegalStateException("Logical and explicit physical recipients cannot be mixed");
@@ -293,7 +294,7 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
         preparedOffline.clear();
         preparedManager = null;
         if (addresses.isEmpty()) {
-            for (Connection connection : explicitConnections) {
+            for (ReliableConnection connection : explicitConnections) {
                 checksAndAddsConnection(connection, markedAsLast);
             }
             return;
@@ -325,7 +326,7 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
                 }
                 continue;
             }
-            Connection connection = manager.resolve(player, address.owner(), server.getConnectionManager())
+            ReliableConnection connection = manager.resolve(player, address.owner(), server.getConnectionManager())
                     .orElse(null);
             if (connection != null && !resolvedOwners.containsKey(connection)
                     && checksAndAddsConnection(connection, false)) {
@@ -356,14 +357,14 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
         return values.stream().anyMatch(value -> value == candidate);
     }
 
-    private Collection<Connection> currentConnections(Collection<Connection> connections) {
+    private Collection<ReliableConnection> currentConnections(Collection<ReliableConnection> connections) {
         if (connections == null || resolvedOwners.isEmpty()) {
             return connections;
         }
         // Recheck the frozen owner after outbound event callbacks and immediately before the
         // network selects recipients. Never resolve a newer physical connection in this path.
-        List<Connection> current = new ArrayList<>(connections.size());
-        for (Connection connection : connections) {
+        List<ReliableConnection> current = new ArrayList<>(connections.size());
+        for (ReliableConnection connection : connections) {
             Resolved resolved = resolvedOwners.get(connection);
             if (resolved != null && resolved.manager().isCurrent(resolved.player(), connection, resolved.owner())) {
                 current.add(connection);
@@ -372,8 +373,9 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
         return current.isEmpty() ? null : current;
     }
 
-    private boolean checksAndAddsConnection(Connection connection, boolean markedAsLast) {
-        if (!markedAsLast && deliveryRoute != DeliveryRoute.RELIABLE && connection.hasDatagramRoute()) {
+    private boolean checksAndAddsConnection(ReliableConnection connection, boolean markedAsLast) {
+        if (!markedAsLast && deliveryRoute != DeliveryRoute.RELIABLE
+                && connection.getDatagramConnection().filter(DatagramConnection::isAvailable).isPresent()) {
             if (datagramConnections == null) {
                 datagramConnections = new ArrayList<>();
             }
@@ -390,11 +392,11 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
         return false;
     }
 
-    private void closeAfterFailedFinalWrite(Collection<Connection> connections, Throwable failure) {
+    private void closeAfterFailedFinalWrite(Collection<ReliableConnection> connections, Throwable failure) {
         if (connections == null) {
             return;
         }
-        for (Connection connection : connections) {
+        for (ReliableConnection connection : connections) {
             try {
                 if (connection.isActivated()) {
                     connection.close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
@@ -407,7 +409,7 @@ public final class ResponseImpl implements Response, ConnectionResponse, Outboun
         }
     }
 
-    private void markRecipientsForCloseAfterPendingWrite(Collection<Connection> connections) {
+    private void markRecipientsForCloseAfterPendingWrite(Collection<ReliableConnection> connections) {
         if (connections != null) {
             connections.forEach(connection -> ConnectionContext.require(connection).markCloseAfterPendingWrite());
         }

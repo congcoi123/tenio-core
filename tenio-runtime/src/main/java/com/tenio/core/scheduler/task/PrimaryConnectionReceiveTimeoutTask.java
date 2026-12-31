@@ -29,9 +29,10 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.manager.PlayerManager;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
+import com.tenio.core.network.define.TransportKind;
 
 /**
  * Monitors authenticated primary reliable connections, whether Stream or Message.
@@ -90,8 +91,8 @@ public final class PrimaryConnectionReceiveTimeoutTask extends SystemLogger {
         }
         for (Player player : playerManager.getSnapshotPlayersList()) {
             try {
-                Connection connection = player.getConnection().orElse(null);
-                if (connection != null && (connection.isStream() || connection.isMessage()) && connection.isActivated()
+                ReliableConnection connection = player.getConnection().orElse(null);
+                if (connection != null && ((connection.getTransportKind() == TransportKind.STREAM) || (connection.getTransportKind() == TransportKind.MESSAGE)) && connection.isActivated()
                         && player.getConnection().orElse(null) == connection
                         && currentTimeMillis - connection.getLastReliableReadTime() >= receiveTimeoutMillis) {
                     connection.close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.CONNECTION_LOST);

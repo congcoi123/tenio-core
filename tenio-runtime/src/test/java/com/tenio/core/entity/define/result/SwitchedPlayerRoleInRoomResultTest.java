@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.entity.define.result;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,15 @@ class SwitchedPlayerRoleInRoomResultTest {
    */
   @Test
   void testValueOf() {
-    assertEquals("SUCCESS", SwitchedPlayerRoleInRoomResult.valueOf("SUCCESS").toString());
+    assertArrayEquals(new SwitchedPlayerRoleInRoomResult[] {
+        SwitchedPlayerRoleInRoomResult.SUCCESS,
+        SwitchedPlayerRoleInRoomResult.PLAYER_NOT_IN_ROOM,
+        SwitchedPlayerRoleInRoomResult.TARGET_ROLE_FULL,
+        SwitchedPlayerRoleInRoomResult.TARGET_SLOT_UNAVAILABLE
+    }, SwitchedPlayerRoleInRoomResult.values());
+    for (SwitchedPlayerRoleInRoomResult result : SwitchedPlayerRoleInRoomResult.values()) {
+      assertEquals(result, SwitchedPlayerRoleInRoomResult.valueOf(result.name()));
+      assertEquals(result.name(), result.toString());
+    }
   }
 }

@@ -68,7 +68,7 @@ import com.tenio.core.network.Network;
 import com.tenio.core.network.StreamEndpoint;
 import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
 import com.tenio.core.network.define.TransportKind;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.ConnectionResponse;
@@ -112,6 +112,8 @@ import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
+import com.tenio.core.network.entity.connection.DatagramConnection;
+import java.net.SocketAddress;
 
 /**
  * Verifies the independently packaged reactor modules and logical/physical API separation.
@@ -190,7 +192,7 @@ class ModuleBoundaryTest {
             assertFalse(Arrays.stream(Response.class.getMethods()).anyMatch(method -> method.getName().equals(removed)));
         }
         assertEquals(ConnectionResponse.class,
-                ConnectionResponse.class.getMethod("setRecipientConnection", Connection.class).getReturnType());
+                ConnectionResponse.class.getMethod("setRecipientConnection", ReliableConnection.class).getReturnType());
         assertNotNull(Network.class.getMethod("write", OutboundDispatch.class, boolean.class));
         assertNotNull(OutboundDispatch.class.getMethod("getRecipientReliableConnections"));
         assertThrows(NoSuchMethodException.class,
@@ -354,7 +356,7 @@ class ModuleBoundaryTest {
         }
         for (Class<?> contract : List.of(Player.class,
                 Room.class, Channel.class,
-                Connection.class,
+                ReliableConnection.class,
                 ServerApi.class, Response.class, ConnectionResponse.class,
                 InitialRoomSetting.class,
                 DefaultRoomCredentialValidatedStrategy.class,
@@ -479,30 +481,29 @@ class ModuleBoundaryTest {
                 "setDatagramRemoteAddress", "setLastReadTime", "setLastReliableReadTime",
                 "setLastWriteTime", "addReadBytes", "addWrittenBytes", "increaseReadMessages",
                 "addDroppedPackets", "configureMaxIdleTimeInSeconds", "activate", "remove")) {
-            assertFalse(Arrays.stream(Connection.class.getMethods())
+            assertFalse(Arrays.stream(ReliableConnection.class.getMethods())
                     .anyMatch(candidate -> candidate.getName().equals(method)), method);
         }
-        assertEquals(TransportKind.class, Connection.class.getMethod("getTransportKind").getReturnType());
+        assertEquals(TransportKind.class, ReliableConnection.class.getMethod("getTransportKind").getReturnType());
         assertEquals(Set.of("UNKNOWN", "STREAM", "MESSAGE", "DATAGRAM"),
                 Arrays.stream(TransportKind.values()).map(Enum::name).collect(Collectors.toSet()));
         for (String retired : List.of("getTransportType", "isTcp", "isWebSocket", "containsUdp",
                 "isStagedTcp", "hasManagedStream", "getUdpConveyId", "getSocketRemoteAddress")) {
-            assertFalse(Arrays.stream(Connection.class.getMethods())
+            assertFalse(Arrays.stream(ReliableConnection.class.getMethods())
                     .anyMatch(method -> method.getName().equals(retired)), retired);
         }
         assertThrows(NoSuchMethodException.class, () -> Player.class
-                .getMethod("setConnection", Connection.class));
+                .getMethod("setConnection", ReliableConnection.class));
         assertThrows(NoSuchMethodException.class, () -> Player.class
                 .getMethod("compareAndSetIncarnation", PlayerIncarnation.class, PlayerIncarnation.class));
         assertFalse(Arrays.stream(Room.class.getMethods())
                 .anyMatch(method -> method.getName().equals("configureMembership")));
-        assertEquals(DatagramSender.class,
-                ConnectionContext.class
-                        .getMethod("fetchDatagramChannel").getReturnType());
-        Connection connection = ConnectionImpl.newInstance();
+        assertEquals(DatagramConnection.class, ConnectionContext.class
+                .getMethod("attachDatagram", DatagramSender.class, int.class, SocketAddress.class).getReturnType());
+        ReliableConnection connection = ConnectionImpl.newInstance();
         assertTrue(connection instanceof ConnectionContext);
         assertTrue(connection == ConnectionContext.require(connection));
-        Connection metadataOnly = Mockito.mock(Connection.class);
+        ReliableConnection metadataOnly = Mockito.mock(ReliableConnection.class);
         assertThrows(IllegalArgumentException.class,
                 () -> ConnectionContext.require(metadataOnly));
     }
@@ -517,17 +518,17 @@ class ModuleBoundaryTest {
         var metadataPlayer = Mockito.mock(Player.class);
         Mockito.when(metadataPlayer.getIdentity()).thenReturn("metadata-only");
         assertThrows(IllegalArgumentException.class, () -> context.associatePlayer(metadataPlayer));
-        assertTrue(connection.isAssociatedToPlayer(Connection.AssociatedState.NONE));
+        assertTrue(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.NONE));
         var manager = new PlayerLifecycleManager();
         assertThrows(IllegalArgumentException.class, () -> manager.login(metadataPlayer, null, null));
         assertTrue(manager.find("metadata-only").isEmpty());
         var player = new DefaultPlayer("managed");
-        Connection metadataConnection = Mockito.mock(Connection.class);
+        ReliableConnection metadataConnection = Mockito.mock(ReliableConnection.class);
         assertThrows(IllegalArgumentException.class, () -> player.setConnection(metadataConnection));
         assertTrue(player.getConnection().isEmpty());
         assertTrue(context.associatePlayer(player));
         assertTrue(player.getConnection().orElseThrow() == connection);
-        assertTrue(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE));
+        assertTrue(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE));
         assertTrue(PlayerOwnership.require(player) == player);
         assertTrue(ConnectionOwnership.require(connection) == connection);
         manager.shutdown(List.of(player));

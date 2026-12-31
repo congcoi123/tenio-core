@@ -39,7 +39,7 @@ import com.tenio.core.entity.setting.InitialRoomSetting;
 import com.tenio.core.exception.AddedDuplicatedRoomException;
 import com.tenio.core.exception.CreatedDuplicatedChannelException;
 import com.tenio.core.handler.event.EventPlayerLogin;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.outbound.ConnectionResponse;
 import com.tenio.core.recovery.RecoveryManager;
 
@@ -58,29 +58,36 @@ public interface ServerApi {
 
     /**
      * Allows creating an instance of a player in the server. The player does not contain
-     * connection, it should act like a server's bot.
+     * connection, it should act like a server's bot. It occupies the same registered Player
+     * capacity as a connected or retained Player.
      *
      * @param playerName a unique player's name ({@link String} value) on the server
-     * @see Connection
+     * @throws IllegalStateException if the registered Player capacity is exhausted
+     * @see ReliableConnection
      * @see EventPlayerLogin
      */
     void login(String playerName);
 
     /**
-     * Allows creating an instance of a player in the server.
+     * Creates and registers a new Player for the accepted connection. A successful connection
+     * admission event does not reserve a Player registry slot; concurrent registrations may fill
+     * capacity before this call. Registration checks capacity atomically.
      *
      * @param playerName a unique player's name ({@link String} value) on the server
-     * @param connection a {@link Connection} associated to the player
+     * @param connection a {@link ReliableConnection} associated to the player
+     * @throws IllegalStateException if registered Player capacity is exhausted or association fails
      * @see EventPlayerLogin
      */
-    void login(String playerName, Connection connection);
+    void login(String playerName, ReliableConnection connection);
 
     /**
      * Allows creating a player using a custom implementation. Custom players should extend the
      * default player or provide the framework ownership capability to participate in login.
+     * Each new registered Player counts toward the Player capacity regardless of connection state.
      *
      * @param player a {@link Player} who must have a unique name on the server
-     * @see Connection
+     * @throws IllegalStateException if the registered Player capacity is exhausted
+     * @see ReliableConnection
      * @see EventPlayerLogin
      * @since 0.5.0
      */
@@ -466,7 +473,7 @@ public interface ServerApi {
      * @return configured companion port, or empty if absent, unavailable or not owned
      * @since 2.0.0
      */
-    OptionalInt getDatagramPort(Connection connection);
+    OptionalInt getDatagramPort(ReliableConnection connection);
 
     /**
      * Retrieves the time when server starts in milliseconds.

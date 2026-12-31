@@ -26,7 +26,7 @@ package com.tenio.core.command.client;
 
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.internal.PlayerIncarnationRegistry.Binding;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.server.player.PlayerLifecycleManager;
 
 import java.util.Objects;
@@ -73,7 +73,7 @@ public final class AuthenticatedCommandScope {
      * @return whether the invocation ran
      * @since 2.0.0
      */
-    public static boolean runIfCurrent(PlayerLifecycleManager manager, Player player, Connection connection,
+    public static boolean runIfCurrent(PlayerLifecycleManager manager, Player player, ReliableConnection connection,
                                        Binding binding, Runnable invocation) {
         Objects.requireNonNull(invocation, "invocation");
         if (!manager.isCurrent(player, connection, binding)) {

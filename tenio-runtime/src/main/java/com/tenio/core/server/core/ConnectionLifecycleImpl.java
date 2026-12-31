@@ -44,7 +44,7 @@ import com.tenio.core.entity.internal.PlayerIncarnationRegistry.Binding;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -64,6 +64,8 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import com.tenio.core.network.entity.connection.DatagramConnection;
+import com.tenio.core.network.define.TransportKind;
 
 /**
  * Coordinates connection authentication, recovery, Datagram association and message routing without a processor request queue.
@@ -205,10 +207,18 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
         });
     }
 
-    private void closeRejectedAdmission(Connection connection) {
+    private void closeRejectedAdmission(ReliableConnection connection) {
+        closeRejectedAdmission(connection, ConnectionDisconnectMode.REFUSED_CONNECTION);
+    }
+
+    private void closeRejectedAdmission(ReliableConnection connection, ConnectionDisconnectMode mode) {
+        // A synchronous refusal handler can hand the last reliable write and close to the writer.
+        // Immediate lifecycle cleanup would retire the transport before the queued reply is sent.
+        if (connection.isCloseAfterPendingWriteMarked()) {
+            return;
+        }
         try {
-            connection.close(ConnectionDisconnectMode.REFUSED_CONNECTION,
-                    PlayerDisconnectMode.CONNECTION_LOST);
+            connection.close(mode, PlayerDisconnectMode.CONNECTION_LOST);
         } catch (IOException | RuntimeException failure) {
             if (isErrorEnabled()) {
                 error(failure, "Rejected admission cleanup failed");
@@ -250,7 +260,7 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
     public void subscribe(boolean supportSocketConnection, boolean supportDatagramChannel) {
         if (supportSocketConnection) {
             eventManager.on(ServerEvent.CONNECTION_REQUESTED, params -> {
-                var connection = (Connection) params[0];
+                var connection = (ReliableConnection) params[0];
                 var message = (DataCollection) params[1];
                 var result = admit(() -> {
                     try {
@@ -276,7 +286,7 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
             });
 
             eventManager.on(ServerEvent.CONNECTION_CLOSE_REQUESTED, params -> {
-                var connection = (Connection) params[0];
+                var connection = (ReliableConnection) params[0];
                 var connectionDisconnectMode = (ConnectionDisconnectMode) params[1];
                 var playerDisconnectMode = (PlayerDisconnectMode) params[DISCONNECT_MODE_PARAMETER];
                 // The closing process should happen immediately on the caller thread
@@ -286,7 +296,7 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
             });
 
             eventManager.on(ServerEvent.CONNECTION_READ_MESSAGE, params -> {
-                var connection = (Connection) params[0];
+                var connection = (ReliableConnection) params[0];
                 var message = (DataCollection) params[1];
                 return submitIncoming(connection, message);
             });
@@ -303,7 +313,7 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
                     if (result == SubmissionResult.SATURATED) {
                         // No authenticated Player or return association has been resolved.
                         notifyAdmissionCapacity(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
-                                null, Connection.EMPTY_DATAGRAM_CONVEY_ID,
+                                null, null,
                                 AccessDatagramChannelResult.REACHED_MAX_CONCURRENT_ADMISSIONS);
                     }
                 }
@@ -330,11 +340,11 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
      * @param connection exact initiating connection
      * @param message authentication input
      */
-    public void processLogin(Connection connection, DataCollection message) {
+    public void processLogin(ReliableConnection connection, DataCollection message) {
         // Check if it's a reconnection request first
 
         // We only consider the fresh connection
-        if (admissionClosed() || !connection.isActivated() || !ConnectionContext.require(connection).transitionAssociatedState(Connection.AssociatedState.NONE, Connection.AssociatedState.DOING)) {
+        if (admissionClosed() || !connection.isActivated() || !ConnectionContext.require(connection).transitionAssociatedState(ReliableConnection.AssociatedState.NONE, ReliableConnection.AssociatedState.DOING)) {
             return;
         }
 
@@ -368,7 +378,7 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
         } catch (Exception exception) {
             if (isErrorEnabled()) {
                 if (recoveryPolicy == null) {
-                    error(exception, "Connection admission failed");
+                    error(exception, "ReliableConnection admission failed");
                 } else {
                     error(exception, "Recovery handshake rejected");
                 }
@@ -400,9 +410,9 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
             Optional<?> playerOptional = (Optional<?>) reconnectedObject;
             if (playerOptional.isPresent()) {
                 Player player = (Player) playerOptional.get();
-                Optional<Connection> optionalConnection = player.getConnection();
+                Optional<ReliableConnection> optionalConnection = player.getConnection();
                 if (optionalConnection.isPresent()) {
-                    Connection currentConnection = optionalConnection.get();
+                    ReliableConnection currentConnection = optionalConnection.get();
                     // This is to ensure that by any chance, the current connection is not the one who is
                     // trying to reconnect
                     if (currentConnection.isActivated() && !currentConnection.equals(connection)) {
@@ -498,21 +508,15 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
         }
     }
 
-    private void establishNewPlayerConnection(Connection connection, DataCollection message) {
+    private void establishNewPlayerConnection(ReliableConnection connection, DataCollection message) {
         // check the number of current players
         if (playerManager.getSnapshotPlayerCount() >= maxNumberPlayers) {
             try {
                 eventManager.emit(ServerEvent.CONNECTION_ESTABLISHED_RESULT,
                         ConnectionAdmission.refused(connection, message));
             } finally {
-                try {
-                    if (connection.isActivated()) {
-                        connection.close(ConnectionDisconnectMode.REACHED_MAX_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
-                    }
-                } catch (IOException exception) {
-                    if (isErrorEnabled()) {
-                        error(exception, "Connection closed with error: ", connection.toString());
-                    }
+                if (connection.isActivated()) {
+                    closeRejectedAdmission(connection, ConnectionDisconnectMode.REACHED_MAX_PLAYERS);
                 }
             }
         } else {
@@ -522,7 +526,7 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
     }
 
     // This should be finished quickly because it's processed on the caller thread
-    private void processConnectionWillBeClosed(Connection connection, ConnectionDisconnectMode connectionDisconnectMode,
+    private void processConnectionWillBeClosed(ReliableConnection connection, ConnectionDisconnectMode connectionDisconnectMode,
                                             PlayerDisconnectMode playerDisconnectMode) {
         boolean wasAssociated = releaseConnectionAssociation(connection);
         if (wasAssociated) {
@@ -582,7 +586,7 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
         ConnectionContext.require(connection).remove();
     }
 
-    private void detachLogicalOwner(Connection connection) {
+    private void detachLogicalOwner(ReliableConnection connection) {
         if (playerLifecycle != null && connectionManager != null) {
             connectionManager.getConnectionBinding(connection.getId())
                     .ifPresent(binding -> playerLifecycle.detach(connection.getId(), binding));
@@ -603,7 +607,7 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
      * Atomically claims a fresh connection for this player. The connection owns the association lock, so
      * DONE is never handled before the player-side connection reference is available.
      */
-    private boolean attachPlayerToConnection(Player player, Connection connection) {
+    private boolean attachPlayerToConnection(Player player, ReliableConnection connection) {
         if (admissionClosed() || !connection.isActivated() || !ConnectionContext.require(connection).associatePlayer(player)) {
             return false;
         }
@@ -619,7 +623,7 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
      * Invalidates a connection that is either being associated or already associated. CLOSING is a
      * terminal association state, so an attachment cannot resurrect a connection once close has started.
      */
-    private boolean releaseConnectionAssociation(Connection connection) {
+    private boolean releaseConnectionAssociation(ReliableConnection connection) {
         return ConnectionContext.require(connection).beginPlayerAssociationClose();
     }
 
@@ -637,11 +641,11 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
         clientCommandManager.configureMailboxCapacities(playerCapacity, roomCapacity);
     }
 
-    private boolean submitIncoming(Connection connection, DataCollection message) {
+    private boolean submitIncoming(ReliableConnection connection, DataCollection message) {
         if (admissionClosed() || clientCommandManager == null) {
             return false;
         }
-        if (!connection.isActivated() || !connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
+        if (!connection.isActivated() || !connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)) {
             return true;
         }
         var player = playerManager.getPlayerByIdentity(connection.getName());
@@ -669,11 +673,11 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
         }
     }
 
-    private void processConnectionReadMessage(Connection connection, DataCollection message) {
+    private void processConnectionReadMessage(ReliableConnection connection, DataCollection message) {
         ConnectionContext.require(connection).setLastReadTime(TimeUtility.currentTimeMillis());
         ConnectionContext.require(connection).increaseReadMessages();
 
-        if (connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
+        if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)) {
             var player = playerManager.getPlayerByIdentity(connection.getName());
             if (player == null) {
                 if (isErrorEnabled()) {
@@ -718,7 +722,7 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
         }
     }
 
-    private void routeClientCommand(Player player, Connection connection, DataCollection message) {
+    private void routeClientCommand(Player player, ReliableConnection connection, DataCollection message) {
         // Capture the ownership of the actual sender, never a later player-side connection.
         var logical = PlayerOwnership.incarnationOf(player).orElse(null);
         var owner = playerLifecycle == null || logical == null ? null
@@ -761,7 +765,7 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
         }
     }
 
-    private void notifyRequestRejected(Player player, Connection connection, Binding owner,
+    private void notifyRequestRejected(Player player, ReliableConnection connection, Binding owner,
                                        PlayerRequestRejectionReason reason, Short commandCode) {
         if (admissionClosed() || !connection.isActivated() || player.getConnection().orElse(null) != connection
                 || (playerLifecycle != null && !playerLifecycle.isCurrent(player, connection, owner))) {
@@ -817,38 +821,38 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
 
         if (optionalPlayer.isEmpty()) {
             eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
-                    null, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.PLAYER_NOT_FOUND);
+                    null, null, AccessDatagramChannelResult.PLAYER_NOT_FOUND);
         } else {
             Player player = (Player) optionalPlayer.get();
             var current = player.getConnection();
             if (!player.containsConnection() || current.isEmpty()) {
                 eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
-                        player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.CONNECTION_NOT_FOUND);
+                        player, null, AccessDatagramChannelResult.CONNECTION_NOT_FOUND);
             } else {
-                Connection connection = current.orElseThrow();
+                ReliableConnection connection = current.orElseThrow();
                 if (playerLifecycle != null && !playerLifecycle.isCurrent(player, connection)) {
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
-                            player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.CONNECTION_NOT_FOUND);
-                } else if (!connection.isStream() && !connection.isMessage()) {
+                            player, null, AccessDatagramChannelResult.CONNECTION_NOT_FOUND);
+                } else if (!(connection.getTransportKind() == TransportKind.STREAM) && !(connection.getTransportKind() == TransportKind.MESSAGE)) {
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
-                            player, Connection.EMPTY_DATAGRAM_CONVEY_ID, AccessDatagramChannelResult.INVALID_TRANSPORT_KIND);
+                            player, null, AccessDatagramChannelResult.INVALID_TRANSPORT_KIND);
                 } else if (ConnectionContext.hasManagedReliable(connection)) {
-                    int datagramConvey = datagramChannelManager.nextDatagramConveyId();
-                    boolean attached;
+                    int datagramRoutingId = datagramChannelManager.nextDatagramRoutingId();
+                    Optional<DatagramConnection> attached;
                     synchronized (player) {
                         attached = !admissionClosed() && player.getConnection().orElse(null) == connection
                                 && (playerLifecycle == null || playerLifecycle.isCurrent(player, connection))
-                                && connectionManager.attachAuthenticatedDatagram(
-                                        datagramChannel, datagramConvey,
-                                        connection, remoteAddress);
+                                ? connectionManager.attachAuthenticatedDatagram(
+                                        datagramChannel, datagramRoutingId, connection, remoteAddress)
+                                : Optional.empty();
                     }
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
-                            player, attached ? datagramConvey : Connection.EMPTY_DATAGRAM_CONVEY_ID,
-                            attached ? AccessDatagramChannelResult.SUCCESS
+                            player, attached.orElse(null),
+                            attached.isPresent() ? AccessDatagramChannelResult.SUCCESS
                                     : AccessDatagramChannelResult.INVALID_TRANSPORT_KIND);
                 } else {
                     eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
-                            player, Connection.EMPTY_DATAGRAM_CONVEY_ID,
+                            player, null,
                             AccessDatagramChannelResult.INVALID_TRANSPORT_KIND);
                 }
             }

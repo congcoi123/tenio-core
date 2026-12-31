@@ -25,7 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.entity.internal;
 
 import com.tenio.core.entity.Player;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.entity.internal.PlayerIncarnation;
 import java.util.Objects;
 import java.util.Optional;
@@ -89,8 +89,8 @@ public interface PlayerOwnership extends Player {
   /**
    * Associates a connection with the player.
    *
-   * @param connection the associated physical {@link Connection}
+   * @param connection the associated physical {@link ReliableConnection}
    * @since 2.0.0
    */
-  void setConnection(Connection connection);
+  void setConnection(ReliableConnection connection);
 }

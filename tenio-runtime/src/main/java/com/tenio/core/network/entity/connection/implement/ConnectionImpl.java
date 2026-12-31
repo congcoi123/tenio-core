@@ -37,9 +37,10 @@ import com.tenio.core.network.codec.packet.PacketReadState;
 import com.tenio.core.network.codec.packet.PendingPacket;
 import com.tenio.core.network.codec.packet.ProcessedPacket;
 import com.tenio.core.network.define.TransportKind;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
+import com.tenio.core.network.entity.connection.internal.DatagramConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.security.filter.ConnectionFilter;
@@ -55,6 +56,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.LongSupplier;
+import com.tenio.core.network.entity.connection.DatagramConnection;
+import com.tenio.core.network.entity.connection.StreamConnection;
+import com.tenio.core.network.entity.connection.MessageConnection;
+import java.util.Optional;
 
 /**
  * The implementation for connection.
@@ -63,7 +68,7 @@ import java.util.function.LongSupplier;
  * the reliable receive timestamp is reserved for primary reliable receipt.
  * Creation initializes all timestamps, allowing a new connection a full receive window.
  *
- * @see Connection
+ * @see ReliableConnection
  *
  * @since 2.0.0
  */
@@ -74,6 +79,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
      */
     private static final long MILLIS_PER_SECOND = 1000L;
 
+    /** Shared identity sequence for reliable and Datagram routes. */
     private static final AtomicLong ID_COUNTER = new AtomicLong(1L);
     /**
      * Grace interval before an unowned connection can be removed.
@@ -96,7 +102,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private DatagramAssociationScope namedReliableScope;
     private CompletableFuture<Void> streamCleanup;
     private final AtomicReference<Runnable> retirementAction = new AtomicReference<>();
-    private DatagramSender datagramChannel;
+    private final AtomicReference<DatagramRoute> datagramConnection = new AtomicReference<>();
     private ClientConnection messageConnection;
     private ConnectionFilter connectionFilter;
     private volatile FullQueueWarnings fullQueueWarnings;
@@ -107,8 +113,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     private volatile PacketReadState packetReadState;
     private volatile TransportKind transportKind;
     private volatile InetSocketAddress reliableRemoteAddress;
-    private volatile InetSocketAddress datagramRemoteAddress;
-    private volatile int datagramConvey;
     private volatile long inactivatedTime;
     private volatile long lastActivityTime;
     /**
@@ -123,7 +127,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
      * Latest reliable receipt; attached datagrams must never renew this deadline.
      */
     private volatile long lastReliableReadTime;
-    private volatile boolean datagramAssociated;
     private volatile boolean closeAfterPendingWriteMarked;
 
     private int maxIdleTimeInSecond;
@@ -136,7 +139,6 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     protected ConnectionImpl() {
         id = ID_COUNTER.getAndIncrement();
         transportKind = TransportKind.UNKNOWN;
-        datagramConvey = Connection.EMPTY_DATAGRAM_CONVEY_ID;
         atomicState = new AtomicReference<>(State.INITIALIZED);
         playerAssociationLock = new Object();
         atomicAssociatedState = new AtomicReference<>(AssociatedState.NONE);
@@ -155,9 +157,9 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     /**
      * Creates a new connection instance.
      *
-     * @return a new instance of {@link Connection}
+     * @return a new instance of {@link ReliableConnection}
      */
-    public static Connection newInstance() {
+    public static ReliableConnection newInstance() {
         return new ConnectionImpl();
     }
 
@@ -292,24 +294,8 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public boolean isStream() {
-        return getTransportKind() == TransportKind.STREAM;
-    }
-
-    @Override
-    public boolean hasDatagramAssociation() {
-        return datagramAssociated;
-    }
-
-    @Override
     public boolean hasReliableRoute() {
         return streamConnection != null || messageConnection != null;
-    }
-
-    @Override
-    public boolean hasDatagramRoute() {
-        var sender = datagramChannel;
-        return datagramAssociated && datagramRemoteAddress != null && sender != null && sender.isAvailable();
     }
 
     @Override
@@ -346,17 +332,18 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
      * @return configured, not yet activated runtime connection
      * @since 2.0.0
      */
-    public static Connection newProviderStream(ApplicationConnection stream,
+    public static StreamConnection newProviderStream(ApplicationConnection stream,
             InetSocketAddress remote, DatagramAssociationScope scope) {
         if (stream == null || remote == null || remote.getAddress() == null) {
             throw new IllegalArgumentException("Fresh provider stream connection and permitted peer required");
         }
-        var connection = new ConnectionImpl();
+        var typed = new StreamRoute();
+        ConnectionImpl connection = typed;
         connection.namedReliableScope = Objects.requireNonNull(scope, "scope");
         connection.streamConnection = stream;
         connection.streamCleanup = new CompletableFuture<>();
         connection.configureStreamTransport(remote);
-        return connection;
+        return typed;
     }
 
     @Override
@@ -402,12 +389,13 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
      * @param scope exact named reliable listener ownership
      * @return configured but inactive connection
      */
-    public static Connection newProviderMessage(ClientConnection provider, InetSocketAddress remote,
+    public static MessageConnection newProviderMessage(ClientConnection provider, InetSocketAddress remote,
                                                 DatagramAssociationScope scope) {
-        var connection = new ConnectionImpl();
+        var typed = new MessageRoute();
+        ConnectionImpl connection = typed;
         connection.namedReliableScope = Objects.requireNonNull(scope, "scope");
         connection.configureMessageConnection(provider, remote);
-        return connection;
+        return typed;
     }
 
     @Override
@@ -428,12 +416,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public boolean isMessage() {
-        return getTransportKind() == TransportKind.MESSAGE;
-    }
-
-    @Override
-    public SocketAddress getReliableRemoteAddress() {
+    public SocketAddress getRemoteAddress() {
         return reliableRemoteAddress;
     }
 
@@ -458,36 +441,23 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     }
 
     @Override
-    public void configureDatagramChannel(DatagramSender datagramChannel, int datagramConvey) {
-        this.datagramChannel = datagramChannel;
-        if (this.datagramChannel == null) {
-            datagramRemoteAddress = null;
-            this.datagramConvey = Connection.EMPTY_DATAGRAM_CONVEY_ID;
-            datagramAssociated = false;
-        } else {
-            this.datagramConvey = datagramConvey;
-            datagramAssociated = true;
+    public Optional<DatagramConnection> getDatagramConnection() {
+        var route = datagramConnection.get();
+        return route == null ? Optional.empty() : route.view;
+    }
+
+    @Override
+    public DatagramConnection attachDatagram(DatagramSender sender, int routingId, SocketAddress remote) {
+        var route = new DatagramRoute(this, sender, routingId, remote);
+        if (!datagramConnection.compareAndSet(null, route)) {
+            throw new IllegalStateException("A Datagram connection is already attached");
         }
+        return route;
     }
 
     @Override
-    public DatagramSender fetchDatagramChannel() {
-        return datagramChannel;
-    }
-
-    @Override
-    public int getDatagramConveyId() {
-        return datagramConvey;
-    }
-
-    @Override
-    public SocketAddress getDatagramRemoteAddress() {
-        return datagramRemoteAddress;
-    }
-
-    @Override
-    public void setDatagramRemoteAddress(SocketAddress datagramRemoteAddress) {
-        this.datagramRemoteAddress = (InetSocketAddress) datagramRemoteAddress;
+    public boolean detachDatagram(DatagramConnection expected) {
+        return expected instanceof DatagramRoute route && datagramConnection.compareAndSet(route, null);
     }
 
     @Override
@@ -498,7 +468,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
     @Override
     public void configureMessageConnection(ClientConnection provider, InetSocketAddress remote) {
         if (transportKind != TransportKind.UNKNOWN) {
-            throw new IllegalCallerException("Connection already has a transport");
+            throw new IllegalCallerException("ReliableConnection already has a transport");
         }
         if (provider == null || remote == null || remote.getAddress() == null
                 || provider.transportConnection() == null
@@ -737,7 +707,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
 
     @Override
     public boolean equals(Object object) {
-        if (!(object instanceof Connection connection)) {
+        if (!(object instanceof ReliableConnection connection)) {
             return false;
         } else {
             return getId() == connection.getId();
@@ -758,7 +728,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
 
     @Override
     public String toString() {
-        return "Connection{" +
+        return "ReliableConnection{" +
                 "id=" + id +
                 ", createdTime=" + createdTime +
                 ", name='" + name + '\'' +
@@ -766,9 +736,7 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
                 ", reliableRemoteAddress='" +
                 (reliableRemoteAddress == null ? "null" :
                         (reliableRemoteAddress.getAddress() + ":" + reliableRemoteAddress.getPort())) + '\'' +
-                ", datagramRemoteAddress='" + (datagramRemoteAddress == null ? "null" :
-                (datagramRemoteAddress.getAddress() + ":" + datagramRemoteAddress.getPort())) + '\'' +
-                ", datagramConvey=" + datagramConvey +
+                ", datagramConnection=" + datagramConnection.get() +
                 ", maxIdleTimeInSecond=" + maxIdleTimeInSecond +
                 ", inactivatedTime=" + inactivatedTime +
                 ", lastActivityTime=" + lastActivityTime +
@@ -780,11 +748,94 @@ public class ConnectionImpl extends AbstractLogger implements ConnectionContext 
                 ", readMessages=" + readMessages.get() +
                 ", droppedPackets=" + droppedPackets.get() +
                 ", state=" + atomicState.get() +
-                ", datagramAssociated=" + datagramAssociated +
                 ", associatedState=" + atomicAssociatedState.get() +
                 ", remainingOutboundQueue=" +
                 (outboundQueue == null ? 0 : outboundQueue.getSnapshotSize()) +
                 '}';
+    }
+
+    /** A provider-managed ordered Stream route. */
+    private static final class StreamRoute extends ConnectionImpl implements StreamConnection {
+        /** Creates an unconfigured Stream owner for the provider factory. */
+        private StreamRoute() {
+        }
+    }
+
+    /** A provider-managed complete Message route. */
+    private static final class MessageRoute extends ConnectionImpl implements MessageConnection {
+        /** Creates an unconfigured Message owner for the provider factory. */
+        private MessageRoute() {
+        }
+    }
+
+    /** Immutable authenticated peer and its exact, independently retired association. */
+    private static final class DatagramRoute implements DatagramConnectionContext {
+
+        private final long id = ID_COUNTER.getAndIncrement();
+        private final Optional<DatagramConnection> view = Optional.of(this);
+        private final ConnectionImpl owner;
+        private final DatagramSender sender;
+        private final int routingId;
+        private final SocketAddress remote;
+
+        /**
+         * Captures a validated companion without exposing mutable endpoint state.
+         *
+         * @param owner exact reliable owner
+         * @param sender borrowed listener
+         * @param routingId assigned wire identifier
+         * @param remote authenticated peer
+         */
+        private DatagramRoute(ConnectionImpl owner, DatagramSender sender, int routingId, SocketAddress remote) {
+            this.owner = owner;
+            this.sender = Objects.requireNonNull(sender, "sender");
+            this.remote = Objects.requireNonNull(remote, "remote");
+            if (routingId < 0) {
+                throw new IllegalArgumentException("Invalid Datagram routing identifier");
+            }
+            this.routingId = routingId;
+        }
+
+        @Override
+        public long getId() {
+            return id;
+        }
+
+        @Override
+        public TransportKind getTransportKind() {
+            return TransportKind.DATAGRAM;
+        }
+
+        @Override
+        public SocketAddress getRemoteAddress() {
+            return remote;
+        }
+
+        @Override
+        public int getRoutingId() {
+            return routingId;
+        }
+
+        @Override
+        public ReliableConnection getReliableConnection() {
+            return owner;
+        }
+
+        @Override
+        public boolean isActivated() {
+            return owner.isActivated() && owner.datagramConnection.get() == this
+                    && owner.isAssociatedToPlayer(AssociatedState.DONE);
+        }
+
+        @Override
+        public boolean isAvailable() {
+            return isActivated() && sender.isAvailable();
+        }
+
+        @Override
+        public DatagramSender sender() {
+            return sender;
+        }
     }
 
     /**

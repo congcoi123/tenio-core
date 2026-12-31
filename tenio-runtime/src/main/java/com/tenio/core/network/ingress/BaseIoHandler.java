@@ -24,7 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network.ingress;
 
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 
@@ -35,8 +35,8 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
  *
  * <p>Key features:
  * <ul>
- *   <li>Connection exception handling</li>
- *   <li>Connection manager integration</li>
+ *   <li>ReliableConnection exception handling</li>
+ *   <li>ReliableConnection manager integration</li>
  *   <li>Network statistics tracking</li>
  *   <li>Event-based communication</li>
  * </ul>
@@ -44,7 +44,7 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
  * <p>Note: This interface is typically implemented by specific I/O handlers
  * for the Stream, Message and Datagram ingress paths.
  *
- * @see Connection
+ * @see ReliableConnection
  * @see ConnectionManager
  * @see NetworkReaderStatistic
  * @since 0.3.0
@@ -54,10 +54,10 @@ public interface BaseIoHandler {
   /**
    * When any exception occurred on a connection then this method is invoked.
    *
-   * @param connection   the {@link Connection} using to communicate to client side
+   * @param connection   the {@link ReliableConnection} using to communicate to client side
    * @param exception an {@link Exception} emerging
    */
-  void connectionException(Connection connection, Exception exception);
+  void connectionException(ReliableConnection connection, Exception exception);
 
   /**
    * Set a connection manager.

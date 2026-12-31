@@ -101,6 +101,10 @@ loopback for TCP/UDP/WebSocket. The optional HTTP service is disabled.
             </Transport>
         </Transports>
         <Properties>
+            <!-- Address admission: positive maximum of simultaneous admitted reliable Connections from one IP.
+                 Shared across reliable listeners; counts unauthenticated Connections until retirement.
+                 Refused before registration (REACHED_MAX_CONNECTION_PER_IP); no application reply.
+                 Not a Player limit or request rate limit. Legitimate clients may share an IP through NAT. -->
             <Property name="max-connections-per-ip">10</Property>
             <Property name="packet-compression-threshold-bytes">10240</Property>
         </Properties>
@@ -111,12 +115,23 @@ loopback for TCP/UDP/WebSocket. The optional HTTP service is disabled.
     <Configuration>
 
         <Properties>
+            <!-- Execution admission: positive shared maximum of live login, recovery and Datagram
+                 companion authentication tasks. Each accepted task owns one virtual-thread slot until
+                 completion, including time blocked on application I/O. No pending queue; zero is invalid.
+                 Saturation reports REACHED_MAX_CONCURRENT_ADMISSIONS; a registered reliable Connection may
+                 send one final reply and close, while a Datagram access request is dropped before validation.
+                 Established gameplay, idle Connections, chat and Cluster requests do not consume these slots. -->
             <Property name="max-concurrent-admissions">256</Property>
             <Property name="max-pending-player-commands">100</Property>
             <Property name="max-pending-room-commands">64</Property>
             <Property name="max-connection-response-queue-size">100</Property>
 
             <Property name="keep-player-on-disconnection">false</Property>
+            <!-- Player admission: positive maximum of registered Players (connected, retained detached
+                 Players and connectionless bots). Released only when a Player is removed, not on detach.
+                 New Player admission at capacity reports REACHED_MAX_PLAYERS with a registered Connection
+                 for an optional final reply. Registration also checks the limit atomically; SUCCESS at
+                 connection admission does not reserve a Player slot. Not a physical connection limit. -->
             <Property name="max-number-players">1000</Property>
             <Property name="max-number-rooms">1000</Property>
             <Property name="max-player-idle-time">180</Property>
@@ -395,7 +410,7 @@ Path: `Server/Network/Properties/Property`.
 
 | Name | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
-| `max-connections-per-ip` | 10 | Integer >= 1, connection count | Shared default connection filter limits simultaneous admitted TCP/WebSocket connections per remote IP. Not a total-player limit or a request-rate limit. |
+| `max-connections-per-ip` | 10 | Integer >= 1, connection count | Shared default connection filter limits simultaneous admitted reliable connections per remote IP; refusal occurs before Connection registration. No application response is available. Not a Player limit or request-rate limit. |
 | `packet-compression-threshold-bytes` | 10240 | Any signed integer, bytes | Positive thresholds enable compression for packets reaching the size threshold when a compressor is provided; 0 or a negative number disables it. |
 
 Many legitimate clients may share an IP through NAT or a proxy. Use a
@@ -411,19 +426,38 @@ Path: Server/Configuration/Properties/Property.
 
 | Name | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
-| max-concurrent-admissions | 256 | Positive integer, active tasks | Maximum live authentication, recovery and Datagram companion access tasks. Each accepted task runs on an on-demand virtual thread; excess work is explicitly rejected without waiting in a request queue. |
+| max-concurrent-admissions | 256 | Positive integer, active tasks | Maximum live authentication, recovery and Datagram companion access tasks. Each accepted task runs on an on-demand virtual thread; excess work is explicitly rejected without waiting in a request queue. A registered reliable refusal supports a best-effort final response. |
 | max-pending-player-commands | 100 | Positive integer, admitted queued plus running | Shared authenticated Player incarnation execution lane limit for all command codes and event-mode messages. |
 | max-pending-room-commands | 64 | Positive integer, admitted queued plus running | Shared Room execution lane limit for all ROOM command codes and players in that room. |
 
-For example, with the default 256 active admission slots, 256 slow login or
-recovery callbacks may run simultaneously; a further admission is rejected
-rather than queued. The limit is shared by all eligible listener types and does
-not restrict the number of already authenticated Players. A saturated initial
-Stream or Message admission closes only the new connection as REFUSED_CONNECTION;
-a saturated Datagram access request is ignored before resolving a Player.
+### Which resources count toward each limit?
+
+| Setting (default) | Unit and scope | Acquire / release | Exhaustion |
+| --- | --- | --- | --- |
+| `max-connections` (2048 for NIO Stream) | Physical routes in one named provider listener | Provider accept / route retirement | Provider rejects an excess connection before Core registration; do not assume an application event or reply. |
+| `max-connections-per-ip` (10) | Simultaneous admitted reliable Connections from one remote IP, shared by the default filter | Address reservation before registration / retire or roll back | `REACHED_MAX_CONNECTION_PER_IP`; peer metadata only, immediate close. |
+| `max-concurrent-admissions` (256) | Shared active initial login, recovery and Datagram companion-authentication tasks | Accepted virtual task starts / that task exits | `REACHED_MAX_CONCURRENT_ADMISSIONS`; no pending queue. |
+| `max-number-players` (1000) | Registered Players, including retained detached Players and bots | Actual registration / permanent removal | New Player admission at capacity reports `REACHED_MAX_PLAYERS`; actual registration still enforces the limit atomically. |
+
+All four limits are positive; zero does not disable these safeguards. Provider-specific
+options are validated by the individual provider. Per-IP capacity is shared across
+reliable listeners and counts clients before login as well as after login. An authenticated
+Datagram companion is not a second reliable Connection. HTTP and Cluster traffic
+have independent provider and service limits.
+
+For example, with the default 256 active admission slots, 200 initial logins,
+40 recoveries and 16 Datagram access validations occupy all 256 slots. The next
+admission is rejected rather than queued, even if few Players are registered.
+Each slot remains occupied until the complete task returns (including blocked database
+or service callbacks). Ordinary authenticated commands, movement, chat, idle
+connections, retained Players and Cluster requests do not occupy these slots.
+A saturated initial Stream or Message admission closes only the new registered
+connection; the refusal event may first submit a best-effort final reply using
+`ConnectionResponse.writeThenClose()`. A saturated Datagram access request is dropped
+before resolving a Player.
 Both outcomes carry `REACHED_MAX_CONCURRENT_ADMISSIONS` in the respective
 `EventConnectionEstablishedResult` and `EventAccessDatagramChannelRequestValidationResult`.
-The latter has a null Player and empty convey ID. An implemented handler
+The latter has a null Player and an null `DatagramConnection`. An implemented handler
 receives the result without duplicate framework logging; otherwise WARN
 fallback is limited to once per 30 seconds across the server. Inactive/shutdown
 admission is not reported as capacity exhaustion. Every rejection contributes
@@ -473,21 +507,31 @@ Path: `Server/Configuration/Properties/Property`.
 
 | Name | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
-| `max-number-players` | 1000 | Integer >= 1, players | Maximum registered players, including retained players. Registration checks the limit atomically. |
+| `max-number-players` | 1000 | Integer >= 1, players | Maximum registered Players, including retained Players. Registration checks the limit atomically. New Player admission at capacity emits `REACHED_MAX_PLAYERS` with a registered Connection for an optional final reliable reply, not an IP or physical listener capacity refusal. |
 | `max-number-rooms` | 1000 | Integer >= 1, rooms | Maximum rooms managed by the server, not players per room. |
-| `keep-player-on-disconnection` | false | `true` / `false` | Whether normal connection loss may retain the player for recovery rather than remove it immediately. |
+| `keep-player-on-disconnection` | false | `true` / `false` | Retains unenrolled Players after eligible connection loss for application-managed reconnection. Requires active retry and resumed event handlers. Enrolled Players follow `RecoveryPolicy` independently. |
 | `max-player-idle-time` | 180 | Integer >= 0, seconds | Detached-player reconnect grace period; also supplied to the connection manager's idle settings. 0 disables the corresponding idle timeout. |
+
+Connected Players, detached Players retained during a recovery grace period, and
+connectionless bots all count toward this bound. A Player removed from the registry
+releases capacity; replacing the physical Connection of the same Player does not add
+another Player. A connection admission SUCCESS permits authentication but does not reserve
+the registry slot. The actual login call can still fail if another registration fills the
+last slot before it completes.
 
 With retention enabled, configure the application retry and resumed event
 handlers (`EventPlayerConnectionRetry`, `EventPlayerConnectionResumed`).
 Retaining a player is not unconditional permission to resume: the
 application's authentication/recovery policy still controls reattachment.
 A Player represents the authenticated participant and owns its internal incarnation;
-Connection represents the replaceable physical endpoint. See the [lifecycle guide](lifecycle/README.md). The grace period
+`ReliableConnection` represents the replaceable primary endpoint; the optional typed Datagram companion expires with it. See the [lifecycle guide](lifecycle/README.md). The grace period
 is not a live primary reliable receive timer. Normal scheduled cleanup is periodic, so
 cleanup need not take place at the exact second indicated by the timeout.
 The repository's full example explicitly sets retention to true; the bundled
-default and an omitted named setting use false.
+default and an omitted named setting use false. Token recovery is not activated
+by either property: register a `RecoveryPolicy` and enroll each authenticated
+Player. Its default grace is 30 seconds; the detached Player timeout can end
+that window earlier. See [both reconnection configurations and examples](reconnection.md).
 
 ## Primary connection receive timeout
 
@@ -739,4 +783,6 @@ name or provider ID. Queue count settings are the connection-prefixed schema
 ## Optional Cluster
 
 Configure server-to-server traffic with the optional XML `Server/Cluster` element.
-See the [Cluster settings and activation rules](cluster.md).
+See the [Cluster settings and activation rules](cluster.md), including reciprocal peer XML,
+PKCS12 credential setup, inbound route authorization, admission bounds and the two-node example.
+Cluster configuration is separate from the public game listener configuration.

@@ -27,8 +27,8 @@ package com.tenio.core.network.define;
 /**
  * Communication boundaries exposed to the application, independent of the installed provider.
  * A kind describes delivery semantics, not an implementation, listener name or wire protocol.
- * The current connection uses a reliable Stream or Message path and may have an authenticated
- * Datagram companion. A datagram packet does not imply a separately authenticated connection.
+ * A Player has an optional primary reliable Stream or Message connection and an optional
+ * authenticated Datagram companion of that exact owner. A Datagram packet alone does not authenticate a peer.
  *
  * @since 2.0.0
  */
@@ -38,7 +38,6 @@ public enum TransportKind {
      * No transport has been configured yet.
      */
     UNKNOWN,
-
     /**
      * Continuous, ordered reliable bytes. Read and write chunks do not constitute messages;
      * the application framing layer must reconstruct complete packets across arbitrary chunks.
@@ -46,14 +45,12 @@ public enum TransportKind {
      * or application processing by the peer.
      */
     STREAM,
-
     /**
      * Discrete reliable messages, with boundaries preserved by the provider. A fragmented
      * message is delivered to Core only when reassembled; separate messages must not merge.
      * A completed local write does not prove that the peer processed the message.
      */
     MESSAGE,
-
     /**
      * Discrete, unreliable packets that preserve each delivered packet's boundary but may be
      * lost, duplicated or reordered. Queue pressure may discard them; an authenticated sender

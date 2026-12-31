@@ -26,7 +26,7 @@ package com.tenio.core.scheduler.task;
 
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.common.logger.SystemLogger;
@@ -51,15 +51,15 @@ public final class AutoCleanOrphanConnectionTask extends SystemLogger {
 
   /** Runs one cleanup pass. */
   public void scan() {
-    Iterator<Connection> iterator = connectionManager.getSnapshotConnectionsList().listIterator();
+    Iterator<ReliableConnection> iterator = connectionManager.getSnapshotConnectionsList().listIterator();
     while (iterator.hasNext()) {
-      Connection connection = iterator.next();
+      ReliableConnection connection = iterator.next();
       // Since v0.7.0, it doesn't need to check whether the connection is activated
       if (connection.isOrphan()) {
         try {
           if (isDebugEnabled()) {
             debug("AUTO CLEAN ORPHAN PLAYER",
-                "Connection ", connection.getId(), " is going to be forced to remove by the cleaning task");
+                "ReliableConnection ", connection.getId(), " is going to be forced to remove by the cleaning task");
           }
           connection.close(ConnectionDisconnectMode.ORPHAN, PlayerDisconnectMode.CONNECTION_LOST);
         } catch (IOException exception) {

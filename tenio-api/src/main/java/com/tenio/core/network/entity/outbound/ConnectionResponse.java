@@ -25,7 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network.entity.outbound;
 
 import com.tenio.common.data.DataCollection;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 
@@ -56,7 +56,7 @@ public interface ConnectionResponse {
      * @param connection the connection receiving the protocol reply
      * @return this builder
      */
-    ConnectionResponse setRecipientConnection(Connection connection);
+    ConnectionResponse setRecipientConnection(ReliableConnection connection);
 
     /**
      * Addresses multiple explicit physical connections.
@@ -64,7 +64,7 @@ public interface ConnectionResponse {
      * @param connections connections receiving the protocol reply
      * @return this builder
      */
-    ConnectionResponse setRecipientConnections(Collection<Connection> connections);
+    ConnectionResponse setRecipientConnections(Collection<ReliableConnection> connections);
 
     /**
      * Selects a delivery capability independently of outbound queue behavior.

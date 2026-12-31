@@ -40,12 +40,19 @@ import com.tenio.core.network.entity.outbound.ConnectionResponse;
 public interface EventConnectionEstablishedResult<D extends DataCollection> {
 
     /**
-     * Receives the result once for an establishment attempt. Pre-registration refusals expose
-     * peer metadata only. Use {@link ConnectionAdmission#isRefused()} to identify every refusal.
-     * For {@link ConnectionEstablishedResult#REACHED_MAX_CONNECTION} or
-     * {@link ConnectionEstablishedResult#REACHED_MAX_CONCURRENT_ADMISSIONS}, the registered
-     * connection may be used for a final response before the runtime closes it. A concurrency
-     * refusal can run synchronously on the admitting transport thread; keep that callback short,
+     * Receives the result once for an establishment attempt. Use {@link ConnectionAdmission#isRefused()}
+     * to identify every refusal. Only SUCCESS permits login. Address-policy refusals
+     * ({@link ConnectionEstablishedResult#ADDRESS_BANNED} and
+     * {@link ConnectionEstablishedResult#REACHED_MAX_CONNECTION_PER_IP}) happen before registration;
+     * they expose peer metadata only, cannot send an application response, and close immediately.
+     * For {@link ConnectionEstablishedResult#REACHED_MAX_PLAYERS} (registered Player capacity) or
+     * {@link ConnectionEstablishedResult#REACHED_MAX_CONCURRENT_ADMISSIONS} (live admission tasks),
+     * the registered connection may be used with {@link ConnectionResponse#writeThenClose()}
+     * during this callback to hand the final reply and close to its reliable writer. Without a
+     * final write the runtime closes the connection immediately after the callback. Delivery is
+     * best-effort: a rejected or failed final write closes without guaranteeing a reply.
+     * Do not use ordinary write() or defer a refusal response to a later task. A concurrency
+     * refusal can run synchronously on the admitting transport thread; keep the callback short,
      * nonblocking and thread-safe. It must not authenticate a Player.
      *
      * @param admission the typed outcome

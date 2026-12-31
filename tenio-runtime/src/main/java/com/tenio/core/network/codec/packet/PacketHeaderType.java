@@ -98,9 +98,4 @@ public enum PacketHeaderType {
   public byte getValue() {
     return value;
   }
-
-  @Override
-  public String toString() {
-    return name();
-  }
 }

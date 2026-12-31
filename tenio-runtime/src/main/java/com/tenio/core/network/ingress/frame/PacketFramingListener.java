@@ -25,7 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network.ingress.frame;
 
 import com.tenio.common.data.DataCollection;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 
 /**
  * The listener for receiving data from connections.
@@ -35,9 +35,9 @@ public interface PacketFramingListener {
   /**
    * The final binary data processed by the connection.
    *
-   * @param connection the processing {@link Connection}
+   * @param connection the processing {@link ReliableConnection}
    * @param message the processed {@link DataCollection} result
    * @since 0.6.7
    */
-  void onFramedResult(Connection connection, DataCollection message);
+  void onFramedResult(ReliableConnection connection, DataCollection message);
 }

@@ -27,7 +27,7 @@ package com.tenio.core.admin;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
 import com.tenio.core.network.Network;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.server.Server;
 
@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import com.tenio.core.network.define.TransportKind;
 
 /**
  * Read-only views. Only an explicit pressure query scans the connection snapshot.
@@ -148,7 +149,7 @@ public final class ServerInspection {
         this.queueDiagnostics = queueDiagnostics;
     }
 
-    private static void addQueueDetails(Rows rows, Connection connection) {
+    private static void addQueueDetails(Rows rows, ReliableConnection connection) {
         var queue = ConnectionContext.require(connection).fetchOutboundQueue();
         if (queue != null) {
             var delivery = queue.deliveryStatistics();
@@ -171,16 +172,16 @@ public final class ServerInspection {
             ? "unavailable" : outbound.policyDrops());
     }
 
-    private static void addNetworkPressure(Rows rows, List<Connection> connections, int rowLimit) {
+    private static void addNetworkPressure(Rows rows, List<ReliableConnection> connections, int rowLimit) {
         int outboundCount = 0;
-        for (Connection connection : connections) {
+        for (ReliableConnection connection : connections) {
             var queue = ConnectionContext.require(connection).fetchOutboundQueue();
             if (queue != null) {
                 var outbound = queue.statistics();
                 if (outbound.capacity() != Integer.MAX_VALUE && underPressure(outbound.depth(), outbound.capacity())) {
                     outboundCount++;
                     if (rows.size() < rowLimit) {
-                        rows.add("Connection " + connection.getId() + " outbound", outbound.depth() + "/" + outbound.capacity()
+                        rows.add("ReliableConnection " + connection.getId() + " outbound", outbound.depth() + "/" + outbound.capacity()
                             + " for " + outbound.pressureAgeMillis() + " ms");
                     }
                 }
@@ -289,9 +290,9 @@ public final class ServerInspection {
             } else {
                 var connection = connections.getConnectionById(id);
                 if (connection == null) {
-                    return InspectionResult.message("Connection no longer exists");
+                    return InspectionResult.message("ReliableConnection no longer exists");
                 }
-                rows.add("Connection ID", id);
+                rows.add("ReliableConnection ID", id);
                 var name = connection.getName();
                 var player = name == null ? null : server.getPlayerManager().getPlayerByIdentity(name);
                 if (player != null && player.getConnection().orElse(null) == connection) {
@@ -299,12 +300,12 @@ public final class ServerInspection {
                     rows.add("Room ID", player.getCurrentRoom().map(Room::getId).orElse(null));
                 }
                 rows.add("Transport", connection.getTransportKind());
-                rows.add("Datagram attached", connection.hasDatagramAssociation());
-                if (connection.hasDatagramAssociation()) {
+                rows.add("Datagram attached", connection.getDatagramConnection().isPresent());
+                if (connection.getDatagramConnection().isPresent()) {
                     rows.add("Last datagram read age (ms)", "unavailable");
                 }
                 rows.add("Last read age (ms)", age(connection.getLastReadTime()));
-                if (connection.isStream() || connection.isMessage()) {
+                if ((connection.getTransportKind() == TransportKind.STREAM) || (connection.getTransportKind() == TransportKind.MESSAGE)) {
                     rows.add("Last reliable receive age (ms)", age(connection.getLastReliableReadTime()));
                 }
                 rows.add("Last write age (ms)", age(connection.getLastWriteTime()));
@@ -423,14 +424,14 @@ public final class ServerInspection {
             }
             var time = EVENT_TIME.withZone(ZoneId.systemDefault());
             for (var event : events.subList(0, Math.min(events.size(), rowLimit))) {
-                String label = time.format(Instant.ofEpochMilli(event.timestamp())) + " | Connection #" + event.connectionId();
+                String label = time.format(Instant.ofEpochMilli(event.timestamp())) + " | ReliableConnection #" + event.connectionId();
                 String description = switch (event.kind()) {
                     case DISCONNECT -> "Disconnected";
                     case RECONNECT -> "Reconnect attempt";
                     case PRESSURE_START -> "Outbound queue under pressure";
                     case PRESSURE_END -> "Outbound queue recovered";
                 };
-                String reason = "EXCEPTION".equals(event.reason()) ? "Connection error"
+                String reason = "EXCEPTION".equals(event.reason()) ? "ReliableConnection error"
                     : Objects.toString(event.reason(), "").replace('_', ' ').toLowerCase(Locale.ROOT);
                 String detail = description + " (" + event.transport() + ")";
                 rows.add(label, reason.isBlank() ? detail : detail + " — " + reason);

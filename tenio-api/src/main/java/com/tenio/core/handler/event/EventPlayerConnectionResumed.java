@@ -25,10 +25,10 @@ THE SOFTWARE.
 package com.tenio.core.handler.event;
 
 import com.tenio.core.entity.Player;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 
 /**
- * Returns the result when a player tried to reconnect to the server.
+ * Reports successful reassociation of an existing Player with a fresh reliable connection.
  *
  * @param <P> player type
  */
@@ -36,12 +36,13 @@ import com.tenio.core.network.entity.connection.Connection;
 public interface EventPlayerConnectionResumed<P extends Player> {
 
     /**
-     * When a player tried to reconnect to the server. The situation happens if the player gets in
-     * an IDLE state for long time enough to be disconnected from the server automatically.
+     * Called after a successful rebind. Application-managed recovery handlers deliver current
+     * state here; token recovery has already finished its policy's snapshot/replay callback.
+     * This event does not guarantee that the client received or applied any response.
      *
-     * @param player     the reconnecting {@link Player}
-     * @param connection a new {@link Connection} which the player is using to reconnect to the server
+     * @param player     the original authenticated Player
+     * @param connection the newly associated reliable connection
      * @see EventPlayerConnectionRetry
      */
-    void onPlayerConnectionResumed(P player, Connection connection);
+    void onPlayerConnectionResumed(P player, ReliableConnection connection);
 }

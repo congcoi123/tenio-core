@@ -27,7 +27,7 @@ package com.tenio.core.entity.manager;
 import com.tenio.core.entity.Player;
 import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.RemovedNonExistentPlayerException;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.scheduler.task.AutoDisconnectPlayerTask;
 import java.util.Iterator;
 import java.util.List;
@@ -64,7 +64,10 @@ import java.util.function.Consumer;
 public interface PlayerManager {
 
   /**
-   * Bounds registration under the same lock as player publication, including retained players.
+   * Bounds registration under the same lock as Player publication. Includes attached Players,
+   * detached retained Players and connectionless bots. Only removing a registered Player
+   * releases capacity; replacing or detaching its ReliableConnection does not. This is separate from
+   * per-IP connection limits and live admission-task capacity.
    *
    * @param maximum positive registration limit
    * @throws IllegalArgumentException if the limit is nonpositive
@@ -95,13 +98,13 @@ public interface PlayerManager {
    * Creates a new player with connection and adds it in to the management list.
    *
    * @param playerName a unique player's name ({@link String} value) on the server
-   * @param connection    a {@link Connection} associated with the player
+   * @param connection    a {@link ReliableConnection} associated with the player
    * @return a new instance of {@link Player}
    * @throws AddedDuplicatedPlayerException when a same player is already available in the
    *                                        management list, but it is mentioned again
    * @throws NullPointerException           when the attaching connection could not be found
    */
-  Player createPlayerWithConnection(String playerName, Connection connection)
+  Player createPlayerWithConnection(String playerName, ReliableConnection connection)
       throws AddedDuplicatedPlayerException, NullPointerException;
 
   /**

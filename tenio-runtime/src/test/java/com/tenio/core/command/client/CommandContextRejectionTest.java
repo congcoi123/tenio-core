@@ -31,7 +31,7 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.datagram.DatagramChannelManager;
 import com.tenio.core.server.core.ConnectionLifecycleImpl;
@@ -99,12 +99,12 @@ class CommandContextRejectionTest {
         var manager = new ClientCommandManager();
         var handler = new RoomCommand();
         Player player = mock(PlayerOwnership.class);
-        Connection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ConnectionContext.class);
         var players = mock(PlayerManager.class);
         var events = mock(EventManager.class);
         var message = mock(DataCollection.class);
         when(player.getConnection()).thenReturn(Optional.of(connection));
-        when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+        when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
         when(connection.getName()).thenReturn("alice");
         when(players.getPlayerByIdentity("alice")).thenReturn(player);
         var processor = ConnectionLifecycleImpl.newInstance(events, mock(ServerApi.class), mock(DatagramChannelManager.class));
@@ -115,7 +115,7 @@ class CommandContextRejectionTest {
                 manager.enableExecutionMonitoring();
             }
             processor.configureClientCommands(manager, input -> new ClientCommandPolicy.CommandRequest((short) 42, input));
-            var receive = ConnectionLifecycleImpl.class.getDeclaredMethod("processConnectionReadMessage", Connection.class, DataCollection.class);
+            var receive = ConnectionLifecycleImpl.class.getDeclaredMethod("processConnectionReadMessage", ReliableConnection.class, DataCollection.class);
             receive.setAccessible(true);
             for (int i = 0; i < 20; i++) {
                 assertDoesNotThrow(() -> receive.invoke(processor, connection, message));

@@ -36,10 +36,5 @@ public enum PlayerLeftRoomResult {
     /**
      * The player already left the room. It is considered as a successful result.
      */
-    PLAYER_ALREADY_LEFT_ROOM;
-
-    @Override
-    public String toString() {
-        return this.name();
-    }
+    PLAYER_ALREADY_LEFT_ROOM
 }

@@ -43,7 +43,7 @@ import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.recovery.RecoveryManager;
@@ -72,7 +72,7 @@ class RecoveryLoginBindingTest {
   private final EventManager events = mock(EventManager.class);
   private final ConnectionManager connections = mock(ConnectionManager.class);
   private final Player player = DefaultPlayer.newInstance("alice");
-  private final Connection connection = mock(ConnectionContext.class);
+  private final ReliableConnection connection = mock(ConnectionContext.class);
   private final PlayerLifecycleManager registry = new PlayerLifecycleManager();
   private final ConnectionBinding physical = new ConnectionBinding();
 
@@ -92,7 +92,7 @@ class RecoveryLoginBindingTest {
     when(connection.getId()).thenReturn(7L);
     when(connection.getName()).thenReturn("alice");
     when(connection.isActivated()).thenReturn(true);
-    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+    when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
     when(connections.getConnectionBinding(7L)).thenReturn(Optional.of(physical));
 
   }
@@ -134,7 +134,7 @@ class RecoveryLoginBindingTest {
    */
   @Test
   void racingCloseCannotPublishSuccessfulLoginOrLeaveCurrentOwner() throws Exception {
-    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true, true, false);
+    when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true, true, false);
     assertThrows(IllegalStateException.class,
         () -> ServerApiImpl.newInstance(server).login("alice", connection));
     assertFalse(registry.currentBinding("alice").isPresent());

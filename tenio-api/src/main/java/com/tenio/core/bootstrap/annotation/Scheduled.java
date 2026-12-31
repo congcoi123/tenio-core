@@ -37,6 +37,17 @@ import java.lang.annotation.Target;
 public @interface Scheduled {
 
     /**
+     * Startup profiles allowing this annotated element to participate. An empty array or blank
+     * restriction is unrestricted. Values are trimmed, case-sensitive OR alternatives; each entry may
+     * also contain comma-separated names. Java supports a single string shorthand or an array, but
+     * annotation defaults cannot be null. Selection precedes construction, factory invocation,
+     * registration and injection and does not replace bean qualifiers.
+     *
+     * @return accepted startup names, or an empty array for every profile
+     */
+    String[] profile() default {};
+
+    /**
      * Delay in seconds measured from completion of the previous invocation.
      *
      * @return interval seconds
@@ -70,11 +81,4 @@ public @interface Scheduled {
      * @return worker name, or empty
      */
     String threadName() default "";
-
-    /**
-     * Active profiles, using the same rules as Component.
-     *
-     * @return accepted startup profiles
-     */
-    String[] profile() default {};
 }

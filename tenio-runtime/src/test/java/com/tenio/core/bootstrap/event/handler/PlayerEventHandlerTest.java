@@ -41,7 +41,7 @@ import com.tenio.core.handler.event.EventPlayerLogin;
 import com.tenio.core.handler.event.EventReceivedMessageFromPlayer;
 import com.tenio.core.handler.event.EventPlayerRequestRejected;
 import com.tenio.core.handler.event.EventSendMessageToPlayer;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import java.lang.reflect.Field;
 import java.util.Optional;
@@ -111,7 +111,7 @@ class PlayerEventHandlerTest {
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
     em.emit(ServerEvent.PLAYER_CONNECTION_RETRY, connection, message);
     verify(mockEvent).onPlayerConnectionRetry(connection, message);
@@ -135,7 +135,7 @@ class PlayerEventHandlerTest {
     handler.initialize(em);
     em.subscribe();
     Player player = mock(Player.class);
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     em.emit(ServerEvent.PLAYER_CONNECTION_RESUMED, player, connection);
     verify(mockEvent).onPlayerConnectionResumed(player, connection);
   }

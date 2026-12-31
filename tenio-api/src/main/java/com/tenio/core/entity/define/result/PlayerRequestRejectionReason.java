@@ -36,7 +36,6 @@ public enum PlayerRequestRejectionReason {
      * Previously admitted requests and the authenticated connection remain intact.
      */
     MAILBOX_FULL,
-
     /**
      * The command's per-Player token bucket has no available token.
      */

@@ -29,7 +29,7 @@ import com.tenio.core.entity.define.result.SwitchedPlayerRoleInRoomResult;
 import java.io.Serial;
 
 /**
- * When a participant tries to change its role to be a spectator and vice versa.
+ * Reports a failed request to change a room member between participant and spectator roles.
  */
 public final class SwitchedPlayerRoleInRoomException extends RuntimeException {
 
@@ -37,16 +37,15 @@ public final class SwitchedPlayerRoleInRoomException extends RuntimeException {
     private static final long serialVersionUID = 8858056991799548907L;
 
     /**
-     * The result of a player switching role in his room.
+     * The direction-independent reason the role switch failed.
      */
     private final SwitchedPlayerRoleInRoomResult result;
 
     /**
      * Creates a new exception.
      *
-     * @param message a warning {@link String} message
-     * @param result  a {@link SwitchedPlayerRoleInRoomResult} singleton value indicates result of
-     *                switching
+     * @param message a description of the failure
+     * @param result  the role-switch failure reason
      */
     public SwitchedPlayerRoleInRoomException(String message, SwitchedPlayerRoleInRoomResult result) {
         super(message);
@@ -54,10 +53,9 @@ public final class SwitchedPlayerRoleInRoomException extends RuntimeException {
     }
 
     /**
-     * Retrieves the switching result.
+     * Retrieves the role-switch failure reason.
      *
-     * @return result a {@link SwitchedPlayerRoleInRoomResult} singleton value indicates result of
-     * switching
+     * @return the failure result
      */
     public SwitchedPlayerRoleInRoomResult getResult() {
         return result;

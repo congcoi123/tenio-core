@@ -50,7 +50,7 @@ import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.CreatedRoomException;
 import com.tenio.core.exception.PlayerJoinedRoomException;
 import com.tenio.core.exception.RemovedNonExistentPlayerException;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.server.Server;
@@ -94,7 +94,7 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
     }
 
     @Override
-    public void login(String playerName, Connection connection) {
+    public void login(String playerName, ReliableConnection connection) {
         Player player = getPlayerManager().createPlayerWithConnection(playerName, connection);
         publishLogin(player, connection);
         getEventManager().emit(ServerEvent.PLAYER_LOGIN, player);
@@ -108,7 +108,7 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
         getEventManager().emit(ServerEvent.PLAYER_LOGIN, player);
     }
 
-    private void publishLogin(Player player, Connection connection) {
+    private void publishLogin(Player player, ReliableConnection connection) {
         try {
             var connections = server.getConnectionManager();
             ConnectionBinding physical = connection == null || connections == null ? null
@@ -167,7 +167,7 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
                 if (getPlayerManager().getPlayerByIdentity(player.getIdentity()) != player) {
                     return;
                 }
-                Connection current = player.getConnection().orElse(null);
+                ReliableConnection current = player.getConnection().orElse(null);
                 if (current != null && current != connection) {
                     return;
                 }
@@ -415,7 +415,7 @@ public final class ServerApiImpl extends SystemLogger implements ServerApi {
     }
 
     @Override
-    public OptionalInt getDatagramPort(Connection connection) {
+    public OptionalInt getDatagramPort(ReliableConnection connection) {
         if (!ConnectionContext.hasManagedReliable(connection) || !connection.isActivated()
             || server.getConnectionManager().getConnectionById(connection.getId())
             != connection) {

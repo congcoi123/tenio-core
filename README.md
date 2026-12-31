@@ -51,7 +51,9 @@ Built-in provider implementations support TCP, UDP and WebSocket. Named XML uses
 single-stream, reliable Message, or compatible Datagram provider can be installed as a separate SPI JAR. Multiple independently named Stream listeners may share a provider on distinct ports, with independent admission and exact outbound ownership; multiple named Message and Datagram listeners have exact owners, and a Datagram companion may explicitly admit named Stream or Message listeners (OR eligibility). See the [transport relationship guide](docs/transports/README.md). Message listeners use the same provider
 lifecycle and response route; WebSocket negotiation and framing stay in its module. Optional [TenIO Cluster](docs/cluster.md) adds authenticated server-to-server
 requests and demand-driven snapshots. Add `tenio-cluster` to peer applications
-and enable it with valid configuration and a registered request handler.
+and enable it with valid configuration and a registered request handler. The [Cluster guide](docs/cluster.md)
+explains reciprocal peer configuration, mutual TLS, asynchronous requests, snapshots, failure handling and the dedicated
+Cluster Messaging example in the companion examples repository.
 
 | Module | Responsibility |
 | --- | --- |
@@ -80,9 +82,13 @@ The public `TransportKind` describes communication boundaries, not concrete prov
 | `MESSAGE` | Discrete reliable messages; providers preserve/reassemble message boundaries | WebSocket |
 | `DATAGRAM` | Discrete unreliable packets; loss, duplication and reordering are possible | UDP |
 
-`Connection.getTransportKind()` describes the primary path. A datagram companion
-does not create another authenticated connection. Use `hasReliableRoute()`,
-`hasDatagramRoute()` and `DeliveryRoute` for delivery, rather than a protocol name.
+`Connection` exposes only common route identity, kind, peer address and activation.
+`Player.getConnection()` returns an optional `ReliableConnection` (a
+`StreamConnection` or `MessageConnection`). Its independently authenticated
+`DatagramConnection` is optional and cannot own another Player. Use
+`getDatagramConnection()` and the companion's `isAvailable()` for observation;
+select `DeliveryRoute` for actual delivery. See the [connection contracts and
+configuration examples](docs/transports/README.md#2-player-and-physical-connection).
 Declare each endpoint by name and provider ID. Named configuration validates each provider and its options before listener startup. A shared Datagram companion authenticates each eligible physical reliable connection separately.
 Player, Room, Channel and Connection contracts are in API. Decoder state, queues, admission transitions and traffic accounting are runtime internals. Native sockets and selector keys live in their transport providers, not runtime. StreamIngress handles ordered-byte framing.
 Player incarnation and connection association publication is framework-owned rather than
@@ -160,6 +166,11 @@ connection or Datagram validation result event; a Datagram refusal has no
 resolved Player. No extra request queue or duplicate rejection log is created. See the
 [connection lifecycle guide](docs/lifecycle/README.md).
 
+Room role switches share `SwitchedPlayerRoleInRoomResult`. The two role-switch
+result events identify the direction; `TARGET_ROLE_FULL` indicates capacity
+exhaustion and `TARGET_SLOT_UNAVAILABLE` indicates a failed explicit participant
+slot selection. See [room role switching](docs/framework-services.md#room-role-switching).
+
 ## Extension points and default rules
 
 Register one application implementation with `@Component` (or `@Bean`) inside the bootstrap scan
@@ -170,7 +181,7 @@ selected explicitly on `InitialRoomSetting.Builder` and are created per room ins
 | --- | --- | --- |
 | `ConnectionFilter` | `DefaultConnectionFilter` rejects banned IPs and connections above `max-connections-per-ip`. The configured limit is applied at startup. | Register a filter bean implementing the complete admission/counting/ban contract. |
 | `OutboundQueuePolicy` | `DefaultOutboundQueuePolicy` silently rejects Datagram packets at 90% packet occupancy or a hard capacity bound. Reliable Stream packets remain eligible until full, with visible capacity rejections. Delivery modes do not override admission, reorder queued packets or promise delivery. Message-channel writes and their Datagram companion sends use direct provider delivery rather than the Stream queue. | Register a policy bean to change admission rules; hard packet/byte bounds still apply. |
-| `DatagramPacketPolicy` | `DefaultDatagramPacketPolicy`: `ZeroMap`/`MsgPackMap` use integer `u` (convey ID) and nested `d` (payload). `ZeroArray` takes its last integer as convey ID and removes that element from the payload. Missing/unsupported content is not routed as a player command. | Register a policy bean matching your client's Datagram envelope. It does not extract application command codes. |
+| `DatagramPacketPolicy` | `DefaultDatagramPacketPolicy`: `ZeroMap`/`MsgPackMap` use integer `u` (routing ID) and nested `d` (payload). `ZeroArray` takes its last integer as routing ID and removes that element from the payload. Missing/unsupported content is not routed as a player command. | Register a policy bean matching your client's Datagram envelope. It does not extract application command codes. |
 | `BinaryPacketCompressor` | No application compressor is installed. | Register a compressor bean and implement the matching client codec. |
 | `BinaryPacketEncryptor` | No application encryptor is installed. | Register an encryptor bean and implement the matching client codec. |
 | `ClientCommandPolicy` | **Event mode**: decoded gameplay messages emit `RECEIVED_MESSAGE_FROM_PLAYER`. Command annotations alone do not change the wire protocol. | Register a policy bean and at least one `@ClientCommand` to select **command mode**. All gameplay messages must resolve to a registered command; there is no event fallback. |
@@ -199,7 +210,7 @@ TenIO implementations can override them; an unavailable diagnostic is not the sa
 | `Room` | Short `addPlayer` overloads delegate without a password, with the default slot and participant role; short spectator promotion uses the default slot. `clear()` throws unless implemented. | Override only to customize those defaults; implement cleanup for a custom room. |
 | `RoomManager` | Ownerless creation delegates with `null` owner. `clear()` and discovery enablement throw unless supported; `getDirectory()` returns `null`. `refreshDiscovery(room)` refreshes an existing directory, otherwise does nothing. | Custom managers must implement discovery/cleanup. Publish rooms explicitly; direct room mutations require refresh. |
 | `ChannelManager` | `createChannel(id)` delegates with `null` properties. | Supply properties through the full overload. |
-| `Connection` | `close()` uses `EXCEPTION` for connection and player reasons. The Connection owns no application request queue. `pollOutboundQueueFullWarning()` permits reporting an outbound capacity/policy rejection. | Use explicit close reasons; custom connections implement diagnostics and warning suppression if offered. `ConnectionImpl` supports monitor-gated diagnostics and per-connection warning suppression. |
+| `ReliableConnection` | `close()` uses `EXCEPTION` for connection and player reasons. The reliable connection owns no application request queue. Outbound warning and queue handling remain runtime internals. | Use explicit close reasons; custom connections implement diagnostics and warning suppression if offered. `ConnectionImpl` supports monitor-gated diagnostics and per-connection warning suppression. |
 | `ConnectionManager` | `getOperationalHistory()` returns `null`. | Custom managers return their configured recorder; callers handle absence. |
 | `Response` | Delivery methods have no fallback implementation. `ResponseImpl` starts with no delivery options and basic FIFO behavior. | Custom responses implement `delivery(...)` and `getDeliveryOptions()`; queue policy controls admission independently of mode. |
 | `Packet` | Delivery methods have no fallback implementation. `PacketImpl` starts with no options and deadline `0` (none). | Custom packets implement the delivery metadata contract. |
@@ -324,7 +335,7 @@ will also go through the manager's normal rate-checking path.
 
 `Player` is the authenticated application participant and the only public
 authenticated lifecycle object. It retains an internal incarnation identifier
-across recovery and a replaceable, optional physical `Connection`.
+across recovery and a replaceable, optional physical `ReliableConnection`.
 A new login after permanent removal receives a new incarnation.
 
 Use `response().setRecipientPlayer(player)` for application messages, and
@@ -333,9 +344,14 @@ are generation-fenced; they cannot follow a replacement connection or a new
 login with the same identity. See the [object lifecycle guide](docs/lifecycle/README.md)
 for individual diagrams, state transitions and cleanup guarantees.
 
-### Recovery
+### Reconnection and recovery
 
-TenIO supports token-based Player recovery with authoritative snapshots, bounded event replay,
+TenIO supports application-managed reconnection (retained Player plus authenticated retry and
+resumed events) and token-based authenticated recovery. Both preserve the original Player when
+eligible and replace its physical Connection. See the [reconnection guide](docs/reconnection.md)
+for both configurations, sequence diagrams, client messages, examples and failure handling.
+
+Token-based recovery supports authoritative snapshots, bounded event replay,
 or a snapshot followed by replay. A successful recovery attaches a new reliable Stream or Message connection,
 rotates the token and fences the replaced connection before gameplay resumes.
 
@@ -358,11 +374,24 @@ token lifetime, ordering and failure handling.
 
 ### Bounded virtual admission and application execution
 
+The limits count different resources: `max-connections` is a provider listener's
+physical capacity, `max-connections-per-ip` bounds admitted reliable Connections per
+IP across listeners, `max-concurrent-admissions` bounds live authentication tasks, and
+`max-number-players` bounds registered Players (including retained Players and bots).
+None is a command mailbox or request-rate limit. See
+[admission resource ownership](docs/configuration-overrides.md#which-resources-count-toward-each-limit).
+
 Authentication, recovery and Datagram companion access use one on-demand virtual
 thread per admitted task, with no pending request queue. max-concurrent-admissions
 (default 256) bounds live tasks, including blocked callbacks. Excess initial
 reliable admissions close the unassociated connection; excess Datagram admissions
-are counted as drops. Use bounded application I/O timeouts and cooperate with interruption.
+are counted as drops. The registered refusal callback can send a best-effort final
+reliable reply with `ConnectionResponse.writeThenClose()`. The `REACHED_MAX_PLAYERS`
+result instead refers to registered Player capacity (`max-number-players`); the
+`REACHED_MAX_CONNECTION_PER_IP` and `ADDRESS_BANNED` results occur before Connection
+registration and expose only server-side peer metadata, never a reply route.
+See [connection admission refusals](docs/framework-services.md#connection-admission-refusals).
+Use bounded application I/O timeouts and cooperate with interruption.
 
 Decoded authenticated inputs use a shared bounded command execution service, not
 a physical Connection-owned inbox or permanent per-connection consumer thread.
@@ -834,6 +863,7 @@ Run TenIO inside the application framework you already use. The adapters connect
   response delivery, performance history, room discovery and replicated state.
 - [Server initialization example](./docs/examples/ApplicationFeatures.java): room discovery and replicated state setup.
 - [Room command example](./docs/examples/ReadyCommand.java): ordered room mutation and state snapshots.
+- [Reconnection guide and runnable examples](docs/reconnection.md): application-managed retry, token-based recovery, configuration and lifecycle diagrams.
 - [Recovery policy example](./docs/examples/SnapshotRecovery.java): application handshake and recovery delivery.
 - [Validation](./docs/validation.md): regression coverage, integration checks and benchmark scope.
 - [Benchmarks and headless workloads](benchmarks/README.md): reproducible pressure tests,

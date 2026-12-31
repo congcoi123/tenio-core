@@ -26,7 +26,7 @@ package com.tenio.core.configuration.define;
 
 import com.tenio.common.configuration.ConfigurationType;
 import com.tenio.core.configuration.CoreConfiguration;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import java.util.HashMap;
@@ -92,7 +92,12 @@ public enum CoreConfigurationType implements ConfigurationType {
    */
   SERVER_VERSION_NAME("version-name"),
   /**
-   * Maximum live connection and Datagram authentication tasks.
+   * Shared positive limit on concurrently executing initial reliable login, recovery and Datagram
+   * companion authentication tasks (default 256). Every admitted task occupies a virtual-thread
+   * slot until completion, including blocked application I/O. Excess work is rejected without a
+   * pending queue and reports REACHED_MAX_CONCURRENT_ADMISSIONS through the relevant result event.
+   * Established command execution, idle connections, Cluster requests and retained Players do not
+   * occupy admission slots. Zero is invalid.
    * @since 2.0.0
    */
   PROP_MAX_CONCURRENT_ADMISSIONS("max-concurrent-admissions"),
@@ -116,7 +121,7 @@ public enum CoreConfigurationType implements ConfigurationType {
    */
   PROP_MAX_PENDING_ROOM_COMMANDS("max-pending-room-commands"),
   /**
-   * Sets the maximum number of pending responses in an outbound queue. Notes that every {@link Connection} has
+   * Sets the maximum number of pending responses in an outbound queue. Notes that every {@link ReliableConnection} has
    * its own queue, and this setting applies for all of them.
    *
    * @since 2.0.0
@@ -130,7 +135,11 @@ public enum CoreConfigurationType implements ConfigurationType {
    */
   PROP_KEEP_PLAYER_ON_DISCONNECTION("keep-player-on-disconnection"),
   /**
-   * Sets the maximum number of players allowed to join the server.
+   * Positive limit on registered Players (default 1000), including attached Players, detached
+   * retained Players and connectionless bots. A slot is released on Player removal, not on
+   * physical disconnection alone. New Player admission at capacity is refused with REACHED_MAX_PLAYERS;
+   * actual registration also checks capacity atomically. A successful connection event is not a
+   * reserved Player slot. This does not limit physical listener routes or live admission tasks.
    */
   PROP_MAX_NUMBER_PLAYERS("max-number-players"),
   /**
@@ -151,7 +160,11 @@ public enum CoreConfigurationType implements ConfigurationType {
    */
   NETWORK_PROP_PACKET_COMPRESSION_THRESHOLD_BYTES("packet-compression-threshold-bytes"),
   /**
-   * Sets maximum number of connections each IP address can have.
+   * Shared positive maximum number of simultaneous admitted reliable Connections from one
+   * remote IP (default 10). The default filter reserves before Core registration and releases
+   * on retirement, including unauthenticated connections. Excess peers report
+   * REACHED_MAX_CONNECTION_PER_IP with metadata only; no application response channel exists.
+   * This is neither a registered Player limit, a per-listener physical cap nor a request-rate limit.
    */
   NETWORK_PROP_MAX_CONNECTIONS_PER_IP("max-connections-per-ip"),
   /**
@@ -193,10 +206,5 @@ public enum CoreConfigurationType implements ConfigurationType {
    */
   public final String getValue() {
     return value;
-  }
-
-  @Override
-  public final String toString() {
-    return name();
   }
 }

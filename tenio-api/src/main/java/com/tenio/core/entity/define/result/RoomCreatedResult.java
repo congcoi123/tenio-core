@@ -40,10 +40,5 @@ public enum RoomCreatedResult {
     /**
      * It fails to create a new room cause its name or password is in invalid format.
      */
-    INVALID_NAME_OR_PASSWORD;
-
-    @Override
-    public String toString() {
-        return this.name();
-    }
+    INVALID_NAME_OR_PASSWORD
 }

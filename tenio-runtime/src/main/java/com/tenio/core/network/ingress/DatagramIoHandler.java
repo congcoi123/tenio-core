@@ -26,7 +26,7 @@ package com.tenio.core.network.ingress;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataType;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import java.net.SocketAddress;
 import com.tenio.core.transport.channel.DatagramSender;
 
@@ -51,12 +51,12 @@ public interface DatagramIoHandler extends BaseIoHandler {
   /**
    * When a new message comes from a connection then this method is invoked.
    *
-   * @param connection the {@link Connection} using to communicate to client side
+   * @param connection the {@link ReliableConnection} using to communicate to client side
    * @param message an instance of {@link DataCollection} sent from client side, it can be in
    *                different formats base on {@link DataType} value defined in {@code
    *                configuration.xml}
    */
-  void connectionRead(Connection connection, DataCollection message);
+  void connectionRead(ReliableConnection connection, DataCollection message);
 
   /**
    * When any exception occurred on the Datagram channel then this method is invoked.

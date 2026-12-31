@@ -27,7 +27,7 @@ package com.tenio.core.network.entity.outbound.packet.implement;
 import com.tenio.common.data.DataType;
 import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.network.define.TransportKind;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import java.util.Collection;
@@ -57,7 +57,7 @@ public final class PacketImpl implements Packet, Comparable<Packet> {
     private TransportKind transportKind;
     private Delivery delivery;
     private int originalSize;
-    private Collection<Connection> recipients;
+    private Collection<ReliableConnection> recipients;
     private byte[] fragmentBuffer;
     private boolean last;
 
@@ -133,12 +133,12 @@ public final class PacketImpl implements Packet, Comparable<Packet> {
     }
 
     @Override
-    public Collection<Connection> getRecipients() {
+    public Collection<ReliableConnection> getRecipients() {
         return recipients;
     }
 
     @Override
-    public void setRecipients(Collection<Connection> recipients) {
+    public void setRecipients(Collection<ReliableConnection> recipients) {
         this.recipients = recipients;
     }
 

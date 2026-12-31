@@ -35,7 +35,7 @@ import static org.mockito.Mockito.when;
 import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -107,7 +107,7 @@ class DatagramIoHandlerImplTest {
   @Test
   @DisplayName("connectionRead emits CONNECTION_READ_MESSAGE")
   void testConnectionReadEmitsConnectionReadMessage() {
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
 
     handler.connectionRead(connection, message);
@@ -135,7 +135,7 @@ class DatagramIoHandlerImplTest {
   @Test
   @DisplayName("connectionException closes connection")
   void testConnectionExceptionEmitsConnectionOccurredException() throws IOException {
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     Exception exception = new RuntimeException("connection error");
 
     handler.connectionException(connection, exception);
@@ -151,7 +151,7 @@ class DatagramIoHandlerImplTest {
   @Test
   @DisplayName("connectionRead with full mailbox counts a drop without disconnect")
   void testConnectionReadWithFullQueueUpdatesDroppedPackets() throws IOException {
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     DataCollection message = mock(DataCollection.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     ((AbstractIoHandler) handler).setNetworkReaderStatistic(statistic);
@@ -171,7 +171,7 @@ class DatagramIoHandlerImplTest {
   @Test
   @DisplayName("connectionException when connection.close() throws IOException does not propagate")
   void testConnectionExceptionWithIOExceptionDoesNotPropagate() throws IOException {
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     doThrow(new IOException("close error")).when(connection).close();
 
     assertDoesNotThrow(() -> handler.connectionException(connection, new RuntimeException("err")));

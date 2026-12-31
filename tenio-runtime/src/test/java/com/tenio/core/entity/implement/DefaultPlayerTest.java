@@ -39,7 +39,7 @@ import com.tenio.core.entity.PlayerState;
 import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.room.PlayerRoleInRoom;
 import com.tenio.core.entity.internal.PlayerOwnership;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -131,7 +131,7 @@ class DefaultPlayerTest {
   @DisplayName("Test connection setter/getter")
   void testConnectionAssignment() {
     Player player = DefaultPlayer.newInstance("Test");
-    Connection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ConnectionContext.class);
     PlayerOwnership.require(player).setConnection(connection);
     assertTrue(player.getConnection().isPresent());
     PlayerOwnership.require(player).setConnection(null);

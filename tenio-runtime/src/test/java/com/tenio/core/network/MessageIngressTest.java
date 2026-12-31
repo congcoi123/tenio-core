@@ -37,7 +37,7 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import org.junit.jupiter.api.Test;
@@ -65,7 +65,7 @@ class MessageIngressTest {
     var message = mock(DataCollection.class);
     byte[] packet = {1, 2, 3};
     when(connection.isActivated()).thenReturn(true);
-    when(connection.isAssociatedToPlayer(Connection.AssociatedState.NONE)).thenReturn(true);
+    when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.NONE)).thenReturn(true);
     when(connection.tryQueueInitialConnectionRequest()).thenReturn(true, false);
     when(decoder.decode(packet)).thenReturn(message);
 
@@ -91,7 +91,7 @@ class MessageIngressTest {
     ingress.receive(connection, new byte[0]);
     ingress.receive(connection, new byte[] {1});
     when(connection.isActivated()).thenReturn(true);
-    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DOING)).thenReturn(true);
+    when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DOING)).thenReturn(true);
     ingress.receive(connection, new byte[] {1});
 
     verifyNoInteractions(events, decoder, statistics);
@@ -111,7 +111,7 @@ class MessageIngressTest {
     var message = mock(DataCollection.class);
     byte[] packet = {1, 2, 3};
     when(connection.isActivated()).thenReturn(true);
-    when(connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)).thenReturn(true);
+    when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
     when(decoder.decode(packet)).thenReturn(message);
     when(events.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message)).thenReturn(false);
 

@@ -25,7 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.handler.event;
 
 import com.tenio.core.entity.Player;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.outbound.ConnectionResponse;
 
 /**
@@ -56,5 +56,5 @@ public interface EventPlayerConnectionReplacing<P extends Player> {
      * @param oldConnection         fenced physical connection being retired
      * @param replacementConnection prospective new physical connection
      */
-    void onPlayerConnectionReplacing(P player, Connection oldConnection, Connection replacementConnection);
+    void onPlayerConnectionReplacing(P player, ReliableConnection oldConnection, ReliableConnection replacementConnection);
 }

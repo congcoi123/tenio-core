@@ -52,10 +52,12 @@ public enum ConnectionDisconnectMode {
      */
     LOST_IN_WRITTEN,
     /**
-     * When the number of connection reaches limitation and the server decides to refuse a
-     * new one.
+     * The server reached max-number-players when admitting a new Player.
+     * This is not a physical connection or per-IP connection limit.
+     *
+     * @since 2.0.0
      */
-    REACHED_MAX_CONNECTION,
+    REACHED_MAX_PLAYERS,
     /**
      * When a connection gets refused to connect.
      *
@@ -92,10 +94,5 @@ public enum ConnectionDisconnectMode {
      *
      * @since 0.5.0
      */
-    RECONNECTION;
-
-    @Override
-    public String toString() {
-        return this.name();
-    }
+    RECONNECTION
 }

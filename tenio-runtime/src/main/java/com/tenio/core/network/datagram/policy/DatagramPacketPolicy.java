@@ -30,9 +30,9 @@ import com.tenio.core.transport.api.BoundDatagramListener;
 import org.apache.commons.lang3.tuple.Pair;
 
 /**
- * Extracts the datagram convey ID and application payload from an incoming packet.
+ * Extracts the datagram routing ID and application payload from an incoming packet.
  * Multiple authenticated connections may share the same configured Datagram listener;
- * the convey ID identifies the candidate connection, while runtime ingress validates
+ * the routing ID identifies the candidate connection, while runtime ingress validates
  * its current physical association before dispatch.
  *
  * @see EventAccessDatagramChannelRequestValidationResult
@@ -45,7 +45,7 @@ public interface DatagramPacketPolicy {
    * Extract data from the incoming packets of clients.
    *
    * @param dataCollection the incoming {@link DataCollection}
-   * @return a {@link Pair} containing the convey identifier and decoded application payload
+   * @return a {@link Pair} containing the routing identifier (null when absent) and decoded application payload
    */
   Pair<Integer, DataCollection> applyPolicy(DataCollection dataCollection);
 }

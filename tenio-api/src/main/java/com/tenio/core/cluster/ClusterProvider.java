@@ -36,14 +36,16 @@ public interface ClusterProvider {
 
     /**
      * Identifies the provider selected by the application.
+     *
      * @return the exact XML provider identifier
      */
     String id();
 
     /**
      * Validates the complete peer configuration before any network services start.
+     *
      * @param configuration the Cluster element, used only during preparation
-     * @param responder the single active request handler
+     * @param responder     the single active request handler
      * @return an unbound service that owns its subsequent startup and shutdown
      * @throws IllegalArgumentException if the settings cannot be used safely
      */

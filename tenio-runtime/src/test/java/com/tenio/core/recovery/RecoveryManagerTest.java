@@ -29,7 +29,7 @@ import com.tenio.common.data.zero.utility.ZeroUtility;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.internal.PlayerOwnership;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -371,7 +371,7 @@ class RecoveryManagerTest {
         }
 
         @Override
-        public Credentials credentials(Connection connection, DataCollection message) {
+        public Credentials credentials(ReliableConnection connection, DataCollection message) {
             return null;
         }
 
@@ -381,7 +381,7 @@ class RecoveryManagerTest {
         }
 
         @Override
-        public void resumed(Player player, Connection connection, RecoveryManager.Result result) {
+        public void resumed(Player player, ReliableConnection connection, RecoveryManager.Result result) {
         }
     }
 }

@@ -35,7 +35,7 @@ import static org.mockito.Mockito.mock;
 
 import com.tenio.common.data.DataType;
 import com.tenio.core.network.define.TransportKind;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 import com.tenio.core.network.entity.outbound.packet.Packet;
@@ -200,7 +200,7 @@ class PacketImplTest {
      */
     @Test
     void testSetAndGetRecipients() {
-        Connection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ConnectionContext.class);
         packet.setRecipients(List.of(connection));
         assertEquals(1, packet.getRecipients().size());
         assertTrue(packet.getRecipients().contains(connection));

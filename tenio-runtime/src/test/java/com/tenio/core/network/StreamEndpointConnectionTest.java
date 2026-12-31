@@ -60,7 +60,7 @@ import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
 import com.tenio.core.network.define.TransportKind;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
@@ -154,7 +154,7 @@ class StreamEndpointConnectionTest {
     var manager = network.getConnectionManager();
     var players = mock(PlayerManager.class);
     Player player = mock(PlayerOwnership.class);
-    var current = new AtomicReference<Connection>();
+    var current = new AtomicReference<ReliableConnection>();
     var logical = new PlayerLifecycleManager();
     var logicalReference = new AtomicReference<PlayerIncarnation>();
     when(PlayerOwnership.require(player).getIncarnation()).thenAnswer(ignored -> Optional.ofNullable(logicalReference.get()));
@@ -165,7 +165,7 @@ class StreamEndpointConnectionTest {
     doAnswer(call -> {
       current.set(call.getArgument(0));
       return null;
-    }).when(PlayerOwnership.require(player)).setConnection(nullable(Connection.class));
+    }).when(PlayerOwnership.require(player)).setConnection(nullable(ReliableConnection.class));
     when(players.getPlayerByIdentity(PLAYER)).thenReturn(player);
     var processor = ConnectionLifecycleImpl.newInstance(events, mock(ServerApi.class),
         DatagramChannelManager.newInstance());
@@ -182,10 +182,10 @@ class StreamEndpointConnectionTest {
     DataCollection reconnect = DataUtility.newMsgMap().putString("name", "fixture-reconnect");
     DataCollection normal = DataUtility.newMsgMap().putString("name", "fixture-command");
     DataCollection goodbye = DataUtility.newZeroMap().putString("name", "fixture-goodbye");
-    var loggedIn = new LinkedBlockingQueue<Connection>();
-    var resumed = new LinkedBlockingQueue<Connection>();
+    var loggedIn = new LinkedBlockingQueue<ReliableConnection>();
+    var resumed = new LinkedBlockingQueue<ReliableConnection>();
     var commands = new LinkedBlockingQueue<DataCollection>();
-    var holdClose = new AtomicReference<Connection>();
+    var holdClose = new AtomicReference<ReliableConnection>();
     var enteredClose = new CountDownLatch(1);
     var releaseClose = new CountDownLatch(1);
     events.on(ServerEvent.CONNECTION_WILL_BE_CLOSED, parameters -> {
@@ -203,7 +203,7 @@ class StreamEndpointConnectionTest {
       return null;
     });
     events.on(ServerEvent.PLAYER_CONNECTION_RETRY, parameters -> {
-      var proposed = (Connection) parameters[0];
+      var proposed = (ReliableConnection) parameters[0];
       var request = (DataCollection) parameters[1];
       if (!Arrays.equals(reconnect.toBinaries(), request.toBinaries())) {
         return Optional.empty();
@@ -224,7 +224,7 @@ class StreamEndpointConnectionTest {
       return null;
     });
     events.on(ServerEvent.PLAYER_CONNECTION_RESUMED, parameters -> {
-      resumed.add((Connection) parameters[1]);
+      resumed.add((ReliableConnection) parameters[1]);
       return null;
     });
     events.on(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER, parameters -> {
@@ -247,14 +247,14 @@ class StreamEndpointConnectionTest {
       assertThrows(IllegalStateException.class, () -> openStream(network, 0, 32));
       try (var first = connect(staged.localAddress().orElseThrow())) {
         first.getOutputStream().write(encode(login));
-        Connection original = loggedIn.poll(TIMEOUT, TimeUnit.SECONDS);
+        ReliableConnection original = loggedIn.poll(TIMEOUT, TimeUnit.SECONDS);
         assertNotNull(original);
         assertSame(original, manager.getConnectionById(original.getId()));
         PlayerIncarnation originalLogical = PlayerOwnership.incarnationOf(player).orElseThrow();
         assertTrue(ConnectionContext.hasManagedStream(original));
         assertEquals(TransportKind.STREAM, original.getTransportKind());
-        assertTrue(original.isStream());
-        assertFalse(original.hasDatagramAssociation());
+        assertTrue((original.getTransportKind() == TransportKind.STREAM));
+        assertFalse(original.getDatagramConnection().isPresent());
         assertEquals("nio-tcp", manager.getConnectionBinding(original.getId()).orElseThrow()
             .clientConnection().orElseThrow().providerId());
         first.getOutputStream().write(encode(normal));
@@ -262,7 +262,7 @@ class StreamEndpointConnectionTest {
 
         try (var replacement = connect(staged.localAddress().orElseThrow())) {
           replacement.getOutputStream().write(encode(reconnect));
-          Connection next = resumed.poll(TIMEOUT, TimeUnit.SECONDS);
+          ReliableConnection next = resumed.poll(TIMEOUT, TimeUnit.SECONDS);
           assertNotNull(next);
           assertNotEquals(original.getId(), next.getId());
           assertSame(next, current.get());
@@ -338,7 +338,7 @@ class StreamEndpointConnectionTest {
     network.setPacketDecoder(new BinaryPacketDecoderImpl());
     network.setPacketEncoder(new BinaryPacketEncoderImpl());
     var manager = network.getConnectionManager();
-    var observed = new LinkedBlockingQueue<Connection>();
+    var observed = new LinkedBlockingQueue<ReliableConnection>();
     int companionPort;
     try (var reservation = DatagramChannel.open()) {
       reservation.bind(new InetSocketAddress("127.0.0.1", 0));
@@ -349,11 +349,11 @@ class StreamEndpointConnectionTest {
             new TransportServerConfig("127.0.0.1", companionPort,
                 Map.of("reader-workers", "1", "cache-size", "1", "max-payload-bytes", "65507")), 1024)));
     events.on(ServerEvent.CONNECTION_REQUESTED, args -> {
-      observed.add((Connection) args[0]);
+      observed.add((ReliableConnection) args[0]);
       return null;
     });
     events.on(ServerEvent.CONNECTION_CLOSE_REQUESTED, args -> {
-      manager.removeConnection((Connection) args[0]);
+      manager.removeConnection((ReliableConnection) args[0]);
       return null;
     });
     events.subscribe();
@@ -368,28 +368,28 @@ class StreamEndpointConnectionTest {
       var physical = new NioDatagramSender(udp);
       var peer = new InetSocketAddress("127.0.0.1", 20001);
       var route = openStream(network, 0, 32);
-      Connection connection;
+      ReliableConnection connection;
       DatagramSender sender;
       try (var client = connect(route.localAddress().orElseThrow())) {
         client.getOutputStream().write(encode(DataUtility.newZeroMap().putString("name", "udp")));
         connection = observed.poll(TIMEOUT, TimeUnit.SECONDS);
         assertNotNull(connection);
         sender = ConnectionContext.require(connection).namedReliableScope().sender(physical);
-        assertFalse(manager.attachAuthenticatedDatagram(sender, 31, connection, peer));
+        assertFalse(manager.attachAuthenticatedDatagram(sender, 31, connection, peer).isPresent());
         assertTrue(ConnectionContext.require(connection).associatePlayer(mock(PlayerOwnership.class)));
         assertFalse(manager.attachAuthenticatedDatagram(
-            sender, 31, connection, new InetSocketAddress("127.0.0.2", 20001)));
-        assertFalse(manager.attachAuthenticatedDatagram(physical, 31, connection, peer));
-        assertTrue(manager.attachAuthenticatedDatagram(sender, 31, connection, peer));
+            sender, 31, connection, new InetSocketAddress("127.0.0.2", 20001)).isPresent());
+        assertFalse(manager.attachAuthenticatedDatagram(physical, 31, connection, peer).isPresent());
+        assertTrue(manager.attachAuthenticatedDatagram(sender, 31, connection, peer).isPresent());
         assertSame(connection, manager.getConnectionByDatagram(31));
-        assertEquals(peer, connection.getDatagramRemoteAddress());
-        assertFalse(manager.attachAuthenticatedDatagram(sender, 32, connection, peer));
+        assertEquals(peer, connection.getDatagramConnection().orElseThrow().getRemoteAddress());
+        assertFalse(manager.attachAuthenticatedDatagram(sender, 32, connection, peer).isPresent());
         assertNull(manager.getConnectionByDatagram(32));
         client.shutdownOutput();
       }
       awaitConnections(network, 0);
       assertNull(manager.getConnectionByDatagram(31));
-      assertFalse(manager.attachAuthenticatedDatagram(sender, 33, connection, peer));
+      assertFalse(manager.attachAuthenticatedDatagram(sender, 33, connection, peer).isPresent());
       route.stop().toCompletableFuture().get(TIMEOUT, TimeUnit.SECONDS);
       assertTrue(udp.isOpen());
     } finally {
@@ -411,18 +411,18 @@ class StreamEndpointConnectionTest {
     network.setConnectionFilterClass(filter, 2);
     network.setPacketDecoder(new BinaryPacketDecoderImpl());
     network.setPacketEncoder(new BinaryPacketEncoderImpl());
-    var observed = new LinkedBlockingQueue<Connection>();
+    var observed = new LinkedBlockingQueue<ReliableConnection>();
     var results = new LinkedBlockingQueue<ConnectionAdmission<?>>();
     events.on(ServerEvent.CONNECTION_ESTABLISHED_RESULT, args -> {
       results.add((ConnectionAdmission<?>) args[0]);
       return null;
     });
     events.on(ServerEvent.CONNECTION_REQUESTED, args -> {
-      observed.add((Connection) args[0]);
+      observed.add((ReliableConnection) args[0]);
       return null;
     });
     events.on(ServerEvent.CONNECTION_CLOSE_REQUESTED, args -> {
-      network.getConnectionManager().removeConnection((Connection) args[0]);
+      network.getConnectionManager().removeConnection((ReliableConnection) args[0]);
       return null;
     });
     events.subscribe();
@@ -468,7 +468,7 @@ class StreamEndpointConnectionTest {
     network.setPacketEncoder(new BinaryPacketEncoderImpl());
     events.on(ServerEvent.CONNECTION_REQUESTED, args -> null);
     events.on(ServerEvent.CONNECTION_CLOSE_REQUESTED, args -> {
-      network.getConnectionManager().removeConnection((Connection) args[0]);
+      network.getConnectionManager().removeConnection((ReliableConnection) args[0]);
       return null;
     });
     events.subscribe();
@@ -613,7 +613,7 @@ class StreamEndpointConnectionTest {
     network.setPacketEncoder(new BinaryPacketEncoderImpl());
     events.on(ServerEvent.CONNECTION_REQUESTED, args -> null);
     events.on(ServerEvent.CONNECTION_CLOSE_REQUESTED, args -> {
-      network.getConnectionManager().removeConnection((Connection) args[0]);
+      network.getConnectionManager().removeConnection((ReliableConnection) args[0]);
       return null;
     });
     events.subscribe();

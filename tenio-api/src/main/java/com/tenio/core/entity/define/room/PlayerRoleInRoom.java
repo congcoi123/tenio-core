@@ -28,6 +28,7 @@ package com.tenio.core.entity.define.room;
  * Definitions of a player role when it is in a room.
  */
 public enum PlayerRoleInRoom {
+
     /**
      * When a player joins a room as a participant, it has full permission for all activities in
      * the room.
@@ -37,10 +38,5 @@ public enum PlayerRoleInRoom {
      * When a player joins a room as a spectator, it can only be allowed to observe others'
      * activities.
      */
-    SPECTATOR;
-
-    @Override
-    public String toString() {
-        return this.name();
-    }
+    SPECTATOR
 }

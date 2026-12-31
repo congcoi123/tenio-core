@@ -45,7 +45,7 @@ constructing a Jetty server.
 
 Runtime owns provider-neutral framing, connection admission, generation-fenced
 Player attachment and recovery, response routing, event delivery and controller
-discovery. The internal Connection context holds decoder state, association
+discovery. The internal reliable Connection context holds decoder state, association
 metadata, outbound queues and accounting, not native socket or selector handles.
 StreamIngress reconstructs complete packets from ordered bytes. MessageIngress
 decodes complete reliable messages. DatagramIngress validates complete packets,
@@ -70,7 +70,7 @@ For a standalone application, depend on this runtime JAR and call
 The room registry configures and publishes default and custom Rooms. Each
 Room owns its membership. PlayerManager owns server-side Player registration.
 
-The [lifecycle guide](../docs/lifecycle/README.md) defines Player, Connection, recovery, room and channel ownership, including generation-fenced responses.
+The [lifecycle guide](../docs/lifecycle/README.md) defines Player, Connection, recovery, room and channel ownership, including generation-fenced responses. The optional immutable Datagram connection holds its exact peer, sender and owning reliable identity; it is retired with that owner. See the [connection contract hierarchy](../docs/transports/README.md#2-player-and-physical-connection).
 
 ## Installation
 

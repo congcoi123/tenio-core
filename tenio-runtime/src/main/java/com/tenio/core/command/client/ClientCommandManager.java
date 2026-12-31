@@ -33,7 +33,7 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.internal.PlayerIncarnationRegistry.Binding;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.exception.AddedDuplicatedClientCommandException;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.server.player.PlayerLifecycleManager;
 
 import java.util.Collections;
@@ -273,7 +273,7 @@ public final class ClientCommandManager extends SystemLogger {
      * @since 2.0.0
      */
     public boolean invokeAuthenticated(Short code, Player player, DataCollection message, PlayerLifecycleManager manager,
-                                       Connection connection, Binding binding) {
+                                       ReliableConnection connection, Binding binding) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(manager, "manager");
         Objects.requireNonNull(connection, "connection");
@@ -342,7 +342,7 @@ public final class ClientCommandManager extends SystemLogger {
      * @param work       the validated processing callback
      * @throws CommandMailboxFullException if admission is full or the dispatcher is stopped
      */
-    public void submitInbound(Player player, Connection connection, Runnable work) {
+    public void submitInbound(Player player, ReliableConnection connection, Runnable work) {
         var active = dispatcher;
         var incarnation = PlayerOwnership.incarnationOf(player).orElse(null);
         if (active == null || !active.submit(new Lane(ExecutionMode.PLAYER,
@@ -539,7 +539,7 @@ public final class ClientCommandManager extends SystemLogger {
     /**
      * Binds an authenticated invocation to the captured connection and logical generation.
      */
-    private record InvocationOwner(PlayerLifecycleManager manager, Connection connection, Binding binding) {
+    private record InvocationOwner(PlayerLifecycleManager manager, ReliableConnection connection, Binding binding) {
         boolean current(Player player) {
             return manager.isCurrent(player, connection, binding);
         }

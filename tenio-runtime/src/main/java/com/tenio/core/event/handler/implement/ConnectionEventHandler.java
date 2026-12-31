@@ -41,8 +41,9 @@ import com.tenio.core.handler.event.EventConnectionWillBeClosed;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import java.util.Optional;
+import com.tenio.core.network.entity.connection.DatagramConnection;
 
 /**
  * Dispatching all events related to connections.
@@ -106,7 +107,7 @@ public final class ConnectionEventHandler {
 
     eventConnectionWillBeClosedOp.ifPresent(
         event -> eventManager.on(ServerEvent.CONNECTION_WILL_BE_CLOSED, params -> {
-          var connection = (Connection) params[0];
+          var connection = (ReliableConnection) params[0];
           var mode = (PlayerDisconnectMode) params[1];
 
           event.onConnectionWillBeClosed(connection, mode);
@@ -116,7 +117,7 @@ public final class ConnectionEventHandler {
 
     eventWriteMessageToConnectionOp.ifPresent(
         event -> eventManager.on(ServerEvent.CONNECTION_WRITE_MESSAGE, params -> {
-          var connection = (Connection) params[0];
+          var connection = (ReliableConnection) params[0];
           var packet = (Packet) params[1];
           ConnectionContext.require(connection).setLastWriteTime(TimeUtility.currentTimeMillis());
 
@@ -135,10 +136,10 @@ public final class ConnectionEventHandler {
     eventAccessDatagramChannelRequestValidationResultOp.ifPresent(
         event -> eventManager.on(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT, params -> {
           var player = params[0] == null ? null : (Player) params[0];
-          var datagramConvey = (int) params[1];
+          var datagram = (DatagramConnection) params[1];
           var result = (AccessDatagramChannelResult) params[DATAGRAM_RESULT_PARAMETER];
 
-          event.onAccessDatagramChannelRequestValidationResult(player, datagramConvey, result);
+          event.onAccessDatagramChannelRequestValidationResult(player, datagram, result);
 
           return null;
         }));

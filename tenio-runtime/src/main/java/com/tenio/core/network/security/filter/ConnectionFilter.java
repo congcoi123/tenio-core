@@ -77,25 +77,31 @@ public interface ConnectionFilter {
   String[] getBannedAddresses();
 
   /**
-   * Validates an IP address and adds it into the verified list if applicable.
+   * Validates the remote address and reserves one physical connection slot before Core
+   * Connection registration. Only success reserves a slot; a banned or over-limit address
+   * returns a refusal result; the connection manager exposes peer metadata to the application
+   * event, without a registered response recipient.
    *
-   * @param addressIp a checking {@link String} IP address
+   * @param addressIp remote IP address
    * @return the admission result; only success reserves an address slot
    */
   ConnectionEstablishedResult validateAndAddAddress(String addressIp);
 
   /**
-   * Removes an IP address from the verified list.
+   * Releases one previously reserved address slot when its physical connection is retired
+   * or registration is rolled back. Does not remove a Player or change an address ban.
    *
-   * @param addressIp a {@link String} IP address removed from the verified list
+   * @param addressIp remote IP address whose slot is released
    */
   void removeAddress(String addressIp);
 
   /**
-   * Sets the maximum number of connection allowed in a particular IP address.
+   * Configures the shared concurrent connection limit per IP. The default filter counts
+   * admitted reliable connections, including those awaiting authentication, across listeners.
+   * Datagram companions, HTTP requests, Cluster exchanges and retained Players are not
+   * additional connection reservations in this filter.
    *
-   * @param maxConnections the maximum number of connection ({@code integer} value) allowed
-   *                       in a particular IP address
+   * @param maxConnections positive maximum simultaneous admitted Connections per IP
    */
   void configureMaxConnectionsPerIp(int maxConnections);
 }

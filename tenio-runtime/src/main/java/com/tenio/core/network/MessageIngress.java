@@ -29,7 +29,7 @@ import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 
@@ -74,21 +74,21 @@ public final class MessageIngress extends SystemLogger {
    * @param connection current physical connection that received the message
    * @param binaries complete validated application bytes
    */
-  public void receive(Connection connection, byte[] binaries) {
+  public void receive(ReliableConnection connection, byte[] binaries) {
     if (binaries.length == 0) {
       return;
     }
     if (!connection.isActivated()) {
       if (isDebugEnabled()) {
-        debug("READ MESSAGE CHANNEL", "Connection is inactivated: ", connection.toString());
+        debug("READ MESSAGE CHANNEL", "ReliableConnection is inactivated: ", connection.toString());
       }
       return;
     }
 
-    if (connection.isAssociatedToPlayer(Connection.AssociatedState.DOING)) {
+    if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DOING)) {
       if (isDebugEnabled()) {
         debug("READ MESSAGE CHANNEL",
-            "Connection is associating to a player, rejects message: ", connection.toString());
+            "ReliableConnection is associating to a player, rejects message: ", connection.toString());
       }
       return;
     }
@@ -103,13 +103,13 @@ public final class MessageIngress extends SystemLogger {
       return;
     }
 
-    if (connection.isAssociatedToPlayer(Connection.AssociatedState.NONE)) {
+    if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.NONE)) {
       // Reserve before the asynchronous event; a second pre-admission frame
       // must not compete with the first connection request.
       if (ConnectionContext.require(connection).tryQueueInitialConnectionRequest()) {
         eventManager.emit(ServerEvent.CONNECTION_REQUESTED, connection, message);
       }
-    } else if (connection.isAssociatedToPlayer(Connection.AssociatedState.DONE)) {
+    } else if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)) {
       if (Boolean.FALSE.equals(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message))) {
         networkReaderStatistic.updateReadDroppedPackets(1);
       }

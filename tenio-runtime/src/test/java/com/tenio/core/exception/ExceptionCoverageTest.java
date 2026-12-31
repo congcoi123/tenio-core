@@ -234,9 +234,9 @@ class ExceptionCoverageTest {
   @DisplayName("Test SwitchedPlayerRoleInRoomException")
   void testSwitchedPlayerRoleInRoomException() {
     SwitchedPlayerRoleInRoomException ex = new SwitchedPlayerRoleInRoomException("switch error",
-        SwitchedPlayerRoleInRoomResult.PLAYER_WAS_NOT_IN_ROOM);
+        SwitchedPlayerRoleInRoomResult.PLAYER_NOT_IN_ROOM);
     assertEquals("switch error", ex.getMessage());
-    assertEquals(SwitchedPlayerRoleInRoomResult.PLAYER_WAS_NOT_IN_ROOM, ex.getResult());
+    assertEquals(SwitchedPlayerRoleInRoomResult.PLAYER_NOT_IN_ROOM, ex.getResult());
   }
 
   /**

@@ -84,9 +84,4 @@ public enum TestConfigurationType implements ConfigurationType {
   public final String getValue() {
     return value;
   }
-
-  @Override
-  public final String toString() {
-    return name();
-  }
 }

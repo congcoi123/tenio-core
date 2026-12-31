@@ -25,7 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network;
 
 import com.tenio.core.network.define.TransportKind;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
@@ -48,7 +48,7 @@ final class OutboundPackets {
    * @param markedAsLast whether this reliable packet ends the connection
    * @return the packet to offer to the owner
    */
-  static Packet create(OutboundDispatch response, Collection<Connection> recipients,
+  static Packet create(OutboundDispatch response, Collection<ReliableConnection> recipients,
                        TransportKind type, boolean markedAsLast) {
     var packet = PacketImpl.newInstance();
     packet.setDataType(response.getDataType());

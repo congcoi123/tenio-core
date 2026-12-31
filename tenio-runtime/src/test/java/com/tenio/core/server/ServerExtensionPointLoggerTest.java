@@ -230,7 +230,7 @@ class ServerExtensionPointLoggerTest {
         assertEquals(Level.WARN, appender.events.getFirst().getLevel());
         String text = appender.events.getFirst().getMessage().getFormattedMessage();
         assertTrue(text.contains("integer 'u' and nested 'd'"));
-        assertTrue(text.contains("last integer is the convey ID"));
+        assertTrue(text.contains("last integer is the routing ID"));
         assertTrue(text.contains("@ClientCommand handlers are not routed automatically"));
     }
 

@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import java.io.IOException;
@@ -93,7 +93,7 @@ class AutoCleanOrphanConnectionTaskTest {
   @Test
   @DisplayName("lambda body: orphan connection is closed and removed")
   void testLambdaBodyClosesAndRemovesOrphanConnection() throws IOException {
-    Connection orphan = Mockito.mock(ConnectionContext.class);
+    ReliableConnection orphan = Mockito.mock(ConnectionContext.class);
     Mockito.when(orphan.isOrphan()).thenReturn(true);
     Mockito.when(connectionManager.getSnapshotConnectionsList()).thenReturn(List.of(orphan));
     Mockito.when(connectionManager.getSnapshotConnectionCount()).thenReturn(1);
@@ -112,7 +112,7 @@ class AutoCleanOrphanConnectionTaskTest {
   @Test
   @DisplayName("lambda body: non-orphan connection is not closed")
   void testLambdaBodySkipsNonOrphanConnection() throws IOException {
-    Connection connection = Mockito.mock(ConnectionContext.class);
+    ReliableConnection connection = Mockito.mock(ConnectionContext.class);
     Mockito.when(connection.isOrphan()).thenReturn(false);
     Mockito.when(connectionManager.getSnapshotConnectionsList()).thenReturn(List.of(connection));
     Mockito.when(connectionManager.getSnapshotConnectionCount()).thenReturn(1);
@@ -130,7 +130,7 @@ class AutoCleanOrphanConnectionTaskTest {
   @Test
   @DisplayName("lambda body: IOException during connection.close() is caught without propagation")
   void testLambdaBodyHandlesIOExceptionDuringClose() throws IOException {
-    Connection orphan = Mockito.mock(ConnectionContext.class);
+    ReliableConnection orphan = Mockito.mock(ConnectionContext.class);
     Mockito.when(orphan.isOrphan()).thenReturn(true);
     Mockito.doThrow(IOException.class).when(orphan).close(Mockito.any(), Mockito.any());
     Mockito.when(connectionManager.getSnapshotConnectionsList()).thenReturn(List.of(orphan));

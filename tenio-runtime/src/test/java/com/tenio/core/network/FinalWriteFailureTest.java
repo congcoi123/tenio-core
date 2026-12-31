@@ -36,7 +36,7 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.internal.ConnectionContext;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.core.server.Server;
@@ -54,8 +54,8 @@ class FinalWriteFailureTest {
     FinalWriteFailureTest() {
     }
 
-    private Connection connection() {
-        Connection connection = mock(ConnectionContext.class);
+    private ReliableConnection connection() {
+        ReliableConnection connection = mock(ConnectionContext.class);
         when(connection.isActivated()).thenReturn(true);
         return connection;
     }

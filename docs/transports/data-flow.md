@@ -21,7 +21,7 @@ flowchart TD
         D["DatagramIngress<br/>decode / packet policy / exact listener and peer"]
         Gate{"Authentication or<br/>current Player input?"}
         Auth["ConnectionLifecycleImpl<br/>login / recovery / companion validation"]
-        Current["Current Connection + Player<br/>binding generation check"]
+        Current["Current ReliableConnection + Player<br/>binding generation check"]
         Dispatch["ClientCommandManager<br/>choose event or command route"]
     end
     subgraph Services["tenio-services — bounded execution"]
@@ -59,7 +59,7 @@ own authenticated peer lifecycle and request limits.
 | --- | --- | --- |
 | Stream | Accept connections; handle ordered byte I/O and partial writes. | Register the exact physical connection, preserve ordered chunks, reconstruct packet length/header/body, decode and validate the application message. |
 | Message | Negotiate the reliable message channel and reassemble fragments. | Decode the complete application message, reserve initial admission or route existing Player input. |
-| Datagram | Receive a complete packet; reject truncated or over-capacity input. | Parse convey ID, apply packet policy, validate the exact named listener, observed peer and current association; authenticate a new companion only through the access-validation path. |
+| Datagram | Receive a complete packet; reject truncated or over-capacity input. | Parse routing ID, apply packet policy, validate the exact named listener, observed peer and current association; authenticate a new companion only through the access-validation path. |
 
 A Stream read can contain part of one packet, multiple packets, or a full packet
 plus a prefix. `BinaryPacketFramer` keeps incremental state on the exact
@@ -135,7 +135,7 @@ flowchart TD
     Claim --> Type{"Packet delivery kind"}
     Type -->|reliable Stream| Frame["StreamPacketEncoder<br/>length-prefixed wire packet"]
     Frame --> Write["Ordered provider write<br/>retain partial buffer"]
-    Type -->|Datagram| D["Encode complete packet<br/>verify current companion / peer"]
+    Type -->|Datagram| D["Encode complete packet<br/>verify exact DatagramConnection / peer"]
     D --> U["Provider DatagramSender"]
     Write --> Done["Local completion / accounting"]
     U --> Done
@@ -158,8 +158,8 @@ flowchart TD
   connection and closes it through its owning endpoint.
 - A Message owner offers Datagram-only responses directly through its authenticated companion sender;
   Stream owners retain their ordered outbound queues. Neither failure reroutes the packet.
-- Datagram associations are scoped to one current physical Connection, eligible
-  named reliable listener and validated peer. A replacement binding invalidates
+- DatagramConnection instances are scoped to one current physical ReliableConnection, eligible
+  named reliable listener and immutable validated peer. A replacement binding invalidates
   the old association; the new one must authenticate separately.
 
 ## Capacity and failure boundaries

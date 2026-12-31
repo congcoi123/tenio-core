@@ -106,6 +106,45 @@ lanes for opted-in commands, and refuses admission when bounds are reached.
 A stale generation cannot retarget its work to the replacement. Event mode and
 automatic commands are alternative routes: do not invoke both for one input.
 
+## Admission resource lifetimes
+
+The admission gates limit different resources and are not interchangeable:
+
+```mermaid
+flowchart TD
+    A[Incoming physical connection] --> B{Provider listener capacity}
+    B -->|Full| X[Provider refusal]
+    B -->|Available| C{IP policy and concurrent connections}
+    C -->|Refused| Y[Peer metadata event and immediate close]
+    C -->|Allowed| D[Registered Connection, no Player yet]
+    D -->|Initial decoded request| E{Shared live admission task capacity}
+    E -->|Full| Z[Refusal event, optional final reply then close]
+    E -->|Accepted| F[Login or recovery on virtual thread]
+    F -->|New Player| G{Registered Player capacity}
+    G -->|Full| Z
+    G -->|Actual registration succeeds| H[Registered Player with current Connection]
+    F -->|Validated recovery| H
+    I[Datagram companion access request] --> E2{Same shared live admission capacity}
+    E2 -->|Full| J[Drop before validation, Datagram refusal event]
+    E2 -->|Accepted| K[Validate and associate companion]
+```
+
+- Provider physical capacity belongs to one named listener and lasts until route retirement.
+- Per-IP Connections are counted by the default filter from pre-registration address reservation
+  until retirement or registration rollback. They include connections not yet authenticated.
+- One shared live task slot is held from admission through completion of initial login, recovery
+  or Datagram authentication, even while the callback waits on I/O. It is not held for the
+  connection's or Player's lifetime and is not used by established application commands.
+- Registered Player capacity lasts until that Player is removed. Retained detached Players and
+  connectionless bots also count. Recovery of an existing Player does not create another registry
+  entry. A successful admission callback does not reserve a Player slot.
+- After registered refusal, a synchronous final reliable response via `writeThenClose()`
+  transfers closure to the writer; otherwise the runtime closes the connection after the callback.
+  Address refusals and unvalidated Datagram access have no application response path.
+
+See the [configuration manual](../configuration-overrides.md#which-resources-count-toward-each-limit)
+and [refusal event guide](../framework-services.md#connection-admission-refusals).
+
 ## Connection lifecycle
 
 The runtime registers the exact provider facade after successful address admission. The StreamIngress component receives ordered bytes for the current Connection and retains only framing and application admission logic. The physical socket, selector key and native retirement belong to the transport provider, not the runtime Connection or connection manager.
@@ -130,7 +169,7 @@ Connection or initial application message. The same `isRefused()` predicate iden
 all refusals. Admission outcomes for a registered connection carry the Connection and
 the initial request; server Player capacity or live admission concurrency refusal allows
 a final reply before closing only the new Connection. Datagram admission saturation
-reports the existing validation result with no resolved Player and no convey ID;
+reports the existing validation result with no resolved Player and an empty typed companion;
 it does not close an existing reliable Connection.
 The event is not an upgrade veto
 or a universal counter for login rejection, malformed frames, or provider
@@ -153,7 +192,28 @@ stateDiagram-v2
     CLOSING --> [*]
 ```
 
-The primary `TransportKind` is Stream or Message for current authenticated connections; Datagram is an optional independently authenticated delivery path. Association (`hasDatagramAssociation()`) and current availability (`hasDatagramRoute()`) differ. Retirement removes the exact associated identifier without branching on protocol or removing another connection’s replacement association.
+The Player's primary route is a `ReliableConnection` (Stream or Message).
+`getDatagramConnection()` is empty before companion authentication; a present
+`DatagramConnection` owns its immutable sender/peer association.
+Its `isAvailable()` is advisory and distinct from presence. The common
+`Connection` interface has no Player lifecycle or routing identifier.
+See the [contract hierarchy](../transports/README.md#2-player-and-physical-connection).
+
+```mermaid
+stateDiagram-v2
+    [*] --> Absent
+    Absent --> Attached: successful validated association
+    Attached --> Unavailable: sender unavailable for same owner
+    Unavailable --> Attached: sender available and same active owner
+    Attached --> Retired: reliable owner closes or is replaced
+    Unavailable --> Retired: reliable owner closes or is replaced
+    Retired --> [*]
+```
+
+A retained reference to a retired Datagram connection cannot reactivate it.
+A new reliable connection has no companion until it authenticates a fresh
+association. Retirement removes only the exact associated identifier; it
+does not remove a replacement's association or close the shared listener.
 
 Connection association status is separate from physical state. The current
 binding token is exact to the connection and incarnation. A stale close must
@@ -199,6 +259,10 @@ must not affect newer ownership. A fresh login may have the same canonical
 identity, but it does not inherit the previous incarnation or old queued work.
 
 ## Recovery lifecycle
+
+See the [reconnection and recovery guide](../reconnection.md) for the application-managed
+and token-based handshake sequence diagrams, XML, event responsibilities and runnable examples.
+The state machine below describes token enrollment and expiry.
 
 ```mermaid
 stateDiagram-v2
@@ -253,6 +317,10 @@ join validates membership, capacity, credentials and role. Leave clears
 membership and participant slot, and clears the owner if the owner leaves.
 Membership snapshots publish the member and role lists together. Old snapshots
 retain their list contents while each Player remains a live reference.
+Role switches preserve membership and check the target role capacity before an
+explicit participant slot. Both directions share `TARGET_ROLE_FULL`; an invalid
+or occupied explicit participant slot produces `TARGET_SLOT_UNAVAILABLE` instead.
+See [room role switching](../framework-services.md#room-role-switching).
 RoomRemoveMode.WHEN_EMPTY permits periodic removal only when the room is empty
 and its non-null state reports idle. NEVER_REMOVE disables automatic removal
 but does not veto explicit removal. Removing a Room does not log out Players.
@@ -331,7 +399,7 @@ flowchart TD
     W -->|Final reliable write| Z[Retire exact Connection]
 ```
 
-Connection reports reliable-route capability and current datagram availability.
+ReliableConnection reports reliable-route capability; the optional DatagramConnection reports its own availability.
 A Datagram association alone does not establish an available sender: the peer
 address and bound, nonblocking sender must still exist. Response preparation
 chooses the path once for the captured binding. The router has no protocol-name

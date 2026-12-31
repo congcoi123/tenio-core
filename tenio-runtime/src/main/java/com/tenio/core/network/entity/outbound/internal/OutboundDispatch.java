@@ -27,7 +27,7 @@ package com.tenio.core.network.entity.outbound.internal;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataType;
 import com.tenio.core.entity.Player;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 
 import java.util.Collection;
@@ -75,14 +75,14 @@ public interface OutboundDispatch {
      * Retrieves the still-current reliable recipient group, independent of framing.
      * @return reliable connections, or null when empty
      */
-    Collection<Connection> getRecipientReliableConnections();
+    Collection<ReliableConnection> getRecipientReliableConnections();
 
     /**
      * Retrieves the still-current datagram recipient group.
      *
      * @return datagram-associated connections, or null when empty
      */
-    Collection<Connection> getRecipientDatagramConnections();
+    Collection<ReliableConnection> getRecipientDatagramConnections();
 
     /**
      * Determines whether the packet needs application encryption.

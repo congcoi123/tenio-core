@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataUtility;
+import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.common.data.msgpack.element.MsgPackMap;
 import com.tenio.common.data.zero.ZeroMap;
 import com.tenio.core.entity.Player;
@@ -44,7 +45,7 @@ import com.tenio.core.fixture.transportlauncher.ConfiguredTransportCommandPolicy
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportOrderedCommand;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportRecovery;
 import com.tenio.core.network.Network;
-import com.tenio.core.network.entity.connection.Connection;
+import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.codec.CodecUtility;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
@@ -452,7 +453,7 @@ class ConfiguredTransportLauncherTest {
       child.awaitLine(READY + "named-streams:first,paired");
       assertTrue(child.log().contains("motion.depends-on=paired"));
       assertTrue(child.log().contains("motion.effective-receive-limit=4096 bytes"));
-      int retiredConvey;
+      int retiredRoutingId;
       String pairedIdentity;
       try (var first = connect(ports.tcp()); var paired = connect(ports.secondStream())) {
         String firstIdentity = loginStreamPlayer(first, "unpaired", "nio-tcp", -1);
@@ -461,12 +462,12 @@ class ConfiguredTransportLauncherTest {
         sendUdp(firstUdp, ports.udp(), -1, firstIdentity);
         var rejected = readTcpMap(first);
         assertEquals("INVALID_TRANSPORT_KIND", rejected.getString("result"));
-        assertEquals(Connection.EMPTY_DATAGRAM_CONVEY_ID, rejected.getInteger("convey"));
-        retiredConvey = authenticateUdp(paired, pairedUdp, ports.udp(), pairedIdentity);
+        assertEquals(-1, rejected.getInteger("routing"));
+        retiredRoutingId = authenticateUdp(paired, pairedUdp, ports.udp(), pairedIdentity);
         // Larger than the first Stream's reader buffer; the second defines the receive ceiling.
-        exchangeUdp(pairedUdp, ports.udp(), retiredConvey, "udp-data-large-" + "x".repeat(1500));
+        exchangeUdp(pairedUdp, ports.udp(), retiredRoutingId, "udp-data-large-" + "x".repeat(1500));
         firstUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
-        sendUdp(firstUdp, ports.udp(), retiredConvey, "udp-data-wrong-peer");
+        sendUdp(firstUdp, ports.udp(), retiredRoutingId, "udp-data-wrong-peer");
         assertThrows(SocketTimeoutException.class, () -> readUdp(firstUdp));
         exchangeTcpData(first, "tcp-data-unpaired");
         exchangeTcpData(paired, "tcp-data-paired");
@@ -478,7 +479,7 @@ class ConfiguredTransportLauncherTest {
       child.drain();
 
       // A fresh incarnation of the same identity on the unpaired listener cannot
-      // acquire the old companion. The old convey must not reach it.
+      // acquire the old companion. The old routing ID must not reach it.
       try (var unpaired = connect(ports.tcp())) {
         var proof = DataUtility.newZeroMap().putString("proof", pairedIdentity);
         unpaired.getOutputStream().write(encode(proof, true));
@@ -489,7 +490,7 @@ class ConfiguredTransportLauncherTest {
         sendUdp(pairedUdp, ports.udp(), -1, pairedIdentity);
         assertEquals("INVALID_TRANSPORT_KIND", readTcpMap(unpaired).getString("result"));
         int offset = child.log().length();
-        sendUdp(pairedUdp, ports.udp(), retiredConvey, "udp-data-retired-scope");
+        sendUdp(pairedUdp, ports.udp(), retiredRoutingId, "udp-data-retired-scope");
         child.awaitLineAfter("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN", offset);
         pairedUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
         assertThrows(SocketTimeoutException.class, () -> readUdp(pairedUdp));
@@ -500,9 +501,9 @@ class ConfiguredTransportLauncherTest {
       child.drain();
       try (var replacement = connect(ports.secondStream())) {
         String identity = loginStreamPlayer(replacement, "new-paired", "nio-tcp", ports.udp());
-        int newConvey = authenticateUdp(replacement, pairedUdp, ports.udp(), identity);
-        assertNotEquals(retiredConvey, newConvey);
-        exchangeUdp(pairedUdp, ports.udp(), newConvey, "udp-data-rejoined");
+        int newRoutingId = authenticateUdp(replacement, pairedUdp, ports.udp(), identity);
+        assertNotEquals(retiredRoutingId, newRoutingId);
+        exchangeUdp(pairedUdp, ports.udp(), newRoutingId, "udp-data-rejoined");
         replacement.shutdownOutput();
         assertPeerClosed(replacement);
       }
@@ -567,7 +568,7 @@ class ConfiguredTransportLauncherTest {
         int a = authenticateUdp(first, firstUdp, ports.udp(), firstIdentity);
         int b = authenticateUdp(second, secondPeer, ports.udp(), secondIdentity);
         int c = authenticateUdp(other, otherUdp, secondUdp, otherIdentity);
-        // Same peer, known convey, wrong bound Datagram listener must never route.
+        // Same peer, known routing ID, wrong bound Datagram listener must never route.
         firstUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
         sendUdp(firstUdp, secondUdp, a, "udp-data-wrong-listener");
         assertThrows(SocketTimeoutException.class, () -> readUdp(firstUdp));
@@ -591,9 +592,9 @@ class ConfiguredTransportLauncherTest {
         sendUdp(webUdp, ports.udp(), -1, identity);
         var accepted = web.readMap();
         assertEquals("SUCCESS", accepted.getString("result"));
-        int convey = accepted.getInteger("convey");
-        assertTrue(convey >= 0);
-        exchangeUdp(webUdp, ports.udp(), convey, "udp-data-from-message");
+        int routingId = accepted.getInteger("routing");
+        assertTrue(routingId >= 0);
+        exchangeUdp(webUdp, ports.udp(), routingId, "udp-data-from-message");
         web.exchange("ws-data-active-message", false);
         String unpairedIdentity = "ws-auth-" + UUID.randomUUID();
         var unpairedWelcome = unpaired.exchangeMap(DataUtility.newMsgMap().putString("proof", unpairedIdentity));
@@ -603,7 +604,7 @@ class ConfiguredTransportLauncherTest {
         web.disconnect();
         unpaired.disconnect();
         child.drain();
-        sendUdp(webUdp, ports.udp(), convey, "udp-data-retired-message");
+        sendUdp(webUdp, ports.udp(), routingId, "udp-data-retired-message");
         webUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
         assertThrows(SocketTimeoutException.class, () -> readUdp(webUdp));
       }
@@ -649,8 +650,8 @@ class ConfiguredTransportLauncherTest {
         sendUdp(udp, ports.udp(), -1, identity);
         var accepted = web.readMap();
         assertEquals("SUCCESS", accepted.getString("result"));
-        int convey = accepted.getInteger("convey");
-        exchangeUdp(udp, ports.udp(), convey, "udp-data-message-only");
+        int routingId = accepted.getInteger("routing");
+        exchangeUdp(udp, ports.udp(), routingId, "udp-data-message-only");
         web.exchange("ws-data-message-only", false);
       }
       child.drain();
@@ -662,7 +663,8 @@ class ConfiguredTransportLauncherTest {
 
   /**
    * A deliberately blocked application authentication consumes exactly one live admission slot.
-   * Another physical Stream is refused without queuing a delayed login, then capacity is reusable.
+   * Other physical Stream and Message connections are refused without queued login. Both refusal
+   * capacities preserve a final reply when requested and close the exact connection afterward.
    * @throws Exception if the packaged runtime or real sockets fail
    */
   @Test
@@ -673,13 +675,17 @@ class ConfiguredTransportLauncherTest {
           <Properties><Property name="profile">default</Property></Properties>
           <Network><Transports>
             <Transport name="game" provider="nio-tcp" port="8032"/>
+            <Transport name="web" provider="netty-websocket" port="8033"/>
           </Transports></Network>
           <Configuration><Properties>
             <Property name="max-concurrent-admissions">1</Property>
+            <Property name="max-number-players">1</Property>
           </Properties></Configuration>
         </Server>
         """);
-    try (var child = launch(ports, xml, true, "--transport.game.port=" + ports.tcp())) {
+    try (var child = launch(ports, xml, true, "--transport.game.port=" + ports.tcp(),
+        "--transport.web.port=" + ports.websocket());
+         var http = HttpClient.newHttpClient()) {
       child.awaitLine(READY + "named-stream:nio-tcp:2048");
       try (var first = connect(ports.tcp())) {
         first.getOutputStream().write(encode(DataUtility.newZeroMap()
@@ -689,6 +695,7 @@ class ConfiguredTransportLauncherTest {
           second.getOutputStream().write(encode(DataUtility.newZeroMap()
               .putString("proof", "admission-rejected"), true));
           assertPeerClosed(second);
+          verifyFinalCapacityRefusals(http, ports, ConnectionEstablishedResult.REACHED_MAX_CONCURRENT_ADMISSIONS);
         } finally {
           child.releaseAdmission();
         }
@@ -701,11 +708,31 @@ class ConfiguredTransportLauncherTest {
         String identity = loginStreamPlayer(next, "admission-reused", "nio-tcp", -1);
         assertNotNull(identity);
         exchangeTcpData(next, "tcp-data-admission-reused");
+        verifyFinalCapacityRefusals(http, ports, ConnectionEstablishedResult.REACHED_MAX_PLAYERS);
+        exchangeTcpData(next, "tcp-data-admission-reused-after-refusal");
       }
       child.drain();
       child.stop();
     }
     assertClosed(ports.tcp());
+    assertClosed(ports.websocket());
+  }
+
+  private void verifyFinalCapacityRefusals(HttpClient http, Ports ports,
+      ConnectionEstablishedResult expected) throws Exception {
+    try (var stream = connect(ports.tcp())) {
+      stream.getOutputStream().write(encode(DataUtility.newZeroMap()
+          .putString("proof", "capacity-refusal-reply"), true));
+      assertEquals(expected.name(), readTcpMap(stream).getString("result"));
+      assertPeerClosed(stream);
+    }
+    try (var web = new MixedWebPeer(http, ports.websocket(), false)) {
+      web.sendMap(DataUtility.newMsgMap().putString("proof", "capacity-refusal-reply"));
+      var reply = web.readMapOrPeerClose();
+      assertNotNull(reply, "Refusal reply must precede peer closure");
+      assertEquals(expected.name(), reply.getString("result"));
+      web.awaitPeerClosed();
+    }
   }
 
   /**
@@ -939,16 +966,16 @@ class ConfiguredTransportLauncherTest {
            var rival = new DatagramSocket(0, InetAddress.getByName(HOST))) {
         exchangeTcp(first, firstIdentity, "nio-tcp");
         exchangeTcp(second, secondIdentity, "nio-tcp");
-        int firstConvey = authenticateUdp(first, firstUdp, ports.udp(), firstIdentity);
-        int secondConvey = authenticateUdp(second, secondUdp, ports.udp(), secondIdentity);
-        assertNotEquals(firstConvey, secondConvey);
-        exchangeUdp(firstUdp, ports.udp(), firstConvey, "udp-data-first");
-        exchangeUdp(secondUdp, ports.udp(), secondConvey, "udp-data-second");
+        int firstRoutingId = authenticateUdp(first, firstUdp, ports.udp(), firstIdentity);
+        int secondRoutingId = authenticateUdp(second, secondUdp, ports.udp(), secondIdentity);
+        assertNotEquals(firstRoutingId, secondRoutingId);
+        exchangeUdp(firstUdp, ports.udp(), firstRoutingId, "udp-data-first");
+        exchangeUdp(secondUdp, ports.udp(), secondRoutingId, "udp-data-second");
         rival.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
-        sendUdp(rival, ports.udp(), firstConvey, "udp-data-forged");
+        sendUdp(rival, ports.udp(), firstRoutingId, "udp-data-forged");
         assertThrows(SocketTimeoutException.class, () -> readUdp(rival));
-        exchangeUdp(firstUdp, ports.udp(), firstConvey, "udp-data-owner");
-        exchangeUdp(secondUdp, ports.udp(), secondConvey, "udp-data-other");
+        exchangeUdp(firstUdp, ports.udp(), firstRoutingId, "udp-data-owner");
+        exchangeUdp(secondUdp, ports.udp(), secondRoutingId, "udp-data-other");
       }
       exchangeWebSocket(ports.websocket(), "browser-group");
       child.stop();
@@ -1051,19 +1078,19 @@ class ConfiguredTransportLauncherTest {
              var peer = new DatagramSocket(0, InetAddress.getByName(HOST));
              var rival = new DatagramSocket(0, InetAddress.getByName(HOST))) {
           exchangeTcp(connection, identity, "nio-tcp");
-          int convey = authenticateUdp(connection, peer, ports.udp(), identity);
-          exchangeUdp(peer, ports.udp(), convey, "udp-data-external-" + attempt);
+          int routingId = authenticateUdp(connection, peer, ports.udp(), identity);
+          exchangeUdp(peer, ports.udp(), routingId, "udp-data-external-" + attempt);
           rival.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
-          sendUdp(rival, ports.udp(), convey, "udp-data-forged");
+          sendUdp(rival, ports.udp(), routingId, "udp-data-forged");
           assertThrows(SocketTimeoutException.class, () -> readUdp(rival));
-          exchangeUdp(peer, ports.udp(), convey, "udp-data-owner-" + attempt);
+          exchangeUdp(peer, ports.udp(), routingId, "udp-data-owner-" + attempt);
           exchangeTcpData(connection, "tcp-data-external-" + attempt);
           connection.shutdownOutput();
           assertPeerClosed(connection);
           child.drain();
           int offset = child.log().length();
           peer.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
-          sendUdp(peer, ports.udp(), convey, "udp-data-retired");
+          sendUdp(peer, ports.udp(), routingId, "udp-data-retired");
           child.awaitLineAfter("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN", offset);
           assertThrows(SocketTimeoutException.class, () -> readUdp(peer));
         }
@@ -1506,36 +1533,36 @@ class ConfiguredTransportLauncherTest {
            var rival = new DatagramSocket(0, InetAddress.getByName(HOST))) {
         exchangeTcp(secondStream, secondStreamIdentity, "nio-tcp");
         exchangeTcp(primary, primaryIdentity, "nio-tcp");
-        int secondStreamConvey = authenticateUdp(secondStream, secondStreamUdp, ports.udp(), secondStreamIdentity);
-        int primaryConvey = authenticateUdp(primary, primaryUdp, ports.udp(), primaryIdentity);
-        assertNotEquals(secondStreamConvey, primaryConvey);
-        exchangeUdp(secondStreamUdp, ports.udp(), secondStreamConvey, "udp-data-secondary-one");
-        exchangeUdp(primaryUdp, ports.udp(), primaryConvey, "udp-data-primary-one");
+        int secondStreamRoutingId = authenticateUdp(secondStream, secondStreamUdp, ports.udp(), secondStreamIdentity);
+        int primaryRoutingId = authenticateUdp(primary, primaryUdp, ports.udp(), primaryIdentity);
+        assertNotEquals(secondStreamRoutingId, primaryRoutingId);
+        exchangeUdp(secondStreamUdp, ports.udp(), secondStreamRoutingId, "udp-data-secondary-one");
+        exchangeUdp(primaryUdp, ports.udp(), primaryRoutingId, "udp-data-primary-one");
 
-        // A rival holding the integer convey ID cannot move an authenticated secondary endpoint.
+        // A rival holding the integer routing ID cannot move an authenticated secondary endpoint.
         rival.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
-        sendUdp(rival, ports.udp(), secondStreamConvey, "udp-data-rival");
+        sendUdp(rival, ports.udp(), secondStreamRoutingId, "udp-data-rival");
         assertThrows(SocketTimeoutException.class, () -> readUdp(rival));
 
         // Even a repeated explicit authentication cannot replace the secondary physical UDP binding.
         sendUdp(rival, ports.udp(), -1, secondStreamIdentity);
         var duplicate = readTcpMap(secondStream);
         assertEquals("INVALID_TRANSPORT_KIND", duplicate.getString("result"));
-        assertEquals(-1, duplicate.getInteger("convey"));
+        assertEquals(-1, duplicate.getInteger("routing"));
 
         // TCP remains usable after both accepted and rejected UDP traffic.
         secondStream.getOutputStream().write(encode(
             DataUtility.newZeroMap().putString("proof", "tcp-data-after-udp"), true));
         assertEquals("tcp-data-after-udp", readTcpMap(secondStream).getString("proof"));
-        exchangeUdp(secondStreamUdp, ports.udp(), secondStreamConvey, "udp-data-secondary-two");
-        exchangeUdp(primaryUdp, ports.udp(), primaryConvey, "udp-data-primary-two");
+        exchangeUdp(secondStreamUdp, ports.udp(), secondStreamRoutingId, "udp-data-secondary-two");
+        exchangeUdp(primaryUdp, ports.udp(), primaryRoutingId, "udp-data-primary-two");
 
         secondStream.shutdownOutput();
         assertPeerClosed(secondStream);
         primary.shutdownOutput();
         assertPeerClosed(primary);
         child.drain();
-        sendUdp(secondStreamUdp, ports.udp(), secondStreamConvey, "udp-data-retired");
+        sendUdp(secondStreamUdp, ports.udp(), secondStreamRoutingId, "udp-data-retired");
         child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
         child.stop();
       }
@@ -1706,7 +1733,7 @@ class ConfiguredTransportLauncherTest {
            var browser = new MixedWebPeer(http, ports.websocket());
            var first = connect(ports.tcp());
            var firstUdp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
-        int survivorConvey = admitMixedPeer(survivor, survivorUdp, ports.udp(), "nio-tcp");
+        int survivorRoutingId = admitMixedPeer(survivor, survivorUdp, ports.udp(), "nio-tcp");
         String identity = "udp-auth-recovery-" + UUID.randomUUID();
         first.getOutputStream().write(encode(
             DataUtility.newZeroMap().putString("proof", identity), true));
@@ -1715,7 +1742,7 @@ class ConfiguredTransportLauncherTest {
         assertEquals("nio-tcp", admission.getString("route"));
         String token = admission.getString("token");
         assertTrue(token != null && !token.isBlank(), "Missing fixture recovery token");
-        int firstConvey = authenticateUdp(first, firstUdp, ports.udp(), identity);
+        int firstRoutingId = authenticateUdp(first, firstUdp, ports.udp(), identity);
         for (int score = 1; score <= 10; score++) {
           mutateRecoveredPlayer(first, score);
         }
@@ -1728,7 +1755,7 @@ class ConfiguredTransportLauncherTest {
               () -> repeatMixed(rounds, "tcp-data-survivor-",
                   proof -> exchangeTcpData(survivor, proof)),
               () -> repeatMixed(rounds, "udp-data-survivor-",
-                  proof -> exchangeUdp(survivorUdp, ports.udp(), survivorConvey, proof)),
+                  proof -> exchangeUdp(survivorUdp, ports.udp(), survivorRoutingId, proof)),
               () -> repeatMixed(rounds, "ws-data-survivor-",
                   proof -> browser.exchange(proof, false)),
               () -> repeatMixed(rounds, "http-", ignored -> exchangeHttp(http, ports.http())));
@@ -1745,7 +1772,7 @@ class ConfiguredTransportLauncherTest {
           assertPeerClosed(first);
           child.awaitTwoConnections();
           firstUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
-          sendUdp(firstUdp, ports.udp(), firstConvey, "udp-data-retired-recovery");
+          sendUdp(firstUdp, ports.udp(), firstRoutingId, "udp-data-retired-recovery");
           child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
           assertThrows(SocketTimeoutException.class, () -> readUdp(firstUdp));
 
@@ -1753,9 +1780,9 @@ class ConfiguredTransportLauncherTest {
                var resumedUdp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
             String rotated = resumePlayer(resumed, identity, token, 10);
             rejectRecoveryToken(ports.tcp(), identity, token, 10);
-            int resumedConvey = authenticateUdp(resumed, resumedUdp, ports.udp(), identity);
+            int resumedRoutingId = authenticateUdp(resumed, resumedUdp, ports.udp(), identity);
             mutateRecoveredPlayer(resumed, 11);
-            exchangeUdp(resumedUdp, ports.udp(), resumedConvey, "udp-data-after-recovery");
+            exchangeUdp(resumedUdp, ports.udp(), resumedRoutingId, "udp-data-after-recovery");
 
             // Valid token also supports replacing the still-active physical route.
             try (var replacement = connect(ports.tcp());
@@ -1764,12 +1791,12 @@ class ConfiguredTransportLauncherTest {
               assertFalse(next.equals(token), "Token must not revert to its earlier value");
               assertPeerClosed(resumed);
               rejectRecoveryToken(ports.tcp(), identity, rotated, 11);
-              int replacementConvey = authenticateUdp(replacement, replacementUdp,
+              int replacementRoutingId = authenticateUdp(replacement, replacementUdp,
                   ports.udp(), identity);
               resumedUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
-              sendUdp(resumedUdp, ports.udp(), replacementConvey, "udp-data-stale-active-peer");
+              sendUdp(resumedUdp, ports.udp(), replacementRoutingId, "udp-data-stale-active-peer");
               assertThrows(SocketTimeoutException.class, () -> readUdp(resumedUdp));
-              exchangeUdp(replacementUdp, ports.udp(), replacementConvey, "udp-data-new-recovery");
+              exchangeUdp(replacementUdp, ports.udp(), replacementRoutingId, "udp-data-new-recovery");
               mutateRecoveredPlayer(replacement, 12);
               replacement.shutdownOutput();
               assertPeerClosed(replacement);
@@ -1780,7 +1807,7 @@ class ConfiguredTransportLauncherTest {
           }
         }
         exchangeTcpData(survivor, "tcp-data-after-retained-recovery");
-        exchangeUdp(survivorUdp, ports.udp(), survivorConvey, "udp-data-after-retained-recovery");
+        exchangeUdp(survivorUdp, ports.udp(), survivorRoutingId, "udp-data-after-retained-recovery");
         browser.exchange("ws-data-after-retained-recovery", false);
         exchangeHttp(http, ports.http());
         survivor.shutdownOutput();
@@ -1817,7 +1844,7 @@ class ConfiguredTransportLauncherTest {
            var observer = new MixedWebPeer(http, ports.websocket());
            var first = new MixedWebPeer(http, ports.websocket(), false);
            var firstUdp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
-        int survivorConvey = admitMixedPeer(survivor, survivorUdp, ports.udp(), "nio-tcp");
+        int survivorRoutingId = admitMixedPeer(survivor, survivorUdp, ports.udp(), "nio-tcp");
         String identity = "ws-auth-recovery-" + UUID.randomUUID();
         var admission = first.exchangeMap(DataUtility.newMsgMap().putString("proof", identity));
         assertEquals(identity, admission.getString("proof"));
@@ -1832,8 +1859,8 @@ class ConfiguredTransportLauncherTest {
         sendUdp(firstUdp, ports.udp(), -1, identity);
         var firstAssociation = first.readMap();
         assertEquals("SUCCESS", firstAssociation.getString("result"));
-        int firstConvey = firstAssociation.getInteger("convey");
-        exchangeUdp(firstUdp, ports.udp(), firstConvey, "udp-data-before-message-recovery");
+        int firstRoutingId = firstAssociation.getInteger("routing");
+        exchangeUdp(firstUdp, ports.udp(), firstRoutingId, "udp-data-before-message-recovery");
         mutateRecoveredWebPlayer(first, 1);
 
         // A valid browser token can replace its still-connected WebSocket with the second TCP listener.
@@ -1847,11 +1874,11 @@ class ConfiguredTransportLauncherTest {
           first.awaitPeerClosed();
           rejectWebRecoveryToken(http, ports.websocket(), identity, token, 1);
           firstUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
-          sendUdp(firstUdp, ports.udp(), firstConvey, "udp-data-stale-message-recovery");
+          sendUdp(firstUdp, ports.udp(), firstRoutingId, "udp-data-stale-message-recovery");
           assertThrows(SocketTimeoutException.class, () -> readUdp(firstUdp));
-          int oldConvey = authenticateUdp(tcp, oldUdp, ports.udp(), identity);
-          assertNotEquals(firstConvey, oldConvey);
-          exchangeUdp(oldUdp, ports.udp(), oldConvey, "udp-data-from-web-recovery");
+          int oldRoutingId = authenticateUdp(tcp, oldUdp, ports.udp(), identity);
+          assertNotEquals(firstRoutingId, oldRoutingId);
+          exchangeUdp(oldUdp, ports.udp(), oldRoutingId, "udp-data-from-web-recovery");
           mutateRecoveredPlayer(tcp, 2);
           exchangeHttp(http, ports.http());
 
@@ -1864,7 +1891,7 @@ class ConfiguredTransportLauncherTest {
             assertPeerClosed(tcp);
             rejectRecoveryToken(ports.tcp(), identity, rotated, 2);
             oldUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
-            sendUdp(oldUdp, ports.udp(), oldConvey, "udp-data-retired-cross-format");
+            sendUdp(oldUdp, ports.udp(), oldRoutingId, "udp-data-retired-cross-format");
             child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
             assertThrows(SocketTimeoutException.class, () -> readUdp(oldUdp));
 
@@ -1872,10 +1899,10 @@ class ConfiguredTransportLauncherTest {
             sendUdp(oldUdp, ports.udp(), -1, identity);
             var freshUdp = nextWeb.readMap();
             assertEquals("SUCCESS", freshUdp.getString("result"));
-            int webConvey = freshUdp.getInteger("convey");
-            assertNotEquals(oldConvey, webConvey);
-            assertNotEquals(firstConvey, webConvey);
-            exchangeUdp(oldUdp, ports.udp(), webConvey, "udp-data-after-message-recovery");
+            int webRoutingId = freshUdp.getInteger("routing");
+            assertNotEquals(oldRoutingId, webRoutingId);
+            assertNotEquals(firstRoutingId, webRoutingId);
+            exchangeUdp(oldUdp, ports.udp(), webRoutingId, "udp-data-after-message-recovery");
             mutateRecoveredWebPlayer(nextWeb, 3);
 
             // Now detach the physical browser connection, then recover to a fresh TCP route.
@@ -1890,14 +1917,14 @@ class ConfiguredTransportLauncherTest {
               assertFalse(finalToken.equals(token) || finalToken.equals(rotated),
                   "Recovery must not reuse a consumed token");
               rejectWebRecoveryToken(http, ports.websocket(), identity, webToken, 3);
-              int finalConvey = authenticateUdp(finalTcp, finalUdp, ports.udp(), identity);
-              assertNotEquals(webConvey, finalConvey);
-              sendUdp(oldUdp, ports.udp(), finalConvey, "udp-data-stale-cross-format-peer");
+              int finalRoutingId = authenticateUdp(finalTcp, finalUdp, ports.udp(), identity);
+              assertNotEquals(webRoutingId, finalRoutingId);
+              sendUdp(oldUdp, ports.udp(), finalRoutingId, "udp-data-stale-cross-format-peer");
               assertThrows(SocketTimeoutException.class, () -> readUdp(oldUdp));
-              exchangeUdp(finalUdp, ports.udp(), finalConvey, "udp-data-final-cross-format");
+              exchangeUdp(finalUdp, ports.udp(), finalRoutingId, "udp-data-final-cross-format");
               mutateRecoveredPlayer(finalTcp, 4);
-              runMixedWave(survivor, survivorUdp, survivorConvey, finalTcp, finalUdp,
-                  finalConvey, observer, ports.udp(), "cross-format", 500, http, ports.http());
+              runMixedWave(survivor, survivorUdp, survivorRoutingId, finalTcp, finalUdp,
+                  finalRoutingId, observer, ports.udp(), "cross-format", 500, http, ports.http());
               mutateRecoveredPlayer(finalTcp, 5);
               finalTcp.shutdownOutput();
               assertPeerClosed(finalTcp);
@@ -2025,8 +2052,8 @@ class ConfiguredTransportLauncherTest {
           first.awaitPeerClosed();
           if (tcpResult != null) {
             assertCrossTcpSnapshot(tcpResult, identity, logical, physical, token, 1);
-            int convey = authenticateUdp(candidateTcp, udp, ports.udp(), identity);
-            exchangeUdp(udp, ports.udp(), convey, "udp-data-race-winner");
+            int routingId = authenticateUdp(candidateTcp, udp, ports.udp(), identity);
+            exchangeUdp(udp, ports.udp(), routingId, "udp-data-race-winner");
             mutateRecoveredPlayer(candidateTcp, 2);
             candidateTcp.shutdownOutput();
             assertPeerClosed(candidateTcp);
@@ -2161,12 +2188,12 @@ class ConfiguredTransportLauncherTest {
         if (privateHttp) {
           exchangeHttp(http, ports.http());
         }
-        int survivorConvey = admitMixedPeer(survivor, survivorUdp, ports.udp(), route);
-        int departingConvey = admitMixedPeer(departing, departingUdp, ports.udp(), route);
-        assertNotEquals(survivorConvey, departingConvey);
+        int survivorRoutingId = admitMixedPeer(survivor, survivorUdp, ports.udp(), route);
+        int departingRoutingId = admitMixedPeer(departing, departingUdp, ports.udp(), route);
+        assertNotEquals(survivorRoutingId, departingRoutingId);
 
-        runMixedWave(survivor, survivorUdp, survivorConvey, departing, departingUdp,
-            departingConvey, browser, ports.udp(), "before", rounds,
+        runMixedWave(survivor, survivorUdp, survivorRoutingId, departing, departingUdp,
+            departingRoutingId, browser, ports.udp(), "before", rounds,
             privateHttp ? http : null, ports.http());
 
         // Explicit TCP EOF retires the authenticated UDP mapping while the other routes stay up.
@@ -2174,13 +2201,13 @@ class ConfiguredTransportLauncherTest {
         assertPeerClosed(departing);
         child.awaitTwoConnections();
         departingUdp.setSoTimeout(INTERMEDIATE_1_SOCKET_READ_TIMEOUT_MILLISECONDS);
-        sendUdp(departingUdp, ports.udp(), departingConvey, "udp-data-retired-mixed");
+        sendUdp(departingUdp, ports.udp(), departingRoutingId, "udp-data-retired-mixed");
         child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
         assertThrows(SocketTimeoutException.class, () -> readUdp(departingUdp));
 
         // Surviving peers can still exchange both formats before a new admission.
         exchangeTcpData(survivor, "tcp-data-survivor");
-        exchangeUdp(survivorUdp, ports.udp(), survivorConvey, "udp-data-survivor");
+        exchangeUdp(survivorUdp, ports.udp(), survivorRoutingId, "udp-data-survivor");
         browser.exchange("ws-data-survivor", false);
         if (privateHttp) {
           exchangeHttp(http, ports.http());
@@ -2188,16 +2215,16 @@ class ConfiguredTransportLauncherTest {
 
         try (var joined = connect(ports.tcp());
              var joinedUdp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
-          int joinedConvey = admitMixedPeer(joined, joinedUdp, ports.udp(), route);
-          assertNotEquals(survivorConvey, joinedConvey);
+          int joinedRoutingId = admitMixedPeer(joined, joinedUdp, ports.udp(), route);
+          assertNotEquals(survivorRoutingId, joinedRoutingId);
           if (replacement) {
             // The retired physical UDP peer cannot take over a new authenticated route.
-            sendUdp(departingUdp, ports.udp(), joinedConvey, "udp-data-old-peer");
+            sendUdp(departingUdp, ports.udp(), joinedRoutingId, "udp-data-old-peer");
             assertThrows(SocketTimeoutException.class, () -> readUdp(departingUdp));
-            exchangeUdp(joinedUdp, ports.udp(), joinedConvey, "udp-data-new-peer");
+            exchangeUdp(joinedUdp, ports.udp(), joinedRoutingId, "udp-data-new-peer");
           }
-          runMixedWave(survivor, survivorUdp, survivorConvey, joined, joinedUdp,
-              joinedConvey, browser, ports.udp(), "after", rounds,
+          runMixedWave(survivor, survivorUdp, survivorRoutingId, joined, joinedUdp,
+              joinedRoutingId, browser, ports.udp(), "after", rounds,
               privateHttp ? http : null, ports.http());
           joined.shutdownOutput();
           assertPeerClosed(joined);
@@ -2240,18 +2267,18 @@ class ConfiguredTransportLauncherTest {
     assertEquals(proof, readTcpMap(tcp).getString("proof"));
   }
 
-  private static void runMixedWave(Socket first, DatagramSocket firstUdp, int firstConvey,
-      Socket second, DatagramSocket secondUdp, int secondConvey, MixedWebPeer browser,
+  private static void runMixedWave(Socket first, DatagramSocket firstUdp, int firstRoutingId,
+      Socket second, DatagramSocket secondUdp, int secondRoutingId, MixedWebPeer browser,
       int udpPort, String label, int rounds, HttpClient http, int httpPort) throws Exception {
     // Five game streams and optional HTTP, one outstanding request each. A distinct proof on every
     // request detects a missing, duplicate, reordered or misdirected response.
     List<Callable<Integer>> streams = new ArrayList<>(List.of(
         () -> repeatMixed(rounds, "tcp-data-" + label + "-first-", proof -> exchangeTcpData(first, proof)),
         () -> repeatMixed(rounds, "udp-data-" + label + "-first-",
-            proof -> exchangeUdp(firstUdp, udpPort, firstConvey, proof)),
+            proof -> exchangeUdp(firstUdp, udpPort, firstRoutingId, proof)),
         () -> repeatMixed(rounds, "tcp-data-" + label + "-second-", proof -> exchangeTcpData(second, proof)),
         () -> repeatMixed(rounds, "udp-data-" + label + "-second-",
-            proof -> exchangeUdp(secondUdp, udpPort, secondConvey, proof)),
+            proof -> exchangeUdp(secondUdp, udpPort, secondRoutingId, proof)),
         () -> repeatMixed(rounds, "ws-data-" + label + "-", proof -> browser.exchange(proof, false))));
     if (http != null) {
       streams.add(() -> repeatMixed(rounds, "http-", ignored -> exchangeHttp(http, httpPort)));
@@ -2417,15 +2444,15 @@ class ConfiguredTransportLauncherTest {
     try (var tcp = connect(ports.tcp());
          var udp = new DatagramSocket(0, InetAddress.getByName(HOST))) {
       exchangeTcp(tcp, identity, route);
-      int convey = authenticateUdp(tcp, udp, ports.udp(), identity);
-      exchangeUdp(udp, ports.udp(), convey, "udp-data-" + label);
+      int routingId = authenticateUdp(tcp, udp, ports.udp(), identity);
+      exchangeUdp(udp, ports.udp(), routingId, "udp-data-" + label);
       tcp.getOutputStream().write(encode(
           DataUtility.newZeroMap().putString("proof", "tcp-data-" + label), true));
       assertEquals("tcp-data-" + label, readTcpMap(tcp).getString("proof"));
       tcp.shutdownOutput();
       assertPeerClosed(tcp);
       child.drain();
-      sendUdp(udp, ports.udp(), convey, "udp-data-retired-" + label);
+      sendUdp(udp, ports.udp(), routingId, "udp-data-retired-" + label);
       child.awaitLine("CONFIGURED_TRANSPORT_UDP_REJECTED_UNKNOWN");
       child.stop();
     }
@@ -2442,21 +2469,21 @@ class ConfiguredTransportLauncherTest {
     sendUdp(udp, port, -1, identity);
     var result = readTcpMap(tcp);
     assertEquals("SUCCESS", result.getString("result"));
-    int convey = result.getInteger("convey");
-    assertTrue(convey >= 0);
-    return convey;
+    int routingId = result.getInteger("routing");
+    assertTrue(routingId >= 0);
+    return routingId;
   }
 
-  private static void exchangeUdp(DatagramSocket udp, int port, int convey, String proof)
+  private static void exchangeUdp(DatagramSocket udp, int port, int routingId, String proof)
       throws IOException {
     udp.setSoTimeout(IO_TIMEOUT);
-    sendUdp(udp, port, convey, proof);
+    sendUdp(udp, port, routingId, proof);
     assertEquals(proof, readUdp(udp).getString("proof"));
   }
 
-  private static void sendUdp(DatagramSocket udp, int port, int convey, String proof)
+  private static void sendUdp(DatagramSocket udp, int port, int routingId, String proof)
       throws IOException {
-    var request = DataUtility.newZeroMap().putInteger("u", convey);
+    var request = DataUtility.newZeroMap().putInteger("u", routingId);
     request.putZeroMap("d", DataUtility.newZeroMap().putString("proof", proof));
     byte[] bytes = encode(request, false);
     udp.send(new DatagramPacket(bytes, bytes.length, new InetSocketAddress(HOST, port)));
@@ -2471,7 +2498,7 @@ class ConfiguredTransportLauncherTest {
   }
 
   /**
-   * Authenticates a unique Stream Player rather than only establishing its physical Connection.
+   * Authenticates a unique Stream Player rather than only establishing its physical ReliableConnection.
    * The fixture's existing udp-auth prefix means login even without a Datagram listener.
    * @param socket connected reliable peer
    * @param label unique fixture label
