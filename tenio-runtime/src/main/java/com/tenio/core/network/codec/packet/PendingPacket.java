@@ -35,17 +35,13 @@ public final class PendingPacket {
   private ByteBuffer byteBuffer;
   private int expectedLength;
 
-  private PendingPacket() {
-  }
-
   /**
    * Create a new instance.
    *
-   * @return a new instance of {@link PendingPacket}
    */
-  public static PendingPacket newInstance() {
-    return new PendingPacket();
+  public PendingPacket() {
   }
+
 
   /**
    * Retrieves a packet's header.

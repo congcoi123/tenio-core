@@ -97,7 +97,7 @@ final class ServerExtensionPointLogger extends SystemLogger {
                     describe(RecoveryPolicy.class, bootstrapHandler.getBeanByClazz(RecoveryPolicy.class),
                             null, "recovery disabled")
             );
-            info("SERVER EXTENSION POINTS", ServerImpl.commandListing(implementations)
+            info("SERVER EXTENSION POINTS", Server.commandListing(implementations)
                     + "\nRegister one application implementation with @Component or @Bean inside the bootstrap"
                     + " scan path to override a server extension point. Its active profile must match.");
         }
@@ -115,7 +115,7 @@ final class ServerExtensionPointLogger extends SystemLogger {
                         + " automatically. Check this default behavior or implement your own ClientCommandPolicy.");
             }
             if (!warnings.isEmpty()) {
-                warn("[SERVER EXTENSION POINT WARNINGS] ", ServerImpl.commandListing(warnings));
+                warn("[SERVER EXTENSION POINT WARNINGS] ", Server.commandListing(warnings));
             }
         }
     }

@@ -37,9 +37,8 @@ import com.tenio.core.entity.setting.InitialRoomSetting;
 import com.tenio.core.exception.UnsupportedDataTypeInUseException;
 import com.tenio.core.network.entity.outbound.ConnectionResponse;
 import com.tenio.core.network.entity.outbound.Response;
-import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
+import com.tenio.core.network.entity.outbound.implement.RuntimeResponse;
 import com.tenio.core.server.Server;
-import com.tenio.core.server.ServerImpl;
 
 /**
  * Abstract base class that provides core functionality for game logic handling.
@@ -80,7 +79,7 @@ public abstract class AbstractHandler extends SystemLogger {
   public AbstractHandler() {
   }
 
-  private final Server server = ServerImpl.getInstance();
+  private final Server server = Server.getInstance();
 
   /**
    * Retrieves the server configuration.
@@ -117,7 +116,7 @@ public abstract class AbstractHandler extends SystemLogger {
    * @return an instance of {@link Response}
    */
   protected final Response response() {
-    return ResponseImpl.newInstance();
+    return new RuntimeResponse();
   }
 
   /**
@@ -128,7 +127,7 @@ public abstract class AbstractHandler extends SystemLogger {
    * @since 2.0.0
    */
   protected final ConnectionResponse connectionResponse() {
-    return ResponseImpl.newInstance();
+    return new RuntimeResponse();
   }
 
   /**
@@ -168,6 +167,6 @@ public abstract class AbstractHandler extends SystemLogger {
    * @return an instance of {@link InitialRoomSetting.Builder}
    */
   protected InitialRoomSetting.Builder roomSetting() {
-    return InitialRoomSetting.Builder.newInstance();
+    return new InitialRoomSetting.Builder();
   }
 }

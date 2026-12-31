@@ -55,21 +55,17 @@ public final class NetworkWriterStatistic {
   private final LongAdder writtenDroppedPacketsByPolicy;
   private final LongAdder writtenDroppedPacketsByFull;
 
-  private NetworkWriterStatistic() {
+  /**
+   * Initialization.
+   *
+   */
+  public NetworkWriterStatistic() {
     writtenBytes = new LongAdder();
     writtenPackets = new LongAdder();
     writtenDroppedPacketsByPolicy = new LongAdder();
     writtenDroppedPacketsByFull = new LongAdder();
   }
 
-  /**
-   * Initialization.
-   *
-   * @return a new instance of {@link NetworkWriterStatistic}
-   */
-  public static NetworkWriterStatistic newInstance() {
-    return new NetworkWriterStatistic();
-  }
 
   /**
    * Updates the number of sent bytes data to clients side.

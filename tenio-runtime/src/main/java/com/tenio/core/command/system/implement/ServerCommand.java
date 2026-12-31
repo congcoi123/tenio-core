@@ -28,7 +28,7 @@ import com.tenio.core.bootstrap.annotation.SystemCommand;
 import com.tenio.core.command.system.AbstractSystemCommandHandler;
 import com.tenio.core.configuration.constant.CoreConstant;
 import com.tenio.core.utility.CommandUtility;
-import com.tenio.core.server.ServerImpl;
+import com.tenio.core.server.Server;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -58,7 +58,7 @@ public final class ServerCommand extends AbstractSystemCommandHandler {
    * Creates the local console command for orderly server shutdown or supervised restart.
    */
   public ServerCommand() {
-    this(() -> ServerImpl.getInstance().shutdown(),
+    this(() -> Server.getInstance().shutdown(),
         () -> Boolean.getBoolean("tenio.supervisedRestart"), System::exit);
   }
 

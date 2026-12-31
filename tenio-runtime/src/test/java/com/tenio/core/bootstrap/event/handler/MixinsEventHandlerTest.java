@@ -59,7 +59,7 @@ class MixinsEventHandlerTest {
   @DisplayName("Test initialize with all null event listeners does not throw")
   void testInitialize() {
     MixinsEventHandler mixinsEventHandler = new MixinsEventHandler();
-    mixinsEventHandler.initialize(EventManager.newInstance());
+    mixinsEventHandler.initialize(new EventManager());
   }
 
   /**
@@ -71,7 +71,7 @@ class MixinsEventHandlerTest {
   @DisplayName("Test SERVER_INITIALIZATION event dispatches to listener")
   void testServerInitializationEvent() throws Exception {
     MixinsEventHandler handler = new MixinsEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventServerInitialization mockEvent = mock(EventServerInitialization.class);
     Field field = MixinsEventHandler.class.getDeclaredField("eventServerInitialization");
     field.setAccessible(true);
@@ -91,7 +91,7 @@ class MixinsEventHandlerTest {
   @DisplayName("Test SERVER_TEARDOWN event dispatches to listener")
   void testServerTeardownEvent() throws Exception {
     MixinsEventHandler handler = new MixinsEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventServerTeardown mockEvent = mock(EventServerTeardown.class);
     Field field = MixinsEventHandler.class.getDeclaredField("eventServerTeardown");
     field.setAccessible(true);
@@ -111,7 +111,7 @@ class MixinsEventHandlerTest {
   @DisplayName("Test FETCHED_BANDWIDTH_INFO event dispatches to listener")
   void testFetchedBandwidthInfoEvent() throws Exception {
     MixinsEventHandler handler = new MixinsEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventFetchedBandwidthInfo mockEvent = mock(EventFetchedBandwidthInfo.class);
     Field field = MixinsEventHandler.class.getDeclaredField("eventFetchedBandwidthInfo");
     field.setAccessible(true);
@@ -131,7 +131,7 @@ class MixinsEventHandlerTest {
   @DisplayName("Test FETCHED_CCU_INFO event dispatches to listener")
   void testFetchedCcuInfoEvent() throws Exception {
     MixinsEventHandler handler = new MixinsEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventFetchedCcuInfo mockEvent = mock(EventFetchedCcuInfo.class);
     Field field = MixinsEventHandler.class.getDeclaredField("eventFetchedCcuInfo");
     field.setAccessible(true);
@@ -151,7 +151,7 @@ class MixinsEventHandlerTest {
   @DisplayName("Test SYSTEM_MONITORING event dispatches to listener")
   void testSystemMonitoringEvent() throws Exception {
     MixinsEventHandler handler = new MixinsEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventSystemMonitoring mockEvent = mock(EventSystemMonitoring.class);
     Field field = MixinsEventHandler.class.getDeclaredField("eventSystemMonitoring");
     field.setAccessible(true);

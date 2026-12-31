@@ -27,7 +27,7 @@ package com.tenio.core.network;
 import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
@@ -98,29 +98,29 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
       return;
     }
     var decoded = policy.applyPolicy(decoder.decode(bytes));
-    Integer routing = decoded.getLeft();
+    Integer routing = decoded.routingId();
     var connection = routing == null ? null : connections.getConnectionByDatagram(routing);
     if (connection == null) {
       // Only the existing application access-validation event may authenticate a new Datagram peer.
       // Only an association request needs a tagged sender. Known packets do not allocate one.
       var sender = scope.sender(channel);
-      handler.channelRead(sender, remote, decoded.getRight());
+      handler.channelRead(sender, remote, decoded.payload());
       return;
     }
     var datagram = connection.getDatagramConnection().orElse(null);
     // A routing ID alone is not sufficient to change the authenticated Datagram endpoint.
-    if (!connection.isActivated() || !ConnectionContext.hasManagedReliable(connection)
+    if (!connection.isActivated() || !ManagedConnection.hasManagedReliable(connection)
         || datagram == null || !datagram.isActivated()
         || !connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)
         || datagram.getRoutingId() != routing
-        || scope != ConnectionContext.require(connection).namedReliableScope()
+        || scope != ManagedConnection.require(connection).namedReliableScope()
         || (!scope.isAvailable())
         || !Objects.equals(datagram.getRemoteAddress(), remote)) {
       dropped();
       return;
     }
-    ConnectionContext.require(connection).addReadBytes(bytes.length);
-    handler.connectionRead(connection, decoded.getRight());
+    ManagedConnection.require(connection).addReadBytes(bytes.length);
+    handler.connectionRead(connection, decoded.payload());
   }
 
   @Override

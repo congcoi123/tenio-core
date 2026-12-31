@@ -49,19 +49,15 @@ public final class JettyHttp extends SystemLogger implements HttpService {
   private volatile boolean initialized;
   private final AtomicBoolean stopping;
 
-  private JettyHttp() {
+  /**
+   * Initialization.
+   *
+   */
+  public JettyHttp() {
     initialized = false;
     stopping = new AtomicBoolean(false);
   }
 
-  /**
-   * Initialization.
-   *
-   * @return an instance of {@link JettyHttp}
-   */
-  public static JettyHttp newInstance() {
-    return new JettyHttp();
-  }
 
   private void setup() {
     server = new JettyHttpServer(getName(), threadPoolSize, port, servletMap, bindAddress);

@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import com.tenio.core.api.ServerApi;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.manager.PlayerManager;
-import com.tenio.core.server.ServerImpl;
+import com.tenio.core.server.Server;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -97,11 +97,11 @@ class AutoDisconnectPlayerTaskTest {
   }
 
   private ServerApi scan() {
-    var server = Mockito.mock(ServerImpl.class);
+    var server = Mockito.mock(Server.class);
     var api = Mockito.mock(ServerApi.class);
     Mockito.when(server.getApi()).thenReturn(api);
-    try (var servers = Mockito.mockStatic(ServerImpl.class)) {
-      servers.when(ServerImpl::getInstance).thenReturn(server);
+    try (var servers = Mockito.mockStatic(Server.class)) {
+      servers.when(Server::getInstance).thenReturn(server);
       task.scan();
       return api;
     }

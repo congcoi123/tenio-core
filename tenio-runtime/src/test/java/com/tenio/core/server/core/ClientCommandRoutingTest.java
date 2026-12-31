@@ -38,7 +38,7 @@ import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.datagram.DatagramChannelManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -73,18 +73,18 @@ class ClientCommandRoutingTest {
     private final EventManager events = mock(EventManager.class);
     private final ClientCommandManager commands = mock(ClientCommandManager.class);
     private final ClientCommandPolicy policy = mock(ClientCommandPolicy.class);
-    private final ReliableConnection connection = mock(ConnectionContext.class);
+    private final ReliableConnection connection = mock(ManagedConnection.class);
     private final Player player = mock(PlayerOwnership.class);
     private final PlayerManager players = mock(PlayerManager.class);
     private final DataCollection message = DataUtility.newZeroMap().putShort("op", (short) 42);
-    private ConnectionLifecycleImpl processor;
+    private ConnectionLifecycle processor;
 
     /**
      * Prepares the fixtures used by each test.
      */
     @BeforeEach
     void setUp() {
-        processor = ConnectionLifecycleImpl.newInstance(events, mock(ServerApi.class), mock(DatagramChannelManager.class));
+        processor = new ConnectionLifecycle(events, mock(ServerApi.class), mock(DatagramChannelManager.class));
         processor.setPlayerManager(players);
         when(connection.isActivated()).thenReturn(true);
         when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
@@ -94,7 +94,7 @@ class ClientCommandRoutingTest {
     }
 
     private void receive() throws Exception {
-        var method = ConnectionLifecycleImpl.class.getDeclaredMethod("processConnectionReadMessage", ReliableConnection.class, DataCollection.class);
+        var method = ConnectionLifecycle.class.getDeclaredMethod("processConnectionReadMessage", ReliableConnection.class, DataCollection.class);
         method.setAccessible(true);
         method.invoke(processor, connection, message);
     }
@@ -258,7 +258,7 @@ class ClientCommandRoutingTest {
     @Test
     void staleConnectionNeverReachesPolicy() throws Exception {
         configureCommands();
-        when(player.getConnection()).thenReturn(Optional.of(mock(ConnectionContext.class)));
+        when(player.getConnection()).thenReturn(Optional.of(mock(ManagedConnection.class)));
         receive();
         verifyNoInteractions(policy, events);
     }
@@ -274,7 +274,7 @@ class ClientCommandRoutingTest {
         processor.initialize();
         processor.activate();
         processor.shutdown();
-        var method = ConnectionLifecycleImpl.class.getDeclaredMethod("submitIncoming", ReliableConnection.class,
+        var method = ConnectionLifecycle.class.getDeclaredMethod("submitIncoming", ReliableConnection.class,
                 DataCollection.class);
         method.setAccessible(true);
         assertFalse((boolean) method.invoke(processor, connection, message));

@@ -25,44 +25,56 @@ THE SOFTWARE.
 package com.tenio.core.network.ingress;
 
 import com.tenio.common.data.DataCollection;
-import com.tenio.common.data.DataType;
+import com.tenio.core.configuration.define.ServerEvent;
+import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import java.net.SocketAddress;
+import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.transport.channel.DatagramSender;
+import java.net.SocketAddress;
+import java.util.Objects;
 
 /**
- * The Datagram IO handler.
+ * Forwards complete validated Datagram payloads to framework admission or application dispatch.
+ * A rejected application request is counted as a drop, without closing its reliable owner.
+ *
+ * @since 2.0.0
  */
-public interface DatagramIoHandler extends BaseIoHandler {
+public final class DatagramIoHandler {
 
-  /**
-   * When a new message comes from client side then this method is invoked.
-   *
-   * @param datagramChannel a {@link DatagramSender} created on the server
-   * @param remoteAddress   a remote {@link SocketAddress} of client side*
-   * @param message         an instance of {@link DataCollection} sent from client side, it can be in
-   *                        different formats base on {@link DataType} value defined in {@code
-   *                        configuration.xml}. This message should contain credential
-   *                        information to verify the sender
-   */
-  void channelRead(DatagramSender datagramChannel, SocketAddress remoteAddress,
-                   DataCollection message);
+    private final EventManager events;
+    private final NetworkReaderStatistic statistics;
 
-  /**
-   * When a new message comes from a connection then this method is invoked.
-   *
-   * @param connection the {@link ReliableConnection} using to communicate to client side
-   * @param message an instance of {@link DataCollection} sent from client side, it can be in
-   *                different formats base on {@link DataType} value defined in {@code
-   *                configuration.xml}
-   */
-  void connectionRead(ReliableConnection connection, DataCollection message);
+    /**
+     * Creates the handler with its two shared dependencies.
+     *
+     * @param events framework event dispatcher
+     * @param statistics shared network reader counters
+     */
+    public DatagramIoHandler(EventManager events, NetworkReaderStatistic statistics) {
+        this.events = Objects.requireNonNull(events);
+        this.statistics = Objects.requireNonNull(statistics);
+    }
 
-  /**
-   * When any exception occurred on the Datagram channel then this method is invoked.
-   *
-   * @param datagramChannel the {@link DatagramSender} created on the server
-   * @param exception       an {@link Exception} emerging
-   */
-  void channelException(DatagramSender datagramChannel, Exception exception);
+    /**
+     * Requests authentication for an unassociated Datagram peer.
+     *
+     * @param channel observed provider sender
+     * @param remote peer address
+     * @param message decoded authentication payload
+     */
+    public void channelRead(DatagramSender channel, SocketAddress remote, DataCollection message) {
+        events.emit(ServerEvent.DATAGRAM_CHANNEL_REQUEST_ACCESS, channel, remote, message);
+    }
+
+    /**
+     * Delivers an authenticated Datagram through the exact reliable owner.
+     *
+     * @param connection authenticated reliable owner
+     * @param message decoded application payload
+     */
+    public void connectionRead(ReliableConnection connection, DataCollection message) {
+        if (Boolean.FALSE.equals(events.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message))) {
+            statistics.updateReadDroppedPackets(1);
+        }
+    }
 }

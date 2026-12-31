@@ -58,7 +58,7 @@ class CcuReportTaskTest {
   void setUp() {
     eventManager = Mockito.mock(EventManager.class);
     playerManager = Mockito.mock(PlayerManager.class);
-    task = CcuReportTask.newInstance(eventManager);
+    task = new CcuReportTask(eventManager);
     task.setPlayerManager(playerManager);
   }
 
@@ -68,7 +68,7 @@ class CcuReportTaskTest {
   @Test
   @DisplayName("Test creating a new instance")
   void testNewInstance() {
-    assertNotNull(CcuReportTask.newInstance(eventManager));
+    assertNotNull(new CcuReportTask(eventManager));
   }
 
   /**

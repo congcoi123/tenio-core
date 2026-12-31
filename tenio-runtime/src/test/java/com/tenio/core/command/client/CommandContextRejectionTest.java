@@ -32,9 +32,9 @@ import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.datagram.DatagramChannelManager;
-import com.tenio.core.server.core.ConnectionLifecycleImpl;
+import com.tenio.core.server.core.ConnectionLifecycle;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -99,7 +99,7 @@ class CommandContextRejectionTest {
         var manager = new ClientCommandManager();
         var handler = new RoomCommand();
         Player player = mock(PlayerOwnership.class);
-        ReliableConnection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ManagedConnection.class);
         var players = mock(PlayerManager.class);
         var events = mock(EventManager.class);
         var message = mock(DataCollection.class);
@@ -107,7 +107,7 @@ class CommandContextRejectionTest {
         when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
         when(connection.getName()).thenReturn("alice");
         when(players.getPlayerByIdentity("alice")).thenReturn(player);
-        var processor = ConnectionLifecycleImpl.newInstance(events, mock(ServerApi.class), mock(DatagramChannelManager.class));
+        var processor = new ConnectionLifecycle(events, mock(ServerApi.class), mock(DatagramChannelManager.class));
         processor.setPlayerManager(players);
         try {
             manager.registerCommand((short) 42, handler);
@@ -115,7 +115,7 @@ class CommandContextRejectionTest {
                 manager.enableExecutionMonitoring();
             }
             processor.configureClientCommands(manager, input -> new ClientCommandPolicy.CommandRequest((short) 42, input));
-            var receive = ConnectionLifecycleImpl.class.getDeclaredMethod("processConnectionReadMessage", ReliableConnection.class, DataCollection.class);
+            var receive = ConnectionLifecycle.class.getDeclaredMethod("processConnectionReadMessage", ReliableConnection.class, DataCollection.class);
             receive.setAccessible(true);
             for (int i = 0; i < 20; i++) {
                 assertDoesNotThrow(() -> receive.invoke(processor, connection, message));

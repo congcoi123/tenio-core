@@ -39,18 +39,14 @@ public final class DeadlockScanTask extends SystemLogger {
 
   private final ThreadMXBean threadMxBean;
 
-  private DeadlockScanTask() {
-    threadMxBean = ManagementFactory.getThreadMXBean();
-  }
-
   /**
    * Creates a new task instance.
    *
-   * @return a new instance of {@link DeadlockScanTask}
    */
-  public static DeadlockScanTask newInstance() {
-    return new DeadlockScanTask();
+  public DeadlockScanTask() {
+    threadMxBean = ManagementFactory.getThreadMXBean();
   }
+
 
   /** Performs one scheduled sample. */
   public void sample() {

@@ -25,7 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.transport.netty;
 
 import com.tenio.core.transport.api.ClientConnection;
-import com.tenio.core.transport.api.DefaultClientConnection;
+import com.tenio.core.transport.api.ProviderClientConnection;
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
 import java.util.Objects;
@@ -61,7 +61,7 @@ public final class NettyClientConnectionBridge {
       return existing;
     }
 
-    ClientConnection created = new DefaultClientConnection(
+    ClientConnection created = new ProviderClientConnection(
         PROVIDER_ID, new NettyWebSocketTransportConnection(channel));
     ClientConnection raced = channel.attr(CONNECTION).setIfAbsent(created);
     if (raced != null) {

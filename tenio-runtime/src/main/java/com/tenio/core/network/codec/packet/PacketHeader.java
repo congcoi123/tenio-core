@@ -37,23 +37,8 @@ public final class PacketHeader {
   private final boolean encrypted;
   private final DataType dataType;
 
-  private PacketHeader(boolean lengthPrefixed, boolean compressed, boolean bigSized,
-                       boolean encrypted, DataType dataType) {
-    this.lengthPrefixed = lengthPrefixed;
-    this.compressed = compressed;
-    this.bigSized = bigSized;
-    this.encrypted = encrypted;
-    this.dataType = dataType;
-  }
-
   /**
-   * Initialization. Only the one of zero or msgpack flag must be enabled.
-   * <p>
-   * Scenarios:
-   * <ul>
-   * <li>If 2 values are {@code true}, it throws an exception</li>
-   * <li>If 2 values are {@code false}, the zero flag is enabled by default</li>
-   * </ul>
+   * Creates a packet header with its framing flags and required data type.
    *
    * @param lengthPrefixed sets to {@code true} if the packet needs to include the total number of
    *                       bytes for data in the header, otherwise {@code false}
@@ -63,17 +48,23 @@ public final class PacketHeader {
    *                       otherwise returns {@code false}
    * @param encrypted      sets to {@code true} if the data is encrypted, otherwise
    *                       {@code false}
-   * @param dataType       sets the {@link DataType}, the value could be {@code null}
-   * @return a new instance of {@link PacketHeader}
+   * @param dataType       sets the {@link DataType}, the required non-null data type
+   * @throws IllegalArgumentException if the data type is null
    * @see DataType
    */
-  public static PacketHeader newInstance(boolean lengthPrefixed, boolean compressed,
-                                         boolean bigSized, boolean encrypted, DataType dataType) {
+  public PacketHeader(boolean lengthPrefixed, boolean compressed, boolean bigSized,
+                       boolean encrypted, DataType dataType) {
     if (dataType == null) {
       throw new IllegalArgumentException("Unsupported data type.");
     }
-    return new PacketHeader(lengthPrefixed, compressed, bigSized, encrypted, dataType);
+    this.lengthPrefixed = lengthPrefixed;
+    this.compressed = compressed;
+    this.bigSized = bigSized;
+    this.encrypted = encrypted;
+    this.dataType = dataType;
   }
+
+
 
   /**
    * Determines whether the packet needs length prefixed value for its data.

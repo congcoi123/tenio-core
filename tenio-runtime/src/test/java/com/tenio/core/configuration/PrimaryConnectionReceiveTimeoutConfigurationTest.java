@@ -61,7 +61,7 @@ class PrimaryConnectionReceiveTimeoutConfigurationTest {
    */
   @Test
   void embeddedDefaultsDisablePrimaryReceiveExpiryAndScheduling() throws Exception {
-    DefaultCoreConfiguration configuration = new DefaultCoreConfiguration();
+    CoreConfiguration configuration = new CoreConfiguration();
 
     configuration.load(null);
 
@@ -96,7 +96,7 @@ class PrimaryConnectionReceiveTimeoutConfigurationTest {
           </Configuration>
         </Server>
         """);
-    DefaultCoreConfiguration configuration = new DefaultCoreConfiguration();
+    CoreConfiguration configuration = new CoreConfiguration();
 
     configuration.load(file.toString());
 
@@ -119,7 +119,7 @@ class PrimaryConnectionReceiveTimeoutConfigurationTest {
           <Network><Transports><Transport name="game" provider="nio-tcp" port="8032"/></Transports></Network>
           <Properties><Property name="profile">test</Property></Properties></Server>
         """);
-    DefaultCoreConfiguration configuration = new DefaultCoreConfiguration();
+    CoreConfiguration configuration = new CoreConfiguration();
 
     configuration.load(file.toString());
 

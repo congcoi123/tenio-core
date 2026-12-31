@@ -78,20 +78,16 @@ public final class EventManager extends SystemLogger {
    */
   private final EventProducer eventProducer;
 
-  private EventManager() {
+  /**
+   * Initialization.
+   *
+   */
+  public EventManager() {
     eventSubscribers = new ArrayList<>();
     subscribedEvents = new EnumMap<>(ServerEvent.class);
     eventProducer = new EventProducer();
   }
 
-  /**
-   * Initialization.
-   *
-   * @return an instance of {@link EventManager}
-   */
-  public static EventManager newInstance() {
-    return new EventManager();
-  }
 
   /**
    * Emit an event with its parameters.
@@ -132,7 +128,7 @@ public final class EventManager extends SystemLogger {
       }
     }
 
-    eventSubscribers.add(EventSubscriber.newInstance(event, subscriber));
+    eventSubscribers.add(new EventSubscriber(event, subscriber));
     subscribedEvents.put(event, Boolean.TRUE);
   }
 

@@ -28,7 +28,6 @@ import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import java.util.Collection;
 
 /**
@@ -50,7 +49,7 @@ final class OutboundPackets {
    */
   static Packet create(OutboundDispatch response, Collection<ReliableConnection> recipients,
                        TransportKind type, boolean markedAsLast) {
-    var packet = PacketImpl.newInstance();
+    var packet = new Packet();
     packet.setDataType(response.getDataType());
     if (response.getDeliveryOptions() != null) {
       packet.setDeliveryOptions(response.getDeliveryOptions());

@@ -36,7 +36,6 @@ import com.tenio.core.configuration.constant.Trademark;
 import com.tenio.core.monitoring.system.SystemInfo;
 import com.tenio.core.monitoring.system.SystemMonitoring;
 import com.tenio.core.server.Server;
-import com.tenio.core.server.ServerImpl;
 import org.apache.logging.log4j.core.tools.picocli.CommandLine;
 
 import java.nio.file.Files;
@@ -205,7 +204,7 @@ public final class ApplicationLauncher extends SystemLogger {
             var trademark = "\n\n" + String.join("\n", Trademark.CONTENT) + "\n";
             instance.info("HAPPY CODING", trademark);
         }
-        var server = ServerImpl.getInstance();
+        var server = Server.getInstance();
         try {
             server.start(bootstrap.getBootstrapHandler(), null, source);
         } catch (Exception exception) {
@@ -247,7 +246,7 @@ public final class ApplicationLauncher extends SystemLogger {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             if (isDebugEnabled()) {
                 debug("APPLICATION", "JVM is shutting down");
-                debug("LAST SYSTEM MONITORING", SystemMonitoring.newInstance());
+                debug("LAST SYSTEM MONITORING", new SystemMonitoring());
             }
             server.shutdown();
         }));

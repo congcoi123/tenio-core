@@ -38,7 +38,7 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import org.junit.jupiter.api.Test;
 
@@ -61,7 +61,7 @@ class MessageIngressTest {
     var events = mock(EventManager.class);
     var decoder = mock(BinaryPacketDecoder.class);
     var statistics = mock(NetworkReaderStatistic.class);
-    var connection = mock(ConnectionContext.class);
+    var connection = mock(ManagedConnection.class);
     var message = mock(DataCollection.class);
     byte[] packet = {1, 2, 3};
     when(connection.isActivated()).thenReturn(true);
@@ -85,7 +85,7 @@ class MessageIngressTest {
     var events = mock(EventManager.class);
     var decoder = mock(BinaryPacketDecoder.class);
     var statistics = mock(NetworkReaderStatistic.class);
-    var connection = mock(ConnectionContext.class);
+    var connection = mock(ManagedConnection.class);
     var ingress = new MessageIngress(events, decoder, statistics);
 
     ingress.receive(connection, new byte[0]);
@@ -107,7 +107,7 @@ class MessageIngressTest {
     var events = mock(EventManager.class);
     var decoder = mock(BinaryPacketDecoder.class);
     var statistics = mock(NetworkReaderStatistic.class);
-    var connection = mock(ConnectionContext.class);
+    var connection = mock(ManagedConnection.class);
     var message = mock(DataCollection.class);
     byte[] packet = {1, 2, 3};
     when(connection.isActivated()).thenReturn(true);

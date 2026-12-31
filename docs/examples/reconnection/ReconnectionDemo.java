@@ -74,6 +74,9 @@ import java.util.function.Supplier;
  */
 public final class ReconnectionDemo {
 
+    /** Serializes this demonstration account's snapshot and mutations. */
+    private static final Object DEMO_STATE_LOCK = new Object();
+
     /** Demonstration account identity. */
     private static final String IDENTITY = "demo-player";
     /** Property that proves the registered Player survived rather than being recreated. */
@@ -311,7 +314,7 @@ public final class ReconnectionDemo {
 
         @Override
         public void onPlayerConnectionResumed(Player player, ReliableConnection connection) {
-            synchronized (player) {
+            synchronized (DEMO_STATE_LOCK) {
                 connectionResponse().setContent(map().putString("kind", "resumed")
                                 .putZeroMap("snapshot", snapshotOf(player)))
                         .setRecipientConnection(connection).write();
@@ -346,7 +349,7 @@ public final class ReconnectionDemo {
 
         @Override
         public void recover(Player player, ReliableConnection connection, Supplier<RecoveryManager.Result> capture) {
-            synchronized (player) {
+            synchronized (DEMO_STATE_LOCK) {
                 resumed(player, connection, capture.get());
             }
         }

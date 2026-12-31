@@ -52,12 +52,23 @@ import org.w3c.dom.Element;
  * @see CommonConfiguration
  * @see CoreConfigurationType
  */
-public abstract class CoreConfiguration extends CommonConfiguration {
+public class CoreConfiguration extends CommonConfiguration {
 
   /**
    * Creates configuration storage for a Core configuration implementation.
    */
   public CoreConfiguration() {
+  }
+
+  /**
+   * Allows application configurations to add their own properties.
+   * The built-in configuration has no additional properties.
+   *
+   * @param extProperties application-defined properties
+   */
+  @Override
+  protected void extend(Map<String, String> extProperties) {
+    // No application-specific configuration in the built-in instance.
   }
 
   private ConfigurationSource startupSource;

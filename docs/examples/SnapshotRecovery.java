@@ -39,10 +39,20 @@ import java.util.function.Supplier;
 /**
  * Application-specific recovery envelope. Add your authoritative gameplay fields to snapshot().
  * Enroll after successful login with api().getRecoveryManager().issue(player), and privately send
- * the returned token. The supplied room monitor must also guard all mutations and broadcasts.
+ * the returned token. Use the same application-owned state lock for all related mutations and broadcasts.
  */
 @Component(profile = "recovery-example")
 public final class SnapshotRecovery extends AbstractHandler implements RecoveryPolicy {
+
+    /** Shared snapshot state lock for this standalone example; share it with the game service. */
+    private final Object stateLock = new Object();
+
+    /**
+     * @return the application context also used by the demo mutation service
+     */
+    public Object stateLock() {
+        return stateLock;
+    }
 
     @Override
     public Credentials credentials(ReliableConnection connection, DataCollection message) {
@@ -65,8 +75,7 @@ public final class SnapshotRecovery extends AbstractHandler implements RecoveryP
 
     @Override
     public void recover(Player player, ReliableConnection connection, Supplier<RecoveryManager.Result> capture) {
-        Object context = player.getCurrentRoom().<Object>map(room -> room).orElse(player);
-        synchronized (context) {
+        synchronized (stateLock) {
             resumed(player, connection, capture.get());
         }
     }

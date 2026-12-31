@@ -54,7 +54,7 @@ class ProcessedPacketTest {
    */
   @BeforeEach
   void setUp() {
-    packet = ProcessedPacket.newInstance();
+    packet = new ProcessedPacket();
   }
 
   /**

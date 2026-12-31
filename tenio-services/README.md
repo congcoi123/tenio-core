@@ -34,9 +34,18 @@
 
 ## Module boundary
 
-Default player and room entities, bounded recovery and replay, internal player incarnation registry,
+Default player and room entities, default address/Datagram/outbound and room policies,
+bounded outbound queue, bounded recovery and replay, internal player incarnation registry,
 generation fencing, command admission and dispatch, replicated state and room
 discovery implementations, operational and performance history.
+
+The Default prefix is reserved for supplied implementations of application contracts in this module.
+Server-level policies are selected by active `@Component`/`@Bean` registrations against the interface;
+Player/Room are extended per entity and room strategies are selected via settings. Runtime-managed
+recovery, discovery and replication instances are not themselves automatic bean overrides.
+Other independent service algorithms use descriptive concrete names. Services owns policy decisions
+and bounded state; Runtime selects defaults and connects these services to registered entities,
+provider callbacks and application events. See the [module ownership and naming guide](../docs/module-boundaries.md).
 
 Depends on [tenio-api](../tenio-api/README.md) and TenIO Common for shared messages, logging and the player clock. Runtime wires the services. Services do not select transports or perform native I/O. DefaultRoom owns its identity index and publishes immutable member and role list
 snapshots. Room admission keeps the original Player and preserves its authentication,
@@ -48,6 +57,9 @@ coordinates attachment and event delivery. See the [reconnection guide](../docs/
 for retention, token claims and snapshot/replay examples. The internal PlayerOwnership and
 ConnectionOwnership capabilities publish binding state on the same instances;
 custom players should extend DefaultPlayer or provide equivalent atomic ownership.
+The internal incarnation is a single final lifetime token; Player properties and
+activity timestamps remain on the Player. The registry stores one immutable binding
+for the current physical owner and replaces it only when ownership changes.
 
 BoundedAdmission starts on-demand virtual authentication tasks without a waiting
 request queue. Its typed submission result distinguishes saturation from an inactive

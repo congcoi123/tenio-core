@@ -47,7 +47,7 @@ class NetworkWriterStatisticTest {
    */
   @Test
   void testNewInstance() {
-    NetworkWriterStatistic actualNewInstanceResult = NetworkWriterStatistic.newInstance();
+    NetworkWriterStatistic actualNewInstanceResult = new NetworkWriterStatistic();
     actualNewInstanceResult.updateWrittenBytes(1L);
     actualNewInstanceResult.updateWrittenDroppedPacketsByFull(1L);
     actualNewInstanceResult.updateWrittenDroppedPacketsByPolicy(1L);
@@ -63,7 +63,7 @@ class NetworkWriterStatisticTest {
    */
   @Test
   void testNewInstance2() {
-    NetworkWriterStatistic actualNewInstanceResult = NetworkWriterStatistic.newInstance();
+    NetworkWriterStatistic actualNewInstanceResult = new NetworkWriterStatistic();
     assertEquals(0L, actualNewInstanceResult.getWrittenBytes());
     assertEquals(0L, actualNewInstanceResult.getWrittenPackets());
     assertEquals(0L, actualNewInstanceResult.getWrittenDroppedPacketsByPolicy());
@@ -75,7 +75,7 @@ class NetworkWriterStatisticTest {
    */
   @Test
   void testGetWrittenDroppedPackets() {
-    assertEquals(0L, NetworkWriterStatistic.newInstance().getWrittenDroppedPackets());
+    assertEquals(0L, new NetworkWriterStatistic().getWrittenDroppedPackets());
   }
 
   /**
@@ -83,7 +83,7 @@ class NetworkWriterStatisticTest {
    */
   @Test
   void testGetWrittenDroppedPacketsIsSumOfBothCounters() {
-    NetworkWriterStatistic stat = NetworkWriterStatistic.newInstance();
+    NetworkWriterStatistic stat = new NetworkWriterStatistic();
     stat.updateWrittenDroppedPacketsByPolicy(3L);
     stat.updateWrittenDroppedPacketsByFull(2L);
     assertEquals(5L, stat.getWrittenDroppedPackets());
@@ -94,7 +94,7 @@ class NetworkWriterStatisticTest {
    */
   @Test
   void testUpdateWrittenBytesAccumulates() {
-    NetworkWriterStatistic stat = NetworkWriterStatistic.newInstance();
+    NetworkWriterStatistic stat = new NetworkWriterStatistic();
     stat.updateWrittenBytes(512L);
     stat.updateWrittenBytes(256L);
     assertEquals(768L, stat.getWrittenBytes());
@@ -105,7 +105,7 @@ class NetworkWriterStatisticTest {
    */
   @Test
   void testUpdateWrittenPacketsAccumulates() {
-    NetworkWriterStatistic stat = NetworkWriterStatistic.newInstance();
+    NetworkWriterStatistic stat = new NetworkWriterStatistic();
     stat.updateWrittenPackets(10L);
     stat.updateWrittenPackets(5L);
     assertEquals(15L, stat.getWrittenPackets());
@@ -116,7 +116,7 @@ class NetworkWriterStatisticTest {
    */
   @Test
   void testToStringContainsClassName() {
-    NetworkWriterStatistic stat = NetworkWriterStatistic.newInstance();
+    NetworkWriterStatistic stat = new NetworkWriterStatistic();
     assertNotNull(stat.toString());
     assertTrue(stat.toString().contains("NetworkWriterStatistic"));
   }

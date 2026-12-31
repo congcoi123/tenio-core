@@ -30,7 +30,7 @@ import com.tenio.core.entity.manager.RoomManager;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
@@ -75,12 +75,12 @@ class ServerInspectionTest {
         when(server.getPlayerManager()).thenReturn(players);
         when(server.getRoomManager()).thenReturn(rooms);
         when(network.getConnectionManager()).thenReturn(connections);
-        var reader = NetworkReaderStatistic.newInstance();
+        var reader = new NetworkReaderStatistic();
         reader.updateReadBytes(120302);
         when(network.getNetworkReaderStatistic()).thenReturn(reader);
         when(server.getUptime()).thenReturn(120000L);
         when(rooms.getSnapshotRoomCount()).thenReturn(1203);
-        var writer = NetworkWriterStatistic.newInstance();
+        var writer = new NetworkWriterStatistic();
         writer.updateWrittenDroppedPacketsByFull(12);
         writer.updateWrittenDroppedPacketsByPolicy(3);
         when(network.getNetworkWriterStatistic()).thenReturn(writer);
@@ -126,7 +126,7 @@ class ServerInspectionTest {
         var network = mock(Network.class);
         var connections = mock(ConnectionManager.class);
         var rooms = mock(RoomManager.class);
-        ReliableConnection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ManagedConnection.class);
         var queue = mock(OutboundQueue.class);
         var room = mock(Room.class);
         try (var history = new OperationalHistory(4)) {
@@ -139,7 +139,7 @@ class ServerInspectionTest {
             when(connections.getSnapshotConnectionsList()).thenReturn(List.of(connection));
             when(connection.getId()).thenReturn(7L);
 
-            when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
+            when(ManagedConnection.require(connection).fetchOutboundQueue()).thenReturn(queue);
             when(queue.statistics()).thenReturn(new OutboundQueue.Statistics(8, 10, 8, 0, 0, 12));
             when(connections.getOperationalHistory()).thenReturn(history);
             history.record(7, "STREAM", OperationalHistory.Kind.DISCONNECT, "EXCEPTION");
@@ -186,11 +186,11 @@ class ServerInspectionTest {
         var server = mock(Server.class);
         var network = mock(Network.class);
         var connections = mock(ConnectionManager.class);
-        ReliableConnection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ManagedConnection.class);
         when(network.getConnectionManager()).thenReturn(connections);
         when(connections.getSnapshotConnectionsList()).thenReturn(Collections.nCopies(51, connection));
         var queue = mock(OutboundQueue.class);
-        when(ConnectionContext.require(connection).fetchOutboundQueue()).thenReturn(queue);
+        when(ManagedConnection.require(connection).fetchOutboundQueue()).thenReturn(queue);
         when(queue.statistics()).thenReturn(new OutboundQueue.Statistics(8, 10, 8, 0, 0, 12));
 
 

@@ -27,7 +27,7 @@ package com.tenio.core.command.system.implement;
 import com.google.common.net.InetAddresses;
 import com.tenio.core.bootstrap.annotation.SystemCommand;
 import com.tenio.core.network.security.filter.ConnectionFilter;
-import com.tenio.core.server.ServerImpl;
+import com.tenio.core.server.Server;
 import com.tenio.core.command.system.AbstractSystemCommandHandler;
 import com.tenio.core.configuration.constant.CoreConstant;
 import com.tenio.core.utility.CommandUtility;
@@ -51,7 +51,7 @@ public final class UnBanAddressCommand extends AbstractSystemCommandHandler {
    * Creates the console command that removes an address ban.
    */
   public UnBanAddressCommand() {
-    this(() -> ServerImpl.getInstance().getConnectionFilter());
+    this(() -> Server.getInstance().getConnectionFilter());
   }
 
   UnBanAddressCommand(Supplier<ConnectionFilter> filter) {

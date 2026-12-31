@@ -40,7 +40,7 @@ import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.room.PlayerRoleInRoom;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -63,7 +63,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test creating a new instance without connection")
   void testNewInstance() {
-    Player actualNewInstanceResult = DefaultPlayer.newInstance("Name");
+    Player actualNewInstanceResult = new DefaultPlayer("Name");
     assertTrue(actualNewInstanceResult.getCurrentRoom().isEmpty());
     assertEquals(PlayerRoleInRoom.SPECTATOR, actualNewInstanceResult.getRoleInRoom());
     assertFalse(actualNewInstanceResult.isLoggedIn());
@@ -80,7 +80,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test creating a new instance with connection")
   void testNewInstance2() {
-    Player actualNewInstanceResult = DefaultPlayer.newInstance("Name", mock(ConnectionContext.class));
+    Player actualNewInstanceResult = new DefaultPlayer("Name", mock(ManagedConnection.class));
     assertTrue(actualNewInstanceResult.getCurrentRoom().isEmpty());
     assertEquals(PlayerRoleInRoom.SPECTATOR, actualNewInstanceResult.getRoleInRoom());
     assertFalse(actualNewInstanceResult.isLoggedIn());
@@ -96,7 +96,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test transitions of player states")
   void testStateTransitions() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     player.setState(null);
     assertTrue(player.isState(null));
     PlayerState stateA = new PlayerState() {
@@ -114,7 +114,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test activation and login setter/getter")
   void testActivationAndLogin() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     player.setActivated(true);
     assertTrue(player.isActivated());
     player.setLoggedIn(true);
@@ -130,8 +130,8 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test connection setter/getter")
   void testConnectionAssignment() {
-    Player player = DefaultPlayer.newInstance("Test");
-    ReliableConnection connection = mock(ConnectionContext.class);
+    Player player = new DefaultPlayer("Test");
+    ReliableConnection connection = mock(ManagedConnection.class);
     PlayerOwnership.require(player).setConnection(connection);
     assertTrue(player.getConnection().isPresent());
     PlayerOwnership.require(player).setConnection(null);
@@ -146,7 +146,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Reconnect grace period starts only after a connection is detached")
   void testReconnectGracePeriod() throws Exception {
-    Player player = DefaultPlayer.newInstance("Test", mock(ConnectionContext.class));
+    Player player = new DefaultPlayer("Test", mock(ManagedConnection.class));
     player.configureMaxIdleTimeInSeconds(1);
     assertFalse(player.isReconnectGracePeriodExpired());
 
@@ -156,7 +156,7 @@ class DefaultPlayerTest {
     field.set(player, System.currentTimeMillis() - 2000L);
 
     assertTrue(player.isReconnectGracePeriodExpired());
-    PlayerOwnership.require(player).setConnection(mock(ConnectionContext.class));
+    PlayerOwnership.require(player).setConnection(mock(ManagedConnection.class));
     assertFalse(player.isReconnectGracePeriodExpired());
   }
 
@@ -166,7 +166,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test room setter/getter")
   void testRoomAssignment() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     assertFalse(player.isInRoom());
     Room room = mock(Room.class);
     player.setCurrentRoom(room);
@@ -182,7 +182,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test transitions of roles")
   void testRoleTransitions() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     assertTrue(player.transitionRole(PlayerRoleInRoom.SPECTATOR, PlayerRoleInRoom.PARTICIPANT));
     assertEquals(PlayerRoleInRoom.PARTICIPANT, player.getRoleInRoom());
     assertFalse(player.transitionRole(PlayerRoleInRoom.SPECTATOR, PlayerRoleInRoom.PARTICIPANT));
@@ -194,7 +194,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test player slot getter/setter")
   void testPlayerSlot() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     player.setPlayerSlotInCurrentRoom(5);
     assertEquals(5, player.getPlayerSlotInCurrentRoom());
   }
@@ -205,7 +205,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test player property getter/setter")
   void testPropertyMap() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     player.setProperty("key", "value");
     assertEquals("value", player.getProperty("key"));
     assertTrue(player.containsProperty("key"));
@@ -222,9 +222,9 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test equals() and hashCode() methods")
   void testEqualsAndHashCode() {
-    Player player1 = DefaultPlayer.newInstance("Test");
-    Player player2 = DefaultPlayer.newInstance("Test");
-    Player player3 = DefaultPlayer.newInstance("Other");
+    Player player1 = new DefaultPlayer("Test");
+    Player player2 = new DefaultPlayer("Test");
+    Player player3 = new DefaultPlayer("Other");
     assertEquals(player1, player2);
     assertNotEquals(player1, player3);
     assertEquals(player1.hashCode(), player2.hashCode());
@@ -236,7 +236,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test toString()")
   void testToString() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     assertTrue(player.toString().contains("identity='Test'"));
   }
 
@@ -246,7 +246,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test setLastReadTime and getLastReadTime")
   void testSetAndGetLastReadTime() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     long timestamp = System.currentTimeMillis();
     player.setLastReadTime(timestamp);
     assertEquals(timestamp, player.getLastReadTime());
@@ -259,7 +259,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test setLastWriteTime and getLastWriteTime")
   void testSetAndGetLastWriteTime() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     long timestamp = System.currentTimeMillis() + 1000L;
     player.setLastWriteTime(timestamp);
     assertEquals(timestamp, player.getLastWriteTime());
@@ -272,7 +272,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test getLastActivityTime is updated by setLastReadTime")
   void testGetLastActivityTime() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     long timestamp = System.currentTimeMillis() + 5000L;
     player.setLastReadTime(timestamp);
     assertEquals(timestamp, player.getLastActivityTime());
@@ -284,7 +284,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test getLastJoinedRoomTime returns 0 initially")
   void testGetLastJoinedRoomTimeInitiallyZero() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     assertEquals(0L, player.getLastJoinedRoomTime());
   }
 
@@ -294,7 +294,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test setCurrentRoom updates lastJoinedRoomTime")
   void testSetCurrentRoomUpdatesLastJoinedRoomTime() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     Room room = mock(Room.class);
     player.setCurrentRoom(room);
     assertTrue(player.getLastJoinedRoomTime() > 0);
@@ -306,7 +306,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test onUpdateListener is called on state changes")
   void testOnUpdateListenerTriggeredOnSetActivated() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     AtomicReference<Field> captured = new AtomicReference<>();
     player.onUpdateListener(captured::set);
     player.setActivated(true);
@@ -319,7 +319,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test onUpdateListener is called on setProperty")
   void testOnUpdateListenerTriggeredOnSetProperty() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     AtomicReference<Field> captured = new AtomicReference<>();
     player.onUpdateListener(captured::set);
     player.setProperty("x", 1);
@@ -332,7 +332,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test onUpdateListener is called on setRoleInRoom")
   void testOnUpdateListenerTriggeredOnSetRole() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     AtomicReference<Field> captured = new AtomicReference<>();
     player.onUpdateListener(captured::set);
     player.setRoleInRoom(PlayerRoleInRoom.PARTICIPANT);
@@ -345,11 +345,11 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("Test cleaning property")
   void testClean() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     player.setActivated(true);
     player.setProperty("a", 1);
     player.setCurrentRoom(mock(Room.class));
-    PlayerOwnership.require(player).setConnection(mock(ConnectionContext.class));
+    PlayerOwnership.require(player).setConnection(mock(ManagedConnection.class));
     player.clean();
     assertFalse(player.isActivated());
     assertFalse(player.isInRoom());
@@ -363,7 +363,7 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("containsConnection returns false when no connection is set")
   void testContainsConnectionReturnsFalseWhenNoConnection() {
-    Player player = DefaultPlayer.newInstance("Test");
+    Player player = new DefaultPlayer("Test");
     assertFalse(player.containsConnection());
   }
 
@@ -373,8 +373,8 @@ class DefaultPlayerTest {
   @Test
   @DisplayName("containsConnection returns true after connection is set")
   void testContainsConnectionReturnsTrueAfterConnectionSet() {
-    Player player = DefaultPlayer.newInstance("Test");
-    PlayerOwnership.require(player).setConnection(mock(ConnectionContext.class));
+    Player player = new DefaultPlayer("Test");
+    PlayerOwnership.require(player).setConnection(mock(ManagedConnection.class));
     assertTrue(player.containsConnection());
   }
 
@@ -395,8 +395,8 @@ class DefaultPlayerTest {
    */
   @Test
   void describesRoomAndOwnerWithCyclicProperties() {
-    var player = DefaultPlayer.newInstance("TEST");
-    var room = DefaultRoom.newInstance();
+    var player = new DefaultPlayer("TEST");
+    var room = new DefaultRoom();
     room.setOwner(player);
     player.setCurrentRoom(room);
     player.setProperty("self", player);

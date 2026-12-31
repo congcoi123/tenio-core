@@ -53,7 +53,7 @@ class EventSubscriberTest {
   @DisplayName("newInstance creates a non-null EventSubscriber")
   void testNewInstanceNotNull() {
     Subscriber sub = params -> null;
-    assertNotNull(EventSubscriber.newInstance(ServerEvent.PLAYER_LOGIN, sub));
+    assertNotNull(new EventSubscriber(ServerEvent.PLAYER_LOGIN, sub));
   }
 
   /**
@@ -63,7 +63,7 @@ class EventSubscriberTest {
   @DisplayName("getEvent returns the event passed to newInstance")
   void testGetEventReturnsCorrectEvent() {
     Subscriber sub = params -> null;
-    EventSubscriber es = EventSubscriber.newInstance(ServerEvent.ROOM_CREATED_RESULT, sub);
+    EventSubscriber es = new EventSubscriber(ServerEvent.ROOM_CREATED_RESULT, sub);
     assertEquals(ServerEvent.ROOM_CREATED_RESULT, es.getEvent());
   }
 
@@ -74,7 +74,7 @@ class EventSubscriberTest {
   @DisplayName("getSubscriber returns the same subscriber instance passed to newInstance")
   void testGetSubscriberReturnsSameInstance() {
     Subscriber sub = params -> "result";
-    EventSubscriber es = EventSubscriber.newInstance(ServerEvent.DISCONNECT_PLAYER, sub);
+    EventSubscriber es = new EventSubscriber(ServerEvent.DISCONNECT_PLAYER, sub);
     assertSame(sub, es.getSubscriber());
   }
 
@@ -85,7 +85,7 @@ class EventSubscriberTest {
   @DisplayName("subscriber can be invoked through getSubscriber")
   void testSubscriberIsInvocable() {
     Subscriber sub = params -> (int) params[0] * 2;
-    EventSubscriber es = EventSubscriber.newInstance(ServerEvent.FETCHED_CCU_INFO, sub);
+    EventSubscriber es = new EventSubscriber(ServerEvent.FETCHED_CCU_INFO, sub);
     assertEquals(10, es.getSubscriber().dispatch(5));
   }
 }

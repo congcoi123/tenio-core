@@ -37,7 +37,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.tenio.core.transport.api.ClientConnection;
-import com.tenio.core.transport.api.DefaultClientConnection;
+import com.tenio.core.transport.api.ProviderClientConnection;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.channels.SelectionKey;
@@ -187,7 +187,7 @@ class NioTcpTransportConnectionTest {
         accepted.configureBlocking(false);
         SelectionKey key = accepted.register(selector, SelectionKey.OP_READ);
         var adapter = new NioTcpTransportConnection(accepted, key);
-        var binding = new DefaultClientConnection("nio-tcp", adapter);
+        var binding = new ProviderClientConnection("nio-tcp", adapter);
         assertEquals(peer.getLocalAddress(), adapter.remoteAddress().orElseThrow());
         peer.socket().setSoTimeout(SOCKET_READ_TIMEOUT_MILLISECONDS);
 

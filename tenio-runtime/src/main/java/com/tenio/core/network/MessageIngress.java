@@ -30,7 +30,7 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 
 /**
@@ -93,8 +93,8 @@ public final class MessageIngress extends SystemLogger {
       return;
     }
 
-    ConnectionContext.require(connection).addReadBytes(binaries.length);
-    ConnectionContext.require(connection).setLastReliableReadTime(TimeUtility.currentTimeMillis());
+    ManagedConnection.require(connection).addReadBytes(binaries.length);
+    ManagedConnection.require(connection).setLastReliableReadTime(TimeUtility.currentTimeMillis());
     networkReaderStatistic.updateReadBytes(binaries.length);
     networkReaderStatistic.updateReadPackets(1);
 
@@ -106,7 +106,7 @@ public final class MessageIngress extends SystemLogger {
     if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.NONE)) {
       // Reserve before the asynchronous event; a second pre-admission frame
       // must not compete with the first connection request.
-      if (ConnectionContext.require(connection).tryQueueInitialConnectionRequest()) {
+      if (ManagedConnection.require(connection).tryQueueInitialConnectionRequest()) {
         eventManager.emit(ServerEvent.CONNECTION_REQUESTED, connection, message);
       }
     } else if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)) {

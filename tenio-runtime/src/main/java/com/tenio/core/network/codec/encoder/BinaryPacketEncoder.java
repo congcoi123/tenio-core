@@ -24,15 +24,19 @@ THE SOFTWARE.
 
 package com.tenio.core.network.codec.encoder;
 
+import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.exception.PacketCompressorException;
 import com.tenio.core.exception.PacketEncryptorException;
+import com.tenio.core.network.codec.CodecUtility;
 import com.tenio.core.network.codec.compression.BinaryPacketCompressor;
 import com.tenio.core.network.codec.encryption.BinaryPacketEncryptor;
+import com.tenio.core.network.codec.packet.PacketHeader;
 import com.tenio.core.network.entity.outbound.packet.Packet;
+import java.nio.ByteBuffer;
 
 /**
  * Provides APIs for encoding network packets into binary format.
- * This interface defines the contract for converting packet data into a binary
+ * This class defines the contract for converting packet data into a binary
  * representation suitable for network transmission, with support for compression
  * and encryption.
  *
@@ -46,7 +50,7 @@ import com.tenio.core.network.entity.outbound.packet.Packet;
  *   <li>Extensible encoding pipeline</li>
  * </ul>
  *
- * <p>Thread safety: Implementations of this interface should be thread-safe
+ * <p>Thread safety: This class is thread-safe
  * as they may be accessed from multiple threads concurrently. The encoding
  * process should be atomic and not interfere with other encoding operations.
  *
@@ -63,18 +67,30 @@ import com.tenio.core.network.entity.outbound.packet.Packet;
  * @see BinaryPacketEncryptor
  * @since 0.3.0
  */
-public interface BinaryPacketEncoder {
+public final class BinaryPacketEncoder extends SystemLogger {
 
   /**
    * Whenever a packet's size is greater than this value, it should be compressed. However, when
    * the value is 0, the system skips compression.
    */
-  int DEFAULT_COMPRESSION_THRESHOLD_BYTES = 0;
+  public static final int DEFAULT_COMPRESSION_THRESHOLD_BYTES = 0;
+
   /**
    * The maximum value in bytes of a normal size packet. If a packet has its size to be greater
    * than this value, it should be considered as a big size packet.
    */
-  int MAX_BYTES_FOR_NORMAL_SIZE = Short.MAX_VALUE * 2 + 1;
+  public static final int MAX_BYTES_FOR_NORMAL_SIZE = Short.MAX_VALUE * 2 + 1;
+
+  private BinaryPacketCompressor compressor;
+  private BinaryPacketEncryptor encryptor;
+  private int compressionThresholdBytes;
+
+  /**
+   * Initialization.
+   */
+  public BinaryPacketEncoder() {
+    compressionThresholdBytes = DEFAULT_COMPRESSION_THRESHOLD_BYTES;
+  }
 
   /**
    * Encodes a packet for transmission to clients. This method performs the complete encoding
@@ -86,7 +102,88 @@ public interface BinaryPacketEncoder {
    * @throws PacketEncryptorException  if encryption fails
    * @since 0.6.7
    */
-  Packet encode(Packet packet);
+  public Packet encode(Packet packet) {
+    // retrieve the packet original data first
+    byte[] binaries = packet.getData();
+    if (binaries == null || binaries.length == 0) {
+      throw new IllegalArgumentException("Th packet has empty data to encode");
+    }
+
+    // Order: encryption -> compression (It must be reversed in Decoder)
+    // 1. check if the data needs to be encrypted
+    boolean needsEncrypted = packet.needsEncrypted();
+    if (needsEncrypted) {
+      if (encryptor != null) {
+        try {
+          binaries = encryptor.encrypt(binaries);
+        } catch (Exception exception) {
+          error(exception);
+          needsEncrypted = false;
+        }
+      } else {
+        throw new IllegalStateException("Expected the interface BinaryPacketEncryptor was " +
+            "implemented, but it is null");
+      }
+    }
+
+    // 2. check if the data needs to be compressed
+    boolean needsCompressed = false;
+    if (compressionThresholdBytes > 0 && binaries.length >= compressionThresholdBytes) {
+      if (compressor != null) {
+        try {
+          binaries = compressor.compress(binaries);
+          needsCompressed = true;
+        } catch (Exception exception) {
+          error(exception);
+        }
+      } else {
+        throw new IllegalStateException("Expected the interface BinaryPacketCompressor was " +
+            "implemented due to the packet-compression-threshold-bytes configuration, but it is" +
+            " null");
+      }
+    }
+
+    // in default, there is no header size
+    int headerSize = 0;
+    // in case of stream-oriented type
+    if (packet.hasLengthPrefixed()) {
+      // if the original size of data exceeded threshold, it needs to be resized the
+      // header bytes value
+      headerSize = Short.BYTES;
+      if (binaries.length > MAX_BYTES_FOR_NORMAL_SIZE) {
+        headerSize = Integer.BYTES;
+      }
+    }
+
+    // create new packet header and encode the first indicated byte
+    PacketHeader packetHeader =
+        new PacketHeader(packet.hasLengthPrefixed(), needsCompressed,
+            headerSize > Short.BYTES, needsEncrypted, packet.getDataType());
+    byte headerByte = CodecUtility.encodeFirstHeaderByte(packetHeader);
+
+    // allocate bytes for the new data and put all value to form a new packet
+    var packetBuffer = ByteBuffer.allocate(Byte.BYTES + headerSize + binaries.length);
+
+    // 1. put header byte indicator
+    packetBuffer.put(headerByte);
+
+    // 2. put original data size for header bases on its length (in case of stream-oriented type)
+    if (packetHeader.hasLengthPrefixed()) {
+      if (headerSize > Short.BYTES) {
+        packetBuffer.putInt(binaries.length);
+      } else {
+        packetBuffer.putShort((short) binaries.length);
+      }
+    }
+
+    // 3. put original data
+    packetBuffer.put(binaries);
+
+    // form new data for the packet
+    packet.setData(packetBuffer.array());
+
+    return packet;
+  }
 
   /**
    * Sets the compressor for packet compression/decompression.
@@ -94,7 +191,9 @@ public interface BinaryPacketEncoder {
    *
    * @param compressor the {@link BinaryPacketCompressor} instance to use
    */
-  void setCompressor(BinaryPacketCompressor compressor);
+  public void setCompressor(BinaryPacketCompressor compressor) {
+    this.compressor = compressor;
+  }
 
   /**
    * Sets the encryptor for packet encryption/decryption.
@@ -102,7 +201,9 @@ public interface BinaryPacketEncoder {
    *
    * @param encryptor the {@link BinaryPacketEncryptor} instance to use
    */
-  void setEncryptor(BinaryPacketEncryptor encryptor);
+  public void setEncryptor(BinaryPacketEncryptor encryptor) {
+    this.encryptor = encryptor;
+  }
 
   /**
    * Sets the compression threshold in bytes.
@@ -111,5 +212,9 @@ public interface BinaryPacketEncoder {
    *
    * @param numberBytes the minimum packet size in bytes to trigger compression
    */
-  void setCompressionThresholdBytes(int numberBytes);
+  public void setCompressionThresholdBytes(int numberBytes) {
+    compressionThresholdBytes = numberBytes;
+  }
+
+
 }

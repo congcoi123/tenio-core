@@ -55,7 +55,7 @@ class JettyHttpTest {
    */
   @BeforeEach
   void setUp() {
-    service = JettyHttp.newInstance();
+    service = new JettyHttp();
     service.setThreadPoolSize(16); // valid max threads
     service.setPort(8080); // valid port
     service.setServletMap(Collections.singletonMap("test", mock(HttpServlet.class)));

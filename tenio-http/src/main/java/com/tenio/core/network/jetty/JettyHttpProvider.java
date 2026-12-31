@@ -45,6 +45,6 @@ public final class JettyHttpProvider implements HttpServiceProvider {
 
   @Override
   public HttpService create() {
-    return JettyHttp.newInstance();
+    return new JettyHttp();
   }
 }

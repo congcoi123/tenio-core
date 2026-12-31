@@ -33,8 +33,6 @@ import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.implement.DefaultRoom;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.entity.manager.RoomManager;
-import com.tenio.core.entity.manager.implement.PlayerManagerImpl;
-import com.tenio.core.entity.manager.implement.RoomManagerImpl;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.AddedDuplicatedRoomException;
@@ -71,9 +69,9 @@ class PlayerAndRoomTest {
     var configuration = new Configuration();
     configuration.load(Configuration.exampleFile());
 
-    eventManager = EventManager.newInstance();
-    playerManager = PlayerManagerImpl.newInstance(eventManager);
-    roomManager = RoomManagerImpl.newInstance(eventManager);
+    eventManager = new EventManager();
+    playerManager = new PlayerManager(eventManager);
+    roomManager = new RoomManager(eventManager);
     testPlayerName = "kong";
   }
 
@@ -91,7 +89,7 @@ class PlayerAndRoomTest {
    */
   @Test
   public void addNewPlayerShouldReturnSuccess() {
-    var player = DefaultPlayer.newInstance(testPlayerName);
+    var player = new DefaultPlayer(testPlayerName);
     playerManager.addPlayer(player);
     var result = playerManager.getPlayerByIdentity(testPlayerName);
 
@@ -104,7 +102,7 @@ class PlayerAndRoomTest {
   @Test
   public void addDuplicatedPlayerShouldCauseException() {
     assertThrows(AddedDuplicatedPlayerException.class, () -> {
-      var player = DefaultPlayer.newInstance(testPlayerName);
+      var player = new DefaultPlayer(testPlayerName);
       playerManager.addPlayer(player);
       playerManager.addPlayer(player);
     });
@@ -115,7 +113,7 @@ class PlayerAndRoomTest {
    */
   @Test
   public void checkContainPlayerShouldReturnSuccess() {
-    var player = DefaultPlayer.newInstance(testPlayerName);
+    var player = new DefaultPlayer(testPlayerName);
     playerManager.addPlayer(player);
 
     assertTrue(playerManager.containsPlayerIdentity(testPlayerName));
@@ -127,7 +125,7 @@ class PlayerAndRoomTest {
   @Test
   public void countSnapshotPlayersShouldReturnTrueValue() {
     for (int i = 0; i < 10; i++) {
-      var player = DefaultPlayer.newInstance(testPlayerName + i);
+      var player = new DefaultPlayer(testPlayerName + i);
       playerManager.addPlayer(player);
     }
 
@@ -139,7 +137,7 @@ class PlayerAndRoomTest {
    */
   @Test
   public void removePlayerShouldReturnSuccess() {
-    var player = DefaultPlayer.newInstance(testPlayerName);
+    var player = new DefaultPlayer(testPlayerName);
     playerManager.addPlayer(player);
     playerManager.removePlayerByIdentity(testPlayerName);
 
@@ -151,7 +149,7 @@ class PlayerAndRoomTest {
    */
   @Test
   public void createNewRoomShouldReturnSuccess() {
-    var room = DefaultRoom.newInstance();
+    var room = new DefaultRoom();
     roomManager.addRoom(room);
 
     assertTrue(roomManager.containsRoomId(room.getId()));
@@ -163,7 +161,7 @@ class PlayerAndRoomTest {
   @Test
   public void createDuplicatedRoomShouldCauseException() {
     assertThrows(AddedDuplicatedRoomException.class, () -> {
-      var room = DefaultRoom.newInstance();
+      var room = new DefaultRoom();
       roomManager.addRoom(room);
       roomManager.addRoom(room);
     });

@@ -34,8 +34,9 @@
 
 ## Module boundary
 
-ServerApi, Player, Room, Channel and Connection contracts, room settings,
-default slot/credential policies, responses, provider-neutral event
+ServerApi, extensible Player and Room contracts, concrete Channel and Packet values,
+provider-neutral Connection contracts, room settings,
+slot/credential policy contracts, responses, provider-neutral event
 callbacks, recovery policy/results, annotations, replication and room discovery.
 Room implementations own their membership through the `Room` contract.
 Both application-managed reconnection events and `RecoveryPolicy`/`RecoveryManager`
@@ -45,6 +46,15 @@ capacity and explicit participant slot availability. Both directional role-switc
 events use this shared result. See the [room role switching guide](../docs/framework-services.md#room-role-switching).
 Uses the JDK and TenIO Common for shared data messages and room-builder logging.
 No runtime or transport-provider dependency. Application registration annotations, including `EventHandler` and `Setting`, are API contracts.
+
+Application extension points: `ConnectionFilter`, `OutboundQueuePolicy`,
+`DatagramPacketPolicy`, `ClientCommandPolicy`, `BinaryPacketCompressor`, `BinaryPacketEncryptor`,
+`RecoveryPolicy` and room strategies. Register the server policies as active application beans.
+Queue policies inspect a read-only `QueueView`; Datagram policies return a named `DecodedDatagram` result.
+Services supplies concrete defaults and bounded queue state. Runtime coordinates admission, I/O,
+queue dispatch and exact connection association validation. InitialRoomSetting declares application
+strategies; null means that registration installs the corresponding fresh Services default.
+Player and Room remain application extension points; the framework owns concrete Channel and Packet values.
 `EventPlayerRequestRejected` and `PlayerRequestRejectionReason` describe optional
 mailbox and rate-limit notifications without exposing runtime execution internals.
 
@@ -81,6 +91,8 @@ and an null `DatagramConnection`. Capacity observers must be nonblocking and thr
 
 `EventWriteMessageToConnection` uses the API Packet contract.
 No concrete provider facade crosses this application boundary.
+
+See the [module ownership and naming guide](../docs/module-boundaries.md).
 
 ## Installation
 

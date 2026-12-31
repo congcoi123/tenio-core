@@ -49,7 +49,9 @@ discovery. The internal reliable Connection context holds decoder state, associa
 metadata, outbound queues and accounting, not native socket or selector handles.
 StreamIngress reconstructs complete packets from ordered bytes. MessageIngress
 decodes complete reliable messages. DatagramIngress validates complete packets,
-listener ownership and peer associations.
+listener ownership and peer associations. The internal DatagramIoHandler forwards
+validated requests and accounts for rejected application delivery. ConnectionLifecycle
+coordinates login, recovery, companion admission and connection cleanup.
 
 Bounded admission accepts authentication tasks without a waiting request queue.
 Decoded Player input uses the shared virtual-thread execution service. The
@@ -91,6 +93,12 @@ connection and Datagram validation result events; the fallback warning is bounde
 Only actual outbound capacity or policy rejection warnings remain in production.
 The optional primary receive timeout applies to authenticated Stream and Message
 connections, not Datagram activity or Player reconnect grace.
+
+Runtime owns concrete registry managers, server orchestration, framing codecs and physical write/drain.
+Services owns the bounded OutboundQueue data structure and supplied Default application policies.
+Application contracts are declared in tenio-api; ManagedConnection holds the physical state and its exact
+companion association. RuntimeServerApi and RuntimeResponse adapt public contracts to the live server.
+Player and Room remain application extension points. See the [module ownership and naming guide](../docs/module-boundaries.md).
 
 ## Verification
 

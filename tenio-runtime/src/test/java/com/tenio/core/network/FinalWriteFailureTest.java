@@ -37,10 +37,9 @@ import static org.mockito.Mockito.when;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
+import com.tenio.core.network.entity.outbound.implement.RuntimeResponse;
 import com.tenio.core.server.Server;
-import com.tenio.core.server.ServerImpl;
 import java.io.IOException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -55,7 +54,7 @@ class FinalWriteFailureTest {
     }
 
     private ReliableConnection connection() {
-        ReliableConnection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ManagedConnection.class);
         when(connection.isActivated()).thenReturn(true);
         return connection;
     }
@@ -71,18 +70,18 @@ class FinalWriteFailureTest {
         var ws = connection();
         when(tcp.hasReliableRoute()).thenReturn(true);
         when(ws.hasReliableRoute()).thenReturn(true);
-        var response = ResponseImpl.newInstance().setRecipientConnections(List.of(tcp, ws));
+        var response = new RuntimeResponse().setRecipientConnections(List.of(tcp, ws));
         var server = mock(Server.class);
         var failure = new IllegalArgumentException("serialization failure");
         var closeFailure = new IOException("close failure");
         doThrow(failure).when(server).write(response, true);
         doThrow(closeFailure).when(tcp).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
-        try (var access = mockStatic(ServerImpl.class)) {
-            access.when(ServerImpl::getInstance).thenReturn(server);
+        try (var access = mockStatic(Server.class)) {
+            access.when(Server::getInstance).thenReturn(server);
             assertSame(failure, assertThrows(IllegalArgumentException.class, response::writeThenClose));
         }
-        verify(ConnectionContext.require(tcp)).markCloseAfterPendingWrite();
-        verify(ConnectionContext.require(ws)).markCloseAfterPendingWrite();
+        verify(ManagedConnection.require(tcp)).markCloseAfterPendingWrite();
+        verify(ManagedConnection.require(ws)).markCloseAfterPendingWrite();
         verify(tcp).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
         verify(ws).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
         assertEquals(List.of(closeFailure), List.of(failure.getSuppressed()));

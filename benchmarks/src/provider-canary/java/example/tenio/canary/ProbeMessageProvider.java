@@ -27,7 +27,7 @@ package example.tenio.canary;
 import com.tenio.core.transport.api.BoundMessageListener;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.ConnectionId;
-import com.tenio.core.transport.api.DefaultClientConnection;
+import com.tenio.core.transport.api.ProviderClientConnection;
 import com.tenio.core.transport.api.MessageListenerProvider;
 import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.capability.TransportCapabilities;
@@ -174,7 +174,7 @@ public class ProbeMessageProvider implements MessageListenerProvider {
         }
 
         private void serve(Socket socket) {
-            ClientConnection connection = new DefaultClientConnection(provider, new Peer(socket, limit));
+            ClientConnection connection = new ProviderClientConnection(provider, new Peer(socket, limit));
             Throwable failure = null;
             boolean observed = false;
             try {

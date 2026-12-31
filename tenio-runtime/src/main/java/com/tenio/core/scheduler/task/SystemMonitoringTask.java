@@ -38,20 +38,16 @@ public final class SystemMonitoringTask {
   private final EventManager eventManager;
   private final SystemMonitoring systemMonitoring;
 
-  private SystemMonitoringTask(EventManager eventManager) {
-    this.eventManager = eventManager;
-    systemMonitoring = SystemMonitoring.newInstance();
-  }
-
   /**
    * Creates a new task instance.
    *
    * @param eventManager an instance of {@link EventManager}
-   * @return a new instance of {@link SystemMonitoringTask}
    */
-  public static SystemMonitoringTask newInstance(EventManager eventManager) {
-    return new SystemMonitoringTask(eventManager);
+  public SystemMonitoringTask(EventManager eventManager) {
+    this.eventManager = eventManager;
+    systemMonitoring = new SystemMonitoring();
   }
+
 
   /** Performs one scheduled sample. */
   public void sample() {

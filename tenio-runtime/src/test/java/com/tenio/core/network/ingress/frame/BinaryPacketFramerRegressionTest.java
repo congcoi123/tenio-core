@@ -36,7 +36,7 @@ import com.tenio.common.data.DataType;
 import com.tenio.core.network.codec.CodecUtility;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.packet.PacketHeader;
-import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -58,12 +58,12 @@ class BinaryPacketFramerRegressionTest {
   /**
    * Fixture framing connection type used by {@code BinaryPacketFramerRegressionTest}.
    */
-  private static final class FramingConnection extends ConnectionImpl {
+  private static final class FramingConnection extends ManagedConnection {
     FramingConnection() { createPacketSocketHandler(); }
   }
 
   private byte[] frame(byte[] data) {
-    var header = PacketHeader.newInstance(true, false, false, false, DataType.ZERO);
+    var header = new PacketHeader(true, false, false, false, DataType.ZERO);
     return ByteBuffer.allocate(data.length + 3)
         .put(CodecUtility.encodeFirstHeaderByte(header)).putShort((short) data.length)
         .put(data).array();

@@ -38,19 +38,15 @@ public final class CcuReportTask {
   private final EventManager eventManager;
   private PlayerManager playerManager;
 
-  private CcuReportTask(EventManager eventManager) {
-    this.eventManager = eventManager;
-  }
-
   /**
    * Creates a new task instance.
    *
    * @param eventManager an instance of {@link EventManager}
-   * @return a new instance of {@link CcuReportTask}
    */
-  public static CcuReportTask newInstance(EventManager eventManager) {
-    return new CcuReportTask(eventManager);
+  public CcuReportTask(EventManager eventManager) {
+    this.eventManager = eventManager;
   }
+
 
   /** Performs one scheduled sample. */
   public void sample() {

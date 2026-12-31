@@ -31,7 +31,7 @@ import com.tenio.core.command.client.AbstractClientCommandHandler;
 import com.tenio.core.entity.Player;
 import com.tenio.core.handler.event.EventServerInitialization;
 import com.tenio.core.handler.event.EventServerTeardown;
-import com.tenio.core.server.ServerImpl;
+import com.tenio.core.server.Server;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Requires;
 import jakarta.annotation.PreDestroy;
@@ -81,7 +81,7 @@ class TenioLifecycleTest {
         try (var context = ApplicationContext.run(Map.of("tenio.enabled", true, "tenio.config", config.toString(),
                 "tenio.test-fixtures", true, "tenio.overrides.transport.game.port", Integer.toString(port)))) {
             service = context.getBean(TestService.class);
-            var commands = ServerImpl.getInstance().getClientCommandManager();
+            var commands = Server.getInstance().getClientCommandManager();
             assertSame(context.getBean(TestCommand.class), commands.getHandlers().get((short) 42));
             assertEquals(List.of("started"), service.events);
             commands.invoke((short) 42, null, null);

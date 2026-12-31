@@ -31,6 +31,22 @@ flowchart TD
 - Internal binding generation is separate from identity and incarnation. Both are
   needed to fence old commands, responses and close callbacks.
 
+## Lifecycle synchronization
+
+Player publication, connection association and retirement use a shared internal
+identity-scoped guard. Different Player instances with the same identity share
+that guard; an application locking a Player object does not hold the framework
+guard. Unrelated identities have independent locks, and a lock entry is removed
+when the last holder or waiter releases it. Registry removal checks the exact
+registered instance atomically, so stale cleanup cannot remove a later login.
+The identity guard is acquired before the registry or connection association
+lock. Physical close is performed outside the lifecycle transaction when it may
+invoke cleanup callbacks.
+
+Application state is separate: use a dedicated state lock or ordered application
+mutation context for snapshots, mutations and broadcasts. Do not rely on an
+application-held Player or Room monitor to synchronize framework operations.
+
 ## Server and provider lifecycle
 
 ```mermaid
@@ -242,15 +258,19 @@ stateDiagram-v2
 ```
 
 The states above describe Player behavior, not an enum that replaces the
-application-defined PlayerState. The internal incarnation state uses CREATED,
-ACTIVE, RECOVERING, CLOSING and CLOSED; a detached incarnation may remain ACTIVE.
+application-defined PlayerState. The internal incarnation has only ACTIVE, RECOVERING and CLOSED states; a detached
+incarnation may remain ACTIVE. It is created only after approved login, so there is
+no separate pre-authentication incarnation or public closing state.
 A server-side login creates a registered Player and incarnation without a physical
 owner. It does not start a reconnect timer merely because there is no connection.
 
 Login publishes incarnation and binding before EventPlayerLogin. Publication
 failure must not retain an incomplete incarnation or accidentally remove a
 different Player with the same identity. Application properties belong to
-Player; the internal incarnation is not a second public entity.
+Player; the internal incarnation is not a second public entity. It contains only
+its opaque identifier, immutable Player identity and lifecycle state. The registry
+publishes a single immutable physical binding per ownership generation, which can
+be reused for reads and exact-generation validation without creating a new binding.
 
 Permanent logout revokes recovery, detaches the captured owner, removes room and
 channel membership, replication and discovery records, emits disconnection as
@@ -416,7 +436,7 @@ Update this guide and its diagrams in the same change as any ownership,
 admission, cleanup, state transition or response-routing change. The source of
 truth is the current Player/Connection contracts, PlayerOwnership,
 PlayerLifecycleManager, PlayerIncarnationRegistry, ConnectionBinding,
-ServerApiImpl, ConnectionLifecycleImpl, DefaultPlayer, DefaultRoom, ChannelManagerImpl,
+RuntimeServerApi, ConnectionLifecycle, DefaultPlayer, DefaultRoom, ChannelManager,
 recovery policy/manager, and the provider lifecycle contracts. Preserve runtime
 race tests, same-identity fresh-login fencing, stale command/reply checks,
 server-side login and cross-transport packaged acceptance. Keep proposed

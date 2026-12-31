@@ -29,7 +29,7 @@ import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.mode.RoomRemoveMode;
 import com.tenio.core.entity.manager.RoomManager;
 import com.tenio.common.logger.SystemLogger;
-import com.tenio.core.server.ServerImpl;
+import com.tenio.core.server.Server;
 import java.util.Iterator;
 
 /**
@@ -57,7 +57,7 @@ public final class AutoRemoveRoomTask extends SystemLogger {
           debug("AUTO REMOVE ROOM", "Room ", room.getId(),
               " is going to be forced to remove by the cleaning task");
         }
-        ServerImpl.getInstance().getApi().removeRoom(room, RoomRemoveMode.WHEN_EMPTY);
+        Server.getInstance().getApi().removeRoom(room, RoomRemoveMode.WHEN_EMPTY);
       }
     }
   }

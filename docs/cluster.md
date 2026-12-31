@@ -108,7 +108,7 @@ Each store contains only its local private key and the pinned remote public cert
 | --- | --- |
 | `ClusterRequest` | Immutable route and encoded application payload. |
 | `ClusterPayload` | Immutable defensive copy of remaining input bytes; `bytes()` returns an independent read-only buffer. |
-| `ClusterMessaging.request` | Submit a non-blocking request to a configured peer, returning `CompletionStage<ClusterPayload>`. |
+| `ClusterClient.request` | Submit a non-blocking request to a configured peer, returning `CompletionStage<ClusterPayload>`. |
 | `ClusterClient.snapshots` | Cold, demand-driven publisher of complete application snapshots. |
 | `ClusterClient.statistics` | Cumulative local outbound observations for a known peer. |
 | `EventClusterRequest` | Single active handler for admitted and authenticated requests. |

@@ -33,8 +33,8 @@ import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.entity.define.result.AccessDatagramChannelResult;
 import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidation;
 import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidationResult;
-import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
-import com.tenio.core.server.ServerImpl;
+import com.tenio.core.network.entity.outbound.implement.RuntimeResponse;
+import com.tenio.core.server.Server;
 import java.util.Optional;
 import com.tenio.core.network.entity.connection.DatagramConnection;
 
@@ -60,7 +60,7 @@ public final class ConfiguredTransportDatagram
       if (proof != null && (proof.startsWith("udp-auth-")
           || proof.startsWith("ws-auth-"))) {
         return Optional.ofNullable(
-            ServerImpl.getInstance().getPlayerManager().getPlayerByIdentity(proof));
+            Server.getInstance().getPlayerManager().getPlayerByIdentity(proof));
       }
     }
     return Optional.empty();
@@ -97,7 +97,7 @@ public final class ConfiguredTransportDatagram
       response = DataUtility.newZeroMap().putInteger("routing", udpRoutingId)
           .putString("result", result.name());
     }
-    ServerImpl.getInstance().write(ResponseImpl.newInstance().setContent(response)
+    Server.getInstance().write(new RuntimeResponse().setContent(response)
         .setRecipientConnection(connection), false);
   }
 }

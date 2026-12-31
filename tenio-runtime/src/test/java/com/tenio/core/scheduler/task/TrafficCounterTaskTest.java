@@ -61,7 +61,7 @@ class TrafficCounterTaskTest {
     eventManager = Mockito.mock(EventManager.class);
     readerStatistic = Mockito.mock(NetworkReaderStatistic.class);
     writerStatistic = Mockito.mock(NetworkWriterStatistic.class);
-    task = TrafficCounterTask.newInstance(eventManager);
+    task = new TrafficCounterTask(eventManager);
     task.setNetworkReaderStatistic(readerStatistic);
     task.setNetworkWriterStatistic(writerStatistic);
   }
@@ -72,7 +72,7 @@ class TrafficCounterTaskTest {
   @Test
   @DisplayName("Test creating a new instance")
   void testNewInstance() {
-    assertNotNull(TrafficCounterTask.newInstance(eventManager));
+    assertNotNull(new TrafficCounterTask(eventManager));
   }
 
   /**

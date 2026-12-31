@@ -26,7 +26,7 @@ package com.tenio.core.api;
 
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.common.data.DataCollection;
-import com.tenio.core.api.implement.ServerApiImpl;
+import com.tenio.core.api.implement.RuntimeServerApi;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Channel;
 import com.tenio.core.entity.Player;
@@ -43,15 +43,13 @@ import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.manager.ChannelManager;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.entity.manager.RoomManager;
-import com.tenio.core.entity.manager.implement.PlayerManagerImpl;
 import com.tenio.core.entity.setting.InitialRoomSetting;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.CreatedRoomException;
 import com.tenio.core.exception.PlayerJoinedRoomException;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.datagram.DatagramChannelManager;
 import com.tenio.core.server.Server;
@@ -135,7 +133,7 @@ class ServerApiTest {
   @BeforeEach
   void initialization() {
     Mockito.lenient().when(server.getPlayerLifecycleManager()).thenReturn(Mockito.mock(PlayerLifecycleManager.class));
-    serverApi = ServerApiImpl.newInstance(server);
+    serverApi = new RuntimeServerApi(server);
   }
 
   /**
@@ -144,7 +142,7 @@ class ServerApiTest {
   @Test
   @DisplayName("It should create a new instance")
   void itShouldCreateNewInstance() {
-    ServerApiImpl.newInstance(Mockito.mock(Server.class));
+    new RuntimeServerApi(Mockito.mock(Server.class));
   }
 
   /**
@@ -157,8 +155,9 @@ class ServerApiTest {
     Mockito.when(server.getEventManager()).thenReturn(eventManager);
 
     var loginName = "test";
-    var loginPlayer = DefaultPlayer.newInstance(loginName);
+    var loginPlayer = new DefaultPlayer(loginName);
     Mockito.when(playerManager.createPlayer(loginName)).thenReturn(loginPlayer);
+    Mockito.when(playerManager.getPlayerByIdentity(loginName)).thenReturn(loginPlayer);
     serverApi.login(loginName);
     Mockito.verify(eventManager, Mockito.times(1))
         .emit(ServerEvent.PLAYER_LOGIN, loginPlayer);
@@ -170,12 +169,12 @@ class ServerApiTest {
   @Test
   @DisplayName("When a player login without connection, and it has duplicated exception")
   void playerLoginWithoutConnectionShouldHaveDuplicatedException() {
-    var playerManager = PlayerManagerImpl.newInstance(eventManager);
+    var playerManager = new PlayerManager(eventManager);
     Mockito.when(server.getPlayerManager()).thenReturn(playerManager);
     Mockito.when(server.getEventManager()).thenReturn(eventManager);
 
     var loginName = "test";
-    var loginPlayer = DefaultPlayer.newInstance(loginName);
+    var loginPlayer = new DefaultPlayer(loginName);
     serverApi.login(loginName);
     Assertions.assertThrows(AddedDuplicatedPlayerException.class,
         () -> serverApi.login(loginPlayer));
@@ -191,10 +190,11 @@ class ServerApiTest {
     Mockito.when(server.getEventManager()).thenReturn(eventManager);
 
     var loginName = "test";
-    var loginPlayer = DefaultPlayer.newInstance(loginName);
-    var loginConnection = ConnectionImpl.newInstance();
+    var loginPlayer = new DefaultPlayer(loginName);
+    var loginConnection = new ManagedConnection();
     Mockito.when(playerManager.createPlayerWithConnection(loginName, loginConnection))
         .thenReturn(loginPlayer);
+    Mockito.when(playerManager.getPlayerByIdentity(loginName)).thenReturn(loginPlayer);
     serverApi.login(loginName, loginConnection);
     Mockito.verify(eventManager, Mockito.times(1))
         .emit(ServerEvent.PLAYER_LOGIN, loginPlayer);
@@ -218,7 +218,7 @@ class ServerApiTest {
   @Test
   @DisplayName("When a player login with an unavailable connection, it should have null pointer exception")
   void playerLoginWithConnectionShouldHaveNullPointerException() {
-    var playerManager = PlayerManagerImpl.newInstance(eventManager);
+    var playerManager = new PlayerManager(eventManager);
     Mockito.when(server.getPlayerManager()).thenReturn(playerManager);
 
     var loginName = "test";
@@ -232,13 +232,13 @@ class ServerApiTest {
   @Test
   @DisplayName("When a player login with a connection, and it has duplicated exception")
   void playerLoginWithConnectionShouldHaveDuplicatedException() {
-    var playerManager = PlayerManagerImpl.newInstance(eventManager);
+    var playerManager = new PlayerManager(eventManager);
     Mockito.when(server.getPlayerManager()).thenReturn(playerManager);
     Mockito.when(server.getEventManager()).thenReturn(eventManager);
 
     var loginName = "test";
-    var loginPlayer = DefaultPlayer.newInstance(loginName);
-    var loginConnection = ConnectionImpl.newInstance();
+    var loginPlayer = new DefaultPlayer(loginName);
+    var loginConnection = new ManagedConnection();
     serverApi.login(loginName, loginConnection);
     Assertions.assertThrows(AddedDuplicatedPlayerException.class,
         () -> serverApi.login(loginPlayer));
@@ -305,7 +305,7 @@ class ServerApiTest {
   @DisplayName("When it tries to logout a player which has connection, the connection should be closed")
   void itLogoutPlayerHasConnectionShouldCloseConnection() throws IOException {
     var player = Mockito.mock(Player.class);
-    ReliableConnection connection = Mockito.mock(ConnectionContext.class);
+    ReliableConnection connection = Mockito.mock(ManagedConnection.class);
     Mockito.when(server.getPlayerManager()).thenReturn(playerManager);
     Mockito.when(player.getConnection()).thenReturn(Optional.of(connection));
     Mockito.when(connection.isActivated()).thenReturn(true);
@@ -321,7 +321,7 @@ class ServerApiTest {
   @DisplayName("When it tries to logout a player which has connection, and the closed connection has IO exception")
   void itLogoutPlayerHasConnectionShouldHaveClosedConnectionIoException() {
     var player = Mockito.mock(Player.class);
-    ReliableConnection connection = Mockito.mock(ConnectionContext.class);
+    ReliableConnection connection = Mockito.mock(ManagedConnection.class);
     Mockito.when(server.getPlayerManager()).thenReturn(playerManager);
     Mockito.when(player.getConnection()).thenReturn(Optional.of(connection));
     Mockito.when(connection.isActivated()).thenReturn(true);
@@ -469,7 +469,7 @@ class ServerApiTest {
     Assertions.assertEquals(roomList, serverApi.getSnapshotRoomsList());
 
     // An unpaired connection must not inherit another listener’s port.
-    var physical = Mockito.mock(ConnectionContext.class);
+    var physical = Mockito.mock(ManagedConnection.class);
     var connections = Mockito.mock(ConnectionManager.class);
     Mockito.when(physical.hasManagedStream()).thenReturn(true);
     Mockito.when(physical.isActivated()).thenReturn(true);

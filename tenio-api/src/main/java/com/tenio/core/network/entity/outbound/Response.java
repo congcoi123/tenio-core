@@ -138,5 +138,4 @@ public interface Response {
      * Writes down the content data to connections for sending to client sides.
      */
     void write();
-
 }

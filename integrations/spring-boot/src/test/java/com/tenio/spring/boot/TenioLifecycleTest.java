@@ -31,7 +31,7 @@ import com.tenio.core.command.system.SystemCommandManager;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.handler.event.EventServerInitialization;
-import com.tenio.core.server.ServerImpl;
+import com.tenio.core.server.Server;
 import com.tenio.spring.boot.annotation.ClientCommand;
 import com.tenio.spring.boot.annotation.EventHandler;
 import com.tenio.spring.boot.annotation.SystemCommand;
@@ -157,11 +157,11 @@ class TenioLifecycleTest {
             context.refresh();
             assertTrue(context.getBean(TenioLifecycle.class).isRunning());
             assertEquals(List.of("started"), events);
-            var commands = ServerImpl.getInstance().getClientCommandManager();
+            var commands = Server.getInstance().getClientCommandManager();
             assertEquals("42 | Ready | Marks a player ready", commands.describeCommand((short) 42, true));
             assertTrue(commands.hasLimits());
             assertFalse(commands.getHandlers().containsKey((short) 43));
-            commands.invoke((short) 42, DefaultPlayer.newInstance("tester"), null);
+            commands.invoke((short) 42, new DefaultPlayer("tester"), null);
             try (var socket = new Socket("127.0.0.1", port)) {
                 assertFalse(socket.isClosed());
             }

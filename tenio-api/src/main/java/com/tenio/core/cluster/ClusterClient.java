@@ -26,13 +26,30 @@ package com.tenio.core.cluster;
 
 import java.time.Duration;
 import java.util.concurrent.Flow;
+import java.util.concurrent.CompletionStage;
 
 /**
- * Peer client offering demand-driven snapshots and per-peer request diagnostics.
+ * Application-facing authenticated peer requests, demand-driven snapshots and diagnostics.
  *
  * @since 2.0.0
  */
-public interface ClusterClient extends ClusterMessaging {
+public interface ClusterClient {
+
+    /**
+     * Submits a request without blocking for connection, admission capacity or a response.
+     * Saturation, timeout, an unavailable or unknown peer, and remote rejection complete the
+     * stage exceptionally. The timeout covers the entire request from submission. A timeout
+     * may occur after the peer has processed the request. The caller owns retry and idempotency
+     * decisions for its application operation.
+     *
+     * @param peerId  exact configured identifier of the destination peer
+     * @param request the route and encoded request
+     * @param timeout positive limit for the request lifetime
+     * @return a stage for the peer's application response
+     * @throws IllegalArgumentException if the peer identifier is blank or the timeout is not positive
+     * @throws NullPointerException     if any argument is null
+     */
+    CompletionStage<ClusterPayload> request(String peerId, ClusterRequest request, Duration timeout);
 
     /**
      * Creates a cold publisher of complete application snapshots. Each unit of demand

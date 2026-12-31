@@ -29,7 +29,7 @@ import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.common.logger.SystemLogger;
-import com.tenio.core.server.ServerImpl;
+import com.tenio.core.server.Server;
 import java.util.Iterator;
 
 /**
@@ -60,7 +60,7 @@ public final class AutoDisconnectPlayerTask extends SystemLogger {
                 player.getIdentity(),
                 " exceeded the reconnect grace period and is going to be removed > ", player);
           }
-          ServerImpl.getInstance().getApi().logout(player, ConnectionDisconnectMode.IDLE,
+          Server.getInstance().getApi().logout(player, ConnectionDisconnectMode.IDLE,
               PlayerDisconnectMode.IDLE);
         }
       }

@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.server.player;
 
 import com.tenio.core.entity.Player;
+import com.tenio.core.entity.internal.PlayerLifecycleGuard;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -40,9 +41,9 @@ import java.util.Optional;
  * Runtime authority for authenticated incarnations, separate from physical connection indexes.
  *
  * <p>Each authenticated player references the exact incarnation retained by this manager. Registry
- * generations fence stale physical owners; the player's monitor serializes publication, rebind and
+ * generations fence stale physical owners; the identity guard serializes publication, rebind and
  * permanent logout. This manager does not close sockets or emit application events while holding
- * that monitor.
+ * that guard.
  *
  * @since 2.0.0
  */
@@ -70,7 +71,7 @@ public final class PlayerLifecycleManager {
     public PlayerIncarnation login(Player player, ReliableConnection connection, ConnectionBinding physical) {
         Objects.requireNonNull(player, "player");
         PlayerOwnership ownership = PlayerOwnership.require(player);
-        synchronized (player) {
+        try (var ignored = PlayerLifecycleGuard.acquire(player.getIdentity())) {
             if (PlayerOwnership.incarnationOf(player).isPresent() || (connection != null && !eligible(player, connection, physical))
                     || (connection == null && (physical != null || player.getConnection().isPresent()))) {
                 throw new IllegalStateException("Login has no eligible initial owner or is already authenticated");
@@ -105,7 +106,7 @@ public final class PlayerLifecycleManager {
      * @return whether the exact current logical owner was attached
      */
     public boolean attach(Player player, ReliableConnection connection, ConnectionBinding physical) {
-        synchronized (player) {
+        try (var ignored = PlayerLifecycleGuard.acquire(player.getIdentity())) {
             if (!eligible(player, connection, physical)) {
                 return false;
             }
@@ -125,7 +126,7 @@ public final class PlayerLifecycleManager {
                 return attached;
             } finally {
                 if (!attached) {
-                    registry.unbind(player.getIdentity(), connection.getId(), binding.generation());
+                    registry.unbind(binding);
                     physical.clearAssociation(binding);
                 }
             }
@@ -150,8 +151,7 @@ public final class PlayerLifecycleManager {
         if (token == null || token.physicalConnectionId() != physicalConnectionId) {
             return false;
         }
-        String identity = token.incarnation().playerId().orElseThrow();
-        boolean detached = registry.unbind(identity, physicalConnectionId, token.generation());
+        boolean detached = registry.unbind(token);
         physical.clearAssociation(token);
         return detached;
     }
@@ -165,12 +165,12 @@ public final class PlayerLifecycleManager {
      * @return whether that exact owner was detached
      */
     public boolean detach(Player player, ReliableConnection connection) {
-        synchronized (player) {
+        try (var ignored = PlayerLifecycleGuard.acquire(player.getIdentity())) {
             PlayerIncarnation logical = PlayerOwnership.incarnationOf(player).orElse(null);
             return logical != null && currentBinding(player.getIdentity())
                     .filter(binding -> binding.incarnation() == logical
                             && binding.physicalConnectionId() == connection.getId())
-                    .map(binding -> registry.unbind(player.getIdentity(), connection.getId(), binding.generation()))
+                    .map(registry::unbind)
                     .orElse(false);
         }
     }
@@ -185,9 +185,7 @@ public final class PlayerLifecycleManager {
     public boolean isCurrent(Player player, ReliableConnection connection) {
         PlayerIncarnation logical = PlayerOwnership.incarnationOf(player).orElse(null);
         return logical != null && player.getConnection().orElse(null) == connection
-                && registry.currentBinding(player.getIdentity())
-                .filter(binding -> binding.incarnation() == logical && binding.physicalConnectionId() == connection.getId())
-                .isPresent();
+                && registry.matches(player.getIdentity(), logical, connection.getId());
     }
 
     /**
@@ -200,7 +198,7 @@ public final class PlayerLifecycleManager {
      */
     public Optional<Binding> capture(PlayerIncarnation incarnation) {
         Objects.requireNonNull(incarnation, "incarnation");
-        return incarnation.playerId().flatMap(registry::currentBinding)
+        return registry.currentBinding(incarnation.playerId())
                 .filter(binding -> binding.incarnation() == incarnation);
     }
 
@@ -213,7 +211,7 @@ public final class PlayerLifecycleManager {
      */
     public boolean isRetained(PlayerIncarnation incarnation) {
         Objects.requireNonNull(incarnation, "incarnation");
-        return incarnation.playerId().flatMap(registry::find).orElse(null) == incarnation;
+        return registry.find(incarnation.playerId()).orElse(null) == incarnation;
     }
 
     /**
@@ -290,7 +288,7 @@ public final class PlayerLifecycleManager {
      * @return a fenced claim token, or empty if no eligible incarnation remains
      */
     public Optional<RecoveryBinding> claimRecovery(Player player) {
-        synchronized (player) {
+        try (var ignored = PlayerLifecycleGuard.acquire(player.getIdentity())) {
             return PlayerOwnership.incarnationOf(player).flatMap(incarnation -> registry.claimRecovery(player.getIdentity(), incarnation));
         }
     }
@@ -322,7 +320,7 @@ public final class PlayerLifecycleManager {
      * @return whether the retained incarnation was closed
      */
     public boolean close(Player player) {
-        synchronized (player) {
+        try (var ignored = PlayerLifecycleGuard.acquire(player.getIdentity())) {
             PlayerIncarnation logical = PlayerOwnership.incarnationOf(player).orElse(null);
             if (logical == null) {
                 return false;
@@ -348,7 +346,7 @@ public final class PlayerLifecycleManager {
         Objects.requireNonNull(players, "players");
         registry.shutdown();
         for (Player player : players) {
-            synchronized (player) {
+            try (var ignored = PlayerLifecycleGuard.acquire(player.getIdentity())) {
                 if (player instanceof PlayerOwnership ownership) {
                     var incarnation = ownership.getIncarnation().orElse(null);
                     if (incarnation != null && incarnation.state() == PlayerIncarnation.State.CLOSED) {

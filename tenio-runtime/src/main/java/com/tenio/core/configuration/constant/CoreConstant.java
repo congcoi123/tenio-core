@@ -125,18 +125,6 @@ public final class CoreConstant {
     public static final String PERFORMANCE_PROFILE = "performance";
 
     /**
-     * Default key for Datagram routing ID in packet data.
-     * Used for Datagram packet identification and routing.
-     */
-    public static final String DEFAULT_KEY_DATAGRAM_ROUTING_ID = "u";
-
-    /**
-     * Default key for Datagram message data in packet data.
-     * Used for Datagram packet payload identification.
-     */
-    public static final String DEFAULT_KEY_DATAGRAM_MESSAGE_DATA = "d";
-
-    /**
      * Null port value constant.
      * Used to indicate an unassigned or invalid port number.
      */

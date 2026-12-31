@@ -39,7 +39,7 @@ import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidationR
 import com.tenio.core.handler.event.EventConnectionEstablishedResult;
 import com.tenio.core.handler.event.EventConnectionWillBeClosed;
 import com.tenio.core.handler.event.EventWriteMessageToConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.connection.ReliableConnection;
 import java.util.Optional;
@@ -119,7 +119,7 @@ public final class ConnectionEventHandler {
         event -> eventManager.on(ServerEvent.CONNECTION_WRITE_MESSAGE, params -> {
           var connection = (ReliableConnection) params[0];
           var packet = (Packet) params[1];
-          ConnectionContext.require(connection).setLastWriteTime(TimeUtility.currentTimeMillis());
+          ManagedConnection.require(connection).setLastWriteTime(TimeUtility.currentTimeMillis());
 
           event.onWriteMessageToConnection(connection, packet);
 

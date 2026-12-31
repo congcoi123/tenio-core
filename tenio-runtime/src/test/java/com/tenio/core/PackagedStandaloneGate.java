@@ -53,7 +53,7 @@ import com.tenio.core.network.StreamEndpoint;
 import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.ConnectionResponse;
 import com.tenio.core.network.entity.outbound.Response;
@@ -92,7 +92,7 @@ import com.tenio.core.network.entity.connection.Connection;
 import com.tenio.core.network.entity.connection.DatagramConnection;
 import com.tenio.core.network.entity.connection.StreamConnection;
 import com.tenio.core.network.entity.connection.MessageConnection;
-import com.tenio.core.network.entity.connection.internal.DatagramConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection.DatagramRoute;
 import java.util.stream.Collectors;
 
 /**
@@ -191,7 +191,7 @@ public final class PackagedStandaloneGate {
         Path runtimeJar = reactor.resolve("tenio-runtime/target/tenio-runtime-" + version + ".jar").toRealPath();
         if (!runtimeJar.equals(Path.of(StreamIngress.class.getProtectionDomain().getCodeSource()
                 .getLocation().toURI()).toRealPath())
-                || Arrays.stream(ConnectionContext.class.getMethods()).anyMatch(method ->
+                || Arrays.stream(ManagedConnection.class.getMethods()).anyMatch(method ->
                     Set.of("configureSocketChannel", "fetchSocketChannel", "fectchSocketSelectionKey",
                         "attachReliableStreamRegistration").contains(method.getName()))
                 || Arrays.stream(ConnectionManager.class.getMethods()).anyMatch(method ->
@@ -241,7 +241,7 @@ public final class PackagedStandaloneGate {
             }
         }
         for (Class<?> internal : List.of(ReliablePacketStream.class, StreamPacketEndpoint.class,
-                ConnectionContext.class, OutboundDispatch.class,
+                ManagedConnection.class, OutboundDispatch.class,
                 Class.forName("com.tenio.core.network.OutboundRouter"))) {
             Path actual = Path.of(internal.getProtectionDomain().getCodeSource().getLocation().toURI()).toRealPath();
             if (!runtimeJar.equals(actual)) {
@@ -259,7 +259,7 @@ public final class PackagedStandaloneGate {
                 Map.entry(StreamConnection.class, "tenio-api"),
                 Map.entry(MessageConnection.class, "tenio-api"),
                 Map.entry(DatagramConnection.class, "tenio-api"),
-                Map.entry(DatagramConnectionContext.class, "tenio-runtime"),
+                Map.entry(DatagramRoute.class, "tenio-runtime"),
                 Map.entry(ServerApi.class, "tenio-api"),
                 Map.entry(Response.class, "tenio-api"),
                 Map.entry(EventPlayerConnectionReplacing.class, "tenio-api"),

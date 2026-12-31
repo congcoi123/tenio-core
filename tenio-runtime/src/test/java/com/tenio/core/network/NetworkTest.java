@@ -52,7 +52,7 @@ class NetworkTest {
    */
   @BeforeEach
   void setUp() {
-    network = NetworkImpl.newInstance(EventManager.newInstance());
+    network = new Network(new EventManager());
   }
 
   /**

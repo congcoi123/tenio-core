@@ -6,6 +6,9 @@ APIs, configuration, resource bounds and integration with application protocols.
 explains the startup configuration or API call that activates its service. The framework preserves
 existing wire formats and reserves no application operation codes.
 
+Default application policy implementations and bounded execution/queue state belong to Services.
+Runtime configures and orchestrates them. See the [module ownership and naming guide](module-boundaries.md).
+
 ## Command execution
 
 ### Register a command
@@ -444,7 +447,7 @@ The priority component, `Priority` enum and `withPriority(...)` API have been re
 compatibility adapters. The record constructor is now `DeliveryOptions(mode, key, timeToLive)`.
 Existing mode factory methods keep their signatures; custom admission rules belong in a policy.
 
-`OutboundQueuePolicy.applyPolicy(queue, packet, capacityExceeded)` returns a `Decision` enum:
+`OutboundQueuePolicy.applyPolicy(queue, packet, capacityExceeded)` receives a read-only `QueueView` and returns a `Decision` enum:
 `ACCEPT`, `REJECT` or `REJECT_SILENTLY`. The queue computes the capacity flag from projected packet
 count and byte usage, allowing for an eligible replacement. Policies control admission and
 rejection visibility; the queue enforces hard bounds uniformly for every transport. All datagram rules

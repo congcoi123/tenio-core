@@ -664,8 +664,8 @@ class NamedTransportConfigurationTest {
     return ConfigurationSource.read(path.toString(), getClass().getClassLoader(), overrides);
   }
 
-  private DefaultCoreConfiguration load(ConfigurationSource source) throws Exception {
-    var configuration = new DefaultCoreConfiguration();
+  private CoreConfiguration load(ConfigurationSource source) throws Exception {
+    var configuration = new CoreConfiguration();
     configuration.loadPrepared(source.path(), source);
     return configuration;
   }

@@ -41,7 +41,7 @@ import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
@@ -74,7 +74,7 @@ class PrimaryConnectionReceiveTimeoutTaskTest {
     task = new PrimaryConnectionReceiveTimeoutTask();
     players = mock(PlayerManager.class);
     player = mock(PlayerOwnership.class);
-    connection = mock(ConnectionContext.class);
+    connection = mock(ManagedConnection.class);
     task.setPlayerManager(players);
     task.setTimeoutSeconds(30);
     when(players.getSnapshotPlayersList()).thenReturn(List.of(player));
@@ -208,7 +208,7 @@ class PrimaryConnectionReceiveTimeoutTaskTest {
    */
   @Test
   void skipsReplacedConnection() throws IOException {
-    ReliableConnection replacement = mock(ConnectionContext.class);
+    ReliableConnection replacement = mock(ManagedConnection.class);
     when(player.getConnection()).thenReturn(Optional.of(connection), Optional.of(replacement));
     task.scan(31000L);
     verify(connection, never()).close(any(), any());
@@ -235,7 +235,7 @@ class PrimaryConnectionReceiveTimeoutTaskTest {
   @Test
   void continuesAfterOneCloseFails() throws IOException {
     Player other = mock(PlayerOwnership.class);
-    ReliableConnection otherConnection = mock(ConnectionContext.class);
+    ReliableConnection otherConnection = mock(ManagedConnection.class);
     when(other.getConnection()).thenReturn(Optional.of(otherConnection));
     when(otherConnection.getTransportKind()).thenReturn(TransportKind.STREAM);
     when(otherConnection.isActivated()).thenReturn(true);

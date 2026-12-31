@@ -44,6 +44,7 @@ Run it as a standalone game server or embed it in an existing Java application. 
 
 The repository has a Maven parent (`tenio-core`), a nested transport parent (`tenio-transport`) and eight
 JAR modules. The application dependency for standalone and embedded use is `tenio-runtime`.
+See the [module ownership and naming guide](docs/module-boundaries.md) for precise placement rules.
 Java package names stay under `com.tenio.core`.
 
 Built-in provider implementations support TCP, UDP and WebSocket. Named XML uses `nio-tcp`,
@@ -58,14 +59,14 @@ Cluster Messaging example in the companion examples repository.
 | Module | Responsibility |
 | --- | --- |
 | [tenio-api](tenio-api/README.md) | Server operations, Player, Room, Channel, Connection, responses, events, registration annotations and service contracts |
-| [tenio-services](tenio-services/README.md) | Default player/room entities, player incarnation registry, recovery, commands, replication, discovery and history |
+| [tenio-services](tenio-services/README.md) | Default application policy/entity implementations, admission, command execution, recovery, outbound queue, discovery, replication and history |
 | [tenio-transport](tenio-transport/README.md) | Parent POM organizing transport modules (not a JAR) |
 | [tenio-transport-spi](tenio-transport/tenio-transport-spi/README.md) | Provider, channel and capability contracts |
 | [tenio-transport-nio](tenio-transport/tenio-transport-nio/README.md) | NIO TCP provider and independent bounded UDP listener |
 | [tenio-transport-websocket](tenio-transport/tenio-transport-websocket/README.md) | Netty listener and SPI-backed physical WebSocket connections |
 | [tenio-http](tenio-http/README.md) | HTTP service discovery and lifecycle contract, Jetty container, REST utilities and built-in endpoints |
 | [tenio-cluster](tenio-cluster/README.md) | Optional authenticated server peer messaging |
-| [tenio-runtime](tenio-runtime/README.md) | Runtime composition, stream protocol, staged orchestration and central integration tests |
+| [tenio-runtime](tenio-runtime/README.md) | Bootstrap, configuration, live ownership, event routing, provider-neutral framing/endpoint lifecycle and central integration tests |
 
 Runtime owns the application handshake, packet codec, admission, component discovery and provider lifecycle coordination.
 Named Stream, Message and Datagram listener factories are resolved through SPI
@@ -174,14 +175,15 @@ slot selection. See [room role switching](docs/framework-services.md#room-role-s
 ## Extension points and default rules
 
 Register one application implementation with `@Component` (or `@Bean`) inside the bootstrap scan
-path to override a server extension point. Its active profile must match. Room strategies are
+path to override a server extension point. Each policy contract is public in `tenio-api`; its
+active profile must match. Room strategies are
 selected explicitly on `InitialRoomSetting.Builder` and are created per room instead of injected.
 
 | Interface | Built-in behavior when no override is supplied | How to change it |
 | --- | --- | --- |
 | `ConnectionFilter` | `DefaultConnectionFilter` rejects banned IPs and connections above `max-connections-per-ip`. The configured limit is applied at startup. | Register a filter bean implementing the complete admission/counting/ban contract. |
 | `OutboundQueuePolicy` | `DefaultOutboundQueuePolicy` silently rejects Datagram packets at 90% packet occupancy or a hard capacity bound. Reliable Stream packets remain eligible until full, with visible capacity rejections. Delivery modes do not override admission, reorder queued packets or promise delivery. Message-channel writes and their Datagram companion sends use direct provider delivery rather than the Stream queue. | Register a policy bean to change admission rules; hard packet/byte bounds still apply. |
-| `DatagramPacketPolicy` | `DefaultDatagramPacketPolicy`: `ZeroMap`/`MsgPackMap` use integer `u` (routing ID) and nested `d` (payload). `ZeroArray` takes its last integer as routing ID and removes that element from the payload. Missing/unsupported content is not routed as a player command. | Register a policy bean matching your client's Datagram envelope. It does not extract application command codes. |
+| `DatagramPacketPolicy` | `DefaultDatagramPacketPolicy`: `ZeroMap`/`MsgPackMap` use integer `u` (routing ID) and nested `d` (payload). `ZeroArray` takes its last integer as routing ID and removes that element from the payload. Missing/unsupported content is not routed as a player command. | Register a policy bean matching your client's Datagram envelope. Return `DatagramPacketPolicy.DecodedDatagram`; the runtime verifies the association. |
 | `BinaryPacketCompressor` | No application compressor is installed. | Register a compressor bean and implement the matching client codec. |
 | `BinaryPacketEncryptor` | No application encryptor is installed. | Register an encryptor bean and implement the matching client codec. |
 | `ClientCommandPolicy` | **Event mode**: decoded gameplay messages emit `RECEIVED_MESSAGE_FROM_PLAYER`. Command annotations alone do not change the wire protocol. | Register a policy bean and at least one `@ClientCommand` to select **command mode**. All gameplay messages must resolve to a registered command; there is no event fallback. |
@@ -199,22 +201,29 @@ but still uses `DefaultDatagramPacketPolicy`, or when client commands are regist
 `ClientCommandPolicy`. Review the described default behavior or provide an application implementation.
 No warning list is emitted when neither condition applies.
 
+All application policy interfaces and their required value types are available from the API JAR.
+For example, implement `ConnectionFilter` as a profile-matched component to customize address admission;
+implement `DatagramPacketPolicy` to return the parsed `DecodedDatagram(routingId, payload)`, and
+implement `OutboundQueuePolicy` to inspect queue occupancy through its read-only `QueueView`.
+These policies must remain thread-safe. They do not replace the runtime's authentication, exact owner
+validation, or hard capacity limits.
+
 The next table describes Java interface fallback methods for custom implementations. Concrete
 TenIO implementations can override them; an unavailable diagnostic is not the same as zero.
 
 | Interface | Default methods and behavior | When an override is needed |
 | --- | --- | --- |
-| `ServerApi` | Short create/join/change/channel overloads delegate with no owner/password/properties, `Room.DEFAULT_SLOT`, and participant role. Delayed kick/ban, role switches, public/private messaging throw `UnsupportedOperationException` unless implemented. Recovery/discovery/replication getters return `null`; capability enable methods throw if unsupported. | A custom API must implement the operations/capabilities it exposes. `ServerApiImpl` provides the supported built-in operations; check for unavailable services before use. |
-| `Server` | The source-aware `start` overload delegates to the older start signature. Filter, inspection, recovery, performance and replication getters return `null`; enabling replication throws unless supported. | A custom server must honor configuration sources and implement the services it exposes. `ServerImpl` implements the built-in services. |
+| `ServerApi` | Short create/join/change/channel overloads delegate with no owner/password/properties, `Room.DEFAULT_SLOT`, and participant role. Delayed kick/ban, role switches, public/private messaging throw `UnsupportedOperationException` unless implemented. Recovery/discovery/replication getters return `null`; capability enable methods throw if unsupported. | A custom API must implement the operations/capabilities it exposes. `RuntimeServerApi` provides the supported built-in operations; check for unavailable services before use. |
+| `Server` | The source-aware `start` overload delegates to the older start signature. Filter, inspection, recovery, performance and replication getters return `null`; enabling replication throws unless supported. | A custom server must honor configuration sources and implement the services it exposes. `Server` implements the built-in services. |
 | `RoomState` | `isIdle()` returns `false`. | Override for states that should qualify as idle. |
 | `Room` | Short `addPlayer` overloads delegate without a password, with the default slot and participant role; short spectator promotion uses the default slot. `clear()` throws unless implemented. | Override only to customize those defaults; implement cleanup for a custom room. |
 | `RoomManager` | Ownerless creation delegates with `null` owner. `clear()` and discovery enablement throw unless supported; `getDirectory()` returns `null`. `refreshDiscovery(room)` refreshes an existing directory, otherwise does nothing. | Custom managers must implement discovery/cleanup. Publish rooms explicitly; direct room mutations require refresh. |
 | `ChannelManager` | `createChannel(id)` delegates with `null` properties. | Supply properties through the full overload. |
-| `ReliableConnection` | `close()` uses `EXCEPTION` for connection and player reasons. The reliable connection owns no application request queue. Outbound warning and queue handling remain runtime internals. | Use explicit close reasons; custom connections implement diagnostics and warning suppression if offered. `ConnectionImpl` supports monitor-gated diagnostics and per-connection warning suppression. |
+| `ReliableConnection` | `close()` uses `EXCEPTION` for connection and player reasons. The reliable connection owns no application request queue. Outbound warning and queue handling remain runtime internals. | Use explicit close reasons; custom connections implement diagnostics and warning suppression if offered. `ManagedConnection` supports monitor-gated diagnostics and per-connection warning suppression. |
 | `ConnectionManager` | `getOperationalHistory()` returns `null`. | Custom managers return their configured recorder; callers handle absence. |
-| `Response` | Delivery methods have no fallback implementation. `ResponseImpl` starts with no delivery options and basic FIFO behavior. | Custom responses implement `delivery(...)` and `getDeliveryOptions()`; queue policy controls admission independently of mode. |
-| `Packet` | Delivery methods have no fallback implementation. `PacketImpl` starts with no options and deadline `0` (none). | Custom packets implement the delivery metadata contract. |
-| `OutboundQueue` | The short monitoring overload enables diagnostics plus optional history. `statistics()` reports current depth, `-1` for unavailable capacity/high-water/drop counters, and `0` pressure age. Delivery counters default to `-1`. `put` reports admission as an enum; `putWithDelivery` delegates to it and preserves its result. | `OutboundQueueImpl` supplies diagnostics and delivery semantics. Custom queues must implement admission results and override delivery methods to provide replacement/expiry; the fallback preserves their admission result. |
+| `Response` | Delivery methods have no fallback implementation. `RuntimeResponse` starts with no delivery options and basic FIFO behavior. | Custom responses implement `delivery(...)` and `getDeliveryOptions()`; queue policy controls admission independently of mode. |
+| `Packet` | Delivery methods have no fallback implementation. `Packet` starts with no options and deadline `0` (none). | Custom packets implement the delivery metadata contract. |
+| `OutboundQueue` | The short monitoring overload enables diagnostics plus optional history. `statistics()` reports current depth, `-1` for unavailable capacity/high-water/drop counters, and `0` pressure age. Delivery counters default to `-1`. `put` reports admission as an enum; `putWithDelivery` delegates to it and preserves its result. | `OutboundQueue` supplies diagnostics and delivery semantics. Custom queues must implement admission results and override delivery methods to provide replacement/expiry; the fallback preserves their admission result. |
 
 ## Client commands
 
@@ -511,7 +520,7 @@ eligible replacement, the previous unclaimed packet is temporarily removed befor
 validation; a non-growing update can therefore reuse its slot without consuming reserved headroom.
 If policy validation rejects it, the previous packet and its accounting are restored.
 
-`OutboundQueuePolicy.applyPolicy(queue, packet, capacityExceeded)` returns a `Decision` enum.
+`OutboundQueuePolicy.applyPolicy(queue, packet, capacityExceeded)` receives a read-only `QueueView` and returns a `Decision` enum.
 The queue supplies `capacityExceeded` after accounting for packet count, serialized bytes and any
 eligible replacement. All Datagram-specific admission and silence rules live in
 `DefaultOutboundQueuePolicy`; the queue applies decisions uniformly to every transport.

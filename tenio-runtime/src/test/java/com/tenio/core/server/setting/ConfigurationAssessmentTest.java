@@ -76,7 +76,7 @@ class ConfigurationAssessmentTest {
   @Test
   @DisplayName("newInstance creates a non-null assessment")
   void testNewInstanceCreatesNonNull() {
-    assertNotNull(ConfigurationAssessment.newInstance(eventManager, configuration));
+    assertNotNull(new ConfigurationAssessment(eventManager, configuration));
   }
 
   /**
@@ -90,7 +90,7 @@ class ConfigurationAssessmentTest {
     when(configuration.configuredStreams()).thenReturn(Map.of());
     when(configuration.configuredDatagrams()).thenReturn(Map.of());
 
-    var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
+    var assessment = new ConfigurationAssessment(eventManager, configuration);
     assertDoesNotThrow(assessment::assess);
   }
 
@@ -106,7 +106,7 @@ class ConfigurationAssessmentTest {
         .thenReturn(false);
     when(eventManager.hasSubscriber(ServerEvent.PLAYER_CONNECTION_RESUMED)).thenReturn(false);
 
-    var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
+    var assessment = new ConfigurationAssessment(eventManager, configuration);
     assertThrows(NotDefinedSubscribersException.class, assessment::assess);
   }
 
@@ -124,7 +124,7 @@ class ConfigurationAssessmentTest {
     when(configuration.configuredStreams()).thenReturn(Map.of());
     when(configuration.configuredDatagrams()).thenReturn(Map.of());
 
-    var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
+    var assessment = new ConfigurationAssessment(eventManager, configuration);
     assertDoesNotThrow(assessment::assess);
   }
 
@@ -143,7 +143,7 @@ class ConfigurationAssessmentTest {
     when(eventManager.hasSubscriber(
         ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT)).thenReturn(false);
 
-    var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
+    var assessment = new ConfigurationAssessment(eventManager, configuration);
     assertThrows(NotDefinedSubscribersException.class, assessment::assess);
   }
 
@@ -162,7 +162,7 @@ class ConfigurationAssessmentTest {
     when(eventManager.hasSubscriber(
         ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT)).thenReturn(true);
 
-    var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
+    var assessment = new ConfigurationAssessment(eventManager, configuration);
     assertDoesNotThrow(assessment::assess);
   }
 
@@ -177,7 +177,7 @@ class ConfigurationAssessmentTest {
     when(configuration.configuredStreams()).thenReturn(Map.of());
     when(configuration.configuredDatagrams()).thenReturn(Map.of("test", mock(NamedDatagramPlan.class)));
 
-    var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
+    var assessment = new ConfigurationAssessment(eventManager, configuration);
     assertThrows(ConfigurationException.class, assessment::assess);
   }
 
@@ -192,7 +192,7 @@ class ConfigurationAssessmentTest {
     when(configuration.configuredStreams()).thenReturn(Map.of("test", mock(ConfiguredStreamListener.class)));
     when(configuration.configuredDatagrams()).thenReturn(Map.of());
 
-    var assessment = ConfigurationAssessment.newInstance(eventManager, configuration);
+    var assessment = new ConfigurationAssessment(eventManager, configuration);
     assertDoesNotThrow(assessment::assess);
   }
 }

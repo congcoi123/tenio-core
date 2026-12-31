@@ -38,7 +38,7 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.entity.internal.PlayerIncarnation;
 import com.tenio.core.transport.binding.ConnectionBinding;
 import java.util.List;
@@ -46,7 +46,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Exercises runtime incarnation manager behavior through {@code preAuthenticationDoesNotCreateAIncarnation}, {@code
- * ordinaryAuthenticationPublishesOneLogicalOwner}, {@code detachedIncarnationSurvivesReplacementAndKeepsMetadata} and
+ * ordinaryAuthenticationPublishesOneLogicalOwner}, {@code detachedIncarnationSurvivesReplacementWithSameIdentifier} and
  * related scenarios.
  */
 class PlayerLifecycleManagerTest {
@@ -70,7 +70,7 @@ class PlayerLifecycleManagerTest {
      */
     private static final long SECOND_CONNECTION = 12L;
     private final PlayerLifecycleManager incarnations = new PlayerLifecycleManager();
-    private final Player player = DefaultPlayer.newInstance(PLAYER);
+    private final Player player = new DefaultPlayer(PLAYER);
 
     /**
      * Tests pre authentication does not create A incarnation.
@@ -100,14 +100,14 @@ class PlayerLifecycleManagerTest {
     }
 
     /**
-     * Tests detached incarnation survives replacement and keeps metadata.
+     * Tests detached incarnation survives replacement with the same lifetime identifier.
      */
     @Test
-    void detachedIncarnationSurvivesReplacementAndKeepsMetadata() {
+    void detachedIncarnationSurvivesReplacementWithSameIdentifier() {
         var first = attachPhysical(player, FIRST_CONNECTION);
         var firstBinding = new ConnectionBinding();
         var logical = incarnations.login(player, first, firstBinding);
-        logical.putAttribute("marker", "retained");
+        String originalId = logical.id();
         assertTrue(incarnations.detach(first.getId(), firstBinding));
         firstBinding.retire();
         PlayerOwnership.require(player).setConnection(null);
@@ -117,7 +117,7 @@ class PlayerLifecycleManagerTest {
         var secondBinding = new ConnectionBinding();
         assertTrue(incarnations.attach(player, second, secondBinding));
         assertSame(logical, secondBinding.incarnation().orElseThrow());
-        assertEquals("retained", logical.attributes().get("marker"));
+        assertEquals(originalId, secondBinding.incarnation().orElseThrow().id());
         assertTrue(incarnations.isCurrent(player, second));
         assertFalse(incarnations.isCurrent(player, first));
     }
@@ -151,7 +151,7 @@ class PlayerLifecycleManagerTest {
         assertTrue(incarnations.close(player));
         assertEquals(PlayerIncarnation.State.CLOSED, old.state());
         assertTrue(PlayerOwnership.incarnationOf(player).isEmpty());
-        Player successor = DefaultPlayer.newInstance(PLAYER);
+        Player successor = new DefaultPlayer(PLAYER);
         PlayerIncarnation next = incarnations.login(successor, null, null);
         assertNotSame(old, next);
         assertNotEquals(old.id(), next.id());
@@ -166,7 +166,7 @@ class PlayerLifecycleManagerTest {
     @Test
     void duplicateIdentityDoesNotReplaceCurrentIncarnation() {
         PlayerIncarnation logical = incarnations.login(player, null, null);
-        Player duplicate = DefaultPlayer.newInstance(PLAYER);
+        Player duplicate = new DefaultPlayer(PLAYER);
         assertThrows(IllegalStateException.class, () -> incarnations.login(duplicate, null, null));
         assertTrue(PlayerOwnership.incarnationOf(duplicate).isEmpty());
         assertSame(logical, incarnations.find(PLAYER).orElseThrow());
@@ -236,7 +236,7 @@ class PlayerLifecycleManagerTest {
     }
 
     private static ReliableConnection attachPhysical(Player player, long connectionId) {
-        ReliableConnection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ManagedConnection.class);
         when(connection.getId()).thenReturn(connectionId);
         when(connection.getName()).thenReturn(player.getIdentity());
         when(connection.isActivated()).thenReturn(true);

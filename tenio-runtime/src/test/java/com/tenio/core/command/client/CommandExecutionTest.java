@@ -45,7 +45,7 @@ import com.tenio.core.entity.Room;
 import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.server.player.PlayerLifecycleManager;
 import com.tenio.core.transport.binding.ConnectionBinding;
 import java.util.List;
@@ -88,7 +88,7 @@ class CommandExecutionTest {
         manager.configureMailboxCapacities(2, 64);
         var handler = new Ordered();
         Player player = mock(PlayerOwnership.class);
-        ReliableConnection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ManagedConnection.class);
         when(player.getConnection()).thenReturn(Optional.of(connection));
         when(connection.isActivated()).thenReturn(true);
         when(connection.getId()).thenReturn(1L);
@@ -120,7 +120,7 @@ class CommandExecutionTest {
         var manager = new ClientCommandManager();
         var handler = new Ordered();
         Player player = mock(PlayerOwnership.class);
-        ReliableConnection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ManagedConnection.class);
         var bound = new AtomicReference<>(connection);
         when(player.getConnection()).thenAnswer(call -> Optional.ofNullable(bound.get()));
         when(connection.isActivated()).thenReturn(true);
@@ -130,7 +130,7 @@ class CommandExecutionTest {
             manager.invoke((short) 10, player, ZeroUtility.newZeroMap());
             CommandDispatcherTest.await(handler.entered);
             manager.invoke((short) 10, player, ZeroUtility.newZeroMap().putString("value", "stale"));
-            bound.set(mock(ConnectionContext.class));
+            bound.set(mock(ManagedConnection.class));
             handler.release.countDown();
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             while (manager.outstandingCommands() > 0 && System.nanoTime() < deadline) {
@@ -155,7 +155,7 @@ class CommandExecutionTest {
         commands.configureMailboxCapacities(4, 64);
         var connections = new PlayerLifecycleManager();
         var handler = new LogicalOrdered();
-        Player player = DefaultPlayer.newInstance("alice");
+        Player player = new DefaultPlayer("alice");
         ReliableConnection first = connect(player, 11L);
         var oldPhysical = new ConnectionBinding();
         var logical = connections.login(player, first, oldPhysical);
@@ -194,7 +194,7 @@ class CommandExecutionTest {
         var commands = new ClientCommandManager();
         var connections = new PlayerLifecycleManager();
         var calls = new AtomicInteger();
-        Player player = DefaultPlayer.newInstance("alice");
+        Player player = new DefaultPlayer("alice");
         ReliableConnection connection = connect(player, 21L);
         var physical = new ConnectionBinding();
         var logical = connections.login(player, connection, physical);
@@ -218,7 +218,7 @@ class CommandExecutionTest {
     }
 
     private static ReliableConnection connect(Player player, long id) {
-        ReliableConnection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ManagedConnection.class);
         when(connection.getId()).thenReturn(id);
         when(connection.getName()).thenReturn("alice");
         when(connection.isActivated()).thenReturn(true);
@@ -235,8 +235,8 @@ class CommandExecutionTest {
         manager.enableInboundDispatch();
         Player first = mock(PlayerOwnership.class);
         Player second = mock(PlayerOwnership.class);
-        ReliableConnection firstConnection = mock(ConnectionContext.class);
-        ReliableConnection secondConnection = mock(ConnectionContext.class);
+        ReliableConnection firstConnection = mock(ManagedConnection.class);
+        ReliableConnection secondConnection = mock(ManagedConnection.class);
         when(firstConnection.getId()).thenReturn(1L);
         when(secondConnection.getId()).thenReturn(2L);
         var started = new CountDownLatch(1);
@@ -281,7 +281,7 @@ class CommandExecutionTest {
         manager.enableInboundDispatch();
         manager.stopDispatching();
         var player = mock(PlayerOwnership.class);
-        var connection = mock(ConnectionContext.class);
+        var connection = mock(ManagedConnection.class);
         assertThrows(RejectedExecutionException.class,
                 () -> manager.submitInbound(player, connection,
                         () -> { throw new AssertionError("Unexpected callback"); }));
@@ -363,8 +363,8 @@ class CommandExecutionTest {
         when(room.getId()).thenReturn(88L);
         Player a = mock(PlayerOwnership.class);
         Player b = mock(PlayerOwnership.class);
-        ReliableConnection sa = mock(ConnectionContext.class);
-        ReliableConnection sb = mock(ConnectionContext.class);
+        ReliableConnection sa = mock(ManagedConnection.class);
+        ReliableConnection sb = mock(ManagedConnection.class);
         when(a.getConnection()).thenReturn(Optional.of(sa));
         when(b.getConnection()).thenReturn(Optional.of(sb));
         when(sa.getId()).thenReturn(1L);

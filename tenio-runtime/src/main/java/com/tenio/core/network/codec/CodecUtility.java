@@ -63,7 +63,7 @@ public final class CodecUtility {
     if (dataType == null) {
       throw new IllegalArgumentException("Unsupported data type value in header: " + dataTypeValue);
     }
-    return PacketHeader.newInstance(
+    return new PacketHeader(
         (headerByte & PacketHeaderType.LENGTH_PREFIXED.getValue()) != 0,
         (headerByte & PacketHeaderType.COMPRESSION.getValue()) != 0,
         (headerByte & PacketHeaderType.BIG_SIZE.getValue()) != 0,

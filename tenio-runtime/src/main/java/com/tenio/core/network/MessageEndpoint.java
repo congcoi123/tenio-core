@@ -32,7 +32,7 @@ import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.DatagramAssociationPolicy;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
@@ -48,7 +48,7 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import com.tenio.core.network.entity.connection.DatagramConnection;
-import com.tenio.core.network.entity.connection.internal.DatagramConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection.DatagramRoute;
 
 /**
  * Connects provider-owned complete messages to the runtime connection and packet lifecycle.
@@ -140,7 +140,7 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
         && (path != DeliveryRoute.DATAGRAM_ONLY
             || (peer.state() == ClientConnection.State.OPEN
                 && connection.getDatagramConnection().filter(DatagramConnection::isAvailable).isPresent()
-                && ConnectionContext.require(connection).namedReliableScope() == scope));
+                && ManagedConnection.require(connection).namedReliableScope() == scope));
   }
 
   @Override
@@ -175,7 +175,7 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
           || !connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)) {
         continue;
       }
-      var context = ConnectionContext.require(connection);
+      var context = ManagedConnection.require(connection);
       try {
         if (encoded == null) {
           var copy = packet.deepCopy();
@@ -183,7 +183,7 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
           encoded = encoder.encode(copy).getData();
         }
         var datagram = connection.getDatagramConnection().orElse(null);
-        if (!(datagram instanceof DatagramConnectionContext route)) {
+        if (!(datagram instanceof DatagramRoute route)) {
           context.addDroppedPackets(1);
           continue;
         }
@@ -229,9 +229,9 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
         }
         var channel = peer.transportConnection().messages().orElseThrow();
         if (!channel.isWritable()) {
-          ConnectionContext.require(connection).addDroppedPackets(1);
+          ManagedConnection.require(connection).addDroppedPackets(1);
           writerStatistics.updateWrittenDroppedPacketsByFull(1);
-          if (isWarnEnabled() && ConnectionContext.require(connection).pollOutboundQueueFullWarning()) {
+          if (isWarnEnabled() && ManagedConnection.require(connection).pollOutboundQueueFullWarning()) {
             warn("[Outbound Queue Full] Rejected message packet; connectionId: ", connection.getId());
           }
           continue;
@@ -240,7 +240,7 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
           encoded = encoder.encode(packet.deepCopy()).getData();
         }
         var completion = channel.send(ByteBuffer.wrap(encoded).asReadOnlyBuffer());
-        ConnectionContext.require(connection).addWrittenBytes(originalSize);
+        ManagedConnection.require(connection).addWrittenBytes(originalSize);
         writerStatistics.updateWrittenBytes(originalSize);
         writerStatistics.updateWrittenPackets(1);
         if (packet.isMarkedAsLast()) {

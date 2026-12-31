@@ -98,14 +98,6 @@ public class DefaultRoom implements Room {
     setRoomRemoveMode(RoomRemoveMode.WHEN_EMPTY);
   }
 
-  /**
-   * Create a new instance.
-   *
-   * @return a new instance
-   */
-  public static Room newInstance() {
-    return new DefaultRoom();
-  }
 
   @Override
   public long getId() {

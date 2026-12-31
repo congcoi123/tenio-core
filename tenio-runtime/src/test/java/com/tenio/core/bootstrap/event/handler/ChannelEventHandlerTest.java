@@ -62,7 +62,7 @@ class ChannelEventHandlerTest {
   @DisplayName("Test initialize with all null event listeners does not throw")
   void testInitialize() {
     ChannelEventHandler handler = new ChannelEventHandler();
-    handler.initialize(EventManager.newInstance());
+    handler.initialize(new EventManager());
   }
 
   /**
@@ -74,7 +74,7 @@ class ChannelEventHandlerTest {
   @DisplayName("Test CHANNEL_CREATED event dispatches to listener")
   void testChannelCreatedEvent() throws Exception {
     ChannelEventHandler handler = new ChannelEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventChannelCreated mockEvent = mock(EventChannelCreated.class);
     Field field = ChannelEventHandler.class.getDeclaredField("eventChannelCreated");
     field.setAccessible(true);
@@ -95,7 +95,7 @@ class ChannelEventHandlerTest {
   @DisplayName("Test CHANNEL_WILL_BE_REMOVED event dispatches to listener")
   void testChannelWillBeRemovedEvent() throws Exception {
     ChannelEventHandler handler = new ChannelEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventChannelWillBeRemoved mockEvent = mock(EventChannelWillBeRemoved.class);
     Field field = ChannelEventHandler.class.getDeclaredField("eventChannelWillBeRemoved");
     field.setAccessible(true);
@@ -117,7 +117,7 @@ class ChannelEventHandlerTest {
   @DisplayName("Test PLAYER_SUBSCRIBED_CHANNEL event dispatches to listener")
   void testPlayerSubscribedChannelEvent() throws Exception {
     ChannelEventHandler handler = new ChannelEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventPlayerSubscribedChannel<Player> mockEvent = mock(EventPlayerSubscribedChannel.class);
     Field field = ChannelEventHandler.class.getDeclaredField("eventPlayerSubscribedChannel");
     field.setAccessible(true);
@@ -140,7 +140,7 @@ class ChannelEventHandlerTest {
   @DisplayName("Test PLAYER_UNSUBSCRIBED_CHANNEL event dispatches to listener")
   void testPlayerUnsubscribedChannelEvent() throws Exception {
     ChannelEventHandler handler = new ChannelEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventPlayerUnsubscribedChannel<Player> mockEvent = mock(EventPlayerUnsubscribedChannel.class);
     Field field = ChannelEventHandler.class.getDeclaredField("eventPlayerUnsubscribedChannel");
     field.setAccessible(true);
@@ -163,7 +163,7 @@ class ChannelEventHandlerTest {
   @DisplayName("Test BROADCAST_TO_CHANNEL event dispatches to listener")
   void testBroadcastToChannelEvent() throws Exception {
     ChannelEventHandler handler = new ChannelEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventBroadcastToChannel<Player, DataCollection> mockEvent =
         mock(EventBroadcastToChannel.class);
     Field field = ChannelEventHandler.class.getDeclaredField("eventBroadcastToChannel");

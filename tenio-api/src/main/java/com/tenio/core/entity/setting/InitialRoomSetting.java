@@ -28,8 +28,6 @@ import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.entity.define.mode.RoomRemoveMode;
 import com.tenio.core.entity.setting.strategy.RoomCredentialValidatedStrategy;
 import com.tenio.core.entity.setting.strategy.RoomPlayerSlotGeneratedStrategy;
-import com.tenio.core.entity.setting.strategy.implement.DefaultRoomCredentialValidatedStrategy;
-import com.tenio.core.entity.setting.strategy.implement.DefaultRoomPlayerSlotGeneratedStrategy;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -119,7 +117,7 @@ public final class InitialRoomSetting {
     /**
      * Retrieves the room credential validation strategy.
      *
-     * @return an instance of {@link RoomCredentialValidatedStrategy}
+     * @return the explicitly selected strategy, or null when the framework default is requested
      */
     public RoomCredentialValidatedStrategy getRoomCredentialValidatedStrategy() {
         return roomCredentialValidatedStrategy;
@@ -128,7 +126,7 @@ public final class InitialRoomSetting {
     /**
      * Retrieves the participant slot generation strategy in the room.
      *
-     * @return an instance of {@link RoomPlayerSlotGeneratedStrategy}
+     * @return the explicitly selected strategy, or null when the framework default is requested
      */
     public RoomPlayerSlotGeneratedStrategy getRoomPlayerSlotGeneratedStrategy() {
         return roomPlayerSlotGeneratedStrategy;
@@ -188,7 +186,11 @@ public final class InitialRoomSetting {
         private RoomPlayerSlotGeneratedStrategy playerSlotGeneratedStrategy;
         private Map<String, Object> properties;
 
-        private Builder() {
+        /**
+         * Creates a new instance.
+         *
+         */
+        public Builder() {
             name = null;
             password = null;
             maxParticipants = 0;
@@ -200,14 +202,6 @@ public final class InitialRoomSetting {
             properties = null;
         }
 
-        /**
-         * Creates a new instance.
-         *
-         * @return a new instance of {@link Builder}
-         */
-        public static Builder newInstance() {
-            return new Builder();
-        }
 
         /**
          * Sets the room's name.
@@ -281,7 +275,6 @@ public final class InitialRoomSetting {
          *
          * @param clazz a class which is an implementation of {@link RoomCredentialValidatedStrategy}
          * @return the pointer of builder
-         * @see DefaultRoomCredentialValidatedStrategy
          */
         public Builder setRoomCredentialValidatedStrategy(
             Class<? extends RoomCredentialValidatedStrategy> clazz) {
@@ -294,7 +287,6 @@ public final class InitialRoomSetting {
          *
          * @param clazz a class which is an implementation of {@link RoomPlayerSlotGeneratedStrategy}
          * @return the pointer of builder
-         * @see DefaultRoomPlayerSlotGeneratedStrategy
          */
         public Builder setRoomPlayerSlotGeneratedStrategy(
             Class<? extends RoomPlayerSlotGeneratedStrategy> clazz) {
@@ -319,12 +311,6 @@ public final class InitialRoomSetting {
          * @return a new building instance
          */
         public InitialRoomSetting build() {
-            if (credentialValidatedStrategy == null) {
-                credentialValidatedStrategy = new DefaultRoomCredentialValidatedStrategy();
-            }
-            if (playerSlotGeneratedStrategy == null) {
-                playerSlotGeneratedStrategy = new DefaultRoomPlayerSlotGeneratedStrategy();
-            }
             return new InitialRoomSetting(this);
         }
 

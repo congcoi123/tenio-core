@@ -32,8 +32,7 @@ import com.tenio.common.data.msgpack.element.MsgPackMap;
 import com.tenio.common.data.zero.ZeroArray;
 import com.tenio.common.data.zero.ZeroMap;
 import com.tenio.common.data.zero.utility.ZeroUtility;
-import com.tenio.core.configuration.constant.CoreConstant;
-import org.apache.commons.lang3.tuple.Pair;
+import com.tenio.core.network.datagram.policy.DatagramPacketPolicy.DecodedDatagram;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -57,16 +56,16 @@ class DefaultDatagramPacketPolicyTest {
   @DisplayName("Test applying policy with ZeroMap")
   void testApplyPolicyWithZeroMap() {
     ZeroMap zeroMap = ZeroUtility.newZeroMap();
-    zeroMap.putInteger(CoreConstant.DEFAULT_KEY_DATAGRAM_ROUTING_ID, 42);
+    zeroMap.putInteger(DefaultDatagramPacketPolicy.DEFAULT_KEY_DATAGRAM_ROUTING_ID, 42);
     ZeroMap messageData = ZeroUtility.newZeroMap();
     messageData.putString("key", "value");
-    zeroMap.putZeroMap(CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA, messageData);
+    zeroMap.putZeroMap(DefaultDatagramPacketPolicy.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA, messageData);
 
     DefaultDatagramPacketPolicy policy = new DefaultDatagramPacketPolicy();
-    Pair<Integer, DataCollection> result = policy.applyPolicy(zeroMap);
+    DecodedDatagram result = policy.applyPolicy(zeroMap);
 
-    assertEquals(42, result.getLeft());
-    assertEquals(messageData, result.getRight());
+    assertEquals(42, result.routingId());
+    assertEquals(messageData, result.payload());
   }
 
   /**
@@ -80,12 +79,12 @@ class DefaultDatagramPacketPolicyTest {
     zeroArray.addInteger(99); // DATAGRAM routing ID at the end
 
     DefaultDatagramPacketPolicy policy = new DefaultDatagramPacketPolicy();
-    Pair<Integer, DataCollection> result = policy.applyPolicy(zeroArray);
+    DecodedDatagram result = policy.applyPolicy(zeroArray);
 
-    assertEquals(99, result.getLeft());
-    assertEquals(zeroArray, result.getRight()); // The last element should be removed
-    assertEquals(1, result.getRight().size());
-    assertEquals("data1", ((ZeroArray) result.getRight()).getString(0));
+    assertEquals(99, result.routingId());
+    assertEquals(zeroArray, result.payload()); // The last element should be removed
+    assertEquals(1, result.payload().size());
+    assertEquals("data1", ((ZeroArray) result.payload()).getString(0));
   }
 
   /**
@@ -95,16 +94,16 @@ class DefaultDatagramPacketPolicyTest {
   @DisplayName("Test applying policy with MsgPackMap")
   void testApplyPolicyWithMsgPackMap() {
     MsgPackMap msgPackMap = MsgPackMap.newInstance();
-    msgPackMap.putInteger(CoreConstant.DEFAULT_KEY_DATAGRAM_ROUTING_ID, 7);
+    msgPackMap.putInteger(DefaultDatagramPacketPolicy.DEFAULT_KEY_DATAGRAM_ROUTING_ID, 7);
     MsgPackMap messageData = MsgPackMap.newInstance();
     messageData.putString("foo", "bar");
-    msgPackMap.putMsgPackMap(CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA, messageData);
+    msgPackMap.putMsgPackMap(DefaultDatagramPacketPolicy.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA, messageData);
 
     DefaultDatagramPacketPolicy policy = new DefaultDatagramPacketPolicy();
-    Pair<Integer, DataCollection> result = policy.applyPolicy(msgPackMap);
+    DecodedDatagram result = policy.applyPolicy(msgPackMap);
 
-    assertEquals(7, result.getLeft());
-    assertEquals(messageData, result.getRight());
+    assertEquals(7, result.routingId());
+    assertEquals(messageData, result.payload());
   }
 
   /**
@@ -114,8 +113,25 @@ class DefaultDatagramPacketPolicyTest {
   @DisplayName("Test applying policy with empty data")
   void testApplyPolicyWithEmptyData() {
     DefaultDatagramPacketPolicy policy = new DefaultDatagramPacketPolicy();
-    Pair<Integer, DataCollection> result = policy.applyPolicy(ZeroUtility.newZeroMap());
-    assertNull(result.getLeft());
-    assertNull(result.getRight());
+    DecodedDatagram result = policy.applyPolicy(ZeroUtility.newZeroMap());
+    assertNull(result.routingId());
+    assertNull(result.payload());
+  }
+
+  /**
+   * Tests dEFAULT_KEY_DATAGRAM_ROUTING_ID constant value.
+   */
+  @Test
+  @DisplayName("Test DEFAULT_KEY_DATAGRAM_ROUTING_ID constant value")
+  void testDefaultKeyDatagramRoutingIdConstant() {
+    assertEquals("u", DefaultDatagramPacketPolicy.DEFAULT_KEY_DATAGRAM_ROUTING_ID);
+  }
+  /**
+   * Tests dEFAULT_KEY_DATAGRAM_MESSAGE_DATA constant value.
+   */
+  @Test
+  @DisplayName("Test DEFAULT_KEY_DATAGRAM_MESSAGE_DATA constant value")
+  void testDefaultKeyDatagramMessageDataConstant() {
+    assertEquals("d", DefaultDatagramPacketPolicy.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA);
   }
 }

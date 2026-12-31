@@ -25,10 +25,11 @@ THE SOFTWARE.
 package com.tenio.core.network.entity.outbound.packet;
 
 import com.tenio.common.data.DataType;
+import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-
 import java.util.Collection;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Represents the smallest unit of data transfer from the server to clients.
@@ -50,28 +51,67 @@ import java.util.Collection;
  * @see TransportKind
  * @see ReliableConnection
  */
-public interface Packet {
+public final class Packet implements Comparable<Packet> {
+
+    private static final AtomicLong ID_COUNTER = new AtomicLong(1L);
+
+    /**
+     * Carries the options and deadline used to select the packet delivery policy.
+     */
+    private record Delivery(DeliveryOptions options, long deadline) {
+    }
+
+    private final long id;
+    private final long createdTime;
+    private byte[] data;
+    private DataType dataType;
+    private boolean encrypted;
+    private boolean lengthPrefixed;
+    private TransportKind transportKind;
+    private Delivery delivery;
+    private int originalSize;
+    private Collection<ReliableConnection> recipients;
+    private byte[] fragmentBuffer;
+    private boolean last;
+
+    /**
+     * Creates packet.
+     *
+     */
+    public Packet() {
+        id = ID_COUNTER.getAndIncrement();
+        createdTime = TimeUtility.currentTimeMillis();
+        transportKind = TransportKind.UNKNOWN;
+    }
+
 
     /**
      * Retrieves the unique ID of packet.
      *
      * @return the unique {@code long} value ID of packet
      */
-    long getId();
+    public long getId() {
+        return id;
+    }
 
     /**
      * Retrieves data of binaries conveyed by the packet.
      *
      * @return data of {@code byte} array conveyed by the packet
      */
-    byte[] getData();
+    public byte[] getData() {
+        return data;
+    }
 
     /**
      * Puts data of binaries into the packet.
      *
      * @param binaries data of {@code byte} array conveyed by the packet
      */
-    void setData(byte[] binaries);
+    public void setData(byte[] binaries) {
+        data = binaries;
+        originalSize = binaries.length;
+    }
 
     /**
      * Retrieves the data type of packet.
@@ -79,7 +119,9 @@ public interface Packet {
      * @return the {@link DataType} using by the packet
      * @since 0.6.7
      */
-    DataType getDataType();
+    public DataType getDataType() {
+        return dataType;
+    }
 
     /**
      * Sets data type of packet.
@@ -87,28 +129,36 @@ public interface Packet {
      * @param dataType the {@link DataType} using by the packet
      * @since 0.6.7
      */
-    void setDataType(DataType dataType);
+    public void setDataType(DataType dataType) {
+        this.dataType = dataType;
+    }
 
     /**
      * Returns the resolved framing kind of a queued packet.
      *
      * @return the {@link TransportKind} using by the packet
      */
-    TransportKind getTransportKind();
+    public TransportKind getTransportKind() {
+        return transportKind;
+    }
 
     /**
      * Sets the framing kind selected by the owning endpoint, not the wire header.
      *
-     * @param transportKind the {@link TransportKind} using by the packet
+     * @param type the {@link TransportKind} using by the packet
      */
-    void setTransportKind(TransportKind transportKind);
+    public void setTransportKind(TransportKind type) {
+        transportKind = type;
+    }
 
     /**
      * Determines whether the packet data is encrypted.
      *
      * @return {@code true} if the packet data is encrypted, otherwise returns {@code false}
      */
-    boolean needsEncrypted();
+    public boolean needsEncrypted() {
+        return encrypted;
+    }
 
     /**
      * Marks the packet data is encrypted or not.
@@ -116,7 +166,9 @@ public interface Packet {
      * @param encrypted is set to {@code true} if the packet data is encrypted, otherwise
      *                  {@code false}
      */
-    void needsEncrypted(boolean encrypted);
+    public void needsEncrypted(boolean encrypted) {
+        this.encrypted = encrypted;
+    }
 
     /**
      * Determines whether the packet needs length prefixed value for its data.
@@ -125,7 +177,9 @@ public interface Packet {
      * otherwise returns {@code false}
      * @since 0.6.7
      */
-    boolean hasLengthPrefixed();
+    public boolean hasLengthPrefixed() {
+        return lengthPrefixed;
+    }
 
     /**
      * Marks the packet to have data length prefixed or not.
@@ -134,7 +188,9 @@ public interface Packet {
      *                       {@code false}
      * @since 0.6.7
      */
-    void hasLengthPrefixed(boolean lengthPrefixed);
+    public void hasLengthPrefixed(boolean lengthPrefixed) {
+        this.lengthPrefixed = lengthPrefixed;
+    }
 
     /**
      * Retrieves a collection of connections which play roles as recipients.
@@ -142,7 +198,9 @@ public interface Packet {
      * @return an unmodifiable collection of {@link ReliableConnection}s and this can be empty
      * @see Collection
      */
-    Collection<ReliableConnection> getRecipients();
+    public Collection<ReliableConnection> getRecipients() {
+        return recipients;
+    }
 
     /**
      * Sets a collection of connections which play roles as recipients.
@@ -150,21 +208,27 @@ public interface Packet {
      * @param recipients a collection of {@link ReliableConnection}s and this can be empty
      * @see Collection
      */
-    void setRecipients(Collection<ReliableConnection> recipients);
+    public void setRecipients(Collection<ReliableConnection> recipients) {
+        this.recipients = recipients;
+    }
 
     /**
      * Retrieves the creation time of packet in milliseconds.
      *
      * @return the creation time in milliseconds ({@code long} value)
      */
-    long getCreatedTime();
+    public long getCreatedTime() {
+        return createdTime;
+    }
 
     /**
      * Retrieves the real size of packet's data in bytes.
      *
      * @return the real packet's data size in {@code integer} value of bytes
      */
-    int getOriginalSize();
+    public int getOriginalSize() {
+        return originalSize;
+    }
 
     /**
      * Reports whether this packet uses ordered stream framing.
@@ -172,7 +236,9 @@ public interface Packet {
      * @return {@code true} if the framing kind is STREAM, otherwise
      * {@code false}
      */
-    boolean isStream();
+    public boolean isStream() {
+        return transportKind == TransportKind.STREAM;
+    }
 
     /**
      * Reports whether this packet uses datagram delivery.
@@ -180,14 +246,18 @@ public interface Packet {
      * @return {@code true} if the framing kind is DATAGRAM, otherwise
      * {@code false}
      */
-    boolean isDatagram();
+    public boolean isDatagram() {
+        return transportKind == TransportKind.DATAGRAM;
+    }
 
     /**
      * Retrieves the rest of sending binaries from the packet's data.
      *
      * @return the rest of sending {@code byte} array from the packet's data
      */
-    byte[] getFragmentBuffer();
+    public byte[] getFragmentBuffer() {
+        return fragmentBuffer;
+    }
 
     /**
      * Updates the rest of sending binaries from the packet's data. The data may not be sent at
@@ -195,7 +265,9 @@ public interface Packet {
      *
      * @param binaries the rest of sending {@code byte} array from the packet's data
      */
-    void setFragmentBuffer(byte[] binaries);
+    public void setFragmentBuffer(byte[] binaries) {
+        fragmentBuffer = binaries;
+    }
 
     /**
      * Determines whether the packet's data is fragmented.
@@ -203,7 +275,9 @@ public interface Packet {
      * @return {@code true} if there is fragmented binaries data waiting to send (In case, the
      * packet's data could not be sent at once), otherwise returns {@code false}
      */
-    boolean isFragmented();
+    public boolean isFragmented() {
+        return fragmentBuffer != null;
+    }
 
     /**
      * Determines whether the packet is the last one or not. In case this is the last sent packet,
@@ -212,7 +286,9 @@ public interface Packet {
      * @return {@code true} if the packet is the last sent one, otherwise returns {@code false}
      * @since 0.5.0
      */
-    boolean isMarkedAsLast();
+    public boolean isMarkedAsLast() {
+        return last;
+    }
 
     /**
      * Marks this packet as the last one. After sending it, the connection will be closed.
@@ -220,14 +296,9 @@ public interface Packet {
      * @param markedAsLast determines if the packet is the last one or not
      * @since 0.5.0
      */
-    void setMarkedAsLast(boolean markedAsLast);
-
-    /**
-     * Retrieves the Packet's clone instance.
-     *
-     * @return the {@link Packet}'s clone instance
-     */
-    Packet deepCopy();
+    public void setMarkedAsLast(boolean markedAsLast) {
+        this.last = markedAsLast;
+    }
 
     /**
      * Returns the delivery policy for this packet while it waits for transmission.
@@ -235,7 +306,9 @@ public interface Packet {
      * @return queued-message behavior, or null for basic FIFO without expiry or replacement;
      * congestion admission is determined separately by the outbound queue policy
      */
-    DeliveryOptions getDeliveryOptions();
+    public DeliveryOptions getDeliveryOptions() {
+        return delivery == null ? null : delivery.options();
+    }
 
     /**
      * Sets delivery options before publishing this packet to writers. A nonzero TTL starts
@@ -244,12 +317,82 @@ public interface Packet {
      *
      * @param options the delivery options, or null to retain basic FIFO behavior
      */
-    void setDeliveryOptions(DeliveryOptions options);
+    public void setDeliveryOptions(DeliveryOptions options) {
+        delivery = options == null
+                ? null
+                : new Delivery(options, options.timeToLive().isZero()
+                ? 0
+                : System.nanoTime() + options.timeToLive().toNanos()
+        );
+    }
 
     /**
      * Returns the expiration deadline in nanoseconds on the monotonic clock.
      *
      * @return monotonic expiry deadline, or zero for no expiry
      */
-    long getDeliveryDeadlineNanos();
+    public long getDeliveryDeadlineNanos() {
+        return delivery == null ? 0 : delivery.deadline();
+    }
+
+    @Override
+    public boolean equals(Object object) {
+        return (object instanceof Packet packet) && (getId() == packet.getId());
+    }
+
+    /**
+     * It is generally necessary to override the <b>hashCode</b> method whenever
+     * equals method is overridden, to maintain the general contract for the
+     * hashCode method, which states that equal objects must have equal hash codes.
+     *
+     * @see <a href="https://imgur.com/x6rEAZE">Formula</a>
+     */
+    @Override
+    public int hashCode() {
+        return Long.hashCode(id);
+    }
+
+    @Override
+    public int compareTo(Packet packet2) {
+        Packet packet1 = this;
+        return Long.compare(packet2.getId(), packet1.getId());
+    }
+
+    @Override
+    public String toString() {
+        return "Packet{" +
+                "id=" + id +
+                ", createdTime=" + createdTime +
+                ", data(bytes)=" + (data != null ? data.length : "null") +
+                ", dataType=" + dataType +
+                ", encrypted=" + encrypted +
+                ", lengthPrefixed=" + lengthPrefixed +
+                ", transportKind=" + transportKind +
+                ", delivery=" + delivery +
+                ", originalSize=" + originalSize +
+                ", recipientCount=" + (recipients == null ? 0 : recipients.size()) +
+                ", last=" + last +
+                ", fragmentBuffer(bytes)=" + (fragmentBuffer != null ? fragmentBuffer.length : "null") +
+                '}';
+    }
+
+    /**
+     * Creates a new packet identity carrying the same outgoing payload and delivery metadata.
+     * The payload and recipient buffers are shared; callers must preserve their ownership.
+     *
+     * @return the new packet instance
+     */
+    public Packet deepCopy() {
+        Packet packet = new Packet();
+        packet.setDataType(dataType);
+        packet.setData(data);
+        packet.setFragmentBuffer(fragmentBuffer);
+        packet.needsEncrypted(encrypted);
+        packet.hasLengthPrefixed(lengthPrefixed);
+        packet.setRecipients(recipients);
+        packet.setTransportKind(transportKind);
+        packet.setMarkedAsLast(last);
+        packet.delivery = delivery;
+        return packet;
+    }
 }

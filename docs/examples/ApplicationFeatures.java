@@ -40,6 +40,8 @@ import java.util.Set;
 @EventHandler(profile = "capabilities-example")
 public final class ApplicationFeatures extends AbstractHandler implements EventServerInitialization {
 
+    /** Owns the example room's application state mutations and snapshots. */
+    private final Object stateLock = new Object();
     private Room room;
     private ReplicatedState state;
 
@@ -76,4 +78,12 @@ public final class ApplicationFeatures extends AbstractHandler implements EventS
     public ReplicatedState state() {
         return state;
     }
+
+    /**
+     * @return the shared application state lock for this demonstration room
+     */
+    public Object stateLock() {
+        return stateLock;
+    }
+
 }

@@ -41,15 +41,16 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportApplication;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportDatagram;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportEcho;
+import com.tenio.core.fixture.transportlauncher.ConfiguredTransportExtensions;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportCommandPolicy;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportOrderedCommand;
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportRecovery;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.codec.CodecUtility;
-import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
-import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
-import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
+import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
+import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
+import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.jetty.engine.JettyHttpServer;
 import com.tenio.core.entity.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.TransportProvider;
@@ -835,6 +836,39 @@ class ConfiguredTransportLauncherTest {
     assertClosed(ports.websocket());
   }
 
+  /**
+   * Verifies an independently registered application filter with a real admitted and refused connection,
+   * and exact identity of custom Player and Room subclasses registered through the public API.
+   *
+   * @throws Exception if a fixture operation fails
+   */
+  @Test
+  void applicationFilterAndCustomEntitiesRemainExtensible() throws Exception {
+    var ports = Ports.allocate();
+    var xml = writeConfiguration(ports, 0);
+    try (var child = launch(ports, xml, true, "--profile=default,extension-fixture",
+        "--max-connections-per-ip=2")) {
+      child.awaitLine(READY + "named-stream:nio-tcp:2048");
+      child.awaitLine("CUSTOM_FILTER_CONFIGURED 2");
+      try (var survivor = connect(ports.tcp())) {
+        exchangeTcp(survivor, "custom-extension-player", "nio-tcp");
+        child.awaitLine("CUSTOM_FILTER_RESULT SUCCESS");
+        child.awaitLine("CUSTOM_ENTITIES_REGISTERED");
+        try (var rejected = connect(ports.tcp())) {
+          assertPeerClosed(rejected);
+        }
+        child.awaitLine("CUSTOM_FILTER_RESULT REACHED_MAX_CONNECTION_PER_IP");
+        child.awaitLine("CONFIGURED_TRANSPORT_REFUSED provider=nio-tcp remote=" + HOST);
+      }
+      child.drain();
+      try (var replacement = connect(ports.tcp())) {
+        exchangeTcp(replacement, "custom-filter-slot-reused", "nio-tcp");
+      }
+      child.stop();
+    }
+    assertClosed(ports.tcp());
+  }
+
   /** Requires transport termination, without any application reply, after a valid first frame. */
   private static void verifyAddressRefusedWebSocket(int port) throws Exception {
     var terminal = new CompletableFuture<Void>();
@@ -1187,7 +1221,7 @@ class ConfiguredTransportLauncherTest {
     byte[] bytes = input.readNBytes(size);
     assertEquals(size, bytes.length);
     assertFalse(CodecUtility.decodeFirstHeaderByte(bytes[0]).hasLengthPrefixed());
-    return (MsgPackMap) new BinaryPacketDecoderImpl().decode(bytes);
+    return (MsgPackMap) new BinaryPacketDecoder().decode(bytes);
   }
 
   /**
@@ -2388,7 +2422,7 @@ class ConfiguredTransportLauncherTest {
 
     private static MsgPackMap decodeWebMap(byte[] bytes) {
       assertFalse(CodecUtility.decodeFirstHeaderByte(bytes[0]).hasLengthPrefixed());
-      return (MsgPackMap) new BinaryPacketDecoderImpl().decode(bytes);
+      return (MsgPackMap) new BinaryPacketDecoder().decode(bytes);
     }
 
     private void awaitPeerClosed() throws Exception {
@@ -2494,7 +2528,7 @@ class ConfiguredTransportLauncherTest {
     udp.receive(packet);
     byte[] bytes = Arrays.copyOf(packet.getData(), packet.getLength());
     assertFalse(CodecUtility.decodeFirstHeaderByte(bytes[0]).hasLengthPrefixed());
-    return (ZeroMap) new BinaryPacketDecoderImpl().decode(bytes);
+    return (ZeroMap) new BinaryPacketDecoder().decode(bytes);
   }
 
   /**
@@ -2534,7 +2568,7 @@ class ConfiguredTransportLauncherTest {
     assertTrue(size > 0 && size < 4096);
     byte[] bytes = input.readNBytes(size);
     assertEquals(size, bytes.length);
-    return (ZeroMap) new BinaryPacketDecoderImpl().decode(header, bytes);
+    return (ZeroMap) new BinaryPacketDecoder().decode(header, bytes);
   }
 
   private static void exchangeWebSocket(int port, String proof) throws Exception {
@@ -2609,7 +2643,7 @@ class ConfiguredTransportLauncherTest {
         }
         byte[] bytes = reply.get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
         assertFalse(CodecUtility.decodeFirstHeaderByte(bytes[0]).hasLengthPrefixed());
-        var data = (MsgPackMap) new BinaryPacketDecoderImpl().decode(bytes);
+        var data = (MsgPackMap) new BinaryPacketDecoder().decode(bytes);
         assertEquals(proof, data.getString("proof"));
         assertEquals("websocket", data.getString("route"));
         assertEquals("netty-websocket", data.getString("messageProvider"));
@@ -2682,11 +2716,11 @@ class ConfiguredTransportLauncherTest {
   }
 
   private static byte[] encode(DataCollection value, boolean lengthPrefixed) {
-    var packet = PacketImpl.newInstance();
+    var packet = new Packet();
     packet.hasLengthPrefixed(lengthPrefixed);
     packet.setDataType(value.getType());
     packet.setData(value.toBinaries());
-    return new BinaryPacketEncoderImpl().encode(packet).getData();
+    return new BinaryPacketEncoder().encode(packet).getData();
   }
 
   /**
@@ -2794,7 +2828,8 @@ class ConfiguredTransportLauncherTest {
     for (Class<?> fixture : List.of(ConfiguredTransportApplication.class,
         ConfiguredTransportEcho.class, ConfiguredTransportDatagram.class,
         ConfiguredTransportRecovery.class, ConfiguredTransportCommandPolicy.class,
-        ConfiguredTransportOrderedCommand.class)) {
+        ConfiguredTransportOrderedCommand.class, ConfiguredTransportExtensions.class,
+        ConfiguredTransportExtensions.CustomPlayer.class, ConfiguredTransportExtensions.CustomRoom.class)) {
       String resource = fixture.getName().replace('.', '/') + ".class";
       Path target = classes.resolve(resource);
       Files.createDirectories(target.getParent());

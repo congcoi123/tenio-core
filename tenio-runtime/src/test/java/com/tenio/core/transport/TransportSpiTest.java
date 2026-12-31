@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.tenio.core.transport.api.DefaultTransportRegistry;
+import com.tenio.core.transport.api.TransportProviderRegistry;
 import com.tenio.core.transport.api.TransportProvider;
 import com.tenio.core.transport.api.TransportServer;
 import com.tenio.core.transport.capability.TransportCapabilities;
@@ -55,7 +55,7 @@ class TransportSpiTest {
    */
   @Test
   void registryFindsRegisteredProvider() {
-    var registry = new DefaultTransportRegistry();
+    var registry = new TransportProviderRegistry();
     TransportProvider provider = provider("test");
 
     registry.register(provider);
@@ -69,7 +69,7 @@ class TransportSpiTest {
    */
   @Test
   void registryRejectsDuplicateProviderIds() {
-    var registry = new DefaultTransportRegistry();
+    var registry = new TransportProviderRegistry();
     registry.register(provider("test"));
 
     assertThrows(IllegalArgumentException.class, () -> registry.register(provider("test")));
@@ -80,7 +80,7 @@ class TransportSpiTest {
    */
   @Test
   void registryReturnsProvidersInIdentifierOrder() {
-    var registry = new DefaultTransportRegistry();
+    var registry = new TransportProviderRegistry();
     registry.register(provider("zeta"));
     registry.register(provider("alpha"));
 
@@ -92,7 +92,7 @@ class TransportSpiTest {
    */
   @Test
   void registryReturnsEmptyForUnknownOrNullId() {
-    var registry = new DefaultTransportRegistry();
+    var registry = new TransportProviderRegistry();
 
     assertFalse(registry.find("missing").isPresent());
     assertFalse(registry.find(null).isPresent());

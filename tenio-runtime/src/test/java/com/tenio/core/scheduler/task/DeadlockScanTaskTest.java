@@ -64,7 +64,7 @@ class DeadlockScanTaskTest {
    */
   @BeforeEach
   void setUp() {
-    task = DeadlockScanTask.newInstance();
+    task = new DeadlockScanTask();
   }
 
   /**
@@ -73,7 +73,7 @@ class DeadlockScanTaskTest {
   @Test
   @DisplayName("Test creating a new instance")
   void testNewInstance() {
-    assertNotNull(DeadlockScanTask.newInstance());
+    assertNotNull(new DeadlockScanTask());
   }
 
   /**

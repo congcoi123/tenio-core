@@ -26,94 +26,158 @@ package com.tenio.core.entity;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
 
 /**
- * Represents an abstract channel entity used for player communication and notifications.
- * This class provides a foundation for implementing different types of communication channels
- * in the game server.
+ * Framework-owned player subscription channel with a concurrent membership map.
+ * Membership notifications are provided by the owning runtime at construction.
+ * Application users receive registered channels through the server API and channel events.
  *
- * <p>Key features:
- * <ul>
- *   <li>Player notification management</li>
- *   <li>Channel membership tracking</li>
- *   <li>Message broadcasting capabilities</li>
- *   <li>Channel state management</li>
- * </ul>
- *
- * <p>Thread safety: Implementations of this class should be thread-safe
- * as they may be accessed from multiple threads concurrently.
- *
- * @see Player
- * @since 0.6.3
+ * @since 2.0.0
  */
-public interface Channel {
+public final class Channel {
 
-    /**
-     * Retrieves the channel's id.
-     *
-     * @return the channel's id
-     */
-    String getId();
+  private final String id;
+  private final Map<String, Player> players;
+  private final BiConsumer<Channel, Player> subscribed;
+  private final BiConsumer<Channel, Player> unsubscribed;
+  private volatile String description;
 
-    /**
-     * Retrieves the channel's description.
-     *
-     * @return the channel's description
-     */
-    String getDescription();
+  /**
+   * Creates a framework channel with explicit membership notifications.
+   *
+   * @param id channel identity
+   * @param description channel description
+   * @param subscribed notification after a player subscribes
+   * @param unsubscribed notification after a player unsubscribes
+   */
+  public Channel(String id, String description, BiConsumer<Channel, Player> subscribed,
+                 BiConsumer<Channel, Player> unsubscribed) {
+    this.id = id;
+    this.subscribed = Objects.requireNonNull(subscribed);
+    this.unsubscribed = Objects.requireNonNull(unsubscribed);
+    this.description = description;
+    players = new ConcurrentHashMap<>();
+  }
 
-    /**
-     * Sets description to the channel.
-     *
-     * @param description the description
-     */
-    void setDescription(String description);
+  /**
+   * Retrieves the channel's id.
+   *
+   * @return the channel's id
+   */
+  public String getId() {
+    return id;
+  }
 
-    /**
-     * Retrieves the players who are subscribing the channel.
-     *
-     * @return a {@link Map} of {@link Player} instances
-     */
-    Map<String, Player> getPlayers();
+  /**
+   * Retrieves the channel's description.
+   *
+   * @return the channel's description
+   */
+  public String getDescription() {
+    return description;
+  }
 
-    /**
-     * Retrieves the snapshot of subscribing players.
-     *
-     * @return a {@link List} of {@link Player} instance
-     */
-    List<Player> getReadonlyPlayers();
+  /**
+   * Sets description to the channel.
+   *
+   * @param description the description
+   */
+  public void setDescription(String description) {
+    this.description = description;
+  }
 
-    /**
-     * Retrieves the current number of subscribing players.
-     *
-     * @return the current number of subscribing players
-     */
-    int countPlayer();
+  /**
+   * Retrieves the players who are subscribing the channel.
+   *
+   * @return a {@link Map} of {@link Player} instances
+   */
+  public Map<String, Player> getPlayers() {
+    return players;
+  }
 
-    /**
-     * Determines whether a player is subscribing the channel.
-     *
-     * @param playerIdentity the player's identity value
-     * @return {@code true} if the player is subscribing the channel, otherwise returns {@code false}
-     */
-    boolean containsPlayer(String playerIdentity);
+  /**
+   * Retrieves the snapshot of subscribing players.
+   *
+   * @return a {@link List} of {@link Player} instance
+   */
+  public List<Player> getReadonlyPlayers() {
+    return players.values().stream().toList();
+  }
 
-    /**
-     * Adds a player into the subscribing management.
-     *
-     * @param player an instance of {@link Player}
-     */
-    void addPlayer(Player player);
+  /**
+   * Retrieves the current number of subscribing players.
+   *
+   * @return the current number of subscribing players
+   */
+  public int countPlayer() {
+    return players.size();
+  }
 
-    /**
-     * Removes a player from the subscribing management.
-     *
-     * @param player an instance of {@link Player}
-     */
-    void removePlayer(Player player);
+  /**
+   * Determines whether a player is subscribing the channel.
+   *
+   * @param playerIdentity the player's identity value
+   * @return {@code true} if the player is subscribing the channel, otherwise returns {@code false}
+   */
+  public boolean containsPlayer(String playerIdentity) {
+    return players.containsKey(playerIdentity);
+  }
 
-    /**
-     * Removes all players from the subscribing management.
-     */
-    void removePlayers();
+  /**
+   * Adds a player into the subscribing management.
+   *
+   * @param player an instance of {@link Player}
+   */
+  public void addPlayer(Player player) {
+    players.put(player.getIdentity(), player);
+    subscribed.accept(this, player);
+  }
+
+  /**
+   * Removes a player from the subscribing management.
+   *
+   * @param player an instance of {@link Player}
+   */
+  public void removePlayer(Player player) {
+    players.remove(player.getIdentity());
+    unsubscribed.accept(this, player);
+  }
+
+  /**
+   * Removes all players from the subscribing management.
+   */
+  public void removePlayers() {
+    var iterator = players.values().iterator();
+    while (iterator.hasNext()) {
+      var player = iterator.next();
+      iterator.remove();
+      unsubscribed.accept(this, player);
+    }
+  }
+
+  @Override
+  public boolean equals(Object o) {
+    if (o == null || getClass() != o.getClass()) {
+      return false;
+    }
+    Channel channel = (Channel) o;
+    return Objects.equals(id, channel.id);
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hashCode(id);
+  }
+
+  @Override
+  public String toString() {
+    return "Channel{" +
+        "id='" + id + '\'' +
+        ", description='" + description + '\'' +
+        ", playerCount=" + players.size() +
+        '}';
+  }
 }

@@ -53,7 +53,7 @@ class PacketHeaderTest {
   @Test
   @DisplayName("newInstance returns a non-null PacketHeader")
   void testNewInstanceNotNull() {
-    assertNotNull(PacketHeader.newInstance(false, false, false, false, DataType.ZERO));
+    assertNotNull(new PacketHeader(false, false, false, false, DataType.ZERO));
   }
 
   /**
@@ -63,7 +63,7 @@ class PacketHeaderTest {
   @DisplayName("newInstance with null DataType throws IllegalArgumentException")
   void testNewInstanceNullDataTypeThrows() {
     assertThrows(IllegalArgumentException.class,
-        () -> PacketHeader.newInstance(false, false, false, false, null));
+        () -> new PacketHeader(false, false, false, false, null));
   }
 
   /**
@@ -72,7 +72,7 @@ class PacketHeaderTest {
   @Test
   @DisplayName("hasLengthPrefixed returns true when set")
   void testHasLengthPrefixed() {
-    var header = PacketHeader.newInstance(true, false, false, false, DataType.ZERO);
+    var header = new PacketHeader(true, false, false, false, DataType.ZERO);
     assertTrue(header.hasLengthPrefixed());
   }
 
@@ -82,7 +82,7 @@ class PacketHeaderTest {
   @Test
   @DisplayName("hasLengthPrefixed returns false when not set")
   void testHasLengthPrefixedFalse() {
-    var header = PacketHeader.newInstance(false, false, false, false, DataType.ZERO);
+    var header = new PacketHeader(false, false, false, false, DataType.ZERO);
     assertFalse(header.hasLengthPrefixed());
   }
 
@@ -92,7 +92,7 @@ class PacketHeaderTest {
   @Test
   @DisplayName("isCompressed returns true when set")
   void testIsCompressed() {
-    var header = PacketHeader.newInstance(false, true, false, false, DataType.ZERO);
+    var header = new PacketHeader(false, true, false, false, DataType.ZERO);
     assertTrue(header.isCompressed());
   }
 
@@ -102,7 +102,7 @@ class PacketHeaderTest {
   @Test
   @DisplayName("isBigSized returns true when set")
   void testIsBigSized() {
-    var header = PacketHeader.newInstance(false, false, true, false, DataType.ZERO);
+    var header = new PacketHeader(false, false, true, false, DataType.ZERO);
     assertTrue(header.isBigSized());
   }
 
@@ -112,7 +112,7 @@ class PacketHeaderTest {
   @Test
   @DisplayName("isEncrypted returns true when set")
   void testIsEncrypted() {
-    var header = PacketHeader.newInstance(false, false, false, true, DataType.ZERO);
+    var header = new PacketHeader(false, false, false, true, DataType.ZERO);
     assertTrue(header.isEncrypted());
   }
 
@@ -122,7 +122,7 @@ class PacketHeaderTest {
   @Test
   @DisplayName("getDataType returns the DataType passed at creation")
   void testGetDataType() {
-    var header = PacketHeader.newInstance(false, false, false, false, DataType.MSG_PACK);
+    var header = new PacketHeader(false, false, false, false, DataType.MSG_PACK);
     assertEquals(DataType.MSG_PACK, header.getDataType());
   }
 
@@ -132,7 +132,7 @@ class PacketHeaderTest {
   @Test
   @DisplayName("toString contains all field values")
   void testToStringContainsFields() {
-    var header = PacketHeader.newInstance(true, true, true, true, DataType.ZERO);
+    var header = new PacketHeader(true, true, true, true, DataType.ZERO);
     var str = header.toString();
     assertTrue(str.contains("lengthPrefixed=true"));
     assertTrue(str.contains("compressed=true"));

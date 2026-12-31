@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.tenio.core.transport.api.DefaultTransportRegistry;
+import com.tenio.core.transport.api.TransportProviderRegistry;
 import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.api.TransportListener;
 import com.tenio.core.transport.configuration.TransportServerConfig;
@@ -525,7 +525,7 @@ class NioTcpTransportProviderTest {
    */
   @Test
   void explicitlyRegisteredProviderWorksWithManagedEndpoint() throws Exception {
-    var registry = new DefaultTransportRegistry();
+    var registry = new TransportProviderRegistry();
     assertTrue(registry.providers().isEmpty());
     registry.register(PROVIDER);
     var endpoint = new ManagedTransportEndpoint(registry, PROVIDER.id(), config(0), new Probe());

@@ -61,10 +61,8 @@ public final class PlayerIncarnationRegistry {
     public PlayerIncarnation open(String playerId) {
         String key = requireText(playerId, "playerId");
         long generation = generations.incrementAndGet();
-        DefaultPlayerIncarnation incarnation = new DefaultPlayerIncarnation("player:" + key + ":" + generation);
-        incarnation.associate(key);
-        incarnation.transition(PlayerIncarnation.State.CREATED, PlayerIncarnation.State.ACTIVE);
-        Entry entry = new Entry(incarnation, -1, generation, 0);
+        PlayerIncarnation incarnation = new PlayerIncarnation("player:" + key + ":" + generation, key);
+        Entry entry = new Entry(incarnation, null, 0);
         if (entries.putIfAbsent(key, entry) != null) {
             throw new IllegalStateException("Player already has a retained incarnation: " + key);
         }
@@ -97,82 +95,29 @@ public final class PlayerIncarnationRegistry {
                 return current;
             }
             long generation = generations.incrementAndGet();
-            current.incarnation().touch();
             result[0] = new Binding(expected, physicalConnectionId, generation);
-            return new Entry(current.incarnation(), physicalConnectionId, generation, current.recoveryGeneration());
+            return new Entry(current.incarnation(), result[0], current.recoveryGeneration());
         });
         return Optional.ofNullable(result[0]);
     }
 
     /**
-     * Installs the current physical connection owner for an approved player identity.
-     * A retained incarnation is reused unless it is closing or closed.
+     * Detaches only the exact incarnation and physical ownership token.
      *
-     * @param playerId the nonblank application-approved identity
-     * @param physicalConnectionId the physical connection identifier
-     * @return the exact incarnation and physical ownership generation
-     * @throws IllegalArgumentException if the identity is blank
-     * @throws NullPointerException if the identity is null
-     * @throws IllegalStateException if the logical association cannot be established
+     * @param expected the captured physical binding
+     * @return whether that exact owner was detached
      */
-    public Binding bind(String playerId, long physicalConnectionId) {
-        String key = requireText(playerId, "playerId");
-        Entry entry = entries.compute(key, (ignored, current) -> {
-            long generation = generations.incrementAndGet();
-            DefaultPlayerIncarnation logical = current == null
-                    ? new DefaultPlayerIncarnation("player:" + key + ":" + generation) : current.incarnation();
-            if (logical.state() == PlayerIncarnation.State.CLOSED
-                    || logical.state() == PlayerIncarnation.State.CLOSING) {
-                logical = new DefaultPlayerIncarnation("player:" + key + ":" + generation);
-            }
-            if (logical.playerId().isEmpty() && !logical.associate(key)) {
-                throw new IllegalStateException("Unable to associate logical player incarnation");
-            }
-            if (logical.state() == PlayerIncarnation.State.CREATED) {
-                logical.transition(PlayerIncarnation.State.CREATED, PlayerIncarnation.State.ACTIVE);
-            }
-            logical.touch();
-            return new Entry(logical, physicalConnectionId, generation,
-                    current == null ? 0 : current.recoveryGeneration());
-        });
-        return new Binding(entry.incarnation(), physicalConnectionId, entry.generation());
-    }
-
-    /**
-     * Detaches only the current physical connection generation.
-     *
-     * @param playerId the nonblank player identity
-     * @param physicalConnectionId the physical connection identifier
-     * @param generation the generation returned when binding
-     * @return whether the exact owner was detached
-     * @throws IllegalArgumentException if the identity is blank
-     * @throws NullPointerException if the identity is null
-     */
-    public boolean unbind(String playerId, long physicalConnectionId, long generation) {
-        String key = requireText(playerId, "playerId");
+    public boolean unbind(Binding expected) {
+        Objects.requireNonNull(expected, "expected");
         boolean[] detached = {false};
-        entries.computeIfPresent(key, (ignored, current) -> {
-            if (current.physicalConnectionId() != physicalConnectionId || current.generation() != generation) {
+        entries.computeIfPresent(expected.incarnation().playerId(), (ignored, current) -> {
+            if (!expected.equals(current.binding())) {
                 return current;
             }
             detached[0] = true;
-            return new Entry(current.incarnation(), -1, current.generation(), current.recoveryGeneration());
+            return new Entry(current.incarnation(), null, current.recoveryGeneration());
         });
         return detached[0];
-    }
-
-    /**
-     * Closes and removes a detached incarnation.
-     *
-     * @param playerId the nonblank player identity
-     * @return whether a detached incarnation was removed
-     * @throws IllegalArgumentException if the identity is blank
-     * @throws NullPointerException if the identity is null
-     */
-    public boolean close(String playerId) {
-        String key = requireText(playerId, "playerId");
-        Entry entry = entries.get(key);
-        return entry != null && close(key, entry.incarnation());
     }
 
     /**
@@ -189,12 +134,22 @@ public final class PlayerIncarnationRegistry {
         String key = requireText(playerId, "playerId");
         Objects.requireNonNull(expected, "expected");
         Entry entry = entries.get(key);
-        if (entry == null || entry.incarnation() != expected || entry.physicalConnectionId() >= 0
-                || !entries.remove(key, entry)) {
+        if (entry == null || entry.incarnation() != expected || entry.binding() != null) {
             return false;
         }
-        closeState(entry.incarnation());
-        return true;
+        boolean[] removed = {false};
+        entries.computeIfPresent(key, (ignored, current) -> {
+            // A detach/rebind/detach cycle can produce equivalent values but is a new entry.
+            if (current != entry) {
+                return current;
+            }
+            removed[0] = true;
+            return null;
+        });
+        if (removed[0]) {
+            entry.incarnation().close();
+        }
+        return removed[0];
     }
 
     /**
@@ -205,35 +160,9 @@ public final class PlayerIncarnationRegistry {
     public void shutdown() {
         entries.forEach((key, entry) -> {
             if (entries.remove(key, entry)) {
-                closeState(entry.incarnation());
+                entry.incarnation().close();
             }
         });
-    }
-
-    private static void closeState(DefaultPlayerIncarnation incarnation) {
-        while (true) {
-            PlayerIncarnation.State state = incarnation.state();
-            if (state == PlayerIncarnation.State.CLOSED) {
-                return;
-            }
-            PlayerIncarnation.State next = state == PlayerIncarnation.State.CLOSING ? PlayerIncarnation.State.CLOSED : PlayerIncarnation.State.CLOSING;
-            incarnation.transition(state, next);
-        }
-    }
-
-    /**
-     * Claims recovery for the current Player incarnation. The token can be used
-     * across physical replacements but not across permanent close and recreation.
-     *
-     * @param playerId the nonblank player identity
-     * @return the exact claim, or empty when no active incarnation is available
-     * @throws IllegalArgumentException if the identity is blank
-     * @throws NullPointerException if the identity is null
-     */
-    public Optional<RecoveryBinding> claimRecovery(String playerId) {
-        String key = requireText(playerId, "playerId");
-        Entry entry = entries.get(key);
-        return entry == null ? Optional.empty() : claimRecovery(key, entry.incarnation());
     }
 
     /**
@@ -254,9 +183,8 @@ public final class PlayerIncarnationRegistry {
             if (current.incarnation() == expected
                     && current.incarnation().transition(PlayerIncarnation.State.ACTIVE, PlayerIncarnation.State.RECOVERING)) {
                 long nextRecoveryGeneration = current.recoveryGeneration() + 1;
-                result[0] = new RecoveryBinding(key, current.incarnation(), nextRecoveryGeneration);
-                return new Entry(current.incarnation(), current.physicalConnectionId(), current.generation(),
-                        nextRecoveryGeneration);
+                result[0] = new RecoveryBinding(current.incarnation(), nextRecoveryGeneration);
+                return new Entry(current.incarnation(), current.binding(), nextRecoveryGeneration);
             }
             return current;
         });
@@ -271,7 +199,7 @@ public final class PlayerIncarnationRegistry {
      * @throws NullPointerException if the claim is null
      */
     public boolean finishRecovery(RecoveryBinding claim) {
-        return transitionRecovery(claim, PlayerIncarnation.State.ACTIVE);
+        return endRecovery(claim);
     }
 
     /**
@@ -282,16 +210,16 @@ public final class PlayerIncarnationRegistry {
      * @throws NullPointerException if the claim is null
      */
     public boolean abortRecovery(RecoveryBinding claim) {
-        return transitionRecovery(claim, PlayerIncarnation.State.ACTIVE);
+        return endRecovery(claim);
     }
 
-    private boolean transitionRecovery(RecoveryBinding claim, PlayerIncarnation.State next) {
+    private boolean endRecovery(RecoveryBinding claim) {
         Objects.requireNonNull(claim, "claim");
         boolean[] changed = {false};
-        entries.computeIfPresent(claim.playerId(), (ignored, current) -> {
+        entries.computeIfPresent(claim.incarnation().playerId(), (ignored, current) -> {
             if (current.incarnation() == claim.incarnation()
                     && current.recoveryGeneration() == claim.recoveryGeneration()) {
-                changed[0] = current.incarnation().transition(PlayerIncarnation.State.RECOVERING, next);
+                changed[0] = current.incarnation().transition(PlayerIncarnation.State.RECOVERING, PlayerIncarnation.State.ACTIVE);
             }
             return current;
         });
@@ -308,7 +236,7 @@ public final class PlayerIncarnationRegistry {
      */
     public Optional<PlayerIncarnation> find(String playerId) {
         Entry entry = entries.get(requireText(playerId, "playerId"));
-        return Optional.ofNullable(entry).map(value -> (PlayerIncarnation) value.incarnation());
+        return Optional.ofNullable(entry).map(Entry::incarnation);
     }
 
     /**
@@ -321,8 +249,7 @@ public final class PlayerIncarnationRegistry {
      */
     public Optional<Binding> currentBinding(String playerId) {
         Entry entry = entries.get(requireText(playerId, "playerId"));
-        return entry == null || entry.physicalConnectionId() < 0 ? Optional.empty()
-                : Optional.of(new Binding(entry.incarnation(), entry.physicalConnectionId(), entry.generation()));
+        return entry == null ? Optional.empty() : Optional.ofNullable(entry.binding());
     }
 
     /**
@@ -334,11 +261,22 @@ public final class PlayerIncarnationRegistry {
      */
     public boolean matches(Binding expected) {
         Objects.requireNonNull(expected, "expected");
-        String identity = expected.incarnation().playerId().orElse(null);
-        Entry current = identity == null ? null : entries.get(identity);
-        return current != null && current.incarnation() == expected.incarnation()
-                && current.physicalConnectionId() == expected.physicalConnectionId()
-                && current.generation() == expected.generation();
+        Entry current = entries.get(expected.incarnation().playerId());
+        return current != null && expected.equals(current.binding());
+    }
+
+    /**
+     * Validates current ownership without creating a lookup snapshot or an Optional.
+     *
+     * @param playerId the approved player identity
+     * @param incarnation exact authenticated lifetime
+     * @param physicalConnectionId expected physical owner
+     * @return whether the exact owner is current
+     */
+    public boolean matches(String playerId, PlayerIncarnation incarnation, long physicalConnectionId) {
+        Entry current = entries.get(requireText(playerId, "playerId"));
+        return current != null && current.incarnation() == incarnation && current.binding() != null
+                && current.binding().physicalConnectionId() == physicalConnectionId;
     }
 
     private static String requireText(String value, String name) {
@@ -351,28 +289,26 @@ public final class PlayerIncarnationRegistry {
     }
 
     /**
-     * Mutable registry entry for a incarnation and its physical and recovery generations.
+     * Immutable registry snapshot; the physical binding is reused by readers until ownership changes.
      */
-    private record Entry(DefaultPlayerIncarnation incarnation, long physicalConnectionId, long generation, long recoveryGeneration) {
+    private record Entry(PlayerIncarnation incarnation, Binding binding, long recoveryGeneration) {
     }
 
     /**
      * Immutable token fencing recovery against later Player incarnations.
      *
-     * @param playerId the identity at claim time
      * @param incarnation the incarnation at claim time
      * @param recoveryGeneration the positive recovery claim generation
      * @since 2.0.0
      */
-    public record RecoveryBinding(String playerId, PlayerIncarnation incarnation, long recoveryGeneration) {
+    public record RecoveryBinding(PlayerIncarnation incarnation, long recoveryGeneration) {
         /**
          * Validates the recovery claim token.
          *
-         * @throws NullPointerException if the player identity or incarnation is null
+         * @throws NullPointerException if the incarnation is null
          * @throws IllegalArgumentException if the recovery generation is not positive
          */
         public RecoveryBinding {
-            Objects.requireNonNull(playerId, "playerId");
             Objects.requireNonNull(incarnation, "incarnation");
             if (recoveryGeneration < 1) {
                 throw new IllegalArgumentException("recoveryGeneration must be positive");

@@ -47,7 +47,7 @@ class NetworkReaderStatisticTest {
    */
   @Test
   void testNewInstance() {
-    NetworkReaderStatistic actualNewInstanceResult = NetworkReaderStatistic.newInstance();
+    NetworkReaderStatistic actualNewInstanceResult = new NetworkReaderStatistic();
     actualNewInstanceResult.updateReadBytes(1L);
     actualNewInstanceResult.updateReadDroppedPackets(1L);
     actualNewInstanceResult.updateReadPackets(1L);
@@ -61,7 +61,7 @@ class NetworkReaderStatisticTest {
    */
   @Test
   void testNewInstance2() {
-    NetworkReaderStatistic actualNewInstanceResult = NetworkReaderStatistic.newInstance();
+    NetworkReaderStatistic actualNewInstanceResult = new NetworkReaderStatistic();
     assertEquals(0L, actualNewInstanceResult.getReadBytes());
     assertEquals(0L, actualNewInstanceResult.getReadPackets());
     assertEquals(0L, actualNewInstanceResult.getReadDroppedPackets());
@@ -72,7 +72,7 @@ class NetworkReaderStatisticTest {
    */
   @Test
   void testUpdateReadBytesAccumulates() {
-    NetworkReaderStatistic stat = NetworkReaderStatistic.newInstance();
+    NetworkReaderStatistic stat = new NetworkReaderStatistic();
     stat.updateReadBytes(100L);
     stat.updateReadBytes(200L);
     assertEquals(300L, stat.getReadBytes());
@@ -83,7 +83,7 @@ class NetworkReaderStatisticTest {
    */
   @Test
   void testUpdateReadPacketsAccumulates() {
-    NetworkReaderStatistic stat = NetworkReaderStatistic.newInstance();
+    NetworkReaderStatistic stat = new NetworkReaderStatistic();
     stat.updateReadPackets(5L);
     stat.updateReadPackets(3L);
     assertEquals(8L, stat.getReadPackets());
@@ -94,7 +94,7 @@ class NetworkReaderStatisticTest {
    */
   @Test
   void testUpdateReadDroppedPacketsAccumulates() {
-    NetworkReaderStatistic stat = NetworkReaderStatistic.newInstance();
+    NetworkReaderStatistic stat = new NetworkReaderStatistic();
     stat.updateReadDroppedPackets(2L);
     stat.updateReadDroppedPackets(1L);
     assertEquals(3L, stat.getReadDroppedPackets());
@@ -105,7 +105,7 @@ class NetworkReaderStatisticTest {
    */
   @Test
   void testToStringContainsClassName() {
-    NetworkReaderStatistic stat = NetworkReaderStatistic.newInstance();
+    NetworkReaderStatistic stat = new NetworkReaderStatistic();
     assertNotNull(stat.toString());
     assertTrue(stat.toString().contains("NetworkReaderStatistic"));
   }

@@ -34,6 +34,18 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.DataType;
 import com.tenio.core.admin.PerformanceHistory;
 import com.tenio.core.api.ServerApi;
+import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
+import com.tenio.core.network.datagram.policy.DefaultDatagramPacketPolicy;
+import com.tenio.core.network.security.filter.DefaultConnectionFilter;
+import com.tenio.core.cluster.ClusterClient;
+import com.tenio.core.network.security.filter.ConnectionFilter;
+import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
+import com.tenio.core.network.entity.outbound.packet.Packet;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
+import com.tenio.core.network.codec.encryption.BinaryPacketEncryptor;
+import com.tenio.core.network.codec.compression.BinaryPacketCompressor;
+import com.tenio.core.command.client.ClientCommandPolicy;
 import com.tenio.core.bootstrap.annotation.ClientCommand;
 import com.tenio.core.bootstrap.annotation.EventHandler;
 import com.tenio.core.bootstrap.annotation.Setting;
@@ -69,8 +81,7 @@ import com.tenio.core.network.StreamEndpoint;
 import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.outbound.ConnectionResponse;
 import com.tenio.core.network.entity.outbound.Response;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
@@ -149,6 +160,28 @@ class ModuleBoundaryTest {
                 ? REACTOR.resolve("tenio-transport").resolve(module) : REACTOR.resolve(module);
     }
 
+
+    /**
+     * Confirms every application policy is available without the runtime implementation,
+     * and framework-owned channel and packet values are concrete.
+     */
+    @Test
+    void applicationExtensionContractsLiveInApi() {
+        var apiOrigin = Player.class.getProtectionDomain().getCodeSource().getLocation();
+        for (Class<?> contract : List.of(Player.class, Room.class, ConnectionFilter.class,
+                ClientCommandPolicy.class, DatagramPacketPolicy.class, OutboundQueuePolicy.class,
+                BinaryPacketCompressor.class, BinaryPacketEncryptor.class, ClusterClient.class)) {
+            assertTrue(contract.isInterface(), contract.getName());
+            assertEquals(apiOrigin, contract.getProtectionDomain().getCodeSource().getLocation());
+        }
+        for (Class<?> value : List.of(Channel.class, Packet.class)) {
+            assertTrue(Modifier.isFinal(value.getModifiers()), value.getName());
+            assertEquals(apiOrigin, value.getProtectionDomain().getCodeSource().getLocation());
+        }
+        assertFalse(OutboundQueue.class.isInterface());
+        assertFalse(Network.class.isInterface());
+    }
+
     /**
      * Tests connection exposes metadata but not ownership mutation.
      *
@@ -156,12 +189,18 @@ class ModuleBoundaryTest {
      */
     @Test
     void connectionExposesMetadataButNotOwnershipMutation() throws Exception {
-        for (String name : List.of("associate", "transition", "touch")) {
+        for (String name : List.of("associate", "transition", "touch", "putAttribute", "removeAttribute", "attributes", "lastActivity", "close")) {
             assertFalse(Arrays.stream(PlayerIncarnation.class.getMethods()).anyMatch(method -> method.getName().equals(name)));
         }
-        assertNotNull(PlayerIncarnation.class.getMethod("putAttribute", String.class, String.class));
-        assertNotNull(PlayerIncarnation.class.getMethod("removeAttribute", String.class));
-        assertFalse(Modifier.isPublic(Class.forName("com.tenio.core.entity.internal.DefaultPlayerIncarnation").getModifiers()));
+        assertTrue(Modifier.isFinal(PlayerIncarnation.class.getModifiers()));
+        assertThrows(ClassNotFoundException.class, () -> Class.forName("com.tenio.core.entity.internal.DefaultPlayerIncarnation"));
+        for (String retired : List.of("com.tenio.core.server.core.ConnectionLifecycleImpl",
+                "com.tenio.core.network.ingress.BaseIoHandler",
+                "com.tenio.core.network.ingress.implement.AbstractIoHandler",
+                "com.tenio.core.network.ingress.implement.DatagramIoHandlerImpl")) {
+            assertThrows(ClassNotFoundException.class, () -> Class.forName(retired));
+        }
+
         assertThrows(ClassNotFoundException.class, () -> Class.forName("com.tenio.core.transport.session.Session"));
         assertThrows(ClassNotFoundException.class,
                 () -> Class.forName("com.tenio.core.transport.session.DefaultSession"));
@@ -236,6 +275,12 @@ class ModuleBoundaryTest {
     @Test
     void initialModuleCandidatesCompileOnIsolatedClasspaths(@TempDir Path temp) throws IOException {
         assertProviderNeutralSources();
+        for (String module : List.of("tenio-api", "tenio-runtime", "tenio-transport-spi",
+                "tenio-transport-nio", "tenio-transport-websocket", "tenio-http", "tenio-cluster")) {
+            var misplacedDefaults = files(main(module), "Default");
+            assertTrue(misplacedDefaults.isEmpty(),
+                    () -> "Default implementations belong to Services: " + misplacedDefaults);
+        }
         Path empty = Files.createDirectory(temp.resolve("empty"));
         Path api = Files.createDirectory(temp.resolve("api"));
         Path connection = Files.createDirectory(temp.resolve("connection"));
@@ -253,6 +298,38 @@ class ModuleBoundaryTest {
             throw new IOException("Cannot resolve TenIO Common artifact", failure);
         }
         compile("public API", files(main("tenio-api"), ""), common, empty, api);
+        Path extension = temp.resolve("ApplicationPolicies.java");
+        Files.writeString(extension, """
+                import com.tenio.core.bootstrap.annotation.Component;
+                import com.tenio.core.command.client.ClientCommandPolicy;
+                import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
+                import com.tenio.core.network.codec.compression.BinaryPacketCompressor;
+                import com.tenio.core.network.codec.encryption.BinaryPacketEncryptor;
+                import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
+                import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
+                import com.tenio.core.network.security.filter.ConnectionFilter;
+                @Component
+                final class ApplicationPolicies implements ConnectionFilter {
+                    public void addBannedAddress(String address) {}
+                    public void removeBannedAddress(String address) {}
+                    public String[] getBannedAddresses() { return new String[0]; }
+                    public ConnectionEstablishedResult validateAndAddAddress(String address) {
+                        return ConnectionEstablishedResult.SUCCESS;
+                    }
+                    public void removeAddress(String address) {}
+                    public void configureMaxConnectionsPerIp(int maximum) {}
+                    ClientCommandPolicy command = message -> null;
+                    DatagramPacketPolicy datagram = message ->
+                            new DatagramPacketPolicy.DecodedDatagram(null, message);
+                    OutboundQueuePolicy outbound = (queue, packet, exceeded) ->
+                            exceeded ? OutboundQueuePolicy.Decision.REJECT : OutboundQueuePolicy.Decision.ACCEPT;
+                    BinaryPacketCompressor compressor;
+                    BinaryPacketEncryptor encryptor;
+                }
+                """);
+        compile("application policies on API-only classpath", List.of(extension),
+                String.join(File.pathSeparator, api.toString(), common.toString()), empty,
+                Files.createDirectory(temp.resolve("application")));
         String serviceClasspath = String.join(File.pathSeparator, api.toString(), common.toString());
         compile("services without runtime or transport providers", files(main("tenio-services"), ""),
                 serviceClasspath, empty, connection);
@@ -344,7 +421,7 @@ class ModuleBoundaryTest {
         assertTrue(datagramOrigin.startsWith(modulePath("tenio-transport-nio").resolve("target")));
         for (Class<?> internal : List.of(StreamEndpoint.class, StreamPacketEndpoint.class,
                 StreamPacketEncoder.class, ReliablePacketStream.class,
-                ConnectionContext.class)) {
+                ManagedConnection.class)) {
             assertTrue(Path.of(internal.getProtectionDomain().getCodeSource().getLocation().toURI())
                     .toAbsolutePath().normalize().startsWith(modulePath("tenio-runtime").resolve("target")));
         }
@@ -359,8 +436,6 @@ class ModuleBoundaryTest {
                 ReliableConnection.class,
                 ServerApi.class, Response.class, ConnectionResponse.class,
                 InitialRoomSetting.class,
-                DefaultRoomCredentialValidatedStrategy.class,
-                DefaultRoomPlayerSlotGeneratedStrategy.class,
                 RecoveryManager.class, RecoveryPolicy.class,
                 EventPlayerLogin.class,
                 EventPlayerConnectionReplacing.class,
@@ -374,6 +449,12 @@ class ModuleBoundaryTest {
                     .toAbsolutePath().normalize().startsWith(modulePath("tenio-api").resolve("target")));
         }
         for (Class<?> service : List.of(DefaultPlayer.class,
+                DefaultRoomCredentialValidatedStrategy.class,
+                DefaultRoomPlayerSlotGeneratedStrategy.class,
+                DefaultConnectionFilter.class,
+                DefaultDatagramPacketPolicy.class,
+                DefaultOutboundQueuePolicy.class,
+                OutboundQueue.class,
                 DefaultRoom.class,
                 ConnectionOwnership.class,
                 PlayerOwnership.class,
@@ -498,14 +579,14 @@ class ModuleBoundaryTest {
                 .getMethod("compareAndSetIncarnation", PlayerIncarnation.class, PlayerIncarnation.class));
         assertFalse(Arrays.stream(Room.class.getMethods())
                 .anyMatch(method -> method.getName().equals("configureMembership")));
-        assertEquals(DatagramConnection.class, ConnectionContext.class
+        assertEquals(DatagramConnection.class, ManagedConnection.class
                 .getMethod("attachDatagram", DatagramSender.class, int.class, SocketAddress.class).getReturnType());
-        ReliableConnection connection = ConnectionImpl.newInstance();
-        assertTrue(connection instanceof ConnectionContext);
-        assertTrue(connection == ConnectionContext.require(connection));
+        ReliableConnection connection = new ManagedConnection();
+        assertTrue(connection instanceof ManagedConnection);
+        assertTrue(connection == ManagedConnection.require(connection));
         ReliableConnection metadataOnly = Mockito.mock(ReliableConnection.class);
         assertThrows(IllegalArgumentException.class,
-                () -> ConnectionContext.require(metadataOnly));
+                () -> ManagedConnection.require(metadataOnly));
     }
 
     /**
@@ -513,8 +594,8 @@ class ModuleBoundaryTest {
      */
     @Test
     void ownershipRequiresManagedCapabilitiesBeforeMutation() {
-        var connection = ConnectionImpl.newInstance();
-        var context = ConnectionContext.require(connection);
+        var connection = new ManagedConnection();
+        var context = ManagedConnection.require(connection);
         var metadataPlayer = Mockito.mock(Player.class);
         Mockito.when(metadataPlayer.getIdentity()).thenReturn("metadata-only");
         assertThrows(IllegalArgumentException.class, () -> context.associatePlayer(metadataPlayer));

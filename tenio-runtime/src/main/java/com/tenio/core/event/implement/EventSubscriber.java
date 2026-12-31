@@ -36,12 +36,11 @@ import com.tenio.core.event.Subscriber;
  * <ul>
  *   <li>Immutable event-subscriber mapping</li>
  *   <li>Thread-safe access</li>
- *   <li>Factory method for instance creation</li>
  *   <li>Event and subscriber retrieval</li>
  * </ul>
  *
  * <p>Note: This class is thread-safe and can be safely shared between multiple threads.
- * Instances should be created using the factory method {@link #newInstance(ServerEvent, Subscriber)}.
+ * Create each mapping using the constructor.
  *
  * @see ServerEvent
  * @see Subscriber
@@ -53,21 +52,17 @@ public final class EventSubscriber {
 
   private final Subscriber subscriber;
 
-  private EventSubscriber(ServerEvent serverEvent, Subscriber subscriber) {
+  /**
+   * Initialization.
+   *
+   * @param serverEvent the {@link ServerEvent} that should be subscribed
+   * @param subscriber the corresponding {@link Subscriber} for the event
+   */
+  public EventSubscriber(ServerEvent serverEvent, Subscriber subscriber) {
     this.serverEvent = serverEvent;
     this.subscriber = subscriber;
   }
 
-  /**
-   * Initialization.
-   *
-   * @param event      the {@link ServerEvent} that should be subscribed
-   * @param subscriber the corresponding {@link Subscriber} for the event
-   * @return a new instance of {@link EventSubscriber}
-   */
-  public static EventSubscriber newInstance(ServerEvent event, Subscriber subscriber) {
-    return new EventSubscriber(event, subscriber);
-  }
 
   /**
    * Retrieves a server event that is subscribed.

@@ -46,7 +46,7 @@ class SystemMonitoringTest {
    */
   @Test
   void testNewInstance() {
-    SystemMonitoring.newInstance();
+    new SystemMonitoring();
   }
 
   /**
@@ -54,7 +54,7 @@ class SystemMonitoringTest {
    */
   @Test
   void testGetCpuUsage() {
-    assertEquals(0.0, SystemMonitoring.newInstance().getCpuUsage());
+    assertEquals(0.0, new SystemMonitoring().getCpuUsage());
   }
 
   /**
@@ -62,7 +62,7 @@ class SystemMonitoringTest {
    */
   @Test
   void testGetCpuUsageSecondCall() {
-    SystemMonitoring monitor = SystemMonitoring.newInstance();
+    SystemMonitoring monitor = new SystemMonitoring();
     monitor.getCpuUsage(); // sets baseline
     monitor.getCpuUsage(); // reads delta
   }
@@ -72,7 +72,7 @@ class SystemMonitoringTest {
    */
   @Test
   void testGetFreeMemory() {
-    SystemMonitoring.newInstance().getFreeMemory();
+    new SystemMonitoring().getFreeMemory();
   }
 
   /**
@@ -80,7 +80,7 @@ class SystemMonitoringTest {
    */
   @Test
   void testGetUsedMemory() {
-    SystemMonitoring.newInstance().getUsedMemory();
+    new SystemMonitoring().getUsedMemory();
   }
 
   /**
@@ -88,7 +88,7 @@ class SystemMonitoringTest {
    */
   @Test
   void testGetTotalMemory() {
-    long totalMemory = SystemMonitoring.newInstance().getTotalMemory();
+    long totalMemory = new SystemMonitoring().getTotalMemory();
     assertTrue(totalMemory > 0);
   }
 
@@ -97,7 +97,7 @@ class SystemMonitoringTest {
    */
   @Test
   void testCountRunningPlatformThreads() {
-    long threadCount = SystemMonitoring.newInstance().countRunningPlatformThreads();
+    long threadCount = new SystemMonitoring().countRunningPlatformThreads();
     assertTrue(threadCount >= 0);
   }
 
@@ -106,7 +106,7 @@ class SystemMonitoringTest {
    */
   @Test
   void testToStringContainsKeywords() {
-    String str = SystemMonitoring.newInstance().toString();
+    String str = new SystemMonitoring().toString();
     assertTrue(str.contains("cpuUsage"));
     assertTrue(str.contains("totalMemory"));
   }

@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.tenio.core.transport.api.DefaultTransportRegistry;
+import com.tenio.core.transport.api.TransportProviderRegistry;
 import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.api.TransportListener;
 import com.tenio.core.transport.api.TransportProvider;
@@ -194,7 +194,7 @@ class ManagedTransportEndpointTest {
    */
   @Test
   void missingProviderLeavesNoResourceToStop() {
-    var endpoint = endpoint(new DefaultTransportRegistry());
+    var endpoint = endpoint(new TransportProviderRegistry());
     assertInstanceOf(IllegalArgumentException.class, failure(endpoint.start()));
     endpoint.stop().toCompletableFuture().join();
     assertEquals(ManagedTransportEndpoint.State.FAILED, endpoint.state());
@@ -459,13 +459,13 @@ class ManagedTransportEndpointTest {
     return fixture;
   }
 
-  private static ManagedTransportEndpoint endpoint(DefaultTransportRegistry registry) {
+  private static ManagedTransportEndpoint endpoint(TransportProviderRegistry registry) {
     return new ManagedTransportEndpoint(registry, "fixture", CONFIG, LISTENER);
   }
 
-  private static DefaultTransportRegistry registry(
+  private static TransportProviderRegistry registry(
       Function<TransportServerConfig, TransportServer> factory) {
-    var registry = new DefaultTransportRegistry();
+    var registry = new TransportProviderRegistry();
     registry.register(new TransportProvider() {
       @Override public String id() { return " fixture "; }
       @Override public TransportCapabilities capabilities() {

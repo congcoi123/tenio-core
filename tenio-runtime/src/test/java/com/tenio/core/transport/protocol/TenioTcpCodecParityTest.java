@@ -46,17 +46,13 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.codec.CodecUtility;
 import com.tenio.core.network.codec.compression.BinaryPacketCompressor;
-import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
+import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
-import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
 import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
 import com.tenio.core.network.codec.packet.PacketReadState;
-import com.tenio.core.network.entity.connection.implement.ConnectionImpl;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
-import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.ingress.frame.BinaryPacketFramer;
@@ -151,8 +147,8 @@ class TenioTcpCodecParityTest {
       assertArrayEquals(payload, decoded.getByteArray("payload"));
       assertEquals("second", ((MsgPackMap) result.get(1)).getString("name"));
     }
-    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(directConnection).getPacketReadState());
-    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(candidateConnection).getPacketReadState());
+    assertEquals(PacketReadState.WAIT_NEW_PACKET, ManagedConnection.require(directConnection).getPacketReadState());
+    assertEquals(PacketReadState.WAIT_NEW_PACKET, ManagedConnection.require(candidateConnection).getPacketReadState());
   }
 
   /**
@@ -196,7 +192,7 @@ class TenioTcpCodecParityTest {
   @Test
   void compressedAndPlainFramesKeepTheirOwnStateAcrossInterleavedConnections() {
     var compressor = new TestGzipCompressor();
-    var encoder = new BinaryPacketEncoderImpl();
+    var encoder = new BinaryPacketEncoder();
     encoder.setCompressor(compressor);
     encoder.setCompressionThresholdBytes(512);
     String expected = "shrine-".repeat(256);
@@ -206,7 +202,7 @@ class TenioTcpCodecParityTest {
     assertTrue(CodecUtility.decodeFirstHeaderByte(compressed[0]).isCompressed());
     assertFalse(CodecUtility.decodeFirstHeaderByte(plain[0]).isCompressed());
 
-    var decoder = new BinaryPacketDecoderImpl();
+    var decoder = new BinaryPacketDecoder();
     decoder.setCompressor(compressor);
     var framer = new BinaryPacketFramer();
     framer.setBinaryPacketDecoder(decoder);
@@ -243,8 +239,8 @@ class TenioTcpCodecParityTest {
     assertEquals(expected, ((ZeroMap) outputA.getFirst()).getString("name"));
     assertEquals("plain", ((MsgPackMap) outputA.get(1)).getString("name"));
     assertEquals(1, outputB.size());
-    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(connectionA).getPacketReadState());
-    assertEquals(PacketReadState.WAIT_NEW_PACKET, ConnectionContext.require(connectionB).getPacketReadState());
+    assertEquals(PacketReadState.WAIT_NEW_PACKET, ManagedConnection.require(connectionA).getPacketReadState());
+    assertEquals(PacketReadState.WAIT_NEW_PACKET, ManagedConnection.require(connectionB).getPacketReadState());
   }
 
   /**
@@ -301,9 +297,9 @@ class TenioTcpCodecParityTest {
     }).when(events).emit(eq(ServerEvent.CONNECTION_REQUESTED), same(admittedConnection),
         any(DataCollection.class));
 
-    var stats = NetworkReaderStatistic.newInstance();
+    var stats = new NetworkReaderStatistic();
     var handler = new StreamIngress(events);
-    handler.setPacketDecoder(new BinaryPacketDecoderImpl());
+    handler.setPacketDecoder(new BinaryPacketDecoder());
     handler.setNetworkReaderStatistic(stats);
 
     var input = DataUtility.newZeroMap().putString("name", "request");
@@ -314,7 +310,7 @@ class TenioTcpCodecParityTest {
     finalPacket.setMarkedAsLast(true);
     byte[] expected = join(encode(response1), encode(response2));
 
-    var queue = OutboundQueueImpl.newInstance();
+    var queue = new OutboundQueue();
     queue.configureMaxSize(4);
     queue.configureOutboundQueuePolicy((ignored, packet, capacityExceeded) -> Decision.ACCEPT);
     assertEquals(OutboundQueue.Admission.ENQUEUED, queue.put(firstPacket));
@@ -333,7 +329,7 @@ class TenioTcpCodecParityTest {
         });
         var bridge = ReliablePacketStream.attach(stream, ingress::submit, ingress::finish);
         var dispatcher = OutboundQueueDispatcher.withFinalPacketClose(queue, bridge,
-            new StreamPacketEncoder(new BinaryPacketEncoderImpl()), ingress::finish,
+            new StreamPacketEncoder(new BinaryPacketEncoder()), ingress::finish,
             bridge::closeAsync);
         peer.getOutputStream().write(encode(input));
         peer.getOutputStream().flush();
@@ -376,9 +372,9 @@ class TenioTcpCodecParityTest {
     }).when(events).emit(eq(ServerEvent.CONNECTION_REQUESTED), same(admittedConnection),
         any(DataCollection.class));
 
-    var stats = NetworkReaderStatistic.newInstance();
+    var stats = new NetworkReaderStatistic();
     var handler = new StreamIngress(events);
-    handler.setPacketDecoder(new BinaryPacketDecoderImpl());
+    handler.setPacketDecoder(new BinaryPacketDecoder());
     handler.setNetworkReaderStatistic(stats);
 
     // Keep association at NONE until the asynchronous admission consumer runs.
@@ -445,7 +441,7 @@ class TenioTcpCodecParityTest {
   }
 
   private static byte[] encode(DataCollection data) {
-    return encode(data, new BinaryPacketEncoderImpl());
+    return encode(data, new BinaryPacketEncoder());
   }
 
   private static byte[] encode(DataCollection data, BinaryPacketEncoder encoder) {
@@ -455,7 +451,7 @@ class TenioTcpCodecParityTest {
   }
 
   private static Packet packet(DataCollection data) {
-    var packet = PacketImpl.newInstance();
+    var packet = new Packet();
     packet.setDataType(data.getType());
     packet.setData(data.toBinaries());
     return packet;
@@ -467,7 +463,7 @@ class TenioTcpCodecParityTest {
 
   private static BinaryPacketFramer frameDecoder(Consumer<DataCollection> packets) {
     var framer = new BinaryPacketFramer();
-    framer.setBinaryPacketDecoder(new BinaryPacketDecoderImpl());
+    framer.setBinaryPacketDecoder(new BinaryPacketDecoder());
     framer.setPacketFramingResult((admittedConnection, packet) -> packets.accept(packet));
     return framer;
   }
@@ -475,7 +471,7 @@ class TenioTcpCodecParityTest {
   /**
    * Fixture framing admittedConnection type used by {@code TenioTcpCodecParityTest}.
    */
-  private static final class FramingConnection extends ConnectionImpl {
+  private static final class FramingConnection extends ManagedConnection {
     FramingConnection() {
       createPacketSocketHandler();
     }
@@ -496,7 +492,7 @@ class TenioTcpCodecParityTest {
    * Test routing admittedConnection used by {@code TenioTcpCodecParityTest}, with {@code isAssociatedToPlayer}, {@code
    * observed request delivery} operations.
    */
-  private static final class RoutingConnection extends ConnectionImpl {
+  private static final class RoutingConnection extends ManagedConnection {
     private final AssociatedState state;
     private final LinkedBlockingQueue<DataCollection> inbound = new LinkedBlockingQueue<>();
 

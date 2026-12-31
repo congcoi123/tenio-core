@@ -38,12 +38,11 @@ import com.tenio.core.entity.setting.InitialRoomSetting;
 import com.tenio.core.handler.event.EventConnectionEstablishedResult;
 import com.tenio.core.handler.event.EventReceivedMessageFromPlayer;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
+import com.tenio.core.network.entity.outbound.implement.RuntimeResponse;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
-import com.tenio.core.server.ServerImpl;
+import com.tenio.core.server.Server;
 import java.net.InetSocketAddress;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import com.tenio.core.network.define.TransportKind;
@@ -95,7 +94,7 @@ public final class ConfiguredTransportEcho
         return;
       }
     }
-    ServerImpl.getInstance().write(ResponseImpl.newInstance()
+    Server.getInstance().write(new RuntimeResponse()
         .setContent(DataUtility.newZeroMap().putString("proof", proof).putString("dispatch", route))
         .setRecipientPlayer(player), false);
   }
@@ -125,12 +124,12 @@ public final class ConfiguredTransportEcho
         finalReply = DataUtility.newMsgMap().putString("result", result.name());
       }
       if (finalReply != null) {
-        ResponseImpl.newInstance().setContent(finalReply).setRecipientConnection(connection).writeThenClose();
+        new RuntimeResponse().setContent(finalReply).setRecipientConnection(connection).writeThenClose();
       }
       return;
     }
-    String route = ConnectionContext.hasManagedStream(connection)
-        ? ServerImpl.getInstance().getConnectionManager().getConnectionBinding(connection.getId())
+    String route = ManagedConnection.hasManagedStream(connection)
+        ? Server.getInstance().getConnectionManager().getConnectionBinding(connection.getId())
                 .orElseThrow().clientConnection().orElseThrow().providerId()
         : (connection.getTransportKind() == TransportKind.MESSAGE) ? "websocket" : "unexpected";
     DataCollection reply;
@@ -147,14 +146,17 @@ public final class ConfiguredTransportEcho
           return;
         }
       }
+      if (proof.startsWith("custom-extension-")) {
+        ConfiguredTransportExtensions.registerEntities(proof, connection);
+      }
       if (proof.startsWith("udp-auth-")) {
         // A unique disposable fixture credential exercises real player/connection association.
-        ServerImpl.getInstance().getApi().login(proof, connection);
+        Server.getInstance().getApi().login(proof, connection);
         verifyInitialOwner(proof, connection);
       }
       var zeroReply = DataUtility.newZeroMap().putString("proof", proof).putString("route", route);
       zeroReply.putInteger("datagramPort",
-          ServerImpl.getInstance().getApi().getDatagramPort(connection).orElse(-1));
+          Server.getInstance().getApi().getDatagramPort(connection).orElse(-1));
       if (proof.startsWith("udp-auth-recovery-")) {
         var enrollment = enroll(proof, connection);
         zeroReply.putString("token", enrollment.getString("token"));
@@ -165,13 +167,13 @@ public final class ConfiguredTransportEcho
     } else if (message instanceof MsgPackMap msg) {
       String proof = msg.getString("proof");
       if (proof.startsWith("ws-auth-")) {
-        ServerImpl.getInstance().getApi().login(proof, connection);
+        Server.getInstance().getApi().login(proof, connection);
         verifyInitialOwner(proof, connection);
       }
       var webReply = DataUtility.newMsgMap().putString("proof", proof).putString("route", route);
       webReply.putInteger("datagramPort",
-          ServerImpl.getInstance().getApi().getDatagramPort(connection).orElse(-1));
-      ServerImpl.getInstance().getConnectionManager().getConnectionBinding(connection.getId())
+          Server.getInstance().getApi().getDatagramPort(connection).orElse(-1));
+      Server.getInstance().getConnectionManager().getConnectionBinding(connection.getId())
           .flatMap(binding -> binding.clientConnection())
           .ifPresent(provider -> webReply.putString("messageProvider", provider.providerId()));
       if (proof.startsWith("ws-auth-recovery-")) {
@@ -184,7 +186,7 @@ public final class ConfiguredTransportEcho
     } else {
       throw new IllegalArgumentException("Expected a map in the launcher fixture");
     }
-    ServerImpl.getInstance().write(ResponseImpl.newInstance()
+    Server.getInstance().write(new RuntimeResponse()
         .setContent(reply).setRecipientConnection(connection), false);
   }
 
@@ -198,13 +200,13 @@ public final class ConfiguredTransportEcho
       }
       var reply = DataUtility.newMsgMap().putString("proof", proof);
       if (proof.startsWith("ws-data-recovery-")) {
-        synchronized (player) {
+        synchronized (ConfiguredTransportRecovery.RECOVERY_STATE_LOCK) {
           var mutation = mutate(player);
           reply.putInteger("score", mutation.getInteger("score"));
           reply.putInteger("cursor", mutation.getInteger("cursor"));
         }
       }
-      ServerImpl.getInstance().write(ResponseImpl.newInstance()
+      Server.getInstance().write(new RuntimeResponse()
           .setContent(reply).setRecipientPlayer(player), false);
       return;
     }
@@ -219,21 +221,21 @@ public final class ConfiguredTransportEcho
     var connection = player.getConnection().orElseThrow();
     var reply = DataUtility.newZeroMap().putString("proof", proof);
     if (proof.startsWith("tcp-data-recovery-")) {
-      synchronized (player) {
+      synchronized (ConfiguredTransportRecovery.RECOVERY_STATE_LOCK) {
         var mutation = mutate(player);
         reply.putInteger("score", mutation.getInteger("score")).putInteger("cursor", mutation.getInteger("cursor"));
       }
     }
-    var response = ResponseImpl.newInstance().setContent(reply);
+    var response = new RuntimeResponse().setContent(reply);
     if (proof.startsWith("udp-data-")) {
       response.route(DeliveryRoute.DATAGRAM_ONLY);
     } else if (!proof.startsWith("tcp-data-")) {
       throw new IllegalArgumentException("Unexpected fixture message");
     }
-    ServerImpl.getInstance().write(response.setRecipientPlayer(player), false);
+    Server.getInstance().write(response.setRecipientPlayer(player), false);
   }
   private static void verifyInitialOwner(String identity, ReliableConnection connection) {
-    var server = ServerImpl.getInstance();
+    var server = Server.getInstance();
     var player = server.getPlayerManager().getPlayerByIdentity(identity);
     var logical = PlayerOwnership.incarnationOf(player).orElseThrow();
     var initial = server.getPlayerLifecycleManager().currentBinding(identity).orElseThrow();
@@ -244,11 +246,11 @@ public final class ConfiguredTransportEcho
   }
 
   private static ZeroMap enroll(String identity, ReliableConnection connection) {
-    var server = ServerImpl.getInstance();
+    var server = Server.getInstance();
     var player = server.getPlayerManager().getPlayerByIdentity(identity);
     player.setProperty(ConfiguredTransportRecovery.SCORE, 0);
     long lastLogin = player.getLastLoggedInTime();
-    Room room = server.getApi().createRoom(InitialRoomSetting.Builder.newInstance()
+    Room room = server.getApi().createRoom(new InitialRoomSetting.Builder()
         .setName("Recovery fixture").setMaxParticipants(1).build(), player);
     server.getApi().joinRoom(player, room, null, Room.DEFAULT_SLOT, false);
     if (room.getPlayerByIdentity(identity).orElseThrow() != player
@@ -260,8 +262,7 @@ public final class ConfiguredTransportEcho
         || PlayerOwnership.incarnationOf(player).orElseThrow() != binding.incarnation()) {
       throw new IllegalStateException("Enrollment has no current physical owner");
     }
-    String logical = UUID.randomUUID().toString();
-    binding.incarnation().putAttribute(ConfiguredTransportRecovery.LOGICAL_MARKER, logical);
+    String logical = binding.incarnation().id();
     return DataUtility.newZeroMap().putString("token", server.getRecoveryManager().issue(player))
         .putString("logical", logical).putString("physical", Long.toString(binding.physicalConnectionId()));
   }
@@ -269,7 +270,7 @@ public final class ConfiguredTransportEcho
   private static ZeroMap mutate(Player player) {
     int score = (Integer) player.getProperty(ConfiguredTransportRecovery.SCORE) + 1;
     player.setProperty(ConfiguredTransportRecovery.SCORE, score);
-    long cursor = ServerImpl.getInstance().getRecoveryManager().record(player,
+    long cursor = Server.getInstance().getRecoveryManager().record(player,
         DataUtility.newZeroMap().putInteger("score", score));
     return DataUtility.newZeroMap().putInteger("score", score)
         .putInteger("cursor", Math.toIntExact(cursor));

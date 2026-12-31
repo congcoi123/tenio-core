@@ -67,7 +67,7 @@ class CodecUtilityTest {
   @Test
   @DisplayName("encode/decode round-trip with all flags false and ZERO type")
   void testRoundTripAllFlagsFalseZeroType() {
-    PacketHeader original = PacketHeader.newInstance(false, false, false, false, DataType.ZERO);
+    PacketHeader original = new PacketHeader(false, false, false, false, DataType.ZERO);
     byte encoded = CodecUtility.encodeFirstHeaderByte(original);
     PacketHeader decoded = CodecUtility.decodeFirstHeaderByte(encoded);
 
@@ -84,7 +84,7 @@ class CodecUtilityTest {
   @Test
   @DisplayName("encode/decode round-trip with all flags true and MSG_PACK type")
   void testRoundTripAllFlagsTrueMsgPackType() {
-    PacketHeader original = PacketHeader.newInstance(true, true, true, true, DataType.MSG_PACK);
+    PacketHeader original = new PacketHeader(true, true, true, true, DataType.MSG_PACK);
     byte encoded = CodecUtility.encodeFirstHeaderByte(original);
     PacketHeader decoded = CodecUtility.decodeFirstHeaderByte(encoded);
 
@@ -101,7 +101,7 @@ class CodecUtilityTest {
   @Test
   @DisplayName("encode/decode round-trip with only lengthPrefixed true")
   void testRoundTripOnlyLengthPrefixed() {
-    PacketHeader original = PacketHeader.newInstance(true, false, false, false, DataType.ZERO);
+    PacketHeader original = new PacketHeader(true, false, false, false, DataType.ZERO);
     byte encoded = CodecUtility.encodeFirstHeaderByte(original);
     PacketHeader decoded = CodecUtility.decodeFirstHeaderByte(encoded);
 
@@ -118,7 +118,7 @@ class CodecUtilityTest {
   @Test
   @DisplayName("encode/decode round-trip with only compressed true")
   void testRoundTripOnlyCompressed() {
-    PacketHeader original = PacketHeader.newInstance(false, true, false, false, DataType.ZERO);
+    PacketHeader original = new PacketHeader(false, true, false, false, DataType.ZERO);
     byte encoded = CodecUtility.encodeFirstHeaderByte(original);
     PacketHeader decoded = CodecUtility.decodeFirstHeaderByte(encoded);
 

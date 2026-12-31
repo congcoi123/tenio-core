@@ -233,7 +233,7 @@ class ConfigurationOverridesTest {
      */
     @Test
     void reusedConfigurationCannotRetainOldOptInSelection() throws Exception {
-        var config = new DefaultCoreConfiguration();
+        var config = new CoreConfiguration();
         var staged = read("--transport.game.property.max-connections=32");
         config.loadPrepared(staged.path(), staged);
         var defaults = read();

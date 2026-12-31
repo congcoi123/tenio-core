@@ -32,17 +32,13 @@ public final class ProcessedPacket {
   private PacketReadState packetReadState;
   private byte[] binaries;
 
-  private ProcessedPacket() {
-  }
-
   /**
    * Initialization.
    *
-   * @return a new instance of {@link ProcessedPacket}
    */
-  public static ProcessedPacket newInstance() {
-    return new ProcessedPacket();
+  public ProcessedPacket() {
   }
+
 
   /**
    * Retrieves the current processing data in the packet.

@@ -24,7 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.api;
 
-import com.tenio.core.api.implement.ServerApiImpl;
+import com.tenio.core.api.implement.RuntimeServerApi;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
@@ -87,7 +87,7 @@ class OptionalLifecycleTest {
                     )
             );
             var subscription = directory.subscribe("alice", "group");
-            ServerApiImpl.newInstance(server).logout(old, ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+            new RuntimeServerApi(server).logout(old, ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
             assertSame(state, replication.player("alice"));
             var room = mock(Room.class);
             when(room.getName()).thenReturn("room");

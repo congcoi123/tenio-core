@@ -24,91 +24,82 @@ THE SOFTWARE.
 
 package com.tenio.core.entity.internal;
 
-import java.time.Instant;
-import java.util.Map;
-import java.util.Optional;
-
 /**
- * Internal authenticated Player incarnation, used to fence ownership and recovery.
- *
- * <p>The identifier is stable across physical connection replacement while the Player is retained.
- * It does not expose a socket, provider-specific channel or raw network queue. This is internal state, not a separate public lifecycle. The runtime alone
- * mutates lifecycle, player association and activity timestamps. Pre-authentication
- * connections have no incarnation; the runtime publishes one on login.
+ * The authenticated lifetime of one Player. Its immutable identity survives connection replacement
+ * but is never reused after permanent removal. Only the registry may mutate its lifecycle state.
+ * Application properties and activity timestamps belong to the Player, not this fencing token.
  *
  * @since 2.0.0
  */
-public interface PlayerIncarnation {
+public final class PlayerIncarnation {
+
+    private final String id;
+    private final String playerId;
+    private volatile State state = State.ACTIVE;
+
+    /** Only the registry creates an already approved, active incarnation. */
+    PlayerIncarnation(String id, String playerId) {
+        this.id = id;
+        this.playerId = playerId;
+    }
 
     /**
-     * Retrieves the stable incarnation identifier.
+     * Retrieves the stable lifetime identifier.
      *
-     * @return the identifier of this player incarnation
+     * @return the stable opaque identifier of this authenticated lifetime
      */
-    String id();
+    public String id() {
+        return id;
+    }
 
     /**
-     * Retrieves the current lifecycle state.
+     * Retrieves the immutable approved identity.
      *
-     * @return the current state at the time of this call
+     * @return the associated immutable player identity
      */
-    State state();
+    public String playerId() {
+        return playerId;
+    }
 
     /**
-     * Retrieves the associated player identity, if established.
+     * Observes the current state without changing the lifetime.
      *
-     * @return the associated identity, or an empty optional before association
+     * @return the current lifecycle state
      */
-    Optional<String> playerId();
+    public State state() {
+        return state;
+    }
 
     /**
-     * Retrieves internal incarnation metadata as an immutable snapshot.
+     * Changes recovery state only within the registry's exclusive identity transaction.
      *
-     * @return metadata at the time of the call
+     * @param expected the expected state
+     * @param next the next recovery state
+     * @return whether the transition was applied
      */
-    Map<String, String> attributes();
+    boolean transition(State expected, State next) {
+        if (state != expected) {
+            return false;
+        }
+        state = next;
+        return true;
+    }
+
+    /** Permanently closes an incarnation after the registry has removed its exact entry. */
+    void close() {
+        state = State.CLOSED;
+    }
 
     /**
-     * Stores or replaces metadata under a nonblank key.
-     *
-     * @param key the metadata key
-     * @param value the non-null value
-     * @throws IllegalArgumentException if the key is blank
-     * @throws NullPointerException if either argument is null
+     * States visible to the internal lifecycle manager. Pre-authentication connections do not own
+     * an incarnation; removal is fenced atomically by the registry before CLOSED is published.
      */
-    void putAttribute(String key, String value);
-
-    /**
-     * Removes metadata under the specified key, if present.
-     *
-     * @param key the nonblank metadata key
-     * @throws IllegalArgumentException if the key is blank
-     * @throws NullPointerException if the key is null
-     */
-    void removeAttribute(String key);
-
-    /**
-     * Retrieves the recorded activity time.
-     *
-     * @return the last recorded activity timestamp
-     */
-    Instant lastActivity();
-
-    /**
-     * Incarnation lifecycle states, distinct from physical connection state.
-     *
-     * @since 2.0.0
-     */
-    enum State {
-        /** Newly created, before activation. */
-        CREATED,
-        /** Activated incarnation; it may be physically detached. */
+    public enum State {
+        /** Authenticated and retained, with or without a reliable connection. */
         ACTIVE,
-        /** Recovery claim is in progress. */
+        /** Exclusive recovery claim in progress. */
         RECOVERING,
-        /** Permanent close has started. */
-        CLOSING,
-        /** Permanently closed, with no permitted successor state. */
+        /** Permanently retired; cannot be rebound. */
         CLOSED
     }
 }

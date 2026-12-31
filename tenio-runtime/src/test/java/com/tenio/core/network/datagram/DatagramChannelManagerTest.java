@@ -49,7 +49,7 @@ class DatagramChannelManagerTest {
    */
   @BeforeEach
   void setUp() {
-    manager = DatagramChannelManager.newInstance();
+    manager = new DatagramChannelManager();
   }
 
   /**

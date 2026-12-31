@@ -33,7 +33,7 @@ import com.tenio.core.scheduler.task.CcuReportTask;
 import com.tenio.core.scheduler.task.DeadlockScanTask;
 import com.tenio.core.scheduler.task.SystemMonitoringTask;
 import com.tenio.core.scheduler.task.TrafficCounterTask;
-import com.tenio.core.server.ServerImpl;
+import com.tenio.core.server.Server;
 
 /**
  * Collects server metrics on the injector-owned scheduler.
@@ -56,10 +56,10 @@ public final class MetricReportJob {
      */
     private static final int METRICS_INTERVAL_SECONDS = 60;
 
-    private final CcuReportTask ccuReport = CcuReportTask.newInstance(ServerImpl.getInstance().getEventManager());
-    private final DeadlockScanTask deadlockScan = DeadlockScanTask.newInstance();
-    private final SystemMonitoringTask systemMonitoring = SystemMonitoringTask.newInstance(ServerImpl.getInstance().getEventManager());
-    private final TrafficCounterTask trafficCounter = TrafficCounterTask.newInstance(ServerImpl.getInstance().getEventManager());
+    private final CcuReportTask ccuReport = new CcuReportTask(Server.getInstance().getEventManager());
+    private final DeadlockScanTask deadlockScan = new DeadlockScanTask();
+    private final SystemMonitoringTask systemMonitoring = new SystemMonitoringTask(Server.getInstance().getEventManager());
+    private final TrafficCounterTask trafficCounter = new TrafficCounterTask(Server.getInstance().getEventManager());
 
     /**
      * Connects counters created during network startup.
@@ -68,7 +68,7 @@ public final class MetricReportJob {
      * @param writer writer statistics sampled by the job
      */
     public void configure(NetworkReaderStatistic reader, NetworkWriterStatistic writer) {
-        ccuReport.setPlayerManager(ServerImpl.getInstance().getPlayerManager());
+        ccuReport.setPlayerManager(Server.getInstance().getPlayerManager());
         trafficCounter.setNetworkReaderStatistic(reader);
         trafficCounter.setNetworkWriterStatistic(writer);
     }

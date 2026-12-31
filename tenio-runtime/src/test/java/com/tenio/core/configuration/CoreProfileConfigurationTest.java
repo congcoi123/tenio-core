@@ -69,7 +69,7 @@ class CoreProfileConfigurationTest {
    */
   @Test
   void embeddedConfigurationSelectsDefaultProfile() throws Exception {
-    var configuration = new DefaultCoreConfiguration();
+    var configuration = new CoreConfiguration();
     configuration.load(null);
 
     assertEquals(Set.of("default", "metrics"), selectedProfiles(configuration));
@@ -82,7 +82,7 @@ class CoreProfileConfigurationTest {
    */
   @Test
   void missingExternalFileFallsBackToEmbeddedProfile() throws Exception {
-    var configuration = new DefaultCoreConfiguration();
+    var configuration = new CoreConfiguration();
     configuration.load(directory.resolve("not-present.xml").toString());
 
     assertEquals(Set.of("default", "metrics"), selectedProfiles(configuration));
@@ -96,7 +96,7 @@ class CoreProfileConfigurationTest {
   @Test
   void externalConfigurationPreservesCsvForSharedSelectionPolicy() throws Exception {
     String value = " world, game, world ";
-    var configuration = new DefaultCoreConfiguration();
+    var configuration = new CoreConfiguration();
     configuration.load(writeXml("<Properties><Property name=\"profile\">" + value
         + "</Property></Properties>").toString());
 
@@ -133,7 +133,7 @@ class CoreProfileConfigurationTest {
   @EmptySource
   @ValueSource(strings = {" ", "\t\n", ",", " , , "})
   void blankProfileIsUnrestrictedAndCommaOnlyIsRejected(String value) throws Exception {
-    var configuration = new DefaultCoreConfiguration();
+    var configuration = new CoreConfiguration();
     Path file = writeXml("<Properties><Property name=\"profile\">" + value
         + "</Property></Properties>");
 
@@ -152,7 +152,7 @@ class CoreProfileConfigurationTest {
    */
   @Test
   void reusedConfigurationDoesNotSatisfyMissingProfileWithPreviousValue() throws Exception {
-    var configuration = new DefaultCoreConfiguration();
+    var configuration = new CoreConfiguration();
     configuration.load(writeXml("<Properties><Property name=\"profile\">world</Property>"
         + "</Properties>").toString());
     assertEquals(Set.of("world"), selectedProfiles(configuration));
@@ -169,7 +169,7 @@ class CoreProfileConfigurationTest {
    */
   @Test
   void clearingConfigurationAllowsLoadingANewProfileSelection() throws Exception {
-    var configuration = new DefaultCoreConfiguration();
+    var configuration = new CoreConfiguration();
     configuration.load(writeXml("<Properties><Property name=\"profile\">world</Property>"
         + "</Properties>").toString());
     // CommonConfiguration deliberately preserves the first value pushed for each key.
@@ -187,7 +187,7 @@ class CoreProfileConfigurationTest {
    */
   @Test
   void profileUnderNetworkPropertiesDoesNotSatisfyMandatoryServerProperty() throws Exception {
-    var configuration = new DefaultCoreConfiguration();
+    var configuration = new CoreConfiguration();
     Path file = writeXml("<Properties/><Network><Properties>"
         + "<Property name=\"profile\">world</Property></Properties></Network>");
 
@@ -201,7 +201,7 @@ class CoreProfileConfigurationTest {
    */
   @Test
   void retiredSchedulesAreRejectedBeforeConfigurationIsPublished() throws Exception {
-    var configuration = new DefaultCoreConfiguration();
+    var configuration = new CoreConfiguration();
     var schedules = new StringBuilder("<Configuration><Schedules>");
     for (String name : Set.of("ccu-scan-interval", "deadlock-scan-interval",
         "system-monitoring-interval", "traffic-counter-interval")) {

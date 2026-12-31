@@ -58,14 +58,12 @@ class InitialRoomSettingTest {
    */
   @Test
   void testBuilderBuild() {
-    InitialRoomSetting actualBuildResult = InitialRoomSetting.Builder.newInstance().build();
+    InitialRoomSetting actualBuildResult = new InitialRoomSetting.Builder().build();
     assertEquals(0, actualBuildResult.getMaxParticipants());
     assertFalse(actualBuildResult.isActivated());
     assertEquals(RoomRemoveMode.WHEN_EMPTY, actualBuildResult.getRoomRemoveMode());
-    assertInstanceOf(DefaultRoomPlayerSlotGeneratedStrategy.class, actualBuildResult
-        .getRoomPlayerSlotGeneratedStrategy());
-    assertInstanceOf(DefaultRoomCredentialValidatedStrategy.class, actualBuildResult
-        .getRoomCredentialValidatedStrategy());
+    assertNull(actualBuildResult.getRoomPlayerSlotGeneratedStrategy());
+    assertNull(actualBuildResult.getRoomCredentialValidatedStrategy());
     assertEquals(0, actualBuildResult.getMaxSpectators());
     assertNull(actualBuildResult.getPassword());
     assertNull(actualBuildResult.getName());
@@ -76,7 +74,7 @@ class InitialRoomSettingTest {
    */
   @Test
   void testBuilderNewInstance() {
-    InitialRoomSetting.Builder actualNewInstanceResult = InitialRoomSetting.Builder.newInstance();
+    InitialRoomSetting.Builder actualNewInstanceResult = new InitialRoomSetting.Builder();
     actualNewInstanceResult.setActivated(true);
     actualNewInstanceResult.setMaxParticipants(3);
     actualNewInstanceResult.setMaxSpectators(3);
@@ -90,7 +88,7 @@ class InitialRoomSettingTest {
    */
   @Test
   void testBuilderNewInstance2() {
-    InitialRoomSetting.Builder.newInstance();
+    new InitialRoomSetting.Builder();
   }
 
   /**
@@ -98,7 +96,7 @@ class InitialRoomSettingTest {
    */
   @Test
   void testBuilderSetRoomCredentialValidatedStrategy() {
-    InitialRoomSetting.Builder newInstanceResult = InitialRoomSetting.Builder.newInstance();
+    InitialRoomSetting.Builder newInstanceResult = new InitialRoomSetting.Builder();
     assertSame(newInstanceResult,
         newInstanceResult.setRoomCredentialValidatedStrategy(
             RoomCredentialValidatedStrategy.class));
@@ -109,7 +107,7 @@ class InitialRoomSettingTest {
    */
   @Test
   void testBuilderSetRoomCredentialValidatedStrategy2() {
-    InitialRoomSetting.Builder newInstanceResult = InitialRoomSetting.Builder.newInstance();
+    InitialRoomSetting.Builder newInstanceResult = new InitialRoomSetting.Builder();
     assertSame(newInstanceResult,
         newInstanceResult.setRoomCredentialValidatedStrategy(
             DefaultRoomCredentialValidatedStrategy.class));
@@ -120,7 +118,7 @@ class InitialRoomSettingTest {
    */
   @Test
   void testBuilderSetRoomPlayerSlotGeneratedStrategy() {
-    InitialRoomSetting.Builder newInstanceResult = InitialRoomSetting.Builder.newInstance();
+    InitialRoomSetting.Builder newInstanceResult = new InitialRoomSetting.Builder();
     assertSame(newInstanceResult,
         newInstanceResult.setRoomPlayerSlotGeneratedStrategy(
             RoomPlayerSlotGeneratedStrategy.class));
@@ -132,7 +130,7 @@ class InitialRoomSettingTest {
   @Test
   void testGettersReturnExpectedValues() {
     Map<String, Object> props = Map.of("key", "value");
-    InitialRoomSetting setting = InitialRoomSetting.Builder.newInstance()
+    InitialRoomSetting setting = new InitialRoomSetting.Builder()
         .setName("room1")
         .setPassword("pass")
         .setMaxParticipants(10)
@@ -162,12 +160,13 @@ class InitialRoomSettingTest {
    */
   @Test
   void cachedConstructorsCreateIndependentStrategies() {
-    var first = InitialRoomSetting.Builder.newInstance()
+    var first = new InitialRoomSetting.Builder()
         .setRoomPlayerSlotGeneratedStrategy(DefaultRoomPlayerSlotGeneratedStrategy.class).build();
-    var second = InitialRoomSetting.Builder.newInstance()
+    var second = new InitialRoomSetting.Builder()
         .setRoomPlayerSlotGeneratedStrategy(DefaultRoomPlayerSlotGeneratedStrategy.class).build();
     assertNotSame(first.getRoomPlayerSlotGeneratedStrategy(), second.getRoomPlayerSlotGeneratedStrategy());
-    assertNotSame(first.getRoomCredentialValidatedStrategy(), second.getRoomCredentialValidatedStrategy());
+    assertNull(first.getRoomCredentialValidatedStrategy());
+    assertNull(second.getRoomCredentialValidatedStrategy());
   }
 
   /**
@@ -175,7 +174,7 @@ class InitialRoomSettingTest {
    */
   @Test
   void testBuildWhenStrategiesArePreSet() {
-    InitialRoomSetting setting = InitialRoomSetting.Builder.newInstance()
+    InitialRoomSetting setting = new InitialRoomSetting.Builder()
         .setRoomCredentialValidatedStrategy(DefaultRoomCredentialValidatedStrategy.class)
         .setRoomPlayerSlotGeneratedStrategy(DefaultRoomPlayerSlotGeneratedStrategy.class)
         .build();

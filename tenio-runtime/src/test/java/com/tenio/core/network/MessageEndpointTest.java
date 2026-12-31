@@ -36,7 +36,7 @@ import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.packet.Packet;
@@ -52,7 +52,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
-import com.tenio.core.network.entity.connection.internal.DatagramConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection.DatagramRoute;
 
 /**
  * Exercises provider-neutral message admission, rejection, outbound ownership, and close ordering.
@@ -78,7 +78,7 @@ class MessageEndpointTest {
     var manager = mock(ConnectionManager.class);
     var ingress = mock(MessageIngress.class);
     var peer = mock(ClientConnection.class);
-    var connection = mock(ConnectionContext.class);
+    var connection = mock(ManagedConnection.class);
     when(peer.state()).thenReturn(ClientConnection.State.OPEN);
     when(manager.createMessageConnection(peer, scope)).thenReturn(connection);
     when(connection.isActivated()).thenReturn(true);
@@ -125,7 +125,7 @@ class MessageEndpointTest {
     var ingress = mock(MessageIngress.class);
     var encoder = mock(BinaryPacketEncoder.class);
     var statistics = mock(NetworkWriterStatistic.class);
-    var connection = mock(ConnectionContext.class);
+    var connection = mock(ManagedConnection.class);
     var peer = mock(ClientConnection.class);
     var transport = mock(TransportConnection.class);
     var channel = mock(ReliableMessageChannel.class);
@@ -173,7 +173,7 @@ class MessageEndpointTest {
     var manager = mock(ConnectionManager.class);
     var encoder = mock(BinaryPacketEncoder.class);
     var statistics = mock(NetworkWriterStatistic.class);
-    var physical = mock(ConnectionContext.class);
+    var physical = mock(ManagedConnection.class);
     var peer = mock(ClientConnection.class);
     var sender = mock(DatagramSender.class);
     var packet = mock(Packet.class);
@@ -187,7 +187,7 @@ class MessageEndpointTest {
     when(physical.getId()).thenReturn(1L);
     when(physical.isActivated()).thenReturn(true);
     when(physical.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
-    var datagram = mock(DatagramConnectionContext.class);
+    var datagram = mock(DatagramRoute.class);
     when(datagram.isAvailable()).thenReturn(true);
     when(physical.getDatagramConnection()).thenReturn(Optional.of(datagram));
     when(physical.namedReliableScope()).thenReturn(scope);

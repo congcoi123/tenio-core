@@ -70,7 +70,7 @@ class RoomEventHandlerTest {
   @DisplayName("Test initialize with all null event listeners does not throw")
   void testInitialize() {
     RoomEventHandler roomEventHandler = new RoomEventHandler();
-    roomEventHandler.initialize(EventManager.newInstance());
+    roomEventHandler.initialize(new EventManager());
   }
 
   /**
@@ -83,7 +83,7 @@ class RoomEventHandlerTest {
   @DisplayName("Test PLAYER_AFTER_LEFT_ROOM event dispatches to listener")
   void testPlayerAfterLeftRoomEvent() throws Exception {
     RoomEventHandler handler = new RoomEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventPlayerAfterLeftRoom<Player, Room> mockEvent = mock(EventPlayerAfterLeftRoom.class);
     Field field = RoomEventHandler.class.getDeclaredField("eventPlayerAfterLeftRoom");
     field.setAccessible(true);
@@ -108,7 +108,7 @@ class RoomEventHandlerTest {
   @DisplayName("Test PLAYER_AFTER_LEFT_ROOM event with null room")
   void testPlayerAfterLeftRoomEventWithNullRoom() throws Exception {
     RoomEventHandler handler = new RoomEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventPlayerAfterLeftRoom<Player, Room> mockEvent = mock(EventPlayerAfterLeftRoom.class);
     Field field = RoomEventHandler.class.getDeclaredField("eventPlayerAfterLeftRoom");
     field.setAccessible(true);
@@ -132,7 +132,7 @@ class RoomEventHandlerTest {
   @DisplayName("Test PLAYER_BEFORE_LEAVE_ROOM event dispatches to listener")
   void testPlayerBeforeLeaveRoomEvent() throws Exception {
     RoomEventHandler handler = new RoomEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventPlayerBeforeLeaveRoom<Player, Room> mockEvent = mock(EventPlayerBeforeLeaveRoom.class);
     Field field = RoomEventHandler.class.getDeclaredField("eventPlayerBeforeLeaveRoom");
     field.setAccessible(true);
@@ -155,7 +155,7 @@ class RoomEventHandlerTest {
   @DisplayName("Test PLAYER_JOINED_ROOM_RESULT event dispatches to listener")
   void testPlayerJoinedRoomResultEvent() throws Exception {
     RoomEventHandler handler = new RoomEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventPlayerJoinedRoomResult<Player, Room> mockEvent = mock(EventPlayerJoinedRoomResult.class);
     Field field = RoomEventHandler.class.getDeclaredField("eventPlayerJoinedRoomResult");
     field.setAccessible(true);
@@ -178,7 +178,7 @@ class RoomEventHandlerTest {
   @DisplayName("Test ROOM_CREATED_RESULT event dispatches to listener")
   void testRoomCreatedResultEvent() throws Exception {
     RoomEventHandler handler = new RoomEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventRoomCreatedResult<Room> mockEvent = mock(EventRoomCreatedResult.class);
     Field field = RoomEventHandler.class.getDeclaredField("eventRoomCreatedResult");
     field.setAccessible(true);
@@ -201,7 +201,7 @@ class RoomEventHandlerTest {
   @DisplayName("Test ROOM_CREATED_RESULT event with null room")
   void testRoomCreatedResultEventWithNullRoom() throws Exception {
     RoomEventHandler handler = new RoomEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventRoomCreatedResult<Room> mockEvent = mock(EventRoomCreatedResult.class);
     Field field = RoomEventHandler.class.getDeclaredField("eventRoomCreatedResult");
     field.setAccessible(true);
@@ -223,7 +223,7 @@ class RoomEventHandlerTest {
   @DisplayName("Test ROOM_WILL_BE_REMOVED event dispatches to listener")
   void testRoomWillBeRemovedEvent() throws Exception {
     RoomEventHandler handler = new RoomEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventRoomWillBeRemoved<Room> mockEvent = mock(EventRoomWillBeRemoved.class);
     Field field = RoomEventHandler.class.getDeclaredField("eventRoomWillBeRemoved");
     field.setAccessible(true);
@@ -245,7 +245,7 @@ class RoomEventHandlerTest {
   @DisplayName("Test SWITCH_PARTICIPANT_TO_SPECTATOR event dispatches to listener")
   void testSwitchParticipantToSpectatorEvent() throws Exception {
     RoomEventHandler handler = new RoomEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventSwitchParticipantToSpectatorResult<Player, Room> mockEvent =
         mock(EventSwitchParticipantToSpectatorResult.class);
     Field field = RoomEventHandler.class.getDeclaredField("eventSwitchParticipantToSpectatorResult");
@@ -279,7 +279,7 @@ class RoomEventHandlerTest {
   @DisplayName("Test SWITCH_SPECTATOR_TO_PARTICIPANT event dispatches to listener")
   void testSwitchSpectatorToParticipantEvent() throws Exception {
     RoomEventHandler handler = new RoomEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventSwitchSpectatorToParticipantResult<Player, Room> mockEvent =
         mock(EventSwitchSpectatorToParticipantResult.class);
     Field field = RoomEventHandler.class.getDeclaredField("eventSwitchSpectatorToParticipantResult");

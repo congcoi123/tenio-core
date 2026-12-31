@@ -42,7 +42,7 @@ import com.tenio.core.handler.event.EventReceivedMessageFromPlayer;
 import com.tenio.core.handler.event.EventPlayerRequestRejected;
 import com.tenio.core.handler.event.EventSendMessageToPlayer;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import java.lang.reflect.Field;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -68,7 +68,7 @@ class PlayerEventHandlerTest {
   @DisplayName("Test initialize with all null event listeners does not throw")
   void testInitialize() {
     PlayerEventHandler playerEventHandler = new PlayerEventHandler();
-    playerEventHandler.initialize(EventManager.newInstance());
+    playerEventHandler.initialize(new EventManager());
   }
 
   /**
@@ -81,7 +81,7 @@ class PlayerEventHandlerTest {
   @DisplayName("Test PLAYER_LOGIN event dispatches to listener")
   void testPlayerLoginEvent() throws Exception {
     PlayerEventHandler handler = new PlayerEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventPlayerLogin<Player> mockEvent = mock(EventPlayerLogin.class);
     Field field = PlayerEventHandler.class.getDeclaredField("eventPlayerLogin");
     field.setAccessible(true);
@@ -103,7 +103,7 @@ class PlayerEventHandlerTest {
   @DisplayName("Test PLAYER_CONNECTION_RETRY event dispatches to listener")
   void testPlayerConnectionRetryEvent() throws Exception {
     PlayerEventHandler handler = new PlayerEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventPlayerConnectionRetry<Player, DataCollection> mockEvent =
         mock(EventPlayerConnectionRetry.class);
     Field field = PlayerEventHandler.class.getDeclaredField("eventPlayerConnectionRetry");
@@ -111,7 +111,7 @@ class PlayerEventHandlerTest {
     field.set(handler, mockEvent);
     handler.initialize(em);
     em.subscribe();
-    ReliableConnection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ManagedConnection.class);
     DataCollection message = mock(DataCollection.class);
     em.emit(ServerEvent.PLAYER_CONNECTION_RETRY, connection, message);
     verify(mockEvent).onPlayerConnectionRetry(connection, message);
@@ -127,7 +127,7 @@ class PlayerEventHandlerTest {
   @DisplayName("Test PLAYER_CONNECTION_RESUMED event dispatches to listener")
   void testPlayerConnectionResumedEvent() throws Exception {
     PlayerEventHandler handler = new PlayerEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventPlayerConnectionResumed<Player> mockEvent = mock(EventPlayerConnectionResumed.class);
     Field field = PlayerEventHandler.class.getDeclaredField("eventPlayerConnectionResumed");
     field.setAccessible(true);
@@ -135,7 +135,7 @@ class PlayerEventHandlerTest {
     handler.initialize(em);
     em.subscribe();
     Player player = mock(Player.class);
-    ReliableConnection connection = mock(ConnectionContext.class);
+    ReliableConnection connection = mock(ManagedConnection.class);
     em.emit(ServerEvent.PLAYER_CONNECTION_RESUMED, player, connection);
     verify(mockEvent).onPlayerConnectionResumed(player, connection);
   }
@@ -149,7 +149,7 @@ class PlayerEventHandlerTest {
   @Test
   void testPlayerRequestRejectedEvent() throws Exception {
     PlayerEventHandler handler = new PlayerEventHandler();
-    EventManager events = EventManager.newInstance();
+    EventManager events = new EventManager();
     EventPlayerRequestRejected<Player> observer = mock(EventPlayerRequestRejected.class);
     Field field = PlayerEventHandler.class.getDeclaredField("eventPlayerRequestRejected");
     field.setAccessible(true);
@@ -173,7 +173,7 @@ class PlayerEventHandlerTest {
   @DisplayName("Test RECEIVED_MESSAGE_FROM_PLAYER event dispatches to listener")
   void testReceivedMessageFromPlayerEvent() throws Exception {
     PlayerEventHandler handler = new PlayerEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventReceivedMessageFromPlayer<Player, DataCollection> mockEvent =
         mock(EventReceivedMessageFromPlayer.class);
     Field field = PlayerEventHandler.class.getDeclaredField("eventReceivedMessageFromPlayer");
@@ -197,7 +197,7 @@ class PlayerEventHandlerTest {
   @DisplayName("Test SEND_MESSAGE_TO_PLAYER event dispatches to listener")
   void testSendMessageToPlayerEvent() throws Exception {
     PlayerEventHandler handler = new PlayerEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventSendMessageToPlayer<Player, DataCollection> mockEvent =
         mock(EventSendMessageToPlayer.class);
     Field field = PlayerEventHandler.class.getDeclaredField("eventSendMessageToPlayer");
@@ -221,7 +221,7 @@ class PlayerEventHandlerTest {
   @DisplayName("Test DISCONNECT_PLAYER event dispatches to listener")
   void testDisconnectPlayerEvent() throws Exception {
     PlayerEventHandler handler = new PlayerEventHandler();
-    EventManager em = EventManager.newInstance();
+    EventManager em = new EventManager();
     EventDisconnectPlayer<Player> mockEvent = mock(EventDisconnectPlayer.class);
     Field field = PlayerEventHandler.class.getDeclaredField("eventDisconnectPlayer");
     field.setAccessible(true);

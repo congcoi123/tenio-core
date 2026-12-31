@@ -45,11 +45,10 @@ import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.server.Server;
-import com.tenio.core.server.ServerImpl;
 import com.tenio.core.server.player.PlayerLifecycleManager;
 import com.tenio.core.entity.internal.PlayerIncarnation;
 import com.tenio.core.transport.binding.ConnectionBinding;
@@ -104,8 +103,8 @@ class LogicalResponseRoutingTest {
     private final ConnectionManager connections = mock(ConnectionManager.class);
     private final PlayerManager players = mock(PlayerManager.class);
     private final PlayerLifecycleManager incarnations = new PlayerLifecycleManager();
-    private final Player player = DefaultPlayer.newInstance(IDENTITY);
-    private MockedStatic<ServerImpl> singleton;
+    private final Player player = new DefaultPlayer(IDENTITY);
+    private MockedStatic<Server> singleton;
 
     /**
      * Carries {@code connection}, {@code binding} for {@code LogicalResponseRoutingTest}.
@@ -118,8 +117,8 @@ class LogicalResponseRoutingTest {
      */
     @BeforeEach
     void setUp() {
-        singleton = mockStatic(ServerImpl.class);
-        singleton.when(ServerImpl::getInstance).thenReturn(server);
+        singleton = mockStatic(Server.class);
+        singleton.when(Server::getInstance).thenReturn(server);
         when(server.getPlayerLifecycleManager()).thenReturn(incarnations);
         when(server.getConnectionManager()).thenReturn(connections);
         when(server.getPlayerManager()).thenReturn(players);
@@ -141,7 +140,7 @@ class LogicalResponseRoutingTest {
     void playerResolvesExactAuthenticatedConnection() {
         Physical first = register(player, FIRST_CONNECTION, true, false);
         PlayerIncarnation logical = incarnations.login(player, first.connection(), first.binding());
-        ResponseImpl response = response();
+        RuntimeResponse response = response();
         response.setRecipientPlayer(player);
         response.prepareRecipients(server, false);
         assertSame(player, response.getRecipientPlayers().iterator().next());
@@ -157,7 +156,7 @@ class LogicalResponseRoutingTest {
     void playerAddressIsDeduplicatedAcrossRepeatedPreparation() {
         Physical first = register(player, FIRST_CONNECTION, true, false);
         PlayerIncarnation logical = incarnations.login(player, first.connection(), first.binding());
-        ResponseImpl response = response();
+        RuntimeResponse response = response();
         response.setRecipientPlayer(player).setRecipientPlayer(player).setRecipientPlayer(player);
         response.prepareRecipients(server, false);
         response.prepareRecipients(server, false);
@@ -172,14 +171,14 @@ class LogicalResponseRoutingTest {
     void capturedResponseCannotFollowPhysicalReplacement() {
         Physical first = register(player, FIRST_CONNECTION, true, false);
         PlayerIncarnation logical = incarnations.login(player, first.connection(), first.binding());
-        ResponseImpl response = response();
+        RuntimeResponse response = response();
         response.setRecipientPlayer(player);
         Physical replacement = register(player, SECOND_CONNECTION, false, false);
         assertTrue(incarnations.attach(player, replacement.connection(), replacement.binding()));
         response.prepareRecipients(server, false);
         assertNull(response.getRecipientReliableConnections());
         assertTrue(response.getRecipientPlayers().isEmpty());
-        ResponseImpl fresh = response();
+        RuntimeResponse fresh = response();
         fresh.setRecipientPlayer(player);
         fresh.prepareRecipients(server, false);
         assertSame(replacement.connection(), fresh.getRecipientReliableConnections().iterator().next());
@@ -192,7 +191,7 @@ class LogicalResponseRoutingTest {
     void responsePreparedBeforeReplacementIsRecheckedBeforePhysicalDispatch() {
         Physical first = register(player, FIRST_CONNECTION, true, false);
         PlayerIncarnation logical = incarnations.login(player, first.connection(), first.binding());
-        ResponseImpl response = response();
+        RuntimeResponse response = response();
         response.setRecipientPlayer(player);
         response.prepareRecipients(server, false);
         assertEquals(1, response.getRecipientReliableConnections().size());
@@ -207,7 +206,7 @@ class LogicalResponseRoutingTest {
     @Test
     void detachedAddressDoesNotAcquireALaterConnection() {
         PlayerIncarnation logical = incarnations.login(player, null, null);
-        ResponseImpl response = response();
+        RuntimeResponse response = response();
         response.setRecipientPlayer(player);
         response.prepareRecipients(server, false);
         assertSame(player, response.getNonConnectionRecipientPlayers().iterator().next());
@@ -226,10 +225,10 @@ class LogicalResponseRoutingTest {
     void permanentlyClosedIncarnationCannotTargetANewPlayerWithSameIdentity() {
         PlayerIncarnation old = incarnations.login(player, null, null);
         assertEquals(old.id(), player.getIncarnationId().orElseThrow());
-        ResponseImpl response = response();
+        RuntimeResponse response = response();
         response.setRecipientPlayer(player);
         assertTrue(incarnations.close(player));
-        Player successor = DefaultPlayer.newInstance(IDENTITY);
+        Player successor = new DefaultPlayer(IDENTITY);
         when(players.getPlayerByIdentity(IDENTITY)).thenReturn(successor);
         Physical next = register(successor, SECOND_CONNECTION, true, false);
         incarnations.login(successor, next.connection(), next.binding());
@@ -247,7 +246,7 @@ class LogicalResponseRoutingTest {
     void onlyDatagramNeverFallsBackForLogicalRecipients() {
         Physical first = register(player, FIRST_CONNECTION, false, false);
         PlayerIncarnation logical = incarnations.login(player, first.connection(), first.binding());
-        ResponseImpl response = response();
+        RuntimeResponse response = response();
         response.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientPlayer(player);
         response.prepareRecipients(server, false);
         assertNull(response.getRecipientReliableConnections());
@@ -262,7 +261,7 @@ class LogicalResponseRoutingTest {
     void logicalDatagramSelectionUsesTheCurrentCapturedPhysicalAssociation() {
         Physical first = register(player, FIRST_CONNECTION, true, true);
         PlayerIncarnation logical = incarnations.login(player, first.connection(), first.binding());
-        ResponseImpl response = response();
+        RuntimeResponse response = response();
         response.route(DeliveryRoute.PREFER_DATAGRAM).setRecipientPlayer(player);
         response.prepareRecipients(server, false);
         assertSame(first.connection(), response.getRecipientDatagramConnections().iterator().next());
@@ -280,10 +279,10 @@ class LogicalResponseRoutingTest {
     void mixedLogicalAndPhysicalTargetsAreRejected() {
         Physical first = register(player, FIRST_CONNECTION, true, false);
         PlayerIncarnation logical = incarnations.login(player, first.connection(), first.binding());
-        ResponseImpl response = response();
+        RuntimeResponse response = response();
         response.setRecipientPlayer(player);
         assertThrows(IllegalStateException.class, () -> response.setRecipientConnection(first.connection()));
-        ResponseImpl physical = response();
+        RuntimeResponse physical = response();
         physical.setRecipientConnection(first.connection());
         assertThrows(IllegalStateException.class, () -> physical.setRecipientPlayer(player));
     }
@@ -295,7 +294,7 @@ class LogicalResponseRoutingTest {
     void logicalTargetsCannotCloseAReplacementConnection() {
         Physical first = register(player, FIRST_CONNECTION, true, false);
         PlayerIncarnation logical = incarnations.login(player, first.connection(), first.binding());
-        ResponseImpl response = response();
+        RuntimeResponse response = response();
         response.setRecipientPlayer(player);
         assertThrows(IllegalStateException.class, response::writeThenClose);
         assertThrows(IllegalStateException.class, () -> response.prepareRecipients(server, true));
@@ -308,14 +307,14 @@ class LogicalResponseRoutingTest {
     @Test
     void explicitFinalReplyRemainsReliableEvenWithDatagramPreference() {
         Physical physical = register(player, FIRST_CONNECTION, true, true);
-        ResponseImpl response = response();
+        RuntimeResponse response = response();
         response.route(DeliveryRoute.PREFER_DATAGRAM).setRecipientConnection(physical.connection());
         response.writeThenClose();
         assertSame(physical.connection(), response.getRecipientReliableConnections().iterator().next());
         assertNull(response.getRecipientDatagramConnections());
-        verify(ConnectionContext.require(physical.connection())).markCloseAfterPendingWrite();
+        verify(ManagedConnection.require(physical.connection())).markCloseAfterPendingWrite();
         verify(server).write(response, true);
-        ResponseImpl datagramOnly = response();
+        RuntimeResponse datagramOnly = response();
         datagramOnly.route(DeliveryRoute.DATAGRAM_ONLY).setRecipientConnection(physical.connection());
         assertThrows(IllegalStateException.class, datagramOnly::writeThenClose);
     }
@@ -327,7 +326,7 @@ class LogicalResponseRoutingTest {
     void missingRegisteredPhysicalTokenNeverFallsBackToPlayerConnection() {
         Physical first = register(player, FIRST_CONNECTION, true, false);
         PlayerIncarnation logical = incarnations.login(player, first.connection(), first.binding());
-        ResponseImpl response = response();
+        RuntimeResponse response = response();
         response.setRecipientPlayer(player);
         first.binding().retire();
         response.prepareRecipients(server, false);
@@ -347,7 +346,7 @@ class LogicalResponseRoutingTest {
         var owner = incarnations.capture(logical).orElseThrow();
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
-        var reply = new AtomicReference<ResponseImpl>();
+        var reply = new AtomicReference<RuntimeResponse>();
         var commands = new ClientCommandManager();
         commands.registerCommand((short) 71, new AbstractClientCommandHandler<Player, DataCollection>() {
             @Override
@@ -364,7 +363,7 @@ class LogicalResponseRoutingTest {
                 var captured = AuthenticatedCommandScope.forPlayer(sender).orElseThrow();
                 assertSame(owner.incarnation(), captured.incarnation());
                 assertEquals(owner.generation(), captured.generation());
-                ResponseImpl oldReply = LogicalResponseRoutingTest.response();
+                RuntimeResponse oldReply = LogicalResponseRoutingTest.response();
                 oldReply.setRecipientPlayer(sender);
                 reply.set(oldReply);
             }
@@ -398,7 +397,7 @@ class LogicalResponseRoutingTest {
         Physical first = register(player, FIRST_CONNECTION, true, false);
         PlayerIncarnation logical = incarnations.login(player, first.connection(), first.binding());
         var owner = incarnations.capture(logical).orElseThrow();
-        ResponseImpl reply = response();
+        RuntimeResponse reply = response();
         assertTrue(AuthenticatedCommandScope.runIfCurrent(incarnations, player, first.connection(), owner, () -> {
             Physical replacement = register(player, SECOND_CONNECTION, false, false);
             assertTrue(incarnations.attach(player, replacement.connection(), replacement.binding()));
@@ -412,7 +411,7 @@ class LogicalResponseRoutingTest {
     }
 
     private Physical register(Player owner, long id, boolean stream, boolean datagram) {
-        ReliableConnection connection = mock(ConnectionContext.class);
+        ReliableConnection connection = mock(ManagedConnection.class);
         ConnectionBinding binding = new ConnectionBinding();
         when(connection.getId()).thenReturn(id);
         when(connection.getName()).thenReturn(IDENTITY);
@@ -428,7 +427,7 @@ class LogicalResponseRoutingTest {
         return new Physical(connection, binding);
     }
 
-    private static ResponseImpl response() {
-        return (ResponseImpl) ResponseImpl.newInstance();
+    private static RuntimeResponse response() {
+        return (RuntimeResponse) new RuntimeResponse();
     }
 }

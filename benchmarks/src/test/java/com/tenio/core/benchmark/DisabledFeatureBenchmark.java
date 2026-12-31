@@ -29,8 +29,8 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.core.command.client.AbstractClientCommandHandler;
 import com.tenio.core.command.client.ClientCommandManager;
 import com.tenio.core.entity.Player;
-import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
-import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
 
 import java.lang.management.ManagementFactory;
@@ -87,10 +87,10 @@ public final class DisabledFeatureBenchmark {
      * @param args process launch arguments
      */
     public static void main(String[] args) {
-        var queue = OutboundQueueImpl.newInstance();
+        var queue = new OutboundQueue();
         queue.configureMaxSize(QUEUE_CAPACITY);
         queue.configureOutboundQueuePolicy(new DefaultOutboundQueuePolicy());
-        var packet = PacketImpl.newInstance();
+        var packet = new Packet();
         packet.setData(new byte[PACKET_BYTES]);
         var commands = new ClientCommandManager();
         commands.registerCommand(
@@ -116,7 +116,7 @@ public final class DisabledFeatureBenchmark {
         };
         Runnable createPacket = () -> {
             for (int i = 0; i < ITERATIONS; i++) {
-                packetSink = PacketImpl.newInstance();
+                packetSink = new Packet();
             }
         };
         report("packet-creation", createPacket);

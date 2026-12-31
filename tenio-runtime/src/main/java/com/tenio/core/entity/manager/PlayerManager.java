@@ -25,17 +25,25 @@ THE SOFTWARE.
 package com.tenio.core.entity.manager;
 
 import com.tenio.core.entity.Player;
+import com.tenio.core.entity.implement.DefaultPlayer;
+import com.tenio.core.entity.internal.PlayerLifecycleGuard;
+import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import com.tenio.core.exception.RemovedNonExistentPlayerException;
+import com.tenio.core.manager.AbstractManager;
 import com.tenio.core.network.entity.connection.ReliableConnection;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.scheduler.task.AutoDisconnectPlayerTask;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
  * Manages the lifecycle and operations of players in the game server.
- * This interface provides comprehensive player management capabilities including
+ * This class provides comprehensive player management capabilities including
  * player creation, removal, and state tracking.
  *
  * <p>Key features:
@@ -48,11 +56,11 @@ import java.util.function.Consumer;
  *   <li>Player event handling</li>
  * </ul>
  *
- * <p>Thread safety: Implementations of this interface should be thread-safe
- * as they handle concurrent player operations. The interface provides atomic
+ * <p>Thread safety: This class is thread-safe
+ * as it handles concurrent player operations. The class provides atomic
  * operations for player management and state changes.
  *
- * <p>Note: This interface is designed to work in conjunction with the
+ * <p>Note: This class is designed to work in conjunction with the
  * {@link AutoDisconnectPlayerTask} for automatic player cleanup based on
  * idle time and activity status.
  *
@@ -61,7 +69,14 @@ import java.util.function.Consumer;
  * @see RemovedNonExistentPlayerException
  * @since 0.5.0
  */
-public interface PlayerManager {
+public final class PlayerManager extends AbstractManager {
+
+  private final Map<String, Player> players;
+  private final Object playersLock;
+  private volatile List<Player> snapshotPlayersList;
+  private volatile int snapshotPlayerCount;
+  private volatile int maxIdleTimeInSecond;
+  private int playerCapacity = Integer.MAX_VALUE;
 
   /**
    * Bounds registration under the same lock as Player publication. Includes attached Players,
@@ -73,7 +88,27 @@ public interface PlayerManager {
    * @throws IllegalArgumentException if the limit is nonpositive
    * @since 2.0.0
    */
-  void configurePlayerCapacity(int maximum);
+  public void configurePlayerCapacity(int maximum) {
+    if (maximum < 1) {
+      throw new IllegalArgumentException("Positive player capacity required");
+    }
+    synchronized (playersLock) {
+      playerCapacity = maximum;
+    }
+  }
+
+  /**
+   * Creates the player manager.
+   *
+   * @param eventManager the instance of {@link EventManager}
+   */
+  public PlayerManager(EventManager eventManager) {
+    super(eventManager);
+    players = new HashMap<>();
+    playersLock = new Object();
+    snapshotPlayersList = new ArrayList<>();
+  }
+
 
   /**
    * Adds a new player in to the management list.
@@ -82,7 +117,26 @@ public interface PlayerManager {
    * @throws AddedDuplicatedPlayerException when a same player is already available in the
    *                                        management list, but it is mentioned again
    */
-  void addPlayer(Player player) throws AddedDuplicatedPlayerException;
+  public void addPlayer(Player player) {
+    if (player == null) {
+      throw new NullPointerException("Unable to process an unavailable player");
+    }
+
+    try (var ignored = PlayerLifecycleGuard.acquire(player.getIdentity())) {
+      synchronized (playersLock) {
+        if (players.containsKey(player.getIdentity())) {
+          throw new AddedDuplicatedPlayerException(player);
+        }
+        if (players.size() >= playerCapacity) {
+          throw new IllegalStateException("Player capacity exhausted");
+        }
+        configureInitialPlayer(player);
+        players.put(player.getIdentity(), player);
+        snapshotPlayersList = players.values().stream().toList();
+        snapshotPlayerCount = players.size();
+      }
+    }
+  }
 
   /**
    * Creates a new player without connection and adds it in to the management list.
@@ -92,7 +146,11 @@ public interface PlayerManager {
    * @throws AddedDuplicatedPlayerException when a same player is already available in the
    *                                        management list, but it is mentioned again
    */
-  Player createPlayer(String playerName) throws AddedDuplicatedPlayerException;
+  public Player createPlayer(String playerName) {
+    Player player = new DefaultPlayer(playerName);
+    addPlayer(player);
+    return player;
+  }
 
   /**
    * Creates a new player with connection and adds it in to the management list.
@@ -104,8 +162,24 @@ public interface PlayerManager {
    *                                        management list, but it is mentioned again
    * @throws NullPointerException           when the attaching connection could not be found
    */
-  Player createPlayerWithConnection(String playerName, ReliableConnection connection)
-      throws AddedDuplicatedPlayerException, NullPointerException;
+  public Player createPlayerWithConnection(String playerName, ReliableConnection connection) {
+    if (connection == null) {
+      throw new NullPointerException("Unable to assign a null connection to the player");
+    }
+
+    // Register the player before publishing the connection association. The close handler can then
+    // always find the player after it observes DONE.
+    try (var ignored = PlayerLifecycleGuard.acquire(playerName)) {
+      Player player = new DefaultPlayer(playerName);
+      addPlayer(player);
+      if (!associateConnection(player, connection)) {
+        removePlayerIfCurrent(player);
+        throw new IllegalStateException("Unable to associate a closing connection with player: "
+            + playerName);
+      }
+      return player;
+    }
+  }
 
   /**
    * Retrieves a player by their unique identity.
@@ -114,7 +188,11 @@ public interface PlayerManager {
    * @param playerIdentity the unique identifier of the player
    * @return the {@link Player} instance if found, otherwise returns {@code null}
    */
-  Player getPlayerByIdentity(String playerIdentity);
+  public Player getPlayerByIdentity(String playerIdentity) {
+    synchronized (playersLock) {
+      return players.get(playerIdentity);
+    }
+  }
 
   /**
    * Ensures the calculation on the player list is thread-safe.
@@ -122,7 +200,13 @@ public interface PlayerManager {
    * @param onComputed a {@link Consumer} to handle the logic
    * @since 0.6.6
    */
-  void computePlayers(Consumer<Iterator<Player>> onComputed);
+  public void computePlayers(Consumer<Iterator<Player>> onComputed) {
+    List<Player> playersSnapshot;
+    synchronized (playersLock) {
+      playersSnapshot = new ArrayList<>(players.values());
+    }
+    onComputed.accept(playersSnapshot.iterator());
+  }
 
   /**
    * Retrieves a snapshot of the read-only player management list.
@@ -134,7 +218,9 @@ public interface PlayerManager {
    * @see List
    * @since 0.7.3
    */
-  List<Player> getSnapshotPlayersList();
+  public List<Player> getSnapshotPlayersList() {
+    return snapshotPlayersList;
+  }
 
   /**
    * Retrieves the read-only player management list.
@@ -146,7 +232,12 @@ public interface PlayerManager {
    * @see List
    * @since 0.7.3
    */
-  List<Player> getPlayersList();
+  public List<Player> getPlayersList() {
+    synchronized (playersLock) {
+      snapshotPlayersList = players.values().stream().toList();
+      return getSnapshotPlayersList();
+    }
+  }
 
   /**
    * Removes a player from the management list.
@@ -156,7 +247,39 @@ public interface PlayerManager {
    * @throws RemovedNonExistentPlayerException when the player is not present in the
    *                                           management list
    */
-  void removePlayerByIdentity(String playerIdentity) throws RemovedNonExistentPlayerException;
+  public void removePlayerByIdentity(String playerIdentity) {
+    try (var ignored = PlayerLifecycleGuard.acquire(playerIdentity)) {
+      synchronized (playersLock) {
+        if (!players.containsKey(playerIdentity)) {
+          throw new RemovedNonExistentPlayerException(playerIdentity);
+        }
+        players.remove(playerIdentity);
+        snapshotPlayersList = players.values().stream().toList();
+        snapshotPlayerCount = players.size();
+      }
+    }
+  }
+
+  /**
+   * Removes only the exact registered player instance, never a later player with the same identity.
+   *
+   * @param expected the player being retired
+   * @return whether that exact registration was removed
+   * @since 2.0.0
+   */
+  public boolean removePlayerIfCurrent(Player expected) {
+    try (var ignored = PlayerLifecycleGuard.acquire(expected.getIdentity())) {
+      synchronized (playersLock) {
+        if (players.get(expected.getIdentity()) != expected) {
+          return false;
+        }
+        players.remove(expected.getIdentity());
+        snapshotPlayersList = players.values().stream().toList();
+        snapshotPlayerCount = players.size();
+        return true;
+      }
+    }
+  }
 
   /**
    * Determines whether the management list contains a player by checking their identity.
@@ -165,7 +288,11 @@ public interface PlayerManager {
    * @param playerIdentity the player's unique identifier
    * @return {@code true} if the player is available, otherwise returns {@code false}
    */
-  boolean containsPlayerIdentity(String playerIdentity);
+  public boolean containsPlayerIdentity(String playerIdentity) {
+    synchronized (playersLock) {
+      return players.containsKey(playerIdentity);
+    }
+  }
 
   /**
    * Retrieves the snapshot of the number of players in the management list.
@@ -175,7 +302,9 @@ public interface PlayerManager {
    * @return the most recent update of the number of players in the list
    * @since 0.7.3
    */
-  int getSnapshotPlayerCount();
+  public int getSnapshotPlayerCount() {
+    return snapshotPlayerCount;
+  }
 
   /**
    * Retrieves the current number of players in the management list.
@@ -185,7 +314,12 @@ public interface PlayerManager {
    * @return the current number of players in the list
    * @since 0.7.3
    */
-  int getPlayerCount();
+  public int getPlayerCount() {
+    synchronized (playersLock) {
+      snapshotPlayerCount = players.size();
+      return getSnapshotPlayerCount();
+    }
+  }
 
   /**
    * Sets the reconnect grace period in seconds for disconnected retained players.
@@ -193,10 +327,40 @@ public interface PlayerManager {
    * @param seconds the reconnect grace period in seconds
    * @see AutoDisconnectPlayerTask
    */
-  void configureMaxIdleTimeInSeconds(int seconds);
+  public void configureMaxIdleTimeInSeconds(int seconds) {
+    maxIdleTimeInSecond = seconds;
+  }
 
   /**
    * Removes all players from the list.
    */
-  void clear();
+  public void clear() {
+    synchronized (playersLock) {
+      players.clear();
+      snapshotPlayersList = new ArrayList<>();
+      snapshotPlayerCount = 0;
+    }
+  }
+
+  /**
+   * Configures basic info when a player is initially created, or before it is added into
+   * the management list.
+   *
+   * @param player the target player
+   */
+  private void configureInitialPlayer(Player player) {
+    if (maxIdleTimeInSecond > 0) {
+      player.configureMaxIdleTimeInSeconds(maxIdleTimeInSecond);
+    }
+    player.setActivated(true);
+    player.setLoggedIn(true);
+  }
+
+  /**
+   * The connection owns the synchronization for association publication, so close cannot change the
+   * association to CLOSING between the state transition and the player-side reference update.
+   */
+  private boolean associateConnection(Player player, ReliableConnection connection) {
+    return ManagedConnection.require(connection).associatePlayer(player);
+  }
 }

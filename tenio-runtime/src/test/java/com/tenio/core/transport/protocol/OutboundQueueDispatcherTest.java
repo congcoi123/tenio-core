@@ -34,7 +34,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.outbound.packet.implement.OutboundQueueImpl;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
 import com.tenio.core.network.entity.outbound.internal.OutboundQueueDispatcher;
 import java.nio.ByteBuffer;
@@ -256,8 +256,8 @@ class OutboundQueueDispatcherTest {
     assertFalse(dispatcher.dispatchNext().toCompletableFuture().join());
   }
 
-  private static OutboundQueueImpl newQueue() {
-    OutboundQueueImpl queue = OutboundQueueImpl.newInstance();
+  private static OutboundQueue newQueue() {
+    OutboundQueue queue = new OutboundQueue();
     queue.configureMaxSize(10);
     queue.configureOutboundQueuePolicy((outboundQueue, packet, capacityExceeded) -> Decision.ACCEPT);
     return queue;

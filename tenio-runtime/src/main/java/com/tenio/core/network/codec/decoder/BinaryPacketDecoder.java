@@ -25,6 +25,9 @@ THE SOFTWARE.
 package com.tenio.core.network.codec.decoder;
 
 import com.tenio.common.data.DataCollection;
+import com.tenio.common.data.DataUtility;
+import com.tenio.common.utility.ByteUtility;
+import com.tenio.core.network.codec.CodecUtility;
 import com.tenio.core.network.codec.compression.BinaryPacketCompressor;
 import com.tenio.core.network.codec.encryption.BinaryPacketEncryptor;
 import com.tenio.core.network.codec.packet.PacketHeader;
@@ -32,7 +35,16 @@ import com.tenio.core.network.codec.packet.PacketHeader;
 /**
  * The APIs designed for decoding binary packets.
  */
-public interface BinaryPacketDecoder {
+public final class BinaryPacketDecoder {
+
+  /**
+   * Creates a decoder for TenIO binary packets.
+   */
+  public BinaryPacketDecoder() {
+  }
+
+  private BinaryPacketCompressor compressor;
+  private BinaryPacketEncryptor encryptor;
 
   /**
    * Decodes binaries data.
@@ -42,7 +54,12 @@ public interface BinaryPacketDecoder {
    * @throws RuntimeException whenever an issue occurred
    * @since 0.6.7
    */
-  DataCollection decode(byte[] binaries) throws RuntimeException;
+  public DataCollection decode(byte[] binaries) throws RuntimeException {
+    var packetHeader = CodecUtility.decodeFirstHeaderByte(binaries[0]);
+    binaries = ByteUtility.resizeBytesArray(binaries, 1, binaries.length - 1);
+
+    return decode(packetHeader, binaries);
+  }
 
   /**
    * Decodes binaries data.
@@ -53,19 +70,51 @@ public interface BinaryPacketDecoder {
    * @throws RuntimeException whenever an issue occurred
    * @since 0.6.7
    */
-  DataCollection decode(PacketHeader packetHeader, byte[] binaries) throws RuntimeException;
+  public DataCollection decode(PacketHeader packetHeader, byte[] binaries) throws RuntimeException {
+    if (binaries == null || binaries.length == 0) {
+      return null;
+    }
+
+    // Order: uncompression -> decryption (It must be reversed in Encoder)
+    // 1. checks if data needs to be uncompressed
+    if (packetHeader.isCompressed()) {
+      if (compressor != null) {
+        binaries = compressor.uncompress(binaries);
+      } else {
+        throw new IllegalStateException("Expected the interface BinaryPacketCompressor was " +
+            "implemented due to the packet-compression-threshold-bytes configuration, but it is" +
+            " null");
+      }
+    }
+
+    // 2. checks if data needs to be unencrypted
+    if (packetHeader.isEncrypted()) {
+      if (encryptor != null) {
+        binaries = encryptor.decrypt(binaries);
+      } else {
+        throw new IllegalStateException("Expected the interface BinaryPacketEncryptor was " +
+            "implemented, but it is null");
+      }
+    }
+
+    return DataUtility.binariesToCollection(packetHeader.getDataType(), binaries);
+  }
 
   /**
    * Sets the compressor for compressing/uncompressing packets.
    *
    * @param compressor the {@link BinaryPacketCompressor} instance
    */
-  void setCompressor(BinaryPacketCompressor compressor);
+  public void setCompressor(BinaryPacketCompressor compressor) {
+    this.compressor = compressor;
+  }
 
   /**
    * Sets the encryptor for encrypting/encrypting packets.
    *
    * @param encryptor the {@link BinaryPacketEncryptor} instance
    */
-  void setEncryptor(BinaryPacketEncryptor encryptor);
+  public void setEncryptor(BinaryPacketEncryptor encryptor) {
+    this.encryptor = encryptor;
+  }
 }

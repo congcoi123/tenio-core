@@ -46,12 +46,10 @@ public class DatagramChannelManager {
   }
 
   /**
-   * Creates a new Datagram channel manager instance.
-   *
-   * @return a new instance of {@link DatagramChannelManager}
+   * Creates the routing allocator starting at zero.
    */
-  public static DatagramChannelManager newInstance() {
-    return new DatagramChannelManager(0);
+  public DatagramChannelManager() {
+    this(0);
   }
 
   /**

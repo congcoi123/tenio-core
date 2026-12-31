@@ -27,7 +27,7 @@ package com.tenio.core.scheduler.task;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.common.logger.SystemLogger;
 import java.io.IOException;
@@ -69,7 +69,7 @@ public final class AutoCleanOrphanConnectionTask extends SystemLogger {
         } finally {
           // A terminated connection cannot emit CONNECTION_CLOSE_REQUESTED again. Remove it
           // directly so it cannot remain in the manager and be selected forever.
-          ConnectionContext.require(connection).remove();
+          ManagedConnection.require(connection).remove();
         }
       }
     }

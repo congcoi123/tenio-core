@@ -65,22 +65,17 @@ public final class ConfigurationAssessment {
   private final EventManager eventManager;
   private final Configuration configuration;
 
-  private ConfigurationAssessment(EventManager eventManager, Configuration configuration) {
+  /**
+   * Creates configuration assessment.
+   *
+   * @param eventManager  the {@link EventManager} instance for event handling
+   * @param configuration the {@link Configuration} instance to assess
+   */
+  public ConfigurationAssessment(EventManager eventManager, Configuration configuration) {
     this.eventManager = eventManager;
     this.configuration = configuration;
   }
 
-  /**
-   * Creates a new instance of configuration assessment.
-   *
-   * @param eventManager  the {@link EventManager} instance for event handling
-   * @param configuration the {@link Configuration} instance to assess
-   * @return a new instance of {@link ConfigurationAssessment}
-   */
-  public static ConfigurationAssessment newInstance(EventManager eventManager,
-                                                    Configuration configuration) {
-    return new ConfigurationAssessment(eventManager, configuration);
-  }
 
   /**
    * Performs a comprehensive assessment of the server configuration.

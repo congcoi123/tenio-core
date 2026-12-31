@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.configuration.constant;
 
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -83,23 +84,7 @@ class CoreConstantTest {
     assertEquals("configuration.tenio.xml", CoreConstant.DEFAULT_CONFIGURATION_FILE);
   }
 
-  /**
-   * Tests dEFAULT_KEY_DATAGRAM_ROUTING_ID constant value.
-   */
-  @Test
-  @DisplayName("Test DEFAULT_KEY_DATAGRAM_ROUTING_ID constant value")
-  void testDefaultKeyDatagramRoutingIdConstant() {
-    assertEquals("u", CoreConstant.DEFAULT_KEY_DATAGRAM_ROUTING_ID);
-  }
 
-  /**
-   * Tests dEFAULT_KEY_DATAGRAM_MESSAGE_DATA constant value.
-   */
-  @Test
-  @DisplayName("Test DEFAULT_KEY_DATAGRAM_MESSAGE_DATA constant value")
-  void testDefaultKeyDatagramMessageDataConstant() {
-    assertEquals("d", CoreConstant.DEFAULT_KEY_DATAGRAM_MESSAGE_DATA);
-  }
 
   /**
    * Tests nULL_PORT_VALUE constant value.

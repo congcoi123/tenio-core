@@ -28,7 +28,7 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.server.Server;
 
 import java.io.IOException;
@@ -121,7 +121,9 @@ public final class ServerInspection {
      * Maximum rows included in a compact inspection result.
      */
     private static final int MAX_ROWS = 50;
+
     private static final DateTimeFormatter EVENT_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss.SSS XXX", Locale.ROOT);
+
     private final Server server;
     private final Network network;
     private final boolean queueDiagnostics;
@@ -150,7 +152,7 @@ public final class ServerInspection {
     }
 
     private static void addQueueDetails(Rows rows, ReliableConnection connection) {
-        var queue = ConnectionContext.require(connection).fetchOutboundQueue();
+        var queue = ManagedConnection.require(connection).fetchOutboundQueue();
         if (queue != null) {
             var delivery = queue.deliveryStatistics();
             if (delivery != null && delivery.queuedBytes() >= 0) {
@@ -175,7 +177,7 @@ public final class ServerInspection {
     private static void addNetworkPressure(Rows rows, List<ReliableConnection> connections, int rowLimit) {
         int outboundCount = 0;
         for (ReliableConnection connection : connections) {
-            var queue = ConnectionContext.require(connection).fetchOutboundQueue();
+            var queue = ManagedConnection.require(connection).fetchOutboundQueue();
             if (queue != null) {
                 var outbound = queue.statistics();
                 if (outbound.capacity() != Integer.MAX_VALUE && underPressure(outbound.depth(), outbound.capacity())) {

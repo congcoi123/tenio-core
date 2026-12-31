@@ -28,9 +28,11 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.manager.AbstractManager;
+import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.ingress.frame.BinaryPacketFramer;
 import com.tenio.core.network.ingress.frame.PacketFramingListener;
 
@@ -39,9 +41,10 @@ import com.tenio.core.network.ingress.frame.PacketFramingListener;
  *
  * @since 2.0.0
  */
-public class StreamIngress extends AbstractIoHandler implements PacketFramingListener {
+public final class StreamIngress extends AbstractManager implements PacketFramingListener {
 
   private final BinaryPacketFramer binaryPacketFramer;
+  private NetworkReaderStatistic networkReaderStatistic;
 
   /**
    * Creates the ingress for a configured packet decoder.
@@ -75,7 +78,7 @@ public class StreamIngress extends AbstractIoHandler implements PacketFramingLis
     if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.NONE)) {
       // Reserve before the asynchronous event; a second pre-admission frame
       // must not compete with the first connection request.
-      if (ConnectionContext.require(connection).tryQueueInitialConnectionRequest()) {
+      if (ManagedConnection.require(connection).tryQueueInitialConnectionRequest()) {
         eventManager.emit(ServerEvent.CONNECTION_REQUESTED, connection, message);
       }
     } else if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)) {
@@ -93,17 +96,20 @@ public class StreamIngress extends AbstractIoHandler implements PacketFramingLis
   public void connectionRead(ReliableConnection connection, byte[] binaries) {
     if (binaries.length > 0) {
       // Record reliable Stream receipt before decoding; Datagram traffic must not renew this timestamp.
-      ConnectionContext.require(connection).setLastReliableReadTime(TimeUtility.currentTimeMillis());
+      ManagedConnection.require(connection).setLastReliableReadTime(TimeUtility.currentTimeMillis());
     }
     binaryPacketFramer.framing(connection, binaries);
   }
 
+
+
   /**
-   * Returns the configured packet decoder.
-   * @return decoder
+   * Configures shared network read counters before ingress starts.
+   *
+   * @param statistics the server network read counters
    */
-  public BinaryPacketDecoder getPacketDecoder() {
-    return binaryPacketFramer.getBinaryPacketDecoder();
+  public void setNetworkReaderStatistic(NetworkReaderStatistic statistics) {
+    networkReaderStatistic = statistics;
   }
 
   /**

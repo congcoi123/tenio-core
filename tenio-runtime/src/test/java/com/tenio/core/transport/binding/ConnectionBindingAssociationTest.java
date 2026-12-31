@@ -53,7 +53,7 @@ class ConnectionBindingAssociationTest {
   void publishesPlayerIncarnation() {
     var binding = new ConnectionBinding();
     var registry = new PlayerIncarnationRegistry();
-    var association = registry.bind("player-1", 10L);
+    var association = registry.bindExisting("player-1", registry.open("player-1"), 10L).orElseThrow();
 
     assertTrue(binding.incarnation().isEmpty());
     binding.associate(association);
@@ -70,8 +70,8 @@ class ConnectionBindingAssociationTest {
   void delayedOlderAssociationCannotOverwriteReplacement() {
     var binding = new ConnectionBinding();
     var registry = new PlayerIncarnationRegistry();
-    var older = registry.bind("player-1", 10L);
-    var newer = registry.bind("player-1", 11L);
+    var older = registry.bindExisting("player-1", registry.open("player-1"), 10L).orElseThrow();
+    var newer = registry.bindExisting("player-1", older.incarnation(), 11L).orElseThrow();
 
     assertTrue(binding.associate(newer));
     assertFalse(binding.associate(older));
@@ -87,8 +87,8 @@ class ConnectionBindingAssociationTest {
   void staleAssociationCannotClearReplacement() {
     var binding = new ConnectionBinding();
     var registry = new PlayerIncarnationRegistry();
-    var first = registry.bind("player-1", 10L);
-    var replacement = registry.bind("player-1", 11L);
+    var first = registry.bindExisting("player-1", registry.open("player-1"), 10L).orElseThrow();
+    var replacement = registry.bindExisting("player-1", first.incarnation(), 11L).orElseThrow();
 
     binding.associate(first);
     binding.associate(replacement);

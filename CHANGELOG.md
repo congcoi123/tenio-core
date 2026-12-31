@@ -15,7 +15,36 @@ Local source version. Publication is pending.
   New associations then report `ROUTING_ID_EXHAUSTED`. Existing routes and
   the reliable connection retain their normal lifecycle.
 
+- Serialize player lifecycle mutations by stable identity rather than public object monitors;
+  fence cleanup with exact-instance registration removal and reject stale login publication.
+
+- Consolidate the internal Player incarnation and connection lifecycle implementations;
+  eliminate unused incarnation metadata, test-only implicit registry operations and
+  redundant ingress abstractions. Reuse immutable physical-owner tokens on lookups.
+  Public application and provider contracts remain unchanged.
+
+- Consolidate implementation-only classes for internal managers, server orchestration,
+  binary codecs, connection state and write queues. Replace redundant construction wrappers
+  with constructors. Publish the application policy contracts in the API JAR and preserve
+  Player/Room extension contracts and transport-specific public capabilities.
+
+- Reserve Default-prefixed application implementation classes for Services. Move reusable
+  address, Datagram envelope, outbound admission, room strategies and bounded queue implementations
+  into Services. Runtime owns composition, exact active ownership and physical dispatch.
+
 ### Breaking changes
+
+- Room settings omit unspecified strategies; Runtime installs a fresh Services default at room
+  registration. The default Datagram envelope constants are defined on DefaultDatagramPacketPolicy.
+  RuntimeServerApi, RuntimeResponse, ProviderClientConnection and TransportProviderRegistry use
+  responsibility-based names. CoreConfiguration directly supports the built-in configuration.
+  Recompile applications/providers using removed concrete names. The network protocol is unchanged.
+
+- Concrete Channel and Packet values replace their former interface/implementation pairs.
+  Custom Datagram policies return a named DecodedDatagram result; custom outbound queue
+  policies receive a read-only QueueView. ClusterClient directly declares peer requests.
+  Recompile consumers using removed implementation names or construction wrappers.
+  Transport packet fields and framing remain unchanged.
 
 - Split physical route contracts into a metadata-only Connection, ReliableConnection
   with StreamConnection and MessageConnection subtypes, and a distinct authenticated

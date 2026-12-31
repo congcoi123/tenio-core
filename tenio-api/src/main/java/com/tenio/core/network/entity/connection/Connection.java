@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network.entity.connection;
 
 import com.tenio.core.network.define.TransportKind;
+
 import java.net.SocketAddress;
 
 /**
@@ -38,24 +39,28 @@ public interface Connection {
 
     /**
      * Returns the locally unique connection identity (not a wire routing identifier).
+     *
      * @return connection identity
      */
     long getId();
 
     /**
      * Returns the framing kind of this route.
+     *
      * @return transport kind
      */
     TransportKind getTransportKind();
 
     /**
      * Returns the transport-observed peer address.
+     *
      * @return resolved peer address, or null before a route is configured
      */
     SocketAddress getRemoteAddress();
 
     /**
      * Reports whether this route is active and has not been retired.
+     *
      * @return whether the route is active
      */
     boolean isActivated();

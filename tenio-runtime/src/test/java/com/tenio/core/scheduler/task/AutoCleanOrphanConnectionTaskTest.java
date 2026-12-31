@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import java.io.IOException;
 import java.util.List;
@@ -93,7 +93,7 @@ class AutoCleanOrphanConnectionTaskTest {
   @Test
   @DisplayName("lambda body: orphan connection is closed and removed")
   void testLambdaBodyClosesAndRemovesOrphanConnection() throws IOException {
-    ReliableConnection orphan = Mockito.mock(ConnectionContext.class);
+    ReliableConnection orphan = Mockito.mock(ManagedConnection.class);
     Mockito.when(orphan.isOrphan()).thenReturn(true);
     Mockito.when(connectionManager.getSnapshotConnectionsList()).thenReturn(List.of(orphan));
     Mockito.when(connectionManager.getSnapshotConnectionCount()).thenReturn(1);
@@ -101,7 +101,7 @@ class AutoCleanOrphanConnectionTaskTest {
     task.scan();
 
     Mockito.verify(orphan).close(ConnectionDisconnectMode.ORPHAN, PlayerDisconnectMode.CONNECTION_LOST);
-    Mockito.verify(ConnectionContext.require(orphan)).remove();
+    Mockito.verify(ManagedConnection.require(orphan)).remove();
   }
 
   /**
@@ -112,7 +112,7 @@ class AutoCleanOrphanConnectionTaskTest {
   @Test
   @DisplayName("lambda body: non-orphan connection is not closed")
   void testLambdaBodySkipsNonOrphanConnection() throws IOException {
-    ReliableConnection connection = Mockito.mock(ConnectionContext.class);
+    ReliableConnection connection = Mockito.mock(ManagedConnection.class);
     Mockito.when(connection.isOrphan()).thenReturn(false);
     Mockito.when(connectionManager.getSnapshotConnectionsList()).thenReturn(List.of(connection));
     Mockito.when(connectionManager.getSnapshotConnectionCount()).thenReturn(1);
@@ -130,13 +130,13 @@ class AutoCleanOrphanConnectionTaskTest {
   @Test
   @DisplayName("lambda body: IOException during connection.close() is caught without propagation")
   void testLambdaBodyHandlesIOExceptionDuringClose() throws IOException {
-    ReliableConnection orphan = Mockito.mock(ConnectionContext.class);
+    ReliableConnection orphan = Mockito.mock(ManagedConnection.class);
     Mockito.when(orphan.isOrphan()).thenReturn(true);
     Mockito.doThrow(IOException.class).when(orphan).close(Mockito.any(), Mockito.any());
     Mockito.when(connectionManager.getSnapshotConnectionsList()).thenReturn(List.of(orphan));
     Mockito.when(connectionManager.getSnapshotConnectionCount()).thenReturn(1);
 
     assertDoesNotThrow(() -> task.scan());
-    Mockito.verify(ConnectionContext.require(orphan)).remove();
+    Mockito.verify(ManagedConnection.require(orphan)).remove();
   }
 }

@@ -26,26 +26,59 @@ package com.tenio.core.entity.manager;
 
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
+import com.tenio.core.entity.define.result.RoomCreatedResult;
 import com.tenio.core.entity.discovery.RoomDirectory;
+import com.tenio.core.entity.discovery.implement.DefaultRoomDirectory;
+import com.tenio.core.entity.implement.DefaultRoom;
 import com.tenio.core.entity.setting.InitialRoomSetting;
+import com.tenio.core.entity.setting.strategy.implement.DefaultRoomCredentialValidatedStrategy;
+import com.tenio.core.entity.setting.strategy.implement.DefaultRoomPlayerSlotGeneratedStrategy;
 import com.tenio.core.entity.setting.strategy.RoomCredentialValidatedStrategy;
+import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.AddedDuplicatedRoomException;
 import com.tenio.core.exception.CreatedRoomException;
-
+import com.tenio.core.manager.AbstractManager;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /**
  * All supported APIs for the room management.
  */
-public interface RoomManager {
+public final class RoomManager extends AbstractManager {
 
     /**
      * Default maximum number of rooms.
      */
-    int DEFAULT_MAX_ROOMS = 100;
+    public static final int DEFAULT_MAX_ROOMS = 100;
+
+    private final Map<Long, Room> rooms;
+    private final Object roomsLock;
+    private final Set<Long> roomsBeingConfigured = new HashSet<>();
+    private volatile RoomDirectory directory;
+    private volatile List<Room> snapshotRoomsList;
+    private volatile int snapshotRoomCount;
+    private volatile int maxRooms;
+
+    /**
+     * Retrieves a new room manager instance.
+     *
+     * @param eventManager the instance of {@link EventManager}
+     */
+    public RoomManager(EventManager eventManager) {
+        super(eventManager);
+        rooms = new HashMap<>();
+        roomsLock = new Object();
+        snapshotRoomsList = new ArrayList<>();
+        maxRooms = DEFAULT_MAX_ROOMS;
+    }
+
 
     /**
      * Adds a new room to the server.
@@ -54,7 +87,13 @@ public interface RoomManager {
      * @throws AddedDuplicatedRoomException when a room is already available on the server, but it
      *                                      is mentioned again
      */
-    void addRoom(Room room) throws AddedDuplicatedRoomException;
+    public void addRoom(Room room) {
+        long roomId = room.getId();
+        synchronized (roomsLock) {
+            checkRoomAvailable(room, roomId);
+            publishRoom(room, roomId);
+        }
+    }
 
     /**
      * Adds a new room to the server.
@@ -66,17 +105,26 @@ public interface RoomManager {
      *                                      is mentioned again
      * @since 0.5.0
      */
-    void addRoomWithOwner(Room room, InitialRoomSetting roomSetting, Player player) throws AddedDuplicatedRoomException;
+    public void addRoomWithOwner(Room room, InitialRoomSetting roomSetting, Player player) {
+        long roomId = room.getId();
+        synchronized (roomsLock) {
+            checkRoomAvailable(room, roomId);
+            roomsBeingConfigured.add(roomId);
+        }
 
-    /**
-     * Creates a new room without an owner and adds it to the server.
-     *
-     * @param roomSetting all settings created by a {@link InitialRoomSetting} builder
-     * @return an instance of {@link Room}
-     * @throws IllegalArgumentException when an invalid setting builder is set
-     */
-    default Room createRoom(InitialRoomSetting roomSetting) throws IllegalArgumentException, CreatedRoomException {
-        return createRoomWithOwner(roomSetting, null);
+        // Custom room methods and strategies run outside the registry lock.
+        boolean configured = false;
+        try {
+            configureRoom(room, roomSetting, player);
+            configured = true;
+        } finally {
+            synchronized (roomsLock) {
+                roomsBeingConfigured.remove(roomId);
+                if (configured) {
+                    publishRoom(room, roomId);
+                }
+            }
+        }
     }
 
     /**
@@ -88,7 +136,46 @@ public interface RoomManager {
      * @throws IllegalArgumentException when an invalid setting builder is set
      * @throws CreatedRoomException     when it fails to create a new room
      */
-    Room createRoomWithOwner(InitialRoomSetting roomSetting, Player player) throws IllegalArgumentException, CreatedRoomException;
+    public Room createRoomWithOwner(InitialRoomSetting roomSetting, Player player) {
+        Room room = new DefaultRoom();
+        addRoomWithOwner(room, roomSetting, player);
+        return room;
+    }
+
+    private void checkRoomAvailable(Room room, long roomId) {
+        if (rooms.containsKey(roomId) || roomsBeingConfigured.contains(roomId)) {
+            throw new AddedDuplicatedRoomException(room);
+        }
+        if (rooms.size() + roomsBeingConfigured.size() >= maxRooms) {
+            throw new CreatedRoomException(
+                    String.format("Unable to create new room, reached limited the maximum room number: %d", maxRooms),
+                    RoomCreatedResult.REACHED_MAX_ROOMS);
+        }
+    }
+
+    private void publishRoom(Room room, long roomId) {
+        rooms.put(roomId, room);
+        snapshotRoomsList = rooms.values().stream().toList();
+        snapshotRoomCount = rooms.size();
+    }
+
+    private void configureRoom(Room room, InitialRoomSetting roomSetting, Player player) {
+        var slotStrategy = roomSetting.getRoomPlayerSlotGeneratedStrategy();
+        room.configurePlayerSlotGeneratedStrategy(
+                slotStrategy == null ? new DefaultRoomPlayerSlotGeneratedStrategy() : slotStrategy);
+        var credentialStrategy = roomSetting.getRoomCredentialValidatedStrategy();
+        room.configureRoomCredentialValidatedStrategy(
+                credentialStrategy == null ? new DefaultRoomCredentialValidatedStrategy() : credentialStrategy);
+        room.setRoomRemoveMode(roomSetting.getRoomRemoveMode());
+        room.setName(roomSetting.getName());
+        room.setPassword(roomSetting.getPassword());
+        room.setActivated(roomSetting.isActivated());
+        room.setCapacity(roomSetting.getMaxParticipants(), roomSetting.getMaxSpectators());
+        room.setOwner(player);
+        if (roomSetting.getProperties() != null) {
+            roomSetting.getProperties().forEach(room::setProperty);
+        }
+    }
 
     /**
      * Determines whether a room is in the management list by looking for its unique ID.
@@ -96,7 +183,11 @@ public interface RoomManager {
      * @param roomId the {@code long} value of room's ID
      * @return {@code true} if the searching room is available, otherwise returns {@code false}
      */
-    boolean containsRoomId(long roomId);
+    public boolean containsRoomId(long roomId) {
+        synchronized (roomsLock) {
+            return rooms.containsKey(roomId);
+        }
+    }
 
     /**
      * Determines whether a room is in the management list by looking for its name.
@@ -106,7 +197,9 @@ public interface RoomManager {
      * @return {@code true} if the searching room is available, otherwise returns {@code false}
      * @since 0.7.3
      */
-    boolean containsSnapshotRoomName(String roomName);
+    public boolean containsSnapshotRoomName(String roomName) {
+        return snapshotRoomsList.stream().anyMatch(room -> room.getName().equals(roomName));
+    }
 
     /**
      * Retrieves a room instance by looking for its unique ID.
@@ -114,7 +207,11 @@ public interface RoomManager {
      * @param roomId the {@code long} value of room's ID
      * @return an instance of {@link Room} if present, otherwise {@code null}
      */
-    Room getRoomById(long roomId);
+    public Room getRoomById(long roomId) {
+        synchronized (roomsLock) {
+            return rooms.get(roomId);
+        }
+    }
 
     /**
      * Retrieves the most recent rooms in the management list by searching with the room's name.
@@ -124,7 +221,10 @@ public interface RoomManager {
      * @see List
      * @since 0.7.3
      */
-    List<Room> getSnapshotRoomsListByName(String roomName);
+    public List<Room> getSnapshotRoomsListByName(String roomName) {
+        return snapshotRoomsList.stream().filter(room -> room.getName().equals(roomName))
+                .collect(Collectors.toList());
+    }
 
     /**
      * Ensures the calculation on the room list is thread-safe.
@@ -132,7 +232,13 @@ public interface RoomManager {
      * @param onComputed a {@link Consumer} to handle the logic
      * @since 0.6.6
      */
-    void computeRooms(Consumer<Iterator<Room>> onComputed);
+    public void computeRooms(Consumer<Iterator<Room>> onComputed) {
+        List<Room> roomsSnapshot;
+        synchronized (roomsLock) {
+            roomsSnapshot = new ArrayList<>(rooms.values());
+        }
+        onComputed.accept(roomsSnapshot.iterator());
+    }
 
     /**
      * Retrieves the most recent rooms in the room management list.
@@ -141,7 +247,9 @@ public interface RoomManager {
      * @see List
      * @since 0.7.3
      */
-    List<Room> getSnapshotRoomsList();
+    public List<Room> getSnapshotRoomsList() {
+        return snapshotRoomsList;
+    }
 
     /**
      * Retrieves the current rooms in the room management list.
@@ -151,14 +259,28 @@ public interface RoomManager {
      * @see List
      * @since 0.7.3
      */
-    List<Room> getRoomsList();
+    public List<Room> getRoomsList() {
+        synchronized (roomsLock) {
+            snapshotRoomsList = rooms.values().stream().toList();
+            return getSnapshotRoomsList();
+        }
+    }
 
     /**
      * Removes a room from the management list.
      *
      * @param roomId the unique {@code long} room's ID
      */
-    void removeRoomById(long roomId);
+    public void removeRoomById(long roomId) {
+        synchronized (roomsLock) {
+            rooms.remove(roomId);
+            if (directory != null) {
+                directory.remove(roomId);
+            }
+            snapshotRoomsList = rooms.values().stream().toList();
+            snapshotRoomCount = rooms.size();
+        }
+    }
 
     /**
      * Updates a room's name.
@@ -168,7 +290,10 @@ public interface RoomManager {
      * @throws IllegalArgumentException when invalid name is set
      * @see RoomCredentialValidatedStrategy
      */
-    void changeRoomName(Room room, String roomName) throws IllegalArgumentException;
+    public void changeRoomName(Room room, String roomName) {
+        room.setName(roomName);
+        refreshDiscovery(room);
+    }
 
     /**
      * Updates a room's password.
@@ -178,7 +303,9 @@ public interface RoomManager {
      * @throws IllegalArgumentException when invalid password is set
      * @see RoomCredentialValidatedStrategy
      */
-    void changeRoomPassword(Room room, String roomPassword) throws IllegalArgumentException;
+    public void changeRoomPassword(Room room, String roomPassword) {
+        room.setPassword(roomPassword);
+    }
 
     /**
      * Updates a room's capacity.
@@ -190,7 +317,10 @@ public interface RoomManager {
      *                        ({@code integer} value)
      * @throws IllegalArgumentException when invalid value is set
      */
-    void changeRoomCapacity(Room room, int maxParticipants, int maxSpectators) throws IllegalArgumentException;
+    public void changeRoomCapacity(Room room, int maxParticipants, int maxSpectators) {
+        room.changeCapacity(maxParticipants, maxSpectators);
+        refreshDiscovery(room);
+    }
 
     /**
      * Fetches the most recent number of rooms in the management list.
@@ -198,7 +328,9 @@ public interface RoomManager {
      * @return the most recent number of rooms ({@code integer} value)
      * @since 0.7.3
      */
-    int getSnapshotRoomCount();
+    public int getSnapshotRoomCount() {
+        return snapshotRoomCount;
+    }
 
     /**
      * Fetches the current number of rooms in the management list.
@@ -207,22 +339,20 @@ public interface RoomManager {
      * @return the current number of rooms ({@code integer} value)
      * @since 0.7.3
      */
-    int getRoomCount();
+    public int getRoomCount() {
+        synchronized (roomsLock) {
+            snapshotRoomCount = rooms.size();
+            return getSnapshotRoomCount();
+        }
+    }
 
     /**
      * Sets the maximum number of room on the server.
      *
      * @param maxRooms the maximum number of rooms ({@code integer} value)
      */
-    void configureMaxRooms(int maxRooms);
-
-    /**
-     * Removes all rooms from the management list.
-     *
-     * @throws UnsupportedOperationException the operation is not supported at the moment
-     */
-    default void clear() {
-        throw new UnsupportedOperationException();
+    public void configureMaxRooms(int maxRooms) {
+        this.maxRooms = maxRooms;
     }
 
     /**
@@ -233,21 +363,43 @@ public interface RoomManager {
      * @param maximumSubscriptions total subscription bound
      * @return the newly enabled directory
      */
-    RoomDirectory enableDiscovery(Set<String> fields, int maximumRooms, int maximumSubscriptions);
+    public RoomDirectory enableDiscovery(Set<String> fields, int maximumRooms, int maximumSubscriptions) {
+        synchronized (roomsLock) {
+            if (directory != null) {
+                throw new IllegalStateException("Room discovery already enabled");
+            }
+            directory = new DefaultRoomDirectory(fields, maximumRooms, maximumSubscriptions);
+            return directory;
+        }
+    }
 
     /**
      * Gets the configured room directory.
      *
      * @return enabled directory, or null when discovery is disabled
      */
-    RoomDirectory getDirectory();
+    public RoomDirectory getDirectory() {
+        return directory;
+    }
+
+
+    /**
+     * Creates a new room without an owner and adds it to the server.
+     *
+     * @param roomSetting all settings created by a {@link InitialRoomSetting} builder
+     * @return an instance of {@link Room}
+     * @throws IllegalArgumentException when an invalid setting builder is set
+     */
+    public Room createRoom(InitialRoomSetting roomSetting) throws IllegalArgumentException, CreatedRoomException {
+        return createRoomWithOwner(roomSetting, null);
+    }
 
     /**
      * Refreshes an already published room after an application mutation.
      *
      * @param room room whose discovery entry changed
      */
-    default void refreshDiscovery(Room room) {
+    public void refreshDiscovery(Room room) {
         var directory = getDirectory();
         if (directory != null) {
             directory.refresh(room);

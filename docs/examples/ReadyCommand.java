@@ -62,7 +62,7 @@ public final class ReadyCommand extends AbstractClientCommandHandler<Player, Dat
             return;
         }
         // Recovery callbacks and every other writer must share this context if they touch this state.
-        synchronized (room) {
+        synchronized (features.stateLock()) {
             state.updateServer(Map.of("ready", request.getBoolean("ready")), -1);
             var snapshot = state.snapshot(new ReplicatedState.Audience(player.getIdentity(), true, false));
             var content = map().putLong("revision", snapshot.revision()).putBoolean("ready", (Boolean) snapshot.values().get("ready"));

@@ -38,19 +38,15 @@ public final class TrafficCounterTask {
   private NetworkReaderStatistic networkReaderStatistic;
   private NetworkWriterStatistic networkWriterStatistic;
 
-  private TrafficCounterTask(EventManager eventManager) {
-    this.eventManager = eventManager;
-  }
-
   /**
    * Creates a new task instance.
    *
    * @param eventManager an instance of {@link EventManager}
-   * @return a new instance of {@link TrafficCounterTask}
    */
-  public static TrafficCounterTask newInstance(EventManager eventManager) {
-    return new TrafficCounterTask(eventManager);
+  public TrafficCounterTask(EventManager eventManager) {
+    this.eventManager = eventManager;
   }
+
 
   /** Performs one scheduled sample. */
   public void sample() {

@@ -35,7 +35,6 @@ import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
@@ -79,7 +78,7 @@ class DefaultOutboundQueuePolicyTest {
         for (var options : new DeliveryOptions[]{null, DeliveryOptions.important(),
                 DeliveryOptions.replaceable("position", Duration.ZERO),
                 DeliveryOptions.bestEffort(Duration.ZERO)}) {
-            var packet = PacketImpl.newInstance();
+            var packet = new Packet();
             packet.setTransportKind(transport);
             packet.setDeliveryOptions(options);
             assertEquals(rejected ? Decision.REJECT_SILENTLY : Decision.ACCEPT, policy.applyPolicy(queue, packet, false));
@@ -98,7 +97,7 @@ class DefaultOutboundQueuePolicyTest {
         for (var options : new DeliveryOptions[]{null, DeliveryOptions.important(),
                 DeliveryOptions.replaceable("position", Duration.ZERO),
                 DeliveryOptions.bestEffort(Duration.ZERO)}) {
-            var packet = PacketImpl.newInstance();
+            var packet = new Packet();
             packet.setTransportKind(transport);
             packet.setDeliveryOptions(options);
             assertEquals(

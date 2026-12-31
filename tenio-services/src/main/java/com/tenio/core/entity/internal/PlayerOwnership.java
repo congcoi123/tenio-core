@@ -26,7 +26,6 @@ package com.tenio.core.entity.internal;
 
 import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.entity.internal.PlayerIncarnation;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -34,7 +33,9 @@ import java.util.Optional;
  * Internal player binding capability. The framework publishes the incarnation reference
  * and changes its physical owner using the player instance itself. Application
  * handlers receive Player; custom player implementations should extend DefaultPlayer
- * or implement this contract with equivalent atomic ownership behavior.
+ * or implement this contract with equivalent atomic ownership behavior. Connection mutations
+ * must participate in the shared identity-scoped {@link PlayerLifecycleGuard}, not the public
+ * Player instance monitor.
  *
  * @since 2.0.0
  */

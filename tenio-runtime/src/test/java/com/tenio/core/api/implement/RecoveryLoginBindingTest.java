@@ -44,7 +44,7 @@ import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.server.Server;
@@ -71,8 +71,8 @@ class RecoveryLoginBindingTest {
   private final PlayerManager players = mock(PlayerManager.class);
   private final EventManager events = mock(EventManager.class);
   private final ConnectionManager connections = mock(ConnectionManager.class);
-  private final Player player = DefaultPlayer.newInstance("alice");
-  private final ReliableConnection connection = mock(ConnectionContext.class);
+  private final Player player = new DefaultPlayer("alice");
+  private final ReliableConnection connection = mock(ManagedConnection.class);
   private final PlayerLifecycleManager registry = new PlayerLifecycleManager();
   private final ConnectionBinding physical = new ConnectionBinding();
 
@@ -88,6 +88,7 @@ class RecoveryLoginBindingTest {
     var recovery = mock(RecoveryManager.class);
     when(server.getRecoveryManager()).thenReturn(recovery);
     when(players.createPlayerWithConnection("alice", connection)).thenReturn(player);
+    when(players.getPlayerByIdentity("alice")).thenReturn(player);
     PlayerOwnership.require(player).setConnection(connection);
     when(connection.getId()).thenReturn(7L);
     when(connection.getName()).thenReturn("alice");
@@ -112,7 +113,7 @@ class RecoveryLoginBindingTest {
       return null;
     }).when(events).emit(ServerEvent.PLAYER_LOGIN, player);
 
-    ServerApiImpl.newInstance(server).login("alice", connection);
+    new RuntimeServerApi(server).login("alice", connection);
     verify(events).emit(ServerEvent.PLAYER_LOGIN, player);
   }
 
@@ -121,7 +122,7 @@ class RecoveryLoginBindingTest {
    */
   @Test
   void customPlayerLoginHasSameRecoveryBinding() {
-    ServerApiImpl.newInstance(server).login(player);
+    new RuntimeServerApi(server).login(player);
     verify(players).addPlayer(player);
     assertSame(registry.find("alice").orElseThrow(), physical.incarnation().orElseThrow());
     verify(events).emit(ServerEvent.PLAYER_LOGIN, player);
@@ -136,7 +137,7 @@ class RecoveryLoginBindingTest {
   void racingCloseCannotPublishSuccessfulLoginOrLeaveCurrentOwner() throws Exception {
     when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true, true, false);
     assertThrows(IllegalStateException.class,
-        () -> ServerApiImpl.newInstance(server).login("alice", connection));
+        () -> new RuntimeServerApi(server).login("alice", connection));
     assertFalse(registry.currentBinding("alice").isPresent());
     assertFalse(physical.playerAssociation().isPresent());
     assertTrue(PlayerOwnership.incarnationOf(player).isEmpty());
@@ -152,7 +153,7 @@ class RecoveryLoginBindingTest {
   @Test
   void ordinaryLoginWithoutRecoveryHasTheSameLogicalOwner() {
     when(server.getRecoveryManager()).thenReturn(null);
-    ServerApiImpl.newInstance(server).login("alice", connection);
+    new RuntimeServerApi(server).login("alice", connection);
     assertSame(PlayerOwnership.incarnationOf(player).orElseThrow(), registry.find("alice").orElseThrow());
     assertSame(PlayerOwnership.incarnationOf(player).orElseThrow(), physical.incarnation().orElseThrow());
     verify(events).emit(ServerEvent.PLAYER_LOGIN, player);
@@ -163,9 +164,10 @@ class RecoveryLoginBindingTest {
    */
   @Test
   void serverSideLoginHasAConnectionWithoutAPhysicalOwner() {
-    Player bot = DefaultPlayer.newInstance("bot");
+    Player bot = new DefaultPlayer("bot");
     when(players.createPlayer("bot")).thenReturn(bot);
-    ServerApiImpl.newInstance(server).login("bot");
+    when(players.getPlayerByIdentity("bot")).thenReturn(bot);
+    new RuntimeServerApi(server).login("bot");
     assertSame(PlayerOwnership.incarnationOf(bot).orElseThrow(), registry.find("bot").orElseThrow());
     assertTrue(registry.currentBinding("bot").isEmpty());
     assertEquals(registry.find("bot").orElseThrow().id(), bot.getIncarnationId().orElseThrow());

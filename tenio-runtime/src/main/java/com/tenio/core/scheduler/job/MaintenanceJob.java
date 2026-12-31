@@ -34,7 +34,7 @@ import com.tenio.core.scheduler.task.AutoCleanOrphanConnectionTask;
 import com.tenio.core.scheduler.task.AutoDisconnectPlayerTask;
 import com.tenio.core.scheduler.task.AutoRemoveRoomTask;
 import com.tenio.core.scheduler.task.PrimaryConnectionReceiveTimeoutTask;
-import com.tenio.core.server.ServerImpl;
+import com.tenio.core.server.Server;
 
 /**
  * Performs regular room, player and orphan-connection cleanup.
@@ -83,7 +83,7 @@ public final class MaintenanceJob {
      * @param jobs the scheduler for the maintenance work
      */
     public void configure(ConnectionManager connections, Configuration configuration, ScheduledJobs jobs) {
-        var server = ServerImpl.getInstance();
+        var server = Server.getInstance();
         emptyRooms.setRoomManager(server.getRoomManager());
         idlePlayers.setPlayerManager(server.getPlayerManager());
         orphanConnections.setConnectionManager(connections);

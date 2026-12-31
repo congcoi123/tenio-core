@@ -481,7 +481,7 @@ and stale-owner protection.
 ## Connection queues
 
 Path: `Server/Configuration/Properties/Property`. These settings operate
-on connection-owned runtime queues where that transport uses the queue;
+on connection-owned bounded service queues where that transport uses the queue;
 the direct reliable Message-channel output bypasses the enhanced queued
 delivery semantics. See [Queued delivery](../docs/framework-services.md)
 for delivery modes, expiry and admission policies.
@@ -600,7 +600,7 @@ application's secret configuration mechanism.
 The customization comment in the complete example refers to dependency
 injection, not additional XML keys. Implement the desired contract and
 register an eligible `@Component` (or the host's supported bean registration).
-Relevant contracts include `BinaryPacketEncryptor`, `BinaryPacketCompressor`,
+Relevant application contracts in the API JAR include `BinaryPacketEncryptor`, `BinaryPacketCompressor`,
 `ConnectionFilter`, `OutboundQueuePolicy` and
 `DatagramPacketPolicy`. See [Framework services](framework-services.md).
 Packet encryption/compression changes must agree with the client SDK.

@@ -32,10 +32,10 @@ import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
+import com.tenio.core.network.entity.outbound.implement.RuntimeResponse;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.recovery.RecoveryPolicy;
-import com.tenio.core.server.ServerImpl;
+import com.tenio.core.server.Server;
 import java.util.Objects;
 import java.util.function.Supplier;
 import com.tenio.core.network.define.TransportKind;
@@ -53,10 +53,9 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
    * Fixture SCORE.
    */
   static final String SCORE = "fixture-score";
-  /**
-   * Fixture LOGICAL MARKER.
-   */
-  static final String LOGICAL_MARKER = "fixture-logical-marker";
+
+  /** Shared mutation and snapshot lock for the disposable recovery fixture. */
+  static final Object RECOVERY_STATE_LOCK = new Object();
 
   @Override
   public Credentials credentials(ReliableConnection connection, DataCollection message) {
@@ -73,16 +72,16 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
 
   @Override
   public Snapshot snapshot(Player player, long sequence) {
-    var logical = ServerImpl.getInstance().getPlayerLifecycleManager()
+    var logical = Server.getInstance().getPlayerLifecycleManager()
         .find(player.getIdentity()).orElseThrow();
     return new Snapshot(sequence, DataUtility.newZeroMap()
         .putInteger("score", (Integer) player.getProperty(SCORE))
-        .putString("logical", logical.attributes().get(LOGICAL_MARKER)));
+        .putString("logical", logical.id()));
   }
 
   @Override
   public void recover(Player player, ReliableConnection connection, Supplier<RecoveryManager.Result> capture) {
-    synchronized (player) {
+    synchronized (RECOVERY_STATE_LOCK) {
       resumed(player, connection, capture.get());
     }
   }
@@ -97,7 +96,7 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
     }
     var snapshot = result.snapshot();
     var map = (ZeroMap) DataUtility.binariesToCollection(snapshot.type(), snapshot.bytes());
-    var binding = ServerImpl.getInstance().getPlayerLifecycleManager()
+    var binding = Server.getInstance().getPlayerLifecycleManager()
         .currentBinding(player.getIdentity()).orElseThrow();
     if (binding.physicalConnectionId() != connection.getId()
         || PlayerOwnership.incarnationOf(player).orElseThrow() != binding.incarnation()) {
@@ -105,7 +104,7 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
     }
     String marker = map.getString("logical");
     String physical = Long.toString(binding.physicalConnectionId());
-    if (!Objects.equals(marker, binding.incarnation().attributes().get(LOGICAL_MARKER))) {
+    if (!Objects.equals(marker, binding.incarnation().id())) {
       throw new IllegalStateException("Recovery snapshot lost the original connection");
     }
     DataCollection reply;
@@ -123,7 +122,7 @@ public final class ConfiguredTransportRecovery implements RecoveryPolicy {
           .putString("identity", player.getIdentity()).putString("logical", marker)
           .putString("physical", physical);
     }
-    ServerImpl.getInstance().write(ResponseImpl.newInstance()
+    Server.getInstance().write(new RuntimeResponse()
         .setContent(reply).setRecipientConnection(connection), false);
   }
 }

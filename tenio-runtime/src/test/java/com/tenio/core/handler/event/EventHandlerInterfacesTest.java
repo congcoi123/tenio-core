@@ -36,7 +36,7 @@ import com.tenio.core.entity.define.mode.RoomRemoveMode;
 import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.entity.define.result.PlayerJoinedRoomResult;
 import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.ConnectionRefusal;
 import com.tenio.core.entity.Channel;
 import java.util.Optional;
@@ -109,7 +109,7 @@ class EventHandlerInterfacesTest {
   void testEventWriteMessageToConnection() {
     EventWriteMessageToConnection handler = (connection, packet) -> {
     };
-    handler.onWriteMessageToConnection(Mockito.mock(ConnectionContext.class), Mockito.mock(Packet.class));
+    handler.onWriteMessageToConnection(Mockito.mock(ManagedConnection.class), Mockito.mock(Packet.class));
   }
 
   /**
@@ -233,7 +233,7 @@ class EventHandlerInterfacesTest {
   void testEventPlayerConnectionRetry() {
     EventPlayerConnectionRetry<Player, DataCollection> handler =
         (connection, message) -> Optional.empty();
-    var result = handler.onPlayerConnectionRetry(Mockito.mock(ConnectionContext.class),
+    var result = handler.onPlayerConnectionRetry(Mockito.mock(ManagedConnection.class),
         Mockito.mock(DataCollection.class));
     assertTrue(result.isEmpty());
   }
@@ -259,7 +259,7 @@ class EventHandlerInterfacesTest {
     EventConnectionEstablishedResult<DataCollection> handler = admission -> {
     };
     handler.onConnectionEstablishedResult(ConnectionAdmission.accepted(
-        Mockito.mock(ConnectionContext.class), Mockito.mock(DataCollection.class)));
+        Mockito.mock(ManagedConnection.class), Mockito.mock(DataCollection.class)));
   }
 
   /**
@@ -270,7 +270,7 @@ class EventHandlerInterfacesTest {
   void testEventConnectionWillBeClosed() {
     EventConnectionWillBeClosed handler = (connection, mode) -> {
     };
-    handler.onConnectionWillBeClosed(Mockito.mock(ConnectionContext.class), PlayerDisconnectMode.CLIENT_REQUEST);
+    handler.onConnectionWillBeClosed(Mockito.mock(ManagedConnection.class), PlayerDisconnectMode.CLIENT_REQUEST);
   }
 
   /**

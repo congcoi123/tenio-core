@@ -39,11 +39,17 @@ final class AdminCommands {
      */
     private static final int COMMAND_SPLIT_LIMIT = 2;
 
-    /** Pattern for a command name followed by an argument placeholder. */
+    /**
+     * Pattern for a command name followed by an argument placeholder.
+     */
     private static final Pattern COMMAND_NAME_SEPARATOR = Pattern.compile(" [<\\[]");
-    /** Pattern for whitespace normalization of admin command input. */
+    /**
+     * Pattern for whitespace normalization of admin command input.
+     */
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
-    /** Pattern for a room or history command requesting all entries. */
+    /**
+     * Pattern for a room or history command requesting all entries.
+     */
     private static final Pattern FULL_LIST = Pattern.compile("(room|history) [^ ]+ all");
 
     private static final List<Command> COMMANDS = List.of(
@@ -58,7 +64,9 @@ final class AdminCommands {
 
     private static final List<String> COMMAND_NAMES = COMMANDS.stream()
         .map(command -> COMMAND_NAME_SEPARATOR.split(command.usage(), COMMAND_SPLIT_LIMIT)[0]).toList();
-    /** Static shortcut labels for the built-in command catalogue. */
+    /**
+     * Static shortcut labels for the built-in command catalogue.
+     */
     private static final String SHORTCUTS = "help | " + COMMANDS.stream()
         .map(Command::usage).collect(Collectors.joining(" | "));
     private static final InspectionResult HELP = new InspectionResult(

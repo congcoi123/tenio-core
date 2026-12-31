@@ -30,6 +30,7 @@ import com.tenio.core.entity.PlayerState;
 import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.room.PlayerRoleInRoom;
 import com.tenio.core.entity.internal.ConnectionOwnership;
+import com.tenio.core.entity.internal.PlayerLifecycleGuard;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.entity.internal.PlayerIncarnation;
@@ -101,26 +102,7 @@ public class DefaultPlayer implements PlayerOwnership {
     setLastWriteTime(currentTime);
   }
 
-  /**
-   * Create a new instance without connection.
-   *
-   * @param name a unique name for player on the server
-   * @return a new instance
-   */
-  public static Player newInstance(String name) {
-    return new DefaultPlayer(name);
-  }
 
-  /**
-   * Create a new instance.
-   *
-   * @param name    a unique name for player on the server
-   * @param connection a connection associated to the player
-   * @return a new instance
-   */
-  public static Player newInstance(String name, ReliableConnection connection) {
-    return new DefaultPlayer(name, connection);
-  }
 
   @Override
   public String getIdentity() {
@@ -244,20 +226,22 @@ public class DefaultPlayer implements PlayerOwnership {
   }
 
   @Override
-  public synchronized void setConnection(ReliableConnection connection) {
-    ConnectionOwnership ownership = connection == null ? null : ConnectionOwnership.require(connection);
-    // Runtime connection association owns the association lock before calling this method. Assign the
-    // player-side reference before publishing DONE so that state is never visible without the
-    // matching reference.
-    if (connection == null && this.connection != null) {
-      disconnectedTime = now();
-    } else if (connection != null) {
-      disconnectedTime = 0L;
-    }
-    this.connection = connection;
-    if (ownership != null) {
-      ownership.setName(identity);
-      ownership.setAssociatedToPlayer(ReliableConnection.AssociatedState.DONE);
+  public void setConnection(ReliableConnection connection) {
+    try (var ignored = PlayerLifecycleGuard.acquire(identity)) {
+      ConnectionOwnership ownership = connection == null ? null : ConnectionOwnership.require(connection);
+      // Runtime connection association owns the association lock before calling this method. Assign the
+      // player-side reference before publishing DONE so that state is never visible without the
+      // matching reference.
+      if (connection == null && this.connection != null) {
+        disconnectedTime = now();
+      } else if (connection != null) {
+        disconnectedTime = 0L;
+      }
+      this.connection = connection;
+      if (ownership != null) {
+        ownership.setName(identity);
+        ownership.setAssociatedToPlayer(ReliableConnection.AssociatedState.DONE);
+      }
     }
   }
 

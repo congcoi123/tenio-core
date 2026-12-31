@@ -117,6 +117,7 @@ public record DeliveryOptions(Mode mode, String key, Duration timeToLive) {
      * Queued-message behavior categories; all remain subject to the outbound queue policy.
      */
     public enum Mode {
+
         /**
          * Reject overflow explicitly, retain FIFO ordering, and never expire.
          */

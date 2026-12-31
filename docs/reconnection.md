@@ -170,9 +170,11 @@ public Optional<Player> onPlayerConnectionRetry(ReliableConnection connection, D
             .filter(player -> !player.isReconnectGracePeriodExpired());
 }
 
+private static final Object DEMO_STATE_LOCK = new Object();
+
 @Override
 public void onPlayerConnectionResumed(Player player, ReliableConnection connection) {
-    synchronized (player) {
+    synchronized (DEMO_STATE_LOCK) {
         connectionResponse().setContent(map().putString("kind", "resumed")
                         .putZeroMap("snapshot", snapshotOf(player)))
                 .setRecipientConnection(connection).write();
@@ -180,8 +182,7 @@ public void onPlayerConnectionResumed(Player player, ReliableConnection connecti
 }
 ```
 
-The example synchronizes on the Player because it has only Player-owned
-demonstration state. In a game, use the same lock or ordered mutation context
+The example uses a dedicated application-owned snapshot lock. In a game, use the same lock or ordered mutation context
 as the relevant simulation, room updates and broadcasts. Include only state
 the client is authorized to see. Send the snapshot to the newly attached
 physical Connection, not to an arbitrary or previously captured route.

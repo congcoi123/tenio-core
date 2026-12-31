@@ -63,8 +63,8 @@ class DeliveryPolicyTest {
      * @param size fixture size
      * @return the outbound queue impl supplied by the fixture
      */
-    static OutboundQueueImpl queue(int size) {
-        var q = OutboundQueueImpl.newInstance();
+    static OutboundQueue queue(int size) {
+        var q = new OutboundQueue();
         q.configureMaxSize(size);
         q.configureOutboundQueuePolicy(new DefaultOutboundQueuePolicy());
         q.enableMonitoring(null, 1, "STREAM");
@@ -79,7 +79,7 @@ class DeliveryPolicyTest {
      * @return the packet supplied by the fixture
      */
     static Packet packet(int bytes, DeliveryOptions options) {
-        var packet = PacketImpl.newInstance();
+        var packet = new Packet();
         packet.setData(new byte[bytes]);
         packet.setDeliveryOptions(options);
         return packet;

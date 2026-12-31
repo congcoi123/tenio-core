@@ -49,20 +49,16 @@ public final class NetworkReaderStatistic {
   private final LongAdder readPackets;
   private final LongAdder readDroppedPackets;
 
-  private NetworkReaderStatistic() {
+  /**
+   * Initialization.
+   *
+   */
+  public NetworkReaderStatistic() {
     readBytes = new LongAdder();
     readPackets = new LongAdder();
     readDroppedPackets = new LongAdder();
   }
 
-  /**
-   * Initialization.
-   *
-   * @return a new instance of {@link NetworkReaderStatistic}
-   */
-  public static NetworkReaderStatistic newInstance() {
-    return new NetworkReaderStatistic();
-  }
 
   /**
    * Updates the current number of received bytes from clients side.

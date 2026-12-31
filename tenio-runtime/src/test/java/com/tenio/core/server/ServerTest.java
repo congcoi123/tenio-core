@@ -47,7 +47,7 @@ class ServerTest {
    */
   @BeforeEach
   void setUp() {
-    ServerImpl.getInstance();
+    Server.getInstance();
   }
 
   /**
@@ -56,8 +56,8 @@ class ServerTest {
   @Test
   @DisplayName("Test singleton")
   void testSingleton() {
-    Server s1 = ServerImpl.getInstance();
-    Server s2 = ServerImpl.getInstance();
+    Server s1 = Server.getInstance();
+    Server s2 = Server.getInstance();
     assertSame(s1, s2);
   }
 }

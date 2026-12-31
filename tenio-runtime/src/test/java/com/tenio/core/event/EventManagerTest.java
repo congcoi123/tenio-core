@@ -30,7 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.manager.PlayerManager;
-import com.tenio.core.entity.manager.implement.PlayerManagerImpl;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.AddedDuplicatedPlayerException;
 import org.junit.jupiter.api.AfterEach;
@@ -59,11 +58,11 @@ class EventManagerTest {
    */
   @BeforeEach
   public void initialize() {
-    eventManager = EventManager.newInstance();
-    playerManager = PlayerManagerImpl.newInstance(eventManager);
+    eventManager = new EventManager();
+    playerManager = new PlayerManager(eventManager);
 
     // Create new player
-    var player = DefaultPlayer.newInstance("kong");
+    var player = new DefaultPlayer("kong");
     try {
       playerManager.addPlayer(player);
     } catch (AddedDuplicatedPlayerException exception) {
@@ -148,7 +147,7 @@ class EventManagerTest {
   @Test
   public void subscribeWithNoEventsCoversEmptyBranch() {
     // subscribe() on a fresh EventManager with no subscribers → events.isEmpty() = true
-    EventManager emptyManager = EventManager.newInstance();
+    EventManager emptyManager = new EventManager();
     Assertions.assertDoesNotThrow(emptyManager::subscribe);
   }
 

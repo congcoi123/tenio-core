@@ -57,18 +57,18 @@ import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
-import com.tenio.core.network.codec.decoder.BinaryPacketDecoderImpl;
-import com.tenio.core.network.codec.encoder.BinaryPacketEncoderImpl;
+import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
+import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
-import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
-import com.tenio.core.network.entity.outbound.packet.implement.PacketImpl;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
+import com.tenio.core.network.entity.outbound.implement.RuntimeResponse;
+import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
 import com.tenio.core.network.security.filter.DefaultConnectionFilter;
 import com.tenio.core.network.datagram.DatagramChannelManager;
 import com.tenio.core.network.datagram.policy.DefaultDatagramPacketPolicy;
-import com.tenio.core.server.core.ConnectionLifecycleImpl;
+import com.tenio.core.server.core.ConnectionLifecycle;
 import com.tenio.core.server.player.PlayerLifecycleManager;
 import com.tenio.core.entity.internal.PlayerIncarnation;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
@@ -141,16 +141,16 @@ class StreamEndpointConnectionTest {
    */
   @Test
   void stagedTcpUsesCoreLoginCommandReconnectAndFinalReply() throws Exception {
-    var events = EventManager.newInstance();
-    Network network = NetworkImpl.newInstance(events);
+    var events = new EventManager();
+    Network network = new Network(events);
     var filter = new DefaultConnectionFilter();
     network.setConnectionFilterClass(filter, 4);
     network.setConnectionOutboundQueueSize(16);
     var reject = new AtomicBoolean();
     network.setConnectionOutboundQueuePolicy((ignored, packet, full) ->
         reject.get() ? Decision.REJECT_SILENTLY : Decision.ACCEPT);
-    network.setPacketDecoder(new BinaryPacketDecoderImpl());
-    network.setPacketEncoder(new BinaryPacketEncoderImpl());
+    network.setPacketDecoder(new BinaryPacketDecoder());
+    network.setPacketEncoder(new BinaryPacketEncoder());
     var manager = network.getConnectionManager();
     var players = mock(PlayerManager.class);
     Player player = mock(PlayerOwnership.class);
@@ -167,8 +167,8 @@ class StreamEndpointConnectionTest {
       return null;
     }).when(PlayerOwnership.require(player)).setConnection(nullable(ReliableConnection.class));
     when(players.getPlayerByIdentity(PLAYER)).thenReturn(player);
-    var processor = ConnectionLifecycleImpl.newInstance(events, mock(ServerApi.class),
-        DatagramChannelManager.newInstance());
+    var processor = new ConnectionLifecycle(events, mock(ServerApi.class),
+        new DatagramChannelManager());
     processor.setPlayerManager(players);
     processor.setConnectionManager(manager);
     processor.setPlayerLifecycleManager(logical);
@@ -176,7 +176,6 @@ class StreamEndpointConnectionTest {
     processor.setKeepPlayerOnDisconnection(false);
     processor.setAdmissionCapacity(1);
     processor.setNetworkReaderStatistic(network.getNetworkReaderStatistic());
-    processor.setNetworkWriterStatistic(network.getNetworkWriterStatistic());
 
     DataCollection login = DataUtility.newZeroMap().putString("name", "fixture-login");
     DataCollection reconnect = DataUtility.newMsgMap().putString("name", "fixture-reconnect");
@@ -208,7 +207,7 @@ class StreamEndpointConnectionTest {
       if (!Arrays.equals(reconnect.toBinaries(), request.toBinaries())) {
         return Optional.empty();
       }
-      ConnectionContext.require(proposed).setName(PLAYER);
+      ManagedConnection.require(proposed).setName(PLAYER);
       return Optional.of(player);
     });
     events.on(ServerEvent.CONNECTION_ESTABLISHED_RESULT, parameters -> {
@@ -217,8 +216,8 @@ class StreamEndpointConnectionTest {
       var connection = admission.connection().orElseThrow();
       var message = admission.message().orElseThrow();
       assertArrayEquals(login.toBinaries(), message.toBinaries());
-      ConnectionContext.require(connection).setName(PLAYER);
-      assertTrue(ConnectionContext.require(connection).associatePlayer(player));
+      ManagedConnection.require(connection).setName(PLAYER);
+      assertTrue(ManagedConnection.require(connection).associatePlayer(player));
       logical.login(player, connection, manager.getConnectionBinding(connection.getId()).orElseThrow());
       loggedIn.add(connection);
       return null;
@@ -251,7 +250,7 @@ class StreamEndpointConnectionTest {
         assertNotNull(original);
         assertSame(original, manager.getConnectionById(original.getId()));
         PlayerIncarnation originalLogical = PlayerOwnership.incarnationOf(player).orElseThrow();
-        assertTrue(ConnectionContext.hasManagedStream(original));
+        assertTrue(ManagedConnection.hasManagedStream(original));
         assertEquals(TransportKind.STREAM, original.getTransportKind());
         assertTrue((original.getTransportKind() == TransportKind.STREAM));
         assertFalse(original.getDatagramConnection().isPresent());
@@ -275,12 +274,12 @@ class StreamEndpointConnectionTest {
           replacement.getOutputStream().write(encode(normal));
           assertArrayEquals(normal.toBinaries(), take(commands).toBinaries());
           reject.set(true);
-          network.write(ResponseImpl.newInstance().setContent(normal)
+          network.write(new RuntimeResponse().setContent(normal)
               .setRecipientConnection(next), false);
           reject.set(false);
           assertEquals(1L, staged.queueSnapshot().rejectedPolicy());
           holdClose.set(next);
-          network.write(ResponseImpl.newInstance().setContent(goodbye).setRecipientConnection(next), true);
+          network.write(new RuntimeResponse().setContent(goodbye).setRecipientConnection(next), true);
           byte[] encoded = encode(goodbye);
           assertArrayEquals(encoded, replacement.getInputStream().readNBytes(encoded.length));
           assertEquals(-1, replacement.getInputStream().read());
@@ -332,11 +331,11 @@ class StreamEndpointConnectionTest {
    */
   @Test
   void stagedUdpAssociationIsFixedToLiveAuthenticatedPhysicalConnection() throws Exception {
-    var events = EventManager.newInstance();
-    Network network = NetworkImpl.newInstance(events);
+    var events = new EventManager();
+    Network network = new Network(events);
     network.setConnectionFilterClass(new DefaultConnectionFilter(), 4);
-    network.setPacketDecoder(new BinaryPacketDecoderImpl());
-    network.setPacketEncoder(new BinaryPacketEncoderImpl());
+    network.setPacketDecoder(new BinaryPacketDecoder());
+    network.setPacketEncoder(new BinaryPacketEncoder());
     var manager = network.getConnectionManager();
     var observed = new LinkedBlockingQueue<ReliableConnection>();
     int companionPort;
@@ -374,9 +373,9 @@ class StreamEndpointConnectionTest {
         client.getOutputStream().write(encode(DataUtility.newZeroMap().putString("name", "udp")));
         connection = observed.poll(TIMEOUT, TimeUnit.SECONDS);
         assertNotNull(connection);
-        sender = ConnectionContext.require(connection).namedReliableScope().sender(physical);
+        sender = ManagedConnection.require(connection).namedReliableScope().sender(physical);
         assertFalse(manager.attachAuthenticatedDatagram(sender, 31, connection, peer).isPresent());
-        assertTrue(ConnectionContext.require(connection).associatePlayer(mock(PlayerOwnership.class)));
+        assertTrue(ManagedConnection.require(connection).associatePlayer(mock(PlayerOwnership.class)));
         assertFalse(manager.attachAuthenticatedDatagram(
             sender, 31, connection, new InetSocketAddress("127.0.0.2", 20001)).isPresent());
         assertFalse(manager.attachAuthenticatedDatagram(physical, 31, connection, peer).isPresent());
@@ -404,13 +403,13 @@ class StreamEndpointConnectionTest {
    */
   @Test
   void stagedTcpHonorsTheActiveConnectionFilter() throws Exception {
-    var events = EventManager.newInstance();
-    Network network = NetworkImpl.newInstance(events);
+    var events = new EventManager();
+    Network network = new Network(events);
     var filter = new DefaultConnectionFilter();
     filter.addBannedAddress("127.0.0.1");
     network.setConnectionFilterClass(filter, 2);
-    network.setPacketDecoder(new BinaryPacketDecoderImpl());
-    network.setPacketEncoder(new BinaryPacketEncoderImpl());
+    network.setPacketDecoder(new BinaryPacketDecoder());
+    network.setPacketEncoder(new BinaryPacketEncoder());
     var observed = new LinkedBlockingQueue<ReliableConnection>();
     var results = new LinkedBlockingQueue<ConnectionAdmission<?>>();
     events.on(ServerEvent.CONNECTION_ESTABLISHED_RESULT, args -> {
@@ -460,12 +459,12 @@ class StreamEndpointConnectionTest {
    */
   @Test
   void stagedAdapterUsesExplicitCapacityWithoutChangingNormalFilter() throws Exception {
-    var events = EventManager.newInstance();
-    Network network = NetworkImpl.newInstance(events);
+    var events = new EventManager();
+    Network network = new Network(events);
     var filter = new DefaultConnectionFilter();
     network.setConnectionFilterClass(filter, 4);
-    network.setPacketDecoder(new BinaryPacketDecoderImpl());
-    network.setPacketEncoder(new BinaryPacketEncoderImpl());
+    network.setPacketDecoder(new BinaryPacketDecoder());
+    network.setPacketEncoder(new BinaryPacketEncoder());
     events.on(ServerEvent.CONNECTION_REQUESTED, args -> null);
     events.on(ServerEvent.CONNECTION_CLOSE_REQUESTED, args -> {
       network.getConnectionManager().removeConnection((ReliableConnection) args[0]);
@@ -508,11 +507,11 @@ class StreamEndpointConnectionTest {
    */
   @Test
   void namedStreamRequiresFreshTopologyAfterRetirement() throws Exception {
-    var events = EventManager.newInstance();
-    Network network = NetworkImpl.newInstance(events);
+    var events = new EventManager();
+    Network network = new Network(events);
     prepareNamedNetwork(network, events);
-    var nextEvents = EventManager.newInstance();
-    var fresh = NetworkImpl.newInstance(nextEvents);
+    var nextEvents = new EventManager();
+    var fresh = new Network(nextEvents);
     prepareNamedNetwork(fresh, nextEvents);
     try {
       var first = openStream(network, 0, 32);
@@ -552,11 +551,11 @@ class StreamEndpointConnectionTest {
    */
   @Test
   void failedNamedBindPreservesOwnerAndAllowsFreshStartup() throws Exception {
-    var events = EventManager.newInstance();
-    Network network = NetworkImpl.newInstance(events);
+    var events = new EventManager();
+    Network network = new Network(events);
     prepareNamedNetwork(network, events);
-    var nextEvents = EventManager.newInstance();
-    var fresh = NetworkImpl.newInstance(nextEvents);
+    var nextEvents = new EventManager();
+    var fresh = new Network(nextEvents);
     prepareNamedNetwork(fresh, nextEvents);
     try (var occupied = new ServerSocket()) {
       occupied.bind(new InetSocketAddress("127.0.0.1", 0));
@@ -602,15 +601,15 @@ class StreamEndpointConnectionTest {
     var plan = new ConfiguredStreamListener(new NioTcpStreamTransportProvider(),
         new TransportServerConfig("127.0.0.1", port, Map.of()), capacity);
     network.openNamedStreams(Map.of("game", plan));
-    var field = NetworkImpl.class.getDeclaredField("namedStreams");
+    var field = Network.class.getDeclaredField("namedStreams");
     field.setAccessible(true);
     return (StreamEndpoint) ((Map<?, ?>) field.get(network)).get("game");
   }
 
   private static void prepareNamedNetwork(Network network, EventManager events) {
     network.setConnectionFilterClass(new DefaultConnectionFilter(), 4);
-    network.setPacketDecoder(new BinaryPacketDecoderImpl());
-    network.setPacketEncoder(new BinaryPacketEncoderImpl());
+    network.setPacketDecoder(new BinaryPacketDecoder());
+    network.setPacketEncoder(new BinaryPacketEncoder());
     events.on(ServerEvent.CONNECTION_REQUESTED, args -> null);
     events.on(ServerEvent.CONNECTION_CLOSE_REQUESTED, args -> {
       network.getConnectionManager().removeConnection((ReliableConnection) args[0]);
@@ -649,10 +648,10 @@ class StreamEndpointConnectionTest {
   }
 
   private static byte[] encode(DataCollection value) {
-    var packet = PacketImpl.newInstance();
+    var packet = new Packet();
     packet.hasLengthPrefixed(true);
     packet.setDataType(value.getType());
     packet.setData(value.toBinaries());
-    return new BinaryPacketEncoderImpl().encode(packet).getData();
+    return new BinaryPacketEncoder().encode(packet).getData();
   }
 }

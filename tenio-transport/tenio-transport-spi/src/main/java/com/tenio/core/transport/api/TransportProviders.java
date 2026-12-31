@@ -46,7 +46,7 @@ public final class TransportProviders {
      * @throws IllegalArgumentException if two providers declare the same identifier
      */
     public static TransportRegistry discover(ClassLoader loader) {
-        var registry = new DefaultTransportRegistry();
+        var registry = new TransportProviderRegistry();
         for (var provider : ServiceLoader.load(TransportProvider.class,
                 Objects.requireNonNull(loader, "loader"))) {
             if (provider.id() == null || !provider.id().matches("[a-z][a-z0-9-]*")) {

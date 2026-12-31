@@ -54,7 +54,7 @@ class SystemMonitoringTaskTest {
   @BeforeEach
   void setUp() {
     eventManager = Mockito.mock(EventManager.class);
-    task = SystemMonitoringTask.newInstance(eventManager);
+    task = new SystemMonitoringTask(eventManager);
   }
 
   /**
@@ -63,7 +63,7 @@ class SystemMonitoringTaskTest {
   @Test
   @DisplayName("Test creating a new instance")
   void testNewInstance() {
-    assertNotNull(SystemMonitoringTask.newInstance(eventManager));
+    assertNotNull(new SystemMonitoringTask(eventManager));
   }
 
   /**

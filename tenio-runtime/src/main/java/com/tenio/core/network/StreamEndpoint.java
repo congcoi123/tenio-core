@@ -33,7 +33,7 @@ import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.network.entity.connection.internal.ConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.connection.manager.DatagramAssociationPolicy;
@@ -67,7 +67,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.BooleanSupplier;
 import com.tenio.core.network.entity.connection.DatagramConnection;
-import com.tenio.core.network.entity.connection.internal.DatagramConnectionContext;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection.DatagramRoute;
 
 /**
  * Provider-managed stream endpoint using the current connection and packet lifecycle.
@@ -159,7 +159,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
           return new StreamPacketEndpoint.ApplicationBinding() {
             @Override
             public void onBytes(byte[] bytes) {
-              ConnectionContext.require(connection).addReadBytes(bytes.length);
+              ManagedConnection.require(connection).addReadBytes(bytes.length);
               readStats.updateReadBytes(bytes.length);
               handler.connectionRead(connection, bytes);
             }
@@ -171,7 +171,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
               closeConnection(connection, false);
               // A final reply or replacement can have already won ReliableConnection.close on
               // another thread. EOF is not proof that its Core callbacks have returned.
-              ConnectionContext.require(connection).streamCleanup().toCompletableFuture().join();
+              ManagedConnection.require(connection).streamCleanup().toCompletableFuture().join();
             }
           };
         };
@@ -360,7 +360,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
         StreamPacketEncoder framing, BinaryPacketEncoder encoder) {
       this.connection = connection;
       this.stream = stream;
-      queue = ConnectionContext.require(connection).fetchOutboundQueue();
+      queue = ManagedConnection.require(connection).fetchOutboundQueue();
       dispatcher = OutboundQueueDispatcher.withPacketWriterAndFinalPacketClose(queue, packet -> {
         if (packet.isDatagram()) {
           sendOneDatagram(packet, encoder);
@@ -371,7 +371,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
         return writePacket(stream, bytes).thenRun(() -> {
           writeStats.updateWrittenBytes(length);
           writeStats.updateWrittenPackets(1);
-          ConnectionContext.require(connection).addWrittenBytes(length);
+          ManagedConnection.require(connection).addWrittenBytes(length);
         });
       }, ignored -> { }, () -> {
         closeConnection(connection, true);
@@ -392,7 +392,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
             datagramsSent.increment();
             writeStats.updateWrittenBytes(encoded.length);
             writeStats.updateWrittenPackets(1);
-            ConnectionContext.require(connection).addWrittenBytes(encoded.length);
+            ManagedConnection.require(connection).addWrittenBytes(encoded.length);
             return;
           }
         }
@@ -400,12 +400,12 @@ public final class StreamEndpoint implements OutboundEndpoint {
         // A datagram failure must not close or corrupt the reliable stream.
       }
       datagramsDropped.increment();
-      ConnectionContext.require(connection).addDroppedPackets(1);
+      ManagedConnection.require(connection).addDroppedPackets(1);
     }
 
     private boolean sendDatagram(byte[] encoded) throws IOException {
       var datagram = connection.getDatagramConnection().orElse(null);
-      if (!(datagram instanceof DatagramConnectionContext route)) {
+      if (!(datagram instanceof DatagramRoute route)) {
         return false;
       }
       var sender = route.sender();
@@ -433,7 +433,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
           }
         } else {
           rejectedFinal = packet.isMarkedAsLast();
-          ConnectionContext.require(connection).addDroppedPackets(1);
+          ManagedConnection.require(connection).addDroppedPackets(1);
           if (result.isCapacityRejection()) {
             rejectedCapacity.increment();
             writeStats.updateWrittenDroppedPacketsByFull(1);

@@ -55,7 +55,7 @@ class PendingPacketTest {
    */
   @BeforeEach
   void setUp() {
-    packet = PendingPacket.newInstance();
+    packet = new PendingPacket();
   }
 
   /**
@@ -100,7 +100,7 @@ class PendingPacketTest {
   @Test
   @DisplayName("setPacketHeader and getPacketHeader round-trip")
   void testSetAndGetPacketHeader() {
-    var header = PacketHeader.newInstance(true, false, false, false, DataType.ZERO);
+    var header = new PacketHeader(true, false, false, false, DataType.ZERO);
     packet.setPacketHeader(header);
     assertEquals(header, packet.getPacketHeader());
   }

@@ -20,7 +20,7 @@ flowchart TD
         M["MessageEndpoint → MessageIngress<br/>decode complete payload"]
         D["DatagramIngress<br/>decode / packet policy / exact listener and peer"]
         Gate{"Authentication or<br/>current Player input?"}
-        Auth["ConnectionLifecycleImpl<br/>login / recovery / companion validation"]
+        Auth["ConnectionLifecycle<br/>login / recovery / companion validation"]
         Current["Current ReliableConnection + Player<br/>binding generation check"]
         Dispatch["ClientCommandManager<br/>choose event or command route"]
     end

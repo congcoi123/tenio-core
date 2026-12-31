@@ -25,14 +25,19 @@ THE SOFTWARE.
 package com.tenio.core.entity.manager;
 
 import com.tenio.common.data.DataCollection;
+import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Channel;
 import com.tenio.core.entity.Player;
+import com.tenio.core.event.implement.EventManager;
+import com.tenio.core.exception.ChannelNotExistException;
 import com.tenio.core.exception.CreatedDuplicatedChannelException;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * Manages the lifecycle and operations of communication channels in the game server.
- * This interface provides comprehensive channel management capabilities including
+ * This class provides comprehensive channel management capabilities including
  * creation, deletion, and player management within channels.
  *
  * <p>Key features:
@@ -45,12 +50,12 @@ import java.util.Map;
  *   <li>Channel event handling</li>
  * </ul>
  *
- * <p>Thread safety: Implementations of this interface should be thread-safe
- * as they handle concurrent channel operations. The interface provides atomic
+ * <p>Thread safety: This class is thread-safe
+ * as it handles concurrent channel operations. The class provides atomic
  * operations for channel management and player membership changes.
  *
- * <p>Note: This interface is designed to work in conjunction with the
- * {@link Channel} interface for managing communication channels and their
+ * <p>Note: This class is designed to work in conjunction with the
+ * {@link Channel} class for managing communication channels and their
  * associated players.
  *
  * @see Channel
@@ -58,7 +63,21 @@ import java.util.Map;
  * @see CreatedDuplicatedChannelException
  * @since 0.6.3
  */
-public interface ChannelManager {
+public final class ChannelManager {
+
+  private final EventManager eventManager;
+  private final Map<String, Channel> channels;
+
+  /**
+   * Creates a new instance.
+   *
+   * @param eventManager instance of {@link EventManager}
+   */
+  public ChannelManager(EventManager eventManager) {
+    this.eventManager = eventManager;
+    channels = new ConcurrentHashMap<>();
+  }
+
 
   /**
    * Creates a new channel.
@@ -68,7 +87,95 @@ public interface ChannelManager {
    * @throws CreatedDuplicatedChannelException when a channel which has its id to be already
    *                                           registered is added onto server.
    */
-  void createChannel(String id, String description) throws CreatedDuplicatedChannelException;
+  public void createChannel(String id, String description) {
+    Channel channel = new Channel(id, description,
+        (memberChannel, memberPlayer) -> eventManager.emit(ServerEvent.PLAYER_SUBSCRIBED_CHANNEL, memberChannel, memberPlayer),
+        (memberChannel, memberPlayer) -> eventManager.emit(ServerEvent.PLAYER_UNSUBSCRIBED_CHANNEL, memberChannel, memberPlayer));
+    if (channels.putIfAbsent(channel.getId(), channel) != null) {
+      throw new CreatedDuplicatedChannelException(id);
+    }
+    eventManager.emit(ServerEvent.CHANNEL_CREATED, channel);
+  }
+
+  /**
+   * Removes a channel from management.
+   *
+   * @param id the channel's id
+   */
+  public void removeChannel(String id) {
+    Channel channel = channels.remove(id);
+    if (channel != null) {
+      eventManager.emit(ServerEvent.CHANNEL_WILL_BE_REMOVED, channel);
+      channel.removePlayers();
+    }
+  }
+
+  /**
+   * A player subscribes to a channel.
+   *
+   * @param channel an instance of {@link Channel}
+   * @param player an instance of {@link Player}
+   */
+  public void subscribe(Channel channel, Player player) {
+    if (player == null) {
+      return;
+    }
+    if (channel == null) {
+      throw new ChannelNotExistException();
+    }
+    channel.addPlayer(player);
+  }
+
+  /**
+   * A player unsubscribes from a channel.
+   *
+   * @param channel an instance of {@link Channel}
+   * @param player an instance of {@link Player}
+   */
+  public void unsubscribe(Channel channel, Player player) {
+    if (channel == null || player == null) {
+      return;
+    }
+    channel.removePlayer(player);
+  }
+
+  /**
+   * A player unsubscribes from all channels.
+   *
+   * @param player an instance of {@link Player}
+   */
+  public void unsubscribe(Player player) {
+    if (player == null) {
+      return;
+    }
+    channels.values().forEach(channel -> channel.removePlayer(player));
+  }
+
+  /**
+   * Broadcasts a message to a channel.
+   *
+   * @param channel an instance of {@link Channel}
+   * @param message an instance of {@link DataCollection}
+   */
+  public void broadcast(Channel channel, DataCollection message) {
+    if (channel == null) {
+      throw new ChannelNotExistException();
+    }
+    channel.getReadonlyPlayers()
+        .forEach(player -> eventManager.emit(ServerEvent.BROADCAST_TO_CHANNEL, channel, player, message));
+  }
+
+  /**
+   * Retrieves all channels that a player is subscribing to.
+   *
+   * @param player an instance of {@link Player}
+   * @return a map of subscribing {@link Channel}
+   */
+  public Map<String, Channel> getSubscribedChannelsForPlayer(Player player) {
+    return channels.values().stream()
+        .filter(channel -> channel.containsPlayer(player.getIdentity()))
+        .collect(Collectors.toMap(Channel::getId, channel -> channel));
+  }
 
   /**
    * Creates a new channel.
@@ -77,53 +184,7 @@ public interface ChannelManager {
    * @throws CreatedDuplicatedChannelException when a channel which has its id to be already
    *                                           registered is added onto server.
    */
-  default void createChannel(String id) throws CreatedDuplicatedChannelException {
+  public void createChannel(String id) throws CreatedDuplicatedChannelException {
     createChannel(id, null);
   }
-
-  /**
-   * Removes a channel from management.
-   *
-   * @param id the channel's id
-   */
-  void removeChannel(String id);
-
-  /**
-   * A player subscribes to a channel.
-   *
-   * @param channel an instance of {@link Channel}
-   * @param player an instance of {@link Player}
-   */
-  void subscribe(Channel channel, Player player);
-
-  /**
-   * A player unsubscribes from a channel.
-   *
-   * @param channel an instance of {@link Channel}
-   * @param player an instance of {@link Player}
-   */
-  void unsubscribe(Channel channel, Player player);
-
-  /**
-   * A player unsubscribes from all channels.
-   *
-   * @param player an instance of {@link Player}
-   */
-  void unsubscribe(Player player);
-
-  /**
-   * Broadcasts a message to a channel.
-   *
-   * @param channel an instance of {@link Channel}
-   * @param message an instance of {@link DataCollection}
-   */
-  void broadcast(Channel channel, DataCollection message);
-
-  /**
-   * Retrieves all channels that a player is subscribing to.
-   *
-   * @param player an instance of {@link Player}
-   * @return a map of subscribing {@link Channel}
-   */
-  Map<String, Channel> getSubscribedChannelsForPlayer(Player player);
 }
