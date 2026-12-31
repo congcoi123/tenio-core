@@ -53,5 +53,11 @@ public enum AccessDatagramChannelResult {
      *
      * @since 2.0.0
      */
-    REACHED_MAX_CONCURRENT_ADMISSIONS
+    REACHED_MAX_CONCURRENT_ADMISSIONS,
+    /**
+     * The runtime has issued all Datagram routing IDs. The reliable connection remains available.
+     *
+     * @since 2.0.0
+     */
+    ROUTING_ID_EXHAUSTED
 }

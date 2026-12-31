@@ -31,10 +31,18 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public class DatagramChannelManager {
 
+  /** Indicates that all nonnegative wire routing IDs have been issued. */
+  public static final int ROUTING_ID_EXHAUSTED = -1;
+
   private final AtomicInteger datagramRoutingIdGenerator;
 
-  private DatagramChannelManager() {
-    datagramRoutingIdGenerator = new AtomicInteger(0);
+  /**
+   * Initializes an allocator at a given routing ID.
+   *
+   * @param firstRoutingId first nonnegative ID to issue
+   */
+  DatagramChannelManager(int firstRoutingId) {
+    datagramRoutingIdGenerator = new AtomicInteger(firstRoutingId);
   }
 
   /**
@@ -43,17 +51,19 @@ public class DatagramChannelManager {
    * @return a new instance of {@link DatagramChannelManager}
    */
   public static DatagramChannelManager newInstance() {
-    return new DatagramChannelManager();
+    return new DatagramChannelManager(0);
   }
 
   /**
    * Issues the next Datagram routing identifier.
    *
-   * @return the next routing identifier
+   * @return the next routing identifier, or {@link #ROUTING_ID_EXHAUSTED} permanently after exhaustion
    * @since 2.0.0
    */
   public int nextDatagramRoutingId() {
-    return datagramRoutingIdGenerator.getAndIncrement();
+    return datagramRoutingIdGenerator.getAndUpdate(
+        current -> current == Integer.MAX_VALUE || current == ROUTING_ID_EXHAUSTED
+            ? ROUTING_ID_EXHAUSTED : current + 1);
   }
 
 }

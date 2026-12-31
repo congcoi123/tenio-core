@@ -83,4 +83,14 @@ class DatagramChannelManagerTest {
     // DATAGRAM counter should now be at 2
     assertEquals(2, manager.nextDatagramRoutingId());
   }
+
+  /** Verifies that exhaustion never emits a negative wire ID or recycles an earlier ID. */
+  @Test
+  void testRoutingIdsStayExhaustedAfterLastId() {
+    var nearLimit = new DatagramChannelManager(Integer.MAX_VALUE - 1);
+    assertEquals(Integer.MAX_VALUE - 1, nearLimit.nextDatagramRoutingId());
+    assertEquals(Integer.MAX_VALUE, nearLimit.nextDatagramRoutingId());
+    assertEquals(DatagramChannelManager.ROUTING_ID_EXHAUSTED, nearLimit.nextDatagramRoutingId());
+    assertEquals(DatagramChannelManager.ROUTING_ID_EXHAUSTED, nearLimit.nextDatagramRoutingId());
+  }
 }

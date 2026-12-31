@@ -838,6 +838,11 @@ public final class ConnectionLifecycleImpl extends AbstractManager implements Co
                             player, null, AccessDatagramChannelResult.INVALID_TRANSPORT_KIND);
                 } else if (ConnectionContext.hasManagedReliable(connection)) {
                     int datagramRoutingId = datagramChannelManager.nextDatagramRoutingId();
+                    if (datagramRoutingId == DatagramChannelManager.ROUTING_ID_EXHAUSTED) {
+                        eventManager.emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
+                                player, null, AccessDatagramChannelResult.ROUTING_ID_EXHAUSTED);
+                        return;
+                    }
                     Optional<DatagramConnection> attached;
                     synchronized (player) {
                         attached = !admissionClosed() && player.getConnection().orElse(null) == connection

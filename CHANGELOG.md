@@ -11,6 +11,9 @@ Local source version. Publication is pending.
 
 - Document application-managed reconnection and token-based recovery with end-to-end diagrams,
   configuration and verified local examples.
+- Stop issuing Datagram routing IDs after the last nonnegative integer.
+  New associations then report `ROUTING_ID_EXHAUSTED`. Existing routes and
+  the reliable connection retain their normal lifecycle.
 
 ### Breaking changes
 

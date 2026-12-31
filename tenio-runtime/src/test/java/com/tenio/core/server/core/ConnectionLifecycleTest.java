@@ -469,6 +469,25 @@ public class ConnectionLifecycleTest {
         eq(AccessDatagramChannelResult.INVALID_TRANSPORT_KIND));
   }
 
+  /** Verifies exhaustion produces a refusal without attaching a companion. */
+  @Test
+  void datagramRoutingExhaustionRefusesAccess() {
+    when(eventManager.emit(eq(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION), eq(message)))
+        .thenReturn(Optional.of(player));
+    when(player.containsConnection()).thenReturn(true);
+    when(player.getConnection()).thenReturn(Optional.of(connection));
+    when(connection.getTransportKind()).thenReturn(TransportKind.STREAM);
+    when(ConnectionContext.require(connection).hasManagedStream()).thenReturn(true);
+    when(datagramChannelManager.nextDatagramRoutingId()).thenReturn(DatagramChannelManager.ROUTING_ID_EXHAUSTED);
+
+    processor.processDatagramAccess(datagramChannel, REMOTE_ADDRESS, message);
+
+    verify(playerLifecycle, never()).attachAuthenticatedDatagram(
+        datagramChannel, DatagramChannelManager.ROUTING_ID_EXHAUSTED, connection, REMOTE_ADDRESS);
+    verify(eventManager).emit(ServerEvent.ACCESS_DATAGRAM_CHANNEL_REQUEST_VALIDATION_RESULT,
+        player, null, AccessDatagramChannelResult.ROUTING_ID_EXHAUSTED);
+  }
+
   /**
    * Tests reject datagram channel access when player not found.
    */

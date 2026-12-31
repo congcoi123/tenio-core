@@ -106,6 +106,9 @@ connection, and does not add a Player, reset reliable idle time, or close the
 shared listener. Traffic accounting continues to aggregate by the owning
 reliable connection. A temporarily unavailable sender does not remove a
 valid association, and retirement fences the exact companion.
+The runtime allocates each nonnegative routing ID at most once. When the
+space is exhausted, new requests receive `ROUTING_ID_EXHAUSTED` with no
+companion. Existing verified routes remain available.
 
 
 ## 3. Configuration pairing
