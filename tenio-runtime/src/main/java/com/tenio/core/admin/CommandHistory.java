@@ -42,12 +42,14 @@ final class CommandHistory {
      */
     private static final int LIMIT = 100;
 
-    private final ArrayList<String> entries = new ArrayList<>();
+    private final ArrayList<String> entries;
     private final JTextField input;
     private int position;
-    private String draft = "";
+    private String draft;
 
     CommandHistory(JTextField input) {
+        this.entries = new ArrayList<>();
+        this.draft = "";
         this.input = input;
         bind(KeyEvent.VK_UP, "previous-command", -1);
         bind(KeyEvent.VK_DOWN, "next-command", 1);

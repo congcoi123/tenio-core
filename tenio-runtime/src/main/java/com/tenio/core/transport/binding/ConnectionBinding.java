@@ -41,14 +41,16 @@ public final class ConnectionBinding {
 
     private boolean retired;
     private long lastAssociatedGeneration;
-    private final AtomicReference<PlayerIncarnationRegistry.Binding> playerAssociation = new AtomicReference<>();
-    private final AtomicReference<Snapshot> current = new AtomicReference<>(new Snapshot(null, 0));
+    private final AtomicReference<PlayerIncarnationRegistry.Binding> playerAssociation;
+    private final AtomicReference<Snapshot> current;
 
     /**
      * Creates a physical binding without a incarnation. Authentication may associate one later.
      * @since 2.0.0
      */
     public ConnectionBinding() {
+        this.playerAssociation = new AtomicReference<>();
+        this.current = new AtomicReference<>(new Snapshot(null, 0));
         // Pre-authentication connections have no player incarnation.
     }
 

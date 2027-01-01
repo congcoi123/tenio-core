@@ -2355,10 +2355,10 @@ class ConfiguredTransportLauncherTest {
    * {@code sendMap} operations.
    */
   private static final class MixedWebPeer implements AutoCloseable, WebSocket.Listener {
-    private final ArrayBlockingQueue<byte[]> replies = new ArrayBlockingQueue<>(1);
-    private final ByteArrayOutputStream fragments = new ByteArrayOutputStream();
-    private final AtomicReference<Throwable> failure = new AtomicReference<>();
-    private final CompletableFuture<Void> peerClosed = new CompletableFuture<>();
+    private final ArrayBlockingQueue<byte[]> replies;
+    private final ByteArrayOutputStream fragments;
+    private final AtomicReference<Throwable> failure;
+    private final CompletableFuture<Void> peerClosed;
     private final WebSocket web;
 
     private MixedWebPeer(HttpClient client, int port) throws Exception {
@@ -2366,6 +2366,10 @@ class ConfiguredTransportLauncherTest {
     }
 
     private MixedWebPeer(HttpClient client, int port, boolean admit) throws Exception {
+      this.replies = new ArrayBlockingQueue<>(1);
+      this.fragments = new ByteArrayOutputStream();
+      this.failure = new AtomicReference<>();
+      this.peerClosed = new CompletableFuture<>();
       web = client.newWebSocketBuilder()
           .buildAsync(URI.create("ws://" + HOST + ":" + port + "/ws"), this)
           .get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);

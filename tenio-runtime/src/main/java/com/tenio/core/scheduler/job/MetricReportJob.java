@@ -45,6 +45,10 @@ public final class MetricReportJob {
      * Creates the metric reporting jobs before statistics are configured.
      */
     public MetricReportJob() {
+        this.ccuReport = new CcuReportTask(Server.getInstance().getEventManager());
+        this.deadlockScan = new DeadlockScanTask();
+        this.systemMonitoring = new SystemMonitoringTask(Server.getInstance().getEventManager());
+        this.trafficCounter = new TrafficCounterTask(Server.getInstance().getEventManager());
     }
 
     /**
@@ -56,10 +60,10 @@ public final class MetricReportJob {
      */
     private static final int METRICS_INTERVAL_SECONDS = 60;
 
-    private final CcuReportTask ccuReport = new CcuReportTask(Server.getInstance().getEventManager());
-    private final DeadlockScanTask deadlockScan = new DeadlockScanTask();
-    private final SystemMonitoringTask systemMonitoring = new SystemMonitoringTask(Server.getInstance().getEventManager());
-    private final TrafficCounterTask trafficCounter = new TrafficCounterTask(Server.getInstance().getEventManager());
+    private final CcuReportTask ccuReport;
+    private final DeadlockScanTask deadlockScan;
+    private final SystemMonitoringTask systemMonitoring;
+    private final TrafficCounterTask trafficCounter;
 
     /**
      * Connects counters created during network startup.

@@ -41,9 +41,9 @@ import java.util.function.Supplier;
  */
 public final class StagedTransportRetirement {
   private final ExecutorService application;
-  private final AtomicBoolean requested = new AtomicBoolean();
-  private final CompletableFuture<Void> retired = new CompletableFuture<>();
-  private final CompletionStage<Void> view = retired.minimalCompletionStage();
+  private final AtomicBoolean requested;
+  private final CompletableFuture<Void> retired;
+  private final CompletionStage<Void> view;
 
   /**
    * Creates the retirement coordinator for an executor dedicated to the endpoint.
@@ -51,6 +51,9 @@ public final class StagedTransportRetirement {
    * @param application executor owned by this staged endpoint
    */
   public StagedTransportRetirement(ExecutorService application) {
+    this.requested = new AtomicBoolean();
+    this.retired = new CompletableFuture<>();
+    this.view = retired.minimalCompletionStage();
     this.application = Objects.requireNonNull(application, "application");
   }
 

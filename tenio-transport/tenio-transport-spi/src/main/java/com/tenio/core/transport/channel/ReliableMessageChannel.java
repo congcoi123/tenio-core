@@ -48,6 +48,10 @@ public interface ReliableMessageChannel {
 
     /**
      * Sends one complete message without mutating the caller's buffer.
+     * The runtime serializes sends per physical connection and waits for each completion
+     * before submitting the next. A provider must enforce its own physical write bounds;
+     * report an unsuccessful write through the completion stage rather than silently dropping it.
+     * Writability is advisory, not a second application queue admission policy.
      *
      * @param message message buffer supplied by the transport
      * @return local write-completion stage, not a remote acknowledgement

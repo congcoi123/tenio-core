@@ -34,7 +34,6 @@ import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
-import com.tenio.core.network.entity.connection.manager.DatagramAssociationPolicy;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
@@ -42,13 +41,17 @@ import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.transport.api.BoundMessageListener;
 import com.tenio.core.transport.api.ClientConnection;
+import com.tenio.core.transport.channel.ReliableMessageChannel;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import com.tenio.core.network.entity.connection.DatagramConnection;
-import com.tenio.core.network.entity.connection.implement.ManagedConnection.DatagramRoute;
 
 /**
  * Connects provider-owned complete messages to the runtime connection and packet lifecycle.
@@ -58,13 +61,15 @@ import com.tenio.core.network.entity.connection.implement.ManagedConnection.Data
  */
 final class MessageEndpoint extends SystemLogger implements BoundMessageListener.Listener, OutboundEndpoint {
 
-  private final ConcurrentHashMap<ClientConnection, ReliableConnection> connections = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<ClientConnection, ReliableOutboundRoute> connections;
   private final ConnectionManager manager;
   private final MessageIngress ingress;
   private final BinaryPacketEncoder encoder;
   private final NetworkWriterStatistic writerStatistics;
   private final BooleanSupplier admitting;
   private final DatagramAssociationScope scope;
+  private final ExecutorService application;
+  private final ReliableOutboundRoute.Counters outboundCounters;
 
   /**
    * Creates the bridge with a shared topology admission gate.
@@ -78,6 +83,26 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
   MessageEndpoint(ConnectionManager manager, MessageIngress ingress,
       BinaryPacketEncoder encoder, NetworkWriterStatistic writerStatistics, BooleanSupplier admitting,
       DatagramAssociationScope scope) {
+    this(manager, ingress, encoder, writerStatistics, admitting, scope,
+        Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("tenio-message-application-", 0).factory()));
+  }
+
+  /**
+   * Creates the endpoint with its owned execution service.
+   * @param manager physical connection registry
+   * @param ingress bounded dispatcher
+   * @param encoder application encoder
+   * @param writerStatistics outbound accounting
+   * @param admitting topology admission gate
+   * @param scope named reliable listener ownership
+   * @param application endpoint-owned execution service
+   */
+  MessageEndpoint(ConnectionManager manager, MessageIngress ingress,
+      BinaryPacketEncoder encoder, NetworkWriterStatistic writerStatistics, BooleanSupplier admitting,
+      DatagramAssociationScope scope, ExecutorService application) {
+    this.connections = new ConcurrentHashMap<>();
+    this.application = application;
+    this.outboundCounters = new ReliableOutboundRoute.Counters();
     this.admitting = admitting;
     this.scope = scope;
     this.manager = manager;
@@ -95,25 +120,39 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
     if (peer.state() != ClientConnection.State.OPEN || message.length == 0) {
       return;
     }
-    ReliableConnection connection = connections.get(peer);
-    if (connection == null) {
-      connection = manager.createMessageConnection(peer, scope);
+    var route = connections.get(peer);
+    if (route == null) {
+      ReliableConnection connection = manager.createMessageConnection(peer, scope);
       if (connection == null) {
         peer.closeAsync();
         return;
       }
-      connections.put(peer, connection);
+      try {
+        var channel = peer.transportConnection().messages().orElseThrow();
+        route = new ReliableOutboundRoute(connection, scope, application, encoder,
+            packet -> writeMessage(channel, connection, packet), () -> {
+                close(connection, true);
+                return peer.closeAsync();
+            }, () -> close(connection, true), () -> close(connection, false),
+            writerStatistics, outboundCounters);
+        connections.put(peer, route);
+      } catch (RuntimeException | Error failure) {
+        close(connection, false);
+        peer.closeAsync();
+        throw failure;
+      }
     }
-    ingress.receive(connection, message);
+    ingress.receive(route.connection(), message);
   }
 
   @Override
   public void closed(ClientConnection peer, boolean orderly, Throwable cause) {
-    ReliableConnection connection = connections.remove(peer);
-    if (connection == null || !connection.isActivated()) {
+    var route = connections.remove(peer);
+    if (route == null) {
       return;
     }
-    close(connection, orderly);
+    route.finish();
+    close(route.connection(), orderly);
   }
 
   private void close(ReliableConnection connection, boolean orderly) {
@@ -136,7 +175,8 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
     }
     var peer = manager.getConnectionBinding(connection.getId())
         .flatMap(binding -> binding.clientConnection()).orElse(null);
-    return peer != null && connections.get(peer) == connection
+    var route = peer == null ? null : connections.get(peer);
+    return route != null && route.connection() == connection
         && (path != DeliveryRoute.DATAGRAM_ONLY
             || (peer.state() == ClientConnection.State.OPEN
                 && connection.getDatagramConnection().filter(DatagramConnection::isAvailable).isPresent()
@@ -149,109 +189,70 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
     if (path == DeliveryRoute.PREFER_DATAGRAM) {
       return;
     }
-    var current = recipients.stream().filter(connection -> owns(connection, path)).toList();
-    if (current.isEmpty()) {
-      return;
-    }
     var kind = path == DeliveryRoute.DATAGRAM_ONLY ? TransportKind.DATAGRAM : TransportKind.MESSAGE;
-    var packet = OutboundPackets.create(response, current, kind, markedAsLast);
-    if (path == DeliveryRoute.DATAGRAM_ONLY) {
-      writeDatagrams(packet);
-    } else {
-      write(packet);
-    }
-    current.forEach(connection -> events.emit(ServerEvent.CONNECTION_WRITE_MESSAGE, connection, packet));
-  }
-
-  /**
-   * Sends unprefixed Datagram packets through the exact authenticated companion of each
-   * Message connection. A failed local send never falls back to or closes the reliable route.
-   * @param packet resolved Datagram packet and physical recipients
-   */
-  void writeDatagrams(Packet packet) {
-    byte[] encoded = null;
-    for (ReliableConnection connection : packet.getRecipients()) {
-      if (!connection.isActivated() || !owns(connection, DeliveryRoute.DATAGRAM_ONLY)
-          || !connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)) {
+    Packet template = null;
+    for (ReliableConnection connection : recipients) {
+      if (!owns(connection, path)) {
         continue;
       }
-      var context = ManagedConnection.require(connection);
-      try {
-        if (encoded == null) {
-          var copy = packet.deepCopy();
-          copy.hasLengthPrefixed(false);
-          encoded = encoder.encode(copy).getData();
-        }
-        var datagram = connection.getDatagramConnection().orElse(null);
-        if (!(datagram instanceof DatagramRoute route)) {
-          context.addDroppedPackets(1);
-          continue;
-        }
-        var sender = route.sender();
-        var peer = route.getRemoteAddress();
-        if (encoded != null && encoded.length > 0 && route.isAvailable()
-            && DatagramAssociationScope.matches(scope, sender)
-            && DatagramAssociationPolicy.matchesPeer(connection.getRemoteAddress(), peer)
-            && connection.isActivated()
-            && connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)
-            && owns(connection, DeliveryRoute.DATAGRAM_ONLY)
-            && sender.send(ByteBuffer.wrap(encoded).asReadOnlyBuffer(), peer) == encoded.length) {
-          context.addWrittenBytes(encoded.length);
-          writerStatistics.updateWrittenBytes(encoded.length);
-          writerStatistics.updateWrittenPackets(1);
-          continue;
-        }
-      } catch (IOException | RuntimeException failure) {
-        // A failed Datagram offer never closes the reliable Message connection.
+      if (template == null) {
+        template = OutboundPackets.create(response, null, kind, markedAsLast);
       }
-      context.addDroppedPackets(1);
+      var packet = template.deepCopy();
+      packet.setRecipients(List.of(connection));
+      send(connection, packet);
+      events.emit(ServerEvent.CONNECTION_WRITE_MESSAGE, connection, packet);
     }
   }
 
   /**
-   * Encodes and sends a complete packet on each current physical message route.
-   * Local completion is not an application acknowledgement.
-   * @param packet outbound application packet
+   * Offers a packet to the exact current physical route.
+   * @param connection target physical connection
+   * @param packet dedicated outbound packet
    */
-  void write(Packet packet) {
-    byte[] encoded = null;
-    int originalSize = packet.getOriginalSize();
-    for (ReliableConnection connection : packet.getRecipients()) {
-      if (!connection.isActivated()) {
-        continue;
-      }
-      boolean scheduled = false;
-      try {
-        var peer = manager.getConnectionBinding(connection.getId())
-            .flatMap(binding -> binding.clientConnection()).orElse(null);
-        if (peer == null || connections.get(peer) != connection || peer.state() != ClientConnection.State.OPEN) {
-          continue;
-        }
-        var channel = peer.transportConnection().messages().orElseThrow();
-        if (!channel.isWritable()) {
-          ManagedConnection.require(connection).addDroppedPackets(1);
-          writerStatistics.updateWrittenDroppedPacketsByFull(1);
-          if (isWarnEnabled() && ManagedConnection.require(connection).pollOutboundQueueFullWarning()) {
-            warn("[Outbound Queue Full] Rejected message packet; connectionId: ", connection.getId());
-          }
-          continue;
-        }
-        if (encoded == null) {
-          encoded = encoder.encode(packet.deepCopy()).getData();
-        }
-        var completion = channel.send(ByteBuffer.wrap(encoded).asReadOnlyBuffer());
-        ManagedConnection.require(connection).addWrittenBytes(originalSize);
-        writerStatistics.updateWrittenBytes(originalSize);
-        writerStatistics.updateWrittenPackets(1);
-        if (packet.isMarkedAsLast()) {
-          completion.whenComplete((unused, failure) -> close(connection, true));
-        }
-        scheduled = true;
-      } finally {
-        if (!scheduled && packet.isMarkedAsLast()) {
-          close(connection, true);
-        }
-      }
+  void send(ReliableConnection connection, Packet packet) {
+    var peer = manager.getConnectionBinding(connection.getId())
+        .flatMap(binding -> binding.clientConnection()).orElse(null);
+    var route = peer == null ? null : connections.get(peer);
+    if (route != null && route.connection() == connection && peer.state() == ClientConnection.State.OPEN) {
+      route.offer(packet);
     }
+  }
+
+  private CompletionStage<Void> writeMessage(ReliableMessageChannel channel, ReliableConnection connection,
+                                              Packet packet) {
+    var copy = packet.deepCopy();
+    copy.hasLengthPrefixed(false);
+    byte[] encoded = encoder.encode(copy).getData();
+    // Exactly one send is in flight for this route. Provider completion controls the next write.
+    return channel.send(ByteBuffer.wrap(encoded).asReadOnlyBuffer()).thenRun(() -> {
+      ManagedConnection.require(connection).addWrittenBytes(encoded.length);
+      writerStatistics.updateWrittenBytes(encoded.length);
+      writerStatistics.updateWrittenPackets(1);
+    });
+  }
+
+  /**
+   * Fences and retires outstanding routes and releases the endpoint-owned executor.
+   * Called after physical listener closure, including unsuccessful startup.
+   */
+  void stop() {
+    connections.forEach((peer, route) -> {
+      route.finish();
+      close(route.connection(), false);
+    });
+    connections.clear();
+    application.shutdown();
+  }
+
+  /**
+   * Observes termination of the endpoint's owned application executor.
+   * @param timeout maximum wait
+   * @param unit wait unit
+   * @return whether the executor terminated
+   * @throws InterruptedException if the waiting thread was interrupted
+   */
+  boolean awaitStopped(long timeout, TimeUnit unit) throws InterruptedException {
+    return application.awaitTermination(timeout, unit);
   }
 }

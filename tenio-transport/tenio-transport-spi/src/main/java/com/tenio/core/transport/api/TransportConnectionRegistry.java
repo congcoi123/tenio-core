@@ -47,13 +47,13 @@ import java.util.concurrent.ConcurrentMap;
  */
 public final class TransportConnectionRegistry {
 
-    private final ConcurrentMap<ConnectionId, TransportConnection> connections =
-            new ConcurrentHashMap<>();
+    private final ConcurrentMap<ConnectionId, TransportConnection> connections;
 
     /**
      * Creates an empty registry for physical connections.
      */
     public TransportConnectionRegistry() {
+        this.connections = new ConcurrentHashMap<>();
     }
 
     /**

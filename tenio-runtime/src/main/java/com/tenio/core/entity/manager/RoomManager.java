@@ -60,7 +60,7 @@ public final class RoomManager extends AbstractManager {
 
     private final Map<Long, Room> rooms;
     private final Object roomsLock;
-    private final Set<Long> roomsBeingConfigured = new HashSet<>();
+    private final Set<Long> roomsBeingConfigured;
     private volatile RoomDirectory directory;
     private volatile List<Room> snapshotRoomsList;
     private volatile int snapshotRoomCount;
@@ -73,6 +73,7 @@ public final class RoomManager extends AbstractManager {
      */
     public RoomManager(EventManager eventManager) {
         super(eventManager);
+        this.roomsBeingConfigured = new HashSet<>();
         rooms = new HashMap<>();
         roomsLock = new Object();
         snapshotRoomsList = new ArrayList<>();

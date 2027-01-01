@@ -105,8 +105,9 @@ public final class NettyWebSocketTransportConnection implements TransportConnect
    */
   private static final class WebSocketMessages implements ReliableMessageChannel {
     private final Channel channel;
-    private final AtomicReference<MessageListener> listener = new AtomicReference<>();
-    private WebSocketMessages(Channel channel) { this.channel = channel; }
+    private final AtomicReference<MessageListener> listener;
+    private WebSocketMessages(Channel channel) {
+      this.listener = new AtomicReference<>(); this.channel = channel; }
     @Override public void setListener(MessageListener next) {
       listener.set(Objects.requireNonNull(next, "listener"));
     }

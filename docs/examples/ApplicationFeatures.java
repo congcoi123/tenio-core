@@ -41,9 +41,14 @@ import java.util.Set;
 public final class ApplicationFeatures extends AbstractHandler implements EventServerInitialization {
 
     /** Owns the example room's application state mutations and snapshots. */
-    private final Object stateLock = new Object();
+    private final Object stateLock;
     private Room room;
     private ReplicatedState state;
+
+    /** Creates the lock protecting application feature state. */
+    public ApplicationFeatures() {
+        this.stateLock = new Object();
+    }
 
     @Override
     public void onServerInitialization(String name) {

@@ -70,12 +70,16 @@ class ServerExtensionPointLoggerTest {
      * Creates a test instance for JUnit.
      */
     ServerExtensionPointLoggerTest() {
+        this.configuration = mock(CoreConfiguration.class);
+        this.bootstrap = mock(BootstrapHandler.class);
+        this.commands = mock(ClientCommandManager.class);
+        this.logger = new ServerExtensionPointLogger();
     }
 
-    private final CoreConfiguration configuration = mock(CoreConfiguration.class);
-    private final BootstrapHandler bootstrap = mock(BootstrapHandler.class);
-    private final ClientCommandManager commands = mock(ClientCommandManager.class);
-    private final ServerExtensionPointLogger logger = new ServerExtensionPointLogger();
+    private final CoreConfiguration configuration;
+    private final BootstrapHandler bootstrap;
+    private final ClientCommandManager commands;
+    private final ServerExtensionPointLogger logger;
     private LoggerContext context;
     private LoggerConfig previous;
     private LoggerConfig capture;
@@ -262,10 +266,11 @@ class ServerExtensionPointLoggerTest {
      */
     private static final class RecordingAppender extends AbstractAppender {
 
-        private final List<LogEvent> events = new ArrayList<>();
+        private final List<LogEvent> events;
 
         private RecordingAppender() {
             super("ServerExtensionPointLoggerTest", null, PatternLayout.createDefaultLayout(), false, Property.EMPTY_ARRAY);
+            this.events = new ArrayList<>();
         }
 
         @Override

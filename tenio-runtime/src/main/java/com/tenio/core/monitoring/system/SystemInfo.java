@@ -55,7 +55,7 @@ public final class SystemInfo extends SystemLogger {
       return;
     }
 
-    var logger = buildgen("\n");
+    var logger = new StringBuilder("\n");
     var runtime = Runtime.getRuntime();
 
     logger.append("\t").append("Processor(s): ").append(runtime.availableProcessors()).append("\n");
@@ -71,7 +71,7 @@ public final class SystemInfo extends SystemLogger {
 
     logger.append("\t").append("Default charset: ").append(Charset.defaultCharset()).append("\n");
 
-    info("SYSTEM INFORMATION", logger);
+    info("SYSTEM INFORMATION", logger.toString());
   }
 
   /**
@@ -82,7 +82,7 @@ public final class SystemInfo extends SystemLogger {
       return;
     }
 
-    var logger = buildgen("\n");
+    var logger = new StringBuilder("\n");
 
     try {
       var list = NetworkInterface.getNetworkInterfaces();
@@ -100,7 +100,7 @@ public final class SystemInfo extends SystemLogger {
         }
       }
 
-      info("NETWORK INFORMATION", logger);
+      info("NETWORK INFORMATION", logger.toString());
 
     } catch (SocketException exception) {
       if (isErrorEnabled()) {
@@ -117,7 +117,7 @@ public final class SystemInfo extends SystemLogger {
       return;
     }
 
-    var logger = buildgen("\n");
+    var logger = new StringBuilder("\n");
 
     /* Get a list of all file system roots on this system */
     var roots = File.listRoots();
@@ -131,6 +131,6 @@ public final class SystemInfo extends SystemLogger {
           .append("\n");
     }
 
-    info("DISK INFORMATION", logger);
+    info("DISK INFORMATION", logger.toString());
   }
 }

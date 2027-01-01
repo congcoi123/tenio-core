@@ -579,9 +579,16 @@ class NioTcpTransportProviderTest {
    * Test probe used by {@code NioTcpTransportProviderTest}, with {@code onConnection}, {@code onFailure} operations.
    */
   private static final class Probe implements TransportListener {
-    final LinkedBlockingQueue<TransportConnection> connections = new LinkedBlockingQueue<>();
-    final LinkedBlockingQueue<Throwable> failures = new LinkedBlockingQueue<>();
-    Consumer<TransportConnection> callback = ignored -> { };
+    final LinkedBlockingQueue<TransportConnection> connections;
+    final LinkedBlockingQueue<Throwable> failures;
+    Consumer<TransportConnection> callback;
+
+    /** Creates the connection, failure, and callback observations for this probe. */
+    private Probe() {
+      this.connections = new LinkedBlockingQueue<>();
+      this.failures = new LinkedBlockingQueue<>();
+      this.callback = ignored -> { };
+    }
 
     @Override
     public void onConnection(TransportConnection connection) {
@@ -602,13 +609,14 @@ class NioTcpTransportProviderTest {
   private static final class Fixture implements AutoCloseable {
     final NioTcpTransportServer server;
     final Probe probe;
-    final List<TransportConnection> accepted = new ArrayList<>();
+    final List<TransportConnection> accepted;
 
     Fixture() throws Exception {
       this(new Probe());
     }
 
     Fixture(Probe probe) throws Exception {
+      this.accepted = new ArrayList<>();
       this.probe = probe;
       server = PROVIDER.createServer(config(0));
       server.setListener(probe);

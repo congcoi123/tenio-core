@@ -77,11 +77,11 @@ public final class PlayerManager extends AbstractManager {
   private final Map<String, Player> players;
   private final Object playersLock;
   /** Exact instances undergoing unlocked retirement notifications and cleanup. */
-  private final Set<Player> retiringPlayers = Collections.newSetFromMap(new IdentityHashMap<>());
+  private final Set<Player> retiringPlayers;
   private volatile List<Player> snapshotPlayersList;
   private volatile int snapshotPlayerCount;
   private volatile int maxIdleTimeInSecond;
-  private int playerCapacity = Integer.MAX_VALUE;
+  private int playerCapacity;
 
   /**
    * Bounds registration under the same lock as Player publication. Includes attached Players,
@@ -109,6 +109,8 @@ public final class PlayerManager extends AbstractManager {
    */
   public PlayerManager(EventManager eventManager) {
     super(eventManager);
+    this.retiringPlayers = Collections.newSetFromMap(new IdentityHashMap<>());
+    this.playerCapacity = Integer.MAX_VALUE;
     players = new HashMap<>();
     playersLock = new Object();
     snapshotPlayersList = new ArrayList<>();

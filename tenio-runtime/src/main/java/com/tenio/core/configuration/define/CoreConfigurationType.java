@@ -121,8 +121,9 @@ public enum CoreConfigurationType implements ConfigurationType {
    */
   PROP_MAX_PENDING_ROOM_COMMANDS("max-pending-room-commands"),
   /**
-   * Sets the maximum number of pending responses in an outbound queue. Notes that every {@link ReliableConnection} has
-   * its own queue, and this setting applies for all of them.
+   * Sets the packet count bound for each {@link ReliableConnection} outbound queue, including the
+   * in-flight head and optional authenticated Datagram companion. Stream and Message connections
+   * use the same admission policy; zero removes the packet-count bound.
    *
    * @since 2.0.0
    * @see OutboundQueuePolicy

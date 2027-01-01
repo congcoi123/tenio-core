@@ -28,7 +28,6 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.msgpack.element.MsgPackMap;
 import com.tenio.common.data.zero.ZeroArray;
 import com.tenio.common.data.zero.ZeroMap;
-import com.tenio.core.network.datagram.policy.DatagramPacketPolicy.DecodedDatagram;
 
 /**
  * The default implementation of DatagramPacketPolicy.
@@ -51,39 +50,38 @@ public final class DefaultDatagramPacketPolicy implements DatagramPacketPolicy {
     public static final String DEFAULT_KEY_DATAGRAM_MESSAGE_DATA = "d";
 
 
-
-  /**
-   * Creates the default Datagram packet policy.
-   */
-  public DefaultDatagramPacketPolicy() {
-  }
-
-  @Override
-  public DecodedDatagram applyPolicy(DataCollection dataCollection) {
-    Integer datagramRoutingId = null;
-    DataCollection content = null;
-    if (dataCollection instanceof ZeroMap zeroMap) {
-      if (zeroMap.containsKey(DEFAULT_KEY_DATAGRAM_ROUTING_ID)) {
-        datagramRoutingId = zeroMap.getInteger(DEFAULT_KEY_DATAGRAM_ROUTING_ID);
-      }
-      if (zeroMap.containsKey(DEFAULT_KEY_DATAGRAM_MESSAGE_DATA)) {
-        content = zeroMap.getDataCollection(DEFAULT_KEY_DATAGRAM_MESSAGE_DATA);
-      }
-    } else if (dataCollection instanceof ZeroArray zeroArray) {
-      int length = zeroArray.size();
-      if (length > 0) {
-        datagramRoutingId = zeroArray.getInteger(length - 1);
-        zeroArray.removeElementAt(length - 1);
-        content = zeroArray;
-      }
-    } else if (dataCollection instanceof MsgPackMap msgPackMap) {
-      if (msgPackMap.contains(DEFAULT_KEY_DATAGRAM_ROUTING_ID)) {
-        datagramRoutingId = msgPackMap.getInteger(DEFAULT_KEY_DATAGRAM_ROUTING_ID);
-      }
-      if (msgPackMap.containsKey(DEFAULT_KEY_DATAGRAM_MESSAGE_DATA)) {
-        content = msgPackMap.getMsgPackMap(DEFAULT_KEY_DATAGRAM_MESSAGE_DATA);
-      }
+    /**
+     * Creates the default Datagram packet policy.
+     */
+    public DefaultDatagramPacketPolicy() {
     }
-    return new DecodedDatagram(datagramRoutingId, content);
-  }
+
+    @Override
+    public DecodedDatagram applyPolicy(DataCollection dataCollection) {
+        Integer datagramRoutingId = null;
+        DataCollection content = null;
+        if (dataCollection instanceof ZeroMap zeroMap) {
+            if (zeroMap.containsKey(DEFAULT_KEY_DATAGRAM_ROUTING_ID)) {
+                datagramRoutingId = zeroMap.getInteger(DEFAULT_KEY_DATAGRAM_ROUTING_ID);
+            }
+            if (zeroMap.containsKey(DEFAULT_KEY_DATAGRAM_MESSAGE_DATA)) {
+                content = zeroMap.getDataCollection(DEFAULT_KEY_DATAGRAM_MESSAGE_DATA);
+            }
+        } else if (dataCollection instanceof ZeroArray zeroArray) {
+            int length = zeroArray.size();
+            if (length > 0) {
+                datagramRoutingId = zeroArray.getInteger(length - 1);
+                zeroArray.removeElementAt(length - 1);
+                content = zeroArray;
+            }
+        } else if (dataCollection instanceof MsgPackMap msgPackMap) {
+            if (msgPackMap.contains(DEFAULT_KEY_DATAGRAM_ROUTING_ID)) {
+                datagramRoutingId = msgPackMap.getInteger(DEFAULT_KEY_DATAGRAM_ROUTING_ID);
+            }
+            if (msgPackMap.containsKey(DEFAULT_KEY_DATAGRAM_MESSAGE_DATA)) {
+                content = msgPackMap.getMsgPackMap(DEFAULT_KEY_DATAGRAM_MESSAGE_DATA);
+            }
+        }
+        return new DecodedDatagram(datagramRoutingId, content);
+    }
 }

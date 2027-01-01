@@ -389,12 +389,15 @@ public final class ReconnectionDemo {
      */
     private static final class Peer implements WebSocket.Listener, AutoCloseable {
 
-        private final ArrayBlockingQueue<ZeroMap> messages = new ArrayBlockingQueue<>(REPLY_CAPACITY);
-        private final ByteArrayOutputStream fragments = new ByteArrayOutputStream();
-        private final CompletableFuture<Void> closed = new CompletableFuture<>();
+        private final ArrayBlockingQueue<ZeroMap> messages;
+        private final ByteArrayOutputStream fragments;
+        private final CompletableFuture<Void> closed;
         private final WebSocket socket;
 
         private Peer(HttpClient http, URI uri) throws Exception {
+            this.messages = new ArrayBlockingQueue<>(REPLY_CAPACITY);
+            this.fragments = new ByteArrayOutputStream();
+            this.closed = new CompletableFuture<>();
             socket = http.newWebSocketBuilder().connectTimeout(WAIT).buildAsync(uri, this)
                     .get(WAIT.toMillis(), TimeUnit.MILLISECONDS);
         }

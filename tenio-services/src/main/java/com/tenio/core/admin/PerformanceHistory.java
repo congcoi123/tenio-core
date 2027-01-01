@@ -152,156 +152,6 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
      * Maximum wait for performance archive writer shutdown.
      */
     private static final long WRITER_JOIN_MILLIS = 5000;
-
-    /**
-     * One UTC sample. Rates are measured over actual elapsed monotonic time, not assumed intervals.
-     *
-     * @param timestamp             epoch milliseconds
-     * @param bootId                unique server-start identifier
-     * @param players               current players
-     * @param rooms                 current rooms
-     * @param connections              current connection count (archive field name)
-     * @param cpuPercent            process CPU percentage, or -1 if unavailable
-     * @param heapBytes             used JVM heap
-     * @param gcMillis              cumulative GC time
-     * @param readBytesPerSecond    inbound serialized/network byte rate
-     * @param writtenBytesPerSecond outbound byte rate
-     * @param inboundDrops          cumulative inbound drops
-     * @param outboundDrops         cumulative outbound capacity/policy drops
-     * @param commandOutstanding    opted-in queued plus running commands
-     * @param commandP95Nanos       observed command-duration percentile
-     * @param commandMaximumNanos   maximum observed command duration
-     * @param commandFailures       observed failed commands
-     */
-    public record Sample(
-            long timestamp,
-            String bootId,
-            int players,
-            int rooms,
-            int connections,
-            double cpuPercent,
-            long heapBytes,
-            long gcMillis,
-            long readBytesPerSecond,
-            long writtenBytesPerSecond,
-            long inboundDrops,
-            long outboundDrops,
-            int commandOutstanding,
-            long commandP95Nanos,
-            long commandMaximumNanos,
-            long commandFailures
-    ) {
-        /**
-         * Creates a sample without optional command duration metrics.
-         *
-         * @param timestamp epoch milliseconds
-         * @param bootId server-start identifier
-         * @param players current player count
-         * @param rooms current room count
-         * @param connections current connection count
-         * @param cpuPercent process CPU percentage
-         * @param heapBytes used heap bytes
-         * @param gcMillis cumulative GC time
-         * @param readBytesPerSecond inbound byte rate
-         * @param writtenBytesPerSecond outbound byte rate
-         * @param inboundDrops inbound drops
-         * @param outboundDrops outbound drops
-         * @param commandOutstanding queued and running commands
-         */
-        public Sample(
-                long timestamp,
-                String bootId,
-                int players,
-                int rooms,
-                int connections,
-                double cpuPercent,
-                long heapBytes,
-                long gcMillis,
-                long readBytesPerSecond,
-                long writtenBytesPerSecond,
-                long inboundDrops,
-                long outboundDrops,
-                int commandOutstanding
-        ) {
-            this(
-                    timestamp,
-                    bootId,
-                    players,
-                    rooms,
-                    connections,
-                    cpuPercent,
-                    heapBytes,
-                    gcMillis,
-                    readBytesPerSecond,
-                    writtenBytesPerSecond,
-                    inboundDrops,
-                    outboundDrops,
-                    commandOutstanding,
-                    0,
-                    0,
-                    0
-            );
-        }
-
-        String line() {
-            return timestamp
-                    + "\t"
-                    + bootId
-                    + "\t"
-                    + players
-                    + "\t"
-                    + rooms
-                    + "\t"
-                    + connections
-                    + "\t"
-                    + cpuPercent
-                    + "\t"
-                    + heapBytes
-                    + "\t"
-                    + gcMillis
-                    + "\t"
-                    + readBytesPerSecond
-                    + "\t"
-                    + writtenBytesPerSecond
-                    + "\t"
-                    + inboundDrops
-                    + "\t"
-                    + outboundDrops
-                    + "\t"
-                    + commandOutstanding
-                    + "\t"
-                    + commandP95Nanos
-                    + "\t"
-                    + commandMaximumNanos
-                    + "\t"
-                    + commandFailures;
-        }
-
-        static Sample parse(String line) {
-            var p = line.split("\t");
-            if (p.length != BASE_RECORD_FIELDS && p.length != EXTENDED_RECORD_FIELDS) {
-                throw new IllegalArgumentException("Invalid performance sample");
-            }
-            return new Sample(
-                    Long.parseLong(p[0]),
-                    p[1],
-                    Integer.parseInt(p[PLAYER_COUNT_FIELD]),
-                    Integer.parseInt(p[ROOM_COUNT_FIELD]),
-                    Integer.parseInt(p[CONNECTION_COUNT_FIELD]),
-                    Double.parseDouble(p[CPU_FIELD]),
-                    Long.parseLong(p[HEAP_FIELD]),
-                    Long.parseLong(p[GC_MILLIS_FIELD]),
-                    Long.parseLong(p[READ_BYTES_PER_SECOND_FIELD]),
-                    Long.parseLong(p[WRITTEN_BYTES_PER_SECOND_FIELD]),
-                    Long.parseLong(p[INBOUND_DROPS_FIELD]),
-                    Long.parseLong(p[OUTBOUND_DROPS_FIELD]),
-                    Integer.parseInt(p[COMMAND_OUTSTANDING_FIELD]),
-                    p.length == EXTENDED_RECORD_FIELDS ? Long.parseLong(p[COMMAND_P95_FIELD]) : 0,
-                    p.length == EXTENDED_RECORD_FIELDS ? Long.parseLong(p[COMMAND_MAXIMUM_FIELD]) : 0,
-                    p.length == EXTENDED_RECORD_FIELDS ? Long.parseLong(p[COMMAND_FAILURES_FIELD]) : 0);
-        }
-    }
-
     /**
      * Filename prefix for performance history archives.
      */
@@ -322,11 +172,12 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
      * Maximum recent performance samples retained in memory.
      */
     private static final int MEMORY_SAMPLES = 720;
-    private final ArrayBlockingQueue<Sample> pending = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
+
+    private final ArrayBlockingQueue<Sample> pending;
     private final ArrayDeque<Sample> recent;
     private final Path directory;
-    private final String bootId = UUID.randomUUID().toString();
-    private final AtomicLong lost = new AtomicLong();
+    private final String bootId;
+    private final AtomicLong lost;
     private final Thread writer;
     private final FileChannel lockChannel;
     private final FileLock archiveLock;
@@ -343,13 +194,16 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
      * @throws IOException if the directory cannot be prepared
      */
     public PerformanceHistory(Path directory, boolean retainRecent) throws IOException {
+        this.pending = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
+        this.bootId = UUID.randomUUID().toString();
+        this.lost = new AtomicLong();
         this.directory = directory;
         recent = retainRecent ? new ArrayDeque<>() : null;
         Files.createDirectories(directory);
         lockChannel = FileChannel.open(
-                directory.resolve(".tenio-performance.lock"),
-                StandardOpenOption.CREATE,
-                StandardOpenOption.WRITE
+            directory.resolve(".tenio-performance.lock"),
+            StandardOpenOption.CREATE,
+            StandardOpenOption.WRITE
         );
         FileLock acquired;
         try {
@@ -482,11 +336,11 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
     private List<Path> files() throws IOException {
         try (var files = Files.list(directory)) {
             return files.filter(p -> p.getFileName().toString().startsWith(PREFIX)
-                            && p.getFileName().toString().endsWith(".tsv")
-                            && Files.isRegularFile(p)
-                    )
-                    .sorted(Comparator.comparingLong(this::modified))
-                    .toList();
+                    && p.getFileName().toString().endsWith(".tsv")
+                    && Files.isRegularFile(p)
+                )
+                .sorted(Comparator.comparingLong(this::modified))
+                .toList();
         }
     }
 
@@ -505,9 +359,9 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
         var file = directory.resolve(PREFIX + bootId + "-" + fileIndex++ + ".tsv");
         output = Files.newBufferedWriter(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         String header =
-                "# epochMillis\tbootId\tplayers\trooms\tconnections\tcpuPercent\theapBytes\tgcMillis"
-                        + "\treadBytesPerSecond\twrittenBytesPerSecond\tinboundDrops\toutboundDrops"
-                        + "\tcommandOutstanding\tcommandP95Nanos\tcommandMaximumNanos\tcommandFailures";
+            "# epochMillis\tbootId\tplayers\trooms\tconnections\tcpuPercent\theapBytes\tgcMillis"
+                + "\treadBytesPerSecond\twrittenBytesPerSecond\tinboundDrops\toutboundDrops"
+                + "\tcommandOutstanding\tcommandP95Nanos\tcommandMaximumNanos\tcommandFailures";
         output.write(header);
         output.newLine();
         fileSize = header.length() + 1;
@@ -589,6 +443,156 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
         }
         if (writer.isAlive() && isErrorEnabled()) {
             error("Performance export did not finish before shutdown deadline");
+        }
+    }
+
+    /**
+     * One UTC sample. Rates are measured over actual elapsed monotonic time, not assumed intervals.
+     *
+     * @param timestamp             epoch milliseconds
+     * @param bootId                unique server-start identifier
+     * @param players               current players
+     * @param rooms                 current rooms
+     * @param connections           current connection count (archive field name)
+     * @param cpuPercent            process CPU percentage, or -1 if unavailable
+     * @param heapBytes             used JVM heap
+     * @param gcMillis              cumulative GC time
+     * @param readBytesPerSecond    inbound serialized/network byte rate
+     * @param writtenBytesPerSecond outbound byte rate
+     * @param inboundDrops          cumulative inbound drops
+     * @param outboundDrops         cumulative outbound capacity/policy drops
+     * @param commandOutstanding    opted-in queued plus running commands
+     * @param commandP95Nanos       observed command-duration percentile
+     * @param commandMaximumNanos   maximum observed command duration
+     * @param commandFailures       observed failed commands
+     */
+    public record Sample(
+        long timestamp,
+        String bootId,
+        int players,
+        int rooms,
+        int connections,
+        double cpuPercent,
+        long heapBytes,
+        long gcMillis,
+        long readBytesPerSecond,
+        long writtenBytesPerSecond,
+        long inboundDrops,
+        long outboundDrops,
+        int commandOutstanding,
+        long commandP95Nanos,
+        long commandMaximumNanos,
+        long commandFailures
+    ) {
+
+        /**
+         * Creates a sample without optional command duration metrics.
+         *
+         * @param timestamp             epoch milliseconds
+         * @param bootId                server-start identifier
+         * @param players               current player count
+         * @param rooms                 current room count
+         * @param connections           current connection count
+         * @param cpuPercent            process CPU percentage
+         * @param heapBytes             used heap bytes
+         * @param gcMillis              cumulative GC time
+         * @param readBytesPerSecond    inbound byte rate
+         * @param writtenBytesPerSecond outbound byte rate
+         * @param inboundDrops          inbound drops
+         * @param outboundDrops         outbound drops
+         * @param commandOutstanding    queued and running commands
+         */
+        public Sample(
+            long timestamp,
+            String bootId,
+            int players,
+            int rooms,
+            int connections,
+            double cpuPercent,
+            long heapBytes,
+            long gcMillis,
+            long readBytesPerSecond,
+            long writtenBytesPerSecond,
+            long inboundDrops,
+            long outboundDrops,
+            int commandOutstanding
+        ) {
+            this(
+                timestamp,
+                bootId,
+                players,
+                rooms,
+                connections,
+                cpuPercent,
+                heapBytes,
+                gcMillis,
+                readBytesPerSecond,
+                writtenBytesPerSecond,
+                inboundDrops,
+                outboundDrops,
+                commandOutstanding,
+                0,
+                0,
+                0
+            );
+        }
+
+        static Sample parse(String line) {
+            var p = line.split("\t");
+            if (p.length != BASE_RECORD_FIELDS && p.length != EXTENDED_RECORD_FIELDS) {
+                throw new IllegalArgumentException("Invalid performance sample");
+            }
+            return new Sample(
+                Long.parseLong(p[0]),
+                p[1],
+                Integer.parseInt(p[PLAYER_COUNT_FIELD]),
+                Integer.parseInt(p[ROOM_COUNT_FIELD]),
+                Integer.parseInt(p[CONNECTION_COUNT_FIELD]),
+                Double.parseDouble(p[CPU_FIELD]),
+                Long.parseLong(p[HEAP_FIELD]),
+                Long.parseLong(p[GC_MILLIS_FIELD]),
+                Long.parseLong(p[READ_BYTES_PER_SECOND_FIELD]),
+                Long.parseLong(p[WRITTEN_BYTES_PER_SECOND_FIELD]),
+                Long.parseLong(p[INBOUND_DROPS_FIELD]),
+                Long.parseLong(p[OUTBOUND_DROPS_FIELD]),
+                Integer.parseInt(p[COMMAND_OUTSTANDING_FIELD]),
+                p.length == EXTENDED_RECORD_FIELDS ? Long.parseLong(p[COMMAND_P95_FIELD]) : 0,
+                p.length == EXTENDED_RECORD_FIELDS ? Long.parseLong(p[COMMAND_MAXIMUM_FIELD]) : 0,
+                p.length == EXTENDED_RECORD_FIELDS ? Long.parseLong(p[COMMAND_FAILURES_FIELD]) : 0);
+        }
+
+        String line() {
+            return timestamp
+                + "\t"
+                + bootId
+                + "\t"
+                + players
+                + "\t"
+                + rooms
+                + "\t"
+                + connections
+                + "\t"
+                + cpuPercent
+                + "\t"
+                + heapBytes
+                + "\t"
+                + gcMillis
+                + "\t"
+                + readBytesPerSecond
+                + "\t"
+                + writtenBytesPerSecond
+                + "\t"
+                + inboundDrops
+                + "\t"
+                + outboundDrops
+                + "\t"
+                + commandOutstanding
+                + "\t"
+                + commandP95Nanos
+                + "\t"
+                + commandMaximumNanos
+                + "\t"
+                + commandFailures;
         }
     }
 }

@@ -99,7 +99,12 @@ class TenioLifecycleTest {
     @Requires(property = "tenio.test-fixtures", value = "true")
     static final class TestService {
 
-        private final List<String> events = new ArrayList<>();
+        private final List<String> events;
+
+        /** Creates the event collection for the host lifecycle fixture. */
+        TestService() {
+            this.events = new ArrayList<>();
+        }
 
         @PreDestroy
         void destroy() {

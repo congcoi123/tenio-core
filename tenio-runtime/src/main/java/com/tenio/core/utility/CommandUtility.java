@@ -37,7 +37,12 @@ public enum CommandUtility {
    */
   INSTANCE;
 
-  private final ThreadLocal<Consumer<String>> output = new ThreadLocal<>();
+  private final ThreadLocal<Consumer<String>> output;
+
+  /** Creates thread-local command output routing for the singleton. */
+  private CommandUtility() {
+    this.output = new ThreadLocal<>();
+  }
 
   /**
    * Routes output to a temporary sink for the duration of a command.

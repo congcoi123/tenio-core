@@ -67,12 +67,13 @@ public final class DefaultRoomDirectory implements RoomDirectory {
      * Maximum queued deltas for a subscription before resynchronization.
      */
     private static final int DELTA_CAPACITY = 128;
+
     private final Set<String> fields;
     private final int maximumRooms;
     private final int maximumSubscriptions;
-    private final Map<Long, Summary> rooms = new HashMap<>();
-    private final Map<String, LinkedHashMap<Long, Summary>> groups = new HashMap<>();
-    private final Set<DirectorySubscription> subscriptions = new HashSet<>();
+    private final Map<Long, Summary> rooms;
+    private final Map<String, LinkedHashMap<Long, Summary>> groups;
+    private final Set<DirectorySubscription> subscriptions;
     private long revision;
     private boolean closed;
 
@@ -84,15 +85,24 @@ public final class DefaultRoomDirectory implements RoomDirectory {
      * @param maximumSubscriptions total active subscriptions
      */
     public DefaultRoomDirectory(Set<String> fields, int maximumRooms, int maximumSubscriptions) {
+        this.rooms = new HashMap<>();
+        this.groups = new HashMap<>();
+        this.subscriptions = new HashSet<>();
         this.fields = Set.copyOf(fields);
         if (fields.size() > MAX_ATTRIBUTES
-                || maximumRooms < 1
-                || maximumSubscriptions < 1
-                || fields.stream().anyMatch(f -> f.isBlank() || f.length() > MAX_FIELD_NAME_LENGTH)) {
+            || maximumRooms < 1
+            || maximumSubscriptions < 1
+            || fields.stream().anyMatch(f -> f.isBlank() || f.length() > MAX_FIELD_NAME_LENGTH)) {
             throw new IllegalArgumentException("Invalid directory bounds or fields");
         }
         this.maximumRooms = maximumRooms;
         this.maximumSubscriptions = maximumSubscriptions;
+    }
+
+    private static void text(String value) {
+        if (value == null || value.isBlank() || value.length() > MAX_ATTRIBUTE_TEXT) {
+            throw new IllegalArgumentException("Invalid directory text");
+        }
     }
 
     /**
@@ -117,14 +127,14 @@ public final class DefaultRoomDirectory implements RoomDirectory {
             throw new IllegalArgumentException("Room name exceeds public summary bound");
         }
         return new Summary(
-                room.getId(),
-                name,
-                group,
-                gameType,
-                state,
-                Math.max(0, room.getMaxParticipants() - room.getSnapshotParticipantCount()),
-                room.isActivated(),
-                attributes
+            room.getId(),
+            name,
+            group,
+            gameType,
+            state,
+            Math.max(0, room.getMaxParticipants() - room.getSnapshotParticipantCount()),
+            room.isActivated(),
+            attributes
         );
     }
 
@@ -143,14 +153,14 @@ public final class DefaultRoomDirectory implements RoomDirectory {
         }
         rooms.put(summary.id(), summary);
         groups.computeIfAbsent(summary.group(), ignored -> new LinkedHashMap<>())
-                .put(summary.id(), summary);
+            .put(summary.id(), summary);
         emit(summary.group(),
-                new Change(
-                        ++revision,
-                        old == null || groupChanged ? Kind.ADD : Kind.UPDATE,
-                        summary.id(),
-                        summary
-                )
+            new Change(
+                ++revision,
+                old == null || groupChanged ? Kind.ADD : Kind.UPDATE,
+                summary.id(),
+                summary
+            )
         );
     }
 
@@ -204,10 +214,10 @@ public final class DefaultRoomDirectory implements RoomDirectory {
         int total = 0;
         for (Summary room : group.values()) {
             if ((query.gameType() == null || query.gameType().equals(room.gameType()))
-                    && (query.state() == null || query.state().equals(room.state()))
-                    && room.availableSlots() >= query.minimumSlots()
-                    && query.attributes().entrySet().stream()
-                    .allMatch(e -> Objects.equals(room.attributes().get(e.getKey()), e.getValue()))) {
+                && (query.state() == null || query.state().equals(room.state()))
+                && room.availableSlots() >= query.minimumSlots()
+                && query.attributes().entrySet().stream()
+                .allMatch(e -> Objects.equals(room.attributes().get(e.getKey()), e.getValue()))) {
                 if (total >= query.offset() && found.size() < query.limit()) {
                     found.add(room);
                 }
@@ -245,6 +255,61 @@ public final class DefaultRoomDirectory implements RoomDirectory {
         }
     }
 
+    private void emit(String group, Change change) {
+        for (var s : subscriptions) {
+            if (!s.group.equals(group) || s.ended) {
+                continue;
+            }
+            if (s.reset || s.pending.size() >= DELTA_CAPACITY) {
+                s.pending.clear();
+                s.reset = true;
+                s.pending.add(new Change(change.revision(), Kind.RESET, 0, null));
+            } else {
+                s.pending.add(change);
+            }
+        }
+    }
+
+    private void validateAttributes(Map<String, Object> attributes) {
+        if (attributes.size() > MAX_ATTRIBUTES || !fields.containsAll(attributes.keySet())) {
+            throw new IllegalArgumentException("Unpublished room query/summary attribute");
+        }
+        for (Object value : attributes.values()) {
+            if (!(value instanceof String
+                || value instanceof Boolean
+                || value instanceof Integer
+                || value instanceof Long
+                || value instanceof Double)
+                || (value instanceof String s && s.length() > MAX_ATTRIBUTE_TEXT)
+                || (value instanceof Double d && !Double.isFinite(d))) {
+                throw new IllegalArgumentException("Room attributes must be bounded public scalar values");
+            }
+        }
+    }
+
+    private void requireOpen() {
+        if (closed) {
+            throw new IllegalStateException("Directory closed");
+        }
+    }
+
+    /**
+     * Clears summaries, indexes and all subscriptions.
+     */
+    @Override
+    public synchronized void close() {
+        closed = true;
+        subscriptions.forEach(
+            s -> {
+                s.ended = true;
+                s.pending.clear();
+            }
+        );
+        subscriptions.clear();
+        rooms.clear();
+        groups.clear();
+    }
+
     /**
      * A bounded, pull-based delta stream. Close on logout or when leaving the lobby.
      */
@@ -252,11 +317,12 @@ public final class DefaultRoomDirectory implements RoomDirectory {
 
         private final String identity;
         private final String group;
-        private final ArrayDeque<Change> pending = new ArrayDeque<>();
+        private final ArrayDeque<Change> pending;
         private boolean reset;
         private boolean ended;
 
         private DirectorySubscription(String identity, String group) {
+            this.pending = new ArrayDeque<>();
             this.identity = identity;
             this.group = group;
         }
@@ -298,66 +364,5 @@ public final class DefaultRoomDirectory implements RoomDirectory {
                 subscriptions.remove(this);
             }
         }
-    }
-
-    private void emit(String group, Change change) {
-        for (var s : subscriptions) {
-            if (!s.group.equals(group) || s.ended) {
-                continue;
-            }
-            if (s.reset || s.pending.size() >= DELTA_CAPACITY) {
-                s.pending.clear();
-                s.reset = true;
-                s.pending.add(new Change(change.revision(), Kind.RESET, 0, null));
-            } else {
-                s.pending.add(change);
-            }
-        }
-    }
-
-    private void validateAttributes(Map<String, Object> attributes) {
-        if (attributes.size() > MAX_ATTRIBUTES || !fields.containsAll(attributes.keySet())) {
-            throw new IllegalArgumentException("Unpublished room query/summary attribute");
-        }
-        for (Object value : attributes.values()) {
-            if (!(value instanceof String
-                    || value instanceof Boolean
-                    || value instanceof Integer
-                    || value instanceof Long
-                    || value instanceof Double)
-                    || (value instanceof String s && s.length() > MAX_ATTRIBUTE_TEXT)
-                    || (value instanceof Double d && !Double.isFinite(d))) {
-                throw new IllegalArgumentException("Room attributes must be bounded public scalar values");
-            }
-        }
-    }
-
-    private static void text(String value) {
-        if (value == null || value.isBlank() || value.length() > MAX_ATTRIBUTE_TEXT) {
-            throw new IllegalArgumentException("Invalid directory text");
-        }
-    }
-
-    private void requireOpen() {
-        if (closed) {
-            throw new IllegalStateException("Directory closed");
-        }
-    }
-
-    /**
-     * Clears summaries, indexes and all subscriptions.
-     */
-    @Override
-    public synchronized void close() {
-        closed = true;
-        subscriptions.forEach(
-                s -> {
-                    s.ended = true;
-                    s.pending.clear();
-                }
-        );
-        subscriptions.clear();
-        rooms.clear();
-        groups.clear();
     }
 }

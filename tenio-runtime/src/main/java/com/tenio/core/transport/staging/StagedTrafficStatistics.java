@@ -48,7 +48,7 @@ final class StagedTrafficStatistics {
      */
     private static final int LAST_BUCKET_INDEX = Long.SIZE - 1;
 
-    private final long[] callbackBuckets = new long[BUCKET_COUNT];
+    private final long[] callbackBuckets;
     private long inputChunks;
     private long inputBytes;
     private long failedCallbacks;
@@ -57,6 +57,11 @@ final class StagedTrafficStatistics {
     private long completedWriteBytes;
     private long rejectedClosingWrites;
     private long otherFailedWrites;
+
+    /** Creates the bounded callback timing histogram. */
+    StagedTrafficStatistics() {
+        this.callbackBuckets = new long[BUCKET_COUNT];
+    }
 
     synchronized void recordInput(int length, long elapsedNanos, boolean succeeded) {
         long nanos = Math.max(0, elapsedNanos);

@@ -58,9 +58,10 @@ class InjectorProfilesTest {
      * Creates a test instance for JUnit.
      */
     InjectorProfilesTest() {
+        this.injector = new Injector();
     }
 
-  private final Injector injector = new Injector();
+  private final Injector injector;
 
   /**
    * Prepares the fixtures used by each test.

@@ -57,10 +57,12 @@ public final class ScheduledJobs extends SystemLogger {
      * Creates an empty scheduler for application jobs.
      */
     public ScheduledJobs() {
+        this.plans = new ArrayList<>();
+        this.taskNames = new ArrayList<>();
     }
 
-    private final List<Consumer<ScheduledThreadPoolExecutor>> plans = new ArrayList<>();
-    private final List<String> taskNames = new ArrayList<>();
+    private final List<Consumer<ScheduledThreadPoolExecutor>> plans;
+    private final List<String> taskNames;
     private boolean started;
     private ScheduledThreadPoolExecutor workers;
 

@@ -37,12 +37,13 @@ class StubCommandHandler extends AbstractSystemCommandHandler {
      * Creates the stub command handler fixture.
      */
     StubCommandHandler() {
+        this.executed = false;
     }
 
   /**
    * Fixture executed.
    */
-  boolean executed = false;
+  boolean executed;
 
   @Override
   public void execute(List<String> arguments) {

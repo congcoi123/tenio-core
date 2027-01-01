@@ -40,10 +40,14 @@ import java.util.concurrent.locks.ReentrantLock;
  */
 public final class PlayerLifecycleGuard {
 
-    /** Key for an absent identity, which must not be stored as a null map key. */
+    /**
+     * Key for an absent identity, which must not be stored as a null map key.
+     */
     private static final Object ABSENT_IDENTITY = new Object();
 
-    /** Contains only identities with a holder or waiter. */
+    /**
+     * Contains only identities with a holder or waiter.
+     */
     private static final ConcurrentMap<Object, Entry> ENTRIES = new ConcurrentHashMap<>();
 
     private PlayerLifecycleGuard() {
@@ -67,10 +71,20 @@ public final class PlayerLifecycleGuard {
         return new Scope(key, entry);
     }
 
-    /** Retained lock and reference count; count changes only inside the map's atomic computation. */
+    /**
+     * Retained lock and reference count; count changes only inside the map's atomic computation.
+     */
     private static final class Entry {
-        private final ReentrantLock lock = new ReentrantLock();
+
+        private final ReentrantLock lock;
         private int references;
+
+        /**
+         * Creates the identity lifecycle lock for this registry entry.
+         */
+        private Entry() {
+            this.lock = new ReentrantLock();
+        }
     }
 
     /**
@@ -79,6 +93,7 @@ public final class PlayerLifecycleGuard {
      * @since 2.0.0
      */
     public static final class Scope implements AutoCloseable {
+
         private final Object key;
         private final Entry entry;
         private boolean closed;
@@ -95,7 +110,7 @@ public final class PlayerLifecycleGuard {
             }
             entry.lock.unlock();
             closed = true;
-            ENTRIES.compute(key, (ignored, current) -> --current.references == 0 ? null : current);
+            ENTRIES.computeIfPresent(key, (ignored, current) -> --current.references == 0 ? null : current);
         }
     }
 }

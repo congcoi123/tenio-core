@@ -55,7 +55,7 @@ public final class OutboundQueueDispatcher {
   private boolean terminalFailure;
 
   /**
-   * Creates a dispatcher for one queue and one reliable stream writer.
+   * Creates a dispatcher for one queue and one reliable writer.
    *
    * @param queue source outbound queue
    * @param writer ordered reliable writer
@@ -68,7 +68,7 @@ public final class OutboundQueueDispatcher {
 
   /**
    * Creates a dispatcher with a callback for terminal transport write failures.
-   * A failed asynchronous stream write is terminal for this connection: the peer
+   * A failed asynchronous reliable write is terminal for this connection: the peer
    * may have received a prefix, so retrying the complete packet could corrupt framing.
    * The queue is therefore cleared before this callback is invoked.
    *
@@ -185,8 +185,8 @@ public final class OutboundQueueDispatcher {
     CompletableFuture<Boolean> result = new CompletableFuture<>();
     write.whenComplete((ignored, failure) -> {
       if (failure != null) {
-        // A failed stream write may have emitted a prefix. Retrying this packet on
-        // the same connection would duplicate bytes and desynchronize the peer.
+        // A failed reliable write may have partially reached the peer. Retrying this packet on
+        // the same connection could duplicate data or desynchronize the peer.
         synchronized (this) {
           terminalFailure = true;
           dispatchInFlight = false;

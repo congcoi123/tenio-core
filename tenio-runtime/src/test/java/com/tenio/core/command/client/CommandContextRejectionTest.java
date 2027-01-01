@@ -158,11 +158,12 @@ class CommandContextRejectionTest {
          * Creates the connection command fixture.
          */
         ConnectionCommand() {
+            this.calls = new AtomicInteger();
         }
         /**
          * Fixture calls.
          */
-        final AtomicInteger calls = new AtomicInteger();
+        final AtomicInteger calls;
 
         @Override
         public void execute(Player player, DataCollection message) {

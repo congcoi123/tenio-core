@@ -141,12 +141,13 @@ public class BootstrapBeans {
      * Creates the bootstrap rest controller fixture.
      */
     public BootstrapRestController() {
+      this.servlet = new HttpServlet() {};
     }
     /**
      * Dependency injected into this fixture as {@code eventHandler}.
      */
     @Autowired public EventHandler eventHandler;
-    private final HttpServlet servlet = new HttpServlet() {};
+    private final HttpServlet servlet;
 
     /**
      * Supplies status for the fixture.

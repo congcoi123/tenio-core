@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network.jetty.response;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -144,6 +145,21 @@ class ApiResponseTest {
     String json = ApiResponse.noContent(null);
     assertNotNull(json);
     assertTrue(json.contains("\"status\":\"no-content\""));
+  }
+
+  /**
+   * Logger composition must not expose logger properties or alter failed serialization results.
+   */
+  @Test
+  void frameworkLoggingPreservesResponseShapeAndFailureContract() {
+    String json = ApiResponse.ok(Map.of("message", "hello"));
+    assertNotNull(json);
+    assertFalse(json.contains("Enabled"));
+    assertFalse(json.contains("logger"));
+    var invalid = Map.<String, Object>of("unserializable", new Object());
+    assertNull(ApiResponse.ok(invalid));
+    assertNull(ApiResponse.error(invalid));
+    assertNull(ApiResponse.noContent(invalid));
   }
 
   private ApiResponse createInstance() throws Exception {

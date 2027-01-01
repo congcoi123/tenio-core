@@ -698,7 +698,7 @@ public final class Injector extends SystemLogger {
 
     private void warnRegistration(Map<String, String> registrations, String key, String definition) {
         String previous = registrations.putIfAbsent(key, definition);
-        if (previous != null) {
+        if (previous != null && isWarnEnabled()) {
             warn(
                 "[PROFILE COLLISION] ",
                 "Active profiles ",

@@ -40,14 +40,14 @@ import java.util.function.Consumer;
  * @since 2.0.0
  */
 public final class SerialPacketIngress {
-    private final Object lock = new Object();
-    private final ArrayDeque<byte[]> pending = new ArrayDeque<>();
+    private final Object lock;
+    private final ArrayDeque<byte[]> pending;
     private final Executor executor;
     private final Consumer<byte[]> consumer;
     private final int maxChunks;
     private final int maxBytes;
-    private final CompletableFuture<Void> ended = new CompletableFuture<>();
-    private final CompletionStage<Void> endView = ended.minimalCompletionStage();
+    private final CompletableFuture<Void> ended;
+    private final CompletionStage<Void> endView;
     private int acceptedChunks;
     private int acceptedBytes;
     private boolean scheduled;
@@ -65,6 +65,10 @@ public final class SerialPacketIngress {
      */
     public SerialPacketIngress(Executor executor, Consumer<byte[]> consumer,
             int maxChunks, int maxBytes) {
+        this.lock = new Object();
+        this.pending = new ArrayDeque<>();
+        this.ended = new CompletableFuture<>();
+        this.endView = ended.minimalCompletionStage();
         this.executor = Objects.requireNonNull(executor, "executor");
         this.consumer = Objects.requireNonNull(consumer, "consumer");
         if (maxChunks < 1 || maxBytes < 1) {

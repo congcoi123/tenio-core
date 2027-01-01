@@ -182,7 +182,7 @@ selected explicitly on `InitialRoomSetting.Builder` and are created per room ins
 | Interface | Built-in behavior when no override is supplied | How to change it |
 | --- | --- | --- |
 | `ConnectionFilter` | `DefaultConnectionFilter` rejects banned IPs and connections above `max-connections-per-ip`. The configured limit is applied at startup. | Register a filter bean implementing the complete admission/counting/ban contract. |
-| `OutboundQueuePolicy` | `DefaultOutboundQueuePolicy` silently rejects Datagram packets at 90% packet occupancy or a hard capacity bound. Reliable Stream packets remain eligible until full, with visible capacity rejections. Delivery modes do not override admission, reorder queued packets or promise delivery. Message-channel writes and their Datagram companion sends use direct provider delivery rather than the Stream queue. | Register a policy bean to change admission rules; hard packet/byte bounds still apply. |
+| `OutboundQueuePolicy` | `DefaultOutboundQueuePolicy` silently rejects Datagram packets at 90% packet occupancy or a hard capacity bound. Reliable Stream and Message packets remain eligible until full, with visible capacity rejections. Both reliable connection types share the same per-connection queue policy, including their Datagram companion sends. Delivery modes do not override admission, reorder queued packets or promise delivery. | Register a policy bean to change admission rules; hard packet/byte bounds still apply. |
 | `DatagramPacketPolicy` | `DefaultDatagramPacketPolicy`: `ZeroMap`/`MsgPackMap` use integer `u` (routing ID) and nested `d` (payload). `ZeroArray` takes its last integer as routing ID and removes that element from the payload. Missing/unsupported content is not routed as a player command. | Register a policy bean matching your client's Datagram envelope. Return `DatagramPacketPolicy.DecodedDatagram`; the runtime verifies the association. |
 | `BinaryPacketCompressor` | No application compressor is installed. | Register a compressor bean and implement the matching client codec. |
 | `BinaryPacketEncryptor` | No application encryptor is installed. | Register an encryptor bean and implement the matching client codec. |
@@ -506,8 +506,7 @@ its final packet is rejected or writing fails.
 | Transport | Default admission rule |
 | --- | --- |
 | Datagram | Reject newly offered packets when current queue occupancy is at least 90%. |
-| Stream | Remain eligible until the queue is full. |
-| Message | Direct reliable Message writes use provider writability/backpressure checks. If a Message packet is explicitly passed through the queue policy, it remains eligible until full. |
+| Stream and Message | Remain eligible until the queue is full. Each connection owns an independent queue. |
 
 No mode bypasses the Datagram cutoff or hard packet/byte bounds. Even `important()` Datagram packets can be
 rejected by the admission policy. Send critical events over the appropriate reliable transport;
@@ -546,7 +545,7 @@ to it and preserves the result. Both basic and enhanced delivery use the same ad
 | `POLICY_REJECTED` / `SILENTLY_POLICY_REJECTED` | Count a policy drop; warn only for `POLICY_REJECTED`. |
 
 Expected policy and hard-capacity rejections never throw, for any transport or delivery mode.
-The default policy silently rejects Datagram packets at 90% occupancy or a hard packet/byte bound; Stream capacity
+The default policy silently rejects Datagram packets at 90% occupancy or a hard packet/byte bound; reliable Stream and Message capacity
 rejections remain visible. Connection/network counters stay active; per-queue diagnostics remain
 monitor-gated. Unexpected failures retain their existing error logging. Responses without options
 retain basic FIFO behavior with no expiry or replacement and allocate neither delivery options
@@ -556,7 +555,8 @@ Construct delivery options with `new DeliveryOptions(mode, key, lifetime)`
 or the supplied factories. Use an `OutboundQueuePolicy` for custom admission rules.
 
 These modes govern queued-message behavior, not end-to-end acknowledgement or durable storage. Writer-claimed
-packets cannot be replaced. The current direct reliable Message-channel output bypasses these queue semantics.
+packets cannot be replaced. Both reliable connection types and their companion Datagram routes use
+the same queue semantics. The dispatcher waits for local write completion before claiming the next packet.
 See **Queued delivery** in the [framework services guide](./docs/framework-services.md) for limits and transport support.
 
 ## Configuration overrides
@@ -765,7 +765,7 @@ The WebSocket listener is started only when its port is configured.
 | Control frames | Ping receives a pong with the same payload; close receives a close reply. These frames do not create Player records. |
 | Extensions | WebSocket compression extensions are not negotiated. TenIO packet compression is separate and must match the application codec. |
 | Application lifecycle | The first binary packet requests a connection; subsequent packets use the normal authenticated Player processing. Ping frames do not replace an application heartbeat for idle-player checks. |
-| Delivery options | Direct WebSocket writes do not use the Stream outbound queue's replacement or expiry semantics. |
+| Delivery options | Uses the same per-connection queue, admission policy, replacement and expiry semantics as Stream. |
 
 For WSS, set the WebSocket provider's `ssl` property to `true`, point `-Dkeystore.file.path` to a JKS
 keystore containing the server certificate and private key, and supply its password through

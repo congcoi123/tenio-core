@@ -340,12 +340,13 @@ class RecoveryManagerTest {
          * Creates the time fixture.
          */
         Time() {
+            this.millis = new AtomicLong(1000);
         }
 
         /**
          * Fixture millis.
          */
-        final AtomicLong millis = new AtomicLong(1000);
+        final AtomicLong millis;
 
         @Override
         public ZoneId getZone() {
@@ -378,12 +379,13 @@ class RecoveryManagerTest {
          * Creates the policy fixture.
          */
         Policy() {
+            this.selected = Strategy.REPLAY;
         }
 
         /**
          * Fixture selected.
          */
-        Strategy selected = Strategy.REPLAY;
+        Strategy selected;
 
         @Override
         public int maxReplayEvents() {

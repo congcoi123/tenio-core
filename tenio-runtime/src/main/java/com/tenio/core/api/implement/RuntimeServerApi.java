@@ -39,8 +39,8 @@ import com.tenio.core.entity.define.result.PlayerJoinedRoomResult;
 import com.tenio.core.entity.define.result.PlayerLeftRoomResult;
 import com.tenio.core.entity.define.result.RoomCreatedResult;
 import com.tenio.core.entity.discovery.RoomDirectory;
-import com.tenio.core.entity.internal.PlayerLifecycleGuard;
 import com.tenio.core.entity.internal.PlayerIncarnation;
+import com.tenio.core.entity.internal.PlayerLifecycleGuard;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.ChannelManager;
 import com.tenio.core.entity.manager.PlayerManager;
@@ -71,6 +71,7 @@ import java.util.function.Consumer;
 
 /**
  * An implementation for Server APIs.
+ *
  * @since 2.0.0
  */
 public final class RuntimeServerApi extends SystemLogger implements ServerApi {
@@ -190,7 +191,7 @@ public final class RuntimeServerApi extends SystemLogger implements ServerApi {
                 }
             }
             retirement.complete(getPlayerManager(), getEventManager(), player, PlayerLeaveRoomMode.LOG_OUT,
-                    playerDisconnectMode);
+                playerDisconnectMode);
         } catch (RemovedNonExistentPlayerException | IOException exception) {
             if (isErrorEnabled()) {
                 error(exception, "Remove player: ", player.getIdentity(), " with issue");
@@ -206,9 +207,9 @@ public final class RuntimeServerApi extends SystemLogger implements ServerApi {
     public void expireIdlePlayer(Player player) {
         try (var ignored = PlayerLifecycleGuard.acquire(player.getIdentity())) {
             if (getPlayerManager().getPlayerByIdentity(player.getIdentity()) != player
-                    || !player.isReconnectGracePeriodExpired() || player.getConnection().isPresent()
-                    || PlayerOwnership.incarnationOf(player).filter(incarnation ->
-                            incarnation.state() == PlayerIncarnation.State.RECOVERING).isPresent()) {
+                || !player.isReconnectGracePeriodExpired() || player.getConnection().isPresent()
+                || PlayerOwnership.incarnationOf(player).filter(incarnation ->
+                incarnation.state() == PlayerIncarnation.State.RECOVERING).isPresent()) {
                 return;
             }
             var recovery = server.getRecoveryManager();
@@ -220,7 +221,7 @@ public final class RuntimeServerApi extends SystemLogger implements ServerApi {
             }
         }
         retirement.complete(getPlayerManager(), getEventManager(), player, PlayerLeaveRoomMode.LOG_OUT,
-                PlayerDisconnectMode.IDLE);
+            PlayerDisconnectMode.IDLE);
     }
 
     /**
@@ -253,7 +254,7 @@ public final class RuntimeServerApi extends SystemLogger implements ServerApi {
             }
         } finally {
             retirement.complete(getPlayerManager(), getEventManager(), player, PlayerLeaveRoomMode.LOG_OUT,
-                    PlayerDisconnectMode.IDLE);
+                PlayerDisconnectMode.IDLE);
         }
     }
 

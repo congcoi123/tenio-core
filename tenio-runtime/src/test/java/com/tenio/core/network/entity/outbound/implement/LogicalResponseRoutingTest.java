@@ -85,6 +85,11 @@ class LogicalResponseRoutingTest {
      * Creates a test instance for JUnit.
      */
     LogicalResponseRoutingTest() {
+        this.server = mock(Server.class);
+        this.connections = mock(ConnectionManager.class);
+        this.players = mock(PlayerManager.class);
+        this.incarnations = new PlayerLifecycleManager();
+        this.player = new DefaultPlayer(IDENTITY);
     }
 
     /**
@@ -99,11 +104,11 @@ class LogicalResponseRoutingTest {
      * Identifier of the replacement test connection.
      */
     private static final long SECOND_CONNECTION = 12L;
-    private final Server server = mock(Server.class);
-    private final ConnectionManager connections = mock(ConnectionManager.class);
-    private final PlayerManager players = mock(PlayerManager.class);
-    private final PlayerLifecycleManager incarnations = new PlayerLifecycleManager();
-    private final Player player = new DefaultPlayer(IDENTITY);
+    private final Server server;
+    private final ConnectionManager connections;
+    private final PlayerManager players;
+    private final PlayerLifecycleManager incarnations;
+    private final Player player;
     private MockedStatic<Server> singleton;
 
     /**

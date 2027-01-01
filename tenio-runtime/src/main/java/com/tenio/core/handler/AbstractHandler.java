@@ -77,9 +77,10 @@ public abstract class AbstractHandler extends SystemLogger {
    * Creates a base handler with logging support.
    */
   public AbstractHandler() {
+    this.server = Server.getInstance();
   }
 
-  private final Server server = Server.getInstance();
+  private final Server server;
 
   /**
    * Retrieves the server configuration.

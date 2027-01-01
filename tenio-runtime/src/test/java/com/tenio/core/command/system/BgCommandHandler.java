@@ -38,16 +38,18 @@ class BgCommandHandler extends AbstractSystemCommandHandler {
      * Creates the bg command handler fixture.
      */
     BgCommandHandler() {
+        this.executed = false;
+        this.latch = new CountDownLatch(1);
     }
 
   /**
    * Fixture executed.
    */
-  volatile boolean executed = false;
+  volatile boolean executed;
   /**
    * Fixture latch.
    */
-  final CountDownLatch latch = new CountDownLatch(1);
+  final CountDownLatch latch;
 
   @Override
   public void execute(List<String> arguments) {

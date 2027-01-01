@@ -51,10 +51,10 @@ public final class NioTcpTransportConnection implements TransportConnection {
     private static final TransportCapabilities CAPABILITIES =
             new TransportCapabilities(false, false, false, false, false, false, false, 0, 0, 0);
 
-    private final ConnectionId id = new ConnectionId("nio-tcp-" + IDS.incrementAndGet());
+    private final ConnectionId id;
     private final SocketChannel channel;
     private final SelectionKey selectionKey;
-    private final AtomicReference<CompletionStage<Void>> closeStage = new AtomicReference<>();
+    private final AtomicReference<CompletionStage<Void>> closeStage;
 
     /**
      * Creates the metadata-only connection adapter for the accepted socket.
@@ -63,6 +63,8 @@ public final class NioTcpTransportConnection implements TransportConnection {
      * @param selectionKey selector key belonging to the supplied socket
      */
     public NioTcpTransportConnection(SocketChannel channel, SelectionKey selectionKey) {
+        this.id = new ConnectionId("nio-tcp-" + IDS.incrementAndGet());
+        this.closeStage = new AtomicReference<>();
         this.channel = Objects.requireNonNull(channel, "channel");
         if (selectionKey != null && selectionKey.channel() != channel) {
             throw new IllegalArgumentException("SelectionKey must belong to the supplied channel");

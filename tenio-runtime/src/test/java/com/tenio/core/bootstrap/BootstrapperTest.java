@@ -64,13 +64,14 @@ class BootstrapperTest {
      * Creates a test instance for JUnit.
      */
     BootstrapperTest() {
+        this.bootstrapper = new Bootstrapper();
     }
 
   /**
    * Expected event handler count for the bootstrap fixture.
    */
   private static final String EVENT_HANDLERS = "com.tenio.core.event.handler";
-  private final Bootstrapper bootstrapper = new Bootstrapper();
+  private final Bootstrapper bootstrapper;
 
   /**
    * Fixture not bootstrap type used by {@code BootstrapperTest}.

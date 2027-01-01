@@ -24,8 +24,11 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -35,27 +38,36 @@ import static org.mockito.Mockito.when;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
+import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.implement.ManagedConnection;
+import com.tenio.core.network.entity.connection.implement.ManagedConnection.DatagramRoute;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
+import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
+import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
+import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.TransportConnection;
+import com.tenio.core.transport.binding.ConnectionBinding;
 import com.tenio.core.transport.channel.DatagramSender;
 import com.tenio.core.transport.channel.ReliableMessageChannel;
-import com.tenio.core.transport.binding.ConnectionBinding;
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 import org.junit.jupiter.api.Test;
-import com.tenio.core.network.entity.connection.implement.ManagedConnection.DatagramRoute;
 
 /**
- * Exercises provider-neutral message admission, rejection, outbound ownership, and close ordering.
+ * Exercises provider-neutral message admission, bounded delivery, and close ordering.
  *
  * @since 2.0.0
  */
@@ -67,151 +79,277 @@ class MessageEndpointTest {
     MessageEndpointTest() {
     }
 
-  /**
-   * A physical facade is admitted once and its peer-close event retires the same connection.
-   *
-   * @throws Exception if the fixture operation fails
-   */
-  @Test
-  void samePeerUsesOneConnection() throws Exception {
-    var scope = new DatagramAssociationScope("web", 0);
-    var manager = mock(ConnectionManager.class);
-    var ingress = mock(MessageIngress.class);
-    var peer = mock(ClientConnection.class);
-    var connection = mock(ManagedConnection.class);
-    when(peer.state()).thenReturn(ClientConnection.State.OPEN);
-    when(manager.createMessageConnection(peer, scope)).thenReturn(connection);
-    when(connection.isActivated()).thenReturn(true);
-    var endpoint = new MessageEndpoint(manager, ingress,
-        mock(BinaryPacketEncoder.class), mock(NetworkWriterStatistic.class), () -> true, scope);
+    /**
+     * A physical facade is admitted once and its peer-close event retires the same connection.
+     *
+     * @throws Exception if the fixture operation fails
+     */
+    @Test
+    void samePeerUsesOneConnection() throws Exception {
+        var fixture = new Fixture(4);
+        fixture.endpoint.received(fixture.peer, new byte[]{1});
+        fixture.endpoint.closed(fixture.peer, true, null);
 
-    byte[] bytes = {1, 2};
-    endpoint.received(peer, bytes);
-    endpoint.received(peer, bytes);
-    endpoint.closed(peer, true, null);
+        verify(fixture.manager).createMessageConnection(fixture.peer, fixture.scope);
+        verify(fixture.ingress, times(2)).receive(eq(fixture.connection), any(byte[].class));
+        verify(fixture.connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+    }
 
-    verify(manager).createMessageConnection(peer, scope);
-    verify(ingress, times(2)).receive(connection, bytes);
-    verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
-  }
+    /**
+     * A previously reported address-filter rejection closes the exact peer without dispatch.
+     */
+    @Test
+    void rejectedPeerDoesNotDispatch() {
+        var fixture = new Fixture(4, false);
+        verify(fixture.peer).closeAsync();
+        verify(fixture.ingress, never()).receive(any(), any());
+    }
 
-  /** A previously reported address-filter rejection closes the exact peer without dispatch. */
-  @Test
-  void rejectedPeerDoesNotDispatch() {
-    var scope = new DatagramAssociationScope("web", 0);
-    var manager = mock(ConnectionManager.class);
-    var ingress = mock(MessageIngress.class);
-    var peer = mock(ClientConnection.class);
-    when(peer.state()).thenReturn(ClientConnection.State.OPEN);
-    when(manager.createMessageConnection(peer, scope)).thenReturn(null);
-    var endpoint = new MessageEndpoint(manager, ingress, mock(BinaryPacketEncoder.class),
-        mock(NetworkWriterStatistic.class), () -> true, scope);
+    /**
+     * The queue counts the in-flight write, preserves FIFO, and drops overflow without closing.
+     *
+     * @throws Exception if the fixture operation fails
+     */
+    @Test
+    void orderedWritesRespectCapacityAndFinalCompletion() throws Exception {
+        var fixture = new Fixture(2);
+        fixture.send(packet(1));
+        var last = packet(2);
+        last.setMarkedAsLast(true);
+        fixture.send(last);
+        fixture.send(packet(3));
+        assertEquals(List.of(1), fixture.writes);
+        assertEquals(2, fixture.queue.getSize());
+        verify(fixture.connection, never()).close(any(), any());
+        fixture.complete(0);
+        assertEquals(List.of(1, 2), fixture.writes);
+        verify(fixture.connection, never()).close(any(), any());
+        fixture.complete(1);
+        verify(fixture.connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+        verify(fixture.statistics, times(2)).updateWrittenPackets(1);
+        assertTrue(fixture.queue.isEmpty());
+    }
 
-    endpoint.received(peer, new byte[] {1});
+    /**
+     * Ordinary overflow is counted, and a custom policy can reject silently.
+     */
+    @Test
+    void capacityAndCustomPolicyAreApplied() {
+        var fixture = new Fixture(2);
+        fixture.send(packet(1));
+        fixture.send(packet(2));
+        fixture.send(packet(3));
+        assertEquals(2, fixture.queue.getSize());
+        verify(fixture.statistics).updateWrittenDroppedPacketsByFull(1);
+        fixture.complete(0);
+        fixture.queue.configureOutboundQueuePolicy((queue, packet, full) ->
+                OutboundQueuePolicy.Decision.REJECT_SILENTLY);
+        fixture.send(packet(4));
+        verify(fixture.statistics).updateWrittenDroppedPacketsByPolicy(1);
+        fixture.complete(1);
+        assertEquals(List.of(1, 2), fixture.writes);
+        assertTrue(fixture.queue.isEmpty());
+    }
 
-    verify(peer).closeAsync();
-    verify(ingress, never()).receive(any(), any());
-  }
+    /**
+     * An unclaimed update may be replaced, but the in-flight head cannot be replaced.
+     */
+    @Test
+    void replacementAndExpiryAreAppliedBeforeWriting() {
+        var fixture = new Fixture(4);
+        var options = DeliveryOptions.replaceable("position", Duration.ZERO);
+        var first = packet(1);
+        first.setDeliveryOptions(options);
+        fixture.send(first);
+        var pending = packet(2);
+        pending.setDeliveryOptions(options);
+        fixture.send(pending);
+        var newer = packet(3);
+        newer.setDeliveryOptions(options);
+        fixture.send(newer);
+        var expired = packet(4);
+        expired.setDeliveryOptions(DeliveryOptions.bestEffort(Duration.ofNanos(1)));
+        while (System.nanoTime() - expired.getDeliveryDeadlineNanos() < 0) {
+            Thread.onSpinWait();
+        }
+        fixture.send(expired);
+        fixture.complete(0);
+        assertEquals(List.of(1, 3), fixture.writes);
+        fixture.complete(1);
+        assertTrue(fixture.queue.isEmpty());
+    }
 
-  /**
-   * A final response waits for its own physical message write, not a later connection owner.
-   *
-   * @throws Exception if the fixture operation fails
-   */
-  @Test
-  void finalMessageWaitsForLocalCompletion() throws Exception {
-    var scope = new DatagramAssociationScope("web", 0);
-    var manager = mock(ConnectionManager.class);
-    var ingress = mock(MessageIngress.class);
-    var encoder = mock(BinaryPacketEncoder.class);
-    var statistics = mock(NetworkWriterStatistic.class);
-    var connection = mock(ManagedConnection.class);
-    var peer = mock(ClientConnection.class);
-    var transport = mock(TransportConnection.class);
-    var channel = mock(ReliableMessageChannel.class);
-    var packet = mock(Packet.class);
-    var copy = mock(Packet.class);
-    var write = new CompletableFuture<Void>();
-    var binding = new ConnectionBinding();
-    binding.bind(peer);
-    when(connection.isActivated()).thenReturn(true);
-    when(peer.state()).thenReturn(ClientConnection.State.OPEN);
-    when(peer.transportConnection()).thenReturn(transport);
-    when(transport.messages()).thenReturn(Optional.of(channel));
-    when(channel.isWritable()).thenReturn(true);
-    when(manager.createMessageConnection(peer, scope)).thenReturn(connection);
-    when(connection.getId()).thenReturn(1L);
-    when(manager.getConnectionBinding(1L)).thenReturn(Optional.of(binding));
-    when(packet.getRecipients()).thenReturn(List.of(connection));
-    when(packet.getOriginalSize()).thenReturn(2);
-    when(packet.isMarkedAsLast()).thenReturn(true);
-    when(packet.deepCopy()).thenReturn(copy);
-    when(encoder.encode(copy)).thenReturn(copy);
-    byte[] bytes = {1, 2};
-    when(copy.getData()).thenReturn(bytes);
-    when(channel.send(ByteBuffer.wrap(bytes).asReadOnlyBuffer())).thenReturn(write);
-    var endpoint = new MessageEndpoint(manager, ingress, encoder, statistics, () -> true, scope);
-    endpoint.received(peer, bytes);
-    endpoint.write(packet);
+    /**
+     * Connection replacement discards pending updates while retaining the current write's claim.
+     *
+     * @throws Exception if the fixture operation fails
+     */
+    @Test
+    void finalResponseCanFollowAnInFlightWriteDuringReplacement() throws Exception {
+        var fixture = new Fixture(3);
+        fixture.send(packet(1));
+        fixture.send(packet(2));
+        fixture.queue.discardPending();
+        var last = packet(3);
+        last.setMarkedAsLast(true);
+        fixture.send(last);
+        fixture.complete(0);
+        assertEquals(List.of(1, 3), fixture.writes);
+        verify(fixture.connection, never()).close(any(), any());
+        fixture.complete(1);
+        verify(fixture.connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+    }
 
-    verify(channel).send(ByteBuffer.wrap(bytes).asReadOnlyBuffer());
-    verify(connection, never()).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
-    write.complete(null);
-    verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
-    verify(statistics).updateWrittenPackets(1);
-  }
+    /**
+     * Failure of a reliable provider write discards pending packets and retires only that route.
+     *
+     * @throws Exception if the fixture operation fails
+     */
+    @Test
+    void failedMessageWriteRetiresItsRoute() throws Exception {
+        var fixture = new Fixture(3);
+        fixture.send(packet(1));
+        fixture.send(packet(2));
+        fixture.completions.getFirst().completeExceptionally(new IOException("write failed"));
+        assertEquals(List.of(1), fixture.writes);
+        verify(fixture.connection).close(ConnectionDisconnectMode.LOST_IN_READ, PlayerDisconnectMode.CONNECTION_LOST);
+        assertTrue(fixture.queue.isEmpty());
+        fixture.send(packet(3));
+        assertEquals(List.of(1), fixture.writes);
+    }
 
-  /**
-   * An authenticated Message owner sends via its exact Datagram peer and never retries a failed
-   * send over the reliable Message route. Retiring the scope also prevents subsequent offers.
-   * @throws Exception if mock Datagram delivery fails
-   */
-  @Test
-  void datagramWritesUseExactMessageOwnerAndDropFailures() throws Exception {
-    var scope = new DatagramAssociationScope("web", 20004);
-    scope.activate();
-    var manager = mock(ConnectionManager.class);
-    var encoder = mock(BinaryPacketEncoder.class);
-    var statistics = mock(NetworkWriterStatistic.class);
-    var physical = mock(ManagedConnection.class);
-    var peer = mock(ClientConnection.class);
-    var sender = mock(DatagramSender.class);
-    var packet = mock(Packet.class);
-    var copy = mock(Packet.class);
-    var remote = new InetSocketAddress("127.0.0.1", 20005);
-    var binding = new ConnectionBinding();
-    binding.bind(peer);
-    when(peer.state()).thenReturn(ClientConnection.State.OPEN);
-    when(manager.createMessageConnection(peer, scope)).thenReturn(physical);
-    when(manager.getConnectionBinding(1L)).thenReturn(Optional.of(binding));
-    when(physical.getId()).thenReturn(1L);
-    when(physical.isActivated()).thenReturn(true);
-    when(physical.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
-    var datagram = mock(DatagramRoute.class);
-    when(datagram.isAvailable()).thenReturn(true);
-    when(physical.getDatagramConnection()).thenReturn(Optional.of(datagram));
-    when(physical.namedReliableScope()).thenReturn(scope);
-    when(physical.getRemoteAddress()).thenReturn(remote);
-    when(datagram.getRemoteAddress()).thenReturn(remote);
-    when(sender.isAvailable()).thenReturn(true);
-    var scoped = scope.sender(sender);
-    when(datagram.sender()).thenReturn(scoped);
-    when(packet.getRecipients()).thenReturn(List.of(physical));
-    when(packet.deepCopy()).thenReturn(copy);
-    when(encoder.encode(copy)).thenReturn(copy);
-    when(copy.getData()).thenReturn(new byte[]{1, 2});
-    when(sender.send(any(ByteBuffer.class), eq(remote))).thenReturn(2, 0);
-    var endpoint = new MessageEndpoint(manager, mock(MessageIngress.class),
-        encoder, statistics, () -> true, scope);
-    endpoint.received(peer, new byte[]{1});
-    endpoint.writeDatagrams(packet);
-    endpoint.writeDatagrams(packet);
-    scope.deactivate();
-    endpoint.writeDatagrams(packet);
-    verify(sender, times(2)).send(any(ByteBuffer.class), eq(remote));
-    verify(statistics).updateWrittenPackets(1);
-    verify(physical, times(2)).addDroppedPackets(1);
-    verify(peer, never()).transportConnection();
-    verify(peer, never()).closeAsync();
-  }
+    /**
+     * A final response rejected at the hard bound closes instead of hanging the connection.
+     *
+     * @throws Exception if the fixture operation fails
+     */
+    @Test
+    void rejectedFinalClosesConnection() throws Exception {
+        var fixture = new Fixture(1);
+        fixture.send(packet(1));
+        var last = packet(2);
+        last.setMarkedAsLast(true);
+        fixture.send(last);
+        verify(fixture.connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+        verify(fixture.statistics).updateWrittenDroppedPacketsByFull(1);
+    }
+
+    /**
+     * An authenticated Message owner uses its exact Datagram peer and never retries a failed send
+     * over the reliable Message route. Retiring the scope also prevents subsequent offers.
+     *
+     * @throws Exception if mock Datagram delivery fails
+     */
+    @Test
+    void datagramWritesUseExactMessageOwnerAndDropFailures() throws Exception {
+        var fixture = new Fixture(4);
+        fixture.scope.activate();
+        var remote = new InetSocketAddress("127.0.0.1", 20005);
+        var sender = mock(DatagramSender.class);
+        var datagram = mock(DatagramRoute.class);
+        when(fixture.connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
+        when(fixture.connection.getDatagramConnection()).thenReturn(Optional.of(datagram));
+        when(fixture.connection.getRemoteAddress()).thenReturn(remote);
+        when(datagram.getRemoteAddress()).thenReturn(remote);
+        when(datagram.isAvailable()).thenReturn(true);
+        when(sender.isAvailable()).thenReturn(true);
+        when(datagram.sender()).thenReturn(fixture.scope.sender(sender));
+        when(sender.send(any(ByteBuffer.class), eq(remote))).thenReturn(1, 0);
+        var packet = packet(1);
+        packet.setTransportKind(TransportKind.DATAGRAM);
+        fixture.send(packet);
+        fixture.send(packet(1, TransportKind.DATAGRAM));
+        fixture.scope.deactivate();
+        fixture.send(packet(1, TransportKind.DATAGRAM));
+        verify(sender, times(2)).send(any(ByteBuffer.class), eq(remote));
+        verify(fixture.statistics).updateWrittenPackets(1);
+        verify(fixture.connection, times(2)).addDroppedPackets(1);
+        verify(fixture.channel, never()).send(any());
+        verify(fixture.peer, never()).closeAsync();
+    }
+
+    private static Packet packet(int value) {
+        return packet(value, TransportKind.MESSAGE);
+    }
+
+    private static Packet packet(int value, TransportKind kind) {
+        var packet = new Packet();
+        packet.setData(new byte[]{(byte) value});
+        packet.setTransportKind(kind);
+        return packet;
+    }
+
+    /**
+     * Synchronous task scheduling with manually completed physical writes exposes queue ordering
+     * without sleeps or network timing assumptions.
+     */
+    private static final class Fixture {
+
+        private final DatagramAssociationScope scope;
+        private final ConnectionManager manager;
+        private final MessageIngress ingress;
+        private final ManagedConnection connection;
+        private final ClientConnection peer;
+        private final ReliableMessageChannel channel;
+        private final NetworkWriterStatistic statistics;
+        private final OutboundQueue queue;
+        private final MessageEndpoint endpoint;
+        private final List<Integer> writes;
+        private final List<CompletableFuture<Void>> completions;
+
+        private Fixture(int capacity) {
+            this(capacity, true);
+        }
+
+        private Fixture(int capacity, boolean admitted) {
+            scope = new DatagramAssociationScope("game", 20004);
+            manager = mock(ConnectionManager.class);
+            ingress = mock(MessageIngress.class);
+            connection = mock(ManagedConnection.class);
+            peer = mock(ClientConnection.class);
+            channel = mock(ReliableMessageChannel.class);
+            statistics = mock(NetworkWriterStatistic.class);
+            queue = new OutboundQueue();
+            queue.configureMaxSize(capacity);
+            queue.configureOutboundQueuePolicy(new DefaultOutboundQueuePolicy());
+            writes = new ArrayList<>();
+            completions = new ArrayList<>();
+            var transport = mock(TransportConnection.class);
+            var encoder = mock(BinaryPacketEncoder.class);
+            var application = mock(ExecutorService.class);
+            var binding = new ConnectionBinding();
+            binding.bind(peer);
+            doAnswer(invocation -> {
+                invocation.<Runnable>getArgument(0).run();
+                return null;
+            }).when(application).execute(any(Runnable.class));
+            when(connection.fetchOutboundQueue()).thenReturn(queue);
+            when(connection.getId()).thenReturn(1L);
+            when(connection.isActivated()).thenReturn(true);
+            when(peer.state()).thenReturn(ClientConnection.State.OPEN);
+            when(peer.transportConnection()).thenReturn(transport);
+            when(peer.closeAsync()).thenReturn(CompletableFuture.completedFuture(null));
+            when(transport.messages()).thenReturn(Optional.of(channel));
+            when(manager.createMessageConnection(peer, scope)).thenReturn(admitted ? connection : null);
+            when(manager.getConnectionBinding(1L)).thenReturn(Optional.of(binding));
+            when(encoder.encode(any(Packet.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            when(channel.send(any(ByteBuffer.class))).thenAnswer(invocation -> {
+                ByteBuffer bytes = invocation.getArgument(0);
+                writes.add((int) bytes.get());
+                var completion = new CompletableFuture<Void>();
+                completions.add(completion);
+                return completion;
+            });
+            endpoint = new MessageEndpoint(manager, ingress, encoder, statistics, () -> true, scope, application);
+            endpoint.received(peer, new byte[]{1});
+        }
+
+        private void send(Packet packet) {
+            endpoint.send(connection, packet);
+        }
+
+        private void complete(int index) {
+            completions.get(index).complete(null);
+        }
+    }
 }

@@ -41,8 +41,8 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class ProviderClientConnection implements ClientConnection {
   private final String providerId;
   private final TransportConnection transportConnection;
-  private final Instant createdAt = Instant.now();
-  private final AtomicReference<CompletionStage<Void>> closeStage = new AtomicReference<>();
+  private final Instant createdAt;
+  private final AtomicReference<CompletionStage<Void>> closeStage;
   private volatile Instant closedAt;
 
   /**
@@ -52,6 +52,8 @@ public final class ProviderClientConnection implements ClientConnection {
    * @param transportConnection underlying transport
    */
   public ProviderClientConnection(String providerId, TransportConnection transportConnection) {
+    this.createdAt = Instant.now();
+    this.closeStage = new AtomicReference<>();
     this.providerId = Objects.requireNonNull(providerId, "providerId").trim();
     if (this.providerId.isEmpty()) {
       throw new IllegalArgumentException("Provider ID cannot be blank");

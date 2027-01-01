@@ -43,23 +43,25 @@ public final class DefaultStateReplication implements StateReplication {
      */
     private static final int MAX_STATE_BYTES = 1024 * 1024;
 
-    private final Map<Key, ReplicatedState> states = new HashMap<>();
+    private final Map<Key, ReplicatedState> states;
     private final int maximumEntities;
     private final int maximumBytes;
     private final int maximumSubscribers;
     private boolean closed;
+
     /**
      * Creates bounded replication resources; no entity properties are inspected or copied.
      *
-     * @param maximumEntities maximum registered entities
-     * @param maximumBytes maximum serialized bytes per entity
+     * @param maximumEntities    maximum registered entities
+     * @param maximumBytes       maximum serialized bytes per entity
      * @param maximumSubscribers maximum subscribers per state
      */
     public DefaultStateReplication(int maximumEntities, int maximumBytes, int maximumSubscribers) {
+        this.states = new HashMap<>();
         if (maximumEntities < 1
-                || maximumBytes < 1
-                || maximumBytes > MAX_STATE_BYTES
-                || maximumSubscribers < 1) {
+            || maximumBytes < 1
+            || maximumBytes > MAX_STATE_BYTES
+            || maximumSubscribers < 1) {
             throw new IllegalArgumentException("Invalid replication bounds");
         }
         this.maximumEntities = maximumEntities;

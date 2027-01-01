@@ -41,7 +41,7 @@ public final class JettyHttp extends SystemLogger implements HttpService {
    */
   private static final int MAX_PORT = 65_535;
 
-  private String bindAddress = "127.0.0.1";
+  private String bindAddress;
   private JettyHttpServer server;
   private int threadPoolSize;
   private int port;
@@ -54,6 +54,7 @@ public final class JettyHttp extends SystemLogger implements HttpService {
    *
    */
   public JettyHttp() {
+    this.bindAddress = "127.0.0.1";
     initialized = false;
     stopping = new AtomicBoolean(false);
   }

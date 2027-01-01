@@ -147,12 +147,13 @@ public final class ProbeProvider implements DrainableStreamTransportProvider {
     private static final class ProbeServer implements TransportServer {
         private final TransportServerConfig config;
         private final int chunk;
-        private final CompletableFuture<Void> stopped = new CompletableFuture<>();
+        private final CompletableFuture<Void> stopped;
         private volatile ServerSocket listenerSocket;
         private TransportListener listener;
         private boolean requestedStop;
 
         private ProbeServer(TransportServerConfig config, int chunk) {
+            this.stopped = new CompletableFuture<>();
             this.config = config;
             this.chunk = chunk;
         }
@@ -230,16 +231,20 @@ public final class ProbeProvider implements DrainableStreamTransportProvider {
 
     /** Single-stream physical peer with a bounded drain deadline and idempotent close. */
     private static final class Peer implements DrainableTransportConnection, StreamManager {
-        private final ConnectionId id = new ConnectionId(UUID.randomUUID().toString());
+        private final ConnectionId id;
         private final Socket socket;
         private final int chunk;
-        private final ProbeStream stream = new ProbeStream();
-        private final AtomicBoolean draining = new AtomicBoolean();
-        private final AtomicBoolean opened = new AtomicBoolean();
+        private final ProbeStream stream;
+        private final AtomicBoolean draining;
+        private final AtomicBoolean opened;
         private volatile boolean closed;
         private volatile Throwable cause;
 
         private Peer(Socket socket, int chunk) {
+            this.id = new ConnectionId(UUID.randomUUID().toString());
+            this.stream = new ProbeStream();
+            this.draining = new AtomicBoolean();
+            this.opened = new AtomicBoolean();
             this.socket = socket;
             this.chunk = chunk;
         }
@@ -328,8 +333,14 @@ public final class ProbeProvider implements DrainableStreamTransportProvider {
 
         /** Delivers bounded read chunks and serializes local writes to the JDK socket. */
         private final class ProbeStream implements ReliableStream {
-            private final AtomicBoolean listenerInstalled = new AtomicBoolean();
-            private final Object writeLock = new Object();
+            private final AtomicBoolean listenerInstalled;
+            private final Object writeLock;
+
+            /** Creates the listener installation fence and write lock for the probe stream. */
+            private ProbeStream() {
+                this.listenerInstalled = new AtomicBoolean();
+                this.writeLock = new Object();
+            }
 
             @Override
             public StreamId id() {

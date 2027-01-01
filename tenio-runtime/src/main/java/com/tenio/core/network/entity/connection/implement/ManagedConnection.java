@@ -90,7 +90,7 @@ public class ManagedConnection extends AbstractLogger implements ConnectionOwner
     private final long createdTime;
     private final Object playerAssociationLock;
     private final AtomicReference<AssociatedState> atomicAssociatedState;
-    private final AtomicBoolean initialConnectionRequestQueued = new AtomicBoolean();
+    private final AtomicBoolean initialConnectionRequestQueued;
     private final AtomicReference<State> atomicState;
     private final AtomicLong readBytes;
     private final AtomicLong writtenBytes;
@@ -101,12 +101,12 @@ public class ManagedConnection extends AbstractLogger implements ConnectionOwner
     private ApplicationConnection streamConnection;
     private DatagramAssociationScope namedReliableScope;
     private CompletableFuture<Void> streamCleanup;
-    private final AtomicReference<Runnable> retirementAction = new AtomicReference<>();
-    private final AtomicReference<DatagramRoute> datagramConnection = new AtomicReference<>();
+    private final AtomicReference<Runnable> retirementAction;
+    private final AtomicReference<DatagramRoute> datagramConnection;
     private ClientConnection messageConnection;
     private ConnectionFilter connectionFilter;
     private volatile FullQueueWarnings fullQueueWarnings;
-    private final Object warningLock = new Object();
+    private final Object warningLock;
     private OutboundQueue outboundQueue;
     private ProcessedPacket processedPacket;
     private volatile PendingPacket pendingPacket;
@@ -137,6 +137,10 @@ public class ManagedConnection extends AbstractLogger implements ConnectionOwner
      * @since 0.6.7
      */
     public ManagedConnection() {
+        this.initialConnectionRequestQueued = new AtomicBoolean();
+        this.retirementAction = new AtomicReference<>();
+        this.datagramConnection = new AtomicReference<>();
+        this.warningLock = new Object();
         id = ID_COUNTER.getAndIncrement();
         transportKind = TransportKind.UNKNOWN;
         atomicState = new AtomicReference<>(State.INITIALIZED);
@@ -287,9 +291,9 @@ public class ManagedConnection extends AbstractLogger implements ConnectionOwner
     /**
      * Prepares this connection to be replaced by another connection for the same player.
      *
-     * <p>The old connection can no longer submit player messages and any queued outbound messages are
-     * discarded. The transport remains active so a final response can be sent with
-     * a connection-scoped final response.</p>
+     * <p>The old connection can no longer submit player messages. Unsent queued updates are
+     * discarded, but an in-flight writer claim remains valid until completion. The transport
+     * remains active so a connection-scoped final response can follow that write.</p>
      */
     public void prepareForReplacement() {
         synchronized (playerAssociationLock) {
@@ -297,7 +301,7 @@ public class ManagedConnection extends AbstractLogger implements ConnectionOwner
                 transitionAssociatedState(AssociatedState.DOING, AssociatedState.CLOSING);
             }
             if (outboundQueue != null) {
-                outboundQueue.clear();
+                outboundQueue.discardPending();
             }
         }
     }
@@ -964,8 +968,8 @@ public class ManagedConnection extends AbstractLogger implements ConnectionOwner
     /** Immutable authenticated peer and its exact, independently retired association. */
     public static final class DatagramRoute implements DatagramConnection {
 
-        private final long id = ID_COUNTER.getAndIncrement();
-        private final Optional<DatagramConnection> view = Optional.of(this);
+        private final long id;
+        private final Optional<DatagramConnection> view;
         private final ManagedConnection owner;
         private final DatagramSender sender;
         private final int routingId;
@@ -980,6 +984,8 @@ public class ManagedConnection extends AbstractLogger implements ConnectionOwner
          * @param remote authenticated peer
          */
         private DatagramRoute(ManagedConnection owner, DatagramSender sender, int routingId, SocketAddress remote) {
+            this.id = ID_COUNTER.getAndIncrement();
+            this.view = Optional.of(this);
             this.owner = owner;
             this.sender = Objects.requireNonNull(sender, "sender");
             this.remote = Objects.requireNonNull(remote, "remote");

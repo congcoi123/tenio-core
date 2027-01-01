@@ -494,9 +494,10 @@ class TenioTcpCodecParityTest {
    */
   private static final class RoutingConnection extends ManagedConnection {
     private final AssociatedState state;
-    private final LinkedBlockingQueue<DataCollection> inbound = new LinkedBlockingQueue<>();
+    private final LinkedBlockingQueue<DataCollection> inbound;
 
     RoutingConnection(boolean associated) {
+      this.inbound = new LinkedBlockingQueue<>();
       state = associated ? AssociatedState.DONE : AssociatedState.NONE;
       createPacketSocketHandler();
     }

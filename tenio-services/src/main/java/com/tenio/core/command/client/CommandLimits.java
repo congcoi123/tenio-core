@@ -55,38 +55,31 @@ public final class CommandLimits {
      */
     private static final int EXPIRATION_SCAN_LIMIT = 8;
 
-    /**
-     * Records accepted and rejected requests for a single command rate-limit rule.
-     *
-     * @param accepted accepted requests
-     * @param rejected rejected requests
-     */
-    public record Counts(long accepted, long rejected) {
-    }
-
-    private final Map<Short, Rule> rules = new ConcurrentHashMap<>();
+    private final Map<Short, Rule> rules;
     private final LongSupplier clock;
     private volatile boolean enabled;
-
-    boolean enabled() {
-        return enabled;
-    }
-
-    /** Creates a rate-limit registry using the monotonic system clock. */
+    /**
+     * Creates a rate-limit registry using the monotonic system clock.
+     */
     public CommandLimits() {
         this(System::nanoTime);
     }
 
     CommandLimits(LongSupplier clock) {
+        this.rules = new ConcurrentHashMap<>();
         this.clock = clock;
+    }
+
+    boolean enabled() {
+        return enabled;
     }
 
     /**
      * Registers an independent command rate limit.
      *
-     * @param code command code
+     * @param code      command code
      * @param perSecond sustained requests per second
-     * @param burst maximum token bucket capacity
+     * @param burst     maximum token bucket capacity
      */
     public void configure(short code, int perSecond, int burst) {
         if (perSecond <= 0 || burst <= 0) {
@@ -101,7 +94,7 @@ public final class CommandLimits {
     /**
      * Checks admission for an authenticated player.
      *
-     * @param code command code
+     * @param code     command code
      * @param identity authenticated player identity
      * @return whether the request is allowed
      */
@@ -113,7 +106,7 @@ public final class CommandLimits {
     /**
      * Optional pre-login allowance shared only by requests on this physical connection.
      *
-     * @param code the command code
+     * @param code         the command code
      * @param connectionId the physical connection identifier
      * @return whether the request is within the configured rate limit
      * @since 2.0.0
@@ -144,10 +137,21 @@ public final class CommandLimits {
         return Map.copyOf(result);
     }
 
-    /** Removes configured rules and their counters. */
+    /**
+     * Removes configured rules and their counters.
+     */
     public void clear() {
         rules.clear();
         enabled = false;
+    }
+
+    /**
+     * Records accepted and rejected requests for a single command rate-limit rule.
+     *
+     * @param accepted accepted requests
+     * @param rejected rejected requests
+     */
+    public record Counts(long accepted, long rejected) {
     }
 
     /**
@@ -166,7 +170,7 @@ public final class CommandLimits {
          */
         private static final int MAX_IDENTITIES = 65536;
 
-        private final LinkedHashMap<Object, Bucket> buckets = new LinkedHashMap<>(BUCKET_INITIAL_CAPACITY, BUCKET_LOAD_FACTOR, true);
+        private final LinkedHashMap<Object, Bucket> buckets;
         private final int rate;
         private final int burst;
         private final long refillNanos;
@@ -174,6 +178,7 @@ public final class CommandLimits {
         private long rejected;
 
         Rule(int rate, int burst) {
+            this.buckets = new LinkedHashMap<>(BUCKET_INITIAL_CAPACITY, BUCKET_LOAD_FACTOR, true);
             this.rate = rate;
             this.burst = burst;
             refillNanos = (long) Math.ceil(burst * (double) NANOS_PER_SECOND / rate);
@@ -195,7 +200,7 @@ public final class CommandLimits {
                 return false;
             }
             double tokens = previous == null ? burst : Math.min(burst,
-                    previous.tokens() + (now - previous.time()) * (double) rate / NANOS_PER_SECOND);
+                previous.tokens() + (now - previous.time()) * (double) rate / NANOS_PER_SECOND);
             if (tokens < 1) {
                 buckets.put(identity, new Bucket(now, tokens));
                 rejected++;

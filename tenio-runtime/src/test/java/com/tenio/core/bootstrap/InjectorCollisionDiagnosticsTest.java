@@ -84,9 +84,10 @@ class InjectorCollisionDiagnosticsTest {
      * Creates a test instance for JUnit.
      */
     InjectorCollisionDiagnosticsTest() {
+        this.injector = new Injector();
     }
 
-  private final Injector injector = new Injector();
+  private final Injector injector;
   private LoggerContext loggerContext;
   private Configuration loggingConfiguration;
   private LoggerConfig previousLogger;
@@ -329,11 +330,12 @@ class InjectorCollisionDiagnosticsTest {
    * Test warning appender used by {@code InjectorCollisionDiagnosticsTest}, with {@code append} operations.
    */
   private static final class WarningAppender extends AbstractAppender {
-    private final List<String> messages = new ArrayList<>();
+    private final List<String> messages;
 
     private WarningAppender() {
       super("InjectorCollisionDiagnosticsTest", null, PatternLayout.createDefaultLayout(),
           false, Property.EMPTY_ARRAY);
+      this.messages = new ArrayList<>();
     }
 
     @Override

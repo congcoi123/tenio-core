@@ -51,11 +51,12 @@ public class ScheduledFixture {
      * Creates the dependency fixture.
      */
     public Dependency() {
+      this.invoked = new CountDownLatch(1);
     }
     /**
      * Fixture invoked.
      */
-    public final CountDownLatch invoked = new CountDownLatch(1);
+    public final CountDownLatch invoked;
   }
 
   @Autowired

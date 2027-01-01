@@ -67,9 +67,9 @@ public final class StreamPacketEndpoint {
      */
     private static final long MAXIMUM_DRAIN_SECONDS = 5;
 
-    private final Object lock = new Object();
-    private final StagedTrafficStatistics traffic = new StagedTrafficStatistics();
-    private final Set<Slot> slots = new HashSet<>();
+    private final Object lock;
+    private final StagedTrafficStatistics traffic;
+    private final Set<Slot> slots;
     private final TransportServer server;
     private final InetSocketAddress requestedEndpoint;
     private final boolean loopbackOnly;
@@ -316,6 +316,9 @@ public final class StreamPacketEndpoint {
             boolean loopbackOnly, int maxConnections, int maxChunks, int maxBytes,
             Executor applicationExecutor, ApplicationLifecycleFactory applicationFactory,
             Consumer<Throwable> errorObserver, DrainPolicy drainPolicy, BooleanSupplier admission) {
+        this.lock = new Object();
+        this.traffic = new StagedTrafficStatistics();
+        this.slots = new HashSet<>();
         this.admission = Objects.requireNonNull(admission, "admission");
         this.drainPolicy = Objects.requireNonNull(drainPolicy, "drainPolicy");
         this.loopbackOnly = loopbackOnly;
@@ -699,16 +702,21 @@ public final class StreamPacketEndpoint {
         private final DrainableTransportConnection connection;
         private final Duration drainLimit;
         private final StagedTrafficStatistics traffic;
-        private final CompletableFuture<StagedPacketRoute> route = new CompletableFuture<>();
-        private final CompletableFuture<Void> retired = new CompletableFuture<>();
-        private final CompletionStage<Void> retirement = retired.minimalCompletionStage();
-        private final AtomicBoolean closeRequested = new AtomicBoolean();
-        private final AtomicBoolean retirementStarted = new AtomicBoolean();
+        private final CompletableFuture<StagedPacketRoute> route;
+        private final CompletableFuture<Void> retired;
+        private final CompletionStage<Void> retirement;
+        private final AtomicBoolean closeRequested;
+        private final AtomicBoolean retirementStarted;
         private volatile ApplicationBinding binding;
         private volatile Throwable drainFailure;
 
         private Slot(DrainableTransportConnection connection, Duration drainLimit,
                 StagedTrafficStatistics traffic) {
+            this.route = new CompletableFuture<>();
+            this.retired = new CompletableFuture<>();
+            this.retirement = retired.minimalCompletionStage();
+            this.closeRequested = new AtomicBoolean();
+            this.retirementStarted = new AtomicBoolean();
             this.connection = connection;
             this.drainLimit = drainLimit;
             this.traffic = traffic;

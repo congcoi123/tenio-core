@@ -55,8 +55,9 @@ coordinates login, recovery, companion admission and connection cleanup.
 
 Bounded admission accepts authentication tasks without a waiting request queue.
 Decoded Player input uses the shared virtual-thread execution service. The
-Stream endpoint owns bounded byte handoff, ordered output and drain; the Message
-endpoint uses the provider message channel and its authenticated companion sender.
+Stream endpoint owns bounded byte handoff and framed output; the Message endpoint sends complete
+payloads. Both use a shared per-connection outbound route and dispatcher for queue admission,
+ordering, delivery policies and final writes, including the authenticated Datagram companion.
 OutboundRouter resolves the exact physical endpoint for reliable and Datagram output.
 Either named reliable listener kind may have an explicitly configured Datagram companion.
 

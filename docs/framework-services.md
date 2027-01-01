@@ -437,11 +437,11 @@ FIFO order without expiry or replacement; `replaceable(key, lifetime)` can super
 unclaimed update; `bestEffort(lifetime)` allows capacity dropping and optional expiry.
 
 Congestion admission is a separate `OutboundQueuePolicy` responsibility. The default policy
-silently rejects incoming datagrams at 90% or greater packet occupancy or a hard capacity bound. Reliable stream packets remain
+silently rejects incoming datagrams at 90% or greater packet occupancy or a hard capacity bound. Reliable Stream and Message packets remain
 eligible until full. Delivery mode cannot bypass these rules, provide datagram reliability, reorder
 retained FIFO packets or bypass hard packet/byte bounds. Register an application policy bean to
-change admission rules. Current direct reliable Message-channel writes use writability checks rather than
-the shared outbound queue policy.
+change admission rules. Both reliable transport types and their authenticated Datagram companions
+use independent per-connection queues with the same admission policy.
 
 The priority component, `Priority` enum and `withPriority(...)` API have been removed without
 compatibility adapters. The record constructor is now `DeliveryOptions(mode, key, timeToLive)`.
@@ -490,8 +490,12 @@ unexpected synchronous failures still propagate.
 
 Only `monitor` enables the extra reason counters: expired updates, superseded updates and
 best-effort capacity drops. Required queued-byte admission bookkeeping is independent of diagnostics.
-Stream endpoint queues use these options; coalescing cannot cross TransportKind boundaries. The current Message path delegates to the provider directly and does not
-apply the application OutboundQueue policy; the options must not be relied upon for Message output.
+Every reliable connection queue uses these options; coalescing cannot cross TransportKind boundaries.
+One packet is claimed at a time; the next cannot reach its provider until local completion. A failed
+reliable write retires that connection, while a failed Datagram send increments a drop counter and
+keeps the reliable connection. A final reliable response ends admission on that route and closes after
+its own local completion, or closes immediately if rejected at admission. On replacement, the old
+queue discards unsent updates but retains its in-flight head so a final response can follow it.
 
 ## Performance archives and native charts
 

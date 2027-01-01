@@ -51,7 +51,7 @@ Only documented server-level policy interfaces participate in application compon
 | DefaultPlayer, DefaultRoom, DefaultRecoveryManager | Services owns state, algorithms and invariants. Runtime publishes/removes exact entity instances and delivers lifecycle events. |
 | DefaultConnectionFilter | Services atomically counts/reserves/releases addresses; Runtime decides when a physical connection has reached admission or must be retired and emits refusal results. |
 | DefaultDatagramPacketPolicy | Services parses the default application envelope and its two stable keys (u and d). Runtime validates the exact sender, listener, association and owner before dispatch. |
-| DefaultOutboundQueuePolicy, OutboundQueue | Services enforces bounded packet/byte admission, queue ordering, replacement and expiry. Runtime holds each queue on its ManagedConnection and controls endpoint writes, claims, acknowledgement/release and drain. No new wrapper is allocated per packet. |
+| DefaultOutboundQueuePolicy, OutboundQueue | Services enforces bounded packet/byte admission, queue ordering, replacement and expiry. Runtime holds each queue on ManagedConnection and uses ReliableOutboundRoute for both reliable transport kinds and their Datagram companions. The route controls claims, local completion, final writes and retirement; providers supply physical framing and delivery. |
 | DefaultRoomCredentialValidatedStrategy, DefaultRoomPlayerSlotGeneratedStrategy | Services supplies the defaults. InitialRoomSetting is a declarative API value; absent selections are null. Runtime RoomManager resolves a fresh service default for each registered room and passes it to the Room implementation. Explicit application strategies are preserved. |
 | BoundedAdmission, CommandDispatcher | Services owns bounded execution capacity and ordering; Runtime schedules connection/player lifecycle and invokes registered application callbacks. |
 | PlayerManager, RoomManager, ChannelManager, PlayerLifecycleManager | Runtime owns publication, registered identity, coordination and event sequencing; individual entities and their reusable state live in Services. |
@@ -59,6 +59,14 @@ Only documented server-level policy interfaces participate in application compon
 | BinaryPacketEncoder/Decoder, PacketHeader, StreamIngress/MessageIngress/DatagramIngress | Runtime owns the provider-neutral wire encoding/framing and dispatch pipeline. Default application envelope policies live in Services, not wire framing. |
 | ManagedConnection, DatagramAssociationScope, DatagramChannelManager | Runtime owns exact physical bindings, peer routing IDs, availability and retirement. SPI and native providers own physical I/O. |
 | OperationalHistory, PerformanceHistory, CronSchedule | Services owns reusable history/scheduling state; Runtime owns the jobs, system samples, administration and their startup/shutdown. |
+
+Instance state is initialized in the terminal constructor after superclass initialization; static
+shared values and resources requiring explicit lifecycle startup retain their own ownership.
+Logging classes use TenIO Common AbstractLogger/SystemLogger and matching level guards before
+constructing diagnostics. For enum or serialized value types, use composition instead of adding
+public logger methods. Provider-only modules must remain independent: propagate errors through
+the provider contracts instead of adding a framework logging dependency just to emit diagnostics.
+The normal Maven SourceConventionTest enforces these conventions.
 
 Use the narrowest real boundary that satisfies these rules. If a candidate would require Services to import Runtime, either its responsibility is runtime orchestration or the smaller reusable policy/data operation should be extracted first.
 

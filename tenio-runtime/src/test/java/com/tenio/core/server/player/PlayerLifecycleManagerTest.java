@@ -55,6 +55,8 @@ class PlayerLifecycleManagerTest {
      * Creates a test instance for JUnit.
      */
     PlayerLifecycleManagerTest() {
+        this.incarnations = new PlayerLifecycleManager();
+        this.player = new DefaultPlayer(PLAYER);
     }
 
     /**
@@ -69,8 +71,8 @@ class PlayerLifecycleManagerTest {
      * Identifier of the replacement test connection.
      */
     private static final long SECOND_CONNECTION = 12L;
-    private final PlayerLifecycleManager incarnations = new PlayerLifecycleManager();
-    private final Player player = new DefaultPlayer(PLAYER);
+    private final PlayerLifecycleManager incarnations;
+    private final Player player;
 
     /**
      * Tests pre authentication does not create A incarnation.

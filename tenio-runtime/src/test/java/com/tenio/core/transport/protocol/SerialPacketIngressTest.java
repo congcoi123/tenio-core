@@ -211,7 +211,12 @@ class SerialPacketIngressTest {
    * Test manual executor used by {@code SerialPacketIngressTest}, with {@code execute}, {@code runNext} operations.
    */
   private static final class ManualExecutor implements Executor {
-    private final ArrayDeque<Runnable> tasks = new ArrayDeque<>();
+    private final ArrayDeque<Runnable> tasks;
+
+    /** Creates the task queue for manually advancing the executor. */
+    private ManualExecutor() {
+      this.tasks = new ArrayDeque<>();
+    }
 
     @Override public void execute(Runnable command) { tasks.addLast(command); }
 

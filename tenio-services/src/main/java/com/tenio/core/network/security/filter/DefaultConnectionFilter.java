@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.network.security.filter;
 
 import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
+
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -35,87 +36,87 @@ import java.util.Set;
  */
 public class DefaultConnectionFilter implements ConnectionFilter {
 
-  private final Set<String> bannedAddresses;
-  private final Map<String, Integer> addressMap;
-  private final Object addressLock;
-  private volatile int maxConnectionsPerIp;
+    private final Set<String> bannedAddresses;
+    private final Map<String, Integer> addressMap;
+    private final Object addressLock;
+    private volatile int maxConnectionsPerIp;
 
-  /**
-   * Initialization.
-   */
-  public DefaultConnectionFilter() {
-    bannedAddresses = new HashSet<>();
-    addressMap = new HashMap<>();
-    addressLock = new Object();
-    maxConnectionsPerIp = DEFAULT_MAX_CONNECTIONS_PER_IP;
-  }
-
-  @Override
-  public void addBannedAddress(String addressIp) {
-    synchronized (addressLock) {
-      bannedAddresses.add(addressIp);
+    /**
+     * Initialization.
+     */
+    public DefaultConnectionFilter() {
+        bannedAddresses = new HashSet<>();
+        addressMap = new HashMap<>();
+        addressLock = new Object();
+        maxConnectionsPerIp = DEFAULT_MAX_CONNECTIONS_PER_IP;
     }
-  }
 
-  @Override
-  public void removeBannedAddress(String addressIp) {
-    synchronized (addressLock) {
-      bannedAddresses.remove(addressIp);
-    }
-  }
-
-  @Override
-  public String[] getBannedAddresses() {
-    String[] set;
-    synchronized (addressLock) {
-      set = new String[bannedAddresses.size()];
-      set = bannedAddresses.toArray(set);
-      return set;
-    }
-  }
-
-  @Override
-  public ConnectionEstablishedResult validateAndAddAddress(String addressIp) {
-    synchronized (addressLock) {
-      if (bannedAddresses.contains(addressIp)) {
-        return ConnectionEstablishedResult.ADDRESS_BANNED;
-      }
-      int counter = addressMap.getOrDefault(addressIp, 0);
-      if (counter >= maxConnectionsPerIp) {
-        return ConnectionEstablishedResult.REACHED_MAX_CONNECTION_PER_IP;
-      }
-      addressMap.put(addressIp, counter + 1);
-      return ConnectionEstablishedResult.SUCCESS;
-    }
-  }
-
-  @Override
-  public void removeAddress(String addressIp) {
-    synchronized (addressLock) {
-      Integer counter = addressMap.get(addressIp);
-      if (counter != null) {
-        if (counter <= 1) {
-          addressMap.remove(addressIp);
-        } else {
-          addressMap.put(addressIp, counter - 1);
+    @Override
+    public void addBannedAddress(String addressIp) {
+        synchronized (addressLock) {
+            bannedAddresses.add(addressIp);
         }
-      }
     }
-  }
 
-  @Override
-  public void configureMaxConnectionsPerIp(int maxConnections) {
-    maxConnectionsPerIp = maxConnections;
-  }
-
-  @Override
-  public String toString() {
-    synchronized (addressLock) {
-      return "DefaultConnectionFilter{" +
-          "bannedAddresses=" + bannedAddresses +
-          ", addressMap=" + addressMap +
-          ", maxConnectionsPerIp=" + maxConnectionsPerIp +
-          '}';
+    @Override
+    public void removeBannedAddress(String addressIp) {
+        synchronized (addressLock) {
+            bannedAddresses.remove(addressIp);
+        }
     }
-  }
+
+    @Override
+    public String[] getBannedAddresses() {
+        String[] set;
+        synchronized (addressLock) {
+            set = new String[bannedAddresses.size()];
+            set = bannedAddresses.toArray(set);
+            return set;
+        }
+    }
+
+    @Override
+    public ConnectionEstablishedResult validateAndAddAddress(String addressIp) {
+        synchronized (addressLock) {
+            if (bannedAddresses.contains(addressIp)) {
+                return ConnectionEstablishedResult.ADDRESS_BANNED;
+            }
+            int counter = addressMap.getOrDefault(addressIp, 0);
+            if (counter >= maxConnectionsPerIp) {
+                return ConnectionEstablishedResult.REACHED_MAX_CONNECTION_PER_IP;
+            }
+            addressMap.put(addressIp, counter + 1);
+            return ConnectionEstablishedResult.SUCCESS;
+        }
+    }
+
+    @Override
+    public void removeAddress(String addressIp) {
+        synchronized (addressLock) {
+            Integer counter = addressMap.get(addressIp);
+            if (counter != null) {
+                if (counter <= 1) {
+                    addressMap.remove(addressIp);
+                } else {
+                    addressMap.put(addressIp, counter - 1);
+                }
+            }
+        }
+    }
+
+    @Override
+    public void configureMaxConnectionsPerIp(int maxConnections) {
+        maxConnectionsPerIp = maxConnections;
+    }
+
+    @Override
+    public String toString() {
+        synchronized (addressLock) {
+            return "DefaultConnectionFilter{" +
+                "bannedAddresses=" + bannedAddresses +
+                ", addressMap=" + addressMap +
+                ", maxConnectionsPerIp=" + maxConnectionsPerIp +
+                '}';
+        }
+    }
 }

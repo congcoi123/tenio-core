@@ -44,7 +44,7 @@ public final class OrderedReliablePacketWriter implements ReliablePacketWriter {
     private final boolean snapshotPackets;
     private int pendingPackets;
     private int pendingBytes;
-    private CompletableFuture<Void> tail = CompletableFuture.completedFuture(null);
+    private CompletableFuture<Void> tail;
     private boolean closing;
     private CompletionStage<Void> closeResult;
 
@@ -72,6 +72,7 @@ public final class OrderedReliablePacketWriter implements ReliablePacketWriter {
 
     private OrderedReliablePacketWriter(ReliableStream stream, int maxPackets, int maxBytes,
                                       boolean snapshotPackets) {
+        this.tail = CompletableFuture.completedFuture(null);
         this.stream = Objects.requireNonNull(stream, "stream");
         if (maxPackets < 1 || maxBytes < 1) {
             throw new IllegalArgumentException("Positive packet writer limits are required");

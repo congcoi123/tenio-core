@@ -43,9 +43,10 @@ public final class TransportProviderRegistry implements TransportRegistry {
      * Creates an empty default transport registry with no active registrations.
      */
     public TransportProviderRegistry() {
+        this.providers = new ConcurrentHashMap<>();
     }
 
-    private final ConcurrentMap<String, TransportProvider> providers = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, TransportProvider> providers;
 
     @Override
     public void register(TransportProvider provider) {

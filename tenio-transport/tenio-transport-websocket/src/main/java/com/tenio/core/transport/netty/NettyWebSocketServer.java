@@ -57,10 +57,11 @@ public final class NettyWebSocketServer {
     private ServerBootstrap bootstrap;
     private EventLoopGroup webSocketAcceptors;
     private EventLoopGroup webSocketWorkers;
-    private final List<Channel> serverWebSockets = new ArrayList<>();
+    private final List<Channel> serverWebSockets;
 
     /** Creates an unbound server resource owner. */
     public NettyWebSocketServer() {
+        this.serverWebSockets = new ArrayList<>();
     }
 
     /**

@@ -30,10 +30,11 @@ import com.tenio.core.entity.PlayerState;
 import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.room.PlayerRoleInRoom;
 import com.tenio.core.entity.internal.ConnectionOwnership;
+import com.tenio.core.entity.internal.PlayerIncarnation;
 import com.tenio.core.entity.internal.PlayerLifecycleGuard;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.network.entity.connection.ReliableConnection;
-import com.tenio.core.entity.internal.PlayerIncarnation;
+
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -45,363 +46,359 @@ import java.util.function.Consumer;
  */
 public class DefaultPlayer implements PlayerOwnership {
 
-  /**
-   * Milliseconds per second for disconnected player expiry.
-   */
-  private static final long MILLIS_PER_SECOND = 1000L;
+    /**
+     * Milliseconds per second for disconnected player expiry.
+     */
+    private static final long MILLIS_PER_SECOND = 1000L;
 
-  private final String identity;
-  private final Map<String, Object> properties;
-  private final AtomicReference<PlayerState> state;
-  private final AtomicReference<PlayerRoleInRoom> roleInRoom;
-  private Consumer<Field> updateConsumer;
+    private final String identity;
+    private final Map<String, Object> properties;
+    private final AtomicReference<PlayerState> state;
+    private final AtomicReference<PlayerRoleInRoom> roleInRoom;
+    private final AtomicReference<PlayerIncarnation> incarnation;
+    private Consumer<Field> updateConsumer;
+    private volatile Room currentRoom;
+    private volatile ReliableConnection connection;
+    private volatile long lastLoginTime;
+    private volatile long lastJoinedRoomTime;
+    private volatile long lastReadTime;
+    private volatile long lastWriteTime;
+    private volatile long lastActivityTime;
+    private volatile long disconnectedTime;
+    private volatile int playerSlotInCurrentRoom;
+    private volatile boolean loggedIn;
+    private volatile boolean activated;
+    private int maxIdleTimeInSecond;
 
-  private volatile Room currentRoom;
-  private volatile ReliableConnection connection;
-  private final AtomicReference<PlayerIncarnation> incarnation = new AtomicReference<>();
-
-  private volatile long lastLoginTime;
-  private volatile long lastJoinedRoomTime;
-  private volatile long lastReadTime;
-  private volatile long lastWriteTime;
-  private volatile long lastActivityTime;
-  private volatile long disconnectedTime;
-
-  private volatile int playerSlotInCurrentRoom;
-
-  private volatile boolean loggedIn;
-  private volatile boolean activated;
-  private int maxIdleTimeInSecond;
-
-  /**
-   * Constructor.
-   *
-   * @param identity the player unique name
-   */
-  public DefaultPlayer(String identity) {
-    this(identity, null);
-  }
-
-  /**
-   * Constructor.
-   *
-   * @param identity the player unique name
-   * @param connection  a connection which associates to the player
-   */
-  public DefaultPlayer(String identity, ReliableConnection connection) {
-    this.identity = identity;
-    properties = new ConcurrentHashMap<>();
-    state = new AtomicReference<>();
-    roleInRoom = new AtomicReference<>();
-    setState(null);
-    setRoleInRoom(PlayerRoleInRoom.SPECTATOR);
-    playerSlotInCurrentRoom = Room.NIL_SLOT;
-    long currentTime = now();
-    setConnection(connection);
-    setLastReadTime(currentTime);
-    setLastWriteTime(currentTime);
-  }
-
-
-
-  @Override
-  public String getIdentity() {
-    return identity;
-  }
-
-  @Override
-  public boolean containsConnection() {
-    return connection != null;
-  }
-
-  @Override
-  public boolean isState(PlayerState state) {
-    return getState() == state;
-  }
-
-  @Override
-  public PlayerState getState() {
-    return state.get();
-  }
-
-  @Override
-  public void setState(PlayerState state) {
-    this.state.set(state);
-    notifyUpdate(Field.STATE);
-  }
-
-  @Override
-  public boolean transitionState(PlayerState expectedState, PlayerState newState) {
-    if (state.compareAndSet(expectedState, newState)) {
-      notifyUpdate(Field.STATE);
-      return true;
+    /**
+     * Constructor.
+     *
+     * @param identity the player unique name
+     */
+    public DefaultPlayer(String identity) {
+        this(identity, null);
     }
-    return false;
-  }
 
-  @Override
-  public boolean isActivated() {
-    return activated;
-  }
-
-  @Override
-  public void setActivated(boolean activated) {
-    this.activated = activated;
-    notifyUpdate(Field.ACTIVATION);
-  }
-
-  @Override
-  public boolean isLoggedIn() {
-    return loggedIn;
-  }
-
-  @Override
-  public void setLoggedIn(boolean loggedIn) {
-    this.loggedIn = loggedIn;
-    if (loggedIn) {
-      setLastLoggedInTime();
+    /**
+     * Constructor.
+     *
+     * @param identity   the player unique name
+     * @param connection a connection which associates to the player
+     */
+    public DefaultPlayer(String identity, ReliableConnection connection) {
+        this.incarnation = new AtomicReference<>();
+        this.identity = identity;
+        properties = new ConcurrentHashMap<>();
+        state = new AtomicReference<>();
+        roleInRoom = new AtomicReference<>();
+        setState(null);
+        setRoleInRoom(PlayerRoleInRoom.SPECTATOR);
+        playerSlotInCurrentRoom = Room.NIL_SLOT;
+        long currentTime = now();
+        setConnection(connection);
+        setLastReadTime(currentTime);
+        setLastWriteTime(currentTime);
     }
-  }
 
-  @Override
-  public long getLastLoggedInTime() {
-    return lastLoginTime;
-  }
 
-  @Override
-  public long getLastActivityTime() {
-    return lastActivityTime;
-  }
-
-  private void setLastActivityTime(long timestamp) {
-    lastActivityTime = timestamp;
-  }
-
-  @Override
-  public long getLastReadTime() {
-    return lastReadTime;
-  }
-
-  @Override
-  public void setLastReadTime(long timestamp) {
-    lastReadTime = timestamp;
-    setLastActivityTime(timestamp);
-  }
-
-  @Override
-  public long getLastWriteTime() {
-    return lastWriteTime;
-  }
-
-  @Override
-  public void setLastWriteTime(long timestamp) {
-    lastWriteTime = timestamp;
-    setLastActivityTime(timestamp);
-  }
-
-  @Override
-  public boolean isReconnectGracePeriodExpired() {
-    return maxIdleTimeInSecond > 0 && connection == null && disconnectedTime > 0L &&
-        now() - disconnectedTime >= maxIdleTimeInSecond * MILLIS_PER_SECOND;
-  }
-
-  @Override
-  public Optional<PlayerIncarnation> getIncarnation() {
-    return Optional.ofNullable(incarnation.get());
-  }
-
-  @Override
-  public Optional<String> getIncarnationId() {
-    return getIncarnation().map(PlayerIncarnation::id);
-  }
-
-  @Override
-  public boolean compareAndSetIncarnation(PlayerIncarnation expected, PlayerIncarnation replacement) {
-    return incarnation.compareAndSet(expected, replacement);
-  }
-
-  @Override
-  public Optional<ReliableConnection> getConnection() {
-    return Optional.ofNullable(connection);
-  }
-
-  @Override
-  public void setConnection(ReliableConnection connection) {
-    try (var ignored = PlayerLifecycleGuard.acquire(identity)) {
-      ConnectionOwnership ownership = connection == null ? null : ConnectionOwnership.require(connection);
-      // Runtime connection association owns the association lock before calling this method. Assign the
-      // player-side reference before publishing DONE so that state is never visible without the
-      // matching reference.
-      if (connection == null && this.connection != null) {
-        disconnectedTime = now();
-      } else if (connection != null) {
-        disconnectedTime = 0L;
-      }
-      this.connection = connection;
-      if (ownership != null) {
-        ownership.setName(identity);
-        ownership.setAssociatedToPlayer(ReliableConnection.AssociatedState.DONE);
-      }
+    @Override
+    public String getIdentity() {
+        return identity;
     }
-  }
 
-  @Override
-  public boolean isInRoom() {
-    return currentRoom != null;
-  }
-
-  @Override
-  public PlayerRoleInRoom getRoleInRoom() {
-    return roleInRoom.get();
-  }
-
-  @Override
-  public void setRoleInRoom(PlayerRoleInRoom roleInRoom) {
-    this.roleInRoom.set(roleInRoom);
-    notifyUpdate(Field.ROLE_IN_ROOM);
-  }
-
-  @Override
-  public boolean transitionRole(PlayerRoleInRoom expectedRole, PlayerRoleInRoom newRole) {
-    if (roleInRoom.compareAndSet(expectedRole, newRole)) {
-      notifyUpdate(Field.ROLE_IN_ROOM);
-      return true;
+    @Override
+    public boolean containsConnection() {
+        return connection != null;
     }
-    return false;
-  }
 
-  @Override
-  public Optional<Room> getCurrentRoom() {
-    return Optional.ofNullable(currentRoom);
-  }
-
-  @Override
-  public void setCurrentRoom(Room room) {
-    currentRoom = room;
-    if (room == null) {
-      setPlayerSlotInCurrentRoom(Room.NIL_SLOT);
+    @Override
+    public boolean isState(PlayerState state) {
+        return getState() == state;
     }
-    setLastJoinedRoomTime();
-  }
 
-  @Override
-  public long getLastJoinedRoomTime() {
-    return lastJoinedRoomTime;
-  }
-
-  @Override
-  public int getPlayerSlotInCurrentRoom() {
-    return playerSlotInCurrentRoom;
-  }
-
-  @Override
-  public void setPlayerSlotInCurrentRoom(int slot) {
-    playerSlotInCurrentRoom = slot;
-    notifyUpdate(Field.SLOT_IN_ROOM);
-  }
-
-  @Override
-  public Object getProperty(String key) {
-    return properties.get(key);
-  }
-
-  @Override
-  public void setProperty(String key, Object value) {
-    properties.put(key, value);
-    notifyUpdate(Field.PROPERTY);
-  }
-
-  @Override
-  public boolean containsProperty(String key) {
-    return properties.containsKey(key);
-  }
-
-  @Override
-  public void removeProperty(String key) {
-    properties.remove(key);
-    notifyUpdate(Field.PROPERTY);
-  }
-
-  @Override
-  public void clearProperties() {
-    properties.clear();
-    notifyUpdate(Field.PROPERTY);
-  }
-
-  @Override
-  public void onUpdateListener(Consumer<Field> updateConsumer) {
-    this.updateConsumer = updateConsumer;
-  }
-
-  @Override
-  public void clean() {
-    setActivated(false);
-    setCurrentRoom(null);
-    setConnection(null);
-    clearProperties();
-  }
-
-  @Override
-  public void configureMaxIdleTimeInSeconds(int seconds) {
-    maxIdleTimeInSecond = seconds;
-  }
-
-  /**
-   * Retrieves current time in milliseconds.
-   *
-   * @return current time in milliseconds
-   * @see TimeUtility#currentTimeMillis()
-   */
-  protected long now() {
-    return TimeUtility.currentTimeMillis();
-  }
-
-  private void setLastLoggedInTime() {
-    lastLoginTime = now();
-  }
-
-  private void setLastJoinedRoomTime() {
-    lastJoinedRoomTime = now();
-  }
-
-  // This is not thread-safe
-  private void notifyUpdate(Field field) {
-    if (updateConsumer != null) {
-      updateConsumer.accept(field);
+    @Override
+    public PlayerState getState() {
+        return state.get();
     }
-  }
 
-  @Override
-  public boolean equals(Object object) {
-    return (object instanceof Player player) && identity.equals(player.getIdentity());
-  }
+    @Override
+    public void setState(PlayerState state) {
+        this.state.set(state);
+        notifyUpdate(Field.STATE);
+    }
 
-  @Override
-  public int hashCode() {
-    return identity == null ? 0 : identity.hashCode();
-  }
+    @Override
+    public boolean transitionState(PlayerState expectedState, PlayerState newState) {
+        if (state.compareAndSet(expectedState, newState)) {
+            notifyUpdate(Field.STATE);
+            return true;
+        }
+        return false;
+    }
 
-  @Override
-  public String toString() {
-    var currentState = state.get();
-    var activeConnection = connection;
-    var room = currentRoom;
-    return "DefaultPlayer{" +
-        "identity='" + identity + '\'' +
-        ", propertyCount=" + properties.size() +
-        ", connectionId=" + (activeConnection == null ? null : activeConnection.getId()) +
-        ", currentRoomId=" + (room == null ? null : room.getId()) +
-        ", stateType=" + (currentState == null ? null : currentState.getClass().getName()) +
-        ", roleInRoom=" + roleInRoom.get() +
-        ", lastLoginTime=" + lastLoginTime +
-        ", lastJoinedRoomTime=" + lastJoinedRoomTime +
-        ", lastReadTime=" + lastReadTime +
-        ", lastWriteTime=" + lastWriteTime +
-        ", lastActivityTime=" + lastActivityTime +
-        ", playerSlotInCurrentRoom=" + playerSlotInCurrentRoom +
-        ", loggedIn=" + loggedIn +
-        ", activated=" + activated +
-        ", maxIdleTimeInSecond=" + maxIdleTimeInSecond +
-        '}';
-  }
+    @Override
+    public boolean isActivated() {
+        return activated;
+    }
+
+    @Override
+    public void setActivated(boolean activated) {
+        this.activated = activated;
+        notifyUpdate(Field.ACTIVATION);
+    }
+
+    @Override
+    public boolean isLoggedIn() {
+        return loggedIn;
+    }
+
+    @Override
+    public void setLoggedIn(boolean loggedIn) {
+        this.loggedIn = loggedIn;
+        if (loggedIn) {
+            setLastLoggedInTime();
+        }
+    }
+
+    @Override
+    public long getLastLoggedInTime() {
+        return lastLoginTime;
+    }
+
+    @Override
+    public long getLastActivityTime() {
+        return lastActivityTime;
+    }
+
+    private void setLastActivityTime(long timestamp) {
+        lastActivityTime = timestamp;
+    }
+
+    @Override
+    public long getLastReadTime() {
+        return lastReadTime;
+    }
+
+    @Override
+    public void setLastReadTime(long timestamp) {
+        lastReadTime = timestamp;
+        setLastActivityTime(timestamp);
+    }
+
+    @Override
+    public long getLastWriteTime() {
+        return lastWriteTime;
+    }
+
+    @Override
+    public void setLastWriteTime(long timestamp) {
+        lastWriteTime = timestamp;
+        setLastActivityTime(timestamp);
+    }
+
+    @Override
+    public boolean isReconnectGracePeriodExpired() {
+        return maxIdleTimeInSecond > 0 && connection == null && disconnectedTime > 0L &&
+            now() - disconnectedTime >= maxIdleTimeInSecond * MILLIS_PER_SECOND;
+    }
+
+    @Override
+    public Optional<PlayerIncarnation> getIncarnation() {
+        return Optional.ofNullable(incarnation.get());
+    }
+
+    @Override
+    public Optional<String> getIncarnationId() {
+        return getIncarnation().map(PlayerIncarnation::id);
+    }
+
+    @Override
+    public boolean compareAndSetIncarnation(PlayerIncarnation expected, PlayerIncarnation replacement) {
+        return incarnation.compareAndSet(expected, replacement);
+    }
+
+    @Override
+    public Optional<ReliableConnection> getConnection() {
+        return Optional.ofNullable(connection);
+    }
+
+    @Override
+    public void setConnection(ReliableConnection connection) {
+        try (var ignored = PlayerLifecycleGuard.acquire(identity)) {
+            ConnectionOwnership ownership = connection == null ? null : ConnectionOwnership.require(connection);
+            // Runtime connection association owns the association lock before calling this method. Assign the
+            // player-side reference before publishing DONE so that state is never visible without the
+            // matching reference.
+            if (connection == null && this.connection != null) {
+                disconnectedTime = now();
+            } else if (connection != null) {
+                disconnectedTime = 0L;
+            }
+            this.connection = connection;
+            if (ownership != null) {
+                ownership.setName(identity);
+                ownership.setAssociatedToPlayer(ReliableConnection.AssociatedState.DONE);
+            }
+        }
+    }
+
+    @Override
+    public boolean isInRoom() {
+        return currentRoom != null;
+    }
+
+    @Override
+    public PlayerRoleInRoom getRoleInRoom() {
+        return roleInRoom.get();
+    }
+
+    @Override
+    public void setRoleInRoom(PlayerRoleInRoom roleInRoom) {
+        this.roleInRoom.set(roleInRoom);
+        notifyUpdate(Field.ROLE_IN_ROOM);
+    }
+
+    @Override
+    public boolean transitionRole(PlayerRoleInRoom expectedRole, PlayerRoleInRoom newRole) {
+        if (roleInRoom.compareAndSet(expectedRole, newRole)) {
+            notifyUpdate(Field.ROLE_IN_ROOM);
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public Optional<Room> getCurrentRoom() {
+        return Optional.ofNullable(currentRoom);
+    }
+
+    @Override
+    public void setCurrentRoom(Room room) {
+        currentRoom = room;
+        if (room == null) {
+            setPlayerSlotInCurrentRoom(Room.NIL_SLOT);
+        }
+        setLastJoinedRoomTime();
+    }
+
+    @Override
+    public long getLastJoinedRoomTime() {
+        return lastJoinedRoomTime;
+    }
+
+    @Override
+    public int getPlayerSlotInCurrentRoom() {
+        return playerSlotInCurrentRoom;
+    }
+
+    @Override
+    public void setPlayerSlotInCurrentRoom(int slot) {
+        playerSlotInCurrentRoom = slot;
+        notifyUpdate(Field.SLOT_IN_ROOM);
+    }
+
+    @Override
+    public Object getProperty(String key) {
+        return properties.get(key);
+    }
+
+    @Override
+    public void setProperty(String key, Object value) {
+        properties.put(key, value);
+        notifyUpdate(Field.PROPERTY);
+    }
+
+    @Override
+    public boolean containsProperty(String key) {
+        return properties.containsKey(key);
+    }
+
+    @Override
+    public void removeProperty(String key) {
+        properties.remove(key);
+        notifyUpdate(Field.PROPERTY);
+    }
+
+    @Override
+    public void clearProperties() {
+        properties.clear();
+        notifyUpdate(Field.PROPERTY);
+    }
+
+    @Override
+    public void onUpdateListener(Consumer<Field> updateConsumer) {
+        this.updateConsumer = updateConsumer;
+    }
+
+    @Override
+    public void clean() {
+        setActivated(false);
+        setCurrentRoom(null);
+        setConnection(null);
+        clearProperties();
+    }
+
+    @Override
+    public void configureMaxIdleTimeInSeconds(int seconds) {
+        maxIdleTimeInSecond = seconds;
+    }
+
+    /**
+     * Retrieves current time in milliseconds.
+     *
+     * @return current time in milliseconds
+     * @see TimeUtility#currentTimeMillis()
+     */
+    protected long now() {
+        return TimeUtility.currentTimeMillis();
+    }
+
+    private void setLastLoggedInTime() {
+        lastLoginTime = now();
+    }
+
+    private void setLastJoinedRoomTime() {
+        lastJoinedRoomTime = now();
+    }
+
+    // This is not thread-safe
+    private void notifyUpdate(Field field) {
+        if (updateConsumer != null) {
+            updateConsumer.accept(field);
+        }
+    }
+
+    @Override
+    public boolean equals(Object object) {
+        return (object instanceof Player player) && identity.equals(player.getIdentity());
+    }
+
+    @Override
+    public int hashCode() {
+        return identity == null ? 0 : identity.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        var currentState = state.get();
+        var activeConnection = connection;
+        var room = currentRoom;
+        return "DefaultPlayer{" +
+            "identity='" + identity + '\'' +
+            ", propertyCount=" + properties.size() +
+            ", connectionId=" + (activeConnection == null ? null : activeConnection.getId()) +
+            ", currentRoomId=" + (room == null ? null : room.getId()) +
+            ", stateType=" + (currentState == null ? null : currentState.getClass().getName()) +
+            ", roleInRoom=" + roleInRoom.get() +
+            ", lastLoginTime=" + lastLoginTime +
+            ", lastJoinedRoomTime=" + lastJoinedRoomTime +
+            ", lastReadTime=" + lastReadTime +
+            ", lastWriteTime=" + lastWriteTime +
+            ", lastActivityTime=" + lastActivityTime +
+            ", playerSlotInCurrentRoom=" + playerSlotInCurrentRoom +
+            ", loggedIn=" + loggedIn +
+            ", activated=" + activated +
+            ", maxIdleTimeInSecond=" + maxIdleTimeInSecond +
+            '}';
+    }
 }

@@ -66,15 +66,23 @@ class RecoveryLoginBindingTest {
    * Creates a test instance for JUnit.
    */
   RecoveryLoginBindingTest() {
+    this.server = mock(Server.class);
+    this.players = mock(PlayerManager.class);
+    this.events = mock(EventManager.class);
+    this.connections = mock(ConnectionManager.class);
+    this.player = new DefaultPlayer("alice");
+    this.connection = mock(ManagedConnection.class);
+    this.registry = new PlayerLifecycleManager();
+    this.physical = new ConnectionBinding();
   }
-  private final Server server = mock(Server.class);
-  private final PlayerManager players = mock(PlayerManager.class);
-  private final EventManager events = mock(EventManager.class);
-  private final ConnectionManager connections = mock(ConnectionManager.class);
-  private final Player player = new DefaultPlayer("alice");
-  private final ReliableConnection connection = mock(ManagedConnection.class);
-  private final PlayerLifecycleManager registry = new PlayerLifecycleManager();
-  private final ConnectionBinding physical = new ConnectionBinding();
+  private final Server server;
+  private final PlayerManager players;
+  private final EventManager events;
+  private final ConnectionManager connections;
+  private final Player player;
+  private final ReliableConnection connection;
+  private final PlayerLifecycleManager registry;
+  private final ConnectionBinding physical;
 
   /**
    * Prepares the fixtures used by each test.

@@ -4,6 +4,13 @@
 
 Local source version. Publication is pending.
 
+- Share per-connection outbound admission and serialized dispatch across Stream and Message,
+  including authenticated Datagram companions; preserve in-flight writes during replacement.
+
+- Centralize production logging through TenIO Common with call-site level guards, remove raw platform
+  loggers and direct stack-trace output, and initialize instance fields in constructors.
+  Enforce both conventions in the Maven source architecture tests.
+
 - Continue physical connection retirement when a connection-close or
   Player-disconnect observer raises a runtime exception.
 - Run permanent Player retirement callbacks outside the identity guard.

@@ -140,10 +140,8 @@ public final class AdminWindow implements AutoCloseable {
     private static final int OUTPUT_TRIM_CHARS = 16000;
     private final Query query;
     private final LocalCommands commands;
-    private final AtomicBoolean closed = new AtomicBoolean();
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(
-        Thread.ofPlatform().daemon(true).name("tenio-admin-ui-query").factory()
-    );
+    private final AtomicBoolean closed;
+    private final ExecutorService worker;
     private final PerformanceHistory performanceHistory;
     private JFrame frame;
     private JDialog fullListDialog;
@@ -176,6 +174,10 @@ public final class AdminWindow implements AutoCloseable {
      * @param history  optional history used by the live chart
      */
     public AdminWindow(String title, Query query, LocalCommands commands, PerformanceHistory history) {
+        this.closed = new AtomicBoolean();
+        this.worker = Executors.newSingleThreadExecutor(
+            Thread.ofPlatform().daemon(true).name("tenio-admin-ui-query").factory()
+        );
         this.performanceHistory = history;
         this.query = query;
         this.commands = commands;
@@ -493,7 +495,12 @@ public final class AdminWindow implements AutoCloseable {
          */
         private static final int TARGET_TICKS = 4;
 
-        private final ArrayDeque<Integer> samples = new ArrayDeque<>();
+        private final ArrayDeque<Integer> samples;
+
+        /** Creates an empty chart sample series. */
+        private Chart() {
+            this.samples = new ArrayDeque<>();
+        }
 
         void addSample(int count) {
             if (samples.size() == SAMPLE_LIMIT) {

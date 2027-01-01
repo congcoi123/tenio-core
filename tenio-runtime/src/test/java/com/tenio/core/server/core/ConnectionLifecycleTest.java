@@ -1134,11 +1134,13 @@ public class ConnectionLifecycleTest {
    *
    * @param observe whether application result handlers are installed
    * @param finalReply whether the first observer requests a final reliable response
+   * @param loggingEnabled whether fallback logging is enabled
    * @throws Exception if a fixture operation fails
    */
   @ParameterizedTest
-  @CsvSource({"true,false", "true,true", "false,false"})
-  void saturatedAdmissionReportsTypedResultsOrBoundedFallback(boolean observe, boolean finalReply) throws Exception {
+  @CsvSource({"true,false,true", "true,true,true", "false,false,true", "false,false,false", "true,false,false"})
+  void saturatedAdmissionReportsTypedResultsOrBoundedFallback(boolean observe, boolean finalReply,
+                                                               boolean loggingEnabled) throws Exception {
     var events = new EventManager();
     var lifecycle = new ConnectionLifecycle(events, serverApi, datagramChannelManager);
     lifecycle.setConnectionManager(playerLifecycle);
@@ -1194,7 +1196,7 @@ public class ConnectionLifecycleTest {
     log.start();
     for (int i = 0; i < names.length; i++) {
       prior[i] = configuration.getLoggers().get(names[i]);
-      var capture = new LoggerConfig(names[i], Level.DEBUG, false);
+      var capture = new LoggerConfig(names[i], loggingEnabled ? Level.DEBUG : Level.OFF, false);
       capture.addAppender(log, Level.DEBUG, null);
       configuration.removeLogger(names[i]);
       configuration.addLogger(names[i], capture);
@@ -1231,7 +1233,7 @@ public class ConnectionLifecycleTest {
         assertEquals(browser, reliableResults.getLast().connection().orElseThrow());
         assertEquals(message, reliableResults.getFirst().message().orElseThrow());
       }
-      assertEquals(observe ? 0 : 1, log.events.stream().filter(event -> event.getLevel() == Level.WARN
+      assertEquals(observe || !loggingEnabled ? 0 : 1, log.events.stream().filter(event -> event.getLevel() == Level.WARN
           && event.getMessage().getFormattedMessage().contains("ADMISSION CAPACITY")).count());
       assertFalse(log.events.stream().anyMatch(event -> event.getLevel() == Level.DEBUG
           && (event.getMessage().getFormattedMessage().contains("CONNECTION_ESTABLISHED_RESULT")
@@ -1252,10 +1254,11 @@ public class ConnectionLifecycleTest {
 
   /** Captures admission logs without relying on console formatting. */
   private static final class AdmissionRecordingAppender extends AbstractAppender {
-    private final List<LogEvent> events = new CopyOnWriteArrayList<>();
+    private final List<LogEvent> events;
 
     private AdmissionRecordingAppender() {
       super("AdmissionRecordingAppender", null, PatternLayout.createDefaultLayout(), false, Property.EMPTY_ARRAY);
+      this.events = new CopyOnWriteArrayList<>();
     }
 
     /** @param event the captured log event */

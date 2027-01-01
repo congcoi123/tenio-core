@@ -121,9 +121,10 @@ class TransportConnectionRegistryTest {
      */
     private static final class FakeConnection implements TransportConnection {
         private final ConnectionId id;
-        private final AtomicBoolean closed = new AtomicBoolean();
+        private final AtomicBoolean closed;
 
         private FakeConnection(String id) {
+            this.closed = new AtomicBoolean();
             this.id = new ConnectionId(id);
         }
 

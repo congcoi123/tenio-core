@@ -88,17 +88,17 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
      */
     private static final long DEFAULT_DRAIN_NANOS = TimeUnit.SECONDS.toNanos(5);
 
-    private final ConnectionId id = new ConnectionId("nio-tcp-stream-" + IDS.incrementAndGet());
+    private final ConnectionId id;
     private final SocketChannel channel;
     private final Selector selector;
     private final SelectionKey key;
     private final SocketAddress peer;
     private final long drainNanos;
-    private final Deque<Pending> pending = new ArrayDeque<>();
-    private final CompletableFuture<Void> closed = new CompletableFuture<>();
-    private final CompletionStage<Void> closeView = closed.minimalCompletionStage();
-    private final ReliableStream stream = new SocketStream();
-    private final StreamManager streams = new SingleStreamManager();
+    private final Deque<Pending> pending;
+    private final CompletableFuture<Void> closed;
+    private final CompletionStage<Void> closeView;
+    private final ReliableStream stream;
+    private final StreamManager streams;
     private StreamListener listener;
     private int pendingBytes;
     private boolean closing;
@@ -114,6 +114,12 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
     }
 
     NioTcpStreamConnection(SocketChannel channel, long drainNanos) throws IOException {
+        this.id = new ConnectionId("nio-tcp-stream-" + IDS.incrementAndGet());
+        this.pending = new ArrayDeque<>();
+        this.closed = new CompletableFuture<>();
+        this.closeView = closed.minimalCompletionStage();
+        this.stream = new SocketStream();
+        this.streams = new SingleStreamManager();
         this.channel = Objects.requireNonNull(channel, "channel");
         if (drainNanos <= 0 || drainNanos > DEFAULT_DRAIN_NANOS) {
             throw new IllegalArgumentException("Invalid close drain timeout");

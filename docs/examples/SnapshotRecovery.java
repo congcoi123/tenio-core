@@ -45,7 +45,12 @@ import java.util.function.Supplier;
 public final class SnapshotRecovery extends AbstractHandler implements RecoveryPolicy {
 
     /** Shared snapshot state lock for this standalone example; share it with the game service. */
-    private final Object stateLock = new Object();
+    private final Object stateLock;
+
+    /** Creates the lock protecting recovery snapshot state. */
+    public SnapshotRecovery() {
+        this.stateLock = new Object();
+    }
 
     /**
      * @return the application context also used by the demo mutation service

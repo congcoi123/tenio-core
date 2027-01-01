@@ -49,7 +49,7 @@ public final class DatagramAssociationScope {
 
   private final List<String> reliableNames;
   private final int port;
-  private final AtomicReference<State> state = new AtomicReference<>(State.CREATED);
+  private final AtomicReference<State> state;
 
   /**
    * The companion can activate once and is permanently withdrawn at retirement.
@@ -74,6 +74,7 @@ public final class DatagramAssociationScope {
    * @param port companion port
    */
   public DatagramAssociationScope(List<String> reliableNames, int port) {
+    this.state = new AtomicReference<>(State.CREATED);
     this.reliableNames = List.copyOf(reliableNames);
     if (this.reliableNames.isEmpty() || this.reliableNames.stream().anyMatch(String::isBlank)
         || this.reliableNames.stream().distinct().count() != this.reliableNames.size()

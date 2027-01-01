@@ -100,20 +100,23 @@ class ScheduledJobsTest {
          * Creates the reporter fixture.
          */
         Reporter() {
+            this.attempts = new AtomicInteger();
+            this.inactiveCalls = new AtomicInteger();
+            this.recovered = new CountDownLatch(1);
         }
 
         /**
          * Fixture attempts.
          */
-        final AtomicInteger attempts = new AtomicInteger();
+        final AtomicInteger attempts;
         /**
          * Fixture inactive calls.
          */
-        final AtomicInteger inactiveCalls = new AtomicInteger();
+        final AtomicInteger inactiveCalls;
         /**
          * Fixture recovered.
          */
-        final CountDownLatch recovered = new CountDownLatch(1);
+        final CountDownLatch recovered;
 
         /**
          * Report.
@@ -163,19 +166,22 @@ class ScheduledJobsTest {
          * Creates the once fixture.
          */
         Once() {
+            this.first = new CountDownLatch(1);
+            this.duplicate = new CountDownLatch(1);
+            this.calls = new AtomicInteger();
         }
         /**
          * Fixture first.
          */
-        final CountDownLatch first = new CountDownLatch(1);
+        final CountDownLatch first;
         /**
          * Fixture duplicate.
          */
-        final CountDownLatch duplicate = new CountDownLatch(1);
+        final CountDownLatch duplicate;
         /**
          * Fixture calls.
          */
-        final AtomicInteger calls = new AtomicInteger();
+        final AtomicInteger calls;
 
         /**
          * Run.

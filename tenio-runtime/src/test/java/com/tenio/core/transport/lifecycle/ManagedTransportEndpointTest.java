@@ -483,41 +483,50 @@ class ManagedTransportEndpointTest {
    * startFailure} for {@code ManagedTransportEndpointTest}.
    */
   private static final class Fixture {
-    final List<String> events = new ArrayList<>();
-    final CompletableFuture<Void> started = new CompletableFuture<>();
-    final CompletableFuture<Void> stopped = new CompletableFuture<>();
+    final List<String> events;
+    final CompletableFuture<Void> started;
+    final CompletableFuture<Void> stopped;
     RuntimeException listenerFailure;
     RuntimeException startFailure;
     RuntimeException stopFailure;
     boolean nullStart;
     boolean nullStop;
-    final TransportServer server = new TransportServer() {
-      @Override public void setListener(TransportListener listener) {
-        assertSame(LISTENER, listener);
-        events.add("listener");
-        if (listenerFailure != null) {
-          throw listenerFailure;
+    final TransportServer server;
+    final ManagedTransportEndpoint endpoint;
+
+    /** Creates independent transport fixture state. */
+    private Fixture() {
+      this.events = new ArrayList<>();
+      this.started = new CompletableFuture<>();
+      this.stopped = new CompletableFuture<>();
+      this.server = new TransportServer() {
+        @Override public void setListener(TransportListener listener) {
+          assertSame(LISTENER, listener);
+          events.add("listener");
+          if (listenerFailure != null) {
+            throw listenerFailure;
+          }
         }
-      }
-      @Override public CompletionStage<Void> start() {
-        events.add("start");
-        if (startFailure != null) {
-          throw startFailure;
+        @Override public CompletionStage<Void> start() {
+          events.add("start");
+          if (startFailure != null) {
+            throw startFailure;
+          }
+          return nullStart ? null : started;
         }
-        return nullStart ? null : started;
-      }
-      @Override public CompletionStage<Void> stop() {
-        events.add("stop");
-        if (stopFailure != null) {
-          throw stopFailure;
+        @Override public CompletionStage<Void> stop() {
+          events.add("stop");
+          if (stopFailure != null) {
+            throw stopFailure;
+          }
+          return nullStop ? null : stopped;
         }
-        return nullStop ? null : stopped;
-      }
-    };
-    final ManagedTransportEndpoint endpoint = endpoint(registry(config -> {
-      assertSame(CONFIG, config);
-      events.add("create");
-      return server;
-    }));
+      };
+      this.endpoint = endpoint(registry(config -> {
+        assertSame(CONFIG, config);
+        events.add("create");
+        return server;
+      }));
+    }
   }
 }

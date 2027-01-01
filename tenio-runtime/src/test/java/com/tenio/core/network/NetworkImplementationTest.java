@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataCollection;
@@ -571,7 +572,7 @@ class NetworkImplementationTest {
     response.setRecipientConnection(connection);
 
     assertDoesNotThrow(() -> service.write(response, false));
-    verify(messageEndpoint, Mockito.never()).write(Mockito.any());
+    verify(messageEndpoint, Mockito.never()).send(Mockito.any(), Mockito.any());
   }
 
   /**
@@ -597,7 +598,7 @@ class NetworkImplementationTest {
     response.setRecipientConnection(connection);
 
     assertDoesNotThrow(() -> service.write(response, false));
-    verify(messageEndpoint).write(Mockito.any());
+    verify(messageEndpoint).send(eq(connection), Mockito.any());
   }
 
   /**
@@ -759,7 +760,7 @@ class NetworkImplementationTest {
     response.setRecipientConnection(connection);
 
     assertDoesNotThrow(() -> service.write(response, false));
-    verify(messageEndpoint, Mockito.never()).write(Mockito.any());
+    verify(messageEndpoint, Mockito.never()).send(Mockito.any(), Mockito.any());
   }
 
   /**
@@ -797,7 +798,7 @@ class NetworkImplementationTest {
     when(content.toBinaries()).thenReturn(new byte[]{1, 2, 3});
     service.write(new RuntimeResponse().setContent(content).route(DeliveryRoute.PREFER_DATAGRAM)
         .setRecipientConnections(List.of(tcp, udp)), false);
-    verify(messageEndpoint, Mockito.never()).write(Mockito.any());
+    verify(messageEndpoint, Mockito.never()).send(Mockito.any(), Mockito.any());
 
   }
 
@@ -865,7 +866,7 @@ class NetworkImplementationTest {
     service.write(new RuntimeResponse().setContent(content).route(DeliveryRoute.PREFER_DATAGRAM)
         .setRecipientConnections(recipients), false);
     var websocket = ArgumentCaptor.forClass(Packet.class);
-    verify(messageEndpoint).write(websocket.capture());
+    verify(messageEndpoint).send(eq(web), websocket.capture());
     var packet = websocket.getValue();
     assertEquals(TransportKind.MESSAGE, packet.getTransportKind());
     assertEquals(List.of(web), packet.getRecipients());
@@ -895,7 +896,7 @@ class NetworkImplementationTest {
 
     assertDoesNotThrow(() -> service.write(response, true));
     var packet = ArgumentCaptor.forClass(Packet.class);
-    verify(messageEndpoint).write(packet.capture());
+    verify(messageEndpoint).send(eq(connection), packet.capture());
     assertTrue(packet.getValue().isMarkedAsLast());
   }
 

@@ -68,15 +68,22 @@ class ClientCommandRoutingTest {
      * Creates a test instance for JUnit.
      */
     ClientCommandRoutingTest() {
+        this.events = mock(EventManager.class);
+        this.commands = mock(ClientCommandManager.class);
+        this.policy = mock(ClientCommandPolicy.class);
+        this.connection = mock(ManagedConnection.class);
+        this.player = mock(PlayerOwnership.class);
+        this.players = mock(PlayerManager.class);
+        this.message = DataUtility.newZeroMap().putShort("op", (short) 42);
     }
 
-    private final EventManager events = mock(EventManager.class);
-    private final ClientCommandManager commands = mock(ClientCommandManager.class);
-    private final ClientCommandPolicy policy = mock(ClientCommandPolicy.class);
-    private final ReliableConnection connection = mock(ManagedConnection.class);
-    private final Player player = mock(PlayerOwnership.class);
-    private final PlayerManager players = mock(PlayerManager.class);
-    private final DataCollection message = DataUtility.newZeroMap().putShort("op", (short) 42);
+    private final EventManager events;
+    private final ClientCommandManager commands;
+    private final ClientCommandPolicy policy;
+    private final ReliableConnection connection;
+    private final Player player;
+    private final PlayerManager players;
+    private final DataCollection message;
     private ConnectionLifecycle processor;
 
     /**

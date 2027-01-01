@@ -424,9 +424,11 @@ A Datagram association alone does not establish an available sender: the peer
 address and bound, nonblocking sender must still exist. Response preparation
 chooses the path once for the captured binding. The router has no protocol-name
 switch, and the owning endpoint rechecks exact physical identity before the
-offer. The Stream endpoint owns its ordered queue and associated Datagram
-send; the Message endpoint owns complete-message writes and sends its associated
-Datagram through the authenticated companion sender. Losing the selected path after
+offer. Each reliable connection has its own queue, shared by its reliable and authenticated
+Datagram output. Both endpoints use the same serialized route dispatcher. Stream writes ordered
+framed bytes; Message writes complete payloads. The dispatcher waits for local completion before
+claiming the next packet. Replacement discards unsent pending packets without revoking an
+in-flight write; a final reply can then follow that write. Losing the selected path after
 preparation is not a reason to redirect or retry. Multiple same-capability named
 listeners are supported; native multiplexing remains a separate provider capability.
 

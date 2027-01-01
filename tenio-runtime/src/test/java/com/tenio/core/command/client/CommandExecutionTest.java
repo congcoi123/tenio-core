@@ -299,23 +299,27 @@ class CommandExecutionTest {
          * Creates the logical ordered fixture.
          */
         LogicalOrdered() {
+            this.entered = new CountDownLatch(1);
+            this.release = new CountDownLatch(1);
+            this.newEntered = new CountDownLatch(1);
+            this.executed = new CopyOnWriteArrayList<>();
         }
         /**
          * Fixture entered.
          */
-        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch entered;
         /**
          * Fixture release.
          */
-        final CountDownLatch release = new CountDownLatch(1);
+        final CountDownLatch release;
         /**
          * Fixture new entered.
          */
-        final CountDownLatch newEntered = new CountDownLatch(1);
+        final CountDownLatch newEntered;
         /**
          * Fixture executed.
          */
-        final List<String> executed = new CopyOnWriteArrayList<>();
+        final List<String> executed;
 
         @Override
         public void execute(Player player, DataCollection message) {
@@ -404,23 +408,27 @@ class CommandExecutionTest {
          * Creates the ordered fixture.
          */
         Ordered() {
+            this.entered = new CountDownLatch(1);
+            this.release = new CountDownLatch(1);
+            this.done = new CountDownLatch(2);
+            this.observed = new AtomicReference<>();
         }
         /**
          * Fixture entered.
          */
-        final CountDownLatch entered = new CountDownLatch(1);
+        final CountDownLatch entered;
         /**
          * Fixture release.
          */
-        final CountDownLatch release = new CountDownLatch(1);
+        final CountDownLatch release;
         /**
          * Fixture done.
          */
-        final CountDownLatch done = new CountDownLatch(2);
+        final CountDownLatch done;
         /**
          * Fixture observed.
          */
-        final AtomicReference<String> observed = new AtomicReference<>();
+        final AtomicReference<String> observed;
 
         @Override
         public void execute(Player player, DataCollection message) {

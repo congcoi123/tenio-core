@@ -125,13 +125,13 @@ class StreamEndpointConnectionTest {
    */
   @Test
   void stagedWritesRejectedByCloseDoNotHideRealFailures() {
-    assertNull(StreamEndpoint.outboundWarningCause(
+    assertNull(ReliableOutboundRoute.outboundWarningCause(
         new CompletionException(new CompletionException(new WriteAfterCloseException()))));
     var failure = new IOException("fixture write failure");
-    assertSame(failure, StreamEndpoint.outboundWarningCause(new CompletionException(failure)));
+    assertSame(failure, ReliableOutboundRoute.outboundWarningCause(new CompletionException(failure)));
     var unexpected = new IllegalStateException("fixture unexpected state");
     assertSame(unexpected,
-        StreamEndpoint.outboundWarningCause(new CompletionException(unexpected)));
+        ReliableOutboundRoute.outboundWarningCause(new CompletionException(unexpected)));
   }
 
   /**

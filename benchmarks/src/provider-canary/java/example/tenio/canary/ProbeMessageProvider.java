@@ -120,16 +120,18 @@ public class ProbeMessageProvider implements MessageListenerProvider {
 
     /** Owns the listener and tracks every accepted test peer. */
     private static final class Endpoint implements BoundMessageListener {
-        private final ServerSocket server = new ServerSocket();
+        private final ServerSocket server;
         private final int limit;
         private final Listener listener;
         private final String provider;
-        private final Map<Socket, Thread> peers = new ConcurrentHashMap<>();
+        private final Map<Socket, Thread> peers;
         private volatile boolean closing;
         private Thread acceptor;
 
         private Endpoint(TransportServerConfig config, int limit, Listener listener, String provider)
                 throws IOException {
+            this.server = new ServerSocket();
+            this.peers = new ConcurrentHashMap<>();
             this.limit = limit;
             this.listener = listener;
             this.provider = provider;
@@ -231,11 +233,12 @@ public class ProbeMessageProvider implements MessageListenerProvider {
 
     /** A physical test connection exposing one reliable message channel. */
     private static final class Peer implements TransportConnection, ReliableMessageChannel {
-        private final ConnectionId id = new ConnectionId(UUID.randomUUID().toString());
+        private final ConnectionId id;
         private final Socket socket;
         private final int limit;
 
         private Peer(Socket socket, int limit) {
+            this.id = new ConnectionId(UUID.randomUUID().toString());
             this.socket = socket;
             this.limit = limit;
         }

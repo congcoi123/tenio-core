@@ -456,8 +456,14 @@ public final class ServerInspection {
      */
     private static final class Rows {
 
-        private final List<String> labels = new ArrayList<>();
-        private final List<String> values = new ArrayList<>();
+        private final List<String> labels;
+        private final List<String> values;
+
+        /** Creates independent label and value lists for a server inspection. */
+        private Rows() {
+            this.labels = new ArrayList<>();
+            this.values = new ArrayList<>();
+        }
 
         void add(String key, Object value) {
             labels.add(key);

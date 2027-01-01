@@ -38,15 +38,15 @@ import com.tenio.core.network.entity.outbound.packet.Packet;
 public class DefaultOutboundQueuePolicy implements OutboundQueuePolicy {
 
     /**
+     * Queue utilization percentage used for the near-capacity delivery policy.
+     */
+    private static final float NINETY_PERCENT_FULL = 90.0f;
+
+    /**
      * Creates the default outbound queue policy.
      */
     public DefaultOutboundQueuePolicy() {
     }
-
-    /**
-     * Queue utilization percentage used for the near-capacity delivery policy.
-     */
-    private static final float NINETY_PERCENT_FULL = 90.0f;
 
     @Override
     public Decision applyPolicy(QueueView outboundQueue, Packet packet, boolean capacityExceeded) {

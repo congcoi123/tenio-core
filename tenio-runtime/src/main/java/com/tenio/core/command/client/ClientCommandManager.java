@@ -67,17 +67,16 @@ public final class ClientCommandManager extends SystemLogger {
      */
     private static final int DISPATCH_CONCURRENCY = 128;
 
-    private final Map<Short, AbstractClientCommandHandler<Player, DataCollection>> commands = new HashMap<>();
-    private final Map<Short, AbstractClientCommandHandler<Player, DataCollection>> handlerView =
-        Collections.unmodifiableMap(commands);
-    private final Map<Short, CommandMetadata> metadata = new HashMap<>();
+    private final Map<Short, AbstractClientCommandHandler<Player, DataCollection>> commands;
+    private final Map<Short, AbstractClientCommandHandler<Player, DataCollection>> handlerView;
+    private final Map<Short, CommandMetadata> metadata;
     private final ComponentAnnotations annotations;
     private volatile CommandLimits limits;
     private volatile CommandDispatcher dispatcher;
     private volatile CommandTiming timing;
     private volatile boolean executionFeatures;
-    private int playerLaneCapacity = DEFAULT_PLAYER_MAILBOX_CAPACITY;
-    private int roomLaneCapacity = DEFAULT_ROOM_MAILBOX_CAPACITY;
+    private int playerLaneCapacity;
+    private int roomLaneCapacity;
     private boolean inboundDispatchEnabled;
 
     /**
@@ -93,6 +92,11 @@ public final class ClientCommandManager extends SystemLogger {
      * @param annotations resolver for command metadata
      */
     public ClientCommandManager(ComponentAnnotations annotations) {
+        this.commands = new HashMap<>();
+        this.handlerView = Collections.unmodifiableMap(commands);
+        this.metadata = new HashMap<>();
+        this.playerLaneCapacity = DEFAULT_PLAYER_MAILBOX_CAPACITY;
+        this.roomLaneCapacity = DEFAULT_ROOM_MAILBOX_CAPACITY;
         this.annotations = annotations;
     }
 

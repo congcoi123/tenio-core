@@ -255,12 +255,13 @@ public final class NioDatagramServer implements BoundDatagramListener {
         private final Selector selector;
         private final ByteBuffer buffer;
         private final int maxPayloadBytes;
-        private final ArrayBlockingQueue<Datagram> queue = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
+        private final ArrayBlockingQueue<Datagram> queue;
         private final Thread readThread;
         private final Thread dispatchThread;
 
         private Reader(List<DatagramChannel> assigned, int maxPayloadBytes, int index)
                 throws IOException {
+            this.queue = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
             this.maxPayloadBytes = maxPayloadBytes;
             buffer = ByteBuffer.allocateDirect(maxPayloadBytes + 1);
             selector = Selector.open();

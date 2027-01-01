@@ -49,7 +49,7 @@ public final class ServerCommand extends AbstractSystemCommandHandler {
    * Process exit code signaling a requested restart to the launcher.
    */
   private static final int RESTART_EXIT_CODE = 75;
-  private final AtomicBoolean stopping = new AtomicBoolean();
+  private final AtomicBoolean stopping;
   private final Runnable shutdown;
   private final BooleanSupplier restartEnabled;
   private final IntConsumer exit;
@@ -63,6 +63,7 @@ public final class ServerCommand extends AbstractSystemCommandHandler {
   }
 
   ServerCommand(Runnable shutdown, BooleanSupplier restartEnabled, IntConsumer exit) {
+    this.stopping = new AtomicBoolean();
     this.shutdown = shutdown;
     this.restartEnabled = restartEnabled;
     this.exit = exit;

@@ -49,6 +49,8 @@ import com.tenio.core.network.entity.connection.ReliableConnection.AssociatedSta
 import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.entity.outbound.packet.Packet;
+import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.TransportConnection;
@@ -277,21 +279,32 @@ class ManagedConnectionTest {
   }
 
   /**
-   * Tests prepareForReplacement blocks input and discards queued output.
+   * Replacement fences input and discards queued updates without revoking an in-flight write.
    */
   @Test
-  @DisplayName("Test prepareForReplacement blocks input and discards queued output")
+  @DisplayName("Replacement retains the writer claim and discards pending updates")
   void testPrepareForReplacement() {
     ReliableConnection connection = new ManagedConnection();
     Player player = new DefaultPlayer("player-1");
-    OutboundQueue outboundQueue = mock(OutboundQueue.class);
+    var outboundQueue = new OutboundQueue();
+    outboundQueue.configureMaxSize(4);
+    outboundQueue.configureOutboundQueuePolicy(new DefaultOutboundQueuePolicy());
+    var writing = new Packet();
+    writing.setData(new byte[]{1});
+    var pending = new Packet();
+    pending.setData(new byte[]{2});
+    assertEquals(OutboundQueue.Admission.ENQUEUED, outboundQueue.put(writing));
+    assertEquals(OutboundQueue.Admission.ENQUEUED, outboundQueue.put(pending));
+    assertSame(writing, outboundQueue.claim());
     ManagedConnection.require(connection).configureOutboundQueue(outboundQueue);
     assertTrue(ManagedConnection.require(connection).associatePlayer(player));
 
     ManagedConnection.require(connection).prepareForReplacement();
 
     assertTrue(connection.isAssociatedToPlayer(AssociatedState.CLOSING));
-    verify(outboundQueue).clear();
+    assertEquals(1, outboundQueue.getSize());
+    assertTrue(outboundQueue.acknowledge(writing));
+    assertTrue(outboundQueue.isEmpty());
   }
 
   /**

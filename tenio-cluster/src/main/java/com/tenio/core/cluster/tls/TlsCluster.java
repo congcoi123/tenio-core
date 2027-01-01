@@ -85,16 +85,20 @@ final class TlsCluster implements ClusterService {
     private final Semaphore inbound;
     private final Semaphore outbound;
     private final Semaphore subscriptions;
-    private final Map<String, Counters> counters = new ConcurrentHashMap<>();
-    private final Set<SSLSocket> sockets = ConcurrentHashMap.newKeySet();
-    private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
-    private final ScheduledThreadPoolExecutor timer = new ScheduledThreadPoolExecutor(1,
-            Thread.ofPlatform().daemon().name("tenio-cluster-deadlines").factory());
+    private final Map<String, Counters> counters;
+    private final Set<SSLSocket> sockets;
+    private final ExecutorService workers;
+    private final ScheduledThreadPoolExecutor timer;
     private SSLServerSocket listener;
     private volatile boolean active;
 
     TlsCluster(SSLContext context, InetSocketAddress bind, Map<String, Peer> peers,
                EventClusterRequest responder, int capacity, int maximum, int timeout) {
+        this.counters = new ConcurrentHashMap<>();
+        this.sockets = ConcurrentHashMap.newKeySet();
+        this.workers = Executors.newVirtualThreadPerTaskExecutor();
+        this.timer = new ScheduledThreadPoolExecutor(1,
+                Thread.ofPlatform().daemon().name("tenio-cluster-deadlines").factory());
         serverSocketFactory = context.getServerSocketFactory();
         socketFactory = context.getSocketFactory();
         this.bind = bind;
@@ -416,12 +420,23 @@ final class TlsCluster implements ClusterService {
 
     /** Per-peer counters updated by concurrent request workers. */
     private static final class Counters {
-        private final LongAdder completed = new LongAdder();
-        private final LongAdder failed = new LongAdder();
-        private final LongAdder rejected = new LongAdder();
-        private final LongAdder pending = new LongAdder();
-        private final LongAdder sent = new LongAdder();
-        private final LongAdder received = new LongAdder();
-        private final LongAdder elapsed = new LongAdder();
+        private final LongAdder completed;
+        private final LongAdder failed;
+        private final LongAdder rejected;
+        private final LongAdder pending;
+        private final LongAdder sent;
+        private final LongAdder received;
+        private final LongAdder elapsed;
+
+        /** Initializes independent cluster request and payload statistic accumulators. */
+        private Counters() {
+            this.completed = new LongAdder();
+            this.failed = new LongAdder();
+            this.rejected = new LongAdder();
+            this.pending = new LongAdder();
+            this.sent = new LongAdder();
+            this.received = new LongAdder();
+            this.elapsed = new LongAdder();
+        }
     }
 }

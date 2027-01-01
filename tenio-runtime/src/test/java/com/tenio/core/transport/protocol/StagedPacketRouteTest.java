@@ -108,10 +108,16 @@ class StagedPacketRouteTest {
    * operations.
    */
   private static final class FixtureStream implements ReliableStream {
-    private final CompletableFuture<Void> write = new CompletableFuture<>();
-    private final CompletableFuture<Void> closed = new CompletableFuture<>();
+    private final CompletableFuture<Void> write;
+    private final CompletableFuture<Void> closed;
     private StreamListener listener;
     private int closes;
+
+    /** Creates independent completion state for the stream fixture. */
+    private FixtureStream() {
+      this.write = new CompletableFuture<>();
+      this.closed = new CompletableFuture<>();
+    }
 
     @Override public StreamId id() { return new StreamId(1); }
     @Override public void setListener(StreamListener listener) { this.listener = listener; }

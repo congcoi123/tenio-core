@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.network;
 
+import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
@@ -36,17 +37,13 @@ import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
-import com.tenio.core.network.entity.connection.manager.DatagramAssociationPolicy;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
-import com.tenio.core.network.entity.outbound.internal.OutboundQueueDispatcher;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
-import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.statistic.NetworkWriterStatistic;
 import com.tenio.core.network.ingress.implement.StreamIngress;
 import com.tenio.core.transport.api.DrainableStreamTransportProvider;
-import com.tenio.core.transport.channel.WriteAfterCloseException;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.TransportServerConfig;
 import com.tenio.core.transport.lifecycle.StagedTransportRetirement;
@@ -64,27 +61,24 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.LongAdder;
 import java.util.function.BooleanSupplier;
 import com.tenio.core.network.entity.connection.DatagramConnection;
-import com.tenio.core.network.entity.connection.implement.ManagedConnection.DatagramRoute;
 
 /**
  * Provider-managed stream endpoint using the current connection and packet lifecycle.
  * The historical raw fixture is isolated and loopback-only; named listeners use their prepared plans.
  */
-public final class StreamEndpoint implements OutboundEndpoint {
-  private static final System.Logger LOG = System.getLogger(StreamEndpoint.class.getName());
-  private final ConcurrentHashMap<Long, Route> routes = new ConcurrentHashMap<>();
-  private final ExecutorService application = Executors.newThreadPerTaskExecutor(
-      Thread.ofVirtual().name("tenio-stream-application-", 0).factory());
-  private final StagedTransportRetirement retirement = new StagedTransportRetirement(application);
+public final class StreamEndpoint extends SystemLogger implements OutboundEndpoint {
+  private final ConcurrentHashMap<Long, ReliableOutboundRoute> routes;
+  private final ExecutorService application;
+  private final StagedTransportRetirement retirement;
   private final StreamPacketEndpoint endpoint;
   /**
    * Maximum bytes submitted in one stream write chunk.
    */
   private static final int WRITE_CHUNK_BYTES = 64 * 1024;
   private final NetworkWriterStatistic writeStats;
+  private final ReliableOutboundRoute.Counters outboundCounters;
   /**
    * Maximum pending input chunks on a primary stream route.
    */
@@ -93,13 +87,6 @@ public final class StreamEndpoint implements OutboundEndpoint {
    * Maximum pending input bytes on a primary stream route.
    */
   private static final int PRIMARY_INPUT_BYTES = 1024 * 1024;
-  private final LongAdder admittedPackets = new LongAdder();
-  private final LongAdder rejectedCapacity = new LongAdder();
-  private final LongAdder rejectedPolicy = new LongAdder();
-  private final LongAdder rejectedOther = new LongAdder();
-  private final LongAdder ignoredClosing = new LongAdder();
-  private final LongAdder datagramsSent = new LongAdder();
-  private final LongAdder datagramsDropped = new LongAdder();
 
   /**
    * Creates one named physical Stream listener without opening its shared topology admission gate.
@@ -126,6 +113,11 @@ public final class StreamEndpoint implements OutboundEndpoint {
       EventManager events, ConnectionManager connections, BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats,
       BooleanSupplier admission, DatagramAssociationScope scope) {
+    this.routes = new ConcurrentHashMap<>();
+    this.application = Executors.newThreadPerTaskExecutor(
+        Thread.ofVirtual().name("tenio-stream-application-", 0).factory());
+    this.retirement = new StagedTransportRetirement(application);
+    this.outboundCounters = new ReliableOutboundRoute.Counters();
     this.writeStats = Objects.requireNonNull(writeStats);
     var handler = new StreamIngress(events);
     handler.setPacketDecoder(Objects.requireNonNull(decoder));
@@ -144,9 +136,20 @@ public final class StreamEndpoint implements OutboundEndpoint {
           if (connection == null) {
             return null;
           }
-          final Route route;
+          final ReliableOutboundRoute route;
           try {
-            route = new Route(connection, stream, framing, encoder);
+            route = new ReliableOutboundRoute(connection, scope, application, encoder, packet -> {
+                  var bytes = framing.apply(packet);
+                  int length = bytes.remaining();
+                  return writePacket(stream, bytes).thenRun(() -> {
+                      this.writeStats.updateWrittenBytes(length);
+                      this.writeStats.updateWrittenPackets(1);
+                      ManagedConnection.require(connection).addWrittenBytes(length);
+                  });
+              }, () -> {
+                  closeConnection(connection, true);
+                  return stream.closeAsync();
+              }, () -> closeConnection(connection, true), stream::closeAsync, this.writeStats, outboundCounters);
             routes.put(connection.getId(), route);
           } catch (RuntimeException | Error failure) {
             try {
@@ -177,7 +180,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
         };
     endpoint = StreamPacketEndpoint.configured(provider, config, maxConnections,
             PRIMARY_INPUT_CHUNKS, PRIMARY_INPUT_BYTES,
-            application, bindingFactory, StreamEndpoint::report, admission);
+            application, bindingFactory, this::report, admission);
   }
 
   CompletionStage<Void> start() {
@@ -210,8 +213,8 @@ public final class StreamEndpoint implements OutboundEndpoint {
    * @return cumulative staged outbound queue admission observations
    */
   public QueueSnapshot queueSnapshot() {
-    return new QueueSnapshot(admittedPackets.sum(), rejectedCapacity.sum(),
-        rejectedPolicy.sum(), rejectedOther.sum(), ignoredClosing.sum());
+    return new QueueSnapshot(outboundCounters.admitted.sum(), outboundCounters.rejectedCapacity.sum(),
+        outboundCounters.rejectedPolicy.sum(), outboundCounters.rejectedOther.sum(), outboundCounters.ignoredClosing.sum());
   }
 
   /**
@@ -232,7 +235,7 @@ public final class StreamEndpoint implements OutboundEndpoint {
    * @return aggregate local datagram send attempts, not end-to-end acknowledgements
    */
   public DatagramSnapshot datagramSnapshot() {
-    return new DatagramSnapshot(datagramsSent.sum(), datagramsDropped.sum());
+    return new DatagramSnapshot(outboundCounters.datagramsSent.sum(), outboundCounters.datagramsDropped.sum());
   }
 
   /**
@@ -276,11 +279,15 @@ public final class StreamEndpoint implements OutboundEndpoint {
   public void dispatch(OutboundDispatch response, List<ReliableConnection> recipients, DeliveryRoute path,
                        boolean markedAsLast, EventManager events) {
     var type = path == DeliveryRoute.DATAGRAM_ONLY ? TransportKind.DATAGRAM : TransportKind.STREAM;
+    Packet template = null;
     for (ReliableConnection connection : recipients) {
       if (!owns(connection, path)) {
         continue;
       }
-      var packet = OutboundPackets.create(response, null, type, markedAsLast);
+      if (template == null) {
+        template = OutboundPackets.create(response, null, type, markedAsLast);
+      }
+      var packet = template.deepCopy();
       send(connection, packet);
       events.emit(ServerEvent.CONNECTION_WRITE_MESSAGE, connection, packet);
     }
@@ -288,12 +295,12 @@ public final class StreamEndpoint implements OutboundEndpoint {
 
   boolean owns(ReliableConnection connection) {
     var route = routes.get(connection.getId());
-    return route != null && route.connection == connection;
+    return route != null && route.connection() == connection;
   }
 
   void send(ReliableConnection connection, Packet packet) {
     var route = routes.get(connection.getId());
-    if (route != null && route.connection == connection) {
+    if (route != null && route.connection() == connection) {
       route.offer(packet);
     }
   }
@@ -323,18 +330,14 @@ public final class StreamEndpoint implements OutboundEndpoint {
     }
   }
 
-  private static void report(Throwable failure) {
-    Throwable cause = primary(failure);
-    if (cause != null) {
-      // Do not log request content, endpoints or player identities from arbitrary exceptions.
-      LOG.log(System.Logger.Level.WARNING, "Stream route failed: {0}",
-          cause.getClass().getSimpleName());
+  private void report(Throwable failure) {
+    if (isWarnEnabled()) {
+      Throwable cause = primary(failure);
+      if (cause != null) {
+        // Do not log request content, endpoints or player identities from arbitrary exceptions.
+        warn("Stream route failed: ", cause.getClass().getSimpleName());
+      }
     }
-  }
-
-  static Throwable outboundWarningCause(Throwable failure) {
-    Throwable cause = primary(failure);
-    return cause instanceof WriteAfterCloseException ? null : cause;
   }
 
   private static Throwable primary(Throwable failure) {
@@ -342,162 +345,5 @@ public final class StreamEndpoint implements OutboundEndpoint {
       failure = failure.getCause();
     }
     return failure;
-  }
-
-  /**
-   * Owns a staged connection application route, its queue and serialized dispatch and retirement.
-   */
-  private final class Route {
-    private final ReliableConnection connection;
-    private final StreamPacketEndpoint.ApplicationConnection stream;
-    private final OutboundQueue queue;
-    private final OutboundQueueDispatcher dispatcher;
-    private boolean scheduled;
-    private boolean closed;
-    private boolean finalQueued;
-
-    Route(ReliableConnection connection, StreamPacketEndpoint.ApplicationConnection stream,
-        StreamPacketEncoder framing, BinaryPacketEncoder encoder) {
-      this.connection = connection;
-      this.stream = stream;
-      queue = ManagedConnection.require(connection).fetchOutboundQueue();
-      dispatcher = OutboundQueueDispatcher.withPacketWriterAndFinalPacketClose(queue, packet -> {
-        if (packet.isDatagram()) {
-          sendOneDatagram(packet, encoder);
-          return CompletableFuture.completedFuture(null);
-        }
-        var bytes = framing.apply(packet);
-        int length = bytes.remaining();
-        return writePacket(stream, bytes).thenRun(() -> {
-          writeStats.updateWrittenBytes(length);
-          writeStats.updateWrittenPackets(1);
-          ManagedConnection.require(connection).addWrittenBytes(length);
-        });
-      }, ignored -> { }, () -> {
-        closeConnection(connection, true);
-        return stream.closeAsync();
-      });
-    }
-
-    private void sendOneDatagram(Packet packet, BinaryPacketEncoder encoder) {
-      try {
-        var copy = packet.deepCopy();
-        copy.hasLengthPrefixed(false);
-        var encoded = encoder.encode(copy).getData();
-        synchronized (this) {
-          if (!closed && connection.isActivated()
-              && connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)
-              && encoded != null && encoded.length > 0
-              && sendDatagram(encoded)) {
-            datagramsSent.increment();
-            writeStats.updateWrittenBytes(encoded.length);
-            writeStats.updateWrittenPackets(1);
-            ManagedConnection.require(connection).addWrittenBytes(encoded.length);
-            return;
-          }
-        }
-      } catch (IOException | RuntimeException failure) {
-        // A datagram failure must not close or corrupt the reliable stream.
-      }
-      datagramsDropped.increment();
-      ManagedConnection.require(connection).addDroppedPackets(1);
-    }
-
-    private boolean sendDatagram(byte[] encoded) throws IOException {
-      var datagram = connection.getDatagramConnection().orElse(null);
-      if (!(datagram instanceof DatagramRoute route)) {
-        return false;
-      }
-      var sender = route.sender();
-      var peer = route.getRemoteAddress();
-      return route.isAvailable()
-          && DatagramAssociationPolicy.matchesPeer(connection.getRemoteAddress(), peer)
-          && sender.send(ByteBuffer.wrap(encoded), peer) == encoded.length;
-    }
-
-    void offer(Packet packet) {
-      boolean schedule = false;
-      boolean rejectedFinal = false;
-      synchronized (this) {
-        if (closed || finalQueued || !connection.isActivated()) {
-          ignoredClosing.increment();
-          return;
-        }
-        var result = queue.put(packet);
-        if (result == OutboundQueue.Admission.ENQUEUED) {
-          admittedPackets.increment();
-          finalQueued = packet.isMarkedAsLast();
-          if (!scheduled) {
-            scheduled = true;
-            schedule = true;
-          }
-        } else {
-          rejectedFinal = packet.isMarkedAsLast();
-          ManagedConnection.require(connection).addDroppedPackets(1);
-          if (result.isCapacityRejection()) {
-            rejectedCapacity.increment();
-            writeStats.updateWrittenDroppedPacketsByFull(1);
-          } else if (result.isPolicyRejection()) {
-            rejectedPolicy.increment();
-            writeStats.updateWrittenDroppedPacketsByPolicy(1);
-          } else {
-            rejectedOther.increment();
-          }
-        }
-      }
-      if (rejectedFinal) {
-        closeConnection(connection, true);
-      } else if (schedule) {
-        submit();
-      }
-    }
-
-    private void submit() {
-      try {
-        application.execute(this::drainOne);
-      } catch (RuntimeException rejected) {
-        fail(rejected);
-      }
-    }
-
-    private void drainOne() {
-      synchronized (this) {
-        if (closed || !connection.isActivated()) {
-          scheduled = false;
-          return;
-        }
-      }
-      try {
-        dispatcher.dispatchNext().whenComplete((sent, failure) -> {
-          if (failure != null) {
-            fail(failure);
-            return;
-          }
-          boolean more;
-          synchronized (this) {
-            more = !closed && connection.isActivated() && !queue.isSnapshotEmpty();
-            if (!more) {
-              scheduled = false;
-            }
-          }
-          if (more) {
-            submit();
-          }
-        });
-      } catch (RuntimeException failure) {
-        fail(failure);
-      }
-    }
-
-    private void fail(Throwable failure) {
-      finish();
-      report(outboundWarningCause(failure));
-      stream.closeAsync();
-    }
-
-    synchronized void finish() {
-      closed = true;
-      scheduled = false;
-    }
   }
 }

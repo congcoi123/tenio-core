@@ -35,10 +35,13 @@ public final class PlayerIncarnation {
 
     private final String id;
     private final String playerId;
-    private volatile State state = State.ACTIVE;
+    private volatile State state;
 
-    /** Only the registry creates an already approved, active incarnation. */
+    /**
+     * Only the registry creates an already approved, active incarnation.
+     */
     PlayerIncarnation(String id, String playerId) {
+        this.state = State.ACTIVE;
         this.id = id;
         this.playerId = playerId;
     }
@@ -74,7 +77,7 @@ public final class PlayerIncarnation {
      * Changes recovery state only within the registry's exclusive identity transaction.
      *
      * @param expected the expected state
-     * @param next the next recovery state
+     * @param next     the next recovery state
      * @return whether the transition was applied
      */
     boolean transition(State expected, State next) {
@@ -85,7 +88,9 @@ public final class PlayerIncarnation {
         return true;
     }
 
-    /** Permanently closes an incarnation after the registry has removed its exact entry. */
+    /**
+     * Permanently closes an incarnation after the registry has removed its exact entry.
+     */
     void close() {
         state = State.CLOSED;
     }
@@ -95,11 +100,18 @@ public final class PlayerIncarnation {
      * an incarnation; removal is fenced atomically by the registry before CLOSED is published.
      */
     public enum State {
-        /** Authenticated and retained, with or without a reliable connection. */
+
+        /**
+         * Authenticated and retained, with or without a reliable connection.
+         */
         ACTIVE,
-        /** Exclusive recovery claim in progress. */
+        /**
+         * Exclusive recovery claim in progress.
+         */
         RECOVERING,
-        /** Permanently retired; cannot be rebound. */
+        /**
+         * Permanently retired; cannot be rebound.
+         */
         CLOSED
     }
 }

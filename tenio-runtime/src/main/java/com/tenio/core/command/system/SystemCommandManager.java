@@ -60,9 +60,9 @@ public final class SystemCommandManager extends SystemLogger {
   /** Whitespace separator for parsing system commands. */
   private static final Pattern COMMAND_SEPARATOR = Pattern.compile("\\s+");
 
-  private final Map<String, AbstractSystemCommandHandler> commands = new HashMap<>();
-  private final Map<String, AbstractSystemCommandHandler> handlerView = Collections.unmodifiableMap(commands);
-  private final Map<String, SystemCommand> annotations = new HashMap<>();
+  private final Map<String, AbstractSystemCommandHandler> commands;
+  private final Map<String, AbstractSystemCommandHandler> handlerView;
+  private final Map<String, SystemCommand> annotations;
   private final ComponentAnnotations componentAnnotations;
   private final ExecutorService executors;
   private final AtomicBoolean stopping;
@@ -80,6 +80,9 @@ public final class SystemCommandManager extends SystemLogger {
    * @param componentAnnotations resolver for command metadata
    */
   public SystemCommandManager(ComponentAnnotations componentAnnotations) {
+    this.commands = new HashMap<>();
+    this.handlerView = Collections.unmodifiableMap(commands);
+    this.annotations = new HashMap<>();
     this.componentAnnotations = componentAnnotations;
     var threadFactoryWorker = new ThreadFactoryBuilder().setDaemon(true).setNameFormat("system-command-worker-%d").build();
     executors = Executors.newCachedThreadPool(threadFactoryWorker);

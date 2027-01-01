@@ -52,7 +52,12 @@ public enum HttpUtility {
    * The class cannot extend {@link AbstractLogger} for logging, so it is necessary to create a
    * private logger instance
    */
-  private final PrivateLogger logger = new PrivateLogger();
+  private final PrivateLogger logger;
+
+  /** Creates the logger for the singleton HTTP utility. */
+  private HttpUtility() {
+    this.logger = new PrivateLogger();
+  }
 
   /**
    * Determines whether a header key is present in a request.

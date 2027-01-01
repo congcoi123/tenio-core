@@ -48,11 +48,13 @@ public final class AdmissionCapacityObserver extends AbstractHandler
     implements EventConnectionEstablishedResult<DataCollection>,
         EventAccessDatagramChannelRequestValidationResult<Player> {
 
-    private final LongAdder reliable = new LongAdder();
-    private final LongAdder datagram = new LongAdder();
+    private final LongAdder reliable;
+    private final LongAdder datagram;
 
     /** Creates the example observer. */
     public AdmissionCapacityObserver() {
+        this.reliable = new LongAdder();
+        this.datagram = new LongAdder();
     }
 
     @Override

@@ -70,9 +70,9 @@
             <Property name="max-concurrent-admissions">256</Property>
             <Property name="max-pending-player-commands">100</Property>
             <Property name="max-pending-room-commands">64</Property>
-            <!-- When this queue size is set to 0, then there is no restriction -->
+            <!-- Outbound packet count per reliable Connection (Stream or Message), including its
+                 authenticated Datagram companion and in-flight head. 0 removes the packet-count bound. -->
             <Property name="max-connection-response-queue-size">100</Property>
-            <!-- When this threshold is set to 0, then there is no warning -->
             <!-- Retain unenrolled Players after eligible connection loss; requires active retry/resumed events.
                  Token-enrolled Players follow RecoveryPolicy independently. See docs/reconnection.md. -->
             <Property name="keep-player-on-disconnection">true</Property>

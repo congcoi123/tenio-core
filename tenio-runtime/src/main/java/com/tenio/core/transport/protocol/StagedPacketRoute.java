@@ -51,9 +51,9 @@ public final class StagedPacketRoute implements ReliablePacketWriter {
     private static final int MAX_PENDING_WRITE_BYTES = 256 * 1024;
     private final ReliableStream stream;
     private final ReliablePacketStream packets;
-    private final AtomicBoolean closing = new AtomicBoolean();
-    private final CompletableFuture<Void> finished = new CompletableFuture<>();
-    private final CompletionStage<Void> endView = finished.minimalCompletionStage();
+    private final AtomicBoolean closing;
+    private final CompletableFuture<Void> finished;
+    private final CompletionStage<Void> endView;
     private final SerialPacketIngress ingress;
 
     /**
@@ -69,6 +69,9 @@ public final class StagedPacketRoute implements ReliablePacketWriter {
      */
     public StagedPacketRoute(ReliableStream stream, Executor executor, Consumer<byte[]> consumer,
             int maxChunks, int maxBytes) {
+        this.closing = new AtomicBoolean();
+        this.finished = new CompletableFuture<>();
+        this.endView = finished.minimalCompletionStage();
         this.stream = Objects.requireNonNull(stream, "stream");
         ingress = new SerialPacketIngress(executor, consumer, maxChunks, maxBytes);
         packets = ReliablePacketStream.attachBounded(stream, this::accept, this::finishIngress,

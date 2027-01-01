@@ -37,14 +37,24 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class PlayerIncarnationRegistry {
 
-    private final ConcurrentHashMap<String, Entry> entries = new ConcurrentHashMap<>();
-    private final AtomicLong generations = new AtomicLong();
+    private final ConcurrentHashMap<String, Entry> entries;
+    private final AtomicLong generations;
 
     /**
      * Creates an empty registry for incarnations and physical owner generations.
      */
     public PlayerIncarnationRegistry() {
-        // The registry starts without incarnations.
+        this.entries = new ConcurrentHashMap<>();
+        this.generations = new AtomicLong();
+    }
+
+    private static String requireText(String value, String name) {
+        Objects.requireNonNull(value, name);
+        String normalized = value.trim();
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException(name + " cannot be blank");
+        }
+        return normalized;
     }
 
     /**
@@ -53,9 +63,9 @@ public final class PlayerIncarnationRegistry {
      *
      * @param playerId the nonblank approved player identity
      * @return the new active, detached incarnation
-     * @throws IllegalStateException if the identity already has a retained incarnation
+     * @throws IllegalStateException    if the identity already has a retained incarnation
      * @throws IllegalArgumentException if the identity is blank
-     * @throws NullPointerException if the identity is null
+     * @throws NullPointerException     if the identity is null
      * @since 2.0.0
      */
     public PlayerIncarnation open(String playerId) {
@@ -73,11 +83,11 @@ public final class PlayerIncarnationRegistry {
      * Binds only a previously opened incarnation, never implicitly creating or reusing an
      * identity from a different incarnation.
      *
-     * @param playerId the approved player identity
-     * @param expected the exact incarnation being attached
+     * @param playerId             the approved player identity
+     * @param expected             the exact incarnation being attached
      * @param physicalConnectionId the physical connection identifier
      * @return the new fencing token, or empty if the incarnation is no longer current
-     * @throws NullPointerException if the identity or expected incarnation is null
+     * @throws NullPointerException     if the identity or expected incarnation is null
      * @throws IllegalArgumentException if the identity is blank or the connection identifier is negative
      * @since 2.0.0
      */
@@ -91,7 +101,7 @@ public final class PlayerIncarnationRegistry {
         entries.computeIfPresent(key, (ignored, current) -> {
             PlayerIncarnation.State state = current.incarnation().state();
             if (current.incarnation() != expected
-                    || (state != PlayerIncarnation.State.ACTIVE && state != PlayerIncarnation.State.RECOVERING)) {
+                || (state != PlayerIncarnation.State.ACTIVE && state != PlayerIncarnation.State.RECOVERING)) {
                 return current;
             }
             long generation = generations.incrementAndGet();
@@ -126,7 +136,7 @@ public final class PlayerIncarnationRegistry {
      * @param playerId the approved player identity
      * @param expected the exact detached incarnation to close
      * @return whether the expected detached incarnation was closed
-     * @throws NullPointerException if either argument is null
+     * @throws NullPointerException     if either argument is null
      * @throws IllegalArgumentException if the identity is blank
      * @since 2.0.0
      */
@@ -155,6 +165,7 @@ public final class PlayerIncarnationRegistry {
     /**
      * Retires every remaining incarnation after runtime connection and processor shutdown.
      * The caller must have stopped all admission and recovery work before invoking this method.
+     *
      * @since 2.0.0
      */
     public void shutdown() {
@@ -171,7 +182,7 @@ public final class PlayerIncarnationRegistry {
      * @param playerId the approved identity
      * @param expected the exact expected incarnation
      * @return a fenced recovery token when the expected incarnation is active
-     * @throws NullPointerException if either argument is null
+     * @throws NullPointerException     if either argument is null
      * @throws IllegalArgumentException if the identity is blank
      * @since 2.0.0
      */
@@ -181,7 +192,7 @@ public final class PlayerIncarnationRegistry {
         RecoveryBinding[] result = {null};
         entries.computeIfPresent(key, (ignored, current) -> {
             if (current.incarnation() == expected
-                    && current.incarnation().transition(PlayerIncarnation.State.ACTIVE, PlayerIncarnation.State.RECOVERING)) {
+                && current.incarnation().transition(PlayerIncarnation.State.ACTIVE, PlayerIncarnation.State.RECOVERING)) {
                 long nextRecoveryGeneration = current.recoveryGeneration() + 1;
                 result[0] = new RecoveryBinding(current.incarnation(), nextRecoveryGeneration);
                 return new Entry(current.incarnation(), current.binding(), nextRecoveryGeneration);
@@ -218,7 +229,7 @@ public final class PlayerIncarnationRegistry {
         boolean[] changed = {false};
         entries.computeIfPresent(claim.incarnation().playerId(), (ignored, current) -> {
             if (current.incarnation() == claim.incarnation()
-                    && current.recoveryGeneration() == claim.recoveryGeneration()) {
+                && current.recoveryGeneration() == claim.recoveryGeneration()) {
                 changed[0] = current.incarnation().transition(PlayerIncarnation.State.RECOVERING, PlayerIncarnation.State.ACTIVE);
             }
             return current;
@@ -232,7 +243,7 @@ public final class PlayerIncarnationRegistry {
      * @param playerId the nonblank player identity
      * @return the retained incarnation, if available
      * @throws IllegalArgumentException if the identity is blank
-     * @throws NullPointerException if the identity is null
+     * @throws NullPointerException     if the identity is null
      */
     public Optional<PlayerIncarnation> find(String playerId) {
         Entry entry = entries.get(requireText(playerId, "playerId"));
@@ -245,7 +256,7 @@ public final class PlayerIncarnationRegistry {
      * @param playerId the nonblank player identity
      * @return the current owner, or empty when absent or detached
      * @throws IllegalArgumentException if the identity is blank
-     * @throws NullPointerException if the identity is null
+     * @throws NullPointerException     if the identity is null
      */
     public Optional<Binding> currentBinding(String playerId) {
         Entry entry = entries.get(requireText(playerId, "playerId"));
@@ -268,24 +279,15 @@ public final class PlayerIncarnationRegistry {
     /**
      * Validates current ownership without creating a lookup snapshot or an Optional.
      *
-     * @param playerId the approved player identity
-     * @param incarnation exact authenticated lifetime
+     * @param playerId             the approved player identity
+     * @param incarnation          exact authenticated lifetime
      * @param physicalConnectionId expected physical owner
      * @return whether the exact owner is current
      */
     public boolean matches(String playerId, PlayerIncarnation incarnation, long physicalConnectionId) {
         Entry current = entries.get(requireText(playerId, "playerId"));
         return current != null && current.incarnation() == incarnation && current.binding() != null
-                && current.binding().physicalConnectionId() == physicalConnectionId;
-    }
-
-    private static String requireText(String value, String name) {
-        Objects.requireNonNull(value, name);
-        String normalized = value.trim();
-        if (normalized.isEmpty()) {
-            throw new IllegalArgumentException(name + " cannot be blank");
-        }
-        return normalized;
+            && current.binding().physicalConnectionId() == physicalConnectionId;
     }
 
     /**
@@ -297,15 +299,16 @@ public final class PlayerIncarnationRegistry {
     /**
      * Immutable token fencing recovery against later Player incarnations.
      *
-     * @param incarnation the incarnation at claim time
+     * @param incarnation        the incarnation at claim time
      * @param recoveryGeneration the positive recovery claim generation
      * @since 2.0.0
      */
     public record RecoveryBinding(PlayerIncarnation incarnation, long recoveryGeneration) {
+
         /**
          * Validates the recovery claim token.
          *
-         * @throws NullPointerException if the incarnation is null
+         * @throws NullPointerException     if the incarnation is null
          * @throws IllegalArgumentException if the recovery generation is not positive
          */
         public RecoveryBinding {
@@ -319,12 +322,13 @@ public final class PlayerIncarnationRegistry {
     /**
      * Immutable token fencing physical connection detachment.
      *
-     * @param incarnation the incarnation
+     * @param incarnation          the incarnation
      * @param physicalConnectionId the physical owner identifier
-     * @param generation the ownership generation
+     * @param generation           the ownership generation
      * @since 2.0.0
      */
     public record Binding(PlayerIncarnation incarnation, long physicalConnectionId, long generation) {
+
         /**
          * Validates the ownership token.
          *

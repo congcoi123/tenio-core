@@ -178,13 +178,13 @@ public final class Network extends AbstractManager implements Service {
     private HttpService httpService;
     private boolean initialized;
     private DatagramPacketPolicy datagramPolicy;
-    private volatile Map<String, MessageEndpoint> messageEndpoints = Map.of();
+    private volatile Map<String, MessageEndpoint> messageEndpoints;
     private BinaryPacketEncoder stagedEncoder;
     private BinaryPacketDecoder stagedDecoder;
     private boolean stagingReady;
     private boolean stagingShutdown;
-    private volatile Map<String, StreamEndpoint> namedStreams = Map.of();
-    private volatile List<OutboundEndpoint> outboundEndpoints = List.of();
+    private volatile Map<String, StreamEndpoint> namedStreams;
+    private volatile List<OutboundEndpoint> outboundEndpoints;
 
     /**
      * Creates the network service.
@@ -193,6 +193,9 @@ public final class Network extends AbstractManager implements Service {
      */
     public Network(EventManager eventManager) {
         super(eventManager);
+        this.messageEndpoints = Map.of();
+        this.namedStreams = Map.of();
+        this.outboundEndpoints = List.of();
         initialized = false;
         connectionManager = new ConnectionManager(eventManager);
         networkReaderStatistic = new NetworkReaderStatistic();
@@ -439,7 +442,12 @@ public final class Network extends AbstractManager implements Service {
             publishMessageEndpoints(Collections.unmodifiableMap(new LinkedHashMap<>(opened)));
         } catch (IOException | RuntimeException failure) {
             stopConfiguredMessage();
+            opened.values().forEach(this::stopMessageEndpoint);
             throw new IllegalStateException("Could not bind configured message endpoint", failure);
+        } catch (Error failure) {
+            stopConfiguredMessage();
+            opened.values().forEach(this::stopMessageEndpoint);
+            throw failure;
         }
     }
 
@@ -454,7 +462,19 @@ public final class Network extends AbstractManager implements Service {
             }
         }
         messageServers.clear();
+        messageEndpoints.values().forEach(this::stopMessageEndpoint);
         publishMessageEndpoints(Map.of());
+    }
+
+    private void stopMessageEndpoint(MessageEndpoint endpoint) {
+        endpoint.stop();
+        try {
+            if (!endpoint.awaitStopped(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS) && isWarnEnabled()) {
+                warn("Message cleanup did not complete successfully before network shutdown");
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /**

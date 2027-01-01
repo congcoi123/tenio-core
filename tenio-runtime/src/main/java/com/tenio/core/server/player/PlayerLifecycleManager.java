@@ -49,12 +49,13 @@ import java.util.Optional;
  */
 public final class PlayerLifecycleManager {
 
-    private final PlayerIncarnationRegistry registry = new PlayerIncarnationRegistry();
+    private final PlayerIncarnationRegistry registry;
 
     /**
      * Creates an empty runtime incarnation manager.
      */
     public PlayerLifecycleManager() {
+        this.registry = new PlayerIncarnationRegistry();
         // Incarnations are created only after the application approves login.
     }
 

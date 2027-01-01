@@ -43,10 +43,11 @@ import com.tenio.core.server.Server;
 @Component(profile = "extension-fixture")
 public final class ConfiguredTransportExtensions implements ConnectionFilter {
 
-    private final DefaultConnectionFilter delegate = new DefaultConnectionFilter();
+    private final DefaultConnectionFilter delegate;
 
     /** Creates the profile-scoped application filter. */
     public ConfiguredTransportExtensions() {
+        this.delegate = new DefaultConnectionFilter();
     }
 
     @Override

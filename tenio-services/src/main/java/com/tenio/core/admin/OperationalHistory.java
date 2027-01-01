@@ -24,6 +24,8 @@ THE SOFTWARE.
 
 package com.tenio.core.admin;
 
+import com.tenio.common.logger.SystemLogger;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -44,7 +46,7 @@ import java.util.function.Consumer;
 /**
  * Bounded instance-local history. Export callbacks run on a dedicated daemon worker.
  */
-public final class OperationalHistory implements AutoCloseable {
+public final class OperationalHistory extends SystemLogger implements AutoCloseable {
 
     /**
      * Maximum wait for the operational history drain executor.
@@ -56,39 +58,11 @@ public final class OperationalHistory implements AutoCloseable {
      */
     private static final int FILE_BACKLOG = 1024;
 
-    /**
-     * Classifies disconnection, reconnection and network-pressure transitions in the history.
-     */
-    public enum Kind {
-        /** Connection disconnected. */
-        DISCONNECT,
-        /** Player reconnected. */
-        RECONNECT,
-        /** Network pressure began. */
-        PRESSURE_START,
-        /** Network pressure ended. */
-        PRESSURE_END
-    }
-
-    /**
-     * Immutable operational history observation with timestamp and transport context.
-     *
-     * @param timestamp event time in epoch milliseconds
-     * @param instance unique server instance identifier
-     * @param connectionId recorded connection identifier in the history format
-     * @param transport transport name
-     * @param kind event classification
-     * @param reason reported reason
-     */
-    public record Entry(long timestamp, UUID instance, long connectionId, String transport,
-                        Kind kind, String reason) {
-    }
-
-    private final UUID instance = UUID.randomUUID();
+    private final UUID instance;
     private final int capacity;
     private final ArrayDeque<Entry> entries;
     private final Path file;
-    private final LongAdder lostExports = new LongAdder();
+    private final LongAdder lostExports;
     private ThreadPoolExecutor worker;
     private Consumer<Entry> exporter;
     private boolean closed;
@@ -103,6 +77,8 @@ public final class OperationalHistory implements AutoCloseable {
     }
 
     private OperationalHistory(int capacity, Path file) {
+        this.instance = UUID.randomUUID();
+        this.lostExports = new LongAdder();
         if (file == null && capacity < 1) {
             throw new IllegalArgumentException("History capacity must be positive");
         }
@@ -127,6 +103,11 @@ public final class OperationalHistory implements AutoCloseable {
         return history;
     }
 
+    private static String escape(String value) {
+        return Objects.toString(value, "").replace("\\", "\\\\").replace("\t", "\\t")
+            .replace("\r", "\\r").replace("\n", "\\n");
+    }
+
     /**
      * Reports the archive path.
      *
@@ -138,8 +119,8 @@ public final class OperationalHistory implements AutoCloseable {
 
     private void appendToFile(Entry event) {
         String row = String.join("\t", Instant.ofEpochMilli(event.timestamp()).toString(),
-                event.instance().toString(), Long.toString(event.connectionId()), escape(event.transport()),
-                event.kind().name(), escape(event.reason()));
+            event.instance().toString(), Long.toString(event.connectionId()), escape(event.transport()),
+            event.kind().name(), escape(event.reason()));
         try {
             Files.writeString(file, row + "\n", StandardOpenOption.APPEND);
         } catch (IOException failure) {
@@ -147,16 +128,11 @@ public final class OperationalHistory implements AutoCloseable {
         }
     }
 
-    private static String escape(String value) {
-        return Objects.toString(value, "").replace("\\", "\\\\").replace("\t", "\\t")
-                .replace("\r", "\\r").replace("\n", "\\n");
-    }
-
     /**
      * Configures asynchronous export.
      *
      * @param backlog maximum pending exports
-     * @param sink observation consumer
+     * @param sink    observation consumer
      */
     public synchronized void enableExport(int backlog, Consumer<Entry> sink) {
         if (worker != null || closed) {
@@ -164,16 +140,16 @@ public final class OperationalHistory implements AutoCloseable {
         }
         exporter = Objects.requireNonNull(sink);
         worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(backlog),
-                Thread.ofPlatform().daemon(true).name("tenio-history-export").factory());
+            Thread.ofPlatform().daemon(true).name("tenio-history-export").factory());
     }
 
     /**
      * Records an observation without blocking on export.
      *
-     * @param id observed connection identifier
+     * @param id        observed connection identifier
      * @param transport transport name
-     * @param kind event classification
-     * @param reason reported reason
+     * @param kind      event classification
+     * @param reason    reported reason
      */
     public synchronized void record(long id, String transport, Kind kind, String reason) {
         if (closed) {
@@ -193,9 +169,8 @@ public final class OperationalHistory implements AutoCloseable {
                         exporter.accept(entry);
                     } catch (RuntimeException failure) {
                         lostExports.increment();
-                        if (file != null && lostExports.sum() == 1) {
-                            System.getLogger(OperationalHistory.class.getName())
-                                    .log(System.Logger.Level.ERROR, "Writing operational history failed", failure);
+                        if (file != null && isErrorEnabled() && lostExports.sum() == 1) {
+                            error(failure, "Writing operational history failed");
                         }
                     }
                 });
@@ -250,9 +225,45 @@ public final class OperationalHistory implements AutoCloseable {
             Thread.currentThread().interrupt();
         }
         long lost = droppedExports();
-        if (lost > 0) {
-            System.getLogger(OperationalHistory.class.getName()).log(System.Logger.Level.WARNING,
-                    "Operational history lost " + lost + " events while exporting to " + file);
+        if (lost > 0 && isWarnEnabled()) {
+            warn("Operational history lost ", lost, " events while exporting to ", file);
         }
+    }
+
+    /**
+     * Classifies disconnection, reconnection and network-pressure transitions in the history.
+     */
+    public enum Kind {
+
+        /**
+         * Connection disconnected.
+         */
+        DISCONNECT,
+        /**
+         * Player reconnected.
+         */
+        RECONNECT,
+        /**
+         * Network pressure began.
+         */
+        PRESSURE_START,
+        /**
+         * Network pressure ended.
+         */
+        PRESSURE_END
+    }
+
+    /**
+     * Immutable operational history observation with timestamp and transport context.
+     *
+     * @param timestamp    event time in epoch milliseconds
+     * @param instance     unique server instance identifier
+     * @param connectionId recorded connection identifier in the history format
+     * @param transport    transport name
+     * @param kind         event classification
+     * @param reason       reported reason
+     */
+    public record Entry(long timestamp, UUID instance, long connectionId, String transport,
+                        Kind kind, String reason) {
     }
 }

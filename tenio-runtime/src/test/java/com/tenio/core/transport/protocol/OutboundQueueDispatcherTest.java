@@ -273,8 +273,14 @@ class OutboundQueueDispatcherTest {
    * Test controlled writer used by {@code OutboundQueueDispatcherTest}, with {@code write} operations.
    */
   private static final class ControlledWriter implements ReliablePacketWriter {
-    private final List<Integer> started = new ArrayList<>();
-    private final List<CompletableFuture<Void>> pending = new ArrayList<>();
+    private final List<Integer> started;
+    private final List<CompletableFuture<Void>> pending;
+
+    /** Creates pending-write coordination for the deterministic writer fixture. */
+    private ControlledWriter() {
+      this.started = new ArrayList<>();
+      this.pending = new ArrayList<>();
+    }
 
     @Override
     public CompletionStage<Void> write(ByteBuffer encodedPacket) {

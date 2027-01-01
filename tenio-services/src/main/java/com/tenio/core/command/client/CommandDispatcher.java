@@ -47,9 +47,9 @@ public final class CommandDispatcher implements AutoCloseable {
 
     private final int capacity;
     private final int concurrency;
-    private final Map<Object, ArrayDeque<Runnable>> lanes = new HashMap<>();
-    private final Set<Thread> workers = new HashSet<>();
-    private final ThreadLocal<Object> executingLane = new ThreadLocal<>();
+    private final Map<Object, ArrayDeque<Runnable>> lanes;
+    private final Set<Thread> workers;
+    private final ThreadLocal<Object> executingLane;
     private int outstanding;
     private long rejected;
     private boolean closed;
@@ -61,7 +61,10 @@ public final class CommandDispatcher implements AutoCloseable {
      * @param concurrency maximum active workers, including ordered lanes
      */
     public CommandDispatcher(int capacity, int concurrency) {
-        if (capacity <= 0 || concurrency <= 0 || concurrency > capacity) {
+        this.lanes = new HashMap<>();
+        this.workers = new HashSet<>();
+        this.executingLane = new ThreadLocal<>();
+        if (concurrency <= 0 || concurrency > capacity) {
             throw new IllegalArgumentException("Expected 0 < concurrency <= capacity");
         }
         this.capacity = capacity;
@@ -121,6 +124,7 @@ public final class CommandDispatcher implements AutoCloseable {
 
     /**
      * Checks whether the caller already executes the requested ordered lane.
+     *
      * @param key exact logical ordering key
      * @return true only on the current lane worker
      */

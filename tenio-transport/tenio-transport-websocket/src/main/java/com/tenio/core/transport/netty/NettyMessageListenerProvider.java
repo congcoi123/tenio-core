@@ -168,9 +168,15 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
 
     /** Owns the listener and every accepted child until shutdown. */
     private static final class Endpoint implements BoundMessageListener {
-        private final NettyWebSocketServer server = new NettyWebSocketServer();
-        private final ChannelGroup children = new DefaultChannelGroup(ImmediateEventExecutor.INSTANCE, true);
+        private final NettyWebSocketServer server;
+        private final ChannelGroup children;
         private boolean closed;
+
+        /** Initializes the listener server and tracks accepted child connections. */
+        private Endpoint() {
+            this.server = new NettyWebSocketServer();
+            this.children = new DefaultChannelGroup(ImmediateEventExecutor.INSTANCE, true);
+        }
 
         @Override
         public SocketAddress localAddress() {
@@ -262,12 +268,13 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
     /** Processes complete binary messages after the provider's frame aggregator. */
     private static final class Frames extends ChannelInboundHandlerAdapter {
         private final BoundMessageListener.Listener listener;
-        private final NettyClientConnectionBridge bridge = new NettyClientConnectionBridge();
+        private final NettyClientConnectionBridge bridge;
         private ClientConnection connection;
         private boolean orderly;
         private Throwable cause;
 
         private Frames(BoundMessageListener.Listener listener) {
+            this.bridge = new NettyClientConnectionBridge();
             this.listener = listener;
         }
 

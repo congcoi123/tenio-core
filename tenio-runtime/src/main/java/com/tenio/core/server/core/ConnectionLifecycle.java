@@ -100,8 +100,8 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
      * Minimum interval between fallback admission-capacity warnings.
      */
     private static final long ADMISSION_WARNING_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(30);
-    private final AtomicLong lastAdmissionWarning = new AtomicLong(Long.MIN_VALUE);
-    private int admissionCapacity = DEFAULT_ADMISSION_CAPACITY;
+    private final AtomicLong lastAdmissionWarning;
+    private int admissionCapacity;
     private BoundedAdmission admission;
     private NetworkReaderStatistic readerStatistics;
     private int maxNumberPlayers;
@@ -123,6 +123,8 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
     public ConnectionLifecycle(EventManager eventManager, ServerApi serverApi,
                               DatagramChannelManager datagramChannelManager) {
         super(eventManager);
+        this.lastAdmissionWarning = new AtomicLong(Long.MIN_VALUE);
+        this.admissionCapacity = DEFAULT_ADMISSION_CAPACITY;
         this.serverApi = serverApi;
         retirement = new PlayerRetirement(serverApi);
         this.datagramChannelManager = datagramChannelManager;

@@ -74,13 +74,14 @@ public final class DefaultReplicatedState implements ReplicatedState {
      * Maximum queued deltas for a subscription before resynchronization.
      */
     private static final int DELTA_CAPACITY = 128;
+
     private final String owner;
     private final boolean playerScope;
     private final Map<String, Definition> schema;
     private final int maximumBytes;
     private final int maximumSubscribers;
-    private final Map<String, Object> values = new HashMap<>();
-    private final Set<StateSubscription> subscriptions = new HashSet<>();
+    private final Map<String, Object> values;
+    private final Set<StateSubscription> subscriptions;
     private long revision;
     private boolean closed;
 
@@ -94,21 +95,23 @@ public final class DefaultReplicatedState implements ReplicatedState {
      * @param maximumSubscribers active subscribers bound
      */
     public DefaultReplicatedState(
-            String owner,
-            boolean playerScope,
-            Map<String, Definition> schema,
-            int maximumBytes,
-            int maximumSubscribers) {
+        String owner,
+        boolean playerScope,
+        Map<String, Definition> schema,
+        int maximumBytes,
+        int maximumSubscribers) {
+        this.values = new HashMap<>();
+        this.subscriptions = new HashSet<>();
         this.owner = owner;
         this.playerScope = playerScope;
         this.schema = Map.copyOf(schema);
         if (schema.isEmpty()
-                || schema.size() > MAX_FIELDS
-                || maximumBytes < 1
-                || maximumBytes > MAX_STATE_BYTES
-                || maximumSubscribers < 1
-                || schema.keySet().stream()
-                .anyMatch(name -> name.isBlank() || name.getBytes(StandardCharsets.UTF_8).length > MAX_FIELD_NAME_BYTES)) {
+            || schema.size() > MAX_FIELDS
+            || maximumBytes < 1
+            || maximumBytes > MAX_STATE_BYTES
+            || maximumSubscribers < 1
+            || schema.keySet().stream()
+            .anyMatch(name -> name.isBlank() || name.getBytes(StandardCharsets.UTF_8).length > MAX_FIELD_NAME_BYTES)) {
             throw new IllegalArgumentException("Invalid replicated state schema/bounds");
         }
         this.maximumBytes = maximumBytes;
@@ -265,11 +268,11 @@ public final class DefaultReplicatedState implements ReplicatedState {
         Objects.requireNonNull(audience);
         var result = new LinkedHashMap<String, Object>();
         source.forEach(
-                (key, value) -> {
-                    if (visible(schema.get(key), audience)) {
-                        result.put(key, value);
-                    }
-                });
+            (key, value) -> {
+                if (visible(schema.get(key), audience)) {
+                    result.put(key, value);
+                }
+            });
         return result;
     }
 
@@ -296,9 +299,9 @@ public final class DefaultReplicatedState implements ReplicatedState {
         closed = true;
         values.clear();
         subscriptions.forEach(subscription -> {
-                    subscription.ended = true;
-                    subscription.pending.clear();
-                }
+                subscription.ended = true;
+                subscription.pending.clear();
+            }
         );
         subscriptions.clear();
     }
@@ -309,12 +312,13 @@ public final class DefaultReplicatedState implements ReplicatedState {
     private final class StateSubscription implements Subscription {
 
         private final String identity;
-        private final ArrayDeque<Change> pending = new ArrayDeque<>();
+        private final ArrayDeque<Change> pending;
         private boolean reset;
         private boolean initialized;
         private boolean ended;
 
         private StateSubscription(String identity) {
+            this.pending = new ArrayDeque<>();
             this.identity = identity;
         }
 

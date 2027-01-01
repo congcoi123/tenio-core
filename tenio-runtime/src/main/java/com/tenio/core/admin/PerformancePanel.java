@@ -146,24 +146,29 @@ final class PerformancePanel extends JPanel {
      * Color used for consecutive points in the same boot.
      */
     private static final Color PLOT_COLOR = new Color(35, 100, 175);
-    private final JComboBox<String> metric = new JComboBox<>(
-        new String[]{
-            "Players",
-            "CPU %",
-            "Heap MiB",
-            "Read B/s",
-            "Written B/s",
-            "Command p95 µs",
-            "Command maximum µs"
-        }
-    );
-    private final JComboBox<Integer> minutes = new JComboBox<>(RANGE_MINUTES);
-    private final AtomicBoolean loading = new AtomicBoolean();
-    private final JLabel status = new JLabel("Choose a range and Load. Points preserve CPU peaks when downsampled.");
-    private List<PerformanceHistory.Sample> points = List.of();
+    private final JComboBox<String> metric;
+    private final JComboBox<Integer> minutes;
+    private final AtomicBoolean loading;
+    private final JLabel status;
+    private List<PerformanceHistory.Sample> points;
 
     PerformancePanel(PerformanceHistory history, Executor worker) {
         super(new BorderLayout());
+        this.metric = new JComboBox<>(
+            new String[]{
+                "Players",
+                "CPU %",
+                "Heap MiB",
+                "Read B/s",
+                "Written B/s",
+                "Command p95 µs",
+                "Command maximum µs"
+            }
+        );
+        this.minutes = new JComboBox<>(RANGE_MINUTES);
+        this.loading = new AtomicBoolean();
+        this.status = new JLabel("Choose a range and Load. Points preserve CPU peaks when downsampled.");
+        this.points = List.of();
         var controls = new JPanel();
         controls.add(metric);
         controls.add(new JLabel("Minutes"));

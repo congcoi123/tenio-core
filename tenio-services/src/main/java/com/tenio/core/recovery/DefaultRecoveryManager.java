@@ -67,11 +67,12 @@ public final class DefaultRecoveryManager implements RecoveryManager {
     private static final long SHUTDOWN_TIMEOUT_SECONDS = 5;
 
     private static final SecureRandom RANDOM = new SecureRandom();
+
     private final RecoveryPolicy policy;
     private final Clock clock;
     private final BiConsumer<Player, BooleanSupplier> expiration;
-    private final Map<String, Entry> players = new HashMap<>();
-    private final Map<Player, Entry> identities = new IdentityHashMap<>();
+    private final Map<String, Entry> players;
+    private final Map<Player, Entry> identities;
     private final int maxPlayers;
     private final int maxReplayBytes;
     private final int maxReplayEvents;
@@ -93,9 +94,9 @@ public final class DefaultRecoveryManager implements RecoveryManager {
     /**
      * Creates an authority with an injectable clock for deterministic expiry testing.
      *
-     * @param policy application recovery policy
+     * @param policy     application recovery policy
      * @param expiration expired player cleanup
-     * @param clock clock used for retention and replay expiry
+     * @param clock      clock used for retention and replay expiry
      */
     public DefaultRecoveryManager(RecoveryPolicy policy, Consumer<Player> expiration, Clock clock) {
         this(policy, clock, afterExpiry(expiration));
@@ -104,12 +105,14 @@ public final class DefaultRecoveryManager implements RecoveryManager {
     /**
      * Creates an authority whose runtime coordinates expiry with Player attachment.
      *
-     * @param policy application recovery policy
-     * @param clock clock used for retention and replay expiry
+     * @param policy     application recovery policy
+     * @param clock      clock used for retention and replay expiry
      * @param expiration runtime callback receiving the Player and exact expiry commit
      */
     public DefaultRecoveryManager(RecoveryPolicy policy, Clock clock,
                                   BiConsumer<Player, BooleanSupplier> expiration) {
+        this.players = new HashMap<>();
+        this.identities = new IdentityHashMap<>();
         this.policy = Objects.requireNonNull(policy);
         this.expiration = Objects.requireNonNull(expiration);
         this.clock = Objects.requireNonNull(clock);
@@ -120,10 +123,10 @@ public final class DefaultRecoveryManager implements RecoveryManager {
         maxReplayEvents = policy.maxReplayEvents();
         strategy = Objects.requireNonNull(policy.strategy());
         if (graceMillis <= 0
-                || replayAgeMillis <= 0
-                || maxPlayers <= 0
-                || maxReplayBytes <= 0
-                || maxReplayEvents <= 0) {
+            || replayAgeMillis <= 0
+            || maxPlayers <= 0
+            || maxReplayBytes <= 0
+            || maxReplayEvents <= 0) {
             throw new IllegalArgumentException("Recovery bounds must be positive");
         }
     }
@@ -132,6 +135,15 @@ public final class DefaultRecoveryManager implements RecoveryManager {
         var token = new byte[TOKEN_BYTES];
         RANDOM.nextBytes(token);
         return token;
+    }
+
+    private static BiConsumer<Player, BooleanSupplier> afterExpiry(Consumer<Player> listener) {
+        Objects.requireNonNull(listener, "expiration");
+        return (player, commit) -> {
+            if (commit.getAsBoolean()) {
+                listener.accept(player);
+            }
+        };
     }
 
     /**
@@ -227,8 +239,8 @@ public final class DefaultRecoveryManager implements RecoveryManager {
      * recovery policy independently of legacy retention. Unenrolled players use the caller's
      * retention decision. Explicit closes of enrolled players never fall back to legacy retention.
      *
-     * @param player the player whose connection closed
-     * @param reason the connection close reason
+     * @param player           the player whose connection closed
+     * @param reason           the connection close reason
      * @param retainUnenrolled the caller's retention decision when this player is not enrolled
      * @return whether the player should be retained; a closed recovery manager always returns false
      */
@@ -245,8 +257,8 @@ public final class DefaultRecoveryManager implements RecoveryManager {
             return true;
         }
         boolean eligible = reason == ConnectionDisconnectMode.LOST_IN_READ
-                || reason == ConnectionDisconnectMode.LOST_IN_WRITTEN
-                || reason == ConnectionDisconnectMode.EXCEPTION;
+            || reason == ConnectionDisconnectMode.LOST_IN_WRITTEN
+            || reason == ConnectionDisconnectMode.EXCEPTION;
         if (!eligible) {
             players.remove(entry.identity);
             identities.remove(player);
@@ -268,19 +280,19 @@ public final class DefaultRecoveryManager implements RecoveryManager {
     @Override
     public synchronized Claim claim(RecoveryPolicy.Credentials credentials) {
         if (closed
-                || credentials == null
-                || credentials.identity() == null
-                || credentials.token() == null
-                || credentials.token().length() > MAX_TOKEN_LENGTH) {
+            || credentials == null
+            || credentials.identity() == null
+            || credentials.token() == null
+            || credentials.token().length() > MAX_TOKEN_LENGTH) {
             return null;
         }
         Entry entry = players.get(credentials.identity());
         if (entry == null
-                || entry.claim != null
-                || entry.token == null
-                || expired(entry)
-                || credentials.lastSequence() < 0
-                || credentials.lastSequence() > entry.sequence) {
+            || entry.claim != null
+            || entry.token == null
+            || expired(entry)
+            || credentials.lastSequence() < 0
+            || credentials.lastSequence() > entry.sequence) {
             return null;
         }
         byte[] supplied;
@@ -294,7 +306,7 @@ public final class DefaultRecoveryManager implements RecoveryManager {
         }
         prune(entry);
         if (strategy == RecoveryPolicy.Strategy.REPLAY
-                && credentials.lastSequence() < entry.discardedThrough) {
+            && credentials.lastSequence() < entry.discardedThrough) {
             return null;
         }
         entry.token = null;
@@ -317,34 +329,34 @@ public final class DefaultRecoveryManager implements RecoveryManager {
             before = requireClaim(claim).sequence;
         }
         RecoveryPolicy.Snapshot snapshot = strategy == RecoveryPolicy.Strategy.REPLAY
-                ? null
-                : Objects.requireNonNull(policy.snapshot(claim.player(), before), "snapshot");
+            ? null
+            : Objects.requireNonNull(policy.snapshot(claim.player(), before), "snapshot");
         Message encoded = snapshot == null
-                ? null
-                : new Message(
-                snapshot.sequence(),
-                snapshot.data().getType(),
-                snapshot.data().toBinaries(),
-                clock.millis());
+            ? null
+            : new Message(
+            snapshot.sequence(),
+            snapshot.data().getType(),
+            snapshot.data().toBinaries(),
+            clock.millis());
         synchronized (this) {
             Entry entry = requireClaim(claim);
             prune(entry);
             long cursor = snapshot == null ? claim.credentials().lastSequence() : snapshot.sequence();
             if (cursor < entry.discardedThrough
-                    || cursor > entry.sequence
-                    || (strategy == RecoveryPolicy.Strategy.SNAPSHOT && cursor != entry.sequence)
-                    || (encoded != null && encoded.byteSize() > maxReplayBytes)) {
+                || cursor > entry.sequence
+                || (strategy == RecoveryPolicy.Strategy.SNAPSHOT && cursor != entry.sequence)
+                || (encoded != null && encoded.byteSize() > maxReplayBytes)) {
                 throw new IllegalStateException("Recovery snapshot/replay cursor no longer covered");
             }
             var replay = strategy == RecoveryPolicy.Strategy.SNAPSHOT
-                    ? List.<Message>of()
-                    : entry.events.stream().filter(event -> event.sequence() > cursor).toList();
+                ? List.<Message>of()
+                : entry.events.stream().filter(event -> event.sequence() > cursor).toList();
             entry.token = token();
             return new Result(
-                    Base64.getUrlEncoder().withoutPadding().encodeToString(entry.token),
-                    entry.sequence,
-                    encoded,
-                    replay
+                Base64.getUrlEncoder().withoutPadding().encodeToString(entry.token),
+                entry.sequence,
+                encoded,
+                replay
             );
         }
     }
@@ -463,15 +475,6 @@ public final class DefaultRecoveryManager implements RecoveryManager {
         }
     }
 
-    private static BiConsumer<Player, BooleanSupplier> afterExpiry(Consumer<Player> listener) {
-        Objects.requireNonNull(listener, "expiration");
-        return (player, commit) -> {
-            if (commit.getAsBoolean()) {
-                listener.accept(player);
-            }
-        };
-    }
-
     private boolean canExpire(Entry entry) {
         return entry.claim == null ? expired(entry) : clock.millis() - entry.claimedAt >= graceMillis;
     }
@@ -488,7 +491,7 @@ public final class DefaultRecoveryManager implements RecoveryManager {
 
     private void prune(Entry entry) {
         while (!entry.events.isEmpty()
-                && clock.millis() - entry.events.getFirst().recordedAt() >= replayAgeMillis) {
+            && clock.millis() - entry.events.getFirst().recordedAt() >= replayAgeMillis) {
             var removed = entry.events.remove();
             entry.bytes -= removed.byteSize();
             entry.discardedThrough = removed.sequence();
@@ -529,9 +532,9 @@ public final class DefaultRecoveryManager implements RecoveryManager {
 
         final Player player;
         final String identity;
-        final ArrayDeque<Message> events = new ArrayDeque<>();
+        final ArrayDeque<Message> events;
         byte[] token;
-        long disconnectedAt = -1;
+        long disconnectedAt;
         long sequence;
         long discardedThrough;
         long bytes;
@@ -539,6 +542,8 @@ public final class DefaultRecoveryManager implements RecoveryManager {
         long claimedAt;
 
         Entry(Player player, String identity, byte[] token) {
+            this.events = new ArrayDeque<>();
+            this.disconnectedAt = -1;
             this.player = player;
             this.identity = identity;
             this.token = token;

@@ -53,11 +53,20 @@ final class CommandTiming {
      */
     private static final int SATURATED_BUCKET_INDEX = Long.SIZE - 2;
 
-    private final LongAdder completed = new LongAdder();
-    private final LongAdder failures = new LongAdder();
-    private final LongAdder total = new LongAdder();
-    private final AtomicLong maximum = new AtomicLong();
-    private final AtomicLongArray buckets = new AtomicLongArray(BUCKET_COUNT);
+    private final LongAdder completed;
+    private final LongAdder failures;
+    private final LongAdder total;
+    private final AtomicLong maximum;
+    private final AtomicLongArray buckets;
+
+    /** Creates empty counters and fixed duration histogram buckets. */
+    CommandTiming() {
+        this.completed = new LongAdder();
+        this.failures = new LongAdder();
+        this.total = new LongAdder();
+        this.maximum = new AtomicLong();
+        this.buckets = new AtomicLongArray(BUCKET_COUNT);
+    }
 
     void record(long nanos, boolean successful) {
         long duration = Math.max(0, nanos);

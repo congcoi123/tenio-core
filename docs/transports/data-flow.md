@@ -41,11 +41,10 @@ flowchart TD
     Login --> Response
     Handler --> Response
     Response --> Outbound["OutboundRouter<br/>select exact current or addressed endpoint"]
-    Outbound --> StreamQueue["StreamEndpoint<br/>bounded outbound queue + dispatcher"]
-    StreamQueue -->|reliable framed packet| StreamIO
-    StreamQueue -->|authenticated companion packet| DatagramIO
-    MessageWrite -->|authenticated companion packet| DatagramIO
-    Outbound --> MessageWrite["MessageEndpoint<br/>direct complete payload delivery"] --> MessageIO
+    Outbound --> Queue["ReliableOutboundRoute<br/>one bounded queue + dispatcher per reliable Connection"]
+    Queue -->|reliable framed packet| StreamIO
+    Queue -->|complete reliable message| MessageIO
+    Queue -->|authenticated companion packet| DatagramIO
 ```
 
 HTTP and Cluster are separate services, not Player delivery paths. An HTTP
@@ -123,24 +122,24 @@ flowchart TD
     B -->|Connection response| C["Address exact physical Connection<br/>including final control response"]
     P --> Route{"DeliveryRoute before dispatch"}
     C --> Route
-    Route -->|reliable| K{"Exact reliable endpoint kind"}
-    K -->|Stream| Q["Bounded Stream outbound queue<br/>capacity / policy / replace / expiry"]
-    K -->|Message| M["Complete message<br/>channel writability and send"]
-    Route -->|Datagram available| Owner{"Current reliable owner"}
-    Owner -->|Stream| Q
-    Owner -->|Message| D
+    Route -->|reliable| K["Exact reliable endpoint"]
+    K --> Q["Connection-owned outbound queue<br/>capacity / policy / replace / expiry"]
+    Route -->|Datagram available| Owner["Exact current reliable owner"]
+    Owner --> Q
     Route -->|Datagram-only unavailable| Skip["Skip recipient"]
     Route -->|prefer Datagram, unavailable| K
     Q --> Claim["OutboundQueueDispatcher<br/>claim one packet"]
     Claim --> Type{"Packet delivery kind"}
     Type -->|reliable Stream| Frame["StreamPacketEncoder<br/>length-prefixed wire packet"]
     Frame --> Write["Ordered provider write<br/>retain partial buffer"]
+    Type -->|reliable Message| M["Provider complete-message write"]
     Type -->|Datagram| D["Encode complete packet<br/>verify exact DatagramConnection / peer"]
     D --> U["Provider DatagramSender"]
     Write --> Done["Local completion / accounting"]
     U --> Done
     M --> Done
     Write -->|terminal failure| Close["Retire exact failed connection"]
+    M -->|terminal failure| Close
     D -->|unavailable or send failure| Drops["Count local drop<br/>keep reliable connection"]
 ```
 
@@ -148,16 +147,15 @@ flowchart TD
 - `PREFER_DATAGRAM` selects a usable authenticated companion or the reliable
   route before dispatch. `DATAGRAM_ONLY` skips recipients without a usable
   Datagram route.
-- Stream outbound queue policy and delivery options govern queued packets.
-  A writer-claimed packet cannot be replaced. Message sends currently use
-  the provider channel directly, with its own writability/backpressure checks;
-  they do not inherit Stream queue replacement and expiry semantics.
+- Stream and Message connections use identical per-connection queue capacity, policy,
+  replacement and expiry. A writer-claimed packet cannot be replaced.
+  Each route permits one in-flight write and advances on local provider completion.
 - Reliable write completion is local transport completion, not a remote
   application acknowledgement. A failed or uncertain send is not replayed
   through another path. A final reliable packet addresses the exact physical
   connection and closes it through its owning endpoint.
-- A Message owner offers Datagram-only responses directly through its authenticated companion sender;
-  Stream owners retain their ordered outbound queues. Neither failure reroutes the packet.
+- Both reliable owners queue Datagram-only responses for their authenticated companion sender.
+  A failed Datagram attempt is counted locally and never reroutes or closes the reliable connection.
 - DatagramConnection instances are scoped to one current physical ReliableConnection, eligible
   named reliable listener and immutable validated peer. A replacement binding invalidates
   the old association; the new one must authenticate separately.

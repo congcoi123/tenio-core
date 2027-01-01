@@ -78,15 +78,15 @@ public final class RuntimeResponse implements Response, ConnectionResponse, Outb
     private Collection<Player> disconnectedPlayers;
     private Collection<ReliableConnection> reliableConnections;
     private Collection<ReliableConnection> datagramConnections;
-    private final List<ReliableConnection> explicitConnections = new ArrayList<>();
-    private final List<Address> addresses = new ArrayList<>();
-    private final Map<PlayerIncarnation, Address> logicalAddresses = new IdentityHashMap<>();
-    private final Map<Player, Address> unassociatedAddresses = new IdentityHashMap<>();
-    private final Map<ReliableConnection, Resolved> resolvedOwners = new IdentityHashMap<>();
-    private final Map<Player, Address> preparedOffline = new IdentityHashMap<>();
+    private final List<ReliableConnection> explicitConnections;
+    private final List<Address> addresses;
+    private final Map<PlayerIncarnation, Address> logicalAddresses;
+    private final Map<Player, Address> unassociatedAddresses;
+    private final Map<ReliableConnection, Resolved> resolvedOwners;
+    private final Map<Player, Address> preparedOffline;
     private PlayerLifecycleManager preparedManager;
     private DeliveryOptions deliveryOptions;
-    private DeliveryRoute deliveryRoute = DeliveryRoute.RELIABLE;
+    private DeliveryRoute deliveryRoute;
     private boolean encrypted;
 
     /**
@@ -94,6 +94,13 @@ public final class RuntimeResponse implements Response, ConnectionResponse, Outb
      *
      */
     public RuntimeResponse() {
+        this.explicitConnections = new ArrayList<>();
+        this.addresses = new ArrayList<>();
+        this.logicalAddresses = new IdentityHashMap<>();
+        this.unassociatedAddresses = new IdentityHashMap<>();
+        this.resolvedOwners = new IdentityHashMap<>();
+        this.preparedOffline = new IdentityHashMap<>();
+        this.deliveryRoute = DeliveryRoute.RELIABLE;
         // Construct an empty response. No network or logical ownership lookup occurs until addressing.
     }
 

@@ -26,6 +26,7 @@ package com.tenio.core.entity.internal;
 
 import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.connection.ReliableConnection;
+
 import java.util.Objects;
 import java.util.Optional;
 
@@ -41,57 +42,57 @@ import java.util.Optional;
  */
 public interface PlayerOwnership extends Player {
 
-  /**
-   * Requires a player capable of participating in framework ownership transactions.
-   *
-   * @param player application-approved player
-   * @return the same player with its ownership capability
-   * @throws IllegalArgumentException if the player exposes metadata only
-   * @throws NullPointerException if the player is null
-   */
-  static PlayerOwnership require(Player player) {
-    Objects.requireNonNull(player, "player");
-    if (player instanceof PlayerOwnership ownership) {
-      return ownership;
+    /**
+     * Requires a player capable of participating in framework ownership transactions.
+     *
+     * @param player application-approved player
+     * @return the same player with its ownership capability
+     * @throws IllegalArgumentException if the player exposes metadata only
+     * @throws NullPointerException     if the player is null
+     */
+    static PlayerOwnership require(Player player) {
+        Objects.requireNonNull(player, "player");
+        if (player instanceof PlayerOwnership ownership) {
+            return ownership;
+        }
+        throw new IllegalArgumentException("Player has no incarnation ownership capability");
     }
-    throw new IllegalArgumentException("Player has no incarnation ownership capability");
-  }
 
-  /**
-   * Retrieves the framework-owned incarnation without exposing it through Player.
-   *
-   * @return the retained incarnation, or empty outside authenticated lifecycle
-   * @since 2.0.0
-   */
-  Optional<PlayerIncarnation> getIncarnation();
+    /**
+     * Reads the current incarnation from a framework player, if available.
+     *
+     * @param player the player being inspected
+     * @return the exact incarnation, or empty for a metadata-only player
+     * @since 2.0.0
+     */
+    static Optional<PlayerIncarnation> incarnationOf(Player player) {
+        return player instanceof PlayerOwnership ownership ? ownership.getIncarnation() : Optional.empty();
+    }
 
-  /**
-   * Reads the current incarnation from a framework player, if available.
-   *
-   * @param player the player being inspected
-   * @return the exact incarnation, or empty for a metadata-only player
-   * @since 2.0.0
-   */
-  static Optional<PlayerIncarnation> incarnationOf(Player player) {
-    return player instanceof PlayerOwnership ownership ? ownership.getIncarnation() : Optional.empty();
-  }
+    /**
+     * Retrieves the framework-owned incarnation without exposing it through Player.
+     *
+     * @return the retained incarnation, or empty outside authenticated lifecycle
+     * @since 2.0.0
+     */
+    Optional<PlayerIncarnation> getIncarnation();
 
-  /**
-   * Publishes or clears the exact incarnation reference. Intended for runtime ownership
-   * management, not for authenticating a player or changing a physical connection.
-   *
-   * @param expected the current reference, or null when no incarnation is published
-   * @param replacement the new reference, or null to clear the expected reference
-   * @return whether the expected reference was replaced
-   * @since 2.0.0
-   */
-  boolean compareAndSetIncarnation(PlayerIncarnation expected, PlayerIncarnation replacement);
+    /**
+     * Publishes or clears the exact incarnation reference. Intended for runtime ownership
+     * management, not for authenticating a player or changing a physical connection.
+     *
+     * @param expected    the current reference, or null when no incarnation is published
+     * @param replacement the new reference, or null to clear the expected reference
+     * @return whether the expected reference was replaced
+     * @since 2.0.0
+     */
+    boolean compareAndSetIncarnation(PlayerIncarnation expected, PlayerIncarnation replacement);
 
-  /**
-   * Associates a connection with the player.
-   *
-   * @param connection the associated physical {@link ReliableConnection}
-   * @since 2.0.0
-   */
-  void setConnection(ReliableConnection connection);
+    /**
+     * Associates a connection with the player.
+     *
+     * @param connection the associated physical {@link ReliableConnection}
+     * @since 2.0.0
+     */
+    void setConnection(ReliableConnection connection);
 }

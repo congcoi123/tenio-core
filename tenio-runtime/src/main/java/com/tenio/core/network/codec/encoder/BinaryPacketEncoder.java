@@ -117,7 +117,9 @@ public final class BinaryPacketEncoder extends SystemLogger {
         try {
           binaries = encryptor.encrypt(binaries);
         } catch (Exception exception) {
-          error(exception);
+          if (isErrorEnabled()) {
+            error(exception);
+          }
           needsEncrypted = false;
         }
       } else {
@@ -134,7 +136,9 @@ public final class BinaryPacketEncoder extends SystemLogger {
           binaries = compressor.compress(binaries);
           needsCompressed = true;
         } catch (Exception exception) {
-          error(exception);
+          if (isErrorEnabled()) {
+            error(exception);
+          }
         }
       } else {
         throw new IllegalStateException("Expected the interface BinaryPacketCompressor was " +

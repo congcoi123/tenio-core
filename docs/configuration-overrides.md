@@ -124,6 +124,8 @@ loopback for TCP/UDP/WebSocket. The optional HTTP service is disabled.
             <Property name="max-concurrent-admissions">256</Property>
             <Property name="max-pending-player-commands">100</Property>
             <Property name="max-pending-room-commands">64</Property>
+            <!-- Outbound packet count per reliable Connection, including its Datagram companion
+                 and in-flight head. 0 removes the packet-count bound. -->
             <Property name="max-connection-response-queue-size">100</Property>
 
             <Property name="keep-player-on-disconnection">false</Property>
@@ -481,17 +483,16 @@ and stale-owner protection.
 ## Connection queues
 
 Path: `Server/Configuration/Properties/Property`. These settings operate
-on connection-owned bounded service queues where that transport uses the queue;
-the direct reliable Message-channel output bypasses the enhanced queued
-delivery semantics. See [Queued delivery](../docs/framework-services.md)
+on each reliable connection's independent outbound queue, including its authenticated Datagram
+companion. Stream and Message use the same capacity and queued delivery policies. See [Queued delivery](../docs/framework-services.md)
 for delivery modes, expiry and admission policies.
 
 | Name | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
-| `max-connection-response-queue-size` | 100 | Integer >= 0, queued responses per connection | Bound queued outbound responses. 0 removes the configured queue size restriction. |
+| `max-connection-response-queue-size` | 100 | Integer >= 0, queued responses per connection | Bound queued outbound responses (including the writer-claimed head). 0 removes the configured packet-count restriction. |
 
-Queue capacity is a message count, not a byte budget and not a throughput
-guarantee. An unrestricted queue can grow with a stalled consumer; prefer
+The configured queue capacity is a packet count, including an in-flight packet until local completion.
+Delivery options can additionally enable the queued-payload byte bound. Neither guarantees throughput. An unrestricted queue can grow with a stalled consumer; prefer
 bounded queues. A warning does not raise capacity or guarantee that a message
 was sent. Reaching capacity triggers the applicable queue admission policy.
 Actual non-silent capacity or policy rejections warn at most once per connection

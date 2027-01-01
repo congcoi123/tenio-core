@@ -109,7 +109,7 @@ public final class Server extends SystemLogger {
     private ClusterActivation cluster;
     private final RoomManager roomManager;
     private final PlayerManager playerManager;
-    private final PlayerLifecycleManager playerLifecycle = new PlayerLifecycleManager();
+    private final PlayerLifecycleManager playerLifecycle;
     private final ChannelManager channelManager;
     private final DatagramChannelManager datagramChannelManager;
     private final ConnectionLifecycle connectionLifecycle;
@@ -126,13 +126,16 @@ public final class Server extends SystemLogger {
     private ClientCommandManager clientCommandManager;
     private SystemCommandManager systemCommandManager;
     private Configuration configuration;
-    private Map<String, ConfiguredStreamListener> namedStreamListeners = Map.of();
-    private Map<String, ConfiguredMessageListener> configuredMessageListeners = Map.of();
+    private Map<String, ConfiguredStreamListener> namedStreamListeners;
+    private Map<String, ConfiguredMessageListener> configuredMessageListeners;
     private AdminWindow adminWindow;
     private long startedTime;
     private String serverName;
 
     private Server() {
+        this.playerLifecycle = new PlayerLifecycleManager();
+        this.namedStreamListeners = Map.of();
+        this.configuredMessageListeners = Map.of();
         eventManager = new EventManager();
         roomManager = new RoomManager(eventManager);
         playerManager = new PlayerManager(eventManager);

@@ -58,6 +58,9 @@ public class CoreConfiguration extends CommonConfiguration {
    * Creates configuration storage for a Core configuration implementation.
    */
   public CoreConfiguration() {
+    this.configuredStreams = Map.of();
+    this.configuredDatagrams = Map.of();
+    this.configuredMessages = Map.of();
   }
 
   /**
@@ -82,9 +85,9 @@ public class CoreConfiguration extends CommonConfiguration {
   public final Element clusterConfiguration() {
     return cluster == null ? null : (Element) cluster.cloneNode(true);
   }
-  private Map<String, ConfiguredStreamListener> configuredStreams = Map.of();
-  private Map<String, NamedDatagramPlan> configuredDatagrams = Map.of();
-  private Map<String, ConfiguredMessageListener> configuredMessages = Map.of();
+  private Map<String, ConfiguredStreamListener> configuredStreams;
+  private Map<String, NamedDatagramPlan> configuredDatagrams;
+  private Map<String, ConfiguredMessageListener> configuredMessages;
   private boolean namedTransportPlan;
 
   /**

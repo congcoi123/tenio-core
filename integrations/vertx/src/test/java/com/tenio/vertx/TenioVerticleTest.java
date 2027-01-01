@@ -91,8 +91,14 @@ class TenioVerticleTest {
     @EventHandler
     public static final class Observer implements EventServerInitialization, EventServerTeardown {
 
-        private final AtomicBoolean startedOnWorker = new AtomicBoolean();
-        private final AtomicBoolean stoppedOnWorker = new AtomicBoolean();
+        private final AtomicBoolean startedOnWorker;
+        private final AtomicBoolean stoppedOnWorker;
+
+        /** Creates the host lifecycle observation state. */
+        public Observer() {
+            this.startedOnWorker = new AtomicBoolean();
+            this.stoppedOnWorker = new AtomicBoolean();
+        }
 
         @Override
         public void onServerInitialization(String serverName) {

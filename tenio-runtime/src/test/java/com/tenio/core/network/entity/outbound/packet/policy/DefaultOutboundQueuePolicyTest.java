@@ -53,9 +53,10 @@ class DefaultOutboundQueuePolicyTest {
      * Creates a test instance for JUnit.
      */
     DefaultOutboundQueuePolicyTest() {
+        this.policy = new DefaultOutboundQueuePolicy();
     }
 
-    private final DefaultOutboundQueuePolicy policy = new DefaultOutboundQueuePolicy();
+    private final DefaultOutboundQueuePolicy policy;
 
     /**
      * Tests transport determines admission for every mode.

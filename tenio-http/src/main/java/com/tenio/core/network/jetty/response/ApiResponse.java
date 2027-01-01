@@ -27,6 +27,7 @@ package com.tenio.core.network.jetty.response;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tenio.common.logger.SystemLogger;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
@@ -40,6 +41,8 @@ import java.util.Map;
 public final class ApiResponse {
 
   private static final ObjectMapper objectMapper = new ObjectMapper();
+  /** Shared diagnostic logger; not an instance JSON property. */
+  private static final ResponseLogger LOGGER = new ResponseLogger();
 
   private final String timestamp;
   private String status;
@@ -60,12 +63,7 @@ public final class ApiResponse {
     var apiResponse = new ApiResponse();
     apiResponse.status = "success";
     apiResponse.data = data;
-    try {
-      return objectMapper.writeValueAsString(apiResponse);
-    } catch (JsonProcessingException exception) {
-      exception.printStackTrace();
-    }
-    return null;
+    return serialize(apiResponse);
   }
 
   /**
@@ -78,12 +76,7 @@ public final class ApiResponse {
     var apiResponse = new ApiResponse();
     apiResponse.status = "error";
     apiResponse.error = error;
-    try {
-      return objectMapper.writeValueAsString(apiResponse);
-    } catch (JsonProcessingException exception) {
-      exception.printStackTrace();
-    }
-    return null;
+    return serialize(apiResponse);
   }
 
   /**
@@ -96,12 +89,27 @@ public final class ApiResponse {
     var apiResponse = new ApiResponse();
     apiResponse.status = "no-content";
     apiResponse.data = data;
+    return serialize(apiResponse);
+  }
+
+  private static String serialize(ApiResponse response) {
     try {
-      return objectMapper.writeValueAsString(apiResponse);
+      return objectMapper.writeValueAsString(response);
     } catch (JsonProcessingException exception) {
-      exception.printStackTrace();
+      if (LOGGER.isErrorEnabled()) {
+        LOGGER.error("HTTP response serialization failed: ", exception.getClass().getSimpleName());
+      }
+      return null;
     }
-    return null;
+  }
+
+  /**
+   * Dedicated logger kept separate from the JSON response properties.
+   */
+  private static final class ResponseLogger extends SystemLogger {
+    /** Creates the singleton response serialization logger. */
+    private ResponseLogger() {
+    }
   }
 
   /**

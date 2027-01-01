@@ -346,13 +346,22 @@ class OrderedReliablePacketWriterTest {
    * {@code write} operations.
    */
   private static final class ControlledStream implements ReliableStream {
-    private final List<Integer> started = new ArrayList<>();
-    private final List<CompletableFuture<Void>> pending = new ArrayList<>();
-    private final List<ByteBuffer> buffers = new ArrayList<>();
-    private IntConsumer onWrite = value -> { };
-    private Runnable onClose = () -> { };
+    private final List<Integer> started;
+    private final List<CompletableFuture<Void>> pending;
+    private final List<ByteBuffer> buffers;
+    private IntConsumer onWrite;
+    private Runnable onClose;
     private boolean closed;
     private int closeCalls;
+
+    /** Creates pending writes and buffers for the deterministic stream fixture. */
+    private ControlledStream() {
+      this.started = new ArrayList<>();
+      this.pending = new ArrayList<>();
+      this.buffers = new ArrayList<>();
+      this.onWrite = value -> { };
+      this.onClose = () -> { };
+    }
 
     @Override
     public StreamId id() {

@@ -91,8 +91,9 @@ public final class QualifiedFactoryFixtures {
      * Creates the factory fixture.
      */
     public Factory() {
+      this.shared = new ServiceImpl("default");
     }
-    private final ServiceImpl shared = new ServiceImpl("default");
+    private final ServiceImpl shared;
 
     /**
      * Supplies default service for the injection fixture.

@@ -28,6 +28,7 @@ import com.tenio.core.admin.OperationalHistory;
 import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
+
 import java.util.IdentityHashMap;
 import java.util.LinkedList;
 import java.util.Objects;
@@ -329,6 +330,34 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
     }
 
     /**
+     * Discards packets not yet leased by the writer, retaining its in-flight head.
+     * Used when replacing a connection so a final response can follow the existing write
+     * without invalidating the writer's acknowledgement.
+     */
+    public void discardPending() {
+        synchronized (queue) {
+            var iterator = queue.iterator();
+            boolean retained = false;
+            while (iterator.hasNext()) {
+                var packet = iterator.next();
+                if (packet == leasedPacket && !retained) {
+                    retained = true;
+                } else {
+                    iterator.remove();
+                    if (delivery != null) {
+                        forget(packet);
+                    }
+                }
+            }
+            claimed = leasedPacket;
+            snapshotSize = queue.size();
+            if (monitor != null) {
+                updatePressure();
+            }
+        }
+    }
+
+    /**
      * Clears all packets from the queue.
      */
     public void clear() {
@@ -396,7 +425,7 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
 
     private boolean removable(Packet packet) {
         return packet != claimed && packet != leasedPacket
-                && !packet.isFragmented() && !packet.isMarkedAsLast();
+            && !packet.isFragmented() && !packet.isMarkedAsLast();
     }
 
     private void purgeExpired() {
@@ -424,10 +453,10 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
         purgeExpired();
         var options = packet.getDeliveryOptions();
         if (options != null
-                && packet.getDeliveryDeadlineNanos() != 0
-                && System.nanoTime() - packet.getDeliveryDeadlineNanos() >= 0
-                && !packet.isMarkedAsLast()
-                && !packet.isFragmented()) {
+            && packet.getDeliveryDeadlineNanos() != 0
+            && System.nanoTime() - packet.getDeliveryDeadlineNanos() >= 0
+            && !packet.isMarkedAsLast()
+            && !packet.isFragmented()) {
             if (monitor != null && monitor.diagnostics) {
                 delivery.expired++;
             }
@@ -435,15 +464,15 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
         }
         Packet replacement = null;
         if (options != null
-                && options.mode() == DeliveryOptions.Mode.REPLACEABLE
-                && !packet.isMarkedAsLast()) {
+            && options.mode() == DeliveryOptions.Mode.REPLACEABLE
+            && !packet.isMarkedAsLast()) {
             for (var pending : queue) {
                 var previous = pending.getDeliveryOptions();
                 if (removable(pending)
-                        && previous != null
-                        && previous.mode() == options.mode()
-                        && options.key().equals(previous.key())
-                        && packet.getTransportKind() == pending.getTransportKind()) {
+                    && previous != null
+                    && previous.mode() == options.mode()
+                    && options.key().equals(previous.key())
+                    && packet.getTransportKind() == pending.getTransportKind()) {
                     replacement = pending;
                     break;
                 }
@@ -453,7 +482,7 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
         long replacedBytes = replacement == null ? 0 : delivery.sizes.get(replacement);
         int finalSize = queue.size() + (replacement == null ? 1 : 0);
         boolean capacityExceeded = finalSize > maxSize
-                || (delivery.maximumBytes > 0 && delivery.bytes - replacedBytes + packetBytes > delivery.maximumBytes);
+            || (delivery.maximumBytes > 0 && delivery.bytes - replacedBytes + packetBytes > delivery.maximumBytes);
         int position = replacement == null ? -1 : ((LinkedList<Packet>) queue).indexOf(replacement);
         if (replacement != null) {
             queue.remove(replacement);
@@ -467,9 +496,9 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
                 }
                 snapshotSize = queue.size();
                 if (capacityExceeded && options != null
-                        && options.mode() == DeliveryOptions.Mode.BEST_EFFORT
-                        && !packet.isMarkedAsLast()
-                        && monitor != null && monitor.diagnostics) {
+                    && options.mode() == DeliveryOptions.Mode.BEST_EFFORT
+                    && !packet.isMarkedAsLast()
+                    && monitor != null && monitor.diagnostics) {
                     delivery.bestEffortDrops++;
                 }
                 return reject(capacityExceeded, decision == Decision.REJECT_SILENTLY);
@@ -524,10 +553,10 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
             }
             boolean diagnostics = monitor != null && monitor.diagnostics;
             return new DeliveryStatistics(
-                    delivery.bytes,
-                    diagnostics ? delivery.expired : -1,
-                    diagnostics ? delivery.replaced : -1,
-                    diagnostics ? delivery.bestEffortDrops : -1
+                delivery.bytes,
+                diagnostics ? delivery.expired : -1,
+                diagnostics ? delivery.replaced : -1,
+                diagnostics ? delivery.bestEffortDrops : -1
             );
         }
     }
@@ -559,7 +588,7 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
             }
             if (monitor.history != null) {
                 monitor.history.record(monitor.id, monitor.transport, next ? OperationalHistory.Kind.PRESSURE_START
-                        : OperationalHistory.Kind.PRESSURE_END, "outbound queue 80% threshold");
+                    : OperationalHistory.Kind.PRESSURE_END, "outbound queue 80% threshold");
             }
         }
     }
@@ -567,47 +596,10 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
     @Override
     public String toString() {
         return "OutboundQueue{" +
-                "outboundQueuePolicyType=" + (outboundQueuePolicy == null ? null : outboundQueuePolicy.getClass().getName()) +
-                ", maxSize=" + maxSize +
-                ", snapshotSize=" + snapshotSize +
-                '}';
-    }
-
-    /**
-     * Tracks queue pressure, high-water mark, drop counters and diagnostic history.
-     */
-    private static final class Monitor {
-
-        final boolean diagnostics;
-        final OperationalHistory history;
-        final long id;
-        final String transport;
-        int highWater;
-        long fullDrops;
-        long policyDrops;
-        boolean pressured;
-        long pressureSince;
-
-        Monitor(boolean diagnostics, OperationalHistory history, long id, String transport) {
-            this.diagnostics = diagnostics;
-            this.history = history;
-            this.id = id;
-            this.transport = transport;
-        }
-    }
-
-    /**
-     * Accounts queued delivery bytes and replaceable or expired messages.
-     */
-    private static final class Delivery {
-
-        final IdentityHashMap<Packet, Integer> sizes = new IdentityHashMap<>();
-        final IdentityHashMap<Packet, Integer> references = new IdentityHashMap<>();
-        long maximumBytes = DEFAULT_QUEUE_BYTES;
-        long bytes;
-        long expired;
-        long replaced;
-        long bestEffortDrops;
+            "outboundQueuePolicyType=" + (outboundQueuePolicy == null ? null : outboundQueuePolicy.getClass().getName()) +
+            ", maxSize=" + maxSize +
+            ", snapshotSize=" + snapshotSize +
+            '}';
     }
 
     /**
@@ -639,6 +631,7 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
      * while retaining the same capacity or policy drop counters.
      */
     public enum Admission {
+
         /**
          * Queued successfully.
          */
@@ -693,6 +686,52 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
     }
 
     /**
+     * Tracks queue pressure, high-water mark, drop counters and diagnostic history.
+     */
+    private static final class Monitor {
+
+        final boolean diagnostics;
+        final OperationalHistory history;
+        final long id;
+        final String transport;
+        int highWater;
+        long fullDrops;
+        long policyDrops;
+        boolean pressured;
+        long pressureSince;
+
+        Monitor(boolean diagnostics, OperationalHistory history, long id, String transport) {
+            this.diagnostics = diagnostics;
+            this.history = history;
+            this.id = id;
+            this.transport = transport;
+        }
+    }
+
+    /**
+     * Accounts queued delivery bytes and replaceable or expired messages.
+     */
+    private static final class Delivery {
+
+        final IdentityHashMap<Packet, Integer> sizes;
+        final IdentityHashMap<Packet, Integer> references;
+        long maximumBytes;
+        long bytes;
+        long expired;
+        long replaced;
+        long bestEffortDrops;
+
+        /**
+         * Creates independent packet delivery accounting maps and the initial byte bound.
+         */
+        private Delivery() {
+            this.sizes = new IdentityHashMap<>();
+            this.references = new IdentityHashMap<>();
+            this.maximumBytes = DEFAULT_QUEUE_BYTES;
+        }
+    }
+
+    /**
      * A snapshot of outbound queue occupancy, packet drops, and pressure.
      *
      * @param depth             the last recorded number of packets in the queue
@@ -707,15 +746,16 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
      *                          pressure began, or {@code 0} if the queue is below the pressure threshold or pressure
      *                          tracking is unavailable
      */
-    public record Statistics(int depth, int capacity, int highWater, long fullDrops, long policyDrops, long pressureAgeMillis) {
+    public record Statistics(int depth, int capacity, int highWater, long fullDrops, long policyDrops,
+                             long pressureAgeMillis) {
     }
 
     /**
      * Queued bytes and additional policy outcomes; counters are -1 without monitor diagnostics.
      *
-     * @param queuedBytes current bytes awaiting delivery
-     * @param expired number of queued messages removed when their deadlines elapsed
-     * @param replaced number of queued messages superseded by newer messages
+     * @param queuedBytes     current bytes awaiting delivery
+     * @param expired         number of queued messages removed when their deadlines elapsed
+     * @param replaced        number of queued messages superseded by newer messages
      * @param bestEffortDrops number of best-effort writes dropped under congestion
      */
     public record DeliveryStatistics(long queuedBytes, long expired, long replaced, long bestEffortDrops) {

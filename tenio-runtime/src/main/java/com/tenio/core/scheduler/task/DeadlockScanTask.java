@@ -63,7 +63,7 @@ public final class DeadlockScanTask extends SystemLogger {
     if (threadIds != null && threadIds.length > 0) {
       var threads = new Thread[threadIds.length];
 
-      var logger = buildgen("\n");
+      var logger = new StringBuilder("\n");
 
       for (int i = 0; i < threads.length; ++i) {
         var threadInfo = threadMxBean.getThreadInfo(threadIds[i]);
@@ -88,7 +88,7 @@ public final class DeadlockScanTask extends SystemLogger {
       }
 
       if (isInfoEnabled()) {
-        info("DEADLOCKED THREAD DETECTOR", logger);
+        info("DEADLOCKED THREAD DETECTOR", logger.toString());
       }
     }
   }

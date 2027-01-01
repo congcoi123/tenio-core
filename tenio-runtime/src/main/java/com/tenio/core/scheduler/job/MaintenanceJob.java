@@ -46,6 +46,10 @@ public final class MaintenanceJob {
      * Creates the maintenance jobs before their services are configured.
      */
     public MaintenanceJob() {
+        this.emptyRooms = new AutoRemoveRoomTask();
+        this.idlePlayers = new AutoDisconnectPlayerTask();
+        this.orphanConnections = new AutoCleanOrphanConnectionTask();
+        this.primaryReceiveTimeout = new PrimaryConnectionReceiveTimeoutTask();
     }
 
     /**
@@ -65,15 +69,15 @@ public final class MaintenanceJob {
      */
     private static final int CLEAN_ORPHAN_CONNECTIONS_INTERVAL_SECONDS = 45;
 
-    private final AutoRemoveRoomTask emptyRooms = new AutoRemoveRoomTask();
-    private final AutoDisconnectPlayerTask idlePlayers = new AutoDisconnectPlayerTask();
-    private final AutoCleanOrphanConnectionTask orphanConnections = new AutoCleanOrphanConnectionTask();
+    private final AutoRemoveRoomTask emptyRooms;
+    private final AutoDisconnectPlayerTask idlePlayers;
+    private final AutoCleanOrphanConnectionTask orphanConnections;
 
     /**
      * Name of the scheduled primary-connection receive timeout scan.
      */
     private static final String PRIMARY_RECEIVE_TIMEOUT_TASK_NAME = "SCAN_PRIMARY_CONNECTION_RECEIVE_TIMEOUT";
-    private final PrimaryConnectionReceiveTimeoutTask primaryReceiveTimeout = new PrimaryConnectionReceiveTimeoutTask();
+    private final PrimaryConnectionReceiveTimeoutTask primaryReceiveTimeout;
 
     /**
      * Binds the information and scheduler used by the maintenance jobs.

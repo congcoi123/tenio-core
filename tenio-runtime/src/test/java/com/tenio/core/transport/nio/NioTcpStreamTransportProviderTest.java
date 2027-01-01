@@ -519,11 +519,12 @@ class NioTcpStreamTransportProviderTest {
    */
   private static final class Fixture implements AutoCloseable {
     private final NioTcpTransportServer server;
-    private final Socket peer = new Socket();
+    private final Socket peer;
     private final TransportConnection connection;
     private final ReliableStream stream;
 
     Fixture() throws Exception {
+      this.peer = new Socket();
       server = PROVIDER.createServer(new TransportServerConfig("127.0.0.1", 0, Map.of()));
       var accepted = new LinkedBlockingQueue<TransportConnection>();
       server.setListener(new TransportListener() {

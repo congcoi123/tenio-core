@@ -63,7 +63,7 @@ public final class ManagedTransportEndpoint {
   private final String providerId;
   private final TransportServerConfig config;
   private final TransportListener listener;
-  private State state = State.NEW;
+  private State state;
   private TransportServer server;
   private Operation startup;
   private Operation shutdown;
@@ -78,6 +78,7 @@ public final class ManagedTransportEndpoint {
    */
   public ManagedTransportEndpoint(TransportRegistry registry, String providerId,
                                   TransportServerConfig config, TransportListener listener) {
+    this.state = State.NEW;
     this.registry = Objects.requireNonNull(registry, "registry");
     this.providerId = Objects.requireNonNull(providerId, "providerId").trim();
     if (this.providerId.isEmpty()) {
@@ -211,8 +212,14 @@ public final class ManagedTransportEndpoint {
    * Provides a read-only completion view for a pending endpoint lifecycle operation.
    */
   private static final class Operation {
-    private final CompletableFuture<Void> result = new CompletableFuture<>();
-    private final CompletionStage<Void> view = result.minimalCompletionStage();
+    private final CompletableFuture<Void> result;
+    private final CompletionStage<Void> view;
+
+    /** Creates an independent endpoint completion result and its read-only view. */
+    private Operation() {
+      this.result = new CompletableFuture<>();
+      this.view = result.minimalCompletionStage();
+    }
 
     CompletionStage<Void> view() {
       return view;

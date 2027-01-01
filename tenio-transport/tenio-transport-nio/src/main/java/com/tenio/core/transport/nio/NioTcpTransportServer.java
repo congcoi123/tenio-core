@@ -60,10 +60,10 @@ public final class NioTcpTransportServer implements TransportServer {
     private final int readerBuffer;
     private final int writerBuffer;
     private final AcceptedConnectionFactory connectionFactory;
-    private final CompletableFuture<Void> started = new CompletableFuture<>();
-    private final CompletableFuture<Void> stopped = new CompletableFuture<>();
-    private final CompletionStage<Void> startView = started.minimalCompletionStage();
-    private final CompletionStage<Void> stopView = stopped.minimalCompletionStage();
+    private final CompletableFuture<Void> started;
+    private final CompletableFuture<Void> stopped;
+    private final CompletionStage<Void> startView;
+    private final CompletionStage<Void> stopView;
     private TransportListener listener;
     private Selector acceptSelector;
     private InetSocketAddress localAddress;
@@ -76,6 +76,10 @@ public final class NioTcpTransportServer implements TransportServer {
     }
 
     NioTcpTransportServer(TransportServerConfig config, AcceptedConnectionFactory connectionFactory) {
+        this.started = new CompletableFuture<>();
+        this.stopped = new CompletableFuture<>();
+        this.startView = started.minimalCompletionStage();
+        this.stopView = stopped.minimalCompletionStage();
         this.config = config;
         this.backlog = parseBacklog(config);
         acceptorBuffer = positiveOption(config, "acceptor-buffer-size");

@@ -489,8 +489,9 @@ public final class CircularDependenciesFixtures {
      * Creates the alias factory fixture.
      */
     public AliasFactory() {
+      this.shared = new AliasedProduct();
     }
-    private final AliasedProduct shared = new AliasedProduct();
+    private final AliasedProduct shared;
 
     /**
      * Supplies contract for the injection fixture.
