@@ -28,9 +28,10 @@ import com.tenio.common.logger.AbstractLogger;
 import com.tenio.core.http.HttpConstants;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.json.JSONObject;
+
 import java.io.BufferedReader;
 import java.io.IOException;
-import org.json.JSONObject;
 
 /**
  * The class provides utility methods to work with http request/response.
@@ -38,148 +39,151 @@ import org.json.JSONObject;
  * @since 0.5.0
  */
 public enum HttpUtility {
-  /**
-   * Singleton instance.
-   */
-  INSTANCE;
 
-  /**
-   * Character buffer size for reading HTTP bodies.
-   */
-  private static final int READ_BUFFER_CHARS = 1024;
+    /**
+     * Singleton instance.
+     */
+    INSTANCE;
 
-  /**
-   * The class cannot extend {@link AbstractLogger} for logging, so it is necessary to create a
-   * private logger instance
-   */
-  private final PrivateLogger logger;
+    /**
+     * Character buffer size for reading HTTP bodies.
+     */
+    private static final int READ_BUFFER_CHARS = 1024;
 
-  /** Creates the logger for the singleton HTTP utility. */
-  private HttpUtility() {
-    this.logger = new PrivateLogger();
-  }
+    /**
+     * The class cannot extend {@link AbstractLogger} for logging, so it is necessary to create a
+     * private logger instance
+     */
+    private final PrivateLogger logger;
 
-  /**
-   * Determines whether a header key is present in a request.
-   *
-   * @param request an instance of {@link HttpServletRequest}
-   * @param key     the checking {@link String} key
-   * @return {@code true} if the key is available in the request's header,
-   * {@code false} otherwise
-   */
-  public boolean hasHeaderKey(HttpServletRequest request, String key) {
-    var headerNames = request.getHeaderNames();
-    if (headerNames != null) {
-      while (headerNames.hasMoreElements()) {
-        if (headerNames.nextElement().equals(key)) {
-          return true;
-        }
-      }
+    /**
+     * Creates the logger for the singleton HTTP utility.
+     */
+    HttpUtility() {
+        this.logger = new PrivateLogger();
     }
-    return false;
-  }
 
-  /**
-   * Retrieves a JSON body from coming request.
-   *
-   * @param request a coming {@link HttpServletRequest}
-   * @return a {@link JSONObject} taken from the request
-   */
-  public JSONObject getBodyJson(HttpServletRequest request) {
-    var body = "{}";
-    if (hasBodyMethod(request.getMethod())) {
-      var builder = new StringBuilder();
-      BufferedReader bufferedReader = null;
+    private static boolean hasBodyMethod(String method) {
+        return switch (method) {
+            case "POST", "PUT", "DELETE" -> true;
+            default -> false;
+        };
+    }
 
-      try {
-        bufferedReader = request.getReader();
-        char[] charBuffer = new char[READ_BUFFER_CHARS];
-        int bytesRead;
-        while ((bytesRead = bufferedReader.read(charBuffer)) != -1) {
-          builder.append(charBuffer, 0, bytesRead);
-        }
-      } catch (IOException exception) {
-        if (logger.isErrorEnabled()) {
-          logger.error(exception);
-        }
-      } finally {
-        if (bufferedReader != null) {
-          try {
-            bufferedReader.close();
-          } catch (IOException exception) {
-            if (logger.isErrorEnabled()) {
-              logger.error(exception);
+    /**
+     * Determines whether a header key is present in a request.
+     *
+     * @param request an instance of {@link HttpServletRequest}
+     * @param key     the checking {@link String} key
+     * @return {@code true} if the key is available in the request's header,
+     * {@code false} otherwise
+     */
+    public boolean hasHeaderKey(HttpServletRequest request, String key) {
+        var headerNames = request.getHeaderNames();
+        if (headerNames != null) {
+            while (headerNames.hasMoreElements()) {
+                if (headerNames.nextElement().equals(key)) {
+                    return true;
+                }
             }
-          }
         }
-      }
-      body = builder.toString();
+        return false;
     }
-    return new JSONObject(body);
-  }
 
-  /**
-   * Retrieves a JSON body content of a request.
-   *
-   * @param request an instance of {@link HttpServletRequest}
-   * @return a JSON {@link String} contains the body content
-   */
-  public String getBodyText(HttpServletRequest request) {
-    var body = "";
-    if (hasBodyMethod(request.getMethod())) {
-      var builder = new StringBuilder();
-      BufferedReader bufferedReader = null;
+    /**
+     * Retrieves a JSON body from coming request.
+     *
+     * @param request a coming {@link HttpServletRequest}
+     * @return a {@link JSONObject} taken from the request
+     */
+    public JSONObject getBodyJson(HttpServletRequest request) {
+        var body = "{}";
+        if (hasBodyMethod(request.getMethod())) {
+            var builder = new StringBuilder();
+            BufferedReader bufferedReader = null;
 
-      try {
-        bufferedReader = request.getReader();
-        char[] charBuffer = new char[READ_BUFFER_CHARS];
-        int bytesRead;
-        while ((bytesRead = bufferedReader.read(charBuffer)) != -1) {
-          builder.append(charBuffer, 0, bytesRead);
-        }
-      } catch (IOException exception) {
-        if (logger.isErrorEnabled()) {
-          logger.error(exception);
-        }
-      } finally {
-        if (bufferedReader != null) {
-          try {
-            bufferedReader.close();
-          } catch (IOException exception) {
-            if (logger.isErrorEnabled()) {
-              logger.error(exception);
+            try {
+                bufferedReader = request.getReader();
+                char[] charBuffer = new char[READ_BUFFER_CHARS];
+                int bytesRead;
+                while ((bytesRead = bufferedReader.read(charBuffer)) != -1) {
+                    builder.append(charBuffer, 0, bytesRead);
+                }
+            } catch (IOException exception) {
+                if (logger.isErrorEnabled()) {
+                    logger.error(exception);
+                }
+            } finally {
+                if (bufferedReader != null) {
+                    try {
+                        bufferedReader.close();
+                    } catch (IOException exception) {
+                        if (logger.isErrorEnabled()) {
+                            logger.error(exception);
+                        }
+                    }
+                }
             }
-          }
+            body = builder.toString();
         }
-      }
-      body = builder.toString();
+        return new JSONObject(body);
     }
-    return body;
-  }
 
-  private static boolean hasBodyMethod(String method) {
-    return switch (method) {
-      case "POST", "PUT", "DELETE" -> true;
-      default -> false;
-    };
-  }
+    /**
+     * Retrieves a JSON body content of a request.
+     *
+     * @param request an instance of {@link HttpServletRequest}
+     * @return a JSON {@link String} contains the body content
+     */
+    public String getBodyText(HttpServletRequest request) {
+        var body = "";
+        if (hasBodyMethod(request.getMethod())) {
+            var builder = new StringBuilder();
+            BufferedReader bufferedReader = null;
 
-  /**
-   * Sends the request and gets the response.
-   *
-   * @param response   an instance of {@link HttpServletResponse}
-   * @param statusCode the HTTP status code
-   * @param payload    the sending payload data in {@link String}
-   */
-  public void sendResponseJson(HttpServletResponse response, int statusCode, String payload) {
-    response.setContentType(HttpConstants.CONTENT_TYPE_JSON);
-    response.setStatus(statusCode);
-    try {
-      response.getWriter().println(payload);
-    } catch (IOException exception) {
-      if (logger.isErrorEnabled()) {
-        logger.error(exception);
-      }
+            try {
+                bufferedReader = request.getReader();
+                char[] charBuffer = new char[READ_BUFFER_CHARS];
+                int bytesRead;
+                while ((bytesRead = bufferedReader.read(charBuffer)) != -1) {
+                    builder.append(charBuffer, 0, bytesRead);
+                }
+            } catch (IOException exception) {
+                if (logger.isErrorEnabled()) {
+                    logger.error(exception);
+                }
+            } finally {
+                if (bufferedReader != null) {
+                    try {
+                        bufferedReader.close();
+                    } catch (IOException exception) {
+                        if (logger.isErrorEnabled()) {
+                            logger.error(exception);
+                        }
+                    }
+                }
+            }
+            body = builder.toString();
+        }
+        return body;
     }
-  }
+
+    /**
+     * Sends the request and gets the response.
+     *
+     * @param response   an instance of {@link HttpServletResponse}
+     * @param statusCode the HTTP status code
+     * @param payload    the sending payload data in {@link String}
+     */
+    public void sendResponseJson(HttpServletResponse response, int statusCode, String payload) {
+        response.setContentType(HttpConstants.CONTENT_TYPE_JSON);
+        response.setStatus(statusCode);
+        try {
+            response.getWriter().println(payload);
+        } catch (IOException exception) {
+            if (logger.isErrorEnabled()) {
+                logger.error(exception);
+            }
+        }
+    }
 }

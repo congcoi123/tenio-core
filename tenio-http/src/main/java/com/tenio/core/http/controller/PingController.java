@@ -28,10 +28,11 @@ import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.bootstrap.annotation.RestController;
 import com.tenio.core.bootstrap.annotation.RestMapping;
 import com.tenio.core.http.HttpConstants;
-import com.tenio.core.network.jetty.response.ApiResponse;
+import com.tenio.core.http.response.ApiResponse;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
 import java.io.IOException;
 import java.io.Serial;
 import java.util.Map;
@@ -42,65 +43,65 @@ import java.util.Map;
 @RestController("ping")
 public class PingController extends SystemLogger {
 
-  /**
-   * Creates the controller for the HTTP liveness endpoint.
-   */
-  public PingController() {
-  }
+    /**
+     * Creates the controller for the HTTP liveness endpoint.
+     */
+    public PingController() {
+    }
 
-  /**
-   * A ping method.
-   *
-   * @return an instance of {@link HttpServlet}
-   */
-  @RestMapping
-  public HttpServlet doPing() {
-    return new HttpServlet() {
+    /**
+     * A ping method.
+     *
+     * @return an instance of {@link HttpServlet}
+     */
+    @RestMapping
+    public HttpServlet doPing() {
+        return new HttpServlet() {
 
-      @Serial
-      private static final long serialVersionUID = 2310114412199639230L;
+            @Serial
+            private static final long serialVersionUID = 2310114412199639230L;
 
-      @Override
-      protected void doGet(HttpServletRequest request, HttpServletResponse response) {
-        response.setContentType(HttpConstants.CONTENT_TYPE_JSON);
-        response.setStatus(HttpServletResponse.SC_OK);
-        try {
-          var json = ApiResponse.ok(Map.of("message", "PING PONG"));
-          response.getWriter().println(json);
-        } catch (IOException exception) {
-          if (isErrorEnabled()) {
-            error(exception);
-          }
-        }
-      }
-    };
-  }
+            @Override
+            protected void doGet(HttpServletRequest request, HttpServletResponse response) {
+                response.setContentType(HttpConstants.CONTENT_TYPE_JSON);
+                response.setStatus(HttpServletResponse.SC_OK);
+                try {
+                    var json = ApiResponse.ok(Map.of("message", "PING PONG"));
+                    response.getWriter().println(json);
+                } catch (IOException exception) {
+                    if (isErrorEnabled()) {
+                        error(exception);
+                    }
+                }
+            }
+        };
+    }
 
-  /**
-   * It is just another ping method.
-   *
-   * @return an instance of {@link HttpServlet}
-   */
-  @RestMapping("another")
-  public HttpServlet doAnotherPing() {
-    return new HttpServlet() {
+    /**
+     * It is just another ping method.
+     *
+     * @return an instance of {@link HttpServlet}
+     */
+    @RestMapping("another")
+    public HttpServlet doAnotherPing() {
+        return new HttpServlet() {
 
-      @Serial
-      private static final long serialVersionUID = 2310114412199639230L;
+            @Serial
+            private static final long serialVersionUID = 2310114412199639230L;
 
-      @Override
-      protected void doPost(HttpServletRequest request, HttpServletResponse response) {
-        response.setContentType(HttpConstants.CONTENT_TYPE_JSON);
-        response.setStatus(HttpServletResponse.SC_OK);
-        try {
-          var json = ApiResponse.ok(Map.of("message", "PING PONG ANOTHER"));
-          response.getWriter().println(json);
-        } catch (IOException exception) {
-          if (isErrorEnabled()) {
-            error(exception);
-          }
-        }
-      }
-    };
-  }
+            @Override
+            protected void doPost(HttpServletRequest request, HttpServletResponse response) {
+                response.setContentType(HttpConstants.CONTENT_TYPE_JSON);
+                response.setStatus(HttpServletResponse.SC_OK);
+                try {
+                    var json = ApiResponse.ok(Map.of("message", "PING PONG ANOTHER"));
+                    response.getWriter().println(json);
+                } catch (IOException exception) {
+                    if (isErrorEnabled()) {
+                        error(exception);
+                    }
+                }
+            }
+        };
+    }
 }

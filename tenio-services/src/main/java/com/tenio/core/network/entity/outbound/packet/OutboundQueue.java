@@ -29,7 +29,6 @@ import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueue
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy.Decision;
 
-
 import java.util.LinkedList;
 import java.util.Objects;
 import java.util.Queue;
@@ -60,29 +59,25 @@ import java.util.Queue;
 public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
 
     /**
+     * Default bound for queued packet bytes.
+     */
+    public static final int DEFAULT_QUEUE_BYTES = 1_048_576;
+    /**
      * Multiplier for expressing queue use as a percentage.
      */
     private static final int PERCENT_SCALE = 100;
-
     /**
      * Nanoseconds per millisecond for queue pressure age.
      */
     private static final long NANOS_PER_MILLISECOND = 1_000_000;
-
     /**
      * Multiplier for integral percentage comparisons without rounding.
      */
     private static final long PRESSURE_PERCENT_SCALE = 100L;
-
     /**
      * Queue utilization percentage at which pressure is reported.
      */
     private static final long PRESSURE_THRESHOLD_PERCENT = 80L;
-
-    /**
-     * Default bound for queued packet bytes.
-     */
-    public static final int DEFAULT_QUEUE_BYTES = 1_048_576;
 
     private final Queue<QueuedPacket> queue;
     private long queuedBytes;
@@ -103,6 +98,10 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
         maximumBytes = DEFAULT_QUEUE_BYTES;
     }
 
+    private static int payloadBytes(Packet packet) {
+        byte[] data = packet.getData();
+        return data == null ? 0 : data.length;
+    }
 
     /**
      * Retrieves the last-in packet in the queue.
@@ -424,11 +423,6 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
         return head == null ? null : head.packet();
     }
 
-    private static int payloadBytes(Packet packet) {
-        byte[] data = packet.getData();
-        return data == null ? 0 : data.length;
-    }
-
     private boolean exceedsByteLimit(int bytes, int credit) {
         return maximumBytes > 0 && bytes > maximumBytes - (queuedBytes - credit);
     }
@@ -437,9 +431,6 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
         queue.add(new QueuedPacket(packet, bytes));
         queuedBytes += bytes;
     }
-
-    /** One queued occurrence and its admitted logical payload charge. */
-    private record QueuedPacket(Packet packet, int bytes) { }
 
     private boolean removable(Packet packet) {
         return packet != claimed && packet != leasedPacket
@@ -705,6 +696,12 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
     }
 
     /**
+     * One queued occurrence and its admitted logical payload charge.
+     */
+    private record QueuedPacket(Packet packet, int bytes) {
+    }
+
+    /**
      * Tracks queue pressure, high-water mark, drop counters and diagnostic history.
      */
     private static final class Monitor {
@@ -732,7 +729,6 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
      */
     private static final class Delivery {
 
-
         long expired;
         long replaced;
         long bestEffortDrops;
@@ -741,7 +737,6 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
          * Creates independent packet delivery accounting maps and the initial byte bound.
          */
         private Delivery() {
-
         }
     }
 

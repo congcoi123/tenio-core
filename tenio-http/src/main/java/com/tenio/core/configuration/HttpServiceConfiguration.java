@@ -30,25 +30,27 @@ import com.tenio.core.http.HttpServiceProvider;
 /**
  * Identifies the validated HTTP servlet service independently of game listeners.
  *
- * @param name unique service name
- * @param port fixed HTTP port
+ * @param name     unique service name
+ * @param port     fixed HTTP port
  * @param provider stable provider identifier for diagnostics
- * @param factory validated HTTP service factory
+ * @param factory  validated HTTP service factory
  * @since 2.0.0
  */
 public record HttpServiceConfiguration(String name, int port, String provider,
                                        @JsonIgnore HttpServiceProvider factory) {
 
-  /**
-   * Highest valid HTTP listener port.
-   */
-  private static final int MAX_PORT = 65_535;
+    /**
+     * Highest valid HTTP listener port.
+     */
+    private static final int MAX_PORT = 65_535;
 
-  /** Rejects unnamed services, invalid ports and mismatched provider identities. */
-  public HttpServiceConfiguration {
-    if (name == null || name.isBlank() || port < 1 || port > MAX_PORT
-        || provider == null || factory == null || !provider.equals(factory.id())) {
-      throw new IllegalArgumentException("Expected a named HTTP service with a fixed port");
+    /**
+     * Rejects unnamed services, invalid ports and mismatched provider identities.
+     */
+    public HttpServiceConfiguration {
+        if (name == null || name.isBlank() || port < 1 || port > MAX_PORT
+            || provider == null || factory == null || !provider.equals(factory.id())) {
+            throw new IllegalArgumentException("Expected a named HTTP service with a fixed port");
+        }
     }
-  }
 }

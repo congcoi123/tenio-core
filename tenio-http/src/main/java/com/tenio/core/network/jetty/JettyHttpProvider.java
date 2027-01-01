@@ -34,17 +34,19 @@ import com.tenio.core.http.HttpServiceProvider;
  */
 public final class JettyHttpProvider implements HttpServiceProvider {
 
-  /** Creates an inactive provider factory for service discovery. */
-  public JettyHttpProvider() {
-  }
+    /**
+     * Creates an inactive provider factory for service discovery.
+     */
+    public JettyHttpProvider() {
+    }
 
-  @Override
-  public String id() {
-    return "jetty-http";
-  }
+    @Override
+    public String id() {
+        return "jetty-http";
+    }
 
-  @Override
-  public HttpService create() {
-    return new JettyHttp();
-  }
+    @Override
+    public HttpService create() {
+        return new JettyHttp();
+    }
 }

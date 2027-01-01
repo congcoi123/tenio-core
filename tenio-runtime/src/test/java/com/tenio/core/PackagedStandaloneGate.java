@@ -29,6 +29,8 @@ import com.tenio.core.configuration.HttpServiceConfiguration;
 import com.tenio.core.http.HttpService;
 import com.tenio.core.http.HttpServiceProvider;
 import com.tenio.core.http.HttpServiceProviders;
+import com.tenio.core.http.response.ApiResponse;
+import com.tenio.core.http.response.NoContent;
 import com.tenio.core.network.jetty.JettyHttpProvider;
 
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectMethod;
@@ -60,7 +62,7 @@ import com.tenio.core.network.entity.outbound.Response;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
 import com.tenio.core.network.entity.outbound.packet.DeliveryRoute;
 import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.jetty.engine.JettyHttpServer;
+import com.tenio.core.network.jetty.JettyHttp;
 import com.tenio.core.network.ingress.implement.StreamIngress;
 import com.tenio.core.recovery.DefaultRecoveryManager;
 import com.tenio.core.recovery.RecoveryManager;
@@ -129,7 +131,7 @@ public final class PackagedStandaloneGate {
                 "tenio-transport-spi", TransportProvider.class,
                 "tenio-transport-nio", NioTcpStreamTransportProvider.class,
                 "tenio-transport-websocket", NettyWebSocketServer.class,
-                "tenio-http", JettyHttpServer.class,
+                "tenio-http", JettyHttp.class,
                 "tenio-runtime", Network.class);
         for (var entry : origins.entrySet()) {
             Path module = entry.getKey().startsWith("tenio-transport-")
@@ -357,7 +359,7 @@ public final class PackagedStandaloneGate {
         Path httpJar = reactor.resolve("tenio-http/target/tenio-http-" + version + ".jar").toRealPath();
         for (Class<?> httpType : List.of(HttpServiceConfiguration.class, HttpService.class,
                 HttpServiceProvider.class, HttpServiceProviders.class, JettyHttpProvider.class,
-                JettyHttpServer.class)) {
+                JettyHttp.class, ApiResponse.class, NoContent.class)) {
             if (!httpJar.equals(Path.of(httpType.getProtectionDomain().getCodeSource()
                     .getLocation().toURI()).toRealPath())) {
                 throw new IllegalStateException("HTTP implementation loaded outside HTTP module: "
@@ -369,7 +371,10 @@ public final class PackagedStandaloneGate {
                 || httpProviders.get("jetty-http").getClass() != JettyHttpProvider.class) {
             throw new IllegalStateException("Packaged HTTP provider discovery failed");
         }
-        for (String retired : List.of("com.tenio.core.network.define.TransportType",
+        for (String retired : List.of("com.tenio.core.network.jetty.engine.JettyHttpServer",
+                "com.tenio.core.network.jetty.response.ApiResponse",
+                "com.tenio.core.network.jetty.response.NoContent",
+                "com.tenio.core.network.define.TransportType",
                 "com.tenio.core.network.LocalStagedTcp",
                 "com.tenio.core.transport.staging.StagedTcpPacketEndpoint",
                 "com.tenio.core.transport.legacy.protocol.LegacyTcpPacketEncoder",

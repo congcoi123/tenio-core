@@ -25,12 +25,15 @@ THE SOFTWARE.
 package com.tenio.core.cluster.tls;
 
 import com.tenio.core.cluster.ClusterPayload;
+
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Flow;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Supplier;
 
-/** Serializes subscriber callbacks and spends one demand credit per fresh snapshot. */
+/**
+ * Serializes subscriber callbacks and spends one demand credit per fresh snapshot.
+ */
 final class SnapshotSubscription implements Flow.Subscription {
 
     private final Flow.Subscriber<? super ClusterPayload> subscriber;

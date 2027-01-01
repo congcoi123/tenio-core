@@ -22,12 +22,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-package com.tenio.core.network.jetty.response;
+package com.tenio.core.http.response;
 
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 
 /**
- * This class helps create an empty json object, and is most used while forming a new response.
+ * This class helps create an empty JSON object, and is most used while forming a new response.
  *
  * @see ApiResponse
  * @since 0.5.0
@@ -35,9 +35,9 @@ import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 @JsonSerialize
 public class NoContent {
 
-  /**
-   * Creates an HTTP response with no body.
-   */
-  public NoContent() {
-  }
+    /**
+     * Creates an HTTP response with no body.
+     */
+    public NoContent() {
+    }
 }

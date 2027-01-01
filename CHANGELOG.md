@@ -4,6 +4,11 @@
 
 Local source version. Publication is pending.
 
+- Consolidate the internal Jetty HTTP server wrapper into the HTTP service implementation;
+  preserve named provider discovery, exact endpoint ownership and startup rollback.
+- Place JSON response types in `com.tenio.core.http.response`; update imports of
+  `ApiResponse` and `NoContent` to the provider-independent package.
+
 - Bound inbound Stream frame bodies before allocating assembly buffers and release completed or
   abandoned assembly. The default is 1 MiB. Applications that send larger encoded bodies must set
   `max-stream-frame-bytes` explicitly in the shared network settings.

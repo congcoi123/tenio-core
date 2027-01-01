@@ -31,15 +31,21 @@ package com.tenio.core.http;
  */
 public final class HttpConstants {
 
-  /** JSON content type for response bodies. */
-  public static final String CONTENT_TYPE_JSON = "application/json";
+    /**
+     * JSON content type for response bodies.
+     */
+    public static final String CONTENT_TYPE_JSON = "application/json";
 
-  /** HTML content type for response bodies. */
-  public static final String CONTENT_TYPE_TEXT = "text/html";
+    /**
+     * HTML content type for response bodies.
+     */
+    public static final String CONTENT_TYPE_TEXT = "text/html";
 
-  /** Requested default HTTP worker count. */
-  public static final int DEFAULT_NUMBER_HTTP_WORKERS = 8;
+    /**
+     * Requested default HTTP worker count.
+     */
+    public static final int DEFAULT_NUMBER_HTTP_WORKERS = 8;
 
-  private HttpConstants() {
-  }
+    private HttpConstants() {
+    }
 }

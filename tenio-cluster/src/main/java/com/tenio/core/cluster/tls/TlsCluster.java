@@ -30,6 +30,12 @@ import com.tenio.core.cluster.ClusterService;
 import com.tenio.core.cluster.PeerStatistics;
 import com.tenio.core.cluster.tls.TlsClusterProvider.Peer;
 import com.tenio.core.handler.event.EventClusterRequest;
+
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLServerSocketFactory;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -53,11 +59,6 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.LongAdder;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLServerSocket;
-import javax.net.ssl.SSLServerSocketFactory;
-import javax.net.ssl.SSLSocket;
-import javax.net.ssl.SSLSocketFactory;
 
 /**
  * One authenticated exchange per socket. Separate gates preserve inbound progress during outgoing traffic.
@@ -69,11 +70,11 @@ final class TlsCluster implements ClusterService {
      * Maximum route identifier length in the TLS envelope.
      */
     private static final int MAX_ROUTE_BYTES = 128;
-
     /**
      * Version of the cluster envelope protocol.
      */
     private static final int VERSION = 1;
+
     private final SSLServerSocketFactory serverSocketFactory;
     private final SSLSocketFactory socketFactory;
     private final InetSocketAddress bind;
@@ -98,7 +99,7 @@ final class TlsCluster implements ClusterService {
         this.sockets = ConcurrentHashMap.newKeySet();
         this.workers = Executors.newVirtualThreadPerTaskExecutor();
         this.timer = new ScheduledThreadPoolExecutor(1,
-                Thread.ofPlatform().daemon().name("tenio-cluster-deadlines").factory());
+            Thread.ofPlatform().daemon().name("tenio-cluster-deadlines").factory());
         serverSocketFactory = context.getServerSocketFactory();
         socketFactory = context.getSocketFactory();
         this.bind = bind;
@@ -120,6 +121,24 @@ final class TlsCluster implements ClusterService {
         peers.keySet().forEach(id -> counters.put(id, new Counters()));
     }
 
+    private static X509Certificate identity(SSLSocket socket) throws Exception {
+        var certificate = (X509Certificate) socket.getSession().getPeerCertificates()[0];
+        certificate.checkValidity();
+        return certificate;
+    }
+
+    private static long remaining(long end) {
+        return end - System.nanoTime();
+    }
+
+    private static void discard(SSLSocket socket) {
+        try {
+            socket.close();
+        } catch (IOException ignored) {
+            // The exchange has already been abandoned.
+        }
+    }
+
     @Override
     public synchronized void start() {
         if (listener != null || workers.isShutdown()) {
@@ -127,13 +146,13 @@ final class TlsCluster implements ClusterService {
         }
         try {
             listener = (SSLServerSocket) serverSocketFactory.createServerSocket();
-            listener.setEnabledProtocols(new String[] {"TLSv1.3"});
+            listener.setEnabledProtocols(new String[]{"TLSv1.3"});
             listener.setNeedClientAuth(true);
             listener.bind(bind, inbound.availablePermits());
         } catch (IOException | RuntimeException failure) {
             close();
             throw new IllegalStateException("Cluster bind failed. Check Cluster address and port in docs/cluster.md.",
-                    failure);
+                failure);
         }
     }
 
@@ -243,12 +262,6 @@ final class TlsCluster implements ClusterService {
         }
     }
 
-    private static X509Certificate identity(SSLSocket socket) throws Exception {
-        var certificate = (X509Certificate) socket.getSession().getPeerCertificates()[0];
-        certificate.checkValidity();
-        return certificate;
-    }
-
     private ClusterPayload read(DataInputStream input) throws IOException {
         int length = input.readInt();
         if (length < 0 || length > maximum) {
@@ -270,10 +283,6 @@ final class TlsCluster implements ClusterService {
         output.flush();
     }
 
-    private static long remaining(long end) {
-        return end - System.nanoTime();
-    }
-
     @Override
     public CompletableFuture<ClusterPayload> request(String peerId, ClusterRequest request, Duration limit) {
         long started = System.nanoTime();
@@ -292,7 +301,7 @@ final class TlsCluster implements ClusterService {
             return CompletableFuture.failedFuture(new RejectedExecutionException("Cluster admission rejected"));
         }
         long end = started + (limit.compareTo(Duration.ofMillis(timeout)) < 0
-                ? limit.toNanos() : TimeUnit.MILLISECONDS.toNanos(timeout));
+            ? limit.toNanos() : TimeUnit.MILLISECONDS.toNanos(timeout));
         var result = new CompletableFuture<ClusterPayload>();
         stats.pending.increment();
         try {
@@ -318,7 +327,7 @@ final class TlsCluster implements ClusterService {
         try (socket) {
             var expiry = timer.schedule(() -> discard(socket), remaining(end), TimeUnit.NANOSECONDS);
             try {
-                socket.setEnabledProtocols(new String[] {"TLSv1.3"});
+                socket.setEnabledProtocols(new String[]{"TLSv1.3"});
                 socket.setSoTimeout(timeout);
                 socket.connect(peer.address(), timeout);
                 socket.startHandshake();
@@ -392,7 +401,7 @@ final class TlsCluster implements ClusterService {
             throw new IllegalArgumentException("Unknown cluster peer");
         }
         return new PeerStatistics(stats.completed.sum(), stats.failed.sum(), stats.rejected.sum(),
-                stats.pending.sum(), stats.sent.sum(), stats.received.sum(), stats.elapsed.sum());
+            stats.pending.sum(), stats.sent.sum(), stats.received.sum(), stats.elapsed.sum());
     }
 
     @Override
@@ -410,16 +419,11 @@ final class TlsCluster implements ClusterService {
         timer.shutdownNow();
     }
 
-    private static void discard(SSLSocket socket) {
-        try {
-            socket.close();
-        } catch (IOException ignored) {
-            // The exchange has already been abandoned.
-        }
-    }
-
-    /** Per-peer counters updated by concurrent request workers. */
+    /**
+     * Per-peer counters updated by concurrent request workers.
+     */
     private static final class Counters {
+
         private final LongAdder completed;
         private final LongAdder failed;
         private final LongAdder rejected;
@@ -428,7 +432,9 @@ final class TlsCluster implements ClusterService {
         private final LongAdder received;
         private final LongAdder elapsed;
 
-        /** Initializes independent cluster request and payload statistic accumulators. */
+        /**
+         * Initializes independent cluster request and payload statistic accumulators.
+         */
         private Counters() {
             this.completed = new LongAdder();
             this.failed = new LongAdder();

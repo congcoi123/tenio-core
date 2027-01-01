@@ -76,6 +76,8 @@ import com.tenio.core.handler.event.EventPlayerRequestRejected;
 import com.tenio.core.entity.define.result.PlayerRequestRejectionReason;
 import com.tenio.core.http.HttpService;
 import com.tenio.core.http.HttpServiceProvider;
+import com.tenio.core.http.response.ApiResponse;
+import com.tenio.core.http.response.NoContent;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.StreamEndpoint;
 import com.tenio.core.network.codec.encoder.StreamPacketEncoder;
@@ -85,7 +87,7 @@ import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.outbound.ConnectionResponse;
 import com.tenio.core.network.entity.outbound.Response;
 import com.tenio.core.network.entity.outbound.internal.OutboundDispatch;
-import com.tenio.core.network.jetty.engine.JettyHttpServer;
+import com.tenio.core.network.jetty.JettyHttp;
 import com.tenio.core.recovery.DefaultRecoveryManager;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.recovery.RecoveryPolicy;
@@ -404,7 +406,7 @@ class ModuleBoundaryTest {
                 "tenio-transport-spi", DrainableTransportConnection.class,
                 "tenio-transport-nio", NioTcpStreamTransportProvider.class,
                 "tenio-transport-websocket", NettyWebSocketServer.class,
-                "tenio-http", JettyHttpServer.class,
+                "tenio-http", JettyHttp.class,
                 "tenio-runtime", Network.class);
         assertEquals(Player.class.getProtectionDomain().getCodeSource().getLocation(),
                 EventHandler.class.getProtectionDomain().getCodeSource().getLocation());
@@ -426,7 +428,7 @@ class ModuleBoundaryTest {
                     .toAbsolutePath().normalize().startsWith(modulePath("tenio-runtime").resolve("target")));
         }
         for (Class<?> httpType : List.of(HttpServiceConfiguration.class, HttpService.class,
-                HttpServiceProvider.class, JettyHttpServer.class)) {
+                HttpServiceProvider.class, JettyHttp.class, ApiResponse.class, NoContent.class)) {
             assertTrue(Path.of(httpType.getProtectionDomain().getCodeSource().getLocation().toURI())
                     .toAbsolutePath().normalize().startsWith(modulePath("tenio-http").resolve("target")),
                     () -> httpType.getName() + " loaded outside the HTTP module output");

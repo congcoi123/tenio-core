@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.http;
 
 import jakarta.servlet.http.HttpServlet;
+
 import java.util.Map;
 
 /**
@@ -35,53 +36,59 @@ import java.util.Map;
  */
 public interface HttpService {
 
-  /** Prepares the configured service without accepting requests. */
-  void initialize();
+    /**
+     * Prepares the configured service without accepting requests.
+     */
+    void initialize();
 
-  /** Performs the provider startup stage. */
-  void start();
+    /**
+     * Performs the provider startup stage.
+     */
+    void start();
 
-  /** Activates the endpoint and reports bind failure to the launcher. */
-  void activate();
+    /**
+     * Activates the endpoint and reports bind failure to the launcher.
+     */
+    void activate();
 
-  /**
-   * Retires the provider and releases all owned HTTP resources, including
-   * partial resources after an unsuccessful initialization.
-   */
-  void shutdown();
+    /**
+     * Retires the provider and releases all owned HTTP resources, including
+     * partial resources after an unsuccessful initialization.
+     */
+    void shutdown();
 
-  /**
-   * Reports the maximum asynchronous startup wait.
-   *
-   * @return maximum wait in milliseconds
-   */
-  int getMaximumStartingTimeInMilliseconds();
+    /**
+     * Reports the maximum asynchronous startup wait.
+     *
+     * @return maximum wait in milliseconds
+     */
+    int getMaximumStartingTimeInMilliseconds();
 
-  /**
-   * Sets the address before initialization.
-   *
-   * @param address configured bind address
-   */
-  void setBindAddress(String address);
+    /**
+     * Sets the address before initialization.
+     *
+     * @param address configured bind address
+     */
+    void setBindAddress(String address);
 
-  /**
-   * Sets the requested HTTP worker capacity.
-   *
-   * @param threadPoolSize configured worker count
-   */
-  void setThreadPoolSize(int threadPoolSize);
+    /**
+     * Sets the requested HTTP worker capacity.
+     *
+     * @param threadPoolSize configured worker count
+     */
+    void setThreadPoolSize(int threadPoolSize);
 
-  /**
-   * Selects the endpoint port.
-   *
-   * @param port configured fixed port
-   */
-  void setPort(int port);
+    /**
+     * Selects the endpoint port.
+     *
+     * @param port configured fixed port
+     */
+    void setPort(int port);
 
-  /**
-   * Selects registered servlet mappings.
-   *
-   * @param servletMap paths and application servlets
-   */
-  void setServletMap(Map<String, HttpServlet> servletMap);
+    /**
+     * Selects registered servlet mappings.
+     *
+     * @param servletMap paths and application servlets
+     */
+    void setServletMap(Map<String, HttpServlet> servletMap);
 }

@@ -53,7 +53,7 @@ import com.tenio.core.network.codec.packet.PacketHeader;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.entity.outbound.packet.Packet;
-import com.tenio.core.network.jetty.engine.JettyHttpServer;
+import com.tenio.core.network.jetty.JettyHttp;
 import com.tenio.core.entity.internal.PlayerIncarnationRegistry;
 import com.tenio.core.transport.api.TransportProvider;
 import com.tenio.core.transport.netty.NettyWebSocketServer;
@@ -1410,7 +1410,7 @@ class ConfiguredTransportLauncherTest {
         TransportProvider.class,
         NioTcpStreamTransportProvider.class,
         NettyWebSocketServer.class,
-        JettyHttpServer.class,
+        JettyHttp.class,
         Network.class)) {
       Path origin = Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI()).toRealPath();
       if (Files.isRegularFile(origin)) {

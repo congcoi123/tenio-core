@@ -42,19 +42,19 @@ import java.util.function.Supplier;
 public final class CommandDispatcher implements AutoCloseable {
 
     /**
+     * Default logical payload capacity of the shared command dispatcher.
+     */
+    public static final int DEFAULT_MAX_BYTES = 67_108_864;
+    /**
      * Maximum wait for command shutdown and drain.
      */
     private static final long SHUTDOWN_TIMEOUT_SECONDS = 5;
-
     private final int capacity;
     private final int concurrency;
     private final Map<Object, Lane> lanes;
     private final Set<Thread> workers;
     private final ThreadLocal<Object> executingLane;
     private final ThreadLocal<Pending> executingWork;
-    /** Default logical payload capacity of the shared command dispatcher. */
-    public static final int DEFAULT_MAX_BYTES = 67_108_864;
-
     private int outstanding;
     private long outstandingBytes;
     private long maximumBytes;
@@ -95,10 +95,10 @@ public final class CommandDispatcher implements AutoCloseable {
     /**
      * Submits an already owned payload using its logical serialized length.
      *
-     * @param key lane key or null for independent execution
+     * @param key          lane key or null for independent execution
      * @param laneCapacity maximum work held by that lane
-     * @param bytes logical payload length
-     * @param work admitted callback
+     * @param bytes        logical payload length
+     * @param work         admitted callback
      * @return whether the work was admitted
      */
     public boolean submit(Object key, int laneCapacity, int bytes, Runnable work) {
@@ -110,10 +110,10 @@ public final class CommandDispatcher implements AutoCloseable {
      * Reserves the original queue position before materializing a detached payload.
      * Preparation runs on the caller outside the dispatcher lock.
      *
-     * @param key lane key or null for independent execution
-     * @param laneCapacity maximum work held by the lane
+     * @param key            lane key or null for independent execution
+     * @param laneCapacity   maximum work held by the lane
      * @param estimatedBytes logical size known before preparation
-     * @param preparation produces the actual length and callback
+     * @param preparation    produces the actual length and callback
      * @return whether the prepared work was admitted
      */
     public boolean submitPrepared(Object key, int laneCapacity, int estimatedBytes,
@@ -127,7 +127,7 @@ public final class CommandDispatcher implements AutoCloseable {
         synchronized (this) {
             lane = lanes.get(laneKey);
             if (closed || outstanding >= capacity || estimatedBytes > maximumBytes - outstandingBytes
-                    || (lane == null ? lanes.size() >= concurrency : lane.queue.size() >= laneCapacity)) {
+                || (lane == null ? lanes.size() >= concurrency : lane.queue.size() >= laneCapacity)) {
                 rejected++;
                 return false;
             }
@@ -215,41 +215,6 @@ public final class CommandDispatcher implements AutoCloseable {
     }
 
     /**
-     * A detached callback and the amount of logical payload it retains.
-     *
-     * @param bytes payload size in bytes
-     * @param work callback to execute
-     */
-    public record Prepared(int bytes, Runnable work) {
-        /** Validates the charge and callback before publication. */
-        public Prepared {
-            if (bytes < 0) {
-                throw new IllegalArgumentException("Negative prepared payload size");
-            }
-            Objects.requireNonNull(work, "work");
-        }
-    }
-
-    /** FIFO entries for one player, room or independent execution lane. */
-    private static final class Lane {
-        private final ArrayDeque<Pending> queue;
-        private Thread worker;
-
-        private Lane() {
-            queue = new ArrayDeque<>();
-        }
-    }
-
-    /** An admission slot reserved before a callback is ready. */
-    private static final class Pending {
-        private int bytes;
-        private Runnable work;
-
-        private Pending(int bytes) {
-            this.bytes = bytes;
-        }
-    }
-    /**
      * Checks whether the caller already executes the requested ordered lane.
      *
      * @param key exact logical ordering key
@@ -310,6 +275,7 @@ public final class CommandDispatcher implements AutoCloseable {
             }
         }
     }
+
     /**
      * Counts current admitted work.
      *
@@ -362,6 +328,51 @@ public final class CommandDispatcher implements AutoCloseable {
                 Thread.currentThread().interrupt();
                 break;
             }
+        }
+    }
+
+    /**
+     * A detached callback and the amount of logical payload it retains.
+     *
+     * @param bytes payload size in bytes
+     * @param work  callback to execute
+     */
+    public record Prepared(int bytes, Runnable work) {
+
+        /**
+         * Validates the charge and callback before publication.
+         */
+        public Prepared {
+            if (bytes < 0) {
+                throw new IllegalArgumentException("Negative prepared payload size");
+            }
+            Objects.requireNonNull(work, "work");
+        }
+    }
+
+    /**
+     * FIFO entries for one player, room or independent execution lane.
+     */
+    private static final class Lane {
+
+        private final ArrayDeque<Pending> queue;
+        private Thread worker;
+
+        private Lane() {
+            queue = new ArrayDeque<>();
+        }
+    }
+
+    /**
+     * An admission slot reserved before a callback is ready.
+     */
+    private static final class Pending {
+
+        private int bytes;
+        private Runnable work;
+
+        private Pending(int bytes) {
+            this.bytes = bytes;
         }
     }
 }

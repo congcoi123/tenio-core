@@ -32,17 +32,17 @@ package com.tenio.core.http;
  */
 public interface HttpServiceProvider {
 
-  /**
-   * Identifies the provider in named service configuration.
-   *
-   * @return stable provider identifier
-   */
-  String id();
+    /**
+     * Identifies the provider in named service configuration.
+     *
+     * @return stable provider identifier
+     */
+    String id();
 
-  /**
-   * Creates an inactive HTTP lifecycle instance.
-   *
-   * @return independent service instance
-   */
-  HttpService create();
+    /**
+     * Creates an inactive HTTP lifecycle instance.
+     *
+     * @return independent service instance
+     */
+    HttpService create();
 }

@@ -36,27 +36,27 @@ import java.util.ServiceLoader;
  */
 public final class HttpServiceProviders {
 
-  private HttpServiceProviders() {
-  }
-
-  /**
-   * Discovers factories using the application class loader.
-   *
-   * @param loader class loader supplying service implementations
-   * @return immutable map of provider identifiers and their factories
-   * @throws IllegalArgumentException if provider identifiers are invalid or duplicate
-   */
-  public static Map<String, HttpServiceProvider> discover(ClassLoader loader) {
-    var providers = new LinkedHashMap<String, HttpServiceProvider>();
-    for (var provider : ServiceLoader.load(HttpServiceProvider.class, loader)) {
-      var id = provider.id();
-      if (id == null || !id.matches("[A-Za-z0-9][A-Za-z0-9_-]*")) {
-        throw new IllegalArgumentException("Invalid HTTP provider identifier");
-      }
-      if (providers.putIfAbsent(id, provider) != null) {
-        throw new IllegalArgumentException("Duplicate HTTP provider: " + id);
-      }
+    private HttpServiceProviders() {
     }
-    return Map.copyOf(providers);
-  }
+
+    /**
+     * Discovers factories using the application class loader.
+     *
+     * @param loader class loader supplying service implementations
+     * @return immutable map of provider identifiers and their factories
+     * @throws IllegalArgumentException if provider identifiers are invalid or duplicate
+     */
+    public static Map<String, HttpServiceProvider> discover(ClassLoader loader) {
+        var providers = new LinkedHashMap<String, HttpServiceProvider>();
+        for (var provider : ServiceLoader.load(HttpServiceProvider.class, loader)) {
+            var id = provider.id();
+            if (id == null || !id.matches("[A-Za-z0-9][A-Za-z0-9_-]*")) {
+                throw new IllegalArgumentException("Invalid HTTP provider identifier");
+            }
+            if (providers.putIfAbsent(id, provider) != null) {
+                throw new IllegalArgumentException("Duplicate HTTP provider: " + id);
+            }
+        }
+        return Map.copyOf(providers);
+    }
 }

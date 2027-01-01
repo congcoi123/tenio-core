@@ -37,13 +37,15 @@
 Provides HTTP servlet endpoints independently of game connections.
 The runtime discovers the named `jetty-http` factory through
 `HttpServiceProvider` and coordinates the generic HTTP service lifecycle.
-The Jetty provider owns the server, connector, servlet container and worker
+`JettyHttpProvider` is discovered through Java's `ServiceLoader` and creates
+`JettyHttp`, which owns the server, connector, servlet container and worker
 resources. It binds the configured server address and service port during
 activation; a failed bind prevents runtime readiness. The disabled service
 does not create an HTTP server.
 
-The module also provides the built-in ping controller, JSON responses,
-HTTP utility methods and configuration contract. REST registration annotations
+The module also provides the built-in ping controller, provider-independent JSON responses
+(`ApiResponse` and `NoContent` in `com.tenio.core.http.response`), HTTP utility methods
+and the configuration contract. REST registration annotations
 belong to [tenio-api](../tenio-api/README.md). Runtime coordinates application
 controller discovery and passes the servlet mappings to the selected provider.
 

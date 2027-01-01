@@ -56,18 +56,23 @@ public final class DefaultRecoveryManager implements RecoveryManager {
      * Number of secure random bytes in a recovery token.
      */
     private static final int TOKEN_BYTES = 32;
-
     /**
      * Maximum submitted recovery token length.
      */
     private static final int MAX_TOKEN_LENGTH = 64;
-
     /**
      * Maximum wait for recovery work to finish during shutdown.
      */
     private static final long SHUTDOWN_TIMEOUT_SECONDS = 5;
-
     private static final SecureRandom RANDOM = new SecureRandom();
+    /**
+     * Maximum enrollments examined per replay maintenance pass.
+     */
+    private static final int PRUNE_ENTRIES_PER_TICK = 128;
+    /**
+     * Maximum replay records removed per maintenance pass.
+     */
+    private static final int PRUNE_RECORDS_PER_TICK = 1_024;
 
     private final RecoveryPolicy policy;
     private final Clock clock;
@@ -80,12 +85,6 @@ public final class DefaultRecoveryManager implements RecoveryManager {
     private final RecoveryPolicy.Strategy strategy;
     private final long graceMillis;
     private final long replayAgeMillis;
-    /** Maximum enrollments examined per replay maintenance pass. */
-    private static final int PRUNE_ENTRIES_PER_TICK = 128;
-
-    /** Maximum replay records removed per maintenance pass. */
-    private static final int PRUNE_RECORDS_PER_TICK = 1_024;
-
     private boolean closed;
     private int pruneOffset;
 
