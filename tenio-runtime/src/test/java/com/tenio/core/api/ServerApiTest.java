@@ -268,6 +268,7 @@ class ServerApiTest {
     var room = Mockito.mock(Room.class);
     Mockito.when(player.getIdentity()).thenReturn("player-in-room");
     Mockito.when(playerManager.getPlayerByIdentity("player-in-room")).thenReturn(player);
+    Mockito.when(playerManager.beginRetirement(player)).thenReturn(true);
     room.addPlayer(player);
     serverApi.logout(player, ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
     Mockito.verify(eventManager, Mockito.times(1))
@@ -290,6 +291,7 @@ class ServerApiTest {
     var room = Mockito.mock(Room.class);
     Mockito.when(player.getIdentity()).thenReturn("player-not-in-room");
     Mockito.when(playerManager.getPlayerByIdentity("player-not-in-room")).thenReturn(player);
+    Mockito.when(playerManager.beginRetirement(player)).thenReturn(true);
     room.addPlayer(player);
     serverApi.logout(player, ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
     Mockito.verify(eventManager, Mockito.times(1))
@@ -307,6 +309,7 @@ class ServerApiTest {
     var player = Mockito.mock(Player.class);
     ReliableConnection connection = Mockito.mock(ManagedConnection.class);
     Mockito.when(server.getPlayerManager()).thenReturn(playerManager);
+    Mockito.when(playerManager.getPlayerByIdentity(player.getIdentity())).thenReturn(player);
     Mockito.when(player.getConnection()).thenReturn(Optional.of(connection));
     Mockito.when(connection.isActivated()).thenReturn(true);
     serverApi.logout(player, ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
@@ -316,15 +319,20 @@ class ServerApiTest {
 
   /**
    * Tests when it tries to logout a player which has connection, and the closed connection has IO exception.
+   *
+   * @throws IOException declared by the stubbed connection close method
    */
   @Test
   @DisplayName("When it tries to logout a player which has connection, and the closed connection has IO exception")
-  void itLogoutPlayerHasConnectionShouldHaveClosedConnectionIoException() {
+  void itLogoutPlayerHasConnectionShouldHaveClosedConnectionIoException() throws IOException {
     var player = Mockito.mock(Player.class);
     ReliableConnection connection = Mockito.mock(ManagedConnection.class);
     Mockito.when(server.getPlayerManager()).thenReturn(playerManager);
+    Mockito.when(playerManager.getPlayerByIdentity(player.getIdentity())).thenReturn(player);
     Mockito.when(player.getConnection()).thenReturn(Optional.of(connection));
     Mockito.when(connection.isActivated()).thenReturn(true);
+    Mockito.doThrow(new IOException("close failed")).when(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST,
+        PlayerDisconnectMode.CLIENT_REQUEST);
     serverApi.logout(player, ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
   }
 

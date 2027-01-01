@@ -55,8 +55,10 @@ import com.tenio.core.service.Service;
 import com.tenio.core.service.admission.BoundedAdmission;
 import com.tenio.core.service.admission.BoundedAdmission.SubmissionResult;
 import com.tenio.core.recovery.RecoveryManager;
+import com.tenio.core.recovery.DefaultRecoveryManager;
 import com.tenio.core.recovery.RecoveryPolicy;
 import com.tenio.core.server.player.PlayerLifecycleManager;
+import com.tenio.core.server.player.PlayerRetirement;
 import com.tenio.core.entity.internal.PlayerIncarnationRegistry.RecoveryBinding;
 import com.tenio.core.transport.channel.DatagramSender;
 import java.io.IOException;
@@ -86,6 +88,7 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
     private static final int MESSAGE_PARAMETER = 2;
 
     private final ServerApi serverApi;
+    private final PlayerRetirement retirement;
     private final DatagramChannelManager datagramChannelManager;
     private ConnectionManager connectionManager;
     private PlayerLifecycleManager playerLifecycle;
@@ -103,7 +106,7 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
     private NetworkReaderStatistic readerStatistics;
     private int maxNumberPlayers;
     private boolean keepPlayerOnDisconnection;
-    private RecoveryManager recoveryManager;
+    private DefaultRecoveryManager recoveryManager;
     private RecoveryPolicy recoveryPolicy;
     private ClientCommandManager clientCommandManager;
     private ClientCommandPolicy clientCommandPolicy;
@@ -121,6 +124,7 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
                               DatagramChannelManager datagramChannelManager) {
         super(eventManager);
         this.serverApi = serverApi;
+        retirement = new PlayerRetirement(serverApi);
         this.datagramChannelManager = datagramChannelManager;
     }
 
@@ -351,7 +355,7 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
      * @param recoveryManager manager that owns recovery claims and retained player state
      * @param recoveryPolicy policy for player recovery
      */
-    public void configureRecovery(RecoveryManager recoveryManager, RecoveryPolicy recoveryPolicy) {
+    public void configureRecovery(DefaultRecoveryManager recoveryManager, RecoveryPolicy recoveryPolicy) {
         this.recoveryManager = recoveryManager;
         this.recoveryPolicy = recoveryPolicy;
     }
@@ -387,7 +391,7 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
                     logicalRecoveryClaim = playerLifecycle.claimRecovery(claimedPlayer)
                             .orElse(null);
                     if (logicalRecoveryClaim == null) {
-                        recoveryManager.revoke(claimedPlayer);
+                        recoveryManager.revokeClaim(recoveryClaim);
                         connection.close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
                         return;
                     }
@@ -419,7 +423,7 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
         // An external authentication callback may have outlived transport closure or shutdown.
         if (admissionClosed() || !connection.isActivated()) {
             if (recoveryClaim != null) {
-                recoveryManager.revoke(recoveryClaim.player());
+                recoveryManager.revokeClaim(recoveryClaim);
                 if (playerLifecycle != null && logicalRecoveryClaim != null) {
                     playerLifecycle.abortRecovery(logicalRecoveryClaim);
                 }
@@ -476,14 +480,14 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
 
                 // Connect the player to the new connection only while this connection still owns the
                 // DOING state. A concurrent close changes it to NONE and makes this fail.
-                boolean attached = attachPlayerToConnection(player, connection);
+                boolean attached = attachPlayerToConnection(player, connection, recoveryClaim);
                 var history = connectionManager == null ? null : connectionManager.getOperationalHistory();
                 if (history != null) {
                     history.record(connection.getId(), String.valueOf(connection.getTransportKind()), OperationalHistory.Kind.RECONNECT, attached ? "resumed" : "attachment failed");
                 }
                 if (!attached) {
                     if (recoveryClaim != null) {
-                        recoveryManager.revoke(player);
+                        recoveryManager.revokeClaim(recoveryClaim);
                         if (playerLifecycle != null) {
                             playerLifecycle.abortRecovery(logicalRecoveryClaim);
                         }
@@ -509,11 +513,21 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
                             throw new IllegalStateException("Player incarnation left recovery state during delivery");
                         }
                     } catch (RuntimeException failure) {
-                        recoveryManager.revoke(player);
+                        boolean revoked = recoveryManager.revokeClaim(recoveryClaim);
                         if (playerLifecycle != null) {
                             playerLifecycle.abortRecovery(logicalRecoveryClaim);
                         }
-                        serverApi.logout(player, ConnectionDisconnectMode.EXCEPTION, PlayerDisconnectMode.CONNECTION_LOST);
+                        if (revoked) {
+                            serverApi.logout(player, ConnectionDisconnectMode.EXCEPTION,
+                                    PlayerDisconnectMode.CONNECTION_LOST);
+                        } else {
+                            try {
+                                connection.close(ConnectionDisconnectMode.EXCEPTION,
+                                        PlayerDisconnectMode.CONNECTION_LOST);
+                            } catch (IOException closeFailure) {
+                                failure.addSuppressed(closeFailure);
+                            }
+                        }
                         if (isErrorEnabled()) {
                             error(failure, "Recovery delivery failed");
                         }
@@ -549,68 +563,71 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
     // This should be finished quickly because it's processed on the caller thread
     private void processConnectionWillBeClosed(ReliableConnection connection, ConnectionDisconnectMode connectionDisconnectMode,
                                             PlayerDisconnectMode playerDisconnectMode) {
-        boolean wasAssociated = releaseConnectionAssociation(connection);
-        if (wasAssociated) {
-            // The connection is still available to handlers here. Emit before detaching it from the player
-            // or removing it, so applications can observe every associated connection close.
-            eventManager.emit(ServerEvent.CONNECTION_WILL_BE_CLOSED, connection, playerDisconnectMode);
-            String playerIdentity = connection.getName();
-            var player = playerIdentity == null ? null : playerManager.getPlayerByIdentity(playerIdentity);
-            detachLogicalOwner(connection);
-            // the player maybe existed
-            if (player != null) {
-                try (var ignored = PlayerLifecycleGuard.acquire(player.getIdentity())) {
-                    // A reconnect may have bound a newer connection already. A stale close must not
-                    // unsubscribe, remove, or clear that player.
-                    if (playerManager.getPlayerByIdentity(playerIdentity) == player
-                            && player.getConnection().orElse(null) == connection) {
-                        boolean retainUnenrolled = shouldKeepPlayerOnDisconnection(keepPlayerOnDisconnection, connectionDisconnectMode, playerDisconnectMode);
-                        if (recoveryManager != null
-                                ? recoveryManager.disconnected(player, connectionDisconnectMode, retainUnenrolled)
-                                : retainUnenrolled) {
-                            // Retain room and channel state for reconnection, but detach the closed connection.
-                            PlayerOwnership.require(player).setConnection(null);
-                        } else {
-                            // Keep the current connection bound until all destructive cleanup has completed.
-                            serverApi.unsubscribeFromAllChannels(player);
-                            if (player.isInRoom()) {
-                                serverApi.leaveRoom(player, PlayerLeaveRoomMode.CONNECTION_CLOSED);
-                            }
-                            eventManager.emit(ServerEvent.DISCONNECT_PLAYER, player, playerDisconnectMode);
-
-                            // A reentrant application callback may have retired or replaced this owner.
-                            if (playerManager.getPlayerByIdentity(playerIdentity) == player
-                                    && player.getConnection().orElse(null) == connection) {
-                                PlayerOwnership.require(player).setConnection(null);
-                                var replication = serverApi.getStateReplication();
-                                if (replication != null) {
-                                    replication.removePlayer(player.getIdentity());
-                                }
-                                var directory = serverApi.getRoomDirectory();
-                                if (directory != null) {
-                                    directory.release(player.getIdentity());
-                                }
-                                if (playerLifecycle != null) {
-                                    playerLifecycle.detach(player, connection);
-                                    playerLifecycle.close(player);
-                                }
-                                if (playerManager.removePlayerIfCurrent(player)) {
-                                    player.clean();
-                                }
-                            }
-                        }
-                    }
+        Player retired = null;
+        try {
+            if (releaseConnectionAssociation(connection)) {
+                // Emit before detaching so applications can observe the exact closing route.
+                notifyCloseObserver(ServerEvent.CONNECTION_WILL_BE_CLOSED, connection, playerDisconnectMode);
+                String identity = connection.getName();
+                var player = identity == null ? null : playerManager.getPlayerByIdentity(identity);
+                detachLogicalOwner(connection);
+                if (player != null && retireClosedPlayer(identity, player, connection, connectionDisconnectMode,
+                        playerDisconnectMode)) {
+                    retired = player;
                 }
             } else {
-                if (isDebugEnabled()) {
-                    debug("PLAYER WILL BE REMOVED", "The player ", connection.getName(), " should be presented, but it was not");
+                detachLogicalOwner(connection);
+            }
+        } finally {
+            try {
+                ManagedConnection.require(connection).setName(null);
+                ManagedConnection.require(connection).remove();
+            } finally {
+                if (retired != null) {
+                    retirement.complete(playerManager, eventManager, retired, PlayerLeaveRoomMode.CONNECTION_CLOSED,
+                            playerDisconnectMode);
                 }
             }
-        } else {
-            detachLogicalOwner(connection);
         }
-        ManagedConnection.require(connection).setName(null);
-        ManagedConnection.require(connection).remove();
+    }
+
+    /**
+     * Commits the exact close or retained detach without dispatching membership callbacks.
+     */
+    private boolean retireClosedPlayer(String identity, Player player, ReliableConnection connection,
+                                       ConnectionDisconnectMode connectionMode, PlayerDisconnectMode playerMode) {
+        try (var ignored = PlayerLifecycleGuard.acquire(identity)) {
+            if (playerManager.getPlayerByIdentity(identity) != player
+                    || player.getConnection().orElse(null) != connection) {
+                return false;
+            }
+            boolean retain = shouldKeepPlayerOnDisconnection(keepPlayerOnDisconnection, connectionMode, playerMode);
+            if (recoveryManager != null ? recoveryManager.disconnected(player, connectionMode, retain) : retain) {
+                PlayerOwnership.require(player).setConnection(null);
+                return false;
+            }
+            if (playerLifecycle != null) {
+                playerLifecycle.detach(player, connection);
+                if (PlayerOwnership.incarnationOf(player).isPresent() && !playerLifecycle.close(player)) {
+                    return false;
+                }
+            }
+            PlayerOwnership.require(player).setConnection(null);
+            return retirement.unpublish(playerManager, player);
+        }
+    }
+
+    /**
+     * Delivers a lifecycle observation without letting a failed handler strand an already closed route.
+     */
+    private void notifyCloseObserver(ServerEvent event, Object subject, PlayerDisconnectMode mode) {
+        try {
+            eventManager.emit(event, subject, mode);
+        } catch (RuntimeException failure) {
+            if (isErrorEnabled()) {
+                error("Connection close observer failed: ", event.name(), " ", failure.getClass().getSimpleName());
+            }
+        }
     }
 
     private void detachLogicalOwner(ReliableConnection connection) {
@@ -634,9 +651,13 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
      * Atomically claims a fresh connection for this player. The connection owns the association lock, so
      * DONE is never handled before the player-side connection reference is available.
      */
-    private boolean attachPlayerToConnection(Player player, ReliableConnection connection) {
+    private boolean attachPlayerToConnection(Player player, ReliableConnection connection, RecoveryManager.Claim claim) {
         try (var ignored = PlayerLifecycleGuard.acquire(player.getIdentity())) {
-            if (admissionClosed() || !connection.isActivated() || !ManagedConnection.require(connection).associatePlayer(player)) {
+            if (admissionClosed() || !connection.isActivated()
+                    || (recoveryManager != null && (claim == null ? recoveryManager.isRecovering(player)
+                            : !recoveryManager.ownsClaim(claim)))
+                    || (playerLifecycle != null && playerManager.getPlayerByIdentity(player.getIdentity()) != player)
+                    || !ManagedConnection.require(connection).associatePlayer(player)) {
                 return false;
             }
             if (playerLifecycle != null) {

@@ -347,11 +347,11 @@ public class ConnectionLifecycleTest {
     when(player.isInRoom()).thenReturn(false);
     when(player.getIdentity()).thenReturn(PLAYER_IDENTITY);
 
-    when(playerManager.removePlayerIfCurrent(player)).thenReturn(true);
+    when(playerManager.beginRetirement(player)).thenReturn(true);
     processConnectionWillBeClosed(connection);
 
     verify(serverApi).unsubscribeFromAllChannels(player);
-    verify(playerManager).removePlayerIfCurrent(player);
+    verify(playerManager).beginRetirement(player);
     verify(player).clean();
     verify(ManagedConnection.require(connection)).setName(null);
     verify(ManagedConnection.require(connection)).remove();
@@ -359,6 +359,30 @@ public class ConnectionLifecycleTest {
         eq(PlayerDisconnectMode.CLIENT_REQUEST));
     verify(eventManager).emit(eq(ServerEvent.CONNECTION_WILL_BE_CLOSED), eq(connection),
         eq(PlayerDisconnectMode.CLIENT_REQUEST));
+  }
+
+  /**
+   * Verifies observer failures do not strand a closed route or its registered player.
+   *
+   * @throws Exception if the fixture operation fails
+   */
+  @Test
+  void closeObserverFailuresDoNotPreventCleanup() throws Exception {
+    when(connection.getName()).thenReturn(PLAYER_IDENTITY);
+    when(player.getIdentity()).thenReturn(PLAYER_IDENTITY);
+    when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(player);
+    when(playerManager.beginRetirement(player)).thenReturn(true);
+    when(eventManager.emit(ServerEvent.CONNECTION_WILL_BE_CLOSED, connection, PlayerDisconnectMode.CLIENT_REQUEST))
+        .thenThrow(new IllegalStateException("closing observer"));
+    when(eventManager.emit(ServerEvent.DISCONNECT_PLAYER, player, PlayerDisconnectMode.CLIENT_REQUEST))
+        .thenThrow(new IllegalStateException("disconnect observer"));
+
+    processConnectionWillBeClosed(connection);
+
+    verify(playerManager).beginRetirement(player);
+    verify(player).clean();
+    verify(ManagedConnection.require(connection)).setName(null);
+    verify(ManagedConnection.require(connection)).remove();
   }
 
   /**
@@ -379,7 +403,7 @@ public class ConnectionLifecycleTest {
     verify(serverApi, never()).leaveRoom(eq(player), any());
     verify(eventManager, never()).emit(eq(ServerEvent.DISCONNECT_PLAYER), any(), any());
     verify(PlayerOwnership.require(player), never()).setConnection(null);
-    verify(playerManager, never()).removePlayerIfCurrent(any());
+    verify(playerManager, never()).beginRetirement(any());
     verify(ManagedConnection.require(connection)).remove();
   }
 
@@ -538,7 +562,7 @@ public class ConnectionLifecycleTest {
     verify(serverApi, never()).unsubscribeFromAllChannels(player);
     verify(serverApi, never()).leaveRoom(eq(player), any());
     verify(eventManager, never()).emit(eq(ServerEvent.DISCONNECT_PLAYER), eq(player), any());
-    verify(playerManager, never()).removePlayerIfCurrent(any());
+    verify(playerManager, never()).beginRetirement(any());
     verify(player, never()).clean();
   }
 
@@ -591,6 +615,7 @@ public class ConnectionLifecycleTest {
     when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(player);
     when(player.isInRoom()).thenReturn(true);
     when(player.getIdentity()).thenReturn(PLAYER_IDENTITY);
+    when(playerManager.beginRetirement(player)).thenReturn(true);
     processConnectionWillBeClosed(connection);
     verify(serverApi).leaveRoom(eq(player), any());
   }

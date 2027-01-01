@@ -26,7 +26,6 @@ package com.tenio.core.scheduler.task;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import com.tenio.core.api.ServerApi;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.server.Server;
@@ -93,17 +92,15 @@ class AutoDisconnectPlayerTaskTest {
     Mockito.when(playerManager.getSnapshotPlayersList()).thenReturn(List.of(player));
     Mockito.when(playerManager.getSnapshotPlayerCount()).thenReturn(1);
 
-    Mockito.verify(scan()).logout(Mockito.eq(player), Mockito.any(), Mockito.any());
+    Mockito.verify(scan()).expireIdlePlayer(player);
   }
 
-  private ServerApi scan() {
+  private Server scan() {
     var server = Mockito.mock(Server.class);
-    var api = Mockito.mock(ServerApi.class);
-    Mockito.when(server.getApi()).thenReturn(api);
     try (var servers = Mockito.mockStatic(Server.class)) {
       servers.when(Server::getInstance).thenReturn(server);
       task.scan();
-      return api;
+      return server;
     }
   }
 }

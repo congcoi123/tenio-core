@@ -137,25 +137,29 @@ public final class Channel {
   }
 
   /**
-   * Removes a player from the subscribing management.
+   * Removes the exact subscribed Player and notifies the owner only when membership changes.
    *
    * @param player an instance of {@link Player}
    */
   public void removePlayer(Player player) {
-    players.remove(player.getIdentity());
-    unsubscribed.accept(this, player);
+    boolean[] removed = {false};
+    players.computeIfPresent(player.getIdentity(), (identity, current) -> {
+      if (current != player) {
+        return current;
+      }
+      removed[0] = true;
+      return null;
+    });
+    if (removed[0]) {
+      unsubscribed.accept(this, player);
+    }
   }
 
   /**
    * Removes all players from the subscribing management.
    */
   public void removePlayers() {
-    var iterator = players.values().iterator();
-    while (iterator.hasNext()) {
-      var player = iterator.next();
-      iterator.remove();
-      unsubscribed.accept(this, player);
-    }
+    players.values().forEach(this::removePlayer);
   }
 
   @Override

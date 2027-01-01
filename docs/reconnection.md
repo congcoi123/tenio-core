@@ -367,6 +367,26 @@ may need a fresh authenticated login.
 | `EventPlayerConnectionResumed` | Successful association; in token mode emitted after policy delivery finishes. Avoid sending a second recovery response here. |
 | `EventDisconnectPlayer` | Player disconnection cleanup on permanent removal paths, not a notification for every retained detach. |
 
+During physical connection retirement, an observer failure in the
+connection-will-close or player-disconnect notification is logged and
+cleanup continues for the captured connection and Player.
+
+Permanent retirement unpublishes the exact Player before running channel,
+room and disconnect callbacks. Those callbacks run outside the Player
+identity guard and may enter another Player's lifecycle. They receive the
+retiring instance. The registry permits a new instance for the same identity
+and keeps the retiring instance unavailable for registration until its cleanup
+ends. A stale unsubscribe cannot remove that identity's replacement channel
+member.
+
+The idle sweep nominates candidates. Runtime rechecks the exact registration,
+detached grace period and pending recovery under the identity guard before
+retiring a candidate. The token timer also nominates an exact enrollment and
+rechecks its deadline at commit under that guard. Finishing recovery first
+invalidates the nomination. When token expiry wins, an expired in-flight
+recovery can lose only its captured route. A stale detached enrollment does
+not close an active connection established outside the token policy.
+
 - A reliable read/write loss or connection exception can start an enrolled
   recovery window. Explicit logout, kick, ban, server shutdown and idle
   cleanup revoke recovery; these are not recoverable token disconnects.

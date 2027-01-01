@@ -33,6 +33,7 @@ import com.tenio.core.admin.PerformanceHistory;
 import com.tenio.core.admin.ServerInspection;
 import com.tenio.core.api.ServerApi;
 import com.tenio.core.api.implement.RuntimeServerApi;
+import com.tenio.core.entity.Player;
 import com.tenio.core.bootstrap.BootstrapHandler;
 import com.tenio.core.bootstrap.Bootstrapper;
 import com.tenio.core.bootstrap.injector.ProfileSelection;
@@ -45,8 +46,6 @@ import com.tenio.core.configuration.HttpServiceConfiguration;
 import com.tenio.core.configuration.constant.CoreConstant;
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.configuration.define.ServerEvent;
-import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
-import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.manager.ChannelManager;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.entity.manager.RoomManager;
@@ -84,6 +83,7 @@ import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import java.awt.GraphicsEnvironment;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -114,11 +114,11 @@ public final class Server extends SystemLogger {
     private final DatagramChannelManager datagramChannelManager;
     private final ConnectionLifecycle connectionLifecycle;
     private final Network network;
-    private final ServerApi serverApi;
+    private final RuntimeServerApi serverApi;
     private final AtomicBoolean stopping;
     private final CountDownLatch stopped;
     private ScheduledJobs scheduledJobs;
-    private RecoveryManager recoveryManager;
+    private DefaultRecoveryManager recoveryManager;
     private PerformanceHistory performanceHistory;
     private volatile StateReplication stateReplication;
     private ServerInspection inspection;
@@ -294,7 +294,8 @@ public final class Server extends SystemLogger {
         setupScheduledJobs(bootstrapHandler);
         var recoveryPolicy = bootstrapHandler.getBeanByClazz(RecoveryPolicy.class);
         if (recoveryPolicy != null) {
-            recoveryManager = new DefaultRecoveryManager(recoveryPolicy, player -> serverApi.logout(player, ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.IDLE));
+            recoveryManager = new DefaultRecoveryManager(recoveryPolicy, Clock.systemUTC(),
+                    serverApi::expireRecoveryPlayer);
             connectionLifecycle.configureRecovery(recoveryManager, recoveryPolicy);
             scheduledJobs.registerInterval("EXPIRE_RECOVERY_WINDOWS", recoveryManager::expire, 1);
         }
@@ -721,6 +722,15 @@ public final class Server extends SystemLogger {
      */
     public ServerApi getApi() {
         return serverApi;
+    }
+
+    /**
+     * Retires an idle Player candidate only if its detached grace period still qualifies.
+     *
+     * @param player candidate from the maintenance scan
+     */
+    public void expireIdlePlayer(Player player) {
+        serverApi.expireIdlePlayer(player);
     }
 
     /**

@@ -46,6 +46,7 @@ import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.internal.PlayerOwnership;
+import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.ReliableConnection;
@@ -137,8 +138,11 @@ class RecoveryProcessorTest {
             var connections = mock(ConnectionManager.class);
             when(connections.getConnectionBinding(2L)).thenReturn(Optional.of(new ConnectionBinding()));
             var playerLifecycle = new PlayerLifecycleManager();
+            var players = new PlayerManager(events);
+            players.addPlayer(player);
             var prior = playerLifecycle.login(player, null, null);
             processor.setConnectionManager(connections);
+            processor.setPlayerManager(players);
             processor.setPlayerLifecycleManager(playerLifecycle);
             processor.configureRecovery(manager, policy);
             doAnswer(call -> {

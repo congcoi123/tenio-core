@@ -27,8 +27,10 @@ package com.tenio.core.api.implement;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,6 +41,7 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Channel;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
+import com.tenio.core.entity.implement.DefaultPlayer;
 import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.define.mode.PlayerLeaveRoomMode;
@@ -61,6 +64,7 @@ import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.datagram.DatagramChannelManager;
+import com.tenio.core.scheduler.task.AutoDisconnectPlayerTask;
 import com.tenio.core.server.Server;
 import com.tenio.core.server.player.PlayerLifecycleManager;
 import java.io.IOException;
@@ -70,6 +74,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -97,6 +105,117 @@ class RuntimeServerApiTest {
   private DatagramChannelManager datagramChannelManager;
   private EventManager eventManager;
   private ServerApi api;
+
+  /** Deadline for the callback and scheduler race fixtures. */
+  private static final long RACE_TIMEOUT_SECONDS = 5;
+
+  /**
+   * Both disconnect callbacks synchronously enter the other player's lifecycle.
+   * @throws Exception if a fixture thread fails
+   */
+  @Test
+  void disconnectCallbacksCanEnterOppositeIdentities() throws Exception {
+    var players = new PlayerManager(eventManager);
+    when(server.getPlayerManager()).thenReturn(players);
+    var first = new DefaultPlayer("opposite-first");
+    var second = new DefaultPlayer("opposite-second");
+    players.addPlayer(first);
+    players.addPlayer(second);
+    var callbacks = new CountDownLatch(2);
+    when(eventManager.emit(ServerEvent.DISCONNECT_PLAYER, first, PlayerDisconnectMode.CLIENT_REQUEST))
+        .thenAnswer(ignored -> crossIdentity(players, second, callbacks));
+    when(eventManager.emit(ServerEvent.DISCONNECT_PLAYER, second, PlayerDisconnectMode.CLIENT_REQUEST))
+        .thenAnswer(ignored -> crossIdentity(players, first, callbacks));
+    var workers = Executors.newVirtualThreadPerTaskExecutor();
+    try {
+      var firstLogout = workers.submit(() -> api.logout(first, ConnectionDisconnectMode.CLIENT_REQUEST,
+          PlayerDisconnectMode.CLIENT_REQUEST));
+      var secondLogout = workers.submit(() -> api.logout(second, ConnectionDisconnectMode.CLIENT_REQUEST,
+          PlayerDisconnectMode.CLIENT_REQUEST));
+      firstLogout.get(RACE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+      secondLogout.get(RACE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    } finally {
+      workers.shutdownNow();
+    }
+    assertEquals(0, players.getSnapshotPlayerCount());
+  }
+
+  /** Synchronizes the two callbacks before each enters the opposite identity. */
+  private static Object crossIdentity(PlayerManager players, Player other, CountDownLatch callbacks)
+      throws InterruptedException {
+    callbacks.countDown();
+    assertTrue(callbacks.await(RACE_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+    players.removePlayerIfCurrent(other);
+    return null;
+  }
+
+  /**
+   * Reproduces recovery between detecting an expired detached Player and attempting logout.
+   * @throws IOException if a fixture operation fails
+   */
+  @Test
+  void idleScanCannotCloseConnectionRecoveredDuringPrecheck() throws IOException {
+    var recovered = new AtomicBoolean();
+    var player = mock(PlayerOwnership.class);
+    var connection = mock(ManagedConnection.class);
+    when(player.getIdentity()).thenReturn("idle-recovery");
+    when(playerManager.getPlayerByIdentity("idle-recovery")).thenReturn(player);
+    when(playerManager.getSnapshotPlayersList()).thenReturn(List.of(player));
+    when(player.getConnection()).thenAnswer(ignored -> recovered.get() ? Optional.of(connection) : Optional.empty());
+    when(player.containsConnection()).thenAnswer(ignored -> recovered.get());
+    when(connection.isActivated()).thenReturn(true);
+    when(player.isReconnectGracePeriodExpired()).thenAnswer(ignored -> {
+      recovered.set(true);
+      return true;
+    });
+    doAnswer(ignored -> {
+      ((RuntimeServerApi) api).expireIdlePlayer(player);
+      return null;
+    }).when(server).expireIdlePlayer(player);
+    var sweep = new AutoDisconnectPlayerTask();
+    sweep.setPlayerManager(playerManager);
+    try (var singleton = mockStatic(Server.class)) {
+      singleton.when(Server::getInstance).thenReturn(server);
+      sweep.scan();
+    }
+    verify(connection, never()).close(ArgumentMatchers.any(), ArgumentMatchers.any());
+    verify(playerManager, never()).beginRetirement(player);
+  }
+
+  /** Verifies that an eligible idle candidate is unpublished and still notifies the application. */
+  @Test
+  void idleExpiryRetiresExactDetachedPlayer() {
+    var players = new PlayerManager(eventManager);
+    when(server.getPlayerManager()).thenReturn(players);
+    var player = mock(PlayerOwnership.class);
+    when(player.getIdentity()).thenReturn("idle-expired");
+    when(player.isReconnectGracePeriodExpired()).thenReturn(true);
+    players.addPlayer(player);
+
+    ((RuntimeServerApi) api).expireIdlePlayer(player);
+
+    assertNull(players.getPlayerByIdentity("idle-expired"));
+    verify(eventManager).emit(ServerEvent.DISCONNECT_PLAYER, player, PlayerDisconnectMode.IDLE);
+    verify(player).clean();
+  }
+
+  /**
+   * Token expiry cannot retire a live route when the expired enrollment was detached.
+   * @throws IOException if a fixture operation fails
+   */
+  @Test
+  void tokenExpiryPreservesRouteRecoveredOutsideTokenPolicy() throws IOException {
+    var player = mock(PlayerOwnership.class);
+    var connection = mock(ManagedConnection.class);
+    when(player.getIdentity()).thenReturn("token-expired");
+    when(playerManager.getPlayerByIdentity("token-expired")).thenReturn(player);
+    when(player.getConnection()).thenReturn(Optional.of(connection));
+
+    ((RuntimeServerApi) api).expireRecoveryPlayer(player, () -> true);
+
+    verify(connection, never()).close(ArgumentMatchers.any(), ArgumentMatchers.any());
+    verify(playerManager, never()).beginRetirement(player);
+  }
 
   /**
    * Prepares the fixtures used by each test.
@@ -396,6 +515,8 @@ class RuntimeServerApiTest {
   void testLogoutCallsCloseOnActivatedConnection() throws IOException {
     Player player = mock(PlayerOwnership.class);
     ReliableConnection connection = mock(ManagedConnection.class);
+    when(player.getIdentity()).thenReturn("active-logout");
+    when(playerManager.getPlayerByIdentity("active-logout")).thenReturn(player);
     when(player.getConnection()).thenReturn(Optional.of(connection));
     when(connection.isActivated()).thenReturn(true);
 
@@ -425,13 +546,13 @@ class RuntimeServerApiTest {
     when(player.getIdentity()).thenReturn("alice");
     when(playerManager.getPlayerByIdentity("alice")).thenReturn(player);
 
-    when(playerManager.removePlayerIfCurrent(player)).thenReturn(true);
+    when(playerManager.beginRetirement(player)).thenReturn(true);
     api.logout(player, ConnectionDisconnectMode.CLIENT_REQUEST,
         PlayerDisconnectMode.CLIENT_REQUEST);
 
     verify(eventManager).emit(ServerEvent.DISCONNECT_PLAYER, player,
         PlayerDisconnectMode.CLIENT_REQUEST);
-    verify(playerManager).removePlayerIfCurrent(player);
+    verify(playerManager).beginRetirement(player);
     verify(player).clean();
   }
 
@@ -803,6 +924,8 @@ class RuntimeServerApiTest {
   void testLogoutHandlesIOExceptionFromConnectionClose() throws IOException {
     Player player = mock(PlayerOwnership.class);
     ReliableConnection connection = mock(ManagedConnection.class);
+    when(player.getIdentity()).thenReturn("failed-close");
+    when(playerManager.getPlayerByIdentity("failed-close")).thenReturn(player);
     when(player.getConnection()).thenReturn(Optional.of(connection));
     when(connection.isActivated()).thenReturn(true);
     doThrow(new IOException("close failed")).when(connection).close(
@@ -823,10 +946,10 @@ class RuntimeServerApiTest {
     when(player.isInRoom()).thenReturn(false);
     when(player.getIdentity()).thenReturn("test-player");
     when(playerManager.getPlayerByIdentity("test-player")).thenReturn(player);
-    when(playerManager.removePlayerIfCurrent(player)).thenReturn(true);
+    when(playerManager.beginRetirement(player)).thenReturn(true);
     api.logout(player, ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
     verify(eventManager).emit(ServerEvent.DISCONNECT_PLAYER, player, PlayerDisconnectMode.CLIENT_REQUEST);
-    verify(playerManager).removePlayerIfCurrent(player);
+    verify(playerManager).beginRetirement(player);
   }
 
   /**
@@ -845,14 +968,14 @@ class RuntimeServerApiTest {
     when(player.getIdentity()).thenReturn("retained-player");
     when(playerManager.getPlayerByIdentity("retained-player")).thenReturn(player);
 
-    when(playerManager.removePlayerIfCurrent(player)).thenReturn(true);
+    when(playerManager.beginRetirement(player)).thenReturn(true);
     api.logout(player, ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
 
     verify(connection).close(ConnectionDisconnectMode.CLIENT_REQUEST,
         PlayerDisconnectMode.CLIENT_REQUEST);
     verify(eventManager).emit(ServerEvent.DISCONNECT_PLAYER, player,
         PlayerDisconnectMode.CLIENT_REQUEST);
-    verify(playerManager).removePlayerIfCurrent(player);
+    verify(playerManager).beginRetirement(player);
     verify(player).clean();
   }
 

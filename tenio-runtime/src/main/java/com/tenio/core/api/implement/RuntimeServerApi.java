@@ -40,6 +40,7 @@ import com.tenio.core.entity.define.result.PlayerLeftRoomResult;
 import com.tenio.core.entity.define.result.RoomCreatedResult;
 import com.tenio.core.entity.discovery.RoomDirectory;
 import com.tenio.core.entity.internal.PlayerLifecycleGuard;
+import com.tenio.core.entity.internal.PlayerIncarnation;
 import com.tenio.core.entity.internal.PlayerOwnership;
 import com.tenio.core.entity.manager.ChannelManager;
 import com.tenio.core.entity.manager.PlayerManager;
@@ -55,6 +56,7 @@ import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.server.Server;
+import com.tenio.core.server.player.PlayerRetirement;
 import com.tenio.core.transport.binding.ConnectionBinding;
 
 import java.io.IOException;
@@ -64,6 +66,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -73,6 +76,7 @@ import java.util.function.Consumer;
 public final class RuntimeServerApi extends SystemLogger implements ServerApi {
 
     private final Server server;
+    private final PlayerRetirement retirement;
 
     /**
      * Initialization.
@@ -81,6 +85,7 @@ public final class RuntimeServerApi extends SystemLogger implements ServerApi {
      */
     public RuntimeServerApi(Server server) {
         this.server = server;
+        retirement = new PlayerRetirement(this);
     }
 
 
@@ -151,13 +156,18 @@ public final class RuntimeServerApi extends SystemLogger implements ServerApi {
             return;
         }
 
-        var recovery = server.getRecoveryManager();
-        if (recovery != null) {
-            recovery.revoke(player);
-        }
-
         try {
-            var connection = player.getConnection().orElse(null);
+            ReliableConnection connection;
+            try (var ignored = PlayerLifecycleGuard.acquire(player.getIdentity())) {
+                if (getPlayerManager().getPlayerByIdentity(player.getIdentity()) != player) {
+                    return;
+                }
+                connection = player.getConnection().orElse(null);
+                var recovery = server.getRecoveryManager();
+                if (recovery != null) {
+                    recovery.revoke(player);
+                }
+            }
 
             // This closes the physical connection. ConnectionLifecycle may retain the player,
             // depending on keepPlayerOnDisconnection.
@@ -175,41 +185,90 @@ public final class RuntimeServerApi extends SystemLogger implements ServerApi {
                 if (current != null && current != connection) {
                     return;
                 }
-                var logical = server.getPlayerLifecycleManager();
-                // The synchronous close normally detached this owner already. Handle an inactive
-                // captured connection without ever detaching a different generation.
-                if (logical != null && connection != null) {
-                    logical.detach(player, connection);
-                }
-                if (logical != null && PlayerOwnership.incarnationOf(player).isPresent()
-                    && logical.currentBinding(player.getIdentity()).isPresent()) {
+                if (!unpublishPlayer(player, connection)) {
                     return;
-                }
-                var replication = getStateReplication();
-                if (replication != null) {
-                    replication.removePlayer(player.getIdentity());
-                }
-                var directory = getRoomDirectory();
-                if (directory != null) {
-                    directory.release(player.getIdentity());
-                }
-                unsubscribeFromAllChannels(player);
-                if (player.isInRoom()) {
-                    leaveRoom(player, PlayerLeaveRoomMode.LOG_OUT);
-                }
-                getEventManager().emit(ServerEvent.DISCONNECT_PLAYER, player, playerDisconnectMode);
-                if (logical != null && PlayerOwnership.incarnationOf(player).isPresent() && !logical.close(player)) {
-                    return;
-                }
-                if (getPlayerManager().removePlayerIfCurrent(player)) {
-                    player.clean();
                 }
             }
+            retirement.complete(getPlayerManager(), getEventManager(), player, PlayerLeaveRoomMode.LOG_OUT,
+                    playerDisconnectMode);
         } catch (RemovedNonExistentPlayerException | IOException exception) {
             if (isErrorEnabled()) {
                 error(exception, "Remove player: ", player.getIdentity(), " with issue");
             }
         }
+    }
+
+    /**
+     * Expires a still-detached, expired Player without ever closing a physical connection.
+     *
+     * @param player candidate from the idle scan
+     */
+    public void expireIdlePlayer(Player player) {
+        try (var ignored = PlayerLifecycleGuard.acquire(player.getIdentity())) {
+            if (getPlayerManager().getPlayerByIdentity(player.getIdentity()) != player
+                    || !player.isReconnectGracePeriodExpired() || player.getConnection().isPresent()
+                    || PlayerOwnership.incarnationOf(player).filter(incarnation ->
+                            incarnation.state() == PlayerIncarnation.State.RECOVERING).isPresent()) {
+                return;
+            }
+            var recovery = server.getRecoveryManager();
+            if ((recovery != null && recovery.isRecovering(player)) || !unpublishPlayer(player, null)) {
+                return;
+            }
+            if (recovery != null) {
+                recovery.revoke(player);
+            }
+        }
+        retirement.complete(getPlayerManager(), getEventManager(), player, PlayerLeaveRoomMode.LOG_OUT,
+                PlayerDisconnectMode.IDLE);
+    }
+
+    /**
+     * Commits an exact token expiry before selecting its Player for retirement. An expired
+     * detached enrollment does not own an active route established by another recovery path.
+     *
+     * @param player Player whose token entry was nominated
+     * @param commit rechecks and removes that exact expired token entry
+     */
+    public void expireRecoveryPlayer(Player player, BooleanSupplier commit) {
+        ReliableConnection connection;
+        try (var ignored = PlayerLifecycleGuard.acquire(player.getIdentity())) {
+            var recovery = server.getRecoveryManager();
+            boolean recovering = recovery != null && recovery.isRecovering(player);
+            if (!commit.getAsBoolean() || getPlayerManager().getPlayerByIdentity(player.getIdentity()) != player) {
+                return;
+            }
+            connection = player.getConnection().orElse(null);
+            if ((connection != null && !recovering) || !unpublishPlayer(player, connection)) {
+                return;
+            }
+        }
+        try {
+            if (connection != null && connection.isActivated()) {
+                connection.close(ConnectionDisconnectMode.IDLE, PlayerDisconnectMode.IDLE);
+            }
+        } catch (IOException failure) {
+            if (isErrorEnabled()) {
+                error(failure, "Expired recovery connection cleanup failed");
+            }
+        } finally {
+            retirement.complete(getPlayerManager(), getEventManager(), player, PlayerLeaveRoomMode.LOG_OUT,
+                    PlayerDisconnectMode.IDLE);
+        }
+    }
+
+    /**
+     * Retires the logical owner under the identity guard before releasing name-keyed state.
+     */
+    private boolean unpublishPlayer(Player player, ReliableConnection connection) {
+        var logical = server.getPlayerLifecycleManager();
+        if (logical != null && connection != null) {
+            logical.detach(player, connection);
+        }
+        if (logical != null && PlayerOwnership.incarnationOf(player).isPresent() && !logical.close(player)) {
+            return false;
+        }
+        return retirement.unpublish(getPlayerManager(), player);
     }
 
     @Override

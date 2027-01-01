@@ -35,10 +35,13 @@ import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.scheduler.task.AutoDisconnectPlayerTask;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -73,6 +76,8 @@ public final class PlayerManager extends AbstractManager {
 
   private final Map<String, Player> players;
   private final Object playersLock;
+  /** Exact instances undergoing unlocked retirement notifications and cleanup. */
+  private final Set<Player> retiringPlayers = Collections.newSetFromMap(new IdentityHashMap<>());
   private volatile List<Player> snapshotPlayersList;
   private volatile int snapshotPlayerCount;
   private volatile int maxIdleTimeInSecond;
@@ -124,7 +129,7 @@ public final class PlayerManager extends AbstractManager {
 
     try (var ignored = PlayerLifecycleGuard.acquire(player.getIdentity())) {
       synchronized (playersLock) {
-        if (players.containsKey(player.getIdentity())) {
+        if (players.containsKey(player.getIdentity()) || retiringPlayers.contains(player)) {
           throw new AddedDuplicatedPlayerException(player);
         }
         if (players.size() >= playerCapacity) {
@@ -278,6 +283,39 @@ public final class PlayerManager extends AbstractManager {
         snapshotPlayerCount = players.size();
         return true;
       }
+    }
+  }
+
+  /**
+   * Unpublishes the current Player and reserves the retired instance until cleanup ends.
+   * Call under the identity guard after retiring the logical ownership.
+   *
+   * @param expected exact registration that owns the retirement
+   * @return whether the registration was removed
+   */
+  public boolean beginRetirement(Player expected) {
+    try (var ignored = PlayerLifecycleGuard.acquire(expected.getIdentity())) {
+      synchronized (playersLock) {
+        if (players.get(expected.getIdentity()) != expected) {
+          return false;
+        }
+        retiringPlayers.add(expected);
+        players.remove(expected.getIdentity());
+        snapshotPlayersList = players.values().stream().toList();
+        snapshotPlayerCount = players.size();
+        return true;
+      }
+    }
+  }
+
+  /**
+   * Allows the retired instance to be registered again after its notifications and cleanup.
+   *
+   * @param retired exact instance that completed retirement
+   */
+  public void finishRetirement(Player retired) {
+    synchronized (playersLock) {
+      retiringPlayers.remove(retired);
     }
   }
 

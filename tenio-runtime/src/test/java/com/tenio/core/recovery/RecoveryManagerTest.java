@@ -158,6 +158,31 @@ class RecoveryManagerTest {
     }
 
     /**
+     * Recovery finishing after nomination makes the old token expiry commit a no-op.
+     */
+    @Test
+    void expiryCommitRejectsCompletedRecovery() {
+        var time = new Time();
+        var player = player("expiry-race");
+        try (var recovery = new DefaultRecoveryManager(new Policy(), ignored -> {}, time)) {
+            var token = recovery.issue(player);
+            var claim = recovery.claim(new RecoveryPolicy.Credentials("expiry-race", token, 0));
+            assertNotNull(claim);
+            var result = recovery.complete(claim);
+            time.millis.set(31_000);
+            recovery.expire((candidate, commit) -> {
+                assertEquals(player, candidate);
+                recovery.finish(claim);
+                assertFalse(commit.getAsBoolean());
+            });
+            var replacement = recovery.claim(new RecoveryPolicy.Credentials("expiry-race", result.token(), 0));
+            assertNotNull(replacement);
+            assertFalse(recovery.revokeClaim(claim));
+            assertTrue(recovery.ownsClaim(replacement));
+        }
+    }
+
+    /**
      * Tests kick ban logout are not recoverable.
      */
     @Test

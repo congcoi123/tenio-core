@@ -412,4 +412,20 @@ class PlayerManagerTest {
     assertEquals(1, playerManager.getSnapshotPlayerCount());
   }
 
+  /** Verifies that deferred cleanup reserves the retired instance, not its logical identity. */
+  @Test
+  void retirementReservesOnlyTheRetiredInstance() {
+    Player retired = playerManager.createPlayer("retiring-identity");
+    assertTrue(playerManager.beginRetirement(retired));
+    assertThrows(AddedDuplicatedPlayerException.class, () -> playerManager.addPlayer(retired));
+    Player replacement = playerManager.createPlayer("retiring-identity");
+
+    playerManager.finishRetirement(retired);
+
+    assertSame(replacement, playerManager.getPlayerByIdentity("retiring-identity"));
+    assertTrue(playerManager.removePlayerIfCurrent(replacement));
+    playerManager.addPlayer(retired);
+    assertSame(retired, playerManager.getPlayerByIdentity("retiring-identity"));
+  }
+
 }

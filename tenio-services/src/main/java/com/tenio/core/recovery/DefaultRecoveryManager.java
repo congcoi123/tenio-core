@@ -32,7 +32,6 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -40,6 +39,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -68,7 +69,7 @@ public final class DefaultRecoveryManager implements RecoveryManager {
     private static final SecureRandom RANDOM = new SecureRandom();
     private final RecoveryPolicy policy;
     private final Clock clock;
-    private final Consumer<Player> expiration;
+    private final BiConsumer<Player, BooleanSupplier> expiration;
     private final Map<String, Entry> players = new HashMap<>();
     private final Map<Player, Entry> identities = new IdentityHashMap<>();
     private final int maxPlayers;
@@ -97,6 +98,18 @@ public final class DefaultRecoveryManager implements RecoveryManager {
      * @param clock clock used for retention and replay expiry
      */
     public DefaultRecoveryManager(RecoveryPolicy policy, Consumer<Player> expiration, Clock clock) {
+        this(policy, clock, afterExpiry(expiration));
+    }
+
+    /**
+     * Creates an authority whose runtime coordinates expiry with Player attachment.
+     *
+     * @param policy application recovery policy
+     * @param clock clock used for retention and replay expiry
+     * @param expiration runtime callback receiving the Player and exact expiry commit
+     */
+    public DefaultRecoveryManager(RecoveryPolicy policy, Clock clock,
+                                  BiConsumer<Player, BooleanSupplier> expiration) {
         this.policy = Objects.requireNonNull(policy);
         this.expiration = Objects.requireNonNull(expiration);
         this.clock = Objects.requireNonNull(clock);
@@ -359,6 +372,31 @@ public final class DefaultRecoveryManager implements RecoveryManager {
     }
 
     /**
+     * Checks whether the captured claim can still attach or deliver recovery state.
+     *
+     * @param claim captured token recovery claim
+     * @return whether the exact claim is current
+     */
+    public synchronized boolean ownsClaim(Claim claim) {
+        Entry entry = entry(claim.player());
+        return !closed && entry != null && entry.claim == claim;
+    }
+
+    /**
+     * Revokes only the enrollment still owned by an unsuccessful recovery claim.
+     *
+     * @param claim captured token recovery claim
+     * @return whether its enrollment was revoked
+     */
+    public synchronized boolean revokeClaim(Claim claim) {
+        if (!ownsClaim(claim)) {
+            return false;
+        }
+        revoke(claim.player());
+        return true;
+    }
+
+    /**
      * Revokes a player's token and discards replay state after explicit logout or recovery failure.
      */
     @Override
@@ -406,25 +444,46 @@ public final class DefaultRecoveryManager implements RecoveryManager {
      */
     @Override
     public void expire() {
-        var expired = new ArrayList<Player>();
+        expire(expiration);
+    }
+
+    /**
+     * Offers expired entries to the runtime without holding the recovery monitor. The runtime
+     * commits under its Player identity guard so expiry and route attachment have one winner.
+     *
+     * @param onExpiry receives the Player and the exact expiry commit
+     */
+    void expire(BiConsumer<Player, BooleanSupplier> onExpiry) {
+        List<Entry> candidates;
         synchronized (this) {
-            players.values().removeIf(entry -> {
-                        if ((entry.claim == null && expired(entry))
-                                || (entry.claim != null && clock.millis() - entry.claimedAt >= graceMillis)) {
-                            expired.add(entry.player);
-                            identities.remove(entry.player);
-                            return true;
-                        }
-                        return false;
-                    }
-            );
+            candidates = players.values().stream().filter(this::canExpire).toList();
         }
-        synchronized (this) {
-            if (!expired.isEmpty()) {
-                notifyAll();
+        for (var entry : candidates) {
+            onExpiry.accept(entry.player, () -> commitExpiry(entry));
+        }
+    }
+
+    private static BiConsumer<Player, BooleanSupplier> afterExpiry(Consumer<Player> listener) {
+        Objects.requireNonNull(listener, "expiration");
+        return (player, commit) -> {
+            if (commit.getAsBoolean()) {
+                listener.accept(player);
             }
+        };
+    }
+
+    private boolean canExpire(Entry entry) {
+        return entry.claim == null ? expired(entry) : clock.millis() - entry.claimedAt >= graceMillis;
+    }
+
+    private synchronized boolean commitExpiry(Entry expected) {
+        if (players.get(expected.identity) != expected || !canExpire(expected)) {
+            return false;
         }
-        expired.forEach(expiration);
+        players.remove(expected.identity);
+        identities.remove(expected.player);
+        notifyAll();
+        return true;
     }
 
     private void prune(Entry entry) {

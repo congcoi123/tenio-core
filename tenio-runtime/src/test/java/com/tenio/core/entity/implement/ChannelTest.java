@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -57,6 +58,19 @@ class ChannelTest {
 
   private EventManager eventManager;
   private Channel channel;
+
+  /** Verifies that an old Player cannot unsubscribe its replacement. */
+  @Test
+  void stalePlayerCannotUnsubscribeReplacement() {
+    var oldPlayer = new DefaultPlayer("shared");
+    var replacement = new DefaultPlayer("shared");
+    channel.addPlayer(oldPlayer);
+    channel.addPlayer(replacement);
+    channel.removePlayer(oldPlayer);
+
+    assertSame(replacement, channel.getPlayers().get("shared"));
+    verify(eventManager, times(0)).emit(ServerEvent.PLAYER_UNSUBSCRIBED_CHANNEL, channel, oldPlayer);
+  }
 
   /**
    * Prepares the fixtures used by each test.

@@ -25,8 +25,6 @@ THE SOFTWARE.
 package com.tenio.core.scheduler.task;
 
 import com.tenio.core.entity.Player;
-import com.tenio.core.entity.define.mode.ConnectionDisconnectMode;
-import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.server.Server;
@@ -55,13 +53,7 @@ public final class AutoDisconnectPlayerTask extends SystemLogger {
       Player player = iterator.next();
       if (!player.containsConnection()) {
         if (player.isReconnectGracePeriodExpired()) {
-          if (isDebugEnabled()) {
-            debug("AUTO DISCONNECT PLAYER",
-                player.getIdentity(),
-                " exceeded the reconnect grace period and is going to be removed > ", player);
-          }
-          Server.getInstance().getApi().logout(player, ConnectionDisconnectMode.IDLE,
-              PlayerDisconnectMode.IDLE);
+          Server.getInstance().expireIdlePlayer(player);
         }
       }
     }

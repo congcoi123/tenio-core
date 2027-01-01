@@ -4,6 +4,12 @@
 
 Local source version. Publication is pending.
 
+- Continue physical connection retirement when a connection-close or
+  Player-disconnect observer raises a runtime exception.
+- Run permanent Player retirement callbacks outside the identity guard.
+  Fence idle and token expiry against concurrent recovery, and require the
+  exact subscribed Player when unsubscribing from channels.
+
 - Document and name framework policy constants, configuration keys and benchmark timing controls;
   enforce production magic-number checks without changing configured defaults or protocol values.
 

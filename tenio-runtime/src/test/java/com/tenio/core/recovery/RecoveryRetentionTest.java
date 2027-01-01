@@ -94,7 +94,7 @@ class RecoveryRetentionTest {
         when(player.getConnection()).thenReturn(Optional.of(connection));
         when(players.getPlayerByIdentity("alice")).thenReturn(player);
         if (!retained) {
-            when(players.removePlayerIfCurrent(player)).thenReturn(true);
+            when(players.beginRetirement(player)).thenReturn(true);
         }
         var policy = new RecoveryManagerTest.Policy();
         try (var manager = new DefaultRecoveryManager(policy, ignored -> {})) {
@@ -114,11 +114,11 @@ class RecoveryRetentionTest {
             verify(ManagedConnection.require(connection)).remove();
             if (retained) {
                 verify(player, never()).clean();
-                verify(players, never()).removePlayerIfCurrent(any());
+                verify(players, never()).beginRetirement(any());
                 verify(api, never()).unsubscribeFromAllChannels(any());
             } else {
                 verify(player).clean();
-                verify(players).removePlayerIfCurrent(player);
+                verify(players).beginRetirement(player);
                 verify(api).unsubscribeFromAllChannels(player);
                 if (enrolled) {
                     assertNull(manager.claim(new RecoveryPolicy.Credentials("alice", token, 0)));
