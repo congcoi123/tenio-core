@@ -52,13 +52,15 @@ import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketFrameAggregator;
 import io.netty.handler.codec.http.websocketx.WebSocketServerHandshakerFactory;
 import io.netty.handler.ssl.SslHandler;
-import io.netty.handler.timeout.ReadTimeoutHandler;
 import io.netty.util.ReferenceCountUtil;
 import io.netty.util.concurrent.ImmediateEventExecutor;
 import java.io.IOException;
 import java.net.SocketAddress;
 import java.util.Base64;
 import java.util.Objects;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+
 import javax.net.ssl.SSLContext;
 
 /**
@@ -69,10 +71,6 @@ import javax.net.ssl.SSLContext;
  */
 public final class NettyMessageListenerProvider implements MessageListenerProvider {
 
-    /**
-     * Name of the temporary WebSocket handshake timeout handler.
-     */
-    private static final String HANDSHAKE_TIMEOUT_HANDLER = "handshake-timeout";
 
     /**
      * WebSocket close status for an unsupported data type.
@@ -96,10 +94,7 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
      * Maximum complete WebSocket message length in bytes.
      */
     private static final int MAX_MESSAGE = 1024 * 1024;
-    /**
-     * Maximum WebSocket handshake duration in seconds.
-     */
-    private static final int HANDSHAKE_TIMEOUT_SECONDS = 10;
+
     /**
      * Required byte length of a decoded WebSocket handshake key.
      */
@@ -107,6 +102,59 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
 
     /** Service-loader constructor. */
     public NettyMessageListenerProvider() {
+    }
+
+    /** Owns the pre-admission deadlines on one channel's event loop. */
+    private static final class Negotiation {
+        private final SocketChannel channel;
+        private final int firstMessageSeconds;
+        private ScheduledFuture<?> timer;
+        private long deadline;
+        private boolean upgraded;
+
+        private Negotiation(SocketChannel channel, int handshakeSeconds, int firstMessageSeconds) {
+            this.channel = channel;
+            this.firstMessageSeconds = firstMessageSeconds;
+            arm(handshakeSeconds);
+            channel.closeFuture().addListener(ignored -> cancel());
+        }
+
+        private void arm(int seconds) {
+            deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+            timer = channel.eventLoop().schedule(() -> channel.close(), seconds, TimeUnit.SECONDS);
+        }
+
+        private void cancel() {
+            if (timer != null) {
+                timer.cancel(false);
+                timer = null;
+            }
+        }
+
+        private boolean prospective() {
+            if (timer == null || !channel.isActive() || System.nanoTime() - deadline >= 0) {
+                channel.close();
+                return false;
+            }
+            return true;
+        }
+
+        private void upgraded() {
+            if (prospective()) {
+                cancel();
+                upgraded = true;
+                arm(firstMessageSeconds);
+            }
+        }
+
+        private boolean firstMessage() {
+            if (!prospective() || !upgraded) {
+                channel.close();
+                return false;
+            }
+            cancel();
+            return true;
+        }
     }
 
     @Override
@@ -128,9 +176,13 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
             throws IOException {
         validate(config);
         Objects.requireNonNull(listener, "listener");
-        var endpoint = new Endpoint();
+        var options = config.options();
+        int physicalLimit = Integer.parseInt(options.get(WebSocketConfigurationSchema.MAX_CONNECTIONS));
+        int handshakeSeconds = Integer.parseInt(options.get(WebSocketConfigurationSchema.HANDSHAKE_TIMEOUT));
+        int firstMessageSeconds = Integer.parseInt(options.get(WebSocketConfigurationSchema.FIRST_MESSAGE_TIMEOUT));
+        var endpoint = new Endpoint(physicalLimit);
         try {
-            var options = config.options();
+
             SSLContext tls = Boolean.parseBoolean(options.get("ssl"))
                     ? new WebSocketSslContext().getServerContext() : null;
             endpoint.server.prepare(Integer.parseInt(options.get("producer-workers")),
@@ -140,18 +192,22 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
                     new ChannelInitializer<SocketChannel>() {
                         @Override
                         protected void initChannel(SocketChannel channel) {
-                            endpoint.children.add(channel);
+                            if (!endpoint.reserve(channel)) {
+                                channel.close();
+                                return;
+                            }
+                            var negotiation = new Negotiation(channel, handshakeSeconds, firstMessageSeconds);
                             var pipeline = channel.pipeline();
                             if (tls != null) {
                                 var engine = tls.createSSLEngine();
                                 engine.setUseClientMode(false);
                                 pipeline.addLast("ssl", new SslHandler(engine));
                             }
-                            pipeline.addLast(HANDSHAKE_TIMEOUT_HANDLER, new ReadTimeoutHandler(HANDSHAKE_TIMEOUT_SECONDS));
+
                             pipeline.addLast("httpServerCodec", new HttpServerCodec());
                             pipeline.addLast("http-aggregator", new HttpObjectAggregator(MAX_HTTP));
                             pipeline.addLast("frame-aggregator", new WebSocketFrameAggregator(MAX_MESSAGE));
-                            pipeline.addLast("http-handshake", new Handshake(listener));
+                            pipeline.addLast("http-handshake", new Handshake(listener, negotiation));
                         }
                     });
             endpoint.server.bindInactive(config.bindAddress(), config.port());
@@ -173,9 +229,27 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
         private boolean closed;
 
         /** Initializes the listener server and tracks accepted child connections. */
-        private Endpoint() {
+        private final int maximumChildren;
+        private int physicalChildren;
+
+        private Endpoint(int maximumChildren) {
             this.server = new NettyWebSocketServer();
             this.children = new DefaultChannelGroup(ImmediateEventExecutor.INSTANCE, true);
+            this.maximumChildren = maximumChildren;
+        }
+
+        private synchronized boolean reserve(SocketChannel channel) {
+            if (closed || physicalChildren >= maximumChildren) {
+                return false;
+            }
+            physicalChildren++;
+            channel.closeFuture().addListener(ignored -> release());
+            children.add(channel);
+            return true;
+        }
+
+        private synchronized void release() {
+            physicalChildren--;
         }
 
         @Override
@@ -184,7 +258,7 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
         }
 
         @Override
-        public void activate() {
+        public synchronized void activate() {
             if (closed) {
                 throw new IllegalStateException("Message listener is closed");
             }
@@ -193,11 +267,20 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
 
         @Override
         public void close() {
-            if (!closed) {
+            synchronized (this) {
+                if (closed) {
+                    return;
+                }
                 closed = true;
+            }
+            try {
                 server.stopAccepting();
-                children.close().awaitUninterruptibly();
-                server.shutdown();
+            } finally {
+                try {
+                    children.close().awaitUninterruptibly();
+                } finally {
+                    server.shutdown();
+                }
             }
         }
     }
@@ -206,7 +289,10 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
     private static final class Handshake extends ChannelInboundHandlerAdapter {
         private final BoundMessageListener.Listener listener;
 
-        private Handshake(BoundMessageListener.Listener listener) {
+        private final Negotiation negotiation;
+
+        private Handshake(BoundMessageListener.Listener listener, Negotiation negotiation) {
+            this.negotiation = negotiation;
             this.listener = listener;
         }
 
@@ -238,12 +324,12 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
                             .addListener(ChannelFutureListener.CLOSE);
                     return;
                 }
-                context.pipeline().replace(this, "handler", new Frames(listener));
+                context.pipeline().replace(this, "handler", new Frames(listener, negotiation));
                 handshake.handshake(context.channel(), request).addListener(future -> {
                     if (!future.isSuccess()) {
                         context.close();
-                    } else if (context.pipeline().get(HANDSHAKE_TIMEOUT_HANDLER) != null) {
-                        context.pipeline().remove(HANDSHAKE_TIMEOUT_HANDLER);
+                    } else {
+                        negotiation.upgraded();
                     }
                 });
             } finally {
@@ -273,7 +359,11 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
         private boolean orderly;
         private Throwable cause;
 
-        private Frames(BoundMessageListener.Listener listener) {
+        private final Negotiation negotiation;
+        private boolean pongPending;
+
+        private Frames(BoundMessageListener.Listener listener, Negotiation negotiation) {
+            this.negotiation = negotiation;
             this.bridge = new NettyClientConnectionBridge();
             this.listener = listener;
         }
@@ -281,8 +371,21 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
         @Override
         public void channelRead(ChannelHandlerContext context, Object raw) {
             try {
+                if (orderly) {
+                    return;
+                }
                 if (raw instanceof PingWebSocketFrame ping) {
-                    context.writeAndFlush(new PongWebSocketFrame(ping.content().retain()));
+                    if (pongPending || !context.channel().isWritable()) {
+                        context.close();
+                        return;
+                    }
+                    pongPending = true;
+                    context.writeAndFlush(new PongWebSocketFrame(ping.content().retain())).addListener(result -> {
+                        pongPending = false;
+                        if (!result.isSuccess()) {
+                            context.close();
+                        }
+                    });
                 } else if (raw instanceof CloseWebSocketFrame close) {
                     orderly = true;
                     context.writeAndFlush(close.retain()).addListener(ChannelFutureListener.CLOSE);
@@ -297,6 +400,9 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
                         return;
                     }
                     if (connection == null) {
+                        if (!negotiation.firstMessage()) {
+                            return;
+                        }
                         connection = bridge.attach(context.channel());
                     }
                     byte[] message = new byte[buffer.readableBytes()];

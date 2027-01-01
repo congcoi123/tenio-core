@@ -43,7 +43,8 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.LongAdder;
-import java.util.function.Function;
+import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -66,7 +67,11 @@ final class ReliableOutboundRoute extends SystemLogger {
     private final DatagramAssociationScope scope;
     private boolean scheduled;
     private boolean closed;
+    private final OutboundWriteDeadlines deadlines;
     private boolean finalQueued;
+    private boolean writing;
+    private long writeStarted;
+    private long finalAdmitted;
 
     /**
      * Binds the exact connection to its shared queue and the endpoint's local writer.
@@ -84,9 +89,10 @@ final class ReliableOutboundRoute extends SystemLogger {
      */
     ReliableOutboundRoute(ReliableConnection connection, DatagramAssociationScope scope,
                           Executor application, BinaryPacketEncoder encoder,
-                          Function<Packet, CompletionStage<Void>> reliableWriter,
+                          BiFunction<Packet, BooleanSupplier, CompletionStage<Void>> reliableWriter,
                           Supplier<CompletionStage<Void>> closeAfterFinal, Runnable closeRejectedFinal,
-                          Runnable closeFailed, NetworkWriterStatistic writeStats, Counters counters) {
+                          Runnable closeFailed, NetworkWriterStatistic writeStats, Counters counters,
+                          OutboundWriteDeadlines deadlines) {
         this.connection = connection;
         context = ManagedConnection.require(connection);
         queue = context.fetchOutboundQueue();
@@ -96,12 +102,13 @@ final class ReliableOutboundRoute extends SystemLogger {
         this.closeFailed = closeFailed;
         this.writeStats = writeStats;
         this.counters = counters;
+        this.deadlines = deadlines;
         dispatcher = OutboundQueueDispatcher.withPacketWriterAndFinalPacketClose(queue, packet -> {
             if (packet.isDatagram()) {
                 sendDatagram(packet, encoder);
                 return CompletableFuture.completedFuture(null);
             }
-            return reliableWriter.apply(packet);
+            return beginReliableWrite(packet, reliableWriter);
         }, ignored -> { }, closeAfterFinal);
     }
 
@@ -129,10 +136,16 @@ final class ReliableOutboundRoute extends SystemLogger {
                 counters.ignoredClosing.increment();
                 return;
             }
-            result = queue.put(packet);
+            // Write observers retain their packet metadata. The queue owns its payload reference.
+            result = queue.put(packet.deepCopy());
             if (result == OutboundQueue.Admission.ENQUEUED) {
                 counters.admitted.increment();
                 finalQueued = packet.isMarkedAsLast();
+                if (finalQueued && deadlines != null) {
+                    finalAdmitted = System.nanoTime();
+                    context.setOutboundFinalPending(true);
+                    deadlines.track(this);
+                }
                 if (!scheduled) {
                     scheduled = true;
                     schedule = true;
@@ -162,6 +175,64 @@ final class ReliableOutboundRoute extends SystemLogger {
             closeRejectedFinal.run();
         } else if (schedule) {
             submit();
+        }
+    }
+
+    private CompletionStage<Void> beginReliableWrite(Packet packet,
+            BiFunction<Packet, BooleanSupplier, CompletionStage<Void>> writer) {
+        synchronized (this) {
+            if (closed) {
+                return CompletableFuture.failedStage(new WriteAfterCloseException());
+            }
+            writing = true;
+            writeStarted = System.nanoTime();
+            if (deadlines != null) {
+                deadlines.track(this);
+            }
+        }
+        try {
+            return writer.apply(packet, this::writeAllowed).whenComplete((ignored, failure) -> endWrite());
+        } catch (RuntimeException | Error failure) {
+            endWrite();
+            throw failure;
+        }
+    }
+
+    private synchronized boolean writeAllowed() {
+        return !closed && connection.isActivated();
+    }
+
+    private synchronized void endWrite() {
+        writing = false;
+        if (deadlines != null && !finalQueued) {
+            deadlines.untrack(this);
+        }
+    }
+
+    void checkDeadlines(long now, long writeNanos, long finalNanos) {
+        boolean finalExpired;
+        synchronized (this) {
+            if (closed) {
+                return;
+            }
+            finalExpired = finalQueued && now - finalAdmitted >= finalNanos;
+            if (!finalExpired && (!writing || now - writeStarted < writeNanos)) {
+                return;
+            }
+            finish();
+            queue.clear();
+        }
+        if (finalExpired) {
+            counters.finalTimeouts.increment();
+        } else {
+            counters.writeTimeouts.increment();
+        }
+        try {
+            application.execute(closeFailed);
+        } catch (RuntimeException rejected) {
+            if (isWarnEnabled()) {
+                warn("Outbound deadline cleanup could not be scheduled on its route executor");
+            }
         }
     }
 
@@ -272,6 +343,13 @@ final class ReliableOutboundRoute extends SystemLogger {
      */
     synchronized void finish() {
         closed = true;
+        if (finalQueued) {
+            context.setOutboundFinalPending(false);
+        }
+        writing = false;
+        if (deadlines != null) {
+            deadlines.untrack(this);
+        }
         scheduled = false;
     }
 
@@ -287,6 +365,8 @@ final class ReliableOutboundRoute extends SystemLogger {
         final LongAdder ignoredClosing;
         final LongAdder datagramsSent;
         final LongAdder datagramsDropped;
+        final LongAdder writeTimeouts;
+        final LongAdder finalTimeouts;
 
         /**
          * Creates independent counters for one endpoint.
@@ -299,6 +379,8 @@ final class ReliableOutboundRoute extends SystemLogger {
             ignoredClosing = new LongAdder();
             datagramsSent = new LongAdder();
             datagramsDropped = new LongAdder();
+            writeTimeouts = new LongAdder();
+            finalTimeouts = new LongAdder();
         }
     }
 }

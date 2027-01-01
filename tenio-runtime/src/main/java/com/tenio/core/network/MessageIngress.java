@@ -110,7 +110,8 @@ public final class MessageIngress extends SystemLogger {
         eventManager.emit(ServerEvent.CONNECTION_REQUESTED, connection, message);
       }
     } else if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)) {
-      if (Boolean.FALSE.equals(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message))) {
+      if (Boolean.FALSE.equals(eventManager.emit(
+          ServerEvent.CONNECTION_READ_MESSAGE, connection, message, binaryPacketDecoder.commandCharge(binaries)))) {
         networkReaderStatistic.updateReadDroppedPackets(1);
       }
     }

@@ -51,4 +51,22 @@ public interface BinaryPacketCompressor {
      * @throws PacketCompressorException when an exception occurred during the compression process
      */
     byte[] uncompress(byte[] binaries) throws PacketCompressorException;
+
+    /**
+     * Supports inbound decompression with an output ceiling enforced during allocation.
+     *
+     * @since 2.0.0
+     */
+    interface Bounded extends BinaryPacketCompressor {
+
+        /**
+         * Decompresses within the supplied byte ceiling and fails before allocating excess output.
+         *
+         * @param binaries compressed input
+         * @param maximumOutputBytes positive maximum output size in bytes
+         * @return decompressed output within the ceiling
+         * @throws PacketCompressorException if the input is invalid or exceeds the ceiling
+         */
+        byte[] uncompress(byte[] binaries, int maximumOutputBytes) throws PacketCompressorException;
+    }
 }

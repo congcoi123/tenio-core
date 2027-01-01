@@ -120,7 +120,7 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
       return;
     }
     ManagedConnection.require(connection).addReadBytes(bytes.length);
-    handler.connectionRead(connection, decoded.payload());
+    handler.connectionRead(connection, decoded.payload(), decoder.commandCharge(bytes));
   }
 
   @Override

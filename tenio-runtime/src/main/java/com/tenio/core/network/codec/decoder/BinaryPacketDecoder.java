@@ -41,10 +41,64 @@ public final class BinaryPacketDecoder {
    * Creates a decoder for TenIO binary packets.
    */
   public BinaryPacketDecoder() {
+    maximumDecodedBytes = DEFAULT_MAX_DECODED_BYTES;
   }
 
+  /** Default maximum bytes after an inbound transformation and before object decoding. */
+  public static final int DEFAULT_MAX_DECODED_BYTES = 8_388_608;
+
+  /** Maximum configurable inbound decoded byte ceiling. */
+  public static final int MAX_DECODED_BYTES = 67_108_864;
+
+  private int maximumDecodedBytes;
+  private BinaryPacketCompressor.Bounded boundedCompressor;
+  private BinaryPacketEncryptor.Bounded boundedEncryptor;
   private BinaryPacketCompressor compressor;
   private BinaryPacketEncryptor encryptor;
+
+  /**
+   * Configures transformation limits after codec registration and before listener startup.
+   *
+   * @param maximumBytes positive serialized output ceiling
+   * @param requireBounded whether to refuse legacy codecs that cannot enforce the limit internally
+   */
+  public void configureDecodedLimit(int maximumBytes, boolean requireBounded) {
+    if (maximumBytes < 1 || maximumBytes > MAX_DECODED_BYTES) {
+      throw new IllegalArgumentException("Invalid decoded packet byte limit");
+    }
+    if (requireBounded && ((compressor != null && boundedCompressor == null)
+        || (encryptor != null && boundedEncryptor == null))) {
+      throw new IllegalArgumentException("Bounded inbound packet transforms are required");
+    }
+    maximumDecodedBytes = maximumBytes;
+  }
+
+  /**
+   * Estimates the logical serialized bytes retained by an admitted command.
+   *
+   * @param header decoded packet flags
+   * @param encodedBytes encoded body size
+   * @return the encoded size for plain packets or the configured ceiling for transformed input
+   */
+  public int commandCharge(PacketHeader header, int encodedBytes) {
+    return header.isEncrypted() || header.isCompressed() ? maximumDecodedBytes : encodedBytes;
+  }
+
+  /**
+   * Estimates the logical charge for a complete unprefixed message.
+   *
+   * @param packet encoded packet including its leading flags
+   * @return logical serialized byte charge
+   */
+  public int commandCharge(byte[] packet) {
+    return commandCharge(CodecUtility.decodeFirstHeaderByte(packet[0]), packet.length - 1);
+  }
+
+  private void checkSize(byte[] data) {
+    if (data == null || data.length == 0 || data.length > maximumDecodedBytes) {
+      throw new IllegalArgumentException("Decoded packet exceeds its permitted size or is empty");
+    }
+  }
 
   /**
    * Decodes binaries data.
@@ -79,7 +133,9 @@ public final class BinaryPacketDecoder {
     // 1. checks if data needs to be uncompressed
     if (packetHeader.isCompressed()) {
       if (compressor != null) {
-        binaries = compressor.uncompress(binaries);
+        binaries = boundedCompressor == null ? compressor.uncompress(binaries)
+            : boundedCompressor.uncompress(binaries, maximumDecodedBytes);
+        checkSize(binaries);
       } else {
         throw new IllegalStateException("Expected the interface BinaryPacketCompressor was " +
             "implemented due to the packet-compression-threshold-bytes configuration, but it is" +
@@ -90,13 +146,16 @@ public final class BinaryPacketDecoder {
     // 2. checks if data needs to be unencrypted
     if (packetHeader.isEncrypted()) {
       if (encryptor != null) {
-        binaries = encryptor.decrypt(binaries);
+        binaries = boundedEncryptor == null ? encryptor.decrypt(binaries)
+            : boundedEncryptor.decrypt(binaries, maximumDecodedBytes);
+        checkSize(binaries);
       } else {
         throw new IllegalStateException("Expected the interface BinaryPacketEncryptor was " +
             "implemented, but it is null");
       }
     }
 
+    checkSize(binaries);
     return DataUtility.binariesToCollection(packetHeader.getDataType(), binaries);
   }
 
@@ -107,6 +166,7 @@ public final class BinaryPacketDecoder {
    */
   public void setCompressor(BinaryPacketCompressor compressor) {
     this.compressor = compressor;
+    boundedCompressor = compressor instanceof BinaryPacketCompressor.Bounded bounded ? bounded : null;
   }
 
   /**
@@ -116,5 +176,6 @@ public final class BinaryPacketDecoder {
    */
   public void setEncryptor(BinaryPacketEncryptor encryptor) {
     this.encryptor = encryptor;
+    boundedEncryptor = encryptor instanceof BinaryPacketEncryptor.Bounded bounded ? bounded : null;
   }
 }

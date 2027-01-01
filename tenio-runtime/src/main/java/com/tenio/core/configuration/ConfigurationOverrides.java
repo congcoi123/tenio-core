@@ -105,7 +105,9 @@ final class ConfigurationOverrides {
             case PROFILE, SERVER_NAME, SERVER_ID, SERVER_ADDRESS,
                  SERVER_VERSION_CODE, SERVER_VERSION_NAME ->
                     addNamedValue(section(server, PROPERTIES_ELEMENT), PROPERTY_ELEMENT, key, value);
-            case NETWORK_PROP_PACKET_COMPRESSION_THRESHOLD_BYTES, NETWORK_PROP_MAX_CONNECTIONS_PER_IP ->
+            case NETWORK_PROP_PACKET_COMPRESSION_THRESHOLD_BYTES, NETWORK_PROP_MAX_CONNECTIONS_PER_IP,
+                    NETWORK_PROP_MAX_STREAM_FRAME_BYTES, NETWORK_PROP_MAX_DECODED_PACKET_BYTES,
+                    NETWORK_PROP_REQUIRE_BOUNDED_TRANSFORMS ->
                     addNamedValue(section(server, "Network", PROPERTIES_ELEMENT), PROPERTY_ELEMENT, key, value);
             default -> addNamedValue(section(server, "Configuration", PROPERTIES_ELEMENT), PROPERTY_ELEMENT, key, value);
         }

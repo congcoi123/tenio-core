@@ -43,10 +43,32 @@ import java.nio.ByteBuffer;
  */
 public final class BinaryPacketFramer {
 
+  /** Default encoded Stream body ceiling, excluding framing bytes. */
+  public static final int DEFAULT_MAX_FRAME_BYTES = 1_048_576;
+
+  /** Largest configurable encoded Stream body ceiling. */
+  public static final int MAX_FRAME_BYTES = 67_108_864;
+
+  private final int maximumFrameBytes;
+
   /**
    * Creates a framer for TenIO packets carried over a byte stream.
    */
   public BinaryPacketFramer() {
+    this(DEFAULT_MAX_FRAME_BYTES);
+  }
+
+  /**
+   * Creates a framer with a validated encoded body limit.
+   *
+   * @param maximumFrameBytes positive maximum body size in bytes
+   * @throws IllegalArgumentException if the limit is outside the supported range
+   */
+  public BinaryPacketFramer(int maximumFrameBytes) {
+    if (maximumFrameBytes < 1 || maximumFrameBytes > MAX_FRAME_BYTES) {
+      throw new IllegalArgumentException("Invalid maximum Stream frame size");
+    }
+    this.maximumFrameBytes = maximumFrameBytes;
   }
 
   private BinaryPacketDecoder binaryPacketDecoder;
@@ -90,12 +112,20 @@ public final class BinaryPacketFramer {
           binaries = processedPacket.getData();
         }
       }
+    } catch (InvalidFrameLength failure) {
+      readState = PacketReadState.WAIT_NEW_PACKET;
+      discardPending(context);
+      throw failure;
     } catch (Exception exception) {
+      discardPending(context);
       // swallows the exception as it's expected
       readState = PacketReadState.WAIT_NEW_PACKET;
+    } finally {
+      if (context.getProcessedPacket() != null) {
+        context.getProcessedPacket().setData(null);
+      }
+      context.setPacketReadState(readState);
     }
-
-    context.setPacketReadState(readState);
   }
 
   /**
@@ -125,6 +155,40 @@ public final class BinaryPacketFramer {
     this.packetFramingListener = packetFramingListener;
   }
 
+  /**
+   * Releases pending assembly on the serial ingress owner or after that owner finishes.
+   *
+   * @param connection connection whose pending frame should be discarded
+   */
+  public void discard(ReliableConnection connection) {
+    discardPending(ManagedConnection.require(connection));
+  }
+
+  private void discardPending(ManagedConnection connection) {
+    var pending = connection.getPendingPacket();
+    if (pending != null) {
+      pending.setBuffer(null);
+      pending.setPacketHeader(null);
+      pending.setExpectedLength(0);
+    }
+  }
+
+  private void allocateBody(PendingPacket pending, int length) {
+    if (length < 1 || length > maximumFrameBytes) {
+      throw new InvalidFrameLength();
+    }
+    pending.setExpectedLength(length);
+    pending.setBuffer(ByteBuffer.allocate(length));
+  }
+
+  /** Signals that the Stream route cannot safely continue framing the input. */
+  public static final class InvalidFrameLength extends IllegalArgumentException {
+
+    private InvalidFrameLength() {
+      super("Stream frame length outside configured bounds");
+    }
+  }
+
   private ProcessedPacket handleNewPacket(ManagedConnection connection, byte[] binaries) {
     PacketHeader packetHeader = CodecUtility.decodeFirstHeaderByte(binaries[0]);
     if (!packetHeader.hasLengthPrefixed()) {
@@ -145,29 +209,12 @@ public final class BinaryPacketFramer {
     PacketReadState packetReadState = PacketReadState.WAIT_DATA;
 
     PendingPacket pendingPacket = connection.getPendingPacket();
-    int dataSize = -1;
-    // default header bytes are Short.BYTES, we consider it's big size on the next
-    // step
-    int headerBytes = Short.BYTES;
-
-    if (pendingPacket.getPacketHeader().isBigSized()) {
-      if (binaries.length >= Integer.BYTES) {
-        dataSize = ByteUtility.bytesToInt(binaries);
-      }
-      headerBytes = Integer.BYTES;
-    } else {
-      if (binaries.length >= Short.BYTES) {
-        dataSize = Short.toUnsignedInt(ByteUtility.bytesToShort(binaries));
-      }
-    }
-
-    // got data size, can wait to collect packet data bytes
-    if (dataSize != -1) {
-      // this.validateIncomingDataSize(connection, dataSize);
-      pendingPacket.setExpectedLength(dataSize);
-      // we allocate an enough size of bytes for the buffer to handle packet data
-      // later
-      pendingPacket.setBuffer(ByteBuffer.allocate(dataSize));
+    boolean wide = pendingPacket.getPacketHeader().isBigSized();
+    int headerBytes = wide ? Integer.BYTES : Short.BYTES;
+    if (binaries.length >= headerBytes) {
+      int dataSize = wide
+          ? ByteUtility.bytesToInt(binaries) : Short.toUnsignedInt(ByteUtility.bytesToShort(binaries));
+      allocateBody(pendingPacket, dataSize);
       binaries = ByteUtility.resizeBytesArray(binaries, headerBytes, binaries.length - headerBytes);
     } else {
       // still need to wait to know the length of packet data
@@ -210,11 +257,7 @@ public final class BinaryPacketFramer {
           : Short.toUnsignedInt(headerBytesBuffer.getShort());
 
       // got data size, can wait to collect packet data bytes
-      // this.validateIncomingDataSize(connection, dataSize);
-      pendingPacket.setExpectedLength(dataSize);
-      // we allocate an enough size of bytes for the buffer to handle packet data
-      // later
-      pendingPacket.setBuffer(ByteBuffer.allocate(dataSize));
+      allocateBody(pendingPacket, dataSize);
       packetReadState = PacketReadState.WAIT_DATA;
 
       // the left bytes, that no need for the header bytes must be saved for the next
@@ -261,10 +304,12 @@ public final class BinaryPacketFramer {
       }
 
       // now the packet data is completely collected
+      discardPending(connection);
       DataCollection dataCollection = binaryPacketDecoder.decode(packetHeader, dataBuffer.array());
 
       // result a framed packet data
-      packetFramingListener.onFramedResult(connection, dataCollection);
+      packetFramingListener.onFramedResult(connection, dataCollection,
+          binaryPacketDecoder.commandCharge(packetHeader, dataBuffer.capacity()));
 
       // change state for the next process, a new cycle
       packetReadState = PacketReadState.WAIT_NEW_PACKET;

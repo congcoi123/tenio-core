@@ -46,6 +46,9 @@
         <Properties>
             <!-- Zero or negative disables packet compression. -->
             <Property name="packet-compression-threshold-bytes">10240</Property>
+            <Property name="max-stream-frame-bytes">1048576</Property>
+            <Property name="max-decoded-packet-bytes">8388608</Property>
+            <Property name="require-bounded-packet-transforms">false</Property>
             <!-- Address admission: positive maximum of simultaneous admitted reliable Connections from one IP.
                  Shared across reliable listeners; counts unauthenticated Connections until retirement.
                  Refused before registration (REACHED_MAX_CONNECTION_PER_IP); no application reply.
@@ -73,6 +76,11 @@
             <!-- Outbound packet count per reliable Connection (Stream or Message), including its
                  authenticated Datagram companion and in-flight head. 0 removes the packet-count bound. -->
             <Property name="max-connection-response-queue-size">100</Property>
+            <Property name="max-connection-response-queue-bytes">1048576</Property>
+            <Property name="reliable-write-timeout-seconds">30</Property>
+            <Property name="final-response-timeout-seconds">5</Property>
+            <Property name="max-pending-command-bytes">67108864</Property>
+            <Property name="max-concurrent-admin-commands">4</Property>
             <!-- Retain unenrolled Players after eligible connection loss; requires active retry/resumed events.
                  Token-enrolled Players follow RecoveryPolicy independently. See docs/reconnection.md. -->
             <Property name="keep-player-on-disconnection">true</Property>

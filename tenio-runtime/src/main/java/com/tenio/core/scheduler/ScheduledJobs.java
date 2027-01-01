@@ -58,10 +58,13 @@ public final class ScheduledJobs extends SystemLogger {
      */
     public ScheduledJobs() {
         this.plans = new ArrayList<>();
+        this.maintenancePlans = new ArrayList<>();
         this.taskNames = new ArrayList<>();
     }
 
     private final List<Consumer<ScheduledThreadPoolExecutor>> plans;
+    private final List<Consumer<ScheduledThreadPoolExecutor>> maintenancePlans;
+    private ScheduledThreadPoolExecutor maintenanceWorker;
     private final List<String> taskNames;
     private boolean started;
     private ScheduledThreadPoolExecutor workers;
@@ -164,6 +167,23 @@ public final class ScheduledJobs extends SystemLogger {
         taskNames.add(name);
     }
 
+    /**
+     * Registers an internal maintenance action on the worker reserved for framework operations.
+     *
+     * @param name diagnostic task name
+     * @param job maintenance action with bounded work
+     * @param delay initial delay in seconds
+     * @param interval interval in seconds
+     */
+    public void registerMaintenance(String name, Runnable job, long delay, long interval) {
+        if (started || delay < 0 || interval < 1) {
+            throw new IllegalArgumentException("Invalid maintenance interval or scheduler already started");
+        }
+        maintenancePlans.add(pool -> pool.scheduleWithFixedDelay(
+                guarded(name, named(name, job)), delay, interval, TimeUnit.SECONDS));
+        taskNames.add(name);
+    }
+
     void interval(Runnable job, long delay, long interval) {
         if (delay < 0 || interval <= 0) {
             throw new IllegalArgumentException("Expected nonnegative initial delay and positive interval");
@@ -202,6 +222,13 @@ public final class ScheduledJobs extends SystemLogger {
         if (isInfoEnabled()) {
             info("SERVER SCHEDULED TASKS", taskListing());
         }
+        if (!maintenancePlans.isEmpty()) {
+            maintenanceWorker = new ScheduledThreadPoolExecutor(1,
+                    Thread.ofPlatform().daemon().name("tenio-maintenance").factory());
+            maintenanceWorker.setRemoveOnCancelPolicy(true);
+            maintenanceWorker.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+            maintenancePlans.forEach(plan -> plan.accept(maintenanceWorker));
+        }
         if (!plans.isEmpty()) {
             workers = new ScheduledThreadPoolExecutor(WORKER_COUNT, Thread.ofPlatform().name("tenio-scheduled-", 0).factory());
             workers.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
@@ -217,6 +244,11 @@ public final class ScheduledJobs extends SystemLogger {
             workers.shutdownNow();
             workers = null;
         }
+        if (maintenanceWorker != null) {
+            maintenanceWorker.shutdownNow();
+            maintenanceWorker = null;
+        }
+        maintenancePlans.clear();
         plans.clear();
         taskNames.clear();
         started = false;

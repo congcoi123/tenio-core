@@ -113,12 +113,12 @@ class MessageIngressTest {
     when(connection.isActivated()).thenReturn(true);
     when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
     when(decoder.decode(packet)).thenReturn(message);
-    when(events.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message)).thenReturn(false);
+    when(events.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message, 0)).thenReturn(false);
 
     new MessageIngress(events, decoder, statistics).receive(connection, packet);
 
     verify(decoder).decode(packet);
-    verify(events).emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message);
+    verify(events).emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message, 0);
     verify(statistics).updateReadBytes(packet.length);
     verify(statistics).updateReadDroppedPackets(1);
     verify(connection).setLastReliableReadTime(anyLong());

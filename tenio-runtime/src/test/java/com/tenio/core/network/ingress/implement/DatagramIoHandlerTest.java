@@ -109,7 +109,7 @@ class DatagramIoHandlerTest {
 
     handler.connectionRead(connection, message);
 
-    verify(eventManager).emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message);
+    verify(eventManager).emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message, 0);
   }
 
   /**
@@ -124,7 +124,7 @@ class DatagramIoHandlerTest {
     DataCollection message = mock(DataCollection.class);
     NetworkReaderStatistic statistic = mock(NetworkReaderStatistic.class);
     handler = new DatagramIoHandler(eventManager, statistic);
-    when(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message)).thenReturn(false);
+    when(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message, 0)).thenReturn(false);
 
     assertDoesNotThrow(() -> handler.connectionRead(connection, message));
 
@@ -152,7 +152,7 @@ class DatagramIoHandlerTest {
     var statistics = mock(NetworkReaderStatistic.class);
     var connection = mock(ManagedConnection.class);
     var message = mock(DataCollection.class);
-    when(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message)).thenReturn(true);
+    when(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message, 0)).thenReturn(true);
     new DatagramIoHandler(eventManager, statistics).connectionRead(connection, message);
     verify(statistics, never()).updateReadDroppedPackets(1);
   }

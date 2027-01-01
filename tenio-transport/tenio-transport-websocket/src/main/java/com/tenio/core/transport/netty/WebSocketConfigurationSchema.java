@@ -39,7 +39,34 @@ public final class WebSocketConfigurationSchema implements TransportConfiguratio
      * Default configured provider buffer size in bytes.
      */
     private static final int DEFAULT_BUFFER = 1024;
+    /** Physical child limit per listener, including pending negotiations. */
+    static final String MAX_CONNECTIONS = "max-connections";
+
+    /** Time budget from physical acceptance through upgrade. */
+    static final String HANDSHAKE_TIMEOUT = "handshake-timeout-seconds";
+
+    /** Time budget from upgrade through the first complete application message. */
+    static final String FIRST_MESSAGE_TIMEOUT = "first-message-timeout-seconds";
+
+    /** Default simultaneous physical children per named listener. */
+    private static final int DEFAULT_CONNECTIONS = 2_048;
+
+    /** Maximum supported physical child limit. */
+    private static final int CONNECTION_CEILING = 65_535;
+
+    /** Default absolute upgrade deadline in seconds. */
+    private static final int DEFAULT_HANDSHAKE_SECONDS = 10;
+
+    /** Default first complete message deadline in seconds. */
+    private static final int DEFAULT_FIRST_MESSAGE_SECONDS = 15;
+
+    /** Maximum negotiation and first message deadline in seconds. */
+    private static final int MAX_TIMEOUT_SECONDS = 300;
+
     private static final Map<String, TransportOption> OPTIONS = Map.of(
+            MAX_CONNECTIONS, TransportOption.integer(DEFAULT_CONNECTIONS, 1, CONNECTION_CEILING),
+            HANDSHAKE_TIMEOUT, TransportOption.integer(DEFAULT_HANDSHAKE_SECONDS, 1, MAX_TIMEOUT_SECONDS),
+            FIRST_MESSAGE_TIMEOUT, TransportOption.integer(DEFAULT_FIRST_MESSAGE_SECONDS, 1, MAX_TIMEOUT_SECONDS),
             "producer-workers", TransportOption.integer(1, 1, Integer.MAX_VALUE),
             "consumer-workers", TransportOption.integer(1, 1, Integer.MAX_VALUE),
             "sender-buffer-size", TransportOption.integer(DEFAULT_BUFFER, 1, Integer.MAX_VALUE),

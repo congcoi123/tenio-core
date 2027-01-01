@@ -115,12 +115,12 @@ public final class BinaryPacketEncoder extends SystemLogger {
     if (needsEncrypted) {
       if (encryptor != null) {
         try {
-          binaries = encryptor.encrypt(binaries);
+          binaries = encryptor.encrypt(binaries.clone());
         } catch (Exception exception) {
-          if (isErrorEnabled()) {
-            error(exception);
-          }
-          needsEncrypted = false;
+          throw new IllegalStateException("Required packet encryption failed", exception);
+        }
+        if (binaries == null || binaries.length == 0) {
+          throw new IllegalStateException("Required packet encryption returned an empty payload");
         }
       } else {
         throw new IllegalStateException("Expected the interface BinaryPacketEncryptor was " +

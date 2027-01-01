@@ -47,7 +47,9 @@ import com.tenio.core.fixture.transportlauncher.ConfiguredTransportOrderedComman
 import com.tenio.core.fixture.transportlauncher.ConfiguredTransportRecovery;
 import com.tenio.core.network.Network;
 import com.tenio.core.network.entity.connection.ReliableConnection;
+import com.tenio.common.data.DataType;
 import com.tenio.core.network.codec.CodecUtility;
+import com.tenio.core.network.codec.packet.PacketHeader;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.entity.outbound.packet.Packet;
@@ -870,6 +872,101 @@ class ConfiguredTransportLauncherTest {
   }
 
   /** Requires transport termination, without any application reply, after a valid first frame. */
+  /**
+   * Demonstrates that a pre-admission child consumes and then returns a physical listener slot.
+   *
+   * @throws Exception if the disposable server or client cannot complete the scenario
+   */
+  @Test
+  void messageNegotiationBoundsIdleChildren() throws Exception {
+    var ports = Ports.allocate();
+    Path xml = Files.writeString(directory.resolve("message-negotiation.xml"), """
+        <Server schemaVersion="2">
+          <Properties><Property name="profile">default</Property></Properties>
+          <Network><Transports>
+            <Transport name="web" provider="netty-websocket" port="8033">
+              <Property name="max-connections">1</Property>
+              <Property name="handshake-timeout-seconds">1</Property>
+              <Property name="first-message-timeout-seconds">3</Property>
+            </Transport>
+          </Transports></Network>
+        </Server>
+        """);
+    try (var child = launch(ports, xml, true, "--transport.web.port=" + ports.websocket());
+         var http = HttpClient.newHttpClient()) {
+      child.awaitLine(READY + "named:no-stream");
+      try (var silentHandshake = connect(ports.websocket())) {
+        assertPeerClosed(silentHandshake);
+      }
+
+      var closed = new CompletableFuture<Void>();
+      var socket = http.newWebSocketBuilder()
+          .buildAsync(URI.create("ws://" + HOST + ":" + ports.websocket() + "/websocket"),
+              new NegotiationObserver(closed))
+          .get(NEGOTIATION_OBSERVATION_SECONDS, TimeUnit.SECONDS);
+      try {
+        try (var rejected = connect(ports.websocket())) {
+          assertPeerClosed(rejected);
+        }
+        closed.get(NEGOTIATION_OBSERVATION_SECONDS, TimeUnit.SECONDS);
+      } finally {
+        socket.abort();
+      }
+      exchangeWebSocket(ports.websocket(), "message-slot-reused");
+      child.stop();
+    }
+    assertClosed(ports.websocket());
+  }
+
+  /** Observes the physical close without sending an application message. */
+  private static final class NegotiationObserver implements WebSocket.Listener {
+    private final CompletableFuture<Void> closed;
+
+    private NegotiationObserver(CompletableFuture<Void> closed) {
+      this.closed = closed;
+    }
+
+    @Override
+    public CompletionStage<?> onClose(WebSocket socket, int code, String reason) {
+      closed.complete(null);
+      return null;
+    }
+
+    @Override
+    public void onError(WebSocket socket, Throwable cause) {
+      closed.completeExceptionally(cause);
+    }
+  }
+
+  /** Maximum wait for the fixture's handshake and observed physical retirement. */
+  private static final int NEGOTIATION_OBSERVATION_SECONDS = 5;
+
+  /**
+   * Verifies frame-length rejection retires only the offending Stream and keeps the listener usable.
+   *
+   * @throws Exception if the disposable server or client cannot complete the scenario
+   */
+  @Test
+  void streamFrameLimitClosesOnlyTheOwningRoute() throws Exception {
+    var ports = Ports.allocate();
+    var xml = writeConfiguration(ports, 0);
+    try (var child = launch(ports, xml, true, "--max-stream-frame-bytes=4096")) {
+      child.awaitLine(READY + "named-stream:nio-tcp:2048");
+      try (var peer = connect(ports.tcp())) {
+        var header = new PacketHeader(true, false, false, false, DataType.ZERO);
+        var bytes = ByteBuffer.allocate(1 + Short.BYTES)
+            .put(CodecUtility.encodeFirstHeaderByte(header)).putShort((short) 4097).array();
+        peer.getOutputStream().write(bytes);
+        assertPeerClosed(peer);
+      }
+      try (var healthy = connect(ports.tcp())) {
+        exchangeTcp(healthy, "after-frame-refusal", "nio-tcp");
+      }
+      child.stop();
+    }
+    assertClosed(ports.tcp());
+  }
+
   private static void verifyAddressRefusedWebSocket(int port) throws Exception {
     var terminal = new CompletableFuture<Void>();
     var replies = new AtomicInteger();

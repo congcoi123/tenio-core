@@ -46,6 +46,24 @@ import org.junit.jupiter.params.provider.EnumSource;
  */
 class OutboundQueueAdmissionTest {
 
+    /** Plain FIFO admissions account for each occurrence until its writer acknowledges it. */
+    @Test
+    void plainQueueRequiresBytesEvenWithUnrestrictedPacketCount() {
+        var queue = DeliveryPolicyTest.queue(0);
+        queue.configureByteLimit(4);
+        var packet = DeliveryPolicyTest.packet(2, null);
+        assertEquals(Admission.ENQUEUED, queue.put(packet));
+        assertEquals(Admission.ENQUEUED, queue.put(packet));
+        assertSame(packet, queue.claim());
+        assertEquals(4, queue.queuedBytes());
+        assertEquals(Admission.DROPPED, queue.put(packet));
+        assertTrue(queue.acknowledge(packet));
+        assertEquals(2, queue.queuedBytes());
+        queue.clear();
+        queue.clear();
+        assertEquals(0, queue.queuedBytes());
+    }
+
     /**
      * Creates a test instance for JUnit.
      */

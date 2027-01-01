@@ -472,12 +472,11 @@ Expected outbound rejection warnings omit stack traces. Never use
 replaceable/best-effort for purchases or final match results.
 
 Responses with no delivery metadata retain basic FIFO behavior without replacement or expiry,
-subject to the same transport admission policy, and keep the allocation-free basic queue path. The first explicitly
-annotated packet activates enhanced queue bookkeeping and a default 1 MiB serialized-payload byte
-bound. Packet count limits and existing queue policies remain effective. The
-byte bound is runtime-owned; there is no public Connection setter or named XML
-option for it. Configure connection packet-count limits using the XML manual. Byte counts measure payload size at admission, not exact
-TLS/framing/compression overhead. Packets must not be mutated after enqueue. Replacement removes
+subject to the same transport admission policy. Every queued occurrence, including the writer's
+head, counts toward the shared packet and serialized payload limits. The default payload budget
+is 1 MiB and can be set with `max-connection-response-queue-bytes`. Framing, transforms and
+provider buffers have separate costs. Treat payload data as immutable after submission.
+Replacement removes
 one unclaimed update with the same key and transport and appends the newer one, preserving FIFO
 among retained important events. A replacement rejected by policy restores the prior packet at
 its original position. Expiry uses monotonic time. Packet TTL starts at `setDeliveryOptions`,

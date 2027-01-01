@@ -39,8 +39,9 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
@@ -64,8 +65,21 @@ public final class SystemCommandManager extends SystemLogger {
   private final Map<String, AbstractSystemCommandHandler> handlerView;
   private final Map<String, SystemCommand> annotations;
   private final ComponentAnnotations componentAnnotations;
-  private final ExecutorService executors;
+  /** Default simultaneous background commands. */
+  private static final int DEFAULT_BACKGROUND_COMMANDS = 4;
+  /** Time before an idle background worker retires, in seconds. */
+  private static final long BACKGROUND_IDLE_SECONDS = 60;
+  private final ThreadPoolExecutor executors;
   private final AtomicBoolean stopping;
+
+  /**
+   * Configures the background execution limit during server setup.
+   *
+   * @param maximum positive simultaneous background command count
+   */
+  public void setBackgroundCapacity(int maximum) {
+    executors.setMaximumPoolSize(maximum);
+  }
 
   /**
    * Constructor.
@@ -85,7 +99,8 @@ public final class SystemCommandManager extends SystemLogger {
     this.annotations = new HashMap<>();
     this.componentAnnotations = componentAnnotations;
     var threadFactoryWorker = new ThreadFactoryBuilder().setDaemon(true).setNameFormat("system-command-worker-%d").build();
-    executors = Executors.newCachedThreadPool(threadFactoryWorker);
+    executors = new ThreadPoolExecutor(0, DEFAULT_BACKGROUND_COMMANDS, BACKGROUND_IDLE_SECONDS,
+        TimeUnit.SECONDS, new SynchronousQueue<>(), threadFactoryWorker);
     stopping = new AtomicBoolean(false);
   }
 
@@ -209,7 +224,17 @@ public final class SystemCommandManager extends SystemLogger {
           }
         });
     if (annotation.isBackgroundRunning()) {
-      executors.execute(runnable);
+      try {
+        executors.execute(runnable);
+      } catch (RejectedExecutionException rejected) {
+        String refusal = stopping.get() ? "Background commands are stopping." : "Background commands are busy.";
+        if (output == null) {
+          CommandUtility.INSTANCE.showConsoleMessage(refusal);
+        } else {
+          output.accept(refusal);
+        }
+        return;
+      }
       if (output == null) {
         CommandUtility.INSTANCE.showConsoleMessage("The process is running in background.");
       } else {

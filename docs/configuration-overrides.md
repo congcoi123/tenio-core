@@ -357,6 +357,9 @@ game transport, not the standalone HTTP application service below.
 | `sender-buffer-size` | 1024 | Positive bytes | WebSocket send buffer setting. |
 | `receiver-buffer-size` | 1024 | Positive bytes | WebSocket receive buffer setting. |
 | `ssl` | false | `true` / `false` | Enables TLS for WebSocket (`wss://` instead of `ws://`). |
+| `max-connections` | 2048 | 1–65535 connections | Physical children held by this listener, including pending and upgraded peers before their first message. |
+| `handshake-timeout-seconds` | 10 | 1–300 seconds | Absolute time from physical acceptance through TLS and WebSocket upgrade. |
+| `first-message-timeout-seconds` | 15 | 1–300 seconds | Absolute time from upgrade to the first complete, nonempty binary application message. Control frames and partial messages do not renew it. |
 
 The TLS implementation loads a JKS keystore and derives a server TLS context.
 When `ssl=true`, supply:
@@ -422,6 +425,20 @@ implement application-specific policy. Compression trades CPU for reduced
 bandwidth and must be supported by the client codec; adding a compressor does
 not automatically configure all clients.
 
+Set `max-stream-frame-bytes` under `Network/Properties` or override it with
+`--max-stream-frame-bytes=2097152`. It defaults to 1048576 bytes and accepts
+integers from 1 to 67108864. The ceiling applies to the encoded body of
+each inbound Stream frame, excluding the packet header and length prefix.
+An invalid declared length retires that connection before allocating the body.
+Choose a limit that accommodates legitimate traffic and budget for one partial
+frame per active Stream connection.
+
+The shared Network settings `max-decoded-packet-bytes` and `require-bounded-packet-transforms`
+control inbound transformations. The byte limit defaults to 8388608 and accepts 1–67108864.
+It applies after each transformation and before object decoding. Strict mode defaults to
+`false`. With `true`, every installed inbound transform must implement its bounded contract.
+Legacy plugins used with the default get an output check after they return.
+
 ## Authentication and execution limits
 
 Path: Server/Configuration/Properties/Property.
@@ -480,6 +497,13 @@ not make CPU-bound work faster or unbounded blocking work safe. Use external I/O
 timeouts. Event-only applications and annotated commands retain explicit ordering
 and stale-owner protection.
 
+The shared `max-pending-command-bytes` setting counts logical serialized payload bytes,
+including running work, across Player, Room and independent lanes. It defaults to 67108864 and
+accepts 1–2147483647 bytes. Transformed ingress is charged conservatively at the configured
+decoded ceiling. The command mailbox reports a normal refusal when its byte budget is exhausted.
+Background administration has a separate `max-concurrent-admin-commands` setting with default
+4 and range 1–256. Excess background commands are refused immediately.
+
 ## Connection queues
 
 Path: `Server/Configuration/Properties/Property`. These settings operate
@@ -492,7 +516,10 @@ for delivery modes, expiry and admission policies.
 | `max-connection-response-queue-size` | 100 | Integer >= 0, queued responses per connection | Bound queued outbound responses (including the writer-claimed head). 0 removes the configured packet-count restriction. |
 
 The configured queue capacity is a packet count, including an in-flight packet until local completion.
-Delivery options can additionally enable the queued-payload byte bound. Neither guarantees throughput. An unrestricted queue can grow with a stalled consumer; prefer
+The separate `max-connection-response-queue-bytes` setting defaults to 1048576 encoded
+application payload bytes and accepts 1–2147483647 under `Configuration/Properties`.
+It applies from the first offer and includes the writer-claimed head. Provider buffers
+and framing have separate limits. Neither ceiling guarantees throughput. Prefer
 bounded queues. A warning does not raise capacity or guarantee that a message
 was sent. Reaching capacity triggers the applicable queue admission policy.
 Actual non-silent capacity or policy rejections warn at most once per connection
@@ -533,6 +560,16 @@ default and an omitted named setting use false. Token recovery is not activated
 by either property: register a `RecoveryPolicy` and enroll each authenticated
 Player. Its default grace is 30 seconds; the detached Player timeout can end
 that window earlier. See [both reconnection configurations and examples](reconnection.md).
+
+## Reliable write deadlines
+
+`Configuration/Properties` accepts `reliable-write-timeout-seconds` with default 30 and range
+1–3600. It bounds the total duration of an outstanding local reliable write. The
+`final-response-timeout-seconds` setting defaults to 5 and accepts 1–300. Its clock
+starts at successful terminal admission, including time behind preceding writes. On timeout
+the framework fences and retires the exact route. Incoming traffic does not renew these
+deadlines. Local completion does not certify peer receipt. Queue lengths, receive expiry,
+recovery grace and provider negotiation use separate settings.
 
 ## Primary connection receive timeout
 
@@ -761,7 +798,7 @@ and retired inbound queue settings fail validation. Declare the provider and all
 on the named endpoint. Ordinary response routing
 uses the selected connection capability and exact owner, not the listener
 name or provider ID. Queue count settings are the connection-prefixed schema
-2 names above; the enhanced queue payload-byte bound is not an XML option.
+2 names above. Set the shared outbound byte bound with `max-connection-response-queue-bytes`.
 
 ## Deployment checklist
 

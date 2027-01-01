@@ -82,6 +82,7 @@ public final class ConnectionManager extends AbstractManager {
   private OutboundQueuePolicy outboundQueuePolicy;
   private ConnectionFilter connectionFilter;
   private int outboundQueueSize;
+  private int outboundQueueBytes;
   private int maxIdleTimeInSeconds;
   private volatile boolean monitoring;
   private volatile OperationalHistory history;
@@ -100,6 +101,7 @@ public final class ConnectionManager extends AbstractManager {
     bindingsByConnectionId = new HashMap<>();
     snapshotConnectionsList = new ArrayList<>();
     outboundQueueSize = DEFAULT_MAX_OUTBOUND_QUEUE_SIZE;
+    outboundQueueBytes = OutboundQueue.DEFAULT_QUEUE_BYTES;
   }
 
 
@@ -539,6 +541,18 @@ public final class ConnectionManager extends AbstractManager {
     snapshotConnectionCount = snapshotConnectionsList.size();
   }
 
+  /**
+   * Sets the mandatory payload budget for newly registered physical connections.
+   *
+   * @param maximumBytes positive serialized payload capacity
+   */
+  public void configureOutboundQueueBytes(int maximumBytes) {
+    if (maximumBytes < 1) {
+      throw new IllegalArgumentException("Connection response queue byte capacity must be positive");
+    }
+    outboundQueueBytes = maximumBytes;
+  }
+
   private OutboundQueue configureNewOutboundQueue(ReliableConnection connection) {
     var outboundQueue = new OutboundQueue();
     var operationalHistory = history;
@@ -547,6 +561,7 @@ public final class ConnectionManager extends AbstractManager {
       outboundQueue.enableMonitoring(diagnostics, operationalHistory, connection.getId(), String.valueOf(connection.getTransportKind()));
     }
     outboundQueue.configureMaxSize(outboundQueueSize);
+    outboundQueue.configureByteLimit(outboundQueueBytes);
     outboundQueue.configureOutboundQueuePolicy(outboundQueuePolicy);
     return outboundQueue;
   }

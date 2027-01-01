@@ -4,6 +4,19 @@
 
 Local source version. Publication is pending.
 
+- Bound inbound Stream frame bodies before allocating assembly buffers and release completed or
+  abandoned assembly. The default is 1 MiB. Applications that send larger encoded bodies must set
+  `max-stream-frame-bytes` explicitly in the shared network settings.
+- Bound physical WebSocket children per listener and apply absolute upgrade and first-message
+  deadlines before Core connection admission.
+- Fence failed recovery waits and continue mandatory connection and server cleanup after a failed step.
+- Reject writes when required packet encryption fails. Bound inbound transformation results and
+  support a strict option for codecs that enforce their output limit while transforming.
+- Bound reliable queued bytes, local writes and terminal responses. Admission also accounts for
+  command payload bytes and bounds background administration.
+- Move Message decoding and lifecycle callbacks off the provider I/O loop. Prune idle recovery
+  replay during maintenance and schedule recovery independently of application jobs.
+
 - Share per-connection outbound admission and serialized dispatch across Stream and Message,
   including authenticated Datagram companions. Preserve in-flight writes and admitted final
   replies during connection replacement.

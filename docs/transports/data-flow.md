@@ -166,6 +166,7 @@ flowchart TD
 | --- | --- |
 | Listener / address admission | Refuse only the new physical peer; preserve existing Players and report the typed admission outcome. |
 | Authentication concurrency | Refuse a new admission without queuing it; release the permit when the admitted task exits. |
+| Stream frame assembly | Validate the encoded body length before allocating a buffer. Release completed and abandoned frames on the serial ingress path. |
 | Stream byte handoff | Bound outstanding chunks and bytes. If an ordered Stream cannot retain all bytes, retire it rather than silently skip a prefix and corrupt framing. |
 | Datagram I/O | Bound receive/dispatch and payload size; drop excess or malformed packets. |
 | Application mailbox / rate policy | Reject the new request, preserve the reliable Connection, expose the optional rejection event and counters. |

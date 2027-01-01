@@ -182,23 +182,22 @@ class BinaryPacketEncoderTest {
   }
 
   /**
-   * Tests encoding with encryption exception falls back to unencrypted.
+   * Tests encoding fails when required encryption throws.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  @DisplayName("Test encoding with encryption exception falls back to unencrypted")
+  @DisplayName("Test encoding fails when required encryption throws")
   void testEncodeWithEncryptionException() throws Exception {
     BinaryPacketEncryptor encryptor = mock(BinaryPacketEncryptor.class);
     when(encryptor.encrypt(new byte[]{1, 2, 3})).thenThrow(new RuntimeException("encrypt error"));
     encoder.setEncryptor(encryptor);
 
     Packet packet = mock(Packet.class);
-    when(packet.getDataType()).thenReturn(DataType.ZERO);
     when(packet.getData()).thenReturn(new byte[]{1, 2, 3});
     when(packet.needsEncrypted()).thenReturn(true);
 
-    assertNotNull(encoder.encode(packet));
+    assertThrows(IllegalStateException.class, () -> encoder.encode(packet));
   }
 
   /**

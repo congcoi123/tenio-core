@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doAnswer;
@@ -484,7 +485,7 @@ class TenioTcpCodecParityTest {
       admittedConnection.inbound.add(call.getArgument(2));
       return true;
     }).when(events).emit(eq(ServerEvent.CONNECTION_READ_MESSAGE), any(RoutingConnection.class),
-        any(DataCollection.class));
+        any(DataCollection.class), anyInt());
     return events;
   }
 

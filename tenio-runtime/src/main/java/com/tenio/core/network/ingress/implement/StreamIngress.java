@@ -51,12 +51,27 @@ public final class StreamIngress extends AbstractManager implements PacketFramin
    * @param eventManager server event dispatcher
    */
   public StreamIngress(EventManager eventManager) {
+    this(eventManager, BinaryPacketFramer.DEFAULT_MAX_FRAME_BYTES);
+  }
+
+  /**
+   * Creates the Stream ingress for a validated runtime frame budget.
+   *
+   * @param eventManager server event manager
+   * @param maximumFrameBytes maximum encoded frame body size
+   */
+  public StreamIngress(EventManager eventManager, int maximumFrameBytes) {
     super(eventManager);
-    binaryPacketFramer = new BinaryPacketFramer();
+    binaryPacketFramer = new BinaryPacketFramer(maximumFrameBytes);
   }
 
   @Override
   public void onFramedResult(ReliableConnection connection, DataCollection message) {
+    onFramedResult(connection, message, 0);
+  }
+
+  @Override
+  public void onFramedResult(ReliableConnection connection, DataCollection message, int bytes) {
     if (message == null) {
       if (isDebugEnabled()) {
         debug("READ STREAM", "Trying to decode a null message on connection: ",
@@ -82,7 +97,7 @@ public final class StreamIngress extends AbstractManager implements PacketFramin
         eventManager.emit(ServerEvent.CONNECTION_REQUESTED, connection, message);
       }
     } else if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)) {
-      if (Boolean.FALSE.equals(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message))) {
+      if (Boolean.FALSE.equals(eventManager.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message, bytes))) {
         networkReaderStatistic.updateReadDroppedPackets(1);
       }
     }
@@ -98,7 +113,21 @@ public final class StreamIngress extends AbstractManager implements PacketFramin
       // Record reliable Stream receipt before decoding; Datagram traffic must not renew this timestamp.
       ManagedConnection.require(connection).setLastReliableReadTime(TimeUtility.currentTimeMillis());
     }
-    binaryPacketFramer.framing(connection, binaries);
+    try {
+      binaryPacketFramer.framing(connection, binaries);
+    } catch (BinaryPacketFramer.InvalidFrameLength failure) {
+      networkReaderStatistic.updateReadDroppedPackets(1);
+      throw failure;
+    }
+  }
+
+  /**
+   * Releases partial input after the Stream ingress owner has finished.
+   *
+   * @param connection retired physical connection
+   */
+  public void discard(ReliableConnection connection) {
+    binaryPacketFramer.discard(connection);
   }
 
 

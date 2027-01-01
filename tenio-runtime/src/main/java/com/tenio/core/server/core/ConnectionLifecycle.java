@@ -314,7 +314,9 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
             eventManager.on(ServerEvent.CONNECTION_READ_MESSAGE, params -> {
                 var connection = (ReliableConnection) params[0];
                 var message = (DataCollection) params[1];
-                return submitIncoming(connection, message);
+                int bytes = params.length > MESSAGE_BYTE_COUNT_PARAMETER
+                        ? (int) params[MESSAGE_BYTE_COUNT_PARAMETER] : 0;
+                return submitIncoming(connection, message, bytes);
             });
         }
 
@@ -697,7 +699,10 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
         clientCommandManager.configureMailboxCapacities(playerCapacity, roomCapacity);
     }
 
-    private boolean submitIncoming(ReliableConnection connection, DataCollection message) {
+    /** Position of the logical payload size in the internal inbound event. */
+    private static final int MESSAGE_BYTE_COUNT_PARAMETER = 2;
+
+    private boolean submitIncoming(ReliableConnection connection, DataCollection message, int bytes) {
         if (admissionClosed() || clientCommandManager == null) {
             return false;
         }
@@ -714,7 +719,7 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
             return true;
         }
         try {
-            clientCommandManager.submitInbound(player, connection, () -> {
+            clientCommandManager.submitInbound(player, connection, bytes, () -> {
                 if (!admissionClosed() && connection.isActivated()
                         && player.getConnection().orElse(null) == connection
                         && (playerLifecycle == null || playerLifecycle.isCurrent(player, connection, owner))) {
@@ -747,16 +752,9 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
                     || (playerLifecycle != null && !playerLifecycle.isCurrent(player, connection))) {
                 return;
             }
-            if (recoveryManager != null && recoveryManager.isRecovering(player)) {
+            if (recoveryManager != null) {
                 if (!recoveryManager.awaitReady(player)) {
-                    recoveryManager.revoke(player);
-                    try {
-                        connection.close(ConnectionDisconnectMode.REFUSED_CONNECTION, PlayerDisconnectMode.CONNECTION_LOST);
-                    } catch (IOException failure) {
-                        if (isErrorEnabled()) {
-                            error(failure);
-                        }
-                    }
+                    // The claim owner and exact-entry expiry own recovery retirement.
                     return;
                 }
                 if (!connection.isActivated() || player.getConnection().orElse(null) != connection

@@ -33,6 +33,7 @@ import com.tenio.core.http.HttpService;
 import com.tenio.core.http.HttpServiceProvider;
 import com.tenio.core.manager.AbstractManager;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
+import com.tenio.core.network.ingress.frame.BinaryPacketFramer;
 import com.tenio.core.network.codec.encoder.BinaryPacketEncoder;
 import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
 import com.tenio.core.network.entity.connection.ReliableConnection;
@@ -181,6 +182,8 @@ public final class Network extends AbstractManager implements Service {
     private volatile Map<String, MessageEndpoint> messageEndpoints;
     private BinaryPacketEncoder stagedEncoder;
     private BinaryPacketDecoder stagedDecoder;
+    private int maximumStreamFrameBytes;
+    private OutboundWriteDeadlines outboundWriteDeadlines;
     private boolean stagingReady;
     private boolean stagingShutdown;
     private volatile Map<String, StreamEndpoint> namedStreams;
@@ -207,6 +210,9 @@ public final class Network extends AbstractManager implements Service {
         configuredMessages = new LinkedHashMap<>();
         messageServers = new LinkedHashMap<>();
         namedStreamAdmission = new AtomicBoolean();
+        maximumStreamFrameBytes = BinaryPacketFramer.DEFAULT_MAX_FRAME_BYTES;
+        outboundWriteDeadlines = new OutboundWriteDeadlines(OutboundWriteDeadlines.DEFAULT_WRITE_SECONDS,
+                OutboundWriteDeadlines.DEFAULT_FINAL_SECONDS);
     }
 
 
@@ -249,7 +255,11 @@ public final class Network extends AbstractManager implements Service {
         if (!initialized) {
             return;
         }
-        attemptToShutdown();
+        try {
+            attemptToShutdown();
+        } finally {
+            outboundWriteDeadlines.close();
+        }
     }
 
     @Override
@@ -307,7 +317,7 @@ public final class Network extends AbstractManager implements Service {
                 }
                 var candidate = new StreamEndpoint(settings, eventManager, connectionManager, stagedDecoder,
                     stagedEncoder, networkReaderStatistic, networkWriterStatistic,
-                    namedStreamAdmission::get, scope);
+                    namedStreamAdmission::get, scope, maximumStreamFrameBytes, outboundWriteDeadlines);
                 opened.put(entry.getKey(), candidate);
                 awaitStreamStart(candidate, "configured stream " + settings.provider().id()
                     + " (" + entry.getKey() + ")");
@@ -431,6 +441,7 @@ public final class Network extends AbstractManager implements Service {
                     stagedEncoder, networkWriterStatistic,
                     namedStreamAdmission::get, reliableScopes.getOrDefault(entry.getKey(),
                         new DatagramAssociationScope(entry.getKey(), 0)));
+                bridge.configureWriteDeadlines(outboundWriteDeadlines);
                 opened.put(entry.getKey(), bridge);
                 var server = plan.provider().bind(plan.config(), bridge);
                 messageServers.put(entry.getKey(), server);
@@ -638,6 +649,15 @@ public final class Network extends AbstractManager implements Service {
     }
 
     /**
+     * Sets the mandatory serialized payload budget for new reliable outbound queues.
+     *
+     * @param maximumBytes positive serialized payload capacity
+     */
+    public void setConnectionOutboundQueueBytes(int maximumBytes) {
+        connectionManager.configureOutboundQueueBytes(maximumBytes);
+    }
+
+    /**
      * Sets an instance of packet encoder to encode packets for sending to clients.
      *
      * @param packetEncoder an instance of {@link BinaryPacketEncoder}
@@ -653,6 +673,29 @@ public final class Network extends AbstractManager implements Service {
      */
     public void setPacketDecoder(BinaryPacketDecoder packetDecoder) {
         stagedDecoder = packetDecoder;
+    }
+
+    /**
+     * Sets the encoded frame body limit for Stream endpoints created during setup.
+     *
+     * @param maximumStreamFrameBytes validated maximum body size in bytes
+     */
+    public void setMaximumStreamFrameBytes(int maximumStreamFrameBytes) {
+        this.maximumStreamFrameBytes = maximumStreamFrameBytes;
+    }
+
+    /**
+     * Configures local-write and terminal-response deadlines before starting listeners.
+     *
+     * @param writeSeconds validated maximum duration of a reliable write
+     * @param finalSeconds validated maximum duration from final response admission
+     */
+    public void configureOutboundWriteDeadlines(int writeSeconds, int finalSeconds) {
+        if (initialized) {
+            throw new IllegalStateException("Select write deadlines before network initialization");
+        }
+        outboundWriteDeadlines.close();
+        outboundWriteDeadlines = new OutboundWriteDeadlines(writeSeconds, finalSeconds);
     }
 
     /**

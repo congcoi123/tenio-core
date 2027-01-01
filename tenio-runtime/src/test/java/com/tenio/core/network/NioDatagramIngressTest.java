@@ -35,6 +35,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataCollection;
@@ -129,6 +131,7 @@ class NioDatagramIngressTest {
   /**
    * A known routing ID and remote address do not authorize a different named listener incarnation.
    * The same listener may deliver through several real provider return routes.
+   * Only the accepted peer forwards the decoder's logical byte charge.
    */
   @Test
   void scopedDatagramIngressRejectsWrongListenerAndRetiredScope() {
@@ -162,17 +165,21 @@ class NioDatagramIngressTest {
     var wrong = new DatagramIngress(manager, decoder, policy, statistics, io, stale);
     var ingress = new DatagramIngress(manager, decoder, policy, statistics, io, correct);
     byte[] bytes = {1, 2, 3};
+    int logicalCharge = 127;
+    when(decoder.commandCharge(bytes)).thenReturn(logicalCharge);
     wrong.packet(sender, remote, bytes);
-    verify(io, never()).connectionRead(any(), any());
+    verifyNoInteractions(io);
     assertEquals(1L, statistics.getReadDroppedPackets());
     assertFalse(DatagramAssociationScope.matches(correct, stale.sender(sender)));
     assertTrue(DatagramAssociationScope.matches(correct, correct.sender(sender)));
 
     ingress.packet(sender, remote, bytes);
-    verify(io).connectionRead(connection, packet);
+    verify(io).connectionRead(connection, packet, logicalCharge);
     correct.deactivate();
     ingress.packet(sender, remote, bytes);
-    verify(io, times(1)).connectionRead(connection, packet);
+    verify(io, times(1)).connectionRead(connection, packet, logicalCharge);
+    verifyNoMoreInteractions(io);
+    verify(decoder).commandCharge(bytes);
     verify(decoder, times(2)).decode(any(byte[].class));
     assertEquals(2L, statistics.getReadDroppedPackets());
     assertTrue(correct.availablePort().isEmpty());

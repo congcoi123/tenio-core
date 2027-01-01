@@ -27,6 +27,7 @@ package com.tenio.core.server;
 import com.tenio.common.configuration.Configuration;
 import com.tenio.common.logger.SystemLogger;
 import com.tenio.common.utility.TimeUtility;
+import com.tenio.core.utility.Cleanup;
 import com.tenio.core.admin.AdminWindow;
 import com.tenio.core.admin.OperationalHistory;
 import com.tenio.core.admin.PerformanceHistory;
@@ -291,6 +292,11 @@ public final class Server extends SystemLogger {
         }
 
         setupCommands(bootstrapHandler.getClientCommandManager(), bootstrapHandler.getSystemCommandManager());
+        if (systemCommandManager != null && configuration.get(CoreConfigurationType.PROP_MAX_CONCURRENT_ADMIN_COMMANDS)
+                != null) {
+            systemCommandManager.setBackgroundCapacity(
+                    configuration.getInt(CoreConfigurationType.PROP_MAX_CONCURRENT_ADMIN_COMMANDS));
+        }
         setupEntitiesManagementService(configuration);
         setupNetworkService(configuration, bootstrapHandler);
         setupInternalProcessorService(configuration, bootstrapHandler);
@@ -300,7 +306,7 @@ public final class Server extends SystemLogger {
             recoveryManager = new DefaultRecoveryManager(recoveryPolicy, Clock.systemUTC(),
                     serverApi::expireRecoveryPlayer);
             connectionLifecycle.configureRecovery(recoveryManager, recoveryPolicy);
-            scheduledJobs.registerInterval("EXPIRE_RECOVERY_WINDOWS", recoveryManager::expire, 1);
+            scheduledJobs.registerMaintenance("EXPIRE_RECOVERY_WINDOWS", recoveryManager::expire, 1, 1);
         }
 
         new ServerExtensionPointLogger().log(configuration, bootstrapHandler, clientCommandManager);
@@ -469,12 +475,11 @@ public final class Server extends SystemLogger {
         // No RUNNING notification or fallback after an explicitly requested bind fails.
         if (stopping.compareAndSet(false, true)) {
             try {
+                var cleanup = new Cleanup(failure);
                 if (cluster != null) {
-                    cluster.abort(failure);
+                    cleanup.attempt(() -> cluster.abort(failure));
                 }
-                shutdownServices();
-            } catch (RuntimeException cleanupFailure) {
-                failure.addSuppressed(cleanupFailure);
+                shutdownServices(cleanup);
             } finally {
                 stopped.countDown();
             }
@@ -555,6 +560,18 @@ public final class Server extends SystemLogger {
         network.setConnectionOutboundQueuePolicy(outboundQueuePolicy);
         network.setConnectionOutboundQueueSize(configuration.getInt(CoreConfigurationType.PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE));
 
+        if (configuration.get(CoreConfigurationType.PROP_MAX_CONNECTION_RESPONSE_QUEUE_BYTES) != null) {
+            network.setConnectionOutboundQueueBytes(
+                    configuration.getInt(CoreConfigurationType.PROP_MAX_CONNECTION_RESPONSE_QUEUE_BYTES));
+        }
+
+        if (configuration.get(CoreConfigurationType.PROP_RELIABLE_WRITE_TIMEOUT_SECONDS) != null
+                && configuration.get(CoreConfigurationType.PROP_FINAL_RESPONSE_TIMEOUT_SECONDS) != null) {
+            network.configureOutboundWriteDeadlines(
+                    configuration.getInt(CoreConfigurationType.PROP_RELIABLE_WRITE_TIMEOUT_SECONDS),
+                    configuration.getInt(CoreConfigurationType.PROP_FINAL_RESPONSE_TIMEOUT_SECONDS));
+        }
+
         DatagramPacketPolicy datagramPacketPolicy = bootstrapHandler.getBeanByClazz(DatagramPacketPolicy.class);
         if (datagramPacketPolicy == null) {
             datagramPacketPolicy = new DefaultDatagramPacketPolicy();
@@ -574,7 +591,22 @@ public final class Server extends SystemLogger {
 
         binaryPacketDecoder.setCompressor(binaryPacketCompressor);
         binaryPacketDecoder.setEncryptor(binaryPacketEncryptor);
+        boolean requireBounded = configuration.get(CoreConfigurationType.NETWORK_PROP_REQUIRE_BOUNDED_TRANSFORMS)
+                != null && configuration.getBoolean(CoreConfigurationType.NETWORK_PROP_REQUIRE_BOUNDED_TRANSFORMS);
+        int maximumDecodedBytes = configuration.get(CoreConfigurationType.NETWORK_PROP_MAX_DECODED_PACKET_BYTES)
+                == null ? BinaryPacketDecoder.DEFAULT_MAX_DECODED_BYTES
+                : configuration.getInt(CoreConfigurationType.NETWORK_PROP_MAX_DECODED_PACKET_BYTES);
+        binaryPacketDecoder.configureDecodedLimit(maximumDecodedBytes, requireBounded);
+        if (!requireBounded && isWarnEnabled()
+                && ((binaryPacketCompressor != null && !(binaryPacketCompressor instanceof BinaryPacketCompressor.Bounded))
+                || (binaryPacketEncryptor != null && !(binaryPacketEncryptor instanceof BinaryPacketEncryptor.Bounded)))) {
+            warn("A legacy inbound packet transform can allocate output before the runtime checks its size");
+        }
 
+        if (configuration.get(CoreConfigurationType.NETWORK_PROP_MAX_STREAM_FRAME_BYTES) != null) {
+            network.setMaximumStreamFrameBytes(
+                    configuration.getInt(CoreConfigurationType.NETWORK_PROP_MAX_STREAM_FRAME_BYTES));
+        }
         network.setPacketDecoder(binaryPacketDecoder);
         network.setPacketEncoder(binaryPacketEncoder);
     }
@@ -589,6 +621,11 @@ public final class Server extends SystemLogger {
                 configuration.get(CoreConfigurationType.PROP_MAX_PENDING_ROOM_COMMANDS) == null
                         ? ClientCommandManager.DEFAULT_ROOM_MAILBOX_CAPACITY
                         : configuration.getInt(CoreConfigurationType.PROP_MAX_PENDING_ROOM_COMMANDS));
+        if (clientCommandManager != null && configuration.get(CoreConfigurationType.PROP_MAX_PENDING_COMMAND_BYTES)
+                != null) {
+            clientCommandManager.configureMailboxBytes(
+                    configuration.getInt(CoreConfigurationType.PROP_MAX_PENDING_COMMAND_BYTES));
+        }
         boolean registeredCommands = clientCommandManager != null && !clientCommandManager.getHandlers().isEmpty();
         boolean commandMode = commandPolicy != null && registeredCommands;
         if (isInfoEnabled()) {
@@ -662,59 +699,61 @@ public final class Server extends SystemLogger {
     }
 
     private void stopServer() {
+        var cleanup = new Cleanup();
         if (clientCommandManager != null) {
-            clientCommandManager.stopDispatching();
+            cleanup.attempt(clientCommandManager::stopDispatching);
         }
-        // emit "server shutdown" event
-        try {
-            eventManager.emit(ServerEvent.SERVER_TEARDOWN, serverName);
-        } finally {
-            shutdownServices();
-        }
+        cleanup.attempt(() -> eventManager.emit(ServerEvent.SERVER_TEARDOWN, serverName));
+        shutdownServices(cleanup);
+        cleanup.finishUnchecked();
         if (isInfoEnabled()) {
             info(serverName, "STATE", "STOPPED");
         }
     }
 
-    private void shutdownServices() {
+    private void shutdownServices(Cleanup cleanup) {
         if (cluster != null) {
-            cluster.close();
+            cleanup.attempt(cluster::close);
             cluster = null;
         }
-        connectionLifecycle.shutdown();
+        cleanup.attempt(() -> connectionLifecycle.shutdown());
         if (adminWindow != null) {
-            adminWindow.close();
+            cleanup.attempt(adminWindow::close);
         }
         if (scheduledJobs != null) {
-            scheduledJobs.shutdown();
+            cleanup.attempt(scheduledJobs::shutdown);
         }
         if (recoveryManager != null) {
-            recoveryManager.close();
+            cleanup.attempt(recoveryManager::close);
             recoveryManager = null;
         }
         if (performanceHistory != null) {
-            performanceHistory.close();
+            cleanup.attempt(performanceHistory::close);
             performanceHistory = null;
         }
-        var directory = roomManager.getDirectory();
-        if (directory != null) {
-            directory.close();
-        }
+        cleanup.attempt(() -> {
+            var directory = roomManager.getDirectory();
+            if (directory != null) {
+                directory.close();
+            }
+        });
         if (stateReplication != null) {
-            stateReplication.close();
+            cleanup.attempt(stateReplication::close);
             stateReplication = null;
         }
-        network.shutdown();
-        var connectionManager = network.getConnectionManager();
-        if (connectionManager != null && connectionManager.getOperationalHistory() != null) {
-            connectionManager.getOperationalHistory().close();
-        }
-        playerLifecycle.shutdown(playerManager.getSnapshotPlayersList());
+        cleanup.attempt(() -> network.shutdown());
+        cleanup.attempt(() -> {
+            var connectionManager = network.getConnectionManager();
+            if (connectionManager != null && connectionManager.getOperationalHistory() != null) {
+                connectionManager.getOperationalHistory().close();
+            }
+        });
+        cleanup.attempt(() -> playerLifecycle.shutdown(playerManager.getSnapshotPlayersList()));
         if (clientCommandManager != null) {
-            clientCommandManager.clear();
+            cleanup.attempt(clientCommandManager::clear);
         }
         if (systemCommandManager != null) {
-            systemCommandManager.shutdown();
+            cleanup.attempt(systemCommandManager::shutdown);
         }
     }
 

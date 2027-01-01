@@ -96,7 +96,8 @@ public final class MaintenanceJob {
         int interval = optionalSeconds(configuration, CoreConfigurationType.INTERVAL_PRIMARY_CONNECTION_RECEIVE_SCAN);
         primaryReceiveTimeout.setTimeoutSeconds(timeout);
         if (timeout > 0 && interval > 0) {
-            jobs.registerInterval(PRIMARY_RECEIVE_TIMEOUT_TASK_NAME, () -> primaryReceiveTimeout.scan(System.currentTimeMillis()), interval);
+            jobs.registerMaintenance(PRIMARY_RECEIVE_TIMEOUT_TASK_NAME,
+                    () -> primaryReceiveTimeout.scan(System.currentTimeMillis()), interval, interval);
         }
     }
 

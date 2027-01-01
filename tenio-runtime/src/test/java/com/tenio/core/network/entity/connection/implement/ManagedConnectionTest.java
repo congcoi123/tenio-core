@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.doThrow;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -936,6 +937,34 @@ class ManagedConnectionTest {
     assertTrue(connection.isIdle());
   }
 
+
+  /**
+   * Verifies a failed filter release cannot skip physical closure or exact registry cleanup.
+   *
+   * @throws Exception if the connection fixture fails
+   */
+  @Test
+  void throwingFilterStillRetiresMessageConnection() throws Exception {
+    var connection = new ManagedConnection();
+    var channel = newMessageConnection(9090);
+    connection.configureMessageConnection(channel, (InetSocketAddress) channel.remoteAddress().orElseThrow());
+    var filter = mock(ConnectionFilter.class);
+    var failure = new IllegalStateException("fixture filter failure");
+    doThrow(failure).when(filter).removeAddress("127.0.0.1");
+    connection.configureConnectionFilter(filter);
+    var manager = mock(ConnectionManager.class);
+    connection.configureConnectionManager(manager);
+
+    assertEquals(failure, assertThrows(IllegalStateException.class,
+        () -> connection.close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST)));
+    connection.close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+
+    assertEquals(ClientConnection.State.CLOSED, channel.state());
+    verify(filter).removeAddress("127.0.0.1");
+    verify(manager).emitEvent(ServerEvent.CONNECTION_CLOSE_REQUESTED, connection,
+        ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+    verify(manager).removeConnection(connection);
+  }
 
   /**
    * Tests connection.close() no-arg default method delegates to the two-arg close.

@@ -282,9 +282,9 @@ class ClientCommandRoutingTest {
         processor.activate();
         processor.shutdown();
         var method = ConnectionLifecycle.class.getDeclaredMethod("submitIncoming", ReliableConnection.class,
-                DataCollection.class);
+                DataCollection.class, int.class);
         method.setAccessible(true);
-        assertFalse((boolean) method.invoke(processor, connection, message));
+        assertFalse((boolean) method.invoke(processor, connection, message, 1));
         verify(commands).stopDispatching();
         verifyNoInteractions(policy, events);
     }

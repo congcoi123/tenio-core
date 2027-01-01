@@ -97,7 +97,7 @@ class ConfigurationOverridesTest {
         return switch (key) {
             case PROFILE, SERVER_NAME, SERVER_ID, SERVER_VERSION_NAME -> "override";
             case SERVER_ADDRESS -> "127.0.0.1";
-            case PROP_KEEP_PLAYER_ON_DISCONNECTION -> "true";
+            case PROP_KEEP_PLAYER_ON_DISCONNECTION, NETWORK_PROP_REQUIRE_BOUNDED_TRANSFORMS -> "true";
             default -> "12";
         };
     }

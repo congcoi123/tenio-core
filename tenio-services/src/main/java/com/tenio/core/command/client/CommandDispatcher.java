@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /**
  * Bounded virtual-thread dispatch. Ordered mailboxes share keys across command handlers. No thread
@@ -47,10 +48,16 @@ public final class CommandDispatcher implements AutoCloseable {
 
     private final int capacity;
     private final int concurrency;
-    private final Map<Object, ArrayDeque<Runnable>> lanes;
+    private final Map<Object, Lane> lanes;
     private final Set<Thread> workers;
     private final ThreadLocal<Object> executingLane;
+    private final ThreadLocal<Pending> executingWork;
+    /** Default logical payload capacity of the shared command dispatcher. */
+    public static final int DEFAULT_MAX_BYTES = 67_108_864;
+
     private int outstanding;
+    private long outstandingBytes;
+    private long maximumBytes;
     private long rejected;
     private boolean closed;
 
@@ -64,11 +71,13 @@ public final class CommandDispatcher implements AutoCloseable {
         this.lanes = new HashMap<>();
         this.workers = new HashSet<>();
         this.executingLane = new ThreadLocal<>();
+        this.executingWork = new ThreadLocal<>();
         if (concurrency <= 0 || concurrency > capacity) {
             throw new IllegalArgumentException("Expected 0 < concurrency <= capacity");
         }
         this.capacity = capacity;
         this.concurrency = concurrency;
+        this.maximumBytes = DEFAULT_MAX_BYTES;
     }
 
     /**
@@ -79,49 +88,167 @@ public final class CommandDispatcher implements AutoCloseable {
      * @param work         invocation; errors are forwarded to the thread uncaught-exception handler
      * @return whether work was admitted
      */
-    public synchronized boolean submit(Object key, int laneCapacity, Runnable work) {
+    public boolean submit(Object key, int laneCapacity, Runnable work) {
+        return submit(key, laneCapacity, 0, work);
+    }
+
+    /**
+     * Submits an already owned payload using its logical serialized length.
+     *
+     * @param key lane key or null for independent execution
+     * @param laneCapacity maximum work held by that lane
+     * @param bytes logical payload length
+     * @param work admitted callback
+     * @return whether the work was admitted
+     */
+    public boolean submit(Object key, int laneCapacity, int bytes, Runnable work) {
         Objects.requireNonNull(work, "work");
-        if (laneCapacity <= 0) {
-            throw new IllegalArgumentException("Lane capacity must be positive");
-        }
-        if (closed || outstanding >= capacity) {
-            rejected++;
-            return false;
+        return submitPrepared(key, laneCapacity, bytes, () -> new Prepared(bytes, work));
+    }
+
+    /**
+     * Reserves the original queue position before materializing a detached payload.
+     * Preparation runs on the caller outside the dispatcher lock.
+     *
+     * @param key lane key or null for independent execution
+     * @param laneCapacity maximum work held by the lane
+     * @param estimatedBytes logical size known before preparation
+     * @param preparation produces the actual length and callback
+     * @return whether the prepared work was admitted
+     */
+    public boolean submitPrepared(Object key, int laneCapacity, int estimatedBytes,
+                                  Supplier<Prepared> preparation) {
+        if (laneCapacity < 1 || estimatedBytes < 0) {
+            throw new IllegalArgumentException("Invalid lane capacity or payload size");
         }
         Object laneKey = key == null ? new Object() : key;
-        var queue = lanes.get(laneKey);
-        if (queue != null) {
-            // The running invocation remains at the head until it completes.
-            if (queue.size() >= laneCapacity) {
+        Pending pending = new Pending(estimatedBytes);
+        Lane lane;
+        synchronized (this) {
+            lane = lanes.get(laneKey);
+            if (closed || outstanding >= capacity || estimatedBytes > maximumBytes - outstandingBytes
+                    || (lane == null ? lanes.size() >= concurrency : lane.queue.size() >= laneCapacity)) {
                 rejected++;
                 return false;
             }
-            queue.add(work);
+            if (lane == null) {
+                lane = new Lane();
+                lanes.put(laneKey, lane);
+            }
+            lane.queue.add(pending);
             outstanding++;
+            outstandingBytes += estimatedBytes;
+        }
+        Prepared prepared;
+        try {
+            prepared = Objects.requireNonNull(preparation.get());
+        } catch (RuntimeException | Error failure) {
+            synchronized (this) {
+                cancel(laneKey, lane, pending);
+            }
+            throw failure;
+        }
+        synchronized (this) {
+            if (closed || lanes.get(laneKey) != lane) {
+                rejected++;
+                return false;
+            }
+            long otherBytes = outstandingBytes - pending.bytes;
+            if (prepared.bytes() > maximumBytes - otherBytes) {
+                rejected++;
+                cancel(laneKey, lane, pending);
+                return false;
+            }
+            outstandingBytes = otherBytes + prepared.bytes();
+            pending.bytes = prepared.bytes();
+            pending.work = prepared.work();
+            schedule(laneKey, lane);
             return true;
         }
-        if (workers.size() >= concurrency) {
-            rejected++;
-            return false;
+    }
+
+    /**
+     * Changes the shared byte ceiling before work has been admitted.
+     *
+     * @param bytes positive maximum sum of admitted payload sizes
+     */
+    public synchronized void configureByteCapacity(int bytes) {
+        if (bytes < 1 || outstanding != 0 || closed) {
+            throw new IllegalArgumentException("Set a positive byte capacity before dispatch");
         }
-        queue = new ArrayDeque<>();
-        queue.add(work);
-        lanes.put(laneKey, queue);
-        outstanding++;
-        var owned = queue;
-        Thread worker = Thread.ofVirtual().name("tenio-command").unstarted(() -> drain(laneKey, owned));
+        maximumBytes = bytes;
+    }
+
+    private void cancel(Object key, Lane lane, Pending pending) {
+        if (lanes.get(key) != lane || !lane.queue.remove(pending)) {
+            return;
+        }
+        complete(pending);
+        if (lane.queue.isEmpty()) {
+            lanes.remove(key, lane);
+        } else {
+            schedule(key, lane);
+        }
+    }
+
+    private void complete(Pending pending) {
+        outstanding--;
+        outstandingBytes -= pending.bytes;
+    }
+
+    private void schedule(Object key, Lane lane) {
+        if (lane.worker != null || lane.queue.isEmpty() || lane.queue.getFirst().work == null) {
+            return;
+        }
+        Thread worker = Thread.ofVirtual().name("tenio-command").unstarted(() -> drain(key, lane));
+        lane.worker = worker;
         workers.add(worker);
         try {
             worker.start();
         } catch (RuntimeException | Error failure) {
             workers.remove(worker);
-            lanes.remove(laneKey);
-            outstanding--;
+            lanes.remove(key, lane);
+            lane.queue.forEach(this::complete);
+            lane.queue.clear();
             throw failure;
         }
-        return true;
     }
 
+    /**
+     * A detached callback and the amount of logical payload it retains.
+     *
+     * @param bytes payload size in bytes
+     * @param work callback to execute
+     */
+    public record Prepared(int bytes, Runnable work) {
+        /** Validates the charge and callback before publication. */
+        public Prepared {
+            if (bytes < 0) {
+                throw new IllegalArgumentException("Negative prepared payload size");
+            }
+            Objects.requireNonNull(work, "work");
+        }
+    }
+
+    /** FIFO entries for one player, room or independent execution lane. */
+    private static final class Lane {
+        private final ArrayDeque<Pending> queue;
+        private Thread worker;
+
+        private Lane() {
+            queue = new ArrayDeque<>();
+        }
+    }
+
+    /** An admission slot reserved before a callback is ready. */
+    private static final class Pending {
+        private int bytes;
+        private Runnable work;
+
+        private Pending(int bytes) {
+            this.bytes = bytes;
+        }
+    }
     /**
      * Checks whether the caller already executes the requested ordered lane.
      *
@@ -132,51 +259,57 @@ public final class CommandDispatcher implements AutoCloseable {
         return key != null && key.equals(executingLane.get());
     }
 
-    private void drain(Object key, ArrayDeque<Runnable> owned) {
+    /**
+     * Returns the current callback's charge on the calling thread.
+     *
+     * @return logical payload charge, or zero when called outside dispatched work
+     */
+    public int currentPayloadBytes() {
+        var current = executingWork.get();
+        return current == null ? 0 : current.bytes;
+    }
+
+    private void drain(Object key, Lane lane) {
         executingLane.set(key);
         try {
             while (true) {
-                Runnable work;
+                Pending pending;
                 synchronized (this) {
-                    var lane = lanes.get(key);
-                    if (closed || lane == null || lane.isEmpty()) {
+                    pending = lane.queue.peek();
+                    if (closed || pending == null || pending.work == null) {
                         return;
                     }
-                    work = lane.peek();
                 }
                 try {
-                    work.run();
+                    executingWork.set(pending);
+                    pending.work.run();
                 } catch (Throwable failure) {
                     Thread thread = Thread.currentThread();
                     thread.getUncaughtExceptionHandler().uncaughtException(thread, failure);
+                } finally {
+                    executingWork.remove();
                 }
                 synchronized (this) {
-                    var lane = lanes.get(key);
-                    if (lane == null) {
+                    if (closed) {
                         return;
                     }
-                    lane.remove();
-                    outstanding--;
-                    if (lane.isEmpty()) {
-                        lanes.remove(key);
-                        return;
-                    }
+                    complete(lane.queue.removeFirst());
                 }
             }
         } finally {
             executingLane.remove();
             synchronized (this) {
-                // Release the slot atomically with removal of the lane, including exceptional exits.
-                var abandoned = lanes.get(key) == owned ? lanes.remove(key) : null;
-                if (abandoned != null) {
-                    outstanding -= abandoned.size();
-                }
                 workers.remove(Thread.currentThread());
+                lane.worker = null;
+                if (lane.queue.isEmpty()) {
+                    lanes.remove(key, lane);
+                } else if (!closed) {
+                    schedule(key, lane);
+                }
                 notifyAll();
             }
         }
     }
-
     /**
      * Counts current admitted work.
      *
@@ -203,11 +336,17 @@ public final class CommandDispatcher implements AutoCloseable {
         Set<Thread> running;
         synchronized (this) {
             closed = true;
+            lanes.values().forEach(lane -> lane.queue.clear());
             lanes.clear();
             outstanding = 0;
+            outstandingBytes = 0;
             running = Set.copyOf(workers);
         }
-        running.forEach(Thread::interrupt);
+        for (Thread worker : running) {
+            if (worker != Thread.currentThread()) {
+                worker.interrupt();
+            }
+        }
         long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS);
         for (Thread worker : running) {
             if (worker == Thread.currentThread()) {

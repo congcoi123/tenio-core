@@ -64,6 +64,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -307,6 +308,30 @@ class MessageEndpointTest {
      * Synchronous task scheduling with manually completed physical writes exposes queue ordering
      * without sleeps or network timing assumptions.
      */
+    /** Ensures a stalled local write releases the queue and ignores late completion after retirement. */
+    @Test
+    void stalledWriteExpiresWithoutAnotherOffer() {
+        var fixture = new Fixture(3);
+        var write = new CompletableFuture<Void>();
+        var retirements = new AtomicInteger();
+        var counters = new ReliableOutboundRoute.Counters();
+        var route = new ReliableOutboundRoute(fixture.connection, fixture.scope, Runnable::run,
+                mock(BinaryPacketEncoder.class), (packet, allowed) -> write,
+                () -> CompletableFuture.completedFuture(null), () -> { }, retirements::incrementAndGet,
+                fixture.statistics, counters, null);
+        route.offer(packet(1));
+        route.offer(packet(2));
+        assertEquals(2, fixture.queue.getSize());
+
+        route.checkDeadlines(System.nanoTime(), 0, Long.MAX_VALUE);
+        write.complete(null);
+
+        assertEquals(1, retirements.get());
+        assertEquals(1, counters.writeTimeouts.sum());
+        assertTrue(fixture.queue.isEmpty());
+    }
+
+    /** Supplies an in-memory physical peer with controllable write completions. */
     private static final class Fixture {
 
         private final DatagramAssociationScope scope;
@@ -350,6 +375,7 @@ class MessageEndpointTest {
             when(connection.fetchOutboundQueue()).thenReturn(queue);
             when(connection.getId()).thenReturn(1L);
             when(connection.isActivated()).thenReturn(true);
+            when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
             when(peer.state()).thenReturn(ClientConnection.State.OPEN);
             when(peer.transportConnection()).thenReturn(transport);
             when(peer.closeAsync()).thenReturn(CompletableFuture.completedFuture(null));

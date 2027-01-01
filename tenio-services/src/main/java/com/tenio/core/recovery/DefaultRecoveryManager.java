@@ -32,6 +32,7 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -79,7 +80,14 @@ public final class DefaultRecoveryManager implements RecoveryManager {
     private final RecoveryPolicy.Strategy strategy;
     private final long graceMillis;
     private final long replayAgeMillis;
+    /** Maximum enrollments examined per replay maintenance pass. */
+    private static final int PRUNE_ENTRIES_PER_TICK = 128;
+
+    /** Maximum replay records removed per maintenance pass. */
+    private static final int PRUNE_RECORDS_PER_TICK = 1_024;
+
     private boolean closed;
+    private int pruneOffset;
 
     /**
      * Creates a recovery authority with a system UTC clock.
@@ -435,8 +443,12 @@ public final class DefaultRecoveryManager implements RecoveryManager {
         if (original == null) {
             return !closed;
         }
+        Claim awaited = original.claim;
+        if (awaited == null) {
+            return !closed;
+        }
         long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS);
-        while (!closed && entry(player) == original && original.claim != null) {
+        while (!closed && entry(player) == original && original.claim == awaited) {
             long remaining = until - System.nanoTime();
             if (remaining <= 0) {
                 return false;
@@ -469,6 +481,7 @@ public final class DefaultRecoveryManager implements RecoveryManager {
         List<Entry> candidates;
         synchronized (this) {
             candidates = players.values().stream().filter(this::canExpire).toList();
+            pruneIdleReplay();
         }
         for (var entry : candidates) {
             onExpiry.accept(entry.player, () -> commitExpiry(entry));
@@ -489,13 +502,39 @@ public final class DefaultRecoveryManager implements RecoveryManager {
         return true;
     }
 
+    private void pruneIdleReplay() {
+        if (strategy == RecoveryPolicy.Strategy.SNAPSHOT || players.isEmpty()) {
+            return;
+        }
+        var entries = new ArrayList<>(players.values());
+        int offset = pruneOffset % entries.size();
+        int remaining = PRUNE_RECORDS_PER_TICK;
+        long now = clock.millis();
+        for (int visited = 0; visited < Math.min(PRUNE_ENTRIES_PER_TICK, entries.size()); visited++) {
+            var entry = entries.get(offset);
+            remaining -= prune(entry, now, remaining);
+            offset = (offset + 1) % entries.size();
+            if (remaining == 0) {
+                break;
+            }
+        }
+        pruneOffset = offset;
+    }
+
     private void prune(Entry entry) {
-        while (!entry.events.isEmpty()
-            && clock.millis() - entry.events.getFirst().recordedAt() >= replayAgeMillis) {
+        prune(entry, clock.millis(), Integer.MAX_VALUE);
+    }
+
+    private int prune(Entry entry, long now, int limit) {
+        int removedCount = 0;
+        while (removedCount < limit && !entry.events.isEmpty()
+            && now - entry.events.getFirst().recordedAt() >= replayAgeMillis) {
+            removedCount++;
             var removed = entry.events.remove();
             entry.bytes -= removed.byteSize();
             entry.discardedThrough = removed.sequence();
         }
+        return removedCount;
     }
 
     private Entry requireClaim(Claim claim) {

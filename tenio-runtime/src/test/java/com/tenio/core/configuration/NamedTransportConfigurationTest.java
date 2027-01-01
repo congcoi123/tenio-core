@@ -643,7 +643,8 @@ class NamedTransportConfigurationTest {
   @Test
   void messageSettingsAreValidatedBeforeBinding() throws Exception {
     var options = Map.of("producer-workers", "2", "consumer-workers", "3",
-        "sender-buffer-size", "1024", "receiver-buffer-size", "2048", "ssl", "false");
+        "sender-buffer-size", "1024", "receiver-buffer-size", "2048", "ssl", "false",
+        "max-connections", "2", "handshake-timeout-seconds", "3", "first-message-timeout-seconds", "4");
     var overrides = new HashMap<String, String>();
     options.forEach((key, value) -> overrides.put("transport.browser.property." + key, value));
     var plan = load(source(TCP + WS, "", overrides)).configuredMessages().get("browser");
@@ -653,6 +654,24 @@ class NamedTransportConfigurationTest {
     assertEquals(options, plan.config().options());
     overrides.put("transport.browser.property.producer-workers", "0");
     assertThrows(IllegalArgumentException.class, () -> source(TCP + WS, "", overrides));
+  }
+
+  /**
+   * Validates the shared frame limit before any Stream listener is bound.
+   *
+   * @throws Exception if the fixture configuration cannot be read
+   */
+  @Test
+  void validatesSharedStreamFrameLimit() throws Exception {
+    var key = CoreConfigurationType.NETWORK_PROP_MAX_STREAM_FRAME_BYTES;
+    assertEquals(1_048_576, load(source(TCP, "", Map.of())).getInt(key));
+    assertEquals(1, load(source(TCP, "", Map.of("max-stream-frame-bytes", "1"))).getInt(key));
+    assertEquals(67_108_864,
+        load(source(TCP, "", Map.of("max-stream-frame-bytes", "67108864"))).getInt(key));
+    for (String invalid : List.of("0", "-1", "67108865", "2147483648")) {
+      assertThrows(IllegalArgumentException.class,
+          () -> source(TCP, "", Map.of("max-stream-frame-bytes", invalid)));
+    }
   }
 
   private ConfigurationSource source(String transports, String services,

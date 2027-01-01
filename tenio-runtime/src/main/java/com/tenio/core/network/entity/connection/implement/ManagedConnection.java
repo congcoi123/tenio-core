@@ -47,6 +47,7 @@ import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.channel.DatagramSender;
 import com.tenio.core.transport.staging.StreamPacketEndpoint.ApplicationConnection;
+import com.tenio.core.utility.Cleanup;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
@@ -110,6 +111,7 @@ public class ManagedConnection extends AbstractLogger implements ConnectionOwner
     private OutboundQueue outboundQueue;
     private ProcessedPacket processedPacket;
     private volatile PendingPacket pendingPacket;
+    private volatile boolean outboundFinalPending;
     private volatile PacketReadState packetReadState;
     private volatile TransportKind transportKind;
     private volatile InetSocketAddress reliableRemoteAddress;
@@ -322,9 +324,18 @@ public class ManagedConnection extends AbstractLogger implements ConnectionOwner
         return closeAfterPendingWriteMarked;
     }
 
+    /**
+     * Tracks an admitted terminal response until its exact route closes or times out.
+     *
+     * @param pending whether terminal drain is active for this physical connection
+     */
+    public void setOutboundFinalPending(boolean pending) {
+        outboundFinalPending = pending;
+    }
+
     @Override
     public boolean isOrphan() {
-        return (!isAssociatedToPlayer(AssociatedState.DONE) &&
+        return (!outboundFinalPending && !isAssociatedToPlayer(AssociatedState.DONE) &&
                 (now() - createdTime) >= ORPHAN_ALLOWANCE_TIME_IN_MILLISECONDS);
     }
 
@@ -391,24 +402,23 @@ public class ManagedConnection extends AbstractLogger implements ConnectionOwner
         if (retirement == null) {
             throw new IllegalArgumentException("Retirement action cannot be null");
         }
+        Runnable previous;
         synchronized (retirementAction) {
-            if (atomicState.get() == State.TERMINATED) {
-                retirement.run();
-                return;
-            }
-            Runnable previous = retirementAction.getAndSet(retirement);
-            if (previous != null) {
-                previous.run();
-            }
+            previous = atomicState.get() == State.TERMINATED
+                    ? retirement : retirementAction.getAndSet(retirement);
+        }
+        if (previous != null) {
+            previous.run();
         }
     }
 
     private void retireConnectionResources() {
+        Runnable retirement;
         synchronized (retirementAction) {
-            Runnable retirement = retirementAction.getAndSet(null);
-            if (retirement != null) {
-                retirement.run();
-            }
+            retirement = retirementAction.getAndSet(null);
+        }
+        if (retirement != null) {
+            retirement.run();
         }
     }
 
@@ -845,25 +855,34 @@ public class ManagedConnection extends AbstractLogger implements ConnectionOwner
 
     private void finishClose(ConnectionDisconnectMode connectionDisconnectMode,
                              PlayerDisconnectMode playerDisconnectMode) throws IOException {
+        var cleanup = new Cleanup();
+        cleanup.attempt(() -> recordDisconnect(connectionDisconnectMode));
+        if (connectionFilter != null && reliableRemoteAddress != null) {
+            cleanup.attempt(() -> connectionFilter.removeAddress(reliableRemoteAddress.getAddress().getHostAddress()));
+        }
+        if (outboundQueue != null) {
+            cleanup.attempt(outboundQueue::clear);
+        }
+        cleanup.attempt(this::retireConnectionResources);
+        cleanup.attempt(this::closePhysicalTransport);
+        if (connectionManager != null) {
+            cleanup.attempt(() -> connectionManager.emitEvent(ServerEvent.CONNECTION_CLOSE_REQUESTED, this,
+                    connectionDisconnectMode, playerDisconnectMode));
+            cleanup.attempt(() -> connectionManager.removeConnection(this));
+        }
+        cleanup.finish();
+    }
+
+    private void recordDisconnect(ConnectionDisconnectMode connectionDisconnectMode) {
         inactivatedTime = now();
         var history = connectionManager == null ? null : connectionManager.getOperationalHistory();
         if (history != null) {
             history.record(id, String.valueOf(transportKind), OperationalHistory.Kind.DISCONNECT,
                     String.valueOf(connectionDisconnectMode));
         }
+    }
 
-        if (connectionFilter != null && reliableRemoteAddress != null) {
-            connectionFilter.removeAddress(reliableRemoteAddress.getAddress().getHostAddress());
-        }
-
-        // clear outbound queue
-        if (outboundQueue != null) {
-            outboundQueue.clear();
-        }
-
-        // Retire connection-owned resources before closing the endpoint.
-        retireConnectionResources();
-
+    private void closePhysicalTransport() throws IOException {
         switch (transportKind) {
             case STREAM:
                 closeStreamTransport();
@@ -871,16 +890,17 @@ public class ManagedConnection extends AbstractLogger implements ConnectionOwner
 
             case MESSAGE:
                 if (messageConnection != null) {
-                    messageConnection.closeAsync();
+                    messageConnection.closeAsync().whenComplete((ignored, failure) -> {
+                        if (failure != null && isWarnEnabled()) {
+                            warn("Message connection close failed: ", failure.getClass().getSimpleName());
+                        }
+                    });
                 }
                 break;
 
             default:
                 break;
         }
-
-        connectionManager.emitEvent(ServerEvent.CONNECTION_CLOSE_REQUESTED, this,
-                connectionDisconnectMode, playerDisconnectMode);
     }
 
     private boolean transitionState(State expectedState, State newState) {

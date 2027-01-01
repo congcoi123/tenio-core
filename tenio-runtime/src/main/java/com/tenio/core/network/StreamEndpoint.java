@@ -55,6 +55,7 @@ import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import com.tenio.core.transport.channel.WriteAfterCloseException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
@@ -104,22 +105,22 @@ public final class StreamEndpoint extends SystemLogger implements OutboundEndpoi
   StreamEndpoint(ConfiguredStreamListener settings, EventManager events, ConnectionManager connections,
       BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats,
-      BooleanSupplier admission, DatagramAssociationScope scope) {
+      BooleanSupplier admission, DatagramAssociationScope scope, int maximumFrameBytes, OutboundWriteDeadlines deadlines) {
     this(settings.provider(), settings.config(), settings.maxConnections(),
-        events, connections, decoder, encoder, readStats, writeStats, admission, scope);
+        events, connections, decoder, encoder, readStats, writeStats, admission, scope, maximumFrameBytes, deadlines);
   }
 
   private StreamEndpoint(DrainableStreamTransportProvider provider, TransportServerConfig config, int maxConnections,
       EventManager events, ConnectionManager connections, BinaryPacketDecoder decoder, BinaryPacketEncoder encoder,
       NetworkReaderStatistic readStats, NetworkWriterStatistic writeStats,
-      BooleanSupplier admission, DatagramAssociationScope scope) {
+      BooleanSupplier admission, DatagramAssociationScope scope, int maximumFrameBytes, OutboundWriteDeadlines deadlines) {
     this.routes = new ConcurrentHashMap<>();
     this.application = Executors.newThreadPerTaskExecutor(
         Thread.ofVirtual().name("tenio-stream-application-", 0).factory());
     this.retirement = new StagedTransportRetirement(application);
     this.outboundCounters = new ReliableOutboundRoute.Counters();
     this.writeStats = Objects.requireNonNull(writeStats);
-    var handler = new StreamIngress(events);
+    var handler = new StreamIngress(events, maximumFrameBytes);
     handler.setPacketDecoder(Objects.requireNonNull(decoder));
     handler.setNetworkReaderStatistic(readStats);
     var framing = new StreamPacketEncoder(Objects.requireNonNull(encoder));
@@ -138,10 +139,10 @@ public final class StreamEndpoint extends SystemLogger implements OutboundEndpoi
           }
           final ReliableOutboundRoute route;
           try {
-            route = new ReliableOutboundRoute(connection, scope, application, encoder, packet -> {
+            route = new ReliableOutboundRoute(connection, scope, application, encoder, (packet, allowed) -> {
                   var bytes = framing.apply(packet);
                   int length = bytes.remaining();
-                  return writePacket(stream, bytes).thenRun(() -> {
+                  return writePacket(stream, bytes, allowed).thenRun(() -> {
                       this.writeStats.updateWrittenBytes(length);
                       this.writeStats.updateWrittenPackets(1);
                       ManagedConnection.require(connection).addWrittenBytes(length);
@@ -149,7 +150,7 @@ public final class StreamEndpoint extends SystemLogger implements OutboundEndpoi
               }, () -> {
                   closeConnection(connection, true);
                   return stream.closeAsync();
-              }, () -> closeConnection(connection, true), stream::closeAsync, this.writeStats, outboundCounters);
+              }, () -> closeConnection(connection, true), stream::closeAsync, this.writeStats, outboundCounters, deadlines);
             routes.put(connection.getId(), route);
           } catch (RuntimeException | Error failure) {
             try {
@@ -169,6 +170,7 @@ public final class StreamEndpoint extends SystemLogger implements OutboundEndpoi
 
             @Override
             public void onClosed(Throwable cause) {
+              handler.discard(connection);
               routes.remove(connection.getId(), route);
               route.finish();
               closeConnection(connection, false);
@@ -309,13 +311,19 @@ public final class StreamEndpoint extends SystemLogger implements OutboundEndpoi
   // The route dispatcher waits for all chunks before progressing to the next packet.
   static CompletionStage<Void> writePacket(StreamPacketEndpoint.ApplicationConnection connection,
       ByteBuffer bytes) {
+    return writePacket(connection, bytes, () -> true);
+  }
+
+  private static CompletionStage<Void> writePacket(StreamPacketEndpoint.ApplicationConnection connection,
+      ByteBuffer bytes, BooleanSupplier allowed) {
     ByteBuffer remaining = bytes.asReadOnlyBuffer();
     CompletionStage<Void> completion = CompletableFuture.completedFuture(null);
     while (remaining.hasRemaining()) {
       int count = Math.min(WRITE_CHUNK_BYTES, remaining.remaining());
       ByteBuffer chunk = remaining.slice(remaining.position(), count).asReadOnlyBuffer();
       remaining.position(remaining.position() + count);
-      completion = completion.thenCompose(ignored -> connection.write(chunk));
+      completion = completion.thenCompose(ignored -> allowed.getAsBoolean()
+          ? connection.write(chunk) : CompletableFuture.failedStage(new WriteAfterCloseException()));
     }
     return completion;
   }

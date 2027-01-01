@@ -69,6 +69,8 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.datagram.DatagramChannelManager;
 import com.tenio.core.service.admission.BoundedAdmission;
 import com.tenio.core.service.admission.BoundedAdmission.SubmissionResult;
+import com.tenio.core.recovery.DefaultRecoveryManager;
+import com.tenio.core.recovery.RecoveryPolicy;
 import com.tenio.core.server.player.PlayerLifecycleManager;
 import com.tenio.core.transport.binding.ConnectionBinding;
 import com.tenio.core.transport.channel.DatagramSender;
@@ -646,6 +648,30 @@ public class ConnectionLifecycleTest {
     processConnectionReadMessage(connection, message);
     verify(ManagedConnection.require(connection)).setLastReadTime(any(Long.class));
     verify(ManagedConnection.require(connection)).increaseReadMessages();
+    verify(eventManager, never()).emit(eq(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER), any(), any());
+  }
+
+  /**
+   * Verifies a failed readiness wait leaves enrollment and physical retirement to their owners.
+   *
+   * @throws Exception if the connection fixture fails
+   */
+  @Test
+  void failedReadinessWaitDoesNotRetireTheCurrentEnrollment() throws Exception {
+    var recovery = mock(DefaultRecoveryManager.class);
+    processor.configureRecovery(recovery, mock(RecoveryPolicy.class));
+    when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
+    when(connection.getName()).thenReturn(PLAYER_IDENTITY);
+    when(playerManager.getPlayerByIdentity(PLAYER_IDENTITY)).thenReturn(player);
+    when(player.getConnection()).thenReturn(Optional.of(connection));
+    when(recovery.isRecovering(player)).thenReturn(true);
+    when(recovery.awaitReady(player)).thenReturn(false);
+
+    processConnectionReadMessage(connection, message);
+
+    verify(recovery).awaitReady(player);
+    verify(recovery, never()).revoke(player);
+    verify(connection, never()).close(any(), any());
     verify(eventManager, never()).emit(eq(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER), any(), any());
   }
 

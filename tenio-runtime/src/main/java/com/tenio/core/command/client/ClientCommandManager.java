@@ -347,10 +347,22 @@ public final class ClientCommandManager extends SystemLogger {
      * @throws CommandMailboxFullException if admission is full or the dispatcher is stopped
      */
     public void submitInbound(Player player, ReliableConnection connection, Runnable work) {
+        submitInbound(player, connection, 0, work);
+    }
+
+    /**
+     * Submits an authenticated ingress callback with its logical serialized payload charge.
+     *
+     * @param player authenticated player
+     * @param connection exact reliable owner
+     * @param bytes logical serialized byte charge
+     * @param work callback to execute in order
+     */
+    public void submitInbound(Player player, ReliableConnection connection, int bytes, Runnable work) {
         var active = dispatcher;
         var incarnation = PlayerOwnership.incarnationOf(player).orElse(null);
         if (active == null || !active.submit(new Lane(ExecutionMode.PLAYER,
-            incarnation == null ? connection.getId() : incarnation), playerLaneCapacity, work)) {
+            incarnation == null ? connection.getId() : incarnation), playerLaneCapacity, bytes, work)) {
             throw new CommandMailboxFullException("Player execution mailbox is full or stopped");
         }
     }
@@ -373,6 +385,18 @@ public final class ClientCommandManager extends SystemLogger {
     public long rejectedCommands() {
         var active = dispatcher;
         return active == null ? 0 : active.rejected();
+    }
+
+    /**
+     * Configures the shared logical command byte capacity before inbound work is admitted.
+     *
+     * @param maximumBytes positive serialized payload capacity
+     */
+    public void configureMailboxBytes(int maximumBytes) {
+        if (dispatcher == null) {
+            dispatcher = new CommandDispatcher(DISPATCH_CAPACITY, DISPATCH_CONCURRENCY);
+        }
+        dispatcher.configureByteCapacity(maximumBytes);
     }
 
     private void execute(
@@ -437,18 +461,16 @@ public final class ClientCommandManager extends SystemLogger {
             return;
         }
         // Detach the input before it crosses threads; retain its wire type.
-        var detached = message == null
-            ? null
-            : DataUtility.binariesToCollection(message.getType(), message.toBinaries());
+
         int laneCapacity = switch (mode) {
             case PLAYER -> playerLaneCapacity;
             case ROOM -> roomLaneCapacity;
             default -> 1; // Independent concurrent work has its own unique lane.
         };
-        boolean accepted = active.submit(
-            key,
-            laneCapacity,
-            () -> {
+        boolean accepted = active.submitPrepared(key, laneCapacity, active.currentPayloadBytes(), () -> {
+            var bytes = message == null ? null : message.toBinaries();
+            var dataType = message == null ? null : message.getType();
+            return new CommandDispatcher.Prepared(bytes == null ? 0 : bytes.length, () -> {
                 // A replacement connection or room change invalidates previously admitted mutations.
                 if ((owner != null && !owner.current(player)) || (player != null
                     && ((connection != null
@@ -458,9 +480,10 @@ public final class ClientCommandManager extends SystemLogger {
                     && player.getCurrentRoom().orElse(null) != room)))) {
                     return;
                 }
+                var detached = bytes == null ? null : DataUtility.binariesToCollection(dataType, bytes);
                 runWithOwner(owner, player, () -> execute(handler, player, detached));
-            }
-        );
+            });
+        });
         if (!accepted) {
             throw new CommandMailboxFullException("Client command mailbox is full");
         }

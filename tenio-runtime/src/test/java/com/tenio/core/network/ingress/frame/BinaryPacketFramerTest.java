@@ -27,6 +27,7 @@ package com.tenio.core.network.ingress.frame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -166,7 +167,7 @@ class BinaryPacketFramerTest {
 
     framer.framing(connection, packet);
 
-    verify(listener).onFramedResult(connection, decodedMessage);
+    verify(listener).onFramedResult(connection, decodedMessage, 0);
     verify(ManagedConnection.require(connection)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
   }
 
@@ -197,7 +198,7 @@ class BinaryPacketFramerTest {
 
     framer.framing(connection, packet);
 
-    verify(listener).onFramedResult(connection, decodedMessage);
+    verify(listener).onFramedResult(connection, decodedMessage, 0);
     verify(ManagedConnection.require(connection)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
   }
 
@@ -260,7 +261,7 @@ class BinaryPacketFramerTest {
 
     framer.framing(connection, incoming);
 
-    verify(listener).onFramedResult(connection, decodedMessage);
+    verify(listener).onFramedResult(connection, decodedMessage, 0);
     verify(ManagedConnection.require(connection)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
   }
 
@@ -292,7 +293,7 @@ class BinaryPacketFramerTest {
     framer.framing(connection, new byte[]{(byte) 0x01});
 
     verify(ManagedConnection.require(connection)).setPacketReadState(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
-    verify(listener, never()).onFramedResult(any(), any());
+    verify(listener, never()).onFramedResult(any(), any(), anyInt());
   }
 
   /**
@@ -321,7 +322,7 @@ class BinaryPacketFramerTest {
     framer.framing(connection, new byte[]{0x01, 0x02});
 
     verify(ManagedConnection.require(connection)).setPacketReadState(PacketReadState.WAIT_DATA);
-    verify(listener, never()).onFramedResult(any(), any());
+    verify(listener, never()).onFramedResult(any(), any(), anyInt());
   }
 
   /**
@@ -352,7 +353,7 @@ class BinaryPacketFramerTest {
 
     framer.framing(connection, twoPackets);
 
-    verify(listener, times(2)).onFramedResult(connection, decodedMessage);
+    verify(listener, times(2)).onFramedResult(connection, decodedMessage, 0);
   }
 
   /**
@@ -383,7 +384,7 @@ class BinaryPacketFramerTest {
     framer.framing(connection, new byte[]{0x00, 0x00, 0x05});
 
     verify(ManagedConnection.require(connection)).setPacketReadState(PacketReadState.WAIT_DATA);
-    verify(listener, never()).onFramedResult(any(), any());
+    verify(listener, never()).onFramedResult(any(), any(), anyInt());
   }
 
   /**
@@ -414,7 +415,7 @@ class BinaryPacketFramerTest {
     framer.framing(connection, new byte[]{0x01, 0x02, 0x03});
 
     verify(ManagedConnection.require(connection)).setPacketReadState(PacketReadState.WAIT_NEW_PACKET);
-    verify(listener, never()).onFramedResult(any(), any());
+    verify(listener, never()).onFramedResult(any(), any(), anyInt());
   }
 
   /**
@@ -444,6 +445,6 @@ class BinaryPacketFramerTest {
     // The loop exits due to empty binaries; final state should be WAIT_DATA_SIZE_FRAGMENT
     verify(ManagedConnection.require(connection)).setPacketReadState(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
     // Listener should NOT be called since packet is incomplete
-    verify(listener, never()).onFramedResult(any(), any());
+    verify(listener, never()).onFramedResult(any(), any(), anyInt());
   }
 }

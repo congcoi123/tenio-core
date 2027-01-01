@@ -39,6 +39,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.tenio.common.configuration.Configuration;
@@ -320,7 +321,9 @@ class ServerImplementationTest {
 
     new MaintenanceJob().configure(mock(ConnectionManager.class), configuration, jobs);
     if (expectedTimeout > 0 && expectedInterval > 0) {
-      verify(jobs).registerInterval(eq("SCAN_PRIMARY_CONNECTION_RECEIVE_TIMEOUT"), any(), eq(expectedInterval));
+      verify(jobs).registerMaintenance(eq("SCAN_PRIMARY_CONNECTION_RECEIVE_TIMEOUT"), any(),
+          eq((long) expectedInterval), eq((long) expectedInterval));
+      verifyNoMoreInteractions(jobs);
     } else {
       verifyNoInteractions(jobs);
     }

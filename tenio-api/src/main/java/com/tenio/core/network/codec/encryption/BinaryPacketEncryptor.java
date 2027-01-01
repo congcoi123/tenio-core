@@ -51,4 +51,22 @@ public interface BinaryPacketEncryptor {
      * @throws PacketEncryptorException when any issue emerged while decrypting process
      */
     byte[] decrypt(byte[] binaries) throws PacketEncryptorException;
+
+    /**
+     * Supports inbound decryption with an output ceiling enforced during allocation.
+     *
+     * @since 2.0.0
+     */
+    interface Bounded extends BinaryPacketEncryptor {
+
+        /**
+         * Decrypts within the supplied byte ceiling and fails before allocating excess output.
+         *
+         * @param binaries protected input
+         * @param maximumOutputBytes positive maximum output size in bytes
+         * @return decrypted output within the ceiling
+         * @throws PacketEncryptorException if the input is invalid or exceeds the ceiling
+         */
+        byte[] decrypt(byte[] binaries, int maximumOutputBytes) throws PacketEncryptorException;
+    }
 }

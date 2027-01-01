@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataType;
@@ -56,6 +57,34 @@ class BinaryPacketDecoderTest {
     }
 
   private BinaryPacketDecoder decoder;
+
+  /**
+   * Rejects oversized bounded output before the next transform and forwards the configured ceiling.
+   *
+   * @throws Exception if configuring the codec fixture fails
+   */
+  @Test
+  void limitsEveryInboundTransformStage() throws Exception {
+    byte[] input = {1, 2};
+    var compressor = mock(BinaryPacketCompressor.Bounded.class);
+    var encryptor = mock(BinaryPacketEncryptor.Bounded.class);
+    when(compressor.uncompress(input, 3)).thenReturn(new byte[4]);
+    decoder.setCompressor(compressor);
+    decoder.setEncryptor(encryptor);
+    decoder.configureDecodedLimit(3, true);
+
+    var header = new PacketHeader(false, true, false, true, DataType.ZERO);
+    assertThrows(IllegalArgumentException.class, () -> decoder.decode(header, input));
+    verify(compressor).uncompress(input, 3);
+    verifyNoInteractions(encryptor);
+  }
+
+  /** Refuses installed array-only plugins when bounded inbound output is mandatory. */
+  @Test
+  void strictModeRejectsLegacyTransform() {
+    decoder.setCompressor(mock(BinaryPacketCompressor.class));
+    assertThrows(IllegalArgumentException.class, () -> decoder.configureDecodedLimit(8, true));
+  }
 
   /**
    * Prepares the fixtures used by each test.

@@ -50,6 +50,11 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import com.tenio.core.transport.channel.WriteAfterCloseException;
+import com.tenio.core.transport.protocol.SerialPacketIngress;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import com.tenio.core.network.entity.connection.DatagramConnection;
 
@@ -101,6 +106,7 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
       BinaryPacketEncoder encoder, NetworkWriterStatistic writerStatistics, BooleanSupplier admitting,
       DatagramAssociationScope scope, ExecutorService application) {
     this.connections = new ConcurrentHashMap<>();
+    this.inputs = new ConcurrentHashMap<>();
     this.application = application;
     this.outboundCounters = new ReliableOutboundRoute.Counters();
     this.admitting = admitting;
@@ -111,9 +117,41 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
     this.writerStatistics = writerStatistics;
   }
 
+  /** Maximum complete messages retained per physical peer, including active decode. */
+  private static final int MAX_PENDING_MESSAGES = 32;
+
+  /** Maximum encoded message bytes retained per physical peer, including active decode. */
+  private static final int MAX_PENDING_BYTES = 1_048_576;
+
+  private final ConcurrentHashMap<ClientConnection, MessageInput> inputs;
+  private volatile boolean stopping;
+  private OutboundWriteDeadlines deadlines;
+
+  void configureWriteDeadlines(OutboundWriteDeadlines deadlines) {
+    this.deadlines = deadlines;
+  }
+
   @Override
   public void received(ClientConnection peer, byte[] message) {
-    if (!admitting.getAsBoolean()) {
+    if (stopping || !admitting.getAsBoolean()) {
+      peer.closeAsync();
+      return;
+    }
+    if (message.length == 0 || peer.state() != ClientConnection.State.OPEN) {
+      return;
+    }
+    MessageInput input;
+    synchronized (inputs) {
+      if (stopping || peer.state() != ClientConnection.State.OPEN) {
+        return;
+      }
+      input = inputs.computeIfAbsent(peer, MessageInput::new);
+    }
+    input.submit(message);
+  }
+
+  private void processReceived(ClientConnection peer, byte[] message) {
+    if (stopping || !admitting.getAsBoolean()) {
       peer.closeAsync();
       return;
     }
@@ -130,11 +168,11 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
       try {
         var channel = peer.transportConnection().messages().orElseThrow();
         route = new ReliableOutboundRoute(connection, scope, application, encoder,
-            packet -> writeMessage(channel, connection, packet), () -> {
+            (packet, allowed) -> writeMessage(channel, connection, packet, allowed), () -> {
                 close(connection, true);
                 return peer.closeAsync();
             }, () -> close(connection, true), () -> close(connection, false),
-            writerStatistics, outboundCounters);
+            writerStatistics, outboundCounters, deadlines);
         connections.put(peer, route);
       } catch (RuntimeException | Error failure) {
         close(connection, false);
@@ -147,6 +185,13 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
 
   @Override
   public void closed(ClientConnection peer, boolean orderly, Throwable cause) {
+    var input = inputs.get(peer);
+    if (input != null) {
+      input.retire(orderly, cause);
+    }
+  }
+
+  private void finishPeer(ClientConnection peer, boolean orderly) {
     var route = connections.remove(peer);
     if (route == null) {
       return;
@@ -220,11 +265,14 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
   }
 
   private CompletionStage<Void> writeMessage(ReliableMessageChannel channel, ReliableConnection connection,
-                                              Packet packet) {
+                                              Packet packet, BooleanSupplier allowed) {
     var copy = packet.deepCopy();
     copy.hasLengthPrefixed(false);
     byte[] encoded = encoder.encode(copy).getData();
     // Exactly one send is in flight for this route. Provider completion controls the next write.
+    if (!allowed.getAsBoolean()) {
+      return CompletableFuture.failedStage(new WriteAfterCloseException());
+    }
     return channel.send(ByteBuffer.wrap(encoded).asReadOnlyBuffer()).thenRun(() -> {
       ManagedConnection.require(connection).addWrittenBytes(encoded.length);
       writerStatistics.updateWrittenBytes(encoded.length);
@@ -236,13 +284,85 @@ final class MessageEndpoint extends SystemLogger implements BoundMessageListener
    * Fences and retires outstanding routes and releases the endpoint-owned executor.
    * Called after physical listener closure, including unsuccessful startup.
    */
+  /** Owns raw input admission and teardown for one exact provider connection. */
+  private final class MessageInput {
+
+    private final ClientConnection peer;
+    private final SerialPacketIngress ingress;
+    private final CompletableFuture<Void> released;
+    private boolean initialSubmitted;
+    private boolean retired;
+
+    private MessageInput(ClientConnection peer) {
+      this.peer = peer;
+      this.ingress = new SerialPacketIngress(application, bytes -> processReceived(peer, bytes),
+          MAX_PENDING_MESSAGES, MAX_PENDING_BYTES);
+      this.released = new CompletableFuture<>();
+      ingress.termination().whenComplete((ignored, failure) -> {
+        if (failure != null && retire(false, failure)) {
+          peer.closeAsync();
+        }
+      });
+    }
+
+    private void submit(byte[] message) {
+      synchronized (this) {
+        if (retired || stopping || peer.state() != ClientConnection.State.OPEN) {
+          return;
+        }
+        var route = connections.get(peer);
+        if (initialSubmitted && (route == null
+            || !route.connection().isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE))) {
+          return;
+        }
+        initialSubmitted = true;
+      }
+      try {
+        ingress.submit(message);
+      } catch (IllegalStateException | RejectedExecutionException rejected) {
+        if (retire(false, rejected)) {
+          peer.closeAsync();
+        }
+      }
+    }
+
+    private boolean retire(boolean orderly, Throwable cause) {
+      synchronized (this) {
+        if (retired) {
+          return false;
+        }
+        retired = true;
+      }
+      var discardCause = cause == null ? new CancellationException("Message peer closed") : cause;
+      ingress.finish(discardCause).whenComplete((ignored, failure) -> {
+        try {
+          application.execute(() -> release(orderly));
+        } catch (RuntimeException rejected) {
+          Thread.ofVirtual().name("tenio-message-retirement").start(() -> release(orderly));
+        }
+      });
+      return true;
+    }
+
+    private void release(boolean orderly) {
+      try {
+        finishPeer(peer, orderly);
+      } finally {
+        inputs.remove(peer, this);
+        released.complete(null);
+      }
+    }
+  }
+
   void stop() {
-    connections.forEach((peer, route) -> {
-      route.finish();
-      close(route.connection(), false);
-    });
-    connections.clear();
-    application.shutdown();
+    List<MessageInput> retiring;
+    synchronized (inputs) {
+      stopping = true;
+      retiring = List.copyOf(inputs.values());
+    }
+    retiring.forEach(input -> input.retire(false, null));
+    CompletableFuture.allOf(retiring.stream().map(input -> input.released)
+        .toArray(CompletableFuture<?>[]::new)).whenComplete((ignored, failure) -> application.shutdown());
   }
 
   /**

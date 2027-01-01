@@ -73,7 +73,18 @@ public final class DatagramIoHandler {
      * @param message decoded application payload
      */
     public void connectionRead(ReliableConnection connection, DataCollection message) {
-        if (Boolean.FALSE.equals(events.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message))) {
+        connectionRead(connection, message, 0);
+    }
+
+    /**
+     * Submits decoded Datagram work with its logical serialized byte charge.
+     *
+     * @param connection exact reliable owner
+     * @param message decoded command
+     * @param bytes logical serialized byte charge
+     */
+    public void connectionRead(ReliableConnection connection, DataCollection message, int bytes) {
+        if (Boolean.FALSE.equals(events.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message, bytes))) {
             statistics.updateReadDroppedPackets(1);
         }
     }

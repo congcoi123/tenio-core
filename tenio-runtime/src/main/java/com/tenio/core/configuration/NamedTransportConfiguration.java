@@ -24,8 +24,12 @@ THE SOFTWARE.
 
 package com.tenio.core.configuration;
 
+import com.tenio.core.command.client.CommandDispatcher;
 import com.tenio.core.http.HttpServiceProvider;
 import com.tenio.core.http.HttpServiceProviders;
+import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.ingress.frame.BinaryPacketFramer;
 import com.tenio.core.transport.api.DatagramListenerProvider;
 import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.api.DrainableStreamTransportProvider;
@@ -159,18 +163,36 @@ final class NamedTransportConfiguration {
    */
   private static final String MANUAL = " See configuration.example.xml and "
       + "docs/configuration-overrides.md for valid named provider declarations.";
+  /** Shared Stream framing option, independent of the selected provider. */
+  private static final String MAX_STREAM_FRAME_BYTES_KEY = "max-stream-frame-bytes";
+
+  /** Shared input size ceiling after packet transforms. */
+  private static final String DECODED_LIMIT_KEY = "max-decoded-packet-bytes";
+
+  /** Whether configured codecs must enforce their own output capacity. */
+  private static final String BOUNDED_TRANSFORMS_KEY = "require-bounded-packet-transforms";
+
   private static final Set<String> SHARED_KEYS = Set.of(
-      COMPRESSION_THRESHOLD_KEY, CONNECTIONS_PER_IP_KEY);
+      COMPRESSION_THRESHOLD_KEY, CONNECTIONS_PER_IP_KEY, MAX_STREAM_FRAME_BYTES_KEY,
+      DECODED_LIMIT_KEY, BOUNDED_TRANSFORMS_KEY);
   private static final Map<String, String> SERVER_DEFAULTS = Map.of(
       "profile", "default,metrics", "server-name", "Game Server", "server-id", "game-server",
       "server-address", "127.0.0.1", "version-code", "1", "version-name", "1.0");
   private static final Map<String, String> NETWORK_DEFAULTS = Map.of(
-      COMPRESSION_THRESHOLD_KEY, "10240", CONNECTIONS_PER_IP_KEY, "10");
+      COMPRESSION_THRESHOLD_KEY, "10240", CONNECTIONS_PER_IP_KEY, "10",
+      MAX_STREAM_FRAME_BYTES_KEY, Integer.toString(BinaryPacketFramer.DEFAULT_MAX_FRAME_BYTES),
+      DECODED_LIMIT_KEY, Integer.toString(BinaryPacketDecoder.DEFAULT_MAX_DECODED_BYTES),
+      BOUNDED_TRANSFORMS_KEY, "false");
   private static final Map<String, String> GENERAL_DEFAULTS = Map.ofEntries(
       Map.entry("max-concurrent-admissions", "256"),
       Map.entry("max-pending-player-commands", "100"),
       Map.entry("max-pending-room-commands", "64"),
+      Map.entry("max-pending-command-bytes", Integer.toString(CommandDispatcher.DEFAULT_MAX_BYTES)),
       Map.entry("max-connection-response-queue-size", "100"),
+      Map.entry("max-connection-response-queue-bytes", Integer.toString(OutboundQueue.DEFAULT_QUEUE_BYTES)),
+      Map.entry("reliable-write-timeout-seconds", "30"),
+      Map.entry("final-response-timeout-seconds", "5"),
+      Map.entry("max-concurrent-admin-commands", "4"),
       Map.entry("keep-player-on-disconnection", "false"),
       Map.entry("max-number-players", "1000"), Map.entry("max-number-rooms", "1000"),
       Map.entry("max-player-idle-time", "180"),
@@ -263,6 +285,16 @@ final class NamedTransportConfiguration {
     integer("Network.max-connections-per-ip", shared.get(CONNECTIONS_PER_IP_KEY), 1);
     integer("Network.packet-compression-threshold-bytes",
         shared.get(COMPRESSION_THRESHOLD_KEY), Integer.MIN_VALUE);
+    String frameLimitPath = "Network." + MAX_STREAM_FRAME_BYTES_KEY;
+    int frameLimit = integer(frameLimitPath, shared.get(MAX_STREAM_FRAME_BYTES_KEY), 1);
+    if (frameLimit > BinaryPacketFramer.MAX_FRAME_BYTES) {
+      throw invalid(frameLimitPath, "must not exceed " + BinaryPacketFramer.MAX_FRAME_BYTES);
+    }
+    String decodedLimitPath = "Network." + DECODED_LIMIT_KEY;
+    if (integer(decodedLimitPath, shared.get(DECODED_LIMIT_KEY), 1) > BinaryPacketDecoder.MAX_DECODED_BYTES) {
+      throw invalid(decodedLimitPath, "must not exceed " + BinaryPacketDecoder.MAX_DECODED_BYTES);
+    }
+    bool("Network." + BOUNDED_TRANSFORMS_KEY, shared.get(BOUNDED_TRANSFORMS_KEY));
     var configuration = section(server, CONFIGURATION_ELEMENT, true);
     requireChildren(configuration, Set.of(PROPERTIES_ELEMENT));
     var general = section(configuration, PROPERTIES_ELEMENT, true);
@@ -274,9 +306,14 @@ final class NamedTransportConfiguration {
       } else {
         integer("Configuration." + entry.getKey(), entry.getValue(),
             Set.of("max-number-players", "max-number-rooms", "max-concurrent-admissions", "max-pending-player-commands",
-                "max-pending-room-commands").contains(entry.getKey()) ? 1 : 0);
+                "max-pending-room-commands", "max-connection-response-queue-bytes").contains(entry.getKey()) ? 1 : 0);
       }
     }
+
+    deadline(settings, "reliable-write-timeout-seconds", MAX_RELIABLE_WRITE_TIMEOUT_SECONDS);
+    deadline(settings, "final-response-timeout-seconds", MAX_FINAL_RESPONSE_TIMEOUT_SECONDS);
+    deadline(settings, "max-concurrent-admin-commands", MAX_BACKGROUND_COMMANDS);
+    integer("Configuration.max-pending-command-bytes", settings.get("max-pending-command-bytes"), 1);
 
     Map<String, TransportConfigurationSchema> schemas;
     TransportRegistry factories;
@@ -602,6 +639,22 @@ final class NamedTransportConfiguration {
       throw invalid(key, "expected a port from 1 to 65535");
     }
     return result;
+  }
+
+  /** Maximum normal local write deadline in seconds. */
+  private static final int MAX_RELIABLE_WRITE_TIMEOUT_SECONDS = 3_600;
+
+  /** Maximum admitted terminal response deadline in seconds. */
+  private static final int MAX_FINAL_RESPONSE_TIMEOUT_SECONDS = 300;
+
+  /** Maximum concurrent background administration tasks. */
+  private static final int MAX_BACKGROUND_COMMANDS = 256;
+
+  private static void deadline(Map<String, String> settings, String key, int maximum) {
+    String path = "Configuration." + key;
+    if (integer(path, settings.get(key), 1) > maximum) {
+      throw invalid(path, "must not exceed " + maximum);
+    }
   }
 
   private static int integer(String key, String value, int minimum) {

@@ -120,6 +120,8 @@ public enum CoreConfigurationType implements ConfigurationType {
    * @since 2.0.0
    */
   PROP_MAX_PENDING_ROOM_COMMANDS("max-pending-room-commands"),
+  /** Total logical serialized payload bytes held by shared command execution. */
+  PROP_MAX_PENDING_COMMAND_BYTES("max-pending-command-bytes"),
   /**
    * Sets the packet count bound for each {@link ReliableConnection} outbound queue, including the
    * in-flight head and optional authenticated Datagram companion. Stream and Message connections
@@ -130,6 +132,14 @@ public enum CoreConfigurationType implements ConfigurationType {
    * @see OutboundQueue.Admission
    */
   PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE("max-connection-response-queue-size"),
+  /** Maximum serialized payload bytes held per reliable outbound queue. */
+  PROP_MAX_CONNECTION_RESPONSE_QUEUE_BYTES("max-connection-response-queue-bytes"),
+  /** Maximum simultaneous background administrative commands. */
+  PROP_MAX_CONCURRENT_ADMIN_COMMANDS("max-concurrent-admin-commands"),
+  /** Total deadline for one reliable local write in seconds. */
+  PROP_RELIABLE_WRITE_TIMEOUT_SECONDS("reliable-write-timeout-seconds"),
+  /** Deadline from terminal response admission to route retirement in seconds. */
+  PROP_FINAL_RESPONSE_TIMEOUT_SECONDS("final-response-timeout-seconds"),
   /**
    * Determines whether a disconnected connection could be held for a while or be removed
    * immediately.
@@ -160,6 +170,12 @@ public enum CoreConfigurationType implements ConfigurationType {
    * Sets packet compression threshold in bytes at that the packet will be compressed.
    */
   NETWORK_PROP_PACKET_COMPRESSION_THRESHOLD_BYTES("packet-compression-threshold-bytes"),
+  /** Maximum encoded body size for one inbound Stream frame, in bytes. */
+  NETWORK_PROP_MAX_STREAM_FRAME_BYTES("max-stream-frame-bytes"),
+  /** Maximum serialized input to object decoding after any packet transforms. */
+  NETWORK_PROP_MAX_DECODED_PACKET_BYTES("max-decoded-packet-bytes"),
+  /** Whether installed inbound packet transforms must enforce the output ceiling internally. */
+  NETWORK_PROP_REQUIRE_BOUNDED_TRANSFORMS("require-bounded-packet-transforms"),
   /**
    * Shared positive maximum number of simultaneous admitted reliable Connections from one
    * remote IP (default 10). The default filter reserves before Core registration and releases

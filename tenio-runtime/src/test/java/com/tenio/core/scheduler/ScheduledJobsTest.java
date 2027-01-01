@@ -61,6 +61,38 @@ class ScheduledJobsTest {
     ScheduledJobsTest() {
     }
 
+    /** Framework maintenance progresses while both application workers are occupied. */
+    @Test
+    void maintenanceUsesAnIndependentWorker() throws Exception {
+        var scheduler = new ScheduledJobs();
+        var blocked = new CountDownLatch(2);
+        var release = new CountDownLatch(1);
+        var maintenance = new CountDownLatch(1);
+        Runnable wait = () -> {
+            blocked.countDown();
+            try {
+                release.await();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        scheduler.interval(wait, 0, 1);
+        scheduler.interval(wait, 0, 1);
+        scheduler.registerMaintenance("test-maintenance", () -> {
+            if (blocked.getCount() == 0) {
+                maintenance.countDown();
+            }
+        }, 0, 1);
+        try {
+            scheduler.start();
+            assertTrue(blocked.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
+            assertTrue(maintenance.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
+        } finally {
+            release.countDown();
+            scheduler.shutdown();
+        }
+    }
+
     /**
      * Tests optional thread name is scoped to one invocation.
      *

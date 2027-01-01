@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -54,6 +55,50 @@ class CommandDispatcherTest {
      * Creates a test instance for JUnit.
      */
     CommandDispatcherTest() {
+    }
+
+    /**
+     * The unprepared head reserves FIFO position and bytes without blocking an unrelated lane.
+     *
+     * @throws Exception if the preparation fixture fails
+     */
+    @Test
+    void preparationReservesBytesAndPositionBeforeCopying() throws Exception {
+        try (var dispatcher = new CommandDispatcher(6, 2);
+             var producer = Executors.newVirtualThreadPerTaskExecutor()) {
+            dispatcher.configureByteCapacity(4);
+            var preparing = new CountDownLatch(1);
+            var allowPreparation = new CountDownLatch(1);
+            var independent = new CountDownLatch(1);
+            var completed = new CountDownLatch(2);
+            var order = new CopyOnWriteArrayList<Integer>();
+            var first = producer.submit(() -> dispatcher.submitPrepared("same", 3, 2, () -> {
+                preparing.countDown();
+                await(allowPreparation);
+                return new CommandDispatcher.Prepared(2, () -> {
+                    order.add(1);
+                    completed.countDown();
+                });
+            }));
+            try {
+                await(preparing);
+                assertTrue(dispatcher.submit("same", 3, 1, () -> {
+                    order.add(2);
+                    completed.countDown();
+                }));
+                assertFalse(dispatcher.submitPrepared("same", 3, 2, () -> {
+                    throw new AssertionError("Rejected work reached preparation");
+                }));
+                assertTrue(dispatcher.submit("other", 1, 1, independent::countDown));
+                await(independent);
+                assertTrue(order.isEmpty());
+            } finally {
+                allowPreparation.countDown();
+            }
+            assertTrue(first.get(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
+            await(completed);
+            assertEquals(List.of(1, 2), order);
+        }
     }
 
     /**

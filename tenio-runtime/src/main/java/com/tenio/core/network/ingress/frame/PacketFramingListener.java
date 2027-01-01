@@ -40,4 +40,15 @@ public interface PacketFramingListener {
    * @since 0.6.7
    */
   void onFramedResult(ReliableConnection connection, DataCollection message);
+
+  /**
+   * Handles a decoded frame and its logical command admission charge.
+   *
+   * @param connection the physical connection that received the frame
+   * @param message decoded message
+   * @param bytes logical serialized byte charge
+   */
+  default void onFramedResult(ReliableConnection connection, DataCollection message, int bytes) {
+    onFramedResult(connection, message);
+  }
 }

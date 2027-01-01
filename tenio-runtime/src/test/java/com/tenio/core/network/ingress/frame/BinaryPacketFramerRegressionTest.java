@@ -26,9 +26,12 @@ package com.tenio.core.network.ingress.frame;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataCollection;
@@ -62,6 +65,29 @@ class BinaryPacketFramerRegressionTest {
     FramingConnection() { createPacketSocketHandler(); }
   }
 
+  /** Rejects invalid declared lengths before any body is passed to the decoder. */
+  @Test
+  void rejectsOutOfRangeLengthsAcrossHeaderSplits() {
+    for (int length : new int[] {0, -1, 5}) {
+      var header = new PacketHeader(true, false, true, false, DataType.ZERO);
+      var bytes = ByteBuffer.allocate(1 + Integer.BYTES)
+          .put(CodecUtility.encodeFirstHeaderByte(header)).putInt(length).array();
+      for (int split = 0; split < bytes.length; split++) {
+        var connection = new FramingConnection();
+        var framer = new BinaryPacketFramer(4);
+        var decoder = mock(BinaryPacketDecoder.class);
+        framer.setBinaryPacketDecoder(decoder);
+        framer.framing(connection, Arrays.copyOf(bytes, split));
+        int offset = split;
+        assertThrows(BinaryPacketFramer.InvalidFrameLength.class,
+            () -> framer.framing(connection, Arrays.copyOfRange(bytes, offset, bytes.length)));
+        verifyNoInteractions(decoder);
+        assertNull(connection.getPendingPacket().getBuffer());
+        assertNull(connection.getProcessedPacket().getData());
+      }
+    }
+  }
+
   private byte[] frame(byte[] data) {
     var header = new PacketHeader(true, false, false, false, DataType.ZERO);
     return ByteBuffer.allocate(data.length + 3)
@@ -75,7 +101,7 @@ class BinaryPacketFramerRegressionTest {
   @Test
   void fragmentedBodyAndCoalescedNextFrameDecodeOnlyTheirOwnPayload() {
     var connection = new FramingConnection();
-    var framer = new BinaryPacketFramer();
+    var framer = new BinaryPacketFramer(4);
     var decoder = mock(BinaryPacketDecoder.class);
     var decoded = new ArrayList<byte[]>();
     when(decoder.decode(any(PacketHeader.class), any(byte[].class))).thenAnswer(call -> {
@@ -91,6 +117,8 @@ class BinaryPacketFramerRegressionTest {
     byte[] rest = ByteBuffer.allocate(2 + next.length).put(first, 5, 2).put(next).array();
     framer.framing(connection, rest);
     assertEquals(2, decoded.size());
+    assertNull(connection.getPendingPacket().getBuffer());
+    assertNull(connection.getProcessedPacket().getData());
     assertArrayEquals(new byte[] {1, 2, 3, 4}, decoded.get(0));
     assertArrayEquals(new byte[] {5, 6}, decoded.get(1));
   }
