@@ -330,9 +330,9 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
     }
 
     /**
-     * Discards packets not yet leased by the writer, retaining its in-flight head.
-     * Used when replacing a connection so a final response can follow the existing write
-     * without invalidating the writer's acknowledgement.
+     * Discards pending updates during replacement while preserving the leased head and any
+     * admitted final response. The writer can acknowledge the head and then send the final
+     * response even if replacement began after the response was admitted.
      */
     public void discardPending() {
         synchronized (queue) {
@@ -342,7 +342,7 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
                 var packet = iterator.next();
                 if (packet == leasedPacket && !retained) {
                     retained = true;
-                } else {
+                } else if (packet == leasedPacket || !packet.isMarkedAsLast()) {
                     iterator.remove();
                     if (delivery != null) {
                         forget(packet);

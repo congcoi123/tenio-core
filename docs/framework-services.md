@@ -495,7 +495,7 @@ One packet is claimed at a time; the next cannot reach its provider until local 
 reliable write retires that connection, while a failed Datagram send increments a drop counter and
 keeps the reliable connection. A final reliable response ends admission on that route and closes after
 its own local completion, or closes immediately if rejected at admission. On replacement, the old
-queue discards unsent updates but retains its in-flight head so a final response can follow it.
+queue discards unsent updates and retains its in-flight head and any admitted final response.
 
 ## Performance archives and native charts
 

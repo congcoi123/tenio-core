@@ -427,8 +427,8 @@ switch, and the owning endpoint rechecks exact physical identity before the
 offer. Each reliable connection has its own queue, shared by its reliable and authenticated
 Datagram output. Both endpoints use the same serialized route dispatcher. Stream writes ordered
 framed bytes; Message writes complete payloads. The dispatcher waits for local completion before
-claiming the next packet. Replacement discards unsent pending packets without revoking an
-in-flight write; a final reply can then follow that write. Losing the selected path after
+claiming the next packet. Replacement discards pending updates and preserves the in-flight
+write and any admitted final reply. Losing the selected path after
 preparation is not a reason to redirect or retry. Multiple same-capability named
 listeners are supported; native multiplexing remains a separate provider capability.
 

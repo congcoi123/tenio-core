@@ -201,6 +201,30 @@ class MessageEndpointTest {
     }
 
     /**
+     * A pending final response survives replacement while ordinary pending updates are discarded.
+     *
+     * @throws Exception if the fixture operation fails
+     */
+    @Test
+    void replacementPreservesAnAlreadyAdmittedFinalResponse() throws Exception {
+        var fixture = new Fixture(3);
+        fixture.send(packet(1));
+        fixture.send(packet(2));
+        var last = packet(3);
+        last.setMarkedAsLast(true);
+        fixture.send(last);
+
+        fixture.queue.discardPending();
+        fixture.complete(0);
+
+        assertEquals(List.of(1, 3), fixture.writes);
+        verify(fixture.connection, never()).close(any(), any());
+        fixture.complete(1);
+        verify(fixture.connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+        assertTrue(fixture.queue.isEmpty());
+    }
+
+    /**
      * Failure of a reliable provider write discards pending packets and retires only that route.
      *
      * @throws Exception if the fixture operation fails

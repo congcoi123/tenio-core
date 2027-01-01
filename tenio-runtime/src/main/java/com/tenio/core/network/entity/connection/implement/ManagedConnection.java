@@ -292,8 +292,8 @@ public class ManagedConnection extends AbstractLogger implements ConnectionOwner
      * Prepares this connection to be replaced by another connection for the same player.
      *
      * <p>The old connection can no longer submit player messages. Unsent queued updates are
-     * discarded, but an in-flight writer claim remains valid until completion. The transport
-     * remains active so a connection-scoped final response can follow that write.</p>
+     * discarded. The writer keeps its in-flight claim and any admitted final response. The
+     * transport remains active so a connection-scoped final response can follow that write.</p>
      */
     public void prepareForReplacement() {
         synchronized (playerAssociationLock) {
