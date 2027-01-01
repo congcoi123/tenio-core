@@ -24,8 +24,9 @@ THE SOFTWARE.
 
 package com.tenio.core.exception;
 
-import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.codec.encryption.BinaryPacketEncryptor;
+import com.tenio.core.network.entity.outbound.packet.Packet;
+
 import java.io.Serial;
 
 /**
@@ -51,16 +52,16 @@ import java.io.Serial;
  */
 public final class PacketEncryptorException extends RuntimeException {
 
-  @Serial
-  private static final long serialVersionUID = -4260223574425695248L;
+    @Serial
+    private static final long serialVersionUID = -4260223574425695248L;
 
-  /**
-   * Creates a new exception.
-   *
-   * @param message a warning {@link String} message
-   * @see BinaryPacketEncryptor
-   */
-  public PacketEncryptorException(String message) {
-    super(message);
-  }
+    /**
+     * Creates a new exception.
+     *
+     * @param message a warning {@link String} message
+     * @see BinaryPacketEncryptor
+     */
+    public PacketEncryptorException(String message) {
+        super(message);
+    }
 }

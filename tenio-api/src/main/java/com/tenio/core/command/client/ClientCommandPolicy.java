@@ -45,6 +45,7 @@ public interface ClientCommandPolicy {
      * @param content non-null payload passed to the command handler
      */
     record CommandRequest(short code, DataCollection content) {
+
         /**
          * Validates the resolved payload.
          */

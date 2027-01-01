@@ -28,6 +28,7 @@ import com.tenio.common.data.DataType;
 import com.tenio.common.utility.TimeUtility;
 import com.tenio.core.network.define.TransportKind;
 import com.tenio.core.network.entity.connection.ReliableConnection;
+
 import java.util.Collection;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -55,12 +56,6 @@ public final class Packet implements Comparable<Packet> {
 
     private static final AtomicLong ID_COUNTER = new AtomicLong(1L);
 
-    /**
-     * Carries the options and deadline used to select the packet delivery policy.
-     */
-    private record Delivery(DeliveryOptions options, long deadline) {
-    }
-
     private final long id;
     private final long createdTime;
     private byte[] data;
@@ -83,7 +78,6 @@ public final class Packet implements Comparable<Packet> {
         createdTime = TimeUtility.currentTimeMillis();
         transportKind = TransportKind.UNKNOWN;
     }
-
 
     /**
      * Retrieves the unique ID of packet.
@@ -319,10 +313,10 @@ public final class Packet implements Comparable<Packet> {
      */
     public void setDeliveryOptions(DeliveryOptions options) {
         delivery = options == null
-                ? null
-                : new Delivery(options, options.timeToLive().isZero()
-                ? 0
-                : System.nanoTime() + options.timeToLive().toNanos()
+            ? null
+            : new Delivery(options, options.timeToLive().isZero()
+            ? 0
+            : System.nanoTime() + options.timeToLive().toNanos()
         );
     }
 
@@ -361,19 +355,19 @@ public final class Packet implements Comparable<Packet> {
     @Override
     public String toString() {
         return "Packet{" +
-                "id=" + id +
-                ", createdTime=" + createdTime +
-                ", data(bytes)=" + (data != null ? data.length : "null") +
-                ", dataType=" + dataType +
-                ", encrypted=" + encrypted +
-                ", lengthPrefixed=" + lengthPrefixed +
-                ", transportKind=" + transportKind +
-                ", delivery=" + delivery +
-                ", originalSize=" + originalSize +
-                ", recipientCount=" + (recipients == null ? 0 : recipients.size()) +
-                ", last=" + last +
-                ", fragmentBuffer(bytes)=" + (fragmentBuffer != null ? fragmentBuffer.length : "null") +
-                '}';
+            "id=" + id +
+            ", createdTime=" + createdTime +
+            ", data(bytes)=" + (data != null ? data.length : "null") +
+            ", dataType=" + dataType +
+            ", encrypted=" + encrypted +
+            ", lengthPrefixed=" + lengthPrefixed +
+            ", transportKind=" + transportKind +
+            ", delivery=" + delivery +
+            ", originalSize=" + originalSize +
+            ", recipientCount=" + (recipients == null ? 0 : recipients.size()) +
+            ", last=" + last +
+            ", fragmentBuffer(bytes)=" + (fragmentBuffer != null ? fragmentBuffer.length : "null") +
+            '}';
     }
 
     /**
@@ -394,5 +388,11 @@ public final class Packet implements Comparable<Packet> {
         packet.setMarkedAsLast(last);
         packet.delivery = delivery;
         return packet;
+    }
+
+    /**
+     * Carries the options and deadline used to select the packet delivery policy.
+     */
+    private record Delivery(DeliveryOptions options, long deadline) {
     }
 }

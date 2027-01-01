@@ -40,19 +40,20 @@ import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidationR
  */
 public interface DatagramPacketPolicy {
 
-  /**
-   * Extract data from the incoming packets of clients.
-   *
-   * @param dataCollection the incoming {@link DataCollection}
-   * @return a {@link DecodedDatagram} containing the routing identifier (null when absent) and decoded application payload
-   */
-  DecodedDatagram applyPolicy(DataCollection dataCollection);
-  /**
-   * Parsed Datagram envelope. Runtime still validates the current physical association.
-   *
-   * @param routingId candidate routing identifier, or null for an unassociated request
-   * @param payload decoded application data, or null when absent
-   */
-  record DecodedDatagram(Integer routingId, DataCollection payload) {
-  }
+    /**
+     * Extract data from the incoming packets of clients.
+     *
+     * @param dataCollection the incoming {@link DataCollection}
+     * @return a {@link DecodedDatagram} containing the routing identifier (null when absent) and decoded application payload
+     */
+    DecodedDatagram applyPolicy(DataCollection dataCollection);
+
+    /**
+     * Parsed Datagram envelope. Runtime still validates the current physical association.
+     *
+     * @param routingId candidate routing identifier, or null for an unassociated request
+     * @param payload   decoded application data, or null when absent
+     */
+    record DecodedDatagram(Integer routingId, DataCollection payload) {
+    }
 }

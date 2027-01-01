@@ -52,58 +52,58 @@ import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
  */
 public interface ConnectionFilter {
 
-  /**
-   * Default maximum number of connections per ip.
-   */
-  int DEFAULT_MAX_CONNECTIONS_PER_IP = 10;
+    /**
+     * Default maximum number of connections per ip.
+     */
+    int DEFAULT_MAX_CONNECTIONS_PER_IP = 10;
 
-  /**
-   * Appends an IP address into the banned list.
-   *
-   * @param addressIp a {@link String} IP address appended into the banned list
-   */
-  void addBannedAddress(String addressIp);
+    /**
+     * Appends an IP address into the banned list.
+     *
+     * @param addressIp a {@link String} IP address appended into the banned list
+     */
+    void addBannedAddress(String addressIp);
 
-  /**
-   * Removes an IP address from the banned list.
-   *
-   * @param addressIp a {@link String} IP address removed from the banned list
-   */
-  void removeBannedAddress(String addressIp);
+    /**
+     * Removes an IP address from the banned list.
+     *
+     * @param addressIp a {@link String} IP address removed from the banned list
+     */
+    void removeBannedAddress(String addressIp);
 
-  /**
-   * Retrieves all banned IP addresses.
-   *
-   * @return an array of {@link String} banned IP addresses
-   */
-  String[] getBannedAddresses();
+    /**
+     * Retrieves all banned IP addresses.
+     *
+     * @return an array of {@link String} banned IP addresses
+     */
+    String[] getBannedAddresses();
 
-  /**
-   * Validates the remote address and reserves one physical connection slot before Core
-   * Connection registration. Only success reserves a slot; a banned or over-limit address
-   * returns a refusal result; the connection manager exposes peer metadata to the application
-   * event, without a registered response recipient.
-   *
-   * @param addressIp remote IP address
-   * @return the admission result; only success reserves an address slot
-   */
-  ConnectionEstablishedResult validateAndAddAddress(String addressIp);
+    /**
+     * Validates the remote address and reserves one physical connection slot before Core
+     * Connection registration. Only success reserves a slot; a banned or over-limit address
+     * returns a refusal result; the connection manager exposes peer metadata to the application
+     * event, without a registered response recipient.
+     *
+     * @param addressIp remote IP address
+     * @return the admission result; only success reserves an address slot
+     */
+    ConnectionEstablishedResult validateAndAddAddress(String addressIp);
 
-  /**
-   * Releases one previously reserved address slot when its physical connection is retired
-   * or registration is rolled back. Does not remove a Player or change an address ban.
-   *
-   * @param addressIp remote IP address whose slot is released
-   */
-  void removeAddress(String addressIp);
+    /**
+     * Releases one previously reserved address slot when its physical connection is retired
+     * or registration is rolled back. Does not remove a Player or change an address ban.
+     *
+     * @param addressIp remote IP address whose slot is released
+     */
+    void removeAddress(String addressIp);
 
-  /**
-   * Configures the shared concurrent connection limit per IP. The default filter counts
-   * admitted reliable connections, including those awaiting authentication, across listeners.
-   * Datagram companions, HTTP requests, Cluster exchanges and retained Players are not
-   * additional connection reservations in this filter.
-   *
-   * @param maxConnections positive maximum simultaneous admitted Connections per IP
-   */
-  void configureMaxConnectionsPerIp(int maxConnections);
+    /**
+     * Configures the shared concurrent connection limit per IP. The default filter counts
+     * admitted reliable connections, including those awaiting authentication, across listeners.
+     * Datagram companions, HTTP requests, Cluster exchanges and retained Players are not
+     * additional connection reservations in this filter.
+     *
+     * @param maxConnections positive maximum simultaneous admitted Connections per IP
+     */
+    void configureMaxConnectionsPerIp(int maxConnections);
 }

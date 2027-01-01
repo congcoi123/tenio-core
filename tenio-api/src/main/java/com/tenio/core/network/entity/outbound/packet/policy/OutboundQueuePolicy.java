@@ -49,10 +49,31 @@ public interface OutboundQueuePolicy {
     Decision applyPolicy(QueueView outboundQueue, Packet packet, boolean capacityExceeded);
 
     /**
+     * Policy admission decisions. The queue determines the capacity or policy rejection reason;
+     * the policy determines whether the writer should log the rejection.
+     */
+    enum Decision {
+
+        /**
+         * Accept subject to the queue's hard capacity bounds.
+         */
+        ACCEPT,
+        /**
+         * Reject and allow the writer to log a rate-limited warning.
+         */
+        REJECT,
+        /**
+         * Reject without rejection warnings; drop counters are still updated.
+         */
+        REJECT_SILENTLY
+    }
+
+    /**
      * Read-only occupancy of the queue during admission. Runtime retains queue mutation ownership.
      * Implementations must not retain this view outside the policy callback.
      */
     interface QueueView {
+
         /**
          * Reads the most recently recorded packet count.
          *
@@ -101,24 +122,5 @@ public interface OutboundQueuePolicy {
          * @return whether the queue is full
          */
         boolean isFull();
-    }
-
-    /**
-     * Policy admission decisions. The queue determines the capacity or policy rejection reason;
-     * the policy determines whether the writer should log the rejection.
-     */
-    enum Decision {
-        /**
-         * Accept subject to the queue's hard capacity bounds.
-         */
-        ACCEPT,
-        /**
-         * Reject and allow the writer to log a rate-limited warning.
-         */
-        REJECT,
-        /**
-         * Reject without rejection warnings; drop counters are still updated.
-         */
-        REJECT_SILENTLY
     }
 }

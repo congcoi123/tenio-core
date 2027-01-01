@@ -39,149 +39,149 @@ import java.util.function.BiConsumer;
  */
 public final class Channel {
 
-  private final String id;
-  private final Map<String, Player> players;
-  private final BiConsumer<Channel, Player> subscribed;
-  private final BiConsumer<Channel, Player> unsubscribed;
-  private volatile String description;
+    private final String id;
+    private final Map<String, Player> players;
+    private final BiConsumer<Channel, Player> subscribed;
+    private final BiConsumer<Channel, Player> unsubscribed;
+    private volatile String description;
 
-  /**
-   * Creates a framework channel with explicit membership notifications.
-   *
-   * @param id channel identity
-   * @param description channel description
-   * @param subscribed notification after a player subscribes
-   * @param unsubscribed notification after a player unsubscribes
-   */
-  public Channel(String id, String description, BiConsumer<Channel, Player> subscribed,
-                 BiConsumer<Channel, Player> unsubscribed) {
-    this.id = id;
-    this.subscribed = Objects.requireNonNull(subscribed);
-    this.unsubscribed = Objects.requireNonNull(unsubscribed);
-    this.description = description;
-    players = new ConcurrentHashMap<>();
-  }
-
-  /**
-   * Retrieves the channel's id.
-   *
-   * @return the channel's id
-   */
-  public String getId() {
-    return id;
-  }
-
-  /**
-   * Retrieves the channel's description.
-   *
-   * @return the channel's description
-   */
-  public String getDescription() {
-    return description;
-  }
-
-  /**
-   * Sets description to the channel.
-   *
-   * @param description the description
-   */
-  public void setDescription(String description) {
-    this.description = description;
-  }
-
-  /**
-   * Retrieves the players who are subscribing the channel.
-   *
-   * @return a {@link Map} of {@link Player} instances
-   */
-  public Map<String, Player> getPlayers() {
-    return players;
-  }
-
-  /**
-   * Retrieves the snapshot of subscribing players.
-   *
-   * @return a {@link List} of {@link Player} instance
-   */
-  public List<Player> getReadonlyPlayers() {
-    return players.values().stream().toList();
-  }
-
-  /**
-   * Retrieves the current number of subscribing players.
-   *
-   * @return the current number of subscribing players
-   */
-  public int countPlayer() {
-    return players.size();
-  }
-
-  /**
-   * Determines whether a player is subscribing the channel.
-   *
-   * @param playerIdentity the player's identity value
-   * @return {@code true} if the player is subscribing the channel, otherwise returns {@code false}
-   */
-  public boolean containsPlayer(String playerIdentity) {
-    return players.containsKey(playerIdentity);
-  }
-
-  /**
-   * Adds a player into the subscribing management.
-   *
-   * @param player an instance of {@link Player}
-   */
-  public void addPlayer(Player player) {
-    players.put(player.getIdentity(), player);
-    subscribed.accept(this, player);
-  }
-
-  /**
-   * Removes the exact subscribed Player and notifies the owner only when membership changes.
-   *
-   * @param player an instance of {@link Player}
-   */
-  public void removePlayer(Player player) {
-    boolean[] removed = {false};
-    players.computeIfPresent(player.getIdentity(), (identity, current) -> {
-      if (current != player) {
-        return current;
-      }
-      removed[0] = true;
-      return null;
-    });
-    if (removed[0]) {
-      unsubscribed.accept(this, player);
+    /**
+     * Creates a framework channel with explicit membership notifications.
+     *
+     * @param id           channel identity
+     * @param description  channel description
+     * @param subscribed   notification after a player subscribes
+     * @param unsubscribed notification after a player unsubscribes
+     */
+    public Channel(String id, String description, BiConsumer<Channel, Player> subscribed,
+                   BiConsumer<Channel, Player> unsubscribed) {
+        this.id = id;
+        this.subscribed = Objects.requireNonNull(subscribed);
+        this.unsubscribed = Objects.requireNonNull(unsubscribed);
+        this.description = description;
+        players = new ConcurrentHashMap<>();
     }
-  }
 
-  /**
-   * Removes all players from the subscribing management.
-   */
-  public void removePlayers() {
-    players.values().forEach(this::removePlayer);
-  }
-
-  @Override
-  public boolean equals(Object o) {
-    if (o == null || getClass() != o.getClass()) {
-      return false;
+    /**
+     * Retrieves the channel's id.
+     *
+     * @return the channel's id
+     */
+    public String getId() {
+        return id;
     }
-    Channel channel = (Channel) o;
-    return Objects.equals(id, channel.id);
-  }
 
-  @Override
-  public int hashCode() {
-    return Objects.hashCode(id);
-  }
+    /**
+     * Retrieves the channel's description.
+     *
+     * @return the channel's description
+     */
+    public String getDescription() {
+        return description;
+    }
 
-  @Override
-  public String toString() {
-    return "Channel{" +
-        "id='" + id + '\'' +
-        ", description='" + description + '\'' +
-        ", playerCount=" + players.size() +
-        '}';
-  }
+    /**
+     * Sets description to the channel.
+     *
+     * @param description the description
+     */
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Retrieves the players who are subscribing the channel.
+     *
+     * @return a {@link Map} of {@link Player} instances
+     */
+    public Map<String, Player> getPlayers() {
+        return players;
+    }
+
+    /**
+     * Retrieves the snapshot of subscribing players.
+     *
+     * @return a {@link List} of {@link Player} instance
+     */
+    public List<Player> getReadonlyPlayers() {
+        return players.values().stream().toList();
+    }
+
+    /**
+     * Retrieves the current number of subscribing players.
+     *
+     * @return the current number of subscribing players
+     */
+    public int countPlayer() {
+        return players.size();
+    }
+
+    /**
+     * Determines whether a player is subscribing the channel.
+     *
+     * @param playerIdentity the player's identity value
+     * @return {@code true} if the player is subscribing the channel, otherwise returns {@code false}
+     */
+    public boolean containsPlayer(String playerIdentity) {
+        return players.containsKey(playerIdentity);
+    }
+
+    /**
+     * Adds a player into the subscribing management.
+     *
+     * @param player an instance of {@link Player}
+     */
+    public void addPlayer(Player player) {
+        players.put(player.getIdentity(), player);
+        subscribed.accept(this, player);
+    }
+
+    /**
+     * Removes the exact subscribed Player and notifies the owner only when membership changes.
+     *
+     * @param player an instance of {@link Player}
+     */
+    public void removePlayer(Player player) {
+        boolean[] removed = {false};
+        players.computeIfPresent(player.getIdentity(), (identity, current) -> {
+            if (current != player) {
+                return current;
+            }
+            removed[0] = true;
+            return null;
+        });
+        if (removed[0]) {
+            unsubscribed.accept(this, player);
+        }
+    }
+
+    /**
+     * Removes all players from the subscribing management.
+     */
+    public void removePlayers() {
+        players.values().forEach(this::removePlayer);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
+        Channel channel = (Channel) o;
+        return Objects.equals(id, channel.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(id);
+    }
+
+    @Override
+    public String toString() {
+        return "Channel{" +
+            "id='" + id + '\'' +
+            ", description='" + description + '\'' +
+            ", playerCount=" + players.size() +
+            '}';
+    }
 }

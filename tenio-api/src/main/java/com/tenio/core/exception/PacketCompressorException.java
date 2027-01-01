@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.exception;
 
 import com.tenio.core.network.entity.outbound.packet.Packet;
+
 import java.io.Serial;
 
 /**
@@ -57,15 +58,15 @@ import java.io.Serial;
  */
 public final class PacketCompressorException extends RuntimeException {
 
-  @Serial
-  private static final long serialVersionUID = 4134024704906630426L;
+    @Serial
+    private static final long serialVersionUID = 4134024704906630426L;
 
-  /**
-   * Creates a new instance of the exception with a detailed error message.
-   *
-   * @param message a detailed description of the compression failure
-   */
-  public PacketCompressorException(String message) {
-    super(message);
-  }
+    /**
+     * Creates a new instance of the exception with a detailed error message.
+     *
+     * @param message a detailed description of the compression failure
+     */
+    public PacketCompressorException(String message) {
+        super(message);
+    }
 }

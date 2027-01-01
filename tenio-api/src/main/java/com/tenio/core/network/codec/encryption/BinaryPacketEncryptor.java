@@ -34,21 +34,21 @@ import com.tenio.core.exception.PacketEncryptorException;
  */
 public interface BinaryPacketEncryptor {
 
-  /**
-   * Encrypts the binary data in a packet.
-   *
-   * @param binaries an array of {@code byte} data for encrypting
-   * @return an array of encrypted {@code byte} data
-   * @throws PacketEncryptorException when any issue emerged while encrypting process
-   */
-  byte[] encrypt(byte[] binaries) throws PacketEncryptorException;
+    /**
+     * Encrypts the binary data in a packet.
+     *
+     * @param binaries an array of {@code byte} data for encrypting
+     * @return an array of encrypted {@code byte} data
+     * @throws PacketEncryptorException when any issue emerged while encrypting process
+     */
+    byte[] encrypt(byte[] binaries) throws PacketEncryptorException;
 
-  /**
-   * Decrypts the binary data in a packet.
-   *
-   * @param binaries an array of {@code byte} data for decrypting
-   * @return an array of decrypted {@code byte} data
-   * @throws PacketEncryptorException when any issue emerged while decrypting process
-   */
-  byte[] decrypt(byte[] binaries) throws PacketEncryptorException;
+    /**
+     * Decrypts the binary data in a packet.
+     *
+     * @param binaries an array of {@code byte} data for decrypting
+     * @return an array of decrypted {@code byte} data
+     * @throws PacketEncryptorException when any issue emerged while decrypting process
+     */
+    byte[] decrypt(byte[] binaries) throws PacketEncryptorException;
 }
