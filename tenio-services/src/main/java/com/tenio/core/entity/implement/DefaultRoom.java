@@ -328,13 +328,16 @@ public class DefaultRoom implements Room {
                 SwitchedPlayerRoleInRoomResult.PLAYER_NOT_IN_ROOM);
         }
 
+        if (player.getRoleInRoom() == PlayerRoleInRoom.SPECTATOR) {
+            return;
+        }
         if (getSnapshotSpectatorCount() >= getMaxSpectators()) {
             throw new SwitchedPlayerRoleInRoomException("All spectator slots were already taken",
                 SwitchedPlayerRoleInRoomResult.TARGET_ROLE_FULL);
         }
 
         roomPlayerSlotGeneratedStrategy.freeSlotWhenPlayerLeft(player.getPlayerSlotInCurrentRoom());
-        player.setPlayerSlotInCurrentRoom(DEFAULT_SLOT);
+        player.setPlayerSlotInCurrentRoom(NIL_SLOT);
         player.setRoleInRoom(PlayerRoleInRoom.SPECTATOR);
 
         publishMembership();
@@ -348,6 +351,9 @@ public class DefaultRoom implements Room {
                 SwitchedPlayerRoleInRoomResult.PLAYER_NOT_IN_ROOM);
         }
 
+        if (player.getRoleInRoom() == PlayerRoleInRoom.PARTICIPANT) {
+            return;
+        }
         if (getSnapshotParticipantCount() >= getMaxParticipants()) {
             throw new SwitchedPlayerRoleInRoomException("All participant slots were already taken",
                 SwitchedPlayerRoleInRoomResult.TARGET_ROLE_FULL);

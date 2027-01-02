@@ -171,7 +171,7 @@ flowchart TD
 | Datagram I/O | Bound receive/dispatch and payload size; drop excess or malformed packets. |
 | Application mailbox / rate policy | Reject the new request, preserve the reliable Connection, expose the optional rejection event and counters. |
 | Outbound queue / provider writes | Enforce per-connection capacity and route policy; record rejection/drop. Reliable partial-write failure is terminal; Datagram drop does not close the reliable connection. |
-| Recovery / shutdown | Fence stale bindings, stop admissions, drain or retire exact endpoints, clean ownership and release provider resources. |
+| Recovery / shutdown | Fence stale bindings, stop admissions, drain or retire exact endpoints, clean ownership and release provider resources. Stream and Message application drain waits share one network deadline. |
 
 Observe application rejection and network pressure separately. Transport
 backpressure buffers bytes or packets needed for I/O; command mailboxes buffer

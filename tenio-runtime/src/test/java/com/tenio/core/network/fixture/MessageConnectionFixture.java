@@ -29,7 +29,6 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.ConnectionId;
-import com.tenio.core.transport.api.ProviderClientConnection;
 import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.channel.ReliableMessageChannel;
 import java.net.InetSocketAddress;
@@ -58,6 +57,6 @@ public final class MessageConnectionFixture {
         var messages = mock(ReliableMessageChannel.class);
         when(transport.messages()).thenReturn(Optional.of(messages));
         when(transport.closeAsync()).thenReturn(CompletableFuture.completedFuture(null));
-        return new ProviderClientConnection("test-message", transport);
+        return new ClientConnection("test-message", transport);
     }
 }

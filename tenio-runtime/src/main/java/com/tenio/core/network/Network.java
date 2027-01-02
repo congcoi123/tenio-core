@@ -71,6 +71,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -252,11 +253,21 @@ public final class Network extends AbstractManager implements Service {
 
     @Override
     public void shutdown() {
+        shutdown(shutdownDeadline());
+    }
+
+    /**
+     * Retires the network using the remaining shared budget for application drains.
+     *
+     * @param deadline monotonic server shutdown deadline
+     */
+    public void shutdown(long deadline) {
         if (!initialized) {
             return;
         }
         try {
-            attemptToShutdown();
+            long networkDeadline = shutdownDeadline();
+            attemptToShutdown(deadline - networkDeadline < 0 ? deadline : networkDeadline);
         } finally {
             outboundWriteDeadlines.close();
         }
@@ -369,7 +380,7 @@ public final class Network extends AbstractManager implements Service {
         }
     }
 
-    private void stopStreamEndpoints() {
+    private void stopStreamEndpoints(long deadline) {
         Map<String, StreamEndpoint> streams;
         synchronized (this) {
             stagingReady = false;
@@ -377,18 +388,26 @@ public final class Network extends AbstractManager implements Service {
             namedStreamAdmission.set(false);
             streams = namedStreams;
         }
+        var retirements = new ArrayList<CompletionStage<Void>>();
         for (var endpoint : streams.values()) {
-            stopStreamEndpoint(endpoint);
+            retirements.add(endpoint.stop());
         }
         publishStreamEndpoints(Map.of());
+        for (var retirement : retirements) {
+            awaitStreamRetirement(retirement, deadline);
+        }
     }
 
     private void stopStreamEndpoint(StreamEndpoint candidate) {
         if (candidate == null) {
             return;
         }
+        awaitStreamRetirement(candidate.stop(), shutdownDeadline());
+    }
+
+    private void awaitStreamRetirement(CompletionStage<Void> retirement, long deadline) {
         try {
-            candidate.stop().toCompletableFuture().get(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            retirement.toCompletableFuture().get(remainingShutdownNanos(deadline), TimeUnit.NANOSECONDS);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } catch (ExecutionException | TimeoutException failure) {
@@ -398,9 +417,17 @@ public final class Network extends AbstractManager implements Service {
         }
     }
 
-    private void attemptToShutdown() {
+    private static long shutdownDeadline() {
+        return System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS);
+    }
+
+    private static long remainingShutdownNanos(long deadline) {
+        return Math.max(0, deadline - System.nanoTime());
+    }
+
+    private void attemptToShutdown(long deadline) {
         datagramScopes.values().forEach(DatagramAssociationScope::deactivate);
-        stopStreamEndpoints();
+        stopStreamEndpoints(deadline);
         if (httpService != null) {
             try {
                 httpService.shutdown();
@@ -410,7 +437,7 @@ public final class Network extends AbstractManager implements Service {
                 }
             }
         }
-        stopConfiguredMessage();
+        stopConfiguredMessage(deadline);
         stopDatagramListeners();
     }
 
@@ -463,6 +490,10 @@ public final class Network extends AbstractManager implements Service {
     }
 
     private void stopConfiguredMessage() {
+        stopConfiguredMessage(shutdownDeadline());
+    }
+
+    private void stopConfiguredMessage(long deadline) {
         for (var server : messageServers.values()) {
             try {
                 server.close();
@@ -473,14 +504,20 @@ public final class Network extends AbstractManager implements Service {
             }
         }
         messageServers.clear();
-        messageEndpoints.values().forEach(this::stopMessageEndpoint);
+        var endpoints = messageEndpoints.values();
+        endpoints.forEach(MessageEndpoint::stop);
+        endpoints.forEach(endpoint -> awaitMessageRetirement(endpoint, deadline));
         publishMessageEndpoints(Map.of());
     }
 
     private void stopMessageEndpoint(MessageEndpoint endpoint) {
         endpoint.stop();
+        awaitMessageRetirement(endpoint, shutdownDeadline());
+    }
+
+    private void awaitMessageRetirement(MessageEndpoint endpoint, long deadline) {
         try {
-            if (!endpoint.awaitStopped(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS) && isWarnEnabled()) {
+            if (!endpoint.awaitStopped(remainingShutdownNanos(deadline), TimeUnit.NANOSECONDS) && isWarnEnabled()) {
                 warn("Message cleanup did not complete successfully before network shutdown");
             }
         } catch (InterruptedException interrupted) {

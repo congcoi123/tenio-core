@@ -31,8 +31,8 @@ import java.util.Objects;
  * Transport-neutral configuration for creating a listening server.
  *
  * @param bindAddress local interface address used for binding
- * @param port listener port; zero requests an available port
- * @param options transport-specific configuration options, copied defensively
+ * @param port        listener port; zero requests an available port
+ * @param options     transport-specific configuration options, copied defensively
  * @since 2.0.0
  */
 public record TransportServerConfig(String bindAddress, int port, Map<String, String> options) {
@@ -54,15 +54,5 @@ public record TransportServerConfig(String bindAddress, int port, Map<String, St
             throw new IllegalArgumentException("Port must be between 0 and 65535");
         }
         options = Map.copyOf(Objects.requireNonNull(options, "options"));
-    }
-
-    /**
-     * Creates configuration for a server using the wildcard bind address.
-     *
-     * @param port local port, where zero requests an ephemeral port
-     * @return server configuration
-     */
-    public static TransportServerConfig onPort(int port) {
-        return new TransportServerConfig("0.0.0.0", port, Map.of());
     }
 }

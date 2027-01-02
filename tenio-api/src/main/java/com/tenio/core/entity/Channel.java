@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.entity;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -41,6 +42,7 @@ public final class Channel {
 
     private final String id;
     private final Map<String, Player> players;
+    private final Map<String, Player> standaloneMembers;
     private final BiConsumer<Channel, Player> subscribed;
     private final BiConsumer<Channel, Player> unsubscribed;
     private volatile String description;
@@ -55,11 +57,33 @@ public final class Channel {
      */
     public Channel(String id, String description, BiConsumer<Channel, Player> subscribed,
                    BiConsumer<Channel, Player> unsubscribed) {
+        this(id, description, new ConcurrentHashMap<>(), subscribed, unsubscribed, true);
+    }
+
+    /**
+     * Creates a channel handle whose owner supplies membership and processes mutations.
+     *
+     * @param id channel identity
+     * @param description channel description
+     * @param members concurrent membership map owned by the caller
+     * @param subscribe owner operation for subscribing a player
+     * @param unsubscribe owner operation for unsubscribing a player
+     * @since 2.0.0
+     */
+    public Channel(String id, String description, Map<String, Player> members,
+                   BiConsumer<Channel, Player> subscribe, BiConsumer<Channel, Player> unsubscribe) {
+        this(id, description, members, subscribe, unsubscribe, false);
+    }
+
+    private Channel(String id, String description, Map<String, Player> members,
+                    BiConsumer<Channel, Player> subscribed, BiConsumer<Channel, Player> unsubscribed,
+                    boolean standalone) {
         this.id = id;
+        this.players = Collections.unmodifiableMap(members);
+        this.standaloneMembers = standalone ? members : null;
         this.subscribed = Objects.requireNonNull(subscribed);
         this.unsubscribed = Objects.requireNonNull(unsubscribed);
         this.description = description;
-        players = new ConcurrentHashMap<>();
     }
 
     /**
@@ -92,10 +116,10 @@ public final class Channel {
     /**
      * Retrieves the players who are subscribing the channel.
      *
-     * @return a {@link Map} of {@link Player} instances
+     * @return an immutable snapshot of subscribing players by identity
      */
     public Map<String, Player> getPlayers() {
-        return players;
+        return Map.copyOf(players);
     }
 
     /**
@@ -132,8 +156,9 @@ public final class Channel {
      * @param player an instance of {@link Player}
      */
     public void addPlayer(Player player) {
-        players.put(player.getIdentity(), player);
-        subscribed.accept(this, player);
+        if (standaloneMembers == null || standaloneMembers.put(player.getIdentity(), player) != player) {
+            subscribed.accept(this, player);
+        }
     }
 
     /**
@@ -142,8 +167,12 @@ public final class Channel {
      * @param player an instance of {@link Player}
      */
     public void removePlayer(Player player) {
+        if (standaloneMembers == null) {
+            unsubscribed.accept(this, player);
+            return;
+        }
         boolean[] removed = {false};
-        players.computeIfPresent(player.getIdentity(), (identity, current) -> {
+        standaloneMembers.computeIfPresent(player.getIdentity(), (identity, current) -> {
             if (current != player) {
                 return current;
             }

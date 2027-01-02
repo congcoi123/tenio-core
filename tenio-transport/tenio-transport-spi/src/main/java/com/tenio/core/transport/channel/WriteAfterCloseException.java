@@ -24,15 +24,21 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.channel;
 
+import java.io.Serial;
+
 /**
  * A write was rejected before sending bytes because its connection was already closing.
  *
  * @since 2.0.0
  */
 public final class WriteAfterCloseException extends IllegalStateException {
+
+    @Serial
     private static final long serialVersionUID = 1L;
 
-    /** Creates the signal for a write rejected by an already closing route. */
+    /**
+     * Creates the signal for a write rejected by an already closing route.
+     */
     public WriteAfterCloseException() {
         super("Connection is closing; write was not accepted");
     }

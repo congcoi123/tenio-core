@@ -26,6 +26,7 @@ package com.tenio.core.transport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -96,6 +97,18 @@ class TransportSpiTest {
 
     assertFalse(registry.find("missing").isPresent());
     assertFalse(registry.find(null).isPresent());
+  }
+
+  /**
+   * Registry lookup normalizes a manually registered identifier consistently.
+   */
+  @Test
+  void registryLookupUsesTheSameProviderIdNormalizationAsRegistration() {
+    var registry = new TransportProviderRegistry();
+    var fixture = provider("fixture");
+    registry.register(fixture);
+    assertSame(fixture, registry.find(" fixture ").orElseThrow());
+    assertTrue(registry.find(" ").isEmpty());
   }
 
   /**

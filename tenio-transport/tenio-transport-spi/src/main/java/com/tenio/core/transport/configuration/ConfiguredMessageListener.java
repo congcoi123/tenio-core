@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.transport.configuration;
 
 import com.tenio.core.transport.api.MessageListenerProvider;
+
 import java.net.InetSocketAddress;
 import java.util.Objects;
 
@@ -32,15 +33,16 @@ import java.util.Objects;
  * Validated reliable message listener plan carried from parsing to startup.
  *
  * @param provider discovered message provider
- * @param config normalized endpoint options
+ * @param config   normalized endpoint options
  * @since 2.0.0
  */
 public record ConfiguredMessageListener(MessageListenerProvider provider, TransportServerConfig config) {
 
     /**
      * Validates the exact endpoint and provider options before allocating resources.
+     *
      * @param provider discovered message provider
-     * @param config normalized endpoint options
+     * @param config   normalized endpoint options
      */
     public ConfiguredMessageListener {
         Objects.requireNonNull(provider, "provider");

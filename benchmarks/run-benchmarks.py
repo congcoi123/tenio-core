@@ -18,15 +18,15 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 # Every suite has exactly one primary catalogue. The process tests are separate.
 QUICK_SUITES = {
-    "Transport": ("NioTcpTransportProviderTest", "NioTcpStreamTransportProviderTest",
-                  "NioTcpTransportConnectionTest", "NioDatagramIngressTest", "MessageIngressTest",
-                  "ReliableStreamPacketWriterTest", "OutboundQueueAdmissionTest", "BinaryPacketFramerRegressionTest",
+    "Transport": ("NioTcpListenerLifecycleTest", "NioTcpStreamTransportProviderTest",
+                  "NioDatagramIngressTest", "MessageIngressTest",
+                  "OrderedReliablePacketWriterTest", "ReliablePacketStreamTest", "OutboundQueueAdmissionTest", "BinaryPacketFramerRegressionTest",
                   "MessageEndpointTest", "OutboundQueueDispatcherTest", "NetworkImplementationTest"),
     "Reconnection": ("RecoveryProcessorTest", "RecoveryRetentionTest", "PlayerIncarnationConcurrencyTest",
                      "ConnectionBindingAssociationTest", "ConnectionManagerTest"),
-    "Rollout": ("ManagedTransportEndpointTest", "StreamPacketEndpointTest", "NamedTransportConfigurationTest",
+    "Rollout": ("ServerImplementationTest", "StreamPacketEndpointTest", "NamedTransportConfigurationTest",
                 "StreamEndpointConnectionTest"),
-    "Fault injection": ("GenerationFencedReliablePacketWriterTest", "CommandContextRejectionTest",
+    "Fault injection": ("ConnectionLifecycleTest", "CommandContextRejectionTest",
                         "FinalWriteFailureTest", "ConnectionAdmissionTest", "CommandExecutionTest",
                         "OutboundRejectionWarningTest"),
     "Scheduler": ("CronScheduleTest", "ScheduledJobsTest", "InjectorScheduledJobsTest"),

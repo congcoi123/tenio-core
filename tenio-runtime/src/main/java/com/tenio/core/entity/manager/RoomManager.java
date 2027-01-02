@@ -39,8 +39,10 @@ import com.tenio.core.exception.AddedDuplicatedRoomException;
 import com.tenio.core.exception.CreatedRoomException;
 import com.tenio.core.manager.AbstractManager;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -61,6 +63,9 @@ public final class RoomManager extends AbstractManager {
     private final Map<Long, Room> rooms;
     private final Object roomsLock;
     private final Set<Long> roomsBeingConfigured;
+    private final Set<Long> roomsBeingRemoved;
+    private final Set<Player> joiningPlayers;
+    private final Map<Long, Integer> pendingJoins;
     private volatile RoomDirectory directory;
     private volatile List<Room> snapshotRoomsList;
     private volatile int snapshotRoomCount;
@@ -74,6 +79,9 @@ public final class RoomManager extends AbstractManager {
     public RoomManager(EventManager eventManager) {
         super(eventManager);
         this.roomsBeingConfigured = new HashSet<>();
+        this.roomsBeingRemoved = new HashSet<>();
+        this.joiningPlayers = Collections.newSetFromMap(new IdentityHashMap<>());
+        this.pendingJoins = new HashMap<>();
         rooms = new HashMap<>();
         roomsLock = new Object();
         snapshotRoomsList = new ArrayList<>();
@@ -274,12 +282,91 @@ public final class RoomManager extends AbstractManager {
      */
     public void removeRoomById(long roomId) {
         synchronized (roomsLock) {
-            rooms.remove(roomId);
-            if (directory != null) {
-                directory.remove(roomId);
+            if (!roomsBeingRemoved.contains(roomId) && !pendingJoins.containsKey(roomId)) {
+                removePublishedRoom(roomId);
             }
-            snapshotRoomsList = rooms.values().stream().toList();
-            snapshotRoomCount = rooms.size();
+        }
+    }
+
+    /**
+     * Reserves a join against the exact published room and Player.
+     *
+     * @param room target room
+     * @param player joining player
+     * @return whether the caller acquired the join reservation
+     */
+    public boolean beginJoin(Room room, Player player) {
+        long id = room.getId();
+        synchronized (roomsLock) {
+            if (rooms.get(id) != room || roomsBeingRemoved.contains(id) || !joiningPlayers.add(player)) {
+                return false;
+            }
+            pendingJoins.merge(id, 1, Integer::sum);
+            return true;
+        }
+    }
+
+    /**
+     * Releases a reservation previously acquired by the caller.
+     *
+     * @param room target room
+     * @param player joining player
+     */
+    public void finishJoin(Room room, Player player) {
+        long id = room.getId();
+        synchronized (roomsLock) {
+            joiningPlayers.remove(player);
+            pendingJoins.computeIfPresent(id, (ignored, count) -> count == 1 ? null : count - 1);
+        }
+    }
+
+    /**
+     * Reserves retirement of the exact registered room before callbacks run.
+     *
+     * @param room expected registered room
+     * @return whether the caller acquired the retirement reservation
+     */
+    public boolean beginRemoval(Room room) {
+        long id = room.getId();
+        synchronized (roomsLock) {
+            return rooms.get(id) == room && !pendingJoins.containsKey(id) && roomsBeingRemoved.add(id);
+        }
+    }
+
+    /**
+     * Releases an abandoned retirement reservation, keeping the room published.
+     *
+     * @param room expected registered room
+     */
+    public void cancelRemoval(Room room) {
+        long id = room.getId();
+        synchronized (roomsLock) {
+            if (rooms.get(id) == room) {
+                roomsBeingRemoved.remove(id);
+            }
+        }
+    }
+
+    /**
+     * Retires the reserved room and releases its ID for subsequent registration.
+     *
+     * @param room expected registered room
+     */
+    public void finishRemoval(Room room) {
+        long id = room.getId();
+        synchronized (roomsLock) {
+            if (rooms.get(id) == room && roomsBeingRemoved.remove(id)) {
+                removePublishedRoom(id);
+            }
+        }
+    }
+
+    private void removePublishedRoom(long id) {
+        rooms.remove(id);
+        snapshotRoomsList = rooms.values().stream().toList();
+        snapshotRoomCount = rooms.size();
+        if (directory != null) {
+            directory.remove(id);
         }
     }
 

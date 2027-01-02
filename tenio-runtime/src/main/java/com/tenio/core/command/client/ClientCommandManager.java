@@ -36,6 +36,7 @@ import com.tenio.core.exception.AddedDuplicatedClientCommandException;
 import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.server.player.PlayerLifecycleManager;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -516,6 +517,18 @@ public final class ClientCommandManager extends SystemLogger {
         var active = dispatcher;
         if (active != null) {
             active.close();
+        }
+    }
+
+    /**
+     * Stops dispatch within the remaining server shutdown budget.
+     *
+     * @param maximumWait remaining shutdown time
+     */
+    public void stopDispatching(Duration maximumWait) {
+        var active = dispatcher;
+        if (active != null) {
+            active.close(maximumWait);
         }
     }
 

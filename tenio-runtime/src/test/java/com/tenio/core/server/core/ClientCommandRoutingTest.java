@@ -43,12 +43,14 @@ import com.tenio.core.network.datagram.DatagramChannelManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -63,6 +65,9 @@ import static org.mockito.Mockito.when;
  * scenarios.
  */
 class ClientCommandRoutingTest {
+
+    /** Maximum time passed from the standalone connection lifecycle to its dispatcher. */
+    private static final long EXPECTED_SHUTDOWN_BUDGET_SECONDS = 10;
 
     /**
      * Creates a test instance for JUnit.
@@ -285,7 +290,8 @@ class ClientCommandRoutingTest {
                 DataCollection.class, int.class);
         method.setAccessible(true);
         assertFalse((boolean) method.invoke(processor, connection, message, 1));
-        verify(commands).stopDispatching();
+        verify(commands).stopDispatching(argThat(wait -> wait != null && !wait.isNegative()
+                && wait.compareTo(Duration.ofSeconds(EXPECTED_SHUTDOWN_BUDGET_SECONDS)) <= 0));
         verifyNoInteractions(policy, events);
     }
 }

@@ -25,30 +25,33 @@ THE SOFTWARE.
 package com.tenio.core.transport.configuration;
 
 import com.tenio.core.transport.api.DatagramListenerProvider;
+
 import java.net.InetSocketAddress;
 import java.util.Objects;
 
 /**
  * Validated connectionless listener plan carried from parsing to startup.
  *
- * @param provider discovered factory
- * @param config normalized endpoint options
+ * @param provider        discovered factory
+ * @param config          normalized endpoint options
  * @param maxPayloadBytes requested receive bound
  * @since 2.0.0
  */
 public record ConfiguredDatagramListener(DatagramListenerProvider provider,
-        TransportServerConfig config, int maxPayloadBytes) {
+                                         TransportServerConfig config, int maxPayloadBytes) {
+
     /**
      * Validates the exact endpoint and provider-specific options without binding.
-     * @param provider discovered factory
-     * @param config normalized endpoint options
+     *
+     * @param provider        discovered factory
+     * @param config          normalized endpoint options
      * @param maxPayloadBytes receive limit
      */
     public ConfiguredDatagramListener {
         Objects.requireNonNull(provider, "provider");
         Objects.requireNonNull(config, "config");
         if (config.port() < 1 || new InetSocketAddress(config.bindAddress(), config.port()).isUnresolved()
-                || maxPayloadBytes < 1) {
+            || maxPayloadBytes < 1) {
             throw new IllegalArgumentException("Invalid datagram listener endpoint or receive limit");
         }
         provider.validate(config, maxPayloadBytes);

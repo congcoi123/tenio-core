@@ -30,7 +30,6 @@ import com.tenio.core.transport.capability.TransportCapabilities;
 import com.tenio.core.transport.channel.DatagramChannel;
 import com.tenio.core.transport.channel.ReliableMessageChannel;
 import com.tenio.core.transport.channel.StreamManager;
-import com.tenio.core.transport.channel.MessageListener;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
@@ -41,19 +40,17 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Transport-neutral view over one established Netty WebSocket channel.
  *
  * @since 2.0.0
  */
-public final class NettyWebSocketTransportConnection implements TransportConnection {
+public final class NettyWebSocketTransportConnection implements TransportConnection, ReliableMessageChannel {
   private static final TransportCapabilities CAPABILITIES =
       new TransportCapabilities(false, false, false, false, false, false, false, 0, 0, 0);
   private final Channel channel;
   private final ConnectionId id;
-  private final WebSocketMessages messages;
 
   /**
    * Wraps an established WebSocket channel.
@@ -63,30 +60,28 @@ public final class NettyWebSocketTransportConnection implements TransportConnect
   public NettyWebSocketTransportConnection(Channel channel) {
     this.channel = Objects.requireNonNull(channel, "channel");
     this.id = new ConnectionId(channel.id().asLongText());
-    this.messages = new WebSocketMessages(channel);
   }
   @Override public ConnectionId id() { return id; }
   @Override public TransportCapabilities capabilities() { return CAPABILITIES; }
   @Override public Optional<StreamManager> streams() { return Optional.empty(); }
   @Override public Optional<DatagramChannel> datagrams() { return Optional.empty(); }
-  @Override public Optional<ReliableMessageChannel> messages() { return Optional.of(messages); }
+  @Override public Optional<ReliableMessageChannel> messages() { return Optional.of(this); }
   @Override public Optional<SocketAddress> remoteAddress() {
     return Optional.ofNullable(channel.remoteAddress());
   }
   @Override public CompletionStage<Void> closeAsync() { return complete(channel.close()); }
 
-  /**
-   * Delivers one complete inbound binary WebSocket message to this adapter.
-   *
-   * @param message complete binary payload
-   */
-  public void receive(ByteBuffer message) { messages.receive(message); }
-  /**
-   * Signals closure from the owning Netty pipeline.
-   *
-   * @param cause closure cause, or null for normal closure
-   */
-  public void closed(Throwable cause) { messages.closed(cause); }
+  @Override
+  public boolean isWritable() {
+    return channel.isActive() && channel.isWritable();
+  }
+
+  @Override
+  public CompletionStage<Void> send(ByteBuffer message) {
+    Objects.requireNonNull(message, "message");
+    return complete(channel.writeAndFlush(
+        new BinaryWebSocketFrame(Unpooled.copiedBuffer(message.asReadOnlyBuffer()))));
+  }
 
   private static CompletionStage<Void> complete(ChannelFuture future) {
     var result = new CompletableFuture<Void>();
@@ -98,39 +93,5 @@ public final class NettyWebSocketTransportConnection implements TransportConnect
       }
     });
     return result;
-  }
-
-  /**
-   * Adapts message delivery and close notifications to the Netty WebSocket channel.
-   */
-  private static final class WebSocketMessages implements ReliableMessageChannel {
-    private final Channel channel;
-    private final AtomicReference<MessageListener> listener;
-    private WebSocketMessages(Channel channel) {
-      this.listener = new AtomicReference<>(); this.channel = channel; }
-    @Override public void setListener(MessageListener next) {
-      listener.set(Objects.requireNonNull(next, "listener"));
-    }
-    @Override public boolean isWritable() {
-      return channel.isActive() && channel.isWritable();
-    }
-    @Override public CompletionStage<Void> send(ByteBuffer message) {
-      Objects.requireNonNull(message, "message");
-      return complete(channel.writeAndFlush(
-          new BinaryWebSocketFrame(Unpooled.copiedBuffer(message.asReadOnlyBuffer()))));
-    }
-    @Override public CompletionStage<Void> closeAsync() { return complete(channel.close()); }
-    private void receive(ByteBuffer message) {
-      MessageListener current = listener.get();
-      if (current != null) {
-        current.onMessage(message.asReadOnlyBuffer());
-      }
-    }
-    private void closed(Throwable cause) {
-      MessageListener current = listener.get();
-      if (current != null) {
-        current.onClosed(cause);
-      }
-    }
   }
 }

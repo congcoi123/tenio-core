@@ -25,23 +25,23 @@ THE SOFTWARE.
 package com.tenio.core.configuration;
 
 import com.tenio.core.command.client.CommandDispatcher;
+import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.http.HttpServiceProvider;
 import com.tenio.core.http.HttpServiceProviders;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
 import com.tenio.core.network.ingress.frame.BinaryPacketFramer;
 import com.tenio.core.transport.api.DatagramListenerProvider;
-import com.tenio.core.transport.api.DatagramListenerProviders;
 import com.tenio.core.transport.api.DrainableStreamTransportProvider;
 import com.tenio.core.transport.api.MessageListenerProvider;
-import com.tenio.core.transport.api.MessageListenerProviders;
 import com.tenio.core.transport.api.TransportProviders;
-import com.tenio.core.transport.api.TransportRegistry;
+import com.tenio.core.transport.api.TransportProviderRegistry;
 import com.tenio.core.transport.configuration.ConfiguredDatagramListener;
 import com.tenio.core.transport.configuration.ConfiguredMessageListener;
 import com.tenio.core.transport.configuration.ConfiguredStreamListener;
 import com.tenio.core.transport.configuration.TransportConfigurationSchema;
 import com.tenio.core.transport.configuration.TransportConfigurationSchemas;
+import com.tenio.core.transport.configuration.TransportOption;
 import com.tenio.core.transport.configuration.TransportServerConfig;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -50,6 +50,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.ServiceConfigurationError;
 import java.util.Set;
 import org.w3c.dom.Element;
@@ -262,7 +263,7 @@ final class NamedTransportConfiguration {
     var paths = new LinkedHashMap<String, String>();
     var serverProperties = section(server, PROPERTIES_ELEMENT, true);
     Map<String, String> sharedServer = resolve(serverProperties, PROPERTY_ELEMENT, SERVER_DEFAULTS,
-        SERVER_DEFAULTS.keySet(), overrides, defaults, "Server");
+        SERVER_DEFAULTS.keySet(), overrides, paths, defaults, "Server");
     String address = sharedServer.get("server-address");
     if (address.isBlank() || address.chars().anyMatch(Character::isWhitespace)) {
       throw invalid("Server.server-address", "expected a non-blank bind address");
@@ -281,7 +282,7 @@ final class NamedTransportConfiguration {
 
     var networkProperties = section(network, PROPERTIES_ELEMENT, true);
     var shared = resolve(networkProperties, PROPERTY_ELEMENT, NETWORK_DEFAULTS, SHARED_KEYS,
-        overrides, defaults, NETWORK_ELEMENT);
+        overrides, paths, defaults, NETWORK_ELEMENT);
     integer("Network.max-connections-per-ip", shared.get(CONNECTIONS_PER_IP_KEY), 1);
     integer("Network.packet-compression-threshold-bytes",
         shared.get(COMPRESSION_THRESHOLD_KEY), Integer.MIN_VALUE);
@@ -299,7 +300,7 @@ final class NamedTransportConfiguration {
     requireChildren(configuration, Set.of(PROPERTIES_ELEMENT));
     var general = section(configuration, PROPERTIES_ELEMENT, true);
     var settings = resolve(general, PROPERTY_ELEMENT, GENERAL_DEFAULTS, GENERAL_DEFAULTS.keySet(),
-        overrides, defaults, CONFIGURATION_ELEMENT);
+        overrides, paths, defaults, CONFIGURATION_ELEMENT);
     for (var entry : settings.entrySet()) {
       if ("keep-player-on-disconnection".equals(entry.getKey())) {
         bool("Configuration." + entry.getKey(), entry.getValue());
@@ -316,15 +317,15 @@ final class NamedTransportConfiguration {
     integer("Configuration.max-pending-command-bytes", settings.get("max-pending-command-bytes"), 1);
 
     Map<String, TransportConfigurationSchema> schemas;
-    TransportRegistry factories;
+    TransportProviderRegistry factories;
     Map<String, DatagramListenerProvider> datagramFactories;
     Map<String, MessageListenerProvider> messageFactories;
     Map<String, HttpServiceProvider> httpFactories;
     try {
       schemas = TransportConfigurationSchemas.discover(loader);
       factories = TransportProviders.discover(loader);
-      datagramFactories = DatagramListenerProviders.discover(loader);
-      messageFactories = MessageListenerProviders.discover(loader);
+      datagramFactories = TransportProviders.discoverDatagrams(loader);
+      messageFactories = TransportProviders.discoverMessages(loader);
       httpFactories = HttpServiceProviders.discover(loader);
     } catch (IllegalArgumentException | ServiceConfigurationError failure) {
       throw invalid("Network.Transports", "could not discover provider schemas: " + failure.getMessage());
@@ -396,8 +397,8 @@ final class NamedTransportConfiguration {
     }
     var pairedReliable = new HashSet<String>();
     for (Endpoint endpoint : active) {
-      if (endpoint.schema == null || (endpoint.schema.requiredPeerProvider().isEmpty()
-          && endpoint.datagramProvider == null)) {
+      var requiredProvider = endpoint.requiredPeerProvider;
+      if (requiredProvider.isEmpty() && endpoint.datagramProvider == null) {
         continue;
       }
       var dependencies = Arrays.stream(endpoint.dependency.split(",", -1))
@@ -408,7 +409,7 @@ final class NamedTransportConfiguration {
         throw invalid(endpoint.name + ".depends-on", "expected unique named dependencies");
       }
       int receiveLimit = Integer.MAX_VALUE;
-      var requiredProvider = endpoint.schema.requiredPeerProvider();
+
       for (String dependency : dependencies) {
         var peer = named.get(dependency);
         if (peer == null || !peer.enabled
@@ -420,7 +421,7 @@ final class NamedTransportConfiguration {
                   + requiredProvider.map(id -> " (" + id + ")").orElse(""));
         }
         try {
-          endpoint.schema.validatePeer(Map.copyOf(endpoint.options), Map.copyOf(peer.options));
+          endpoint.schema.validatePeer(endpoint.options, peer.options);
           if (endpoint.datagramProvider != null) {
             if (!pairedReliable.add(dependency)) {
               throw invalid(endpoint.name + ".depends-on",
@@ -428,7 +429,7 @@ final class NamedTransportConfiguration {
             }
             // One shared listener must respect every admitted peer's bound.
             receiveLimit = Math.min(receiveLimit, endpoint.schema.datagramReceiveLimit(
-                Map.copyOf(endpoint.options), Map.copyOf(peer.options)));
+                endpoint.options, peer.options));
           }
         } catch (IllegalArgumentException failure) {
           throw invalid(endpoint.name, failure.getMessage());
@@ -465,11 +466,12 @@ final class NamedTransportConfiguration {
 
   private static Map<String, String> resolve(Element parent, String tag,
       Map<String, String> fallbacks, Set<String> allowed, Map<String, String> overrides,
-      List<String> defaults, String path) {
+      Map<String, String> paths, List<String> defaults, String path) {
     var values = properties(parent, tag, allowed, path);
     for (String key : allowed.stream().sorted().toList()) {
       if (overrides.containsKey(key)) {
-        values.put(key, overrides.get(key).strip());
+        values.put(key, overrides.remove(key).strip());
+        paths.put(key, "/" + CoreConfigurationType.getByValue(key).name());
       } else if (!values.containsKey(key) && fallbacks.containsKey(key)) {
         values.put(key, fallbacks.get(key));
         defaults.add(path + "." + key + "=" + fallbacks.get(key));
@@ -481,7 +483,7 @@ final class NamedTransportConfiguration {
 
   private static void readEndpoints(Element parent, boolean service,
       Map<String, Endpoint> named, Map<String, TransportConfigurationSchema> schemas,
-      TransportRegistry factories, Map<String, DatagramListenerProvider> datagramFactories,
+      TransportProviderRegistry factories, Map<String, DatagramListenerProvider> datagramFactories,
         Map<String, MessageListenerProvider> messageFactories,
         Map<String, HttpServiceProvider> httpFactories) {
     String tag = service ? "Service" : "Transport";
@@ -542,12 +544,15 @@ final class NamedTransportConfiguration {
     private final HttpServiceProvider httpProvider;
     private final boolean service;
     private final String bind;
-    private final Map<String, String> options;
+    private final boolean datagramPort;
+    private final Optional<String> requiredPeerProvider;
+    private final Map<String, TransportOption> optionRules;
+    private Map<String, String> options;
     private boolean enabled;
     private int port;
 
     private Endpoint(Element node, boolean service, Map<String, TransportConfigurationSchema> schemas,
-        TransportRegistry factories, Map<String, DatagramListenerProvider> datagramFactories,
+        TransportProviderRegistry factories, Map<String, DatagramListenerProvider> datagramFactories,
         Map<String, MessageListenerProvider> messageFactories,
         Map<String, HttpServiceProvider> httpFactories) {
       this.service = service;
@@ -563,22 +568,25 @@ final class NamedTransportConfiguration {
             ? "HTTP provider not installed; available: " + httpFactories.keySet().stream().sorted().toList()
             : "transport schema not installed; available: " + schemas.keySet().stream().sorted().toList());
       }
+      datagramPort = schema != null && schema.datagramPort();
+      requiredPeerProvider = schema == null ? Optional.empty() : schema.requiredPeerProvider();
+      optionRules = schema == null ? Map.of() : Map.copyOf(schema.options());
       var candidate = factories.find(provider).orElse(null);
       if (datagramFactories.containsKey(provider)
-          && (service || !schema.datagramPort() || candidate != null)) {
+          && (service || !datagramPort || candidate != null)) {
         throw invalid(name + ".provider", "conflicting datagram provider binding");
       }
       if (messageFactories.containsKey(provider)
-          && (service || schema.datagramPort() || candidate != null || datagramFactories.containsKey(provider))) {
+          && (service || datagramPort || candidate != null || datagramFactories.containsKey(provider))) {
         throw invalid(name + ".provider", "conflicting message provider binding");
       }
       if (candidate != null && service) {
         throw invalid(name + ".provider", "cannot replace a reserved built-in listener binding");
       }
-      streamProvider = !service && !schema.datagramPort()
+      streamProvider = !service && !datagramPort
           && candidate instanceof DrainableStreamTransportProvider drainable ? drainable : null;
-      datagramProvider = !service && schema.datagramPort() ? datagramFactories.get(provider) : null;
-      messageProvider = !service && !schema.datagramPort() ? messageFactories.get(provider) : null;
+      datagramProvider = datagramPort ? datagramFactories.get(provider) : null;
+      messageProvider = !service && !datagramPort ? messageFactories.get(provider) : null;
       for (int i = 0; i < node.getAttributes().getLength(); i++) {
         String attribute = node.getAttributes().item(i).getNodeName();
         if (!Set.of(NAME_ATTRIBUTE, PROVIDER_ATTRIBUTE, PORT_ATTRIBUTE, ENABLED_ATTRIBUTE, DEPENDENCY_ATTRIBUTE, BIND_ADDRESS_ATTRIBUTE)
@@ -592,7 +600,7 @@ final class NamedTransportConfiguration {
         throw invalid(name + ".bind-address", "expected a non-blank address");
       }
       if (service && node.hasAttribute(BIND_ADDRESS_ATTRIBUTE)
-          || (schema == null || (!schema.datagramPort() && schema.requiredPeerProvider().isEmpty()))
+          || (!datagramPort && requiredPeerProvider.isEmpty())
               && node.hasAttribute(DEPENDENCY_ATTRIBUTE)) {
         throw invalid(name, "unsupported bind or dependency attribute for provider");
       }
@@ -602,11 +610,11 @@ final class NamedTransportConfiguration {
     }
 
     private Set<String> allowedOptions() {
-      return schema == null ? Set.of() : schema.options().keySet();
+      return optionRules.keySet();
     }
 
     private boolean datagramPort() {
-      return schema != null && schema.datagramPort();
+      return datagramPort;
     }
 
     private void validate(String commonBind, List<String> defaults) {
@@ -615,7 +623,7 @@ final class NamedTransportConfiguration {
             "current providers share Server.server-address; expected the same address");
       }
       for (String option : allowedOptions().stream().sorted().toList()) {
-        var rule = schema.options().get(option);
+        var rule = optionRules.get(option);
         if (!options.containsKey(option)) {
           options.put(option, rule.defaultValue());
           defaults.add(name + "." + option + "=" + rule.defaultValue());
@@ -626,6 +634,7 @@ final class NamedTransportConfiguration {
           throw invalid(name + "." + option, failure.getMessage());
         }
       }
+      options = Collections.unmodifiableMap(options);
     }
 
     private String logPath() {

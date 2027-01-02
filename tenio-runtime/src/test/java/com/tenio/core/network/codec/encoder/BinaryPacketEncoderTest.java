@@ -24,6 +24,8 @@ THE SOFTWARE.
 
 package com.tenio.core.network.codec.encoder;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
@@ -31,9 +33,11 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doThrow;
 
 import com.tenio.common.data.DataType;
+import com.tenio.core.network.codec.CodecUtility;
 import com.tenio.core.network.codec.compression.BinaryPacketCompressor;
 import com.tenio.core.network.codec.encryption.BinaryPacketEncryptor;
 import com.tenio.core.network.entity.outbound.packet.Packet;
+import java.util.Arrays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -220,6 +224,32 @@ class BinaryPacketEncoderTest {
     when(packet.needsEncrypted()).thenReturn(false);
 
     assertNotNull(encoder.encode(packet));
+  }
+
+  /**
+   * Verifies failed compression cannot modify bytes shared with another recipient.
+   *
+   * @throws Exception if mock setup fails
+   */
+  @Test
+  void mutatingCompressorCannotCorruptFallback() throws Exception {
+    var compressor = mock(BinaryPacketCompressor.class);
+    when(compressor.compress(new byte[]{1, 2, 3})).thenAnswer(invocation -> {
+      byte[] input = invocation.getArgument(0);
+      input[0] = 9;
+      throw new IllegalStateException("fixture compression failure");
+    });
+    encoder.setCompressor(compressor);
+    encoder.setCompressionThresholdBytes(1);
+    var packet = new Packet();
+    packet.setDataType(DataType.ZERO);
+    byte[] original = {1, 2, 3};
+    packet.setData(original);
+
+    byte[] framed = encoder.encode(packet).getData();
+    assertFalse(CodecUtility.decodeFirstHeaderByte(framed[0]).isCompressed());
+    assertArrayEquals(new byte[]{1, 2, 3}, Arrays.copyOfRange(framed, 1, framed.length));
+    assertArrayEquals(new byte[]{1, 2, 3}, original);
   }
 
   /**

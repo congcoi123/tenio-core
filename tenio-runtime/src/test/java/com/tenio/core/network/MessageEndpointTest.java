@@ -55,15 +55,26 @@ import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.binding.ConnectionBinding;
 import com.tenio.core.transport.channel.DatagramSender;
 import com.tenio.core.transport.channel.ReliableMessageChannel;
+import com.tenio.core.transport.configuration.TransportServerConfig;
+import com.tenio.core.transport.netty.NettyMessageListenerProvider;
+import com.tenio.core.transport.netty.WebSocketConfigurationSchema;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
@@ -73,6 +84,106 @@ import org.junit.jupiter.api.Test;
  * @since 2.0.0
  */
 class MessageEndpointTest {
+
+    /** Maximum time for an observed client or ingress action. */
+    private static final long PEER_WAIT_SECONDS = 5;
+
+    /** Keeps the first decoder held throughout the expected healthy exchange and backlog refusal. */
+    private static final long BLOCKED_DECODER_SECONDS = 20;
+
+    /** More complete messages than a single Message ingress can retain. */
+    private static final int OVER_CAPACITY_MESSAGES = 33;
+
+    /** Proves a blocked Message decoder and saturated ingress cannot block another physical peer. */
+    @Test
+    void liveMessageIngressIsolatesBlockedPeerAndRetiresItsBacklog() throws Exception {
+        var manager = mock(ConnectionManager.class);
+        var ingress = mock(MessageIngress.class);
+        var scope = new DatagramAssociationScope("game", 0);
+        when(manager.createMessageConnection(any(ClientConnection.class), eq(scope))).thenAnswer(invocation -> {
+            var owner = mock(ManagedConnection.class);
+            when(owner.isActivated()).thenReturn(true);
+            when(owner.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
+            when(owner.fetchOutboundQueue()).thenReturn(new OutboundQueue());
+            return owner;
+        });
+        var blocked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var healthy = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            byte[] message = invocation.getArgument(1);
+            if (message[0] == 1) {
+                blocked.countDown();
+                assertTrue(release.await(BLOCKED_DECODER_SECONDS, TimeUnit.SECONDS));
+            } else {
+                healthy.countDown();
+            }
+            return null;
+        }).when(ingress).receive(any(), any());
+        var endpoint = new MessageEndpoint(manager, ingress, new BinaryPacketEncoder(),
+                new NetworkWriterStatistic(), () -> true, scope);
+        var options = new HashMap<String, String>();
+        new WebSocketConfigurationSchema().options().forEach((key, option) -> options.put(key, option.defaultValue()));
+        try (var listener = new NettyMessageListenerProvider().bind(
+                new TransportServerConfig("127.0.0.1", 0, options), endpoint);
+             var client = HttpClient.newHttpClient()) {
+            listener.activate();
+            var address = (InetSocketAddress) listener.localAddress();
+            var url = URI.create("ws://127.0.0.1:" + address.getPort() + "/websocket");
+            var closed = new CountDownLatch(1);
+            var first = client.newWebSocketBuilder().buildAsync(url, new CloseObserver(closed))
+                    .get(PEER_WAIT_SECONDS, TimeUnit.SECONDS);
+            WebSocket second = null;
+            try {
+                first.sendBinary(ByteBuffer.wrap(new byte[] {1}), true).get(PEER_WAIT_SECONDS, TimeUnit.SECONDS);
+                assertTrue(blocked.await(PEER_WAIT_SECONDS, TimeUnit.SECONDS));
+                second = client.newWebSocketBuilder().buildAsync(url, new WebSocket.Listener() { })
+                        .get(PEER_WAIT_SECONDS, TimeUnit.SECONDS);
+                second.sendBinary(ByteBuffer.wrap(new byte[] {2}), true).get(PEER_WAIT_SECONDS, TimeUnit.SECONDS);
+                assertTrue(healthy.await(PEER_WAIT_SECONDS, TimeUnit.SECONDS));
+                for (int sent = 0; sent < OVER_CAPACITY_MESSAGES && !first.isOutputClosed(); sent++) {
+                    try {
+                        first.sendBinary(ByteBuffer.wrap(new byte[] {1}), true)
+                                .get(PEER_WAIT_SECONDS, TimeUnit.SECONDS);
+                    } catch (ExecutionException failure) {
+                        break;
+                    }
+                }
+                assertTrue(closed.await(PEER_WAIT_SECONDS, TimeUnit.SECONDS));
+                verify(ingress, times(2)).receive(any(), any());
+            } finally {
+                release.countDown();
+                first.abort();
+                if (second != null) {
+                    second.abort();
+                }
+            }
+        } finally {
+            endpoint.stop();
+            assertTrue(endpoint.awaitStopped(PEER_WAIT_SECONDS, TimeUnit.SECONDS));
+        }
+    }
+
+    /** Observes the exact first client's physical retirement. */
+    private static final class CloseObserver implements WebSocket.Listener {
+
+        private final CountDownLatch closed;
+
+        private CloseObserver(CountDownLatch closed) {
+            this.closed = closed;
+        }
+
+        @Override
+        public CompletionStage<?> onClose(WebSocket socket, int code, String reason) {
+            closed.countDown();
+            return null;
+        }
+
+        @Override
+        public void onError(WebSocket socket, Throwable cause) {
+            closed.countDown();
+        }
+    }
 
     /**
      * Creates a test instance for JUnit.
@@ -329,6 +440,35 @@ class MessageEndpointTest {
         assertEquals(1, retirements.get());
         assertEquals(1, counters.writeTimeouts.sum());
         assertTrue(fixture.queue.isEmpty());
+    }
+
+    /** A terminal response expires from admission even when waiting behind a leased head. */
+    @Test
+    void terminalDeadlineIncludesTimeBehindTheFirstWrite() {
+        var fixture = new Fixture(3);
+        var write = new CompletableFuture<Void>();
+        var retirements = new AtomicInteger();
+        var finishedNormally = new AtomicInteger();
+        var counters = new ReliableOutboundRoute.Counters();
+        try (var deadlines = new OutboundWriteDeadlines(30, 5)) {
+            var route = new ReliableOutboundRoute(fixture.connection, fixture.scope, Runnable::run,
+                    mock(BinaryPacketEncoder.class), (packet, allowed) -> write, () -> {
+                        finishedNormally.incrementAndGet();
+                        return CompletableFuture.completedFuture(null);
+                    }, () -> { }, retirements::incrementAndGet, fixture.statistics, counters, deadlines);
+            route.offer(packet(1));
+            var finalPacket = packet(2);
+            finalPacket.setMarkedAsLast(true);
+            route.offer(finalPacket);
+
+            route.checkDeadlines(System.nanoTime(), Long.MAX_VALUE, 0);
+            write.complete(null);
+
+            assertEquals(1, retirements.get());
+            assertEquals(0, finishedNormally.get());
+            assertEquals(1, counters.finalTimeouts.sum());
+            assertTrue(fixture.queue.isEmpty());
+        }
     }
 
     /** Supplies an in-memory physical peer with controllable write completions. */

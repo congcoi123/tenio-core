@@ -69,8 +69,6 @@ import com.tenio.core.recovery.RecoveryManager;
 import com.tenio.core.server.Server;
 import com.tenio.core.entity.internal.PlayerIncarnation;
 import com.tenio.core.entity.internal.PlayerIncarnationRegistry;
-import com.tenio.core.transport.api.DatagramListenerProviders;
-import com.tenio.core.transport.api.MessageListenerProviders;
 import com.tenio.core.transport.api.TransportProvider;
 import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.configuration.TransportConfigurationSchemas;
@@ -152,14 +150,14 @@ public final class PackagedStandaloneGate {
                 || !nio.getClass().equals(NioTcpStreamTransportProvider.class)) {
             throw new IllegalStateException("Packaged Core stream provider discovery failed");
         }
-        var datagrams = DatagramListenerProviders.discover(
+        var datagrams = TransportProviders.discoverDatagrams(
                 PackagedStandaloneGate.class.getClassLoader());
         if (!datagrams.keySet().equals(Set.of("nio-udp"))
                 || datagrams.get("nio-udp").getClass()
                     != NioDatagramListenerProvider.class) {
             throw new IllegalStateException("Packaged Core datagram provider discovery failed");
         }
-        var messages = MessageListenerProviders.discover(PackagedStandaloneGate.class.getClassLoader());
+        var messages = TransportProviders.discoverMessages(PackagedStandaloneGate.class.getClassLoader());
         if (!messages.keySet().equals(Set.of("netty-websocket"))
                 || messages.get("netty-websocket").getClass() != NettyMessageListenerProvider.class
                 || !NettyMessageListenerProvider.class.getProtectionDomain().getCodeSource().getLocation()
@@ -372,6 +370,25 @@ public final class PackagedStandaloneGate {
             throw new IllegalStateException("Packaged HTTP provider discovery failed");
         }
         for (String retired : List.of("com.tenio.core.network.jetty.engine.JettyHttpServer",
+                "com.tenio.core.exception.EmptyDatagramChannelsException",
+                "com.tenio.core.exception.OutboundQueueFullException",
+                "com.tenio.core.exception.OutboundQueuePolicyViolationException",
+                "com.tenio.core.network.define.RestMethod",
+                "com.tenio.core.service.ServiceListener",
+                "com.tenio.core.utility.ExceptionUtility",
+                "com.tenio.core.utility.entity.Triple",
+                "com.tenio.core.transport.protocol.GenerationFencedReliablePacketWriter",
+                "com.tenio.core.transport.protocol.ReliableStreamPacketWriter",
+                "com.tenio.core.transport.lifecycle.ManagedTransportEndpoint",
+                "com.tenio.core.transport.nio.NioTcpTransportProvider",
+                "com.tenio.core.transport.nio.NioTcpTransportConnection",
+                "com.tenio.core.transport.api.ProviderClientConnection",
+                "com.tenio.core.transport.api.TransportRegistry",
+                "com.tenio.core.transport.api.TransportConnectionRegistry",
+                "com.tenio.core.transport.api.DatagramListenerProviders",
+                "com.tenio.core.transport.api.MessageListenerProviders",
+                "com.tenio.core.transport.channel.MessageListener",
+                "com.tenio.core.transport.netty.NettyClientConnectionBridge",
                 "com.tenio.core.network.jetty.response.ApiResponse",
                 "com.tenio.core.network.jetty.response.NoContent",
                 "com.tenio.core.network.define.TransportType",

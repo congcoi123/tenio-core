@@ -30,8 +30,13 @@ package com.tenio.core.transport.channel;
  * @since 2.0.0
  */
 public enum StreamDirection {
-    /** Both peers can send over the stream. */
+
+    /**
+     * Both peers can send over the stream.
+     */
     BIDIRECTIONAL,
-    /** The stream permits sending in one direction only. */
+    /**
+     * The stream permits sending in one direction only.
+     */
     UNIDIRECTIONAL
 }

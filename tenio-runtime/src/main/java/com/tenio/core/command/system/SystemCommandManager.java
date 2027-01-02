@@ -111,7 +111,7 @@ public final class SystemCommandManager extends SystemLogger {
    * @param command The command handler
    */
   public void registerCommand(String label, AbstractSystemCommandHandler command) {
-    label = label.toLowerCase();
+    label = label.toLowerCase(Locale.ROOT);
 
     // checks availability
     if (commands.containsKey(label)) {
@@ -249,13 +249,23 @@ public final class SystemCommandManager extends SystemLogger {
    * Stops background command execution and waits briefly for running commands to finish.
    */
   public void shutdown() {
+    shutdown(TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS));
+  }
+
+  /**
+   * Stops background commands with a bounded wait.
+   *
+   * @param maximumWaitNanos remaining server shutdown time
+   */
+  public void shutdown(long maximumWaitNanos) {
     if (!stopping.compareAndSet(false, true)) {
       return;
     }
 
     executors.shutdown();
     try {
-      if (!executors.awaitTermination(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+      long wait = Math.min(maximumWaitNanos, TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS));
+      if (!executors.awaitTermination(wait, TimeUnit.NANOSECONDS)) {
         executors.shutdownNow();
       }
     } catch (InterruptedException exception) {

@@ -26,7 +26,9 @@ package com.tenio.core.api.implement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -226,6 +228,7 @@ class RuntimeServerApiTest {
     when(server.getPlayerLifecycleManager()).thenReturn(mock(PlayerLifecycleManager.class));
     playerManager = mock(PlayerManager.class);
     roomManager = mock(RoomManager.class);
+    when(roomManager.beginJoin(any(), any())).thenReturn(true);
     channelManager = mock(ChannelManager.class);
     datagramChannelManager = mock(DatagramChannelManager.class);
     eventManager = mock(EventManager.class);
@@ -804,9 +807,46 @@ class RuntimeServerApiTest {
   void testRemoveRoomSuccess() {
     var room = mock(Room.class);
     when(room.getId()).thenReturn(42L);
+    when(roomManager.beginRemoval(room)).thenReturn(true);
     api.removeRoom(room, RoomRemoveMode.WHEN_EMPTY);
     verify(eventManager).emit(ServerEvent.ROOM_WILL_BE_REMOVED, room, RoomRemoveMode.WHEN_EMPTY);
-    verify(roomManager).removeRoomById(42L);
+    verify(roomManager).finishRemoval(room);
+  }
+
+  /** Revalidates a scan candidate after a new room member arrives. */
+  @Test
+  void idleRemovalSkipsRoomThatGainedMember() {
+    var rooms = new RoomManager(eventManager);
+    when(server.getRoomManager()).thenReturn(rooms);
+    var room = mock(Room.class);
+    when(room.getRoomRemoveMode()).thenReturn(RoomRemoveMode.WHEN_EMPTY);
+    rooms.addRoom(room);
+
+    ((RuntimeServerApi) api).removeIdleRoom(room);
+
+    assertSame(room, rooms.getRoomById(room.getId()));
+    verify(eventManager, never()).emit(ServerEvent.ROOM_WILL_BE_REMOVED, room, RoomRemoveMode.WHEN_EMPTY);
+    assertTrue(rooms.beginRemoval(room));
+    rooms.cancelRemoval(room);
+  }
+
+  /** A delayed removal of a room must not remove a replacement with its ID. */
+  @Test
+  void staleRoomRemovalCannotRemoveReplacement() {
+    var rooms = new RoomManager(eventManager);
+    when(server.getRoomManager()).thenReturn(rooms);
+    var old = mock(Room.class);
+    var replacement = mock(Room.class);
+    when(old.getId()).thenReturn(42L);
+    when(replacement.getId()).thenReturn(42L);
+    rooms.addRoom(old);
+    api.removeRoom(old, RoomRemoveMode.WHEN_EMPTY);
+    rooms.addRoom(replacement);
+
+    api.removeRoom(old, RoomRemoveMode.WHEN_EMPTY);
+
+    assertSame(replacement, rooms.getRoomById(42L));
+    verify(eventManager).emit(ServerEvent.ROOM_WILL_BE_REMOVED, old, RoomRemoveMode.WHEN_EMPTY);
   }
 
   // --- additional simple delegates ---

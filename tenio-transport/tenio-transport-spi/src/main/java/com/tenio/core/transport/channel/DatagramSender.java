@@ -34,6 +34,7 @@ import java.nio.ByteBuffer;
  * @since 2.0.0
  */
 public interface DatagramSender {
+
     /**
      * Reports whether this route can accept nonblocking sends.
      *
@@ -46,7 +47,7 @@ public interface DatagramSender {
      * The caller's buffer position and limit must remain unchanged.
      *
      * @param payload complete encoded packet
-     * @param peer authenticated destination
+     * @param peer    authenticated destination
      * @return locally accepted byte count, or zero under pressure or after close
      * @throws IOException if sending fails
      */

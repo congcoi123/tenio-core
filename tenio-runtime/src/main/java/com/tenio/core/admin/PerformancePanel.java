@@ -41,6 +41,7 @@ import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 /**
  * Local-only, explicit range queries. Archive I/O never runs on the Swing event thread.
@@ -152,7 +153,7 @@ final class PerformancePanel extends JPanel {
     private final JLabel status;
     private List<PerformanceHistory.Sample> points;
 
-    PerformancePanel(PerformanceHistory history, Executor worker) {
+    PerformancePanel(PerformanceHistory history, Executor worker, BooleanSupplier closed) {
         super(new BorderLayout());
         this.metric = new JComboBox<>(
             new String[]{
@@ -188,7 +189,7 @@ final class PerformancePanel extends JPanel {
         metric.addActionListener(event -> plot.repaint());
         load.addActionListener(
             event -> {
-                if (!loading.compareAndSet(false, true)) {
+                if (closed.getAsBoolean() || !loading.compareAndSet(false, true)) {
                     return;
                 }
                 int range = (Integer) minutes.getSelectedItem();
@@ -200,6 +201,9 @@ final class PerformancePanel extends JPanel {
                             var samples = history.query(end.minusSeconds(range * SECONDS_PER_MINUTE), end, MAX_PLOT_POINTS);
                             SwingUtilities.invokeLater(
                                 () -> {
+                                    if (closed.getAsBoolean()) {
+                                        return;
+                                    }
                                     points = samples;
                                     plot.repaint();
                                     status.setText(samples.size()
@@ -208,13 +212,21 @@ final class PerformancePanel extends JPanel {
                                 }
                             );
                         } catch (Exception failure) {
-                            SwingUtilities.invokeLater(() -> status.setText("Unable to read archive: " + failure.getMessage()));
+                            SwingUtilities.invokeLater(() -> {
+                                if (!closed.getAsBoolean()) {
+                                    status.setText("Unable to read archive: " + failure.getClass().getSimpleName());
+                                }
+                            });
                         } finally {
-                            loading.set(false);
-                            SwingUtilities.invokeLater(() -> load.setEnabled(true));
+                            SwingUtilities.invokeLater(() -> {
+                                loading.set(false);
+                                if (!closed.getAsBoolean()) {
+                                    load.setEnabled(true);
+                                }
+                            });
                         }
                     });
-                } catch (RejectedExecutionException closed) {
+                } catch (RejectedExecutionException rejected) {
                     loading.set(false);
                     load.setEnabled(true);
                 }

@@ -37,31 +37,46 @@ import java.util.concurrent.ConcurrentMap;
  *
  * @since 2.0.0
  */
-public final class TransportProviderRegistry implements TransportRegistry {
+public final class TransportProviderRegistry {
+
+    private final ConcurrentMap<String, TransportProvider> providers;
 
     /**
-     * Creates an empty default transport registry with no active registrations.
+     * Creates an empty transport provider registry with no active registrations.
      */
     public TransportProviderRegistry() {
         this.providers = new ConcurrentHashMap<>();
     }
 
-    private final ConcurrentMap<String, TransportProvider> providers;
-
-    @Override
+    /**
+     * Registers a provider. Duplicate IDs are rejected; providers are never
+     * silently replaced.
+     *
+     * @param provider provider to register
+     */
     public void register(TransportProvider provider) {
         Objects.requireNonNull(provider, "provider");
         String id = Objects.requireNonNull(provider.id(), "provider id").trim();
         if (id.isEmpty()) {
             throw new IllegalArgumentException("Provider ID cannot be blank");
         }
+        registerDiscovered(id, provider);
+    }
+
+    /** Registers an identity already validated by discovery, without retrieving it again. */
+    void registerDiscovered(String id, TransportProvider provider) {
         Objects.requireNonNull(provider.capabilities(), "provider capabilities");
         if (providers.putIfAbsent(id, provider) != null) {
             throw new IllegalArgumentException("A transport provider is already registered: " + id);
         }
     }
 
-    @Override
+    /**
+     * Looks up a transport provider by its stable identifier.
+     *
+     * @param id provider identifier
+     * @return matching provider, if registered
+     */
     public Optional<TransportProvider> find(String id) {
         if (id == null) {
             return Optional.empty();
@@ -69,7 +84,11 @@ public final class TransportProviderRegistry implements TransportRegistry {
         return Optional.ofNullable(providers.get(id.trim()));
     }
 
-    @Override
+    /**
+     * Reports providers in deterministic identifier order.
+     *
+     * @return providers in deterministic identifier order
+     */
     public Collection<TransportProvider> providers() {
         var ordered = new TreeMap<>(providers);
         return List.copyOf(ordered.values());

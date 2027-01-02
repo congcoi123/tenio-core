@@ -331,7 +331,7 @@ class NetworkImplementationTest {
     service.start();
     Mockito.doThrow(new IllegalStateException("HTTP retirement failed")).when(httpService).shutdown();
 
-    assertDoesNotThrow(service::shutdown);
+    assertDoesNotThrow(() -> service.shutdown());
     verify(httpService).shutdown();
     verify(listener).close();
   }

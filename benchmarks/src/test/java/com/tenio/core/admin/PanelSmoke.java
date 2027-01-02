@@ -107,7 +107,8 @@ public final class PanelSmoke {
                                     } finally {
                                         loaded.countDown();
                                     }
-                                })
+                                }),
+                                () -> false
                         );
                         var controls = (JPanel) ref[0].getComponent(0);
                         for (var child : controls.getComponents()) {

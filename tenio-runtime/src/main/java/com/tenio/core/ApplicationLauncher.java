@@ -105,8 +105,7 @@ public final class ApplicationLauncher extends SystemLogger {
         LoggerBootstrap.initialize(CoreConstant.DEFAULT_FW_LOG4J2_FILE, CoreConstant.EXPECTED_USER_LOG4J2_FILE);
 
         // Start the application
-        var application = ApplicationLauncher.newInstance();
-        application.start(entryClass, params);
+        instance.start(entryClass, params);
     }
 
     /**
@@ -116,10 +115,6 @@ public final class ApplicationLauncher extends SystemLogger {
      */
     public static void run(Class<?> entryClass) {
         run(entryClass, null);
-    }
-
-    private static ApplicationLauncher newInstance() {
-        return instance;
     }
 
     /**
@@ -243,13 +238,27 @@ public final class ApplicationLauncher extends SystemLogger {
         }
 
         // suddenly shutdown
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            if (isDebugEnabled()) {
-                debug("APPLICATION", "JVM is shutting down");
-                debug("LAST SYSTEM MONITORING", new SystemMonitoring());
+        try {
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                try {
+                    if (isDebugEnabled()) {
+                        debug("APPLICATION", "JVM is shutting down");
+                        debug("LAST SYSTEM MONITORING", new SystemMonitoring());
+                    }
+                } finally {
+                    server.shutdown();
+                }
+            }));
+        } catch (RuntimeException | Error failure) {
+            try {
+                server.shutdown();
+            } catch (RuntimeException | Error cleanup) {
+                if (cleanup != failure) {
+                    failure.addSuppressed(cleanup);
+                }
             }
-            server.shutdown();
-        }));
+            throw failure;
+        }
     }
 
     /**

@@ -29,10 +29,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.api.TransportListener;
 import com.tenio.core.transport.api.TransportProviders;
@@ -107,6 +109,26 @@ class NioTcpStreamTransportProviderTest {
           get(fixture.connection.streams().orElseThrow().openBidirectionalStream()));
       assertInstanceOf(UnsupportedOperationException.class,
           failure(fixture.connection.streams().orElseThrow().openUnidirectionalStream()));
+    }
+  }
+
+  /**
+   * Verifies exact native identity and idempotent physical retirement through the real stream provider.
+   *
+   * @throws Exception if a listener or peer operation fails
+   */
+  @Test
+  void clientFacadeClosesTheActualStreamAndKeepsDistinctIdentifiers() throws Exception {
+    try (Fixture first = new Fixture(); Fixture second = new Fixture()) {
+      var binding = new ClientConnection(PROVIDER.id(), first.connection);
+      assertNotEquals(first.connection.id(), second.connection.id());
+      assertEquals(first.peer.getLocalSocketAddress(), binding.remoteAddress().orElseThrow());
+      var close = binding.closeAsync();
+      get(close);
+      assertSame(close, binding.closeAsync());
+      assertEquals(ClientConnection.State.CLOSED, binding.state());
+      assertTrue(binding.closedAt().isPresent());
+      assertEquals(-1, first.peer.getInputStream().read());
     }
   }
 

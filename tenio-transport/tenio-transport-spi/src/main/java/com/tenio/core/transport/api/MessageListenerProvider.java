@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.transport.api;
 
 import com.tenio.core.transport.configuration.TransportServerConfig;
+
 import java.io.IOException;
 
 /**
@@ -34,25 +35,29 @@ import java.io.IOException;
  * @since 2.0.0
  */
 public interface MessageListenerProvider {
+
     /**
      * Returns the stable configured provider identifier.
+     *
      * @return provider identifier
      */
     String id();
 
     /**
      * Validates options without binding or starting workers.
+     *
      * @param config normalized listener configuration
      */
     void validate(TransportServerConfig config);
 
     /**
      * Binds the exact configured endpoint without accepting clients.
-     * @param config normalized listener configuration
+     *
+     * @param config   normalized listener configuration
      * @param listener runtime message and closure callbacks
      * @return bound inactive listener
      * @throws IOException if binding fails
      */
     BoundMessageListener bind(TransportServerConfig config, BoundMessageListener.Listener listener)
-            throws IOException;
+        throws IOException;
 }

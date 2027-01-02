@@ -35,6 +35,27 @@ import java.net.SocketAddress;
 public interface BoundMessageListener extends AutoCloseable {
 
     /**
+     * Reports the actual listener address.
+     *
+     * @return bound address
+     * @throws IOException if the address is unavailable
+     */
+    SocketAddress localAddress() throws IOException;
+
+    /**
+     * Activates physical acceptance and message dispatch.
+     */
+    void activate();
+
+    /**
+     * Stops acceptance, closes accepted connections and retires provider resources.
+     *
+     * @throws IOException if retirement fails
+     */
+    @Override
+    void close() throws IOException;
+
+    /**
      * Observes messages and closure in order for each physical connection. The provider
      * must not issue callbacks before activation, or after the final close notification.
      * Each received byte array is owned by the receiver and is never a partial frame.
@@ -42,36 +63,22 @@ public interface BoundMessageListener extends AutoCloseable {
      * @since 2.0.0
      */
     interface Listener {
+
         /**
          * Delivers one complete binary message.
+         *
          * @param connection stable physical connection facade
-         * @param message complete owned message
+         * @param message    complete owned message
          */
         void received(ClientConnection connection, byte[] message);
 
         /**
          * Reports the terminal physical connection state exactly once for an observed connection.
+         *
          * @param connection same physical facade
-         * @param orderly whether a peer explicitly requested orderly closure
-         * @param cause transport failure, or null if none
+         * @param orderly    whether a peer explicitly requested orderly closure
+         * @param cause      transport failure, or null if none
          */
         void closed(ClientConnection connection, boolean orderly, Throwable cause);
     }
-
-    /**
-     * Reports the actual listener address.
-     * @return bound address
-     * @throws IOException if the address is unavailable
-     */
-    SocketAddress localAddress() throws IOException;
-
-    /** Activates physical acceptance and message dispatch. */
-    void activate();
-
-    /**
-     * Stops acceptance, closes accepted connections and retires provider resources.
-     * @throws IOException if retirement fails
-     */
-    @Override
-    void close() throws IOException;
 }

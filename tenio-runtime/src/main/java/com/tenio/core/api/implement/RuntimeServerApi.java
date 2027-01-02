@@ -59,6 +59,7 @@ import com.tenio.core.server.Server;
 import com.tenio.core.server.player.PlayerRetirement;
 import com.tenio.core.transport.binding.ConnectionBinding;
 
+import com.tenio.core.utility.Cleanup;
 import java.io.IOException;
 import java.util.Iterator;
 import java.util.List;
@@ -362,7 +363,18 @@ public final class RuntimeServerApi extends SystemLogger implements ServerApi {
             return;
         }
 
+        var rooms = getRoomManager();
+        if (!rooms.beginJoin(room, player)) {
+            getEventManager().emit(ServerEvent.PLAYER_JOINED_ROOM_RESULT, player, room,
+                PlayerJoinedRoomResult.PLAYER_OR_ROOM_UNAVAILABLE);
+            return;
+        }
         try {
+            if (player.isInRoom()) {
+                getEventManager().emit(ServerEvent.PLAYER_JOINED_ROOM_RESULT, player, room,
+                    PlayerJoinedRoomResult.PLAYER_IS_IN_ANOTHER_ROOM);
+                return;
+            }
             room.addPlayer(player, roomPassword, asSpectator, slotInRoom);
             if (player.getCurrentRoom().orElse(null) != room) {
                 player.setCurrentRoom(room);
@@ -374,6 +386,8 @@ public final class RuntimeServerApi extends SystemLogger implements ServerApi {
         } catch (AddedDuplicatedPlayerException exception) {
             getEventManager().emit(ServerEvent.PLAYER_JOINED_ROOM_RESULT, player, room,
                 PlayerJoinedRoomResult.DUPLICATED_PLAYER);
+        } finally {
+            rooms.finishJoin(room, player);
         }
     }
 
@@ -400,48 +414,81 @@ public final class RuntimeServerApi extends SystemLogger implements ServerApi {
             return;
         }
 
-        var room = player.getCurrentRoom().orElse(null);
-        getEventManager().emit(ServerEvent.PLAYER_BEFORE_LEAVE_ROOM, player, room, leaveRoomMode);
-        try {
-            if (room != null) {
-                room.removePlayer(player);
-            }
-            if (room != null) {
-                refreshDiscovery(room);
-            }
-            getEventManager().emit(ServerEvent.PLAYER_AFTER_LEFT_ROOM, player, room,
-                leaveRoomMode, PlayerLeftRoomResult.SUCCESS);
-        } catch (RemovedNonExistentPlayerException exception) {
-            getEventManager().emit(ServerEvent.PLAYER_AFTER_LEFT_ROOM, player, room,
-                leaveRoomMode, PlayerLeftRoomResult.PLAYER_ALREADY_LEFT_ROOM);
+        leaveExpectedRoom(player, player.getCurrentRoom().orElse(null), leaveRoomMode);
+    }
+
+    private void leaveExpectedRoom(Player player, Room room, PlayerLeaveRoomMode leaveRoomMode) {
+        if (room == null || player.getCurrentRoom().orElse(null) != room) {
+            return;
         }
+        var cleanup = new Cleanup();
+        cleanup.attempt(() -> getEventManager().emit(ServerEvent.PLAYER_BEFORE_LEAVE_ROOM, player, room, leaveRoomMode));
+        if (player.getCurrentRoom().orElse(null) == room) {
+            cleanup.attempt(() -> {
+                PlayerLeftRoomResult result;
+                try {
+                    room.removePlayer(player);
+                    refreshDiscovery(room);
+                    result = PlayerLeftRoomResult.SUCCESS;
+                } catch (RemovedNonExistentPlayerException absent) {
+                    result = PlayerLeftRoomResult.PLAYER_ALREADY_LEFT_ROOM;
+                }
+                getEventManager().emit(ServerEvent.PLAYER_AFTER_LEFT_ROOM, player, room, leaveRoomMode, result);
+            });
+        }
+        cleanup.finishUnchecked();
     }
 
     @Override
     public void removeRoom(Room room, RoomRemoveMode removeRoomMode) {
-        if (room == null) {
-            // nothing needs to do
+        removeRoom(room, removeRoomMode, false);
+    }
+
+    /**
+     * Retires a room from the automatic idle scan after revalidating its eligibility.
+     *
+     * @param room scan candidate
+     */
+    public void removeIdleRoom(Room room) {
+        removeRoom(room, RoomRemoveMode.WHEN_EMPTY, true);
+    }
+
+    private void removeRoom(Room room, RoomRemoveMode removeRoomMode, boolean onlyIdle) {
+        if (room == null || !getRoomManager().beginRemoval(room)) {
             return;
         }
 
-        getEventManager().emit(ServerEvent.ROOM_WILL_BE_REMOVED, room, removeRoomMode);
-
-        room.computePlayers(iterator -> {
+        if (onlyIdle) {
+            boolean eligible = false;
+            try {
+                var state = room.getState();
+                eligible = room.getRoomRemoveMode() == RoomRemoveMode.WHEN_EMPTY
+                    && room.isSnapshotEmpty() && state != null && state.isIdle();
+            } finally {
+                if (!eligible) {
+                    getRoomManager().cancelRemoval(room);
+                }
+            }
+            if (!eligible) {
+                return;
+            }
+        }
+        var cleanup = new Cleanup();
+        cleanup.attempt(() -> getEventManager().emit(ServerEvent.ROOM_WILL_BE_REMOVED, room, removeRoomMode));
+        cleanup.attempt(() -> room.computePlayers(iterator -> {
             while (iterator.hasNext()) {
                 var player = iterator.next();
-                leaveRoom(player, PlayerLeaveRoomMode.ROOM_REMOVED);
+                cleanup.attempt(() -> leaveExpectedRoom(player, room, PlayerLeaveRoomMode.ROOM_REMOVED));
+            }
+        }));
+        cleanup.attempt(() -> {
+            var replication = getStateReplication();
+            if (replication != null) {
+                replication.removeRoom(room.getId());
             }
         });
-
-        long roomId = room.getId();
-        var replication = getStateReplication();
-        if (replication != null) {
-            replication.removeRoom(roomId);
-        }
-        getRoomManager().removeRoomById(roomId);
-        if (isDebugEnabled()) {
-            debug("REMOVED ROOM", "Room ", roomId, " was removed");
-        }
+        cleanup.attempt(() -> getRoomManager().finishRemoval(room));
+        cleanup.finishUnchecked();
     }
 
     @Override

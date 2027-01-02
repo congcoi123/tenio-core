@@ -30,30 +30,29 @@ package com.tenio.core.transport.capability;
  * is not supported. A negative stream limit means that no fixed limit is
  * advertised by the provider.
  *
- * @param reliableOrderedStream whether reliable ordered streams are supported
- * @param multipleStreams whether multiple independent streams are supported
- * @param bidirectionalStreams whether bidirectional streams are supported
- * @param unidirectionalStreams whether unidirectional streams are supported
- * @param unreliableDatagrams whether unreliable datagrams are supported
- * @param transportEncryption whether the transport provides encryption
- * @param connectionMigration whether an established connection can migrate paths
- * @param maxDatagramPayloadBytes maximum datagram payload, or zero when unsupported
- * @param maxBidirectionalStreams maximum bidirectional streams, or a negative value when unlimited
+ * @param reliableOrderedStream    whether reliable ordered streams are supported
+ * @param multipleStreams          whether multiple independent streams are supported
+ * @param bidirectionalStreams     whether bidirectional streams are supported
+ * @param unidirectionalStreams    whether unidirectional streams are supported
+ * @param unreliableDatagrams      whether unreliable datagrams are supported
+ * @param transportEncryption      whether the transport provides encryption
+ * @param connectionMigration      whether an established connection can migrate paths
+ * @param maxDatagramPayloadBytes  maximum datagram payload, or zero when unsupported
+ * @param maxBidirectionalStreams  maximum bidirectional streams, or a negative value when unlimited
  * @param maxUnidirectionalStreams maximum unidirectional streams, or negative when unlimited
- *
  * @since 2.0.0
  */
 public record TransportCapabilities(
-        boolean reliableOrderedStream,
-        boolean multipleStreams,
-        boolean bidirectionalStreams,
-        boolean unidirectionalStreams,
-        boolean unreliableDatagrams,
-        boolean transportEncryption,
-        boolean connectionMigration,
-        int maxDatagramPayloadBytes,
-        int maxBidirectionalStreams,
-        int maxUnidirectionalStreams) {
+    boolean reliableOrderedStream,
+    boolean multipleStreams,
+    boolean bidirectionalStreams,
+    boolean unidirectionalStreams,
+    boolean unreliableDatagrams,
+    boolean transportEncryption,
+    boolean connectionMigration,
+    int maxDatagramPayloadBytes,
+    int maxBidirectionalStreams,
+    int maxUnidirectionalStreams) {
 
     /**
      * Validates supported capability combinations and stream and datagram limits.
@@ -72,7 +71,7 @@ public record TransportCapabilities(
             throw new IllegalArgumentException("Unidirectional stream limit requires stream support");
         }
         if (multipleStreams && (!reliableOrderedStream
-                || (!bidirectionalStreams && !unidirectionalStreams))) {
+            || (!bidirectionalStreams && !unidirectionalStreams))) {
             throw new IllegalArgumentException("Multiple streams require reliable stream support");
         }
         if (bidirectionalStreams && (!reliableOrderedStream || maxBidirectionalStreams == 0)) {
@@ -91,6 +90,6 @@ public record TransportCapabilities(
      */
     public static TransportCapabilities reliableOrdered(boolean encrypted) {
         return new TransportCapabilities(true, false, false, false, false,
-                encrypted, false, 0, 0, 0);
+            encrypted, false, 0, 0, 0);
     }
 }

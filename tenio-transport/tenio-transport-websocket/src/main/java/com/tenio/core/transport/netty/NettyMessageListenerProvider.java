@@ -72,6 +72,9 @@ import javax.net.ssl.SSLContext;
 public final class NettyMessageListenerProvider implements MessageListenerProvider {
 
 
+    /** Identifier of the registered message listener provider. */
+    private static final String PROVIDER_ID = "netty-websocket";
+
     /**
      * WebSocket close status for an unsupported data type.
      */
@@ -159,7 +162,7 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
 
     @Override
     public String id() {
-        return "netty-websocket";
+        return PROVIDER_ID;
     }
 
     @Override
@@ -213,12 +216,22 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
             endpoint.server.bindInactive(config.bindAddress(), config.port());
             return endpoint;
         } catch (InterruptedException failure) {
-            endpoint.close();
+            closeFailedBind(endpoint, failure);
             Thread.currentThread().interrupt();
             throw new IOException("Message listener binding interrupted", failure);
         } catch (RuntimeException | Error failure) {
-            endpoint.close();
+            closeFailedBind(endpoint, failure);
             throw failure;
+        }
+    }
+
+    private static void closeFailedBind(Endpoint endpoint, Throwable failure) {
+        try {
+            endpoint.close();
+        } catch (RuntimeException | Error cleanup) {
+            if (cleanup != failure) {
+                failure.addSuppressed(cleanup);
+            }
         }
     }
 
@@ -273,14 +286,17 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
                 }
                 closed = true;
             }
+            long deadline = NettyWebSocketServer.shutdownDeadline();
+            boolean stopped;
+            boolean groupsStopped;
             try {
-                server.stopAccepting();
+                stopped = server.stopAccepting(deadline);
+                stopped = NettyWebSocketServer.await(children.close(), deadline) && stopped;
             } finally {
-                try {
-                    children.close().awaitUninterruptibly();
-                } finally {
-                    server.shutdown();
-                }
+                groupsStopped = server.shutdownGroups(deadline);
+            }
+            if (!stopped || !groupsStopped) {
+                throw new IllegalStateException("WebSocket listener shutdown did not finish within its deadline");
             }
         }
     }
@@ -354,7 +370,6 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
     /** Processes complete binary messages after the provider's frame aggregator. */
     private static final class Frames extends ChannelInboundHandlerAdapter {
         private final BoundMessageListener.Listener listener;
-        private final NettyClientConnectionBridge bridge;
         private ClientConnection connection;
         private boolean orderly;
         private Throwable cause;
@@ -364,7 +379,6 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
 
         private Frames(BoundMessageListener.Listener listener, Negotiation negotiation) {
             this.negotiation = negotiation;
-            this.bridge = new NettyClientConnectionBridge();
             this.listener = listener;
         }
 
@@ -403,7 +417,8 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
                         if (!negotiation.firstMessage()) {
                             return;
                         }
-                        connection = bridge.attach(context.channel());
+                        connection = new ClientConnection(PROVIDER_ID,
+                                new NettyWebSocketTransportConnection(context.channel()));
                     }
                     byte[] message = new byte[buffer.readableBytes()];
                     buffer.getBytes(buffer.readerIndex(), message);
@@ -416,12 +431,14 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
 
         @Override
         public void channelInactive(ChannelHandlerContext context) {
-            try {
-                if (connection != null) {
-                    listener.closed(connection, orderly, cause);
+            var retired = connection;
+            connection = null;
+            if (retired != null) {
+                try {
+                    listener.closed(retired, orderly, cause);
+                } finally {
+                    retired.closeAsync();
                 }
-            } finally {
-                bridge.channelInactive(context.channel(), cause);
             }
         }
 

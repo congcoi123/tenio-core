@@ -121,6 +121,14 @@ public final class ConnectionEventHandler {
           var packet = (Packet) params[1];
           ManagedConnection.require(connection).setLastWriteTime(TimeUtility.currentTimeMillis());
 
+          byte[] data = packet.getData();
+          if (data != null) {
+            packet.setData(data.clone());
+          }
+          byte[] fragment = packet.getFragmentBuffer();
+          if (fragment != null) {
+            packet.setFragmentBuffer(fragment.clone());
+          }
           event.onWriteMessageToConnection(connection, packet);
 
           return null;

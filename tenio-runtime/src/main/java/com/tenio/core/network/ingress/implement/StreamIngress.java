@@ -74,8 +74,7 @@ public final class StreamIngress extends AbstractManager implements PacketFramin
   public void onFramedResult(ReliableConnection connection, DataCollection message, int bytes) {
     if (message == null) {
       if (isDebugEnabled()) {
-        debug("READ STREAM", "Trying to decode a null message on connection: ",
-            connection.toString());
+        debug("READ STREAM", "Null decoded message on connection ", connection.getId());
       }
       return;
     }
@@ -84,8 +83,7 @@ public final class StreamIngress extends AbstractManager implements PacketFramin
 
     if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DOING)) {
       if (isDebugEnabled()) {
-        debug("READ STREAM", "ReliableConnection is associating to a player: ", connection.toString(),
-            " Rejected message: ", message);
+        debug("READ STREAM", "Rejected message during association on connection ", connection.getId());
       }
       return;
     }

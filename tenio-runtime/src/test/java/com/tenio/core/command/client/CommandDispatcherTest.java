@@ -57,6 +57,35 @@ class CommandDispatcherTest {
     CommandDispatcherTest() {
     }
 
+    /** Ensures a failing exception reporter cannot replay the command ahead of its successor. */
+    @Test
+    void throwingExceptionReporterDoesNotReplayCommand() {
+        try (var dispatcher = new CommandDispatcher(2, 1)) {
+            var runs = new AtomicInteger();
+            var reporting = new AtomicInteger();
+            var enqueued = new CountDownLatch(1);
+            var successor = new CountDownLatch(1);
+            assertTrue(dispatcher.submit("player", 2, 1, () -> {
+                if (runs.incrementAndGet() == 1) {
+                    await(enqueued);
+                    Thread.currentThread().setUncaughtExceptionHandler((thread, failure) -> {
+                        reporting.incrementAndGet();
+                        throw new IllegalStateException("fixture reporter failure");
+                    });
+                    throw new IllegalArgumentException("fixture command failure");
+                }
+            }));
+            try {
+                assertTrue(dispatcher.submit("player", 2, 1, successor::countDown));
+            } finally {
+                enqueued.countDown();
+            }
+            await(successor);
+            assertEquals(1, reporting.get());
+            assertEquals(1, runs.get());
+        }
+    }
+
     /**
      * The unprepared head reserves FIFO position and bytes without blocking an unrelated lane.
      *

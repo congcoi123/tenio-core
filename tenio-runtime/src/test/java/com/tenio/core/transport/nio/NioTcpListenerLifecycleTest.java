@@ -37,7 +37,6 @@ import com.tenio.core.transport.api.TransportProviderRegistry;
 import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.api.TransportListener;
 import com.tenio.core.transport.configuration.TransportServerConfig;
-import com.tenio.core.transport.lifecycle.ManagedTransportEndpoint;
 import java.net.BindException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
@@ -61,16 +60,16 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Exercises nio tcp transport provider behavior through {@code
- * stableIdAndLifecycleOnlyCapabilitiesMatchAcceptedConnection}, {@code
+ * stableIdAndStreamCapabilitiesMatchAcceptedConnection}, {@code
  * creationDoesNotBindAndDifferentServersAreIndependent}, {@code
  * rejectsUnsupportedOptionsAndInvalidBacklogWithoutStarting} and related scenarios.
  */
-class NioTcpTransportProviderTest {
+class NioTcpListenerLifecycleTest {
 
     /**
      * Creates a test instance for JUnit.
      */
-    NioTcpTransportProviderTest() {
+    NioTcpListenerLifecycleTest() {
     }
 
   /**
@@ -81,22 +80,22 @@ class NioTcpTransportProviderTest {
    * Maximum wait for a fixture operation to complete.
    */
   private static final int TIMEOUT = 4;
-  private static final NioTcpTransportProvider PROVIDER = new NioTcpTransportProvider();
+  private static final NioTcpStreamTransportProvider PROVIDER = new NioTcpStreamTransportProvider();
 
   /**
-   * Tests stable id and lifecycle only capabilities match accepted connection.
+   * Tests stable id and stream capabilities match accepted connection.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  void stableIdAndLifecycleOnlyCapabilitiesMatchAcceptedConnection() throws Exception {
+  void stableIdAndStreamCapabilitiesMatchAcceptedConnection() throws Exception {
     assertEquals("nio-tcp", PROVIDER.id());
-    assertFalse(PROVIDER.capabilities().reliableOrderedStream());
+    assertTrue(PROVIDER.capabilities().reliableOrderedStream());
     assertFalse(PROVIDER.capabilities().unreliableDatagrams());
     try (Fixture fixture = new Fixture(); Socket peer = fixture.connect()) {
       var accepted = fixture.take();
       assertEquals(PROVIDER.capabilities(), accepted.capabilities());
-      assertTrue(accepted.streams().isEmpty());
+      assertTrue(accepted.streams().isPresent());
       assertTrue(accepted.messages().isEmpty());
       assertTrue(accepted.datagrams().isEmpty());
       assertTrue(peer.isConnected());
@@ -519,23 +518,24 @@ class NioTcpTransportProviderTest {
   }
 
   /**
-   * Tests explicitly registered provider works with managed endpoint.
+   * Verifies an explicitly registered provider can bind and release its actual listener.
    *
    * @throws Exception if the fixture operation fails
    */
   @Test
-  void explicitlyRegisteredProviderWorksWithManagedEndpoint() throws Exception {
+  void explicitlyRegisteredProviderBindsAndReleasesListener() throws Exception {
     var registry = new TransportProviderRegistry();
     assertTrue(registry.providers().isEmpty());
     registry.register(PROVIDER);
-    var endpoint = new ManagedTransportEndpoint(registry, PROVIDER.id(), config(0), new Probe());
+    var server = registry.find(PROVIDER.id()).orElseThrow().createServer(config(0));
+    server.setListener(new Probe());
     try {
-      complete(endpoint.start());
-      assertEquals(ManagedTransportEndpoint.State.RUNNING, endpoint.state());
+      complete(server.start());
+      assertTrue(server.localAddress().isPresent());
     } finally {
-      complete(endpoint.stop());
+      complete(server.stop());
     }
-    assertEquals(ManagedTransportEndpoint.State.STOPPED, endpoint.state());
+    assertTrue(server.localAddress().isEmpty());
   }
 
   private static TransportServerConfig config(int port) {
@@ -576,7 +576,7 @@ class NioTcpTransportProviderTest {
   }
 
   /**
-   * Test probe used by {@code NioTcpTransportProviderTest}, with {@code onConnection}, {@code onFailure} operations.
+   * Test probe used by {@code NioTcpListenerLifecycleTest}, with {@code onConnection}, {@code onFailure} operations.
    */
   private static final class Probe implements TransportListener {
     final LinkedBlockingQueue<TransportConnection> connections;
@@ -603,7 +603,7 @@ class NioTcpTransportProviderTest {
   }
 
   /**
-   * Test fixture used by {@code NioTcpTransportProviderTest}, with {@code connect}, {@code take}, {@code close}
+   * Test fixture used by {@code NioTcpListenerLifecycleTest}, with {@code connect}, {@code take}, {@code close}
    * operations.
    */
   private static final class Fixture implements AutoCloseable {
@@ -633,7 +633,7 @@ class NioTcpTransportProviderTest {
     }
 
     Socket connect() throws Exception {
-      return NioTcpTransportProviderTest.connect(server.localAddress().orElseThrow());
+      return NioTcpListenerLifecycleTest.connect(server.localAddress().orElseThrow());
     }
 
     TransportConnection take() throws Exception {

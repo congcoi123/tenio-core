@@ -4,6 +4,21 @@
 
 Local source version. Publication is pending.
 
+- Use one normalized provider metadata snapshot per endpoint during configuration.
+- Remove obsolete Jetty methods outside the HTTP provider contract.
+- Start Stream retirement before waiting for individual endpoints and share the network shutdown
+  wait budget across Stream and Message application drains.
+
+- Remove unused runtime utility, exception and lifecycle types, obsolete packet writer adapters,
+  and the non-discovered metadata-only NIO acceptor. Exercise the actual Stream provider
+  and current runtime paths in the listener lifecycle and benchmark suites.
+
+- Consolidate the provider registry and physical client facade, centralize typed transport discovery,
+  and remove the unused physical connection registry and duplicate Message ingress channel.
+  The named listener discovery registrations and wire protocol remain unchanged.
+- Allow schemas to omit a companion-provider requirement; validate and read the declared
+  requirement once during indexing.
+
 - Consolidate the internal Jetty HTTP server wrapper into the HTTP service implementation;
   preserve named provider discovery, exact endpoint ownership and startup rollback.
 - Place JSON response types in `com.tenio.core.http.response`; update imports of
@@ -68,7 +83,7 @@ Local source version. Publication is pending.
 
 - Room settings omit unspecified strategies; Runtime installs a fresh Services default at room
   registration. The default Datagram envelope constants are defined on DefaultDatagramPacketPolicy.
-  RuntimeServerApi, RuntimeResponse, ProviderClientConnection and TransportProviderRegistry use
+  RuntimeServerApi, RuntimeResponse, ClientConnection and TransportProviderRegistry use
   responsibility-based names. CoreConfiguration directly supports the built-in configuration.
   Recompile applications/providers using removed concrete names. The network protocol is unchanged.
 
@@ -125,6 +140,20 @@ Local source version. Publication is pending.
   observer is registered.
 
 ### Networking and execution
+
+- Core startup diagnostics show known settings and override labels. Event diagnostics
+  omit payloads and room passwords.
+- Shared overrides keep their validated values through startup, and clearing Core
+  configuration removes its prepared listener and Cluster settings.
+- A failing command reporter cannot replay the failed work ahead of its FIFO successor.
+- Channel membership is read-only through snapshots. Subscriptions are bound to
+  the current Player and registered Channel, and cleanup continues after observer failures.
+- Room retirement checks the exact registered instance. The idle scanner checks
+  eligibility again when it reserves removal, and repeating a role change keeps the same slot.
+- Write observers cannot mutate queued packet bytes. Failed optional compression
+  preserves the original payload, including successful encryption applied before compression.
+- WebSocket listener shutdown uses a single wait budget for its children and worker groups.
+  Cluster setup failure releases owned permits and pending request accounting.
 
 - Resolve command execution metadata at registration and expose read-only handler registries.
   Reuse provisioned outbound listener snapshots, authenticated Cluster peer indexes, strategy

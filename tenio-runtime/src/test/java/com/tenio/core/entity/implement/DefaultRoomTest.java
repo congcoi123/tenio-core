@@ -716,6 +716,28 @@ class DefaultRoomTest {
     assertEquals(2, room.getSnapshotPlayerCount());
     assertThrows(UnsupportedOperationException.class, firstSnapshot::clear);
   }
+  /** Repeated role switches leave slot reservations and spectator metadata unchanged. */
+  @Test
+  void repeatedRoleSwitchDoesNotReserveAnotherSlot() {
+    var room = new DefaultRoom();
+    room.setCapacity(3, 3);
+    var slots = mock(RoomPlayerSlotGeneratedStrategy.class);
+    room.configurePlayerSlotGeneratedStrategy(slots);
+    var player = new DefaultPlayer("role-switch");
+    room.addPlayer(player, true);
+
+    room.switchSpectatorToParticipant(player, 1);
+    room.switchSpectatorToParticipant(player, 2);
+    assertEquals(1, player.getPlayerSlotInCurrentRoom());
+    verify(slots, Mockito.never()).tryTakeSlot(2);
+
+    room.switchParticipantToSpectator(player);
+    room.switchParticipantToSpectator(player);
+    verify(slots).freeSlotWhenPlayerLeft(1);
+    assertEquals(Room.NIL_SLOT, player.getPlayerSlotInCurrentRoom());
+    assertEquals(List.of(player), room.getSnapshotSpectatorsList());
+  }
+
   /**
    * Rejects duplicate and stale Player instances before changing slots or room references.
    */

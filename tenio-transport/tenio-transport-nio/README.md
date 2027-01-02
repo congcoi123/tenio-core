@@ -57,7 +57,8 @@ mvn.cmd -pl tenio-transport-nio -am package
 defaults, bounds and authenticated companion validation. They are discovered
 from this module's service registration before listener initialization.
 The `NioTcpStreamTransportProvider` factory registers the canonical
-`nio-tcp` ID through the transport SPI.
+`nio-tcp` ID through the transport SPI. It creates the actual byte-stream listener and
+its native stream connections; all listener lifecycle tests use the same provider as the runtime.
 
 ## UDP lifecycle
 

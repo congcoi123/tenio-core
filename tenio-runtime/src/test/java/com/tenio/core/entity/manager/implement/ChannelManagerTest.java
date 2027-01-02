@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -40,9 +41,11 @@ import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Channel;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.manager.ChannelManager;
+import com.tenio.core.entity.manager.PlayerManager;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.ChannelNotExistException;
 import com.tenio.core.exception.CreatedDuplicatedChannelException;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -63,6 +66,7 @@ class ChannelManagerTest {
 
   private EventManager eventManager;
   private ChannelManager manager;
+  private PlayerManager players;
 
   /**
    * Prepares the fixtures used by each test.
@@ -70,7 +74,63 @@ class ChannelManagerTest {
   @BeforeEach
   void setUp() {
     eventManager = mock(EventManager.class);
-    manager = new ChannelManager(eventManager);
+    players = mock(PlayerManager.class);
+    manager = new ChannelManager(eventManager, players);
+  }
+
+  /** Repeated subscriptions and published membership snapshots respect the owner. */
+  @Test
+  void duplicateSubscriptionsAndSnapshotMutationAreRejected() {
+    var channel = captureCreatedChannel("ch1");
+    var player = mock(Player.class);
+    when(player.getIdentity()).thenReturn("p1");
+    when(players.getPlayerByIdentity("p1")).thenReturn(player);
+    manager.subscribe(channel, player);
+    manager.subscribe(channel, player);
+
+    verify(eventManager).emit(ServerEvent.PLAYER_SUBSCRIBED_CHANNEL, channel, player);
+    assertThrows(UnsupportedOperationException.class, () -> channel.getPlayers().clear());
+    assertEquals(1, channel.countPlayer());
+  }
+
+  /** Retirement cleans exact members even when its first observer fails. */
+  @Test
+  void failedRemovalObserverDoesNotLeaveDetachedMembership() {
+    var channel = captureCreatedChannel("ch1");
+    var player = mock(Player.class);
+    when(player.getIdentity()).thenReturn("p1");
+    when(players.getPlayerByIdentity("p1")).thenReturn(player);
+    manager.subscribe(channel, player);
+    doThrow(new IllegalStateException("fixture removal observer"))
+        .when(eventManager).emit(ServerEvent.CHANNEL_WILL_BE_REMOVED, channel);
+
+    assertThrows(IllegalStateException.class, () -> manager.removeChannel("ch1"));
+
+    assertEquals(0, channel.countPlayer());
+    verify(eventManager).emit(ServerEvent.PLAYER_UNSUBSCRIBED_CHANNEL, channel, player);
+    assertThrows(ChannelNotExistException.class, () -> manager.subscribe(channel, player));
+  }
+
+  /** Ensures a former Player cannot replace, remove or query a current member. */
+  @Test
+  void stalePlayerCannotChangeOrQueryReplacementMembership() {
+    var channel = captureCreatedChannel("ch1");
+    var former = mock(Player.class);
+    var current = mock(Player.class);
+    when(former.getIdentity()).thenReturn("shared");
+    when(current.getIdentity()).thenReturn("shared");
+    when(players.getPlayerByIdentity("shared")).thenReturn(former);
+    manager.subscribe(channel, former);
+    when(players.getPlayerByIdentity("shared")).thenReturn(current);
+    manager.subscribe(channel, current);
+
+    channel.addPlayer(former);
+    manager.unsubscribe(channel, former);
+
+    assertTrue(manager.getSubscribedChannelsForPlayer(former).isEmpty());
+    assertEquals(Map.of("ch1", channel), manager.getSubscribedChannelsForPlayer(current));
+    verify(eventManager).emit(ServerEvent.PLAYER_UNSUBSCRIBED_CHANNEL, channel, former);
+    verify(eventManager).emit(ServerEvent.PLAYER_SUBSCRIBED_CHANNEL, channel, current);
   }
 
   private Channel captureCreatedChannel(String id) {
@@ -86,7 +146,7 @@ class ChannelManagerTest {
   @Test
   @DisplayName("newInstance returns a non-null manager")
   void testNewInstanceReturnsNonNull() {
-    assertNotNull(new ChannelManager(mock(EventManager.class)));
+    assertNotNull(new ChannelManager(mock(EventManager.class), players));
   }
 
   /**
@@ -119,6 +179,7 @@ class ChannelManagerTest {
     Channel channel = captureCreatedChannel("ch1");
     var player = mock(Player.class);
     when(player.getIdentity()).thenReturn("p1");
+    when(players.getPlayerByIdentity("p1")).thenReturn(player);
     channel.addPlayer(player);
 
     manager.removeChannel("ch1");
@@ -146,6 +207,7 @@ class ChannelManagerTest {
     Channel channel = captureCreatedChannel("ch1");
     var player = mock(Player.class);
     when(player.getIdentity()).thenReturn("p1");
+    when(players.getPlayerByIdentity("p1")).thenReturn(player);
 
     manager.subscribe(channel, player);
 
@@ -183,6 +245,7 @@ class ChannelManagerTest {
     Channel channel = captureCreatedChannel("ch1");
     var player = mock(Player.class);
     when(player.getIdentity()).thenReturn("p1");
+    when(players.getPlayerByIdentity("p1")).thenReturn(player);
     channel.addPlayer(player);
 
     manager.unsubscribe(channel, player);
@@ -221,6 +284,7 @@ class ChannelManagerTest {
     Channel ch1 = captureCreatedChannel("ch1");
     var player = mock(Player.class);
     when(player.getIdentity()).thenReturn("p1");
+    when(players.getPlayerByIdentity("p1")).thenReturn(player);
     ch1.addPlayer(player);
     assertEquals(1, ch1.countPlayer());
 
@@ -245,13 +309,13 @@ class ChannelManagerTest {
   @Test
   @DisplayName("broadcast emits BROADCAST_TO_CHANNEL for each subscribed player")
   void testBroadcastEmitsForEachSubscribedPlayer() {
-    var channel = new Channel("ch1", "test",
-        (memberChannel, memberPlayer) -> eventManager.emit(ServerEvent.PLAYER_SUBSCRIBED_CHANNEL, memberChannel, memberPlayer),
-        (memberChannel, memberPlayer) -> eventManager.emit(ServerEvent.PLAYER_UNSUBSCRIBED_CHANNEL, memberChannel, memberPlayer));
+    var channel = captureCreatedChannel("ch1");
     var p1 = mock(Player.class);
     var p2 = mock(Player.class);
     when(p1.getIdentity()).thenReturn("p1");
     when(p2.getIdentity()).thenReturn("p2");
+    when(players.getPlayerByIdentity("p1")).thenReturn(p1);
+    when(players.getPlayerByIdentity("p2")).thenReturn(p2);
     channel.addPlayer(p1);
     channel.addPlayer(p2);
     var message = mock(DataCollection.class);
@@ -284,6 +348,7 @@ class ChannelManagerTest {
 
     var player = mock(Player.class);
     when(player.getIdentity()).thenReturn("p1");
+    when(players.getPlayerByIdentity("p1")).thenReturn(player);
     manager.subscribe(ch1, player);
 
     var result = manager.getSubscribedChannelsForPlayer(player);
@@ -301,6 +366,7 @@ class ChannelManagerTest {
     captureCreatedChannel("ch1");
     var player = mock(Player.class);
     when(player.getIdentity()).thenReturn("p1");
+    when(players.getPlayerByIdentity("p1")).thenReturn(player);
 
     var result = manager.getSubscribedChannelsForPlayer(player);
 

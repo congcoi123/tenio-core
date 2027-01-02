@@ -39,7 +39,6 @@ import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.result.PlayerJoinedRoomResult;
 import com.tenio.core.entity.define.result.RoomCreatedResult;
 import com.tenio.core.entity.define.result.SwitchedPlayerRoleInRoomResult;
-import com.tenio.core.network.entity.outbound.packet.Packet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -167,19 +166,6 @@ class ExceptionCoverageTest {
   }
 
   /**
-   * Tests outboundQueuePolicyViolationException.
-   */
-  @Test
-  @DisplayName("Test OutboundQueuePolicyViolationException")
-  void testOutboundQueuePolicyViolationException() {
-    Packet packet = mock(Packet.class);
-    Mockito.when(packet.toString()).thenReturn("packet1");
-    OutboundQueuePolicyViolationException ex = new OutboundQueuePolicyViolationException(packet, 75.5f);
-    assertTrue(ex.getMessage()
-        .contains("Dropped packet: [packet1], current outbound queue usage: 75.500000%"));
-  }
-
-  /**
    * Tests playerJoinedRoomException.
    */
   @Test
@@ -268,17 +254,6 @@ class ExceptionCoverageTest {
   }
 
   /**
-   * Tests outboundQueueFullException.
-   */
-  @Test
-  @DisplayName("Test OutboundQueueFullException")
-  void testOutboundQueueFullException() {
-    OutboundQueueFullException ex = new OutboundQueueFullException(5);
-    assertTrue(ex.getMessage()
-        .contains("Reached max queue size, the packet was dropped. The current size: 5"));
-  }
-
-  /**
    * Tests invalidRestMappingClassException.
    */
   @Test
@@ -298,17 +273,6 @@ class ExceptionCoverageTest {
     AddedDuplicatedCommandException ex =
         new AddedDuplicatedCommandException("help", new HelpCommand());
     assertTrue(ex.getMessage().contains("Unable to add label {help}, it already exists"));
-  }
-
-  /**
-   * Tests emptyDatagramChannelsException.
-   */
-  @Test
-  @DisplayName("Test EmptyDatagramChannelsException")
-  void testEmptyDatagramChannelsException() {
-    EmptyDatagramChannelsException ex = new EmptyDatagramChannelsException();
-    assertInstanceOf(RuntimeException.class, ex);
-    assertTrue(ex.getMessage().contains("The list is empty"));
   }
 
   /**

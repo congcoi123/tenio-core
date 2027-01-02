@@ -162,7 +162,12 @@ final class TlsCluster implements ClusterService {
             throw new IllegalStateException("Cluster endpoint cannot activate");
         }
         active = true;
-        workers.execute(this::accept);
+        try {
+            workers.execute(this::accept);
+        } catch (RuntimeException | Error failure) {
+            close();
+            throw failure;
+        }
     }
 
     private void accept() {
@@ -182,8 +187,9 @@ final class TlsCluster implements ClusterService {
                     return;
                 }
                 SSLSocket socket = (SSLSocket) listener.accept();
-                handedOff = submit(socket, () -> serve(socket));
-            } catch (IOException failure) {
+                long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
+                handedOff = submit(socket, () -> serve(socket, end));
+            } catch (IOException | RuntimeException failure) {
                 if (active) {
                     close();
                 }
@@ -203,14 +209,23 @@ final class TlsCluster implements ClusterService {
             return false;
         }
         sockets.add(socket);
-        workers.execute(operation);
-        return true;
+        try {
+            workers.execute(operation);
+            return true;
+        } catch (RuntimeException | Error failure) {
+            sockets.remove(socket);
+            discard(socket);
+            throw failure;
+        }
     }
 
-    private void serve(SSLSocket socket) {
-        long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
+    private void serve(SSLSocket socket, long end) {
         try (socket) {
-            var expiry = timer.schedule(() -> discard(socket), timeout, TimeUnit.MILLISECONDS);
+            long left = remaining(end);
+            if (!active || left <= 0) {
+                return;
+            }
+            var expiry = timer.schedule(() -> discard(socket), left, TimeUnit.NANOSECONDS);
             try {
                 socket.setSoTimeout(timeout);
                 socket.startHandshake();
@@ -304,19 +319,23 @@ final class TlsCluster implements ClusterService {
             ? limit.toNanos() : TimeUnit.MILLISECONDS.toNanos(timeout));
         var result = new CompletableFuture<ClusterPayload>();
         stats.pending.increment();
+        boolean handedOff = false;
         try {
             var socket = (SSLSocket) socketFactory.createSocket();
             result.whenComplete((value, error) -> discard(socket));
-            if (submit(socket, () -> exchange(socket, peer, request, started, end, result, stats))) {
-                return result;
+            handedOff = submit(socket, () -> exchange(socket, peer, request, started, end, result, stats));
+            if (!handedOff) {
+                result.completeExceptionally(new RejectedExecutionException("Cluster stopped"));
             }
-            result.completeExceptionally(new RejectedExecutionException("Cluster stopped"));
-        } catch (IOException failure) {
+        } catch (IOException | RuntimeException failure) {
             result.completeExceptionally(failure);
+        } finally {
+            if (!handedOff) {
+                stats.failed.increment();
+                stats.pending.decrement();
+                outbound.release();
+            }
         }
-        stats.failed.increment();
-        stats.pending.decrement();
-        outbound.release();
         return result;
     }
 
@@ -325,7 +344,11 @@ final class TlsCluster implements ClusterService {
         ClusterPayload payload = null;
         Exception error = null;
         try (socket) {
-            var expiry = timer.schedule(() -> discard(socket), remaining(end), TimeUnit.NANOSECONDS);
+            long left = remaining(end);
+            if (left <= 0 || !active) {
+                throw new TimeoutException("Cluster exchange did not start before retirement");
+            }
+            var expiry = timer.schedule(() -> discard(socket), left, TimeUnit.NANOSECONDS);
             try {
                 socket.setEnabledProtocols(new String[]{"TLSv1.3"});
                 socket.setSoTimeout(timeout);
@@ -333,6 +356,9 @@ final class TlsCluster implements ClusterService {
                 socket.startHandshake();
                 if (!peer.certificate().equals(identity(socket))) {
                     throw new IOException("Unexpected cluster identity");
+                }
+                if (!active || result.isCancelled() || remaining(end) <= 0) {
+                    throw new TimeoutException("Cluster exchange retired before request write");
                 }
                 var output = new DataOutputStream(socket.getOutputStream());
                 output.writeInt(VERSION);
@@ -378,14 +404,22 @@ final class TlsCluster implements ClusterService {
             boolean admitted = false;
             synchronized (this) {
                 if (active && subscriptions.tryAcquire()) {
-                    admitted = true;
-                    workers.execute(() -> {
-                        try {
-                            stream.run();
-                        } finally {
+                    try {
+                        workers.execute(() -> {
+                            try {
+                                stream.run();
+                            } finally {
+                                subscriptions.release();
+                            }
+                        });
+                        admitted = true;
+                    } catch (RejectedExecutionException rejected) {
+                        // Reject the subscription outside the lifecycle monitor.
+                    } finally {
+                        if (!admitted) {
                             subscriptions.release();
                         }
-                    });
+                    }
                 }
             }
             if (!admitted) {

@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.transport.api;
 
 import com.tenio.core.transport.configuration.TransportServerConfig;
+
 import java.io.IOException;
 
 /**
@@ -33,27 +34,31 @@ import java.io.IOException;
  * @since 2.0.0
  */
 public interface DatagramListenerProvider {
+
     /**
      * Returns the stable configured provider identifier.
+     *
      * @return provider identifier
      */
     String id();
 
     /**
      * Validates options without binding or starting workers.
-     * @param config normalized listener configuration
+     *
+     * @param config          normalized listener configuration
      * @param maxPayloadBytes receive limit requested by runtime
      */
     void validate(TransportServerConfig config, int maxPayloadBytes);
 
     /**
      * Binds the exact configured endpoint without activating dispatch.
-     * @param config normalized listener configuration
+     *
+     * @param config          normalized listener configuration
      * @param maxPayloadBytes receive limit requested by runtime
-     * @param listener runtime ingress callbacks
+     * @param listener        runtime ingress callbacks
      * @return bound inactive endpoint
      * @throws IOException if binding fails
      */
     BoundDatagramListener bind(TransportServerConfig config, int maxPayloadBytes,
-            BoundDatagramListener.Listener listener) throws IOException;
+                               BoundDatagramListener.Listener listener) throws IOException;
 }

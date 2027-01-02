@@ -80,15 +80,14 @@ public final class MessageIngress extends SystemLogger {
     }
     if (!connection.isActivated()) {
       if (isDebugEnabled()) {
-        debug("READ MESSAGE CHANNEL", "ReliableConnection is inactivated: ", connection.toString());
+        debug("READ MESSAGE CHANNEL", "Inactive connection ", connection.getId());
       }
       return;
     }
 
     if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DOING)) {
       if (isDebugEnabled()) {
-        debug("READ MESSAGE CHANNEL",
-            "ReliableConnection is associating to a player, rejects message: ", connection.toString());
+        debug("READ MESSAGE CHANNEL", "Rejected message during association on connection ", connection.getId());
       }
       return;
     }

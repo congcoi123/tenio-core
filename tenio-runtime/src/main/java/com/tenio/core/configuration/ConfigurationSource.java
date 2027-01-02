@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.configuration;
 
+import com.tenio.common.configuration.Configuration;
 import com.tenio.common.utility.XmlUtility;
 import com.tenio.core.bootstrap.injector.ProfileSelection;
 import com.tenio.core.configuration.constant.CoreConstant;
@@ -254,6 +255,19 @@ public final class ConfigurationSource {
             case "true" -> element;
             default -> throw new IllegalArgumentException("Cluster enabled must be true or false. See docs/cluster.md.");
         };
+    }
+
+    /**
+     * Renders the known startup settings without serializing application configuration.
+     *
+     * @param configuration loaded configuration
+     * @param source prepared source with override labels, or null
+     * @return startup diagnostic text
+     * @since 2.0.0
+     */
+    public static String startupLog(Configuration configuration, ConfigurationSource source) {
+        String projected = ConfigurationLog.project(configuration);
+        return source == null ? projected : source.formatStartupLog(projected);
     }
 
     Document document() {

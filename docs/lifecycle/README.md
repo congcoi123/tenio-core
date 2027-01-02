@@ -357,7 +357,7 @@ stateDiagram-v2
     Removed --> [*]
 ```
 
-A Player may subscribe to many Channels. Channel creation emits the created
+A Player may subscribe to many Channels. Membership snapshots are immutable. Repeated subscription of the current member does not emit another event. A retained Channel handle cannot change the membership of a newly registered Channel. Channel creation emits the created
 event; removal unregisters the Channel, emits its removal event, and removes
 subscribers. Eligible recovery retains subscriptions. Permanent Player removal
 unsubscribes from all Channels. Channel removal does not destroy Players.

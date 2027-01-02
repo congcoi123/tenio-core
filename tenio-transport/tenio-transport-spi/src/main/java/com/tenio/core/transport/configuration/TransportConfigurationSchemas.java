@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.ServiceLoader;
+import java.util.regex.Pattern;
 
 /**
  * Discovers configuration schemas without selecting a transport or opening a listener.
@@ -36,6 +37,9 @@ import java.util.ServiceLoader;
  * @since 2.0.0
  */
 public final class TransportConfigurationSchemas {
+
+    /** Canonical format shared by schema, option and companion identifiers. */
+    private static final Pattern IDENTIFIER = Pattern.compile("[a-z][a-z0-9-]*");
 
     private TransportConfigurationSchemas() {
     }
@@ -48,7 +52,7 @@ public final class TransportConfigurationSchemas {
      */
     public static Map<String, TransportConfigurationSchema> discover(ClassLoader loader) {
         return index(ServiceLoader.load(TransportConfigurationSchema.class,
-                Objects.requireNonNull(loader, "loader")));
+            Objects.requireNonNull(loader, "loader")));
     }
 
     /**
@@ -59,34 +63,35 @@ public final class TransportConfigurationSchemas {
      * @throws IllegalArgumentException if provider IDs are malformed or duplicated
      */
     public static Map<String, TransportConfigurationSchema> index(
-            Iterable<TransportConfigurationSchema> schemas) {
+        Iterable<TransportConfigurationSchema> schemas) {
         var result = new HashMap<String, TransportConfigurationSchema>();
         for (var schema : schemas) {
             if (schema == null) {
                 throw new IllegalArgumentException("Missing transport configuration schema");
             }
             String id = schema.id();
-            if (id == null || !id.matches("[a-z][a-z0-9-]*")) {
+            if (id == null || !IDENTIFIER.matcher(id).matches()) {
                 throw new IllegalArgumentException("Invalid transport schema identifier");
             }
             if (result.putIfAbsent(id, schema) != null) {
                 throw new IllegalArgumentException(
-                        "Duplicate transport configuration schema: " + id);
+                    "Duplicate transport configuration schema: " + id);
             }
             var options = schema.options();
             if (options == null) {
                 throw new IllegalArgumentException("Missing transport option declarations: " + id);
             }
-            if (schema.requiredPeerProvider() == null || schema.requiredPeerProvider().stream()
-                    .anyMatch(peer -> !peer.matches("[a-z][a-z0-9-]*") || peer.equals(id))) {
+            var requiredPeer = schema.requiredPeerProvider();
+            if (requiredPeer == null || requiredPeer.filter(peer -> !IDENTIFIER.matcher(peer).matches()
+                    || peer.equals(id)).isPresent()) {
                 throw new IllegalArgumentException(
-                        "Invalid transport companion declaration: " + id);
+                    "Invalid transport companion declaration: " + id);
             }
             for (var option : options.entrySet()) {
-                if (option.getKey() == null || !option.getKey().matches("[a-z][a-z0-9-]*")
-                        || option.getValue() == null) {
+                if (option.getKey() == null || !IDENTIFIER.matcher(option.getKey()).matches()
+                    || option.getValue() == null) {
                     throw new IllegalArgumentException(
-                            "Invalid transport option declaration: " + id);
+                        "Invalid transport option declaration: " + id);
                 }
             }
         }

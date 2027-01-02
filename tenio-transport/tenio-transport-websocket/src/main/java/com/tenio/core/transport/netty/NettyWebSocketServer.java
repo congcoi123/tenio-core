@@ -32,6 +32,7 @@ import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.util.concurrent.DefaultThreadFactory;
+import io.netty.util.concurrent.Future;
 import java.net.SocketAddress;
 import java.util.ArrayList;
 import java.util.List;
@@ -96,7 +97,9 @@ public final class NettyWebSocketServer {
      */
     public void bind(String address, int port) throws InterruptedException {
         if (serverWebSockets.isEmpty()) {
-            serverWebSockets.add(bootstrap.bind(address, port).sync().channel());
+            var binding = bootstrap.bind(address, port);
+            serverWebSockets.add(binding.channel());
+            binding.sync();
         }
     }
 
@@ -128,10 +131,18 @@ public final class NettyWebSocketServer {
 
     /** Stops acceptance before child connections are retired. */
     public void stopAccepting() {
+        if (!stopAccepting(shutdownDeadline())) {
+            throw new IllegalStateException("WebSocket listener close exceeded its deadline");
+        }
+    }
+
+    boolean stopAccepting(long deadline) {
+        boolean stopped = true;
         for (Channel socket : serverWebSockets) {
-            socket.close().awaitUninterruptibly();
+            stopped &= await(socket.close(), deadline);
         }
         serverWebSockets.clear();
+        return stopped;
     }
 
     /**
@@ -145,14 +156,35 @@ public final class NettyWebSocketServer {
 
     /** Closes listener sockets and both event-loop groups. */
     public void shutdown() {
-        stopAccepting();
-        if (webSocketAcceptors != null) {
-            webSocketAcceptors.shutdownGracefully(0, SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                    .awaitUninterruptibly(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        long deadline = shutdownDeadline();
+        boolean listenerStopped = stopAccepting(deadline);
+        boolean groupsStopped = shutdownGroups(deadline);
+        if (!listenerStopped || !groupsStopped) {
+            throw new IllegalStateException("WebSocket shutdown exceeded its deadline");
         }
-        if (webSocketWorkers != null) {
-            webSocketWorkers.shutdownGracefully(0, SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                    .awaitUninterruptibly(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        }
+    }
+
+    boolean shutdownGroups(long deadline) {
+        var acceptors = initiateShutdown(webSocketAcceptors, deadline);
+        var workers = initiateShutdown(webSocketWorkers, deadline);
+        boolean acceptorsStopped = await(acceptors, deadline);
+        return await(workers, deadline) && acceptorsStopped;
+    }
+
+    private static Future<?> initiateShutdown(EventLoopGroup group, long deadline) {
+        return group == null ? null : group.shutdownGracefully(0, remaining(deadline), TimeUnit.NANOSECONDS);
+    }
+
+    static long shutdownDeadline() {
+        return System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS);
+    }
+
+    static boolean await(Future<?> operation, long deadline) {
+        return operation == null || operation.awaitUninterruptibly(remaining(deadline), TimeUnit.NANOSECONDS)
+                && operation.isSuccess();
+    }
+
+    private static long remaining(long deadline) {
+        return Math.max(0, deadline - System.nanoTime());
     }
 }

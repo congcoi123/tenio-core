@@ -51,13 +51,14 @@ public final class AutoRemoveRoomTask extends SystemLogger {
     Iterator<Room> iterator = roomManager.getSnapshotRoomsList().listIterator();
     while (iterator.hasNext()) {
       Room room = iterator.next();
+      var state = room.getState();
       if (room.getRoomRemoveMode() == RoomRemoveMode.WHEN_EMPTY && room.isSnapshotEmpty()
-              && room.getState() != null && room.getState().isIdle()) {
+              && state != null && state.isIdle()) {
         if (isDebugEnabled()) {
           debug("AUTO REMOVE ROOM", "Room ", room.getId(),
               " is going to be forced to remove by the cleaning task");
         }
-        Server.getInstance().getApi().removeRoom(room, RoomRemoveMode.WHEN_EMPTY);
+        Server.getInstance().removeIdleRoom(room);
       }
     }
   }

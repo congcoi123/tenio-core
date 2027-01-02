@@ -96,33 +96,6 @@ class JettyHttpTest {
   }
 
   /**
-   * Tests isActivated() throws UnsupportedOperationException.
-   */
-  @Test
-  @DisplayName("Test isActivated() throws UnsupportedOperationException")
-  void testIsActivatedThrows() {
-    assertThrows(UnsupportedOperationException.class, () -> service.isActivated());
-  }
-
-  /**
-   * Tests setName() throws UnsupportedOperationException.
-   */
-  @Test
-  @DisplayName("Test setName() throws UnsupportedOperationException")
-  void testSetNameThrows() {
-    assertThrows(UnsupportedOperationException.class, () -> service.setName("x"));
-  }
-
-  /**
-   * Tests get name.
-   */
-  @Test
-  @DisplayName("Test getName() returns 'jetty-http-worker'")
-  void testGetName() {
-    assertEquals("jetty-http-worker", service.getName());
-  }
-
-  /**
    * Tests getMaximumStartingTimeInMilliseconds() returns 0.
    */
   @Test

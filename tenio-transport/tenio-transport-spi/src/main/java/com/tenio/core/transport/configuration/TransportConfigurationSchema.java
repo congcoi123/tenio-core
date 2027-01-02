@@ -71,7 +71,7 @@ public interface TransportConfigurationSchema {
      * Validates an enabled endpoint's options with its enabled companion's options.
      * Both maps are immutable and already normalized by their respective schemas.
      *
-     * @param options this provider's canonical options
+     * @param options     this provider's canonical options
      * @param peerOptions companion provider's canonical options
      * @throws IllegalArgumentException if the requested combination is invalid
      */
@@ -85,7 +85,7 @@ public interface TransportConfigurationSchema {
      * applicable, the explicitly selected companion's normalized options. Non-datagram schemas
      * are never asked for a datagram receive limit.
      *
-     * @param options this provider's immutable canonical options
+     * @param options     this provider's immutable canonical options
      * @param peerOptions immutable canonical options of the selected companion, or empty if absent
      * @return positive maximum payload size in bytes
      * @throws IllegalArgumentException if no datagram receive limit is defined or the options are invalid

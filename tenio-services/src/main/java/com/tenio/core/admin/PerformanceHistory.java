@@ -432,12 +432,24 @@ public final class PerformanceHistory extends SystemLogger implements AutoClosea
      */
     @Override
     public void close() {
+        close(TimeUnit.MILLISECONDS.toNanos(WRITER_JOIN_MILLIS));
+    }
+
+    /**
+     * Stops sampling and drains export within the remaining shutdown time.
+     *
+     * @param maximumWaitNanos maximum time to wait for the writer
+     */
+    public void close(long maximumWaitNanos) {
         synchronized (this) {
             closing = true;
         }
         writer.interrupt();
         try {
-            writer.join(WRITER_JOIN_MILLIS);
+            long wait = Math.min(TimeUnit.MILLISECONDS.toNanos(WRITER_JOIN_MILLIS), maximumWaitNanos);
+            if (wait > 0) {
+                TimeUnit.NANOSECONDS.timedJoin(writer, wait);
+            }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         }

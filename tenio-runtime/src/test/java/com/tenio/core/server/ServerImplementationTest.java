@@ -33,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -391,7 +392,7 @@ class ServerImplementationTest {
     order.verify(network).start();
     order.verify(jobs).start();
     order.verify(jobs).shutdown();
-    order.verify(network).shutdown();
+    order.verify(network).shutdown(anyLong());
     verify(jobs).shutdown();
   }
 
@@ -497,7 +498,7 @@ class ServerImplementationTest {
     replaceField(server, "namedStreamListeners", plans);
     server.startNamedStreams();
     verify(network).openNamedStreams(plans);
-    verify(network, never()).shutdown();
+    verify(network, never()).shutdown(anyLong());
   }
 
   /**
@@ -519,8 +520,8 @@ class ServerImplementationTest {
     replaceField(server, "namedStreamListeners", plans);
     assertSame(failure, assertThrows(IllegalStateException.class, server::startNamedStreams));
     verify(network).openNamedStreams(plans);
-    verify(network).shutdown();
-    verify(processor).shutdown();
+    verify(network).shutdown(anyLong());
+    verify(processor).shutdown(anyLong());
   }
 
 }

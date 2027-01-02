@@ -25,81 +25,168 @@ THE SOFTWARE.
 package com.tenio.core.transport.api;
 
 import com.tenio.core.transport.capability.TransportCapabilities;
+
 import java.net.SocketAddress;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Physical client connection metadata, independent of a particular transport library.
+ * Framework-owned physical connection facade with an idempotent close lifecycle.
  *
  * @since 2.0.0
  */
-public interface ClientConnection {
-  /**
-   * Identifies this physical connection.
-   *
-   * @return stable physical connection identifier
-   */
-  String id();
-  /**
-   * Identifies the owning transport provider.
-   *
-   * @return identifier of the owning transport provider
-   */
-  String providerId();
-  /**
-   * Exposes the underlying transport.
-   *
-   * @return underlying physical transport connection
-   */
-  TransportConnection transportConnection();
-  /**
-   * Describes the available transport capabilities.
-   *
-   * @return supported transport capabilities
-   */
-  TransportCapabilities capabilities();
-  /**
-   * Looks up the remote address.
-   *
-   * @return remote address if reported
-   */
-  Optional<SocketAddress> remoteAddress();
-  /**
-   * Reports the current lifecycle state.
-   *
-   * @return current lifecycle state
-   */
-  State state();
-  /**
-   * Records when the facade was created.
-   *
-   * @return creation timestamp
-   */
-  Instant createdAt();
-  /**
-   * Records when closure completed.
-   *
-   * @return closure timestamp, if closed
-   */
-  Optional<Instant> closedAt();
-  /**
-   * Initiates or observes closure of this physical connection.
-   *
-   * @return completion of the idempotent physical close operation
-   */
-  CompletionStage<Void> closeAsync();
+public final class ClientConnection {
 
-  /**
-   * Connection lifecycle states used to reject work after closing begins.
-   */
-  enum State {
-    /** Accepting traffic. */
-    OPEN,
-    /** Closing; new traffic is rejected. */
-    CLOSING,
-    /** Close operation finished. */
-    CLOSED
-  }
+    private final String providerId;
+    private final TransportConnection transportConnection;
+    private final Instant createdAt;
+    private final AtomicReference<CompletionStage<Void>> closeStage;
+    private volatile Instant closedAt;
+
+    /**
+     * Creates the physical connection facade.
+     *
+     * @param providerId          owning provider identifier
+     * @param transportConnection underlying transport
+     */
+    public ClientConnection(String providerId, TransportConnection transportConnection) {
+        this.providerId = Objects.requireNonNull(providerId, "providerId").trim();
+        if (this.providerId.isEmpty()) {
+            throw new IllegalArgumentException("Provider ID cannot be blank");
+        }
+        this.transportConnection = Objects.requireNonNull(transportConnection, "transportConnection");
+        this.createdAt = Instant.now();
+        this.closeStage = new AtomicReference<>();
+    }
+
+    /**
+     * Identifies this physical connection.
+     *
+     * @return stable physical connection identifier
+     */
+    public String id() {
+        return transportConnection.id().value();
+    }
+
+    /**
+     * Identifies the owning transport provider.
+     *
+     * @return identifier of the owning transport provider
+     */
+    public String providerId() {
+        return providerId;
+    }
+
+    /**
+     * Exposes the underlying transport.
+     *
+     * @return underlying physical transport connection
+     */
+    public TransportConnection transportConnection() {
+        return transportConnection;
+    }
+
+    /**
+     * Describes the available transport capabilities.
+     *
+     * @return supported transport capabilities
+     */
+    public TransportCapabilities capabilities() {
+        return transportConnection.capabilities();
+    }
+
+    /**
+     * Looks up the remote address.
+     *
+     * @return remote address if reported
+     */
+    public Optional<SocketAddress> remoteAddress() {
+        return transportConnection.remoteAddress();
+    }
+
+    /**
+     * Reports the current lifecycle state.
+     *
+     * @return current lifecycle state
+     */
+    public State state() {
+        if (closedAt != null) {
+            return State.CLOSED;
+        }
+        return closeStage.get() == null ? State.OPEN : State.CLOSING;
+    }
+
+    /**
+     * Records when the facade was created.
+     *
+     * @return creation timestamp
+     */
+    public Instant createdAt() {
+        return createdAt;
+    }
+
+    /**
+     * Records when closure completed.
+     *
+     * @return closure timestamp, if closed
+     */
+    public Optional<Instant> closedAt() {
+        return Optional.ofNullable(closedAt);
+    }
+
+    /**
+     * Initiates or observes closure of this physical connection.
+     *
+     * @return completion of the idempotent physical close operation
+     */
+    public CompletionStage<Void> closeAsync() {
+        CompletionStage<Void> existing = closeStage.get();
+        if (existing != null) {
+            return existing;
+        }
+        CompletableFuture<Void> result = new CompletableFuture<>();
+        CompletionStage<Void> observation = result.minimalCompletionStage();
+        if (!closeStage.compareAndSet(null, observation)) {
+            return closeStage.get();
+        }
+        try {
+            transportConnection.closeAsync().whenComplete((ignored, failure) ->
+                finishClose(result, failure));
+        } catch (Throwable failure) {
+            finishClose(result, failure);
+        }
+        return observation;
+    }
+
+    private void finishClose(CompletableFuture<Void> result, Throwable failure) {
+        closedAt = Instant.now();
+        if (failure == null) {
+            result.complete(null);
+        } else {
+            result.completeExceptionally(failure);
+        }
+    }
+
+    /**
+     * Connection lifecycle states used to reject work after closing begins.
+     */
+    public enum State {
+
+        /**
+         * Accepting traffic.
+         */
+        OPEN,
+        /**
+         * Closing; new traffic is rejected.
+         */
+        CLOSING,
+        /**
+         * Close operation finished.
+         */
+        CLOSED
+    }
 }

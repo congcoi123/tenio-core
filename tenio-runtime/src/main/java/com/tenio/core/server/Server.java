@@ -49,6 +49,7 @@ import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.manager.ChannelManager;
 import com.tenio.core.entity.manager.PlayerManager;
+import com.tenio.core.entity.Room;
 import com.tenio.core.entity.manager.RoomManager;
 import com.tenio.core.entity.replication.StateReplication;
 import com.tenio.core.entity.replication.implement.DefaultStateReplication;
@@ -85,6 +86,7 @@ import java.awt.GraphicsEnvironment;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -92,6 +94,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
@@ -105,6 +108,9 @@ public final class Server extends SystemLogger {
      * Separate the command name from the rest of the input.
      */
     private static final int COMMAND_SPLIT_LIMIT = 2;
+
+    /** Maximum combined wait for framework-managed shutdown drains. */
+    private static final long SHUTDOWN_BUDGET_SECONDS = 10;
 
     private final EventManager eventManager;
     private ClusterActivation cluster;
@@ -140,7 +146,7 @@ public final class Server extends SystemLogger {
         eventManager = new EventManager();
         roomManager = new RoomManager(eventManager);
         playerManager = new PlayerManager(eventManager);
-        channelManager = new ChannelManager(eventManager);
+        channelManager = new ChannelManager(eventManager, playerManager);
         datagramChannelManager = new DatagramChannelManager();
         network = new Network(eventManager);
         serverApi = new RuntimeServerApi(this);
@@ -260,8 +266,7 @@ public final class Server extends SystemLogger {
 
         // Put the current configurations to the logger
         if (isInfoEnabled()) {
-            var rendered = configuration.toString();
-            info("CONFIGURATION", source == null ? rendered : source.formatStartupLog(rendered));
+            info("CONFIGURATION", ConfigurationSource.startupLog(configuration, source));
         }
 
         this.configuration = configuration;
@@ -475,11 +480,12 @@ public final class Server extends SystemLogger {
         // No RUNNING notification or fallback after an explicitly requested bind fails.
         if (stopping.compareAndSet(false, true)) {
             try {
+                long deadline = shutdownDeadline();
                 var cleanup = new Cleanup(failure);
                 if (cluster != null) {
                     cleanup.attempt(() -> cluster.abort(failure));
                 }
-                shutdownServices(cleanup);
+                shutdownServices(cleanup, deadline);
             } finally {
                 stopped.countDown();
             }
@@ -699,24 +705,33 @@ public final class Server extends SystemLogger {
     }
 
     private void stopServer() {
+        long deadline = shutdownDeadline();
         var cleanup = new Cleanup();
         if (clientCommandManager != null) {
-            cleanup.attempt(clientCommandManager::stopDispatching);
+            cleanup.attempt(() -> clientCommandManager.stopDispatching(Duration.ofNanos(remainingShutdown(deadline))));
         }
         cleanup.attempt(() -> eventManager.emit(ServerEvent.SERVER_TEARDOWN, serverName));
-        shutdownServices(cleanup);
+        shutdownServices(cleanup, deadline);
         cleanup.finishUnchecked();
         if (isInfoEnabled()) {
             info(serverName, "STATE", "STOPPED");
         }
     }
 
-    private void shutdownServices(Cleanup cleanup) {
+    private static long shutdownDeadline() {
+        return System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_BUDGET_SECONDS);
+    }
+
+    private static long remainingShutdown(long deadline) {
+        return Math.max(0, deadline - System.nanoTime());
+    }
+
+    private void shutdownServices(Cleanup cleanup, long deadline) {
         if (cluster != null) {
             cleanup.attempt(cluster::close);
             cluster = null;
         }
-        cleanup.attempt(() -> connectionLifecycle.shutdown());
+        cleanup.attempt(() -> connectionLifecycle.shutdown(deadline));
         if (adminWindow != null) {
             cleanup.attempt(adminWindow::close);
         }
@@ -728,7 +743,7 @@ public final class Server extends SystemLogger {
             recoveryManager = null;
         }
         if (performanceHistory != null) {
-            cleanup.attempt(performanceHistory::close);
+            cleanup.attempt(() -> performanceHistory.close(remainingShutdown(deadline)));
             performanceHistory = null;
         }
         cleanup.attempt(() -> {
@@ -741,11 +756,11 @@ public final class Server extends SystemLogger {
             cleanup.attempt(stateReplication::close);
             stateReplication = null;
         }
-        cleanup.attempt(() -> network.shutdown());
+        cleanup.attempt(() -> network.shutdown(deadline));
         cleanup.attempt(() -> {
             var connectionManager = network.getConnectionManager();
             if (connectionManager != null && connectionManager.getOperationalHistory() != null) {
-                connectionManager.getOperationalHistory().close();
+                connectionManager.getOperationalHistory().close(remainingShutdown(deadline));
             }
         });
         cleanup.attempt(() -> playerLifecycle.shutdown(playerManager.getSnapshotPlayersList()));
@@ -753,7 +768,7 @@ public final class Server extends SystemLogger {
             cleanup.attempt(clientCommandManager::clear);
         }
         if (systemCommandManager != null) {
-            cleanup.attempt(systemCommandManager::shutdown);
+            cleanup.attempt(() -> systemCommandManager.shutdown(remainingShutdown(deadline)));
         }
     }
 
@@ -773,6 +788,15 @@ public final class Server extends SystemLogger {
      */
     public void expireIdlePlayer(Player player) {
         serverApi.expireIdlePlayer(player);
+    }
+
+    /**
+     * Revalidates a room selected by the idle scanner before retiring it.
+     *
+     * @param room candidate from the scanner snapshot
+     */
+    public void removeIdleRoom(Room room) {
+        serverApi.removeIdleRoom(room);
     }
 
     /**

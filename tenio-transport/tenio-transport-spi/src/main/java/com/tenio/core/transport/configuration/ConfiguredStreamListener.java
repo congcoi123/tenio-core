@@ -25,6 +25,7 @@ THE SOFTWARE.
 package com.tenio.core.transport.configuration;
 
 import com.tenio.core.transport.api.DrainableStreamTransportProvider;
+
 import java.net.InetSocketAddress;
 import java.util.Objects;
 
@@ -32,31 +33,38 @@ import java.util.Objects;
  * A validated, provider-selected reliable stream listener. The capacity bounds
  * Core admission independently of provider-specific socket resources.
  *
- * @param provider discovered implementation with bounded graceful drain
- * @param config observed bind request and canonical provider-owned attributes
+ * @param provider       discovered implementation with bounded graceful drain
+ * @param config         observed bind request and canonical provider-owned attributes
  * @param maxConnections maximum admitted physical routes
  * @since 2.0.0
  */
 public record ConfiguredStreamListener(DrainableStreamTransportProvider provider,
                                        TransportServerConfig config, int maxConnections) {
 
-    /** Default bound on admitted connections. */
+    /**
+     * Default bound on admitted connections.
+     */
     public static final int DEFAULT_CONNECTIONS = 2048;
 
-    /** Maximum supported configured admission bound. */
+    /**
+     * Maximum supported configured admission bound.
+     */
     public static final int MAX_CONNECTIONS = 65_535;
 
-    /** Validates the configured listener without constructing a transport server. */
+    /**
+     * Validates the configured listener without constructing a transport server.
+     */
     public ConfiguredStreamListener {
         Objects.requireNonNull(provider, "provider");
         Objects.requireNonNull(config, "config");
+        var capabilities = Objects.requireNonNull(provider.capabilities(), "provider capabilities");
         if (config.port() == 0 || new InetSocketAddress(config.bindAddress(), config.port()).isUnresolved()
-                || maxConnections < 1 || maxConnections > MAX_CONNECTIONS
-                || !provider.capabilities().reliableOrderedStream()
-                || !provider.capabilities().bidirectionalStreams()
-                || provider.capabilities().multipleStreams()
-                || provider.capabilities().unidirectionalStreams()
-                || provider.capabilities().unreliableDatagrams()) {
+            || maxConnections < 1 || maxConnections > MAX_CONNECTIONS
+            || !capabilities.reliableOrderedStream()
+            || !capabilities.bidirectionalStreams()
+            || capabilities.multipleStreams()
+            || capabilities.unidirectionalStreams()
+            || capabilities.unreliableDatagrams()) {
             throw new IllegalArgumentException("Invalid configured single-stream listener");
         }
     }

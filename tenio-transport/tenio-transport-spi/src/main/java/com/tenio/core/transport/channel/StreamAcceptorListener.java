@@ -34,7 +34,7 @@ public interface StreamAcceptorListener {
     /**
      * Called when a remote stream is accepted. Callbacks may be concurrent.
      *
-     * @param stream accepted stream
+     * @param stream    accepted stream
      * @param direction stream direction from the local endpoint's perspective
      */
     void onStream(ReliableStream stream, StreamDirection direction);

@@ -531,7 +531,8 @@ independently, with its existing storage behavior.
 ## Room role switching
 
 A room owns the membership, participant slots and spectator capacity of its
-original Player instances. Use `Room.switchParticipantToSpectator(player)` to
+original Player instances. Repeating a switch to the current role retains the
+existing slot. A spectator has no participant slot. Use `Room.switchParticipantToSpectator(player)` to
 release a participant slot, or `Room.switchSpectatorToParticipant(player, targetSlot)`
 to reserve one. The overload without a target slot selects a free slot automatically.
 A direct Room call completes successfully or throws `SwitchedPlayerRoleInRoomException`;

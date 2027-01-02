@@ -631,8 +631,9 @@ to interpret them:
 
 Use unique keys; the application must check required values and ranges.
 XML-escape characters such as `&` and `<`. Do not put database passwords,
-tokens or production credentials in XML or command-line extension overrides;
-the effective configuration can be logged. Supply secrets via the hosting
+tokens or production credentials in XML or command-line extension overrides.
+Core startup diagnostics show known settings and override keys. Extension values
+are omitted. Supply secrets via the hosting
 application's secret configuration mechanism.
 
 The customization comment in the complete example refers to dependency

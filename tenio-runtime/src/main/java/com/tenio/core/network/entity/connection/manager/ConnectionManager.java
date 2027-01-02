@@ -42,7 +42,6 @@ import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueue
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.security.filter.ConnectionFilter;
 import com.tenio.core.transport.api.ClientConnection;
-import com.tenio.core.transport.api.ProviderClientConnection;
 import com.tenio.core.transport.binding.ConnectionBinding;
 import com.tenio.core.transport.channel.DatagramSender;
 import com.tenio.core.transport.staging.StreamPacketEndpoint.ApplicationConnection;
@@ -144,7 +143,7 @@ public final class ConnectionManager extends AbstractManager {
     }
     String address = remote.getAddress().getHostAddress();
     var connection = ManagedConnection.newProviderStream(route, remote, scope);
-    var provider = new ProviderClientConnection(providerId, new StreamConnectionAdapter(route, remote));
+    var provider = new ClientConnection(providerId, new StreamConnectionAdapter(route, remote));
     if (!validateAddress(provider, address)) {
       return null;
     }

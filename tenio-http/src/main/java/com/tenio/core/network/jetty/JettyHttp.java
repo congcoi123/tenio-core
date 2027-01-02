@@ -61,6 +61,9 @@ public final class JettyHttp extends SystemLogger implements HttpService {
      */
     private static final int MINIMUM_THREADS = 8;
 
+    /** Name of the provider-owned worker pool. */
+    private static final String WORKER_NAME = "jetty-http-worker";
+
     private final AtomicBoolean stopping;
     private String bindAddress;
     private Server server;
@@ -82,7 +85,7 @@ public final class JettyHttp extends SystemLogger implements HttpService {
 
     private void setup() {
         var threadPool = new QueuedThreadPool(Math.max(threadPoolSize, MINIMUM_MAX_THREADS), MINIMUM_THREADS);
-        threadPool.setName(getName());
+        threadPool.setName(WORKER_NAME);
         threadPool.setDaemon(true);
         var preparedServer = new Server(threadPool);
         // A fixed small selector budget does not depend on the machine's processor count.
@@ -193,35 +196,6 @@ public final class JettyHttp extends SystemLogger implements HttpService {
             throw new IllegalArgumentException("HTTP bind address required");
         }
         bindAddress = address;
-    }
-
-    /**
-     * Does not expose a separate activation query.
-     *
-     * @return never returns normally
-     * @throws UnsupportedOperationException because lifecycle is coordinated by the runtime
-     */
-    public boolean isActivated() {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Returns the provider worker name.
-     *
-     * @return Jetty HTTP worker name
-     */
-    public String getName() {
-        return "jetty-http-worker";
-    }
-
-    /**
-     * Rejects attempts to rename the provider worker.
-     *
-     * @param name requested worker name
-     * @throws UnsupportedOperationException because the name is fixed
-     */
-    public void setName(String name) {
-        throw new UnsupportedOperationException();
     }
 
     @Override

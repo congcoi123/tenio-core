@@ -24,9 +24,10 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.api;
 
+import com.tenio.core.transport.channel.DatagramSender;
+
 import java.io.IOException;
 import java.net.SocketAddress;
-import com.tenio.core.transport.channel.DatagramSender;
 
 /**
  * Bound connectionless endpoint. The provider owns physical channels and workers.
@@ -34,56 +35,68 @@ import com.tenio.core.transport.channel.DatagramSender;
  * @since 2.0.0
  */
 public interface BoundDatagramListener extends AutoCloseable {
-    /**
-     * Observes complete datagrams without exposing provider socket types.
-     *
-     * @since 2.0.0
-     */
-    interface Listener {
-        /**
-         * Accounts for bytes received before filtering.
-         * @param bytes observed byte count
-         */
-        void received(int bytes);
-
-        /** Accounts for an oversized or capacity-rejected packet. */
-        void dropped();
-
-        /**
-         * Delivers an owned complete packet and its shared return route.
-         * @param sender provider-owned return route
-         * @param peer observed remote address
-         * @param bytes complete packet
-         */
-        void packet(DatagramSender sender, SocketAddress peer, byte[] bytes);
-
-        /**
-         * Reports an ingress failure, without packet contents.
-         * @param failure observed exception
-         */
-        void failed(Exception failure);
-    }
 
     /**
      * Reports the actual bound address.
+     *
      * @return observed address, while bound
      * @throws IOException if the address cannot be retrieved
      */
     SocketAddress localAddress() throws IOException;
 
-    /** Starts dispatch after the runtime's subscriptions are ready. */
+    /**
+     * Starts dispatch after the runtime's subscriptions are ready.
+     */
     void activate();
 
     /**
      * Returns the number of bound physical channels for diagnostics.
+     *
      * @return bound channel count
      */
     int channelCount();
 
     /**
      * Stops dispatch and releases the endpoint.
+     *
      * @throws IOException if shutdown fails
      */
     @Override
     void close() throws IOException;
+
+    /**
+     * Observes complete datagrams without exposing provider socket types.
+     *
+     * @since 2.0.0
+     */
+    interface Listener {
+
+        /**
+         * Accounts for bytes received before filtering.
+         *
+         * @param bytes observed byte count
+         */
+        void received(int bytes);
+
+        /**
+         * Accounts for an oversized or capacity-rejected packet.
+         */
+        void dropped();
+
+        /**
+         * Delivers an owned complete packet and its shared return route.
+         *
+         * @param sender provider-owned return route
+         * @param peer   observed remote address
+         * @param bytes  complete packet
+         */
+        void packet(DatagramSender sender, SocketAddress peer, byte[] bytes);
+
+        /**
+         * Reports an ingress failure, without packet contents.
+         *
+         * @param failure observed exception
+         */
+        void failed(Exception failure);
+    }
 }

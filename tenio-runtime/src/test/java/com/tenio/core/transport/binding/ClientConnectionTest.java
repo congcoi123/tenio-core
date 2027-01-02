@@ -33,7 +33,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.tenio.core.transport.api.ProviderClientConnection;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.TransportConnection;
 import java.io.IOException;
@@ -45,11 +44,11 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 /**
- * Exercises default client connection behavior through {@code
+ * Exercises framework-owned client connection behavior through {@code
  * cancellingAnObservationCannotCompleteThePhysicalCloseEarly}, {@code
  * reentrantDelegateCloseObservesOnePublishedStage}, {@code terminalFailureIsRetainedForRepeatedCallers}.
  */
-class ProviderClientConnectionTest {
+class ClientConnectionTest {
 
     /**
      * Future wait seconds for this fixture.
@@ -59,7 +58,7 @@ class ProviderClientConnectionTest {
     /**
      * Creates a test instance for JUnit.
      */
-    ProviderClientConnectionTest() {
+    ClientConnectionTest() {
     }
 
   /**
@@ -72,7 +71,7 @@ class ProviderClientConnectionTest {
     TransportConnection transport = mock(TransportConnection.class);
     CompletableFuture<Void> physicalClose = new CompletableFuture<>();
     when(transport.closeAsync()).thenReturn(physicalClose);
-    var connection = new ProviderClientConnection("test", transport);
+    var connection = new ClientConnection("test", transport);
 
     assertEquals(ClientConnection.State.OPEN, connection.state());
     var close = connection.closeAsync();
@@ -97,7 +96,7 @@ class ProviderClientConnectionTest {
   @Test
   void reentrantDelegateCloseObservesOnePublishedStage() {
     TransportConnection transport = mock(TransportConnection.class);
-    var connection = new ProviderClientConnection("test", transport);
+    var connection = new ClientConnection("test", transport);
     var nested = new AtomicReference<CompletionStage<Void>>();
     when(transport.closeAsync()).thenAnswer(invocation -> {
       assertEquals(ClientConnection.State.CLOSING, connection.state());
@@ -121,7 +120,7 @@ class ProviderClientConnectionTest {
     TransportConnection transport = mock(TransportConnection.class);
     IOException error = new IOException("synthetic transport failure");
     when(transport.closeAsync()).thenReturn(CompletableFuture.failedFuture(error));
-    var connection = new ProviderClientConnection("test", transport);
+    var connection = new ClientConnection("test", transport);
 
     var close = connection.closeAsync();
 

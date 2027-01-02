@@ -55,7 +55,6 @@ public final class NioTcpStreamTransportProvider implements DrainableStreamTrans
 
     @Override
     public NioTcpTransportServer createServer(TransportServerConfig config) {
-        return new NioTcpTransportServer(Objects.requireNonNull(config, "config"),
-                NioTcpStreamConnection::new);
+        return new NioTcpTransportServer(Objects.requireNonNull(config, "config"));
     }
 }

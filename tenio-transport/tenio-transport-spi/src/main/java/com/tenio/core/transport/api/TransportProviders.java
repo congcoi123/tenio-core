@@ -24,8 +24,12 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.api;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.ServiceLoader;
+import java.util.function.Function;
+import java.util.regex.Pattern;
 
 /**
  * Discovers transport factories from the application class loader without binding listeners.
@@ -34,6 +38,9 @@ import java.util.ServiceLoader;
  * @since 2.0.0
  */
 public final class TransportProviders {
+
+    /** Canonical identifier format used by all discovered transport providers. */
+    private static final Pattern PROVIDER_ID = Pattern.compile("[a-z][a-z0-9-]*");
 
     private TransportProviders() {
     }
@@ -45,36 +52,73 @@ public final class TransportProviders {
      * @return registry containing discovered provider factories
      * @throws IllegalArgumentException if two providers declare the same identifier
      */
-    public static TransportRegistry discover(ClassLoader loader) {
+    public static TransportProviderRegistry discover(ClassLoader loader) {
         var registry = new TransportProviderRegistry();
-        for (var provider : ServiceLoader.load(TransportProvider.class,
-                Objects.requireNonNull(loader, "loader"))) {
-            if (provider.id() == null || !provider.id().matches("[a-z][a-z0-9-]*")) {
-                throw new IllegalArgumentException("Invalid transport provider identifier");
-            }
-            registry.register(provider);
-        }
+        discoverFactories(loader, TransportProvider.class, TransportProvider::id, "transport")
+                .forEach(registry::registerDiscovered);
         return registry;
+    }
+
+    /**
+     * Discovers connectionless listener factories without opening resources.
+     *
+     * @param loader application class loader
+     * @return immutable index of datagram providers
+     * @throws IllegalArgumentException if a provider identifier is invalid or duplicated
+     */
+    public static Map<String, DatagramListenerProvider> discoverDatagrams(ClassLoader loader) {
+        return discoverFactories(loader, DatagramListenerProvider.class, DatagramListenerProvider::id, "datagram");
+    }
+
+    /**
+     * Discovers reliable message listener factories without opening resources.
+     *
+     * @param loader application class loader
+     * @return immutable index of message providers
+     * @throws IllegalArgumentException if a provider identifier is invalid or duplicated
+     */
+    public static Map<String, MessageListenerProvider> discoverMessages(ClassLoader loader) {
+        return discoverFactories(loader, MessageListenerProvider.class, MessageListenerProvider::id, "message");
+    }
+
+    private static <P> Map<String, P> discoverFactories(ClassLoader loader, Class<P> contract,
+                                                       Function<P, String> identifier, String kind) {
+        var providers = new LinkedHashMap<String, P>();
+        for (P provider : ServiceLoader.load(contract, Objects.requireNonNull(loader, "loader"))) {
+            var id = identifier.apply(provider);
+            if (id == null || !PROVIDER_ID.matcher(id).matches()) {
+                throw new IllegalArgumentException("Invalid " + kind + " provider identifier");
+            }
+            if (providers.putIfAbsent(id, provider) != null) {
+                String message = TransportProvider.class.equals(contract)
+                        ? "A transport provider is already registered: " + id
+                        : "Duplicate " + kind + " provider: " + id;
+                throw new IllegalArgumentException(message);
+            }
+        }
+        return Map.copyOf(providers);
     }
 
     /**
      * Resolves the stream provider required by a configured listener. The caller does
      * not instantiate or name a provider implementation class.
      *
-     * @param registry available provider factories
+     * @param registry   available provider factories
      * @param identifier requested provider identity
      * @return explicitly selected drainable stream provider
      * @throws IllegalArgumentException if the provider is missing or incompatible
      */
     public static DrainableStreamTransportProvider requireDrainableStream(
-            TransportRegistry registry, String identifier) {
+        TransportProviderRegistry registry, String identifier) {
         var provider = registry.find(identifier).orElseThrow(() ->
-                new IllegalArgumentException("Transport provider not installed: " + identifier));
-        if (!(provider instanceof DrainableStreamTransportProvider stream)
-                || !stream.capabilities().reliableOrderedStream()
-                || !stream.capabilities().bidirectionalStreams()) {
+            new IllegalArgumentException("Transport provider not installed: " + identifier));
+        if (!(provider instanceof DrainableStreamTransportProvider stream)) {
+            throw new IllegalArgumentException("Provider does not implement drainable byte streams: " + identifier);
+        }
+        var capabilities = stream.capabilities();
+        if (!capabilities.reliableOrderedStream() || !capabilities.bidirectionalStreams()) {
             throw new IllegalArgumentException("Provider does not implement drainable byte streams: "
-                    + identifier);
+                + identifier);
         }
         return stream;
     }

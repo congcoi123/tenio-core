@@ -133,11 +133,15 @@ public final class BinaryPacketEncoder extends SystemLogger {
     if (compressionThresholdBytes > 0 && binaries.length >= compressionThresholdBytes) {
       if (compressor != null) {
         try {
-          binaries = compressor.compress(binaries);
+          byte[] compressed = compressor.compress(binaries.clone());
+          if (compressed == null || compressed.length == 0) {
+            throw new IllegalStateException("Packet compression returned an empty payload");
+          }
+          binaries = compressed;
           needsCompressed = true;
-        } catch (Exception exception) {
+        } catch (Exception failure) {
           if (isErrorEnabled()) {
-            error(exception);
+            error("Packet compression failed: ", failure.getClass().getSimpleName());
           }
         }
       } else {

@@ -27,12 +27,10 @@ package example.tenio.canary;
 import com.tenio.core.transport.api.BoundMessageListener;
 import com.tenio.core.transport.api.ClientConnection;
 import com.tenio.core.transport.api.ConnectionId;
-import com.tenio.core.transport.api.ProviderClientConnection;
 import com.tenio.core.transport.api.MessageListenerProvider;
 import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.capability.TransportCapabilities;
 import com.tenio.core.transport.channel.DatagramChannel;
-import com.tenio.core.transport.channel.MessageListener;
 import com.tenio.core.transport.channel.ReliableMessageChannel;
 import com.tenio.core.transport.channel.StreamManager;
 import com.tenio.core.transport.configuration.TransportServerConfig;
@@ -176,7 +174,7 @@ public class ProbeMessageProvider implements MessageListenerProvider {
         }
 
         private void serve(Socket socket) {
-            ClientConnection connection = new ProviderClientConnection(provider, new Peer(socket, limit));
+            ClientConnection connection = new ClientConnection(provider, new Peer(socket, limit));
             Throwable failure = null;
             boolean observed = false;
             try {
@@ -252,9 +250,6 @@ public class ProbeMessageProvider implements MessageListenerProvider {
         @Override public Optional<ReliableMessageChannel> messages() { return Optional.of(this); }
         @Override public Optional<SocketAddress> remoteAddress() {
             return Optional.ofNullable(socket.getRemoteSocketAddress());
-        }
-        @Override public void setListener(MessageListener listener) {
-            throw new UnsupportedOperationException("The listener endpoint owns ingress");
         }
         @Override public boolean isWritable() { return !socket.isClosed(); }
         @Override public synchronized CompletionStage<Void> send(ByteBuffer message) {

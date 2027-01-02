@@ -200,6 +200,15 @@ public final class OperationalHistory extends SystemLogger implements AutoClosea
 
     @Override
     public void close() {
+        close(TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS));
+    }
+
+    /**
+     * Stops recording and drains export within the remaining shutdown time.
+     *
+     * @param maximumWaitNanos maximum time to wait for the writer
+     */
+    public void close(long maximumWaitNanos) {
         ThreadPoolExecutor drain;
         synchronized (this) {
             if (closed) {
@@ -217,7 +226,8 @@ public final class OperationalHistory extends SystemLogger implements AutoClosea
             drain.shutdown();
         }
         try {
-            if (!drain.awaitTermination(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            long wait = Math.min(TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS), maximumWaitNanos);
+            if (!drain.awaitTermination(wait, TimeUnit.NANOSECONDS)) {
                 lostExports.add(drain.shutdownNow().size());
             }
         } catch (InterruptedException interrupted) {

@@ -26,6 +26,10 @@ package com.tenio.core.event;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.implement.DefaultPlayer;
@@ -48,6 +52,38 @@ class EventManagerTest {
      */
     EventManagerTest() {
     }
+
+  /** Confirms event diagnostics never invoke application argument renderers. */
+  @Test
+  void diagnosticsDoNotRenderEventArguments() {
+    var manager = spy(new EventManager());
+    doReturn(true).when(manager).isDebugEnabled();
+    doReturn(true).when(manager).isTraceEnabled();
+    var argument = new UnrenderableArgument();
+    for (var event : new ServerEvent[]{ServerEvent.ROOM_CREATED_RESULT, ServerEvent.CONNECTION_REQUESTED,
+        ServerEvent.PLAYER_CONNECTION_RETRY, ServerEvent.DATAGRAM_CHANNEL_REQUEST_ACCESS,
+        ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER}) {
+      manager.on(event, args -> {
+        assertSame(argument, args[0]);
+        return argument;
+      });
+      manager.subscribe();
+      assertSame(argument, manager.emit(event, argument));
+    }
+    verify(manager).debugEvent(ServerEvent.ROOM_CREATED_RESULT.name());
+    verify(manager).trace(ServerEvent.RECEIVED_MESSAGE_FROM_PLAYER.name());
+  }
+
+  /** Fails if framework diagnostics attempt to render an application argument. */
+  private static final class UnrenderableArgument {
+    private UnrenderableArgument() {
+    }
+
+    @Override
+    public String toString() {
+      throw new AssertionError("Application argument rendered");
+    }
+  }
 
   private EventManager eventManager;
   private PlayerManager playerManager;

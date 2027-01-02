@@ -133,6 +133,8 @@ class ServerApiTest {
   @BeforeEach
   void initialization() {
     Mockito.lenient().when(server.getPlayerLifecycleManager()).thenReturn(Mockito.mock(PlayerLifecycleManager.class));
+    Mockito.lenient().when(server.getRoomManager()).thenReturn(roomManager);
+    Mockito.lenient().when(roomManager.beginJoin(Mockito.any(), Mockito.any())).thenReturn(true);
     serverApi = new RuntimeServerApi(server);
   }
 
@@ -637,7 +639,6 @@ class ServerApiTest {
     for (int i = 0; i < 5; i++) {
       var player = Mockito.mock(Player.class);
       room.addPlayer(player);
-      Mockito.when(player.isInRoom()).thenReturn(true);
       Mockito.when(player.getCurrentRoom()).thenReturn(Optional.of(room));
       playerList.add(player);
     }
@@ -648,6 +649,7 @@ class ServerApiTest {
       return null;
     }).when(room).computePlayers(Mockito.any());
 
+    Mockito.when(roomManager.beginRemoval(room)).thenReturn(true);
     serverApi.removeRoom(room, RoomRemoveMode.WHEN_EMPTY);
 
     Mockito.verify(eventManager, Mockito.times(1)).emit(ServerEvent.ROOM_WILL_BE_REMOVED, room,
@@ -660,7 +662,7 @@ class ServerApiTest {
           .emit(ServerEvent.PLAYER_AFTER_LEFT_ROOM, player, room,
               PlayerLeaveRoomMode.ROOM_REMOVED, PlayerLeftRoomResult.SUCCESS);
     });
-    Mockito.verify(roomManager).removeRoomById(room.getId());
+    Mockito.verify(roomManager).finishRemoval(room);
   }
 
   /**

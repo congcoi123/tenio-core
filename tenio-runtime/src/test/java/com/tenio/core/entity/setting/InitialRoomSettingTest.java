@@ -47,6 +47,13 @@ import org.junit.jupiter.api.Test;
  */
 class InitialRoomSettingTest {
 
+  /** Verifies diagnostic output does not render the password. */
+  @Test
+  void diagnosticDescriptionOmitsPassword() {
+    var setting = new InitialRoomSetting.Builder().setPassword("room-diagnostic-canary").build();
+    assertFalse(setting.toString().contains("room-diagnostic-canary"));
+  }
+
   /**
    * Creates a test instance for JUnit.
    */

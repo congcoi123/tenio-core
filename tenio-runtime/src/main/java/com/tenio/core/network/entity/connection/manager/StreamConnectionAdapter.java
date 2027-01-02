@@ -37,6 +37,9 @@ import java.util.concurrent.CompletionStage;
 /** Describes the exact managed stream route without exposing its physical I/O. */
 record StreamConnectionAdapter(ApplicationConnection route, SocketAddress peer)
     implements TransportConnection {
+  /** Immutable capabilities of the managed stream route. */
+  private static final TransportCapabilities CAPABILITIES = TransportCapabilities.reliableOrdered(false);
+
   @Override
   public ConnectionId id() {
     return route.id();
@@ -44,7 +47,7 @@ record StreamConnectionAdapter(ApplicationConnection route, SocketAddress peer)
 
   @Override
   public TransportCapabilities capabilities() {
-    return TransportCapabilities.reliableOrdered(false);
+    return CAPABILITIES;
   }
 
   @Override

@@ -33,6 +33,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.http.HttpServiceProvider;
@@ -44,6 +47,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -487,6 +491,29 @@ class NamedTransportConfigurationTest {
     assertFalse(config.toString().contains("NETWORK_WEBSOCKET"));
     assertFalse(config.toString().contains("NETWORK_HTTP"));
     assertFalse(source.description().contains("nio-udp"));
+  }
+
+  /**
+   * Verifies absent companion requirements are valid, while malformed and self-referencing
+   * declarations fail before binding. Discovery reads the optional requirement once.
+   */
+  @Test
+  void optionalCompanionMetadataIsValidatedOnce() {
+    var schema = mock(TransportConfigurationSchema.class);
+    when(schema.id()).thenReturn("probe");
+    when(schema.options()).thenReturn(Map.of());
+    when(schema.requiredPeerProvider()).thenReturn(Optional.empty());
+    assertSame(schema, TransportConfigurationSchemas.index(List.of(schema)).get("probe"));
+    verify(schema).requiredPeerProvider();
+
+    when(schema.requiredPeerProvider()).thenReturn(Optional.of("other-provider"));
+    assertSame(schema, TransportConfigurationSchemas.index(List.of(schema)).get("probe"));
+    when(schema.requiredPeerProvider()).thenReturn(Optional.of("probe"));
+    assertThrows(IllegalArgumentException.class, () -> TransportConfigurationSchemas.index(List.of(schema)));
+    when(schema.requiredPeerProvider()).thenReturn(Optional.of("INVALID"));
+    assertThrows(IllegalArgumentException.class, () -> TransportConfigurationSchemas.index(List.of(schema)));
+    when(schema.requiredPeerProvider()).thenReturn(null);
+    assertThrows(IllegalArgumentException.class, () -> TransportConfigurationSchemas.index(List.of(schema)));
   }
 
   /**

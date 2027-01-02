@@ -165,10 +165,21 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
 
     @Override
     public void shutdown() {
+        shutdown(System.nanoTime() + SHUTDOWN_TIMEOUT.toNanos());
+    }
+
+    /**
+     * Fences and drains admission within the shared server shutdown deadline.
+     *
+     * @param deadline monotonic time at which framework waits should cease
+     */
+    public void shutdown(long deadline) {
         if (clientCommandManager != null) {
-            clientCommandManager.stopDispatching();
+            clientCommandManager.stopDispatching(Duration.ofNanos(Math.max(0, deadline - System.nanoTime())));
         }
-        if (admission != null && !admission.close(SHUTDOWN_TIMEOUT)) {
+        var remaining = Duration.ofNanos(Math.max(0, deadline - System.nanoTime()));
+        var limit = remaining.compareTo(SHUTDOWN_TIMEOUT) < 0 ? remaining : SHUTDOWN_TIMEOUT;
+        if (admission != null && !admission.close(limit)) {
             if (isWarnEnabled()) {
                 warn("Admission shutdown timed out with " + admission.activeCount() + " active tasks");
             }
@@ -742,7 +753,7 @@ public final class ConnectionLifecycle extends AbstractManager implements Servic
             var player = playerManager.getPlayerByIdentity(connection.getName());
             if (player == null) {
                 if (isErrorEnabled()) {
-                    error(new IllegalArgumentException(String.format("Unable to find player for the connection: %s", connection)));
+                    error("No registered player for connection ", connection.getId());
                 }
                 return;
             }

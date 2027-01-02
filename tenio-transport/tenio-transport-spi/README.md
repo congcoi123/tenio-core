@@ -34,7 +34,11 @@
 
 ## Module boundary
 
-Provider capabilities and provider IDs are SPI concepts. The application-facing TransportKind describes communication boundaries without requiring a dependency on SPI. Each provider supplies its schema and lifecycle binding through SPI discovery.
+Provider capabilities and provider IDs are SPI concepts. `TransportProviders` discovers Stream, Message
+and Datagram factories during setup, rejects duplicate or malformed identifiers, and returns a concrete
+Stream provider registry or immutable listener indexes. `ClientConnection` is the framework-owned
+physical connection facade with one idempotent close operation; providers implement `TransportConnection`
+rather than duplicating facade lifecycle state. The runtime alone owns live connection registration. The application-facing TransportKind describes communication boundaries without requiring a dependency on SPI. Each provider supplies its schema and lifecycle binding through SPI discovery.
 
 Transport provider contracts, capabilities, channel and configuration primitives.
 
@@ -84,7 +88,8 @@ identifier as its schema. It validates options, binds an inactive exact endpoint
 activates acceptance explicitly and delivers complete owned message arrays and
 terminal physical connection callbacks through `BoundMessageListener.Listener`.
 It handles negotiation and fragmentation and exposes a `ReliableMessageChannel`
-with local write capacity and completion. Player admission and application
+with local write capacity and completion. Inbound messages and closure use the bound listener callback,
+not a second channel receiver. Player admission and application
 packet dispatch remain runtime responsibilities; write completion is not
 remote acknowledgement. Runtime selects the exact owning endpoint for resolved
 reliable or datagram delivery; a provider does not change application response routing.

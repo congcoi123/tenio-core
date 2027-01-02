@@ -27,11 +27,14 @@ package com.tenio.core.configuration;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.core.io.JsonStringEncoder;
+import com.tenio.common.configuration.Configuration;
+import com.tenio.core.configuration.define.CoreConfigurationType;
 
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.TreeSet;
 
 /**
@@ -46,6 +49,23 @@ final class ConfigurationLog {
     private static final String OVERRIDDEN = " [overridden]";
 
     private ConfigurationLog() {
+    }
+
+    static String project(Configuration configuration) {
+        var output = new StringJoiner(",\n  ", "{\n  ", "\n}");
+        for (var key : CoreConfigurationType.values()) {
+            Object value = configuration.get(key);
+            if (value instanceof String text) {
+                output.add(quoted(key.name()) + " : " + quoted(text));
+            } else if (key == CoreConfigurationType.NETWORK_HTTP && value instanceof HttpServiceConfiguration http) {
+                output.add(quoted(key.name()) + " : { \"port\" : " + http.port() + " }");
+            }
+        }
+        return output.toString();
+    }
+
+    private static String quoted(String value) {
+        return "\"" + new String(JsonStringEncoder.getInstance().quoteAsString(value)) + "\"";
     }
 
     static String format(String configuration, Map<String, String> fieldPaths) {
@@ -79,8 +99,7 @@ final class ConfigurationLog {
                 remaining.remove(key);
             }
         } catch (IOException ignored) {
-            // A custom configuration may render plain text instead of JSON.
-            return appendRemaining(new StringBuilder(configuration), new TreeSet<>(fieldPaths.keySet()));
+            return appendRemaining(new StringBuilder(), new TreeSet<>(fieldPaths.keySet()));
         }
         output.append(configuration, copied, configuration.length());
         return appendRemaining(output, remaining);

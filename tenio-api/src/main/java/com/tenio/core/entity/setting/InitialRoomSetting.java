@@ -145,7 +145,7 @@ public final class InitialRoomSetting {
     public String toString() {
         return "InitialRoomSetting{" +
             "name='" + name + '\'' +
-            ", password='" + password + '\'' +
+            ", passwordProtected=" + (password != null) +
             ", maxParticipants=" + maxParticipants +
             ", maxSpectators=" + maxSpectators +
             ", activated=" + activated +

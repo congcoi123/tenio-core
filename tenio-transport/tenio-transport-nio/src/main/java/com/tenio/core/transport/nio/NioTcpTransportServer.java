@@ -24,7 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.nio;
 
-import com.tenio.core.transport.api.TransportConnection;
 import com.tenio.core.transport.api.TransportListener;
 import com.tenio.core.transport.api.TransportServer;
 import com.tenio.core.transport.configuration.TransportServerConfig;
@@ -59,7 +58,6 @@ public final class NioTcpTransportServer implements TransportServer {
     private final int acceptorBuffer;
     private final int readerBuffer;
     private final int writerBuffer;
-    private final AcceptedConnectionFactory connectionFactory;
     private final CompletableFuture<Void> started;
     private final CompletableFuture<Void> stopped;
     private final CompletionStage<Void> startView;
@@ -72,10 +70,6 @@ public final class NioTcpTransportServer implements TransportServer {
     private boolean terminated;
 
     NioTcpTransportServer(TransportServerConfig config) {
-        this(config, channel -> new NioTcpTransportConnection(channel, null));
-    }
-
-    NioTcpTransportServer(TransportServerConfig config, AcceptedConnectionFactory connectionFactory) {
         this.started = new CompletableFuture<>();
         this.stopped = new CompletableFuture<>();
         this.startView = started.minimalCompletionStage();
@@ -85,7 +79,6 @@ public final class NioTcpTransportServer implements TransportServer {
         acceptorBuffer = positiveOption(config, "acceptor-buffer-size");
         readerBuffer = positiveOption(config, "reader-buffer-size");
         writerBuffer = positiveOption(config, "writer-buffer-size");
-        this.connectionFactory = Objects.requireNonNull(connectionFactory, "connectionFactory");
     }
 
     @Override
@@ -206,25 +199,24 @@ public final class NioTcpTransportServer implements TransportServer {
         if (candidate == null) {
             return;
         }
-        TransportConnection connection = null;
+        NioTcpStreamConnection connection = null;
         try {
             if (stopping()) {
                 candidate.close();
                 return;
             }
-            candidate.configureBlocking(false);
             if (readerBuffer > 0) {
                 candidate.setOption(StandardSocketOptions.SO_RCVBUF, readerBuffer);
             }
             if (writerBuffer > 0) {
                 candidate.setOption(StandardSocketOptions.SO_SNDBUF, writerBuffer);
             }
-            connection = Objects.requireNonNull(connectionFactory.create(candidate), "accepted connection");
+            connection = new NioTcpStreamConnection(candidate);
             selected.onConnection(connection);
         } catch (IOException | RuntimeException | Error failure) {
             try {
-                if (connection instanceof NioTcpStreamConnection streamConnection) {
-                    streamConnection.abort(failure);
+                if (connection != null) {
+                    connection.abort(failure);
                 } else {
                     candidate.close();
                 }
@@ -293,12 +285,5 @@ public final class NioTcpTransportServer implements TransportServer {
             // Report the same validation message for all invalid values.
         }
         throw new IllegalArgumentException("NIO TCP " + name + " must be a positive integer");
-    }
-    /**
-     * Builds the provider-specific connection adapter for an accepted socket.
-     */
-    @FunctionalInterface
-    interface AcceptedConnectionFactory {
-        TransportConnection create(SocketChannel channel) throws IOException;
     }
 }

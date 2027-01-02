@@ -31,7 +31,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 /**
@@ -200,13 +199,13 @@ public final class CommandDispatcher implements AutoCloseable {
         if (lane.worker != null || lane.queue.isEmpty() || lane.queue.getFirst().work == null) {
             return;
         }
-        Thread worker = Thread.ofVirtual().name("tenio-command").unstarted(() -> drain(key, lane));
-        lane.worker = worker;
-        workers.add(worker);
         try {
+            Thread worker = Thread.ofVirtual().name("tenio-command").unstarted(() -> drain(key, lane));
+            lane.worker = worker;
+            workers.add(worker);
             worker.start();
         } catch (RuntimeException | Error failure) {
-            workers.remove(worker);
+            workers.remove(lane.worker);
             lanes.remove(key, lane);
             lane.queue.forEach(this::complete);
             lane.queue.clear();
@@ -250,15 +249,18 @@ public final class CommandDispatcher implements AutoCloseable {
                     pending.work.run();
                 } catch (Throwable failure) {
                     Thread thread = Thread.currentThread();
-                    thread.getUncaughtExceptionHandler().uncaughtException(thread, failure);
+                    try {
+                        thread.getUncaughtExceptionHandler().uncaughtException(thread, failure);
+                    } catch (RuntimeException | Error ignored) {
+                        // Match JVM handling of a failure in an uncaught exception handler.
+                    }
                 } finally {
                     executingWork.remove();
-                }
-                synchronized (this) {
-                    if (closed) {
-                        return;
+                    synchronized (this) {
+                        if (lane.queue.peekFirst() == pending) {
+                            complete(lane.queue.removeFirst());
+                        }
                     }
-                    complete(lane.queue.removeFirst());
                 }
             }
         } finally {
@@ -299,8 +301,23 @@ public final class CommandDispatcher implements AutoCloseable {
      */
     @Override
     public void close() {
+        close(Duration.ofSeconds(SHUTDOWN_TIMEOUT_SECONDS));
+    }
+
+    /**
+     * Stops dispatch and waits within the caller's remaining shutdown budget.
+     *
+     * @param maximumWait upper bound on the wait
+     */
+    public void close(Duration maximumWait) {
+        var localLimit = Duration.ofSeconds(SHUTDOWN_TIMEOUT_SECONDS);
+        var wait = maximumWait.compareTo(localLimit) < 0 ? maximumWait : localLimit;
+        long until = System.nanoTime() + Math.max(0, wait.toNanos());
         Set<Thread> running;
         synchronized (this) {
+            if (closed) {
+                return;
+            }
             closed = true;
             lanes.values().forEach(lane -> lane.queue.clear());
             lanes.clear();
@@ -313,7 +330,6 @@ public final class CommandDispatcher implements AutoCloseable {
                 worker.interrupt();
             }
         }
-        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_TIMEOUT_SECONDS);
         for (Thread worker : running) {
             if (worker == Thread.currentThread()) {
                 continue;

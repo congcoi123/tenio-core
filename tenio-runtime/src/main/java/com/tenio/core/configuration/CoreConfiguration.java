@@ -74,6 +74,17 @@ public class CoreConfiguration extends CommonConfiguration {
     // No application-specific configuration in the built-in instance.
   }
 
+  /** Clears shared settings and the published provider plans. */
+  @Override
+  public void clear() {
+    super.clear();
+    cluster = null;
+    configuredStreams = Map.of();
+    configuredDatagrams = Map.of();
+    configuredMessages = Map.of();
+    namedTransportPlan = false;
+  }
+
   private ConfigurationSource startupSource;
   private Element cluster;
 
@@ -163,7 +174,6 @@ public class CoreConfiguration extends CommonConfiguration {
       throw new IllegalArgumentException("Clear the existing configuration before loading a new named provider plan. "
           + "See docs/configuration-overrides.md.");
     }
-    cluster = source.cluster();
     Node root = source.document().getDocumentElement();
 
 
@@ -216,6 +226,7 @@ public class CoreConfiguration extends CommonConfiguration {
     }
 
     extend(extProperties);
+    cluster = source.cluster();
     configuredStreams = source.streamListeners();
     configuredDatagrams = source.datagramListeners();
     configuredMessages = source.messageListeners();

@@ -93,6 +93,35 @@ class ConfigurationOverridesTest {
         assertEquals("<Server><Network><Transports><Transport name=\"game\" provider=\"nio-tcp\" port=\"8032\"/></Transports></Network></Server>", Files.readString(file));
     }
 
+    /**
+     * Checks shared overrides retain the validated form and extension values retain whitespace.
+     *
+     * @throws Exception if configuration loading fails
+     */
+    @Test
+    void keepsCanonicalScalarsAndOpaqueExtensions() throws Exception {
+        var config = load(read("--max-number-rooms= 12 ", "--keep-player-on-disconnection= false ",
+                "--extension.greeting=  hello  "));
+        assertEquals(12, config.getInt(CoreConfigurationType.PROP_MAX_NUMBER_ROOMS));
+        assertFalse(config.getBoolean(CoreConfigurationType.PROP_KEEP_PLAYER_ON_DISCONNECTION));
+        assertEquals("  hello  ", config.extensions.get("greeting"));
+    }
+
+    /**
+     * Checks startup output includes public override fields and omits application values.
+     *
+     * @throws Exception if configuration loading fails
+     */
+    @Test
+    void startupLogOnlyRendersCoreSettings() throws Exception {
+        var source = read("--max-number-rooms=12", "--extension.greeting=opaque-extension-canary");
+        String log = ConfigurationSource.startupLog(load(source), source);
+        assertTrue(log.contains("\"PROP_MAX_NUMBER_ROOMS\" : \"12\""));
+        assertTrue(log.contains("extension.greeting [overridden]"));
+        assertFalse(log.contains("opaque-extension-canary"));
+        assertFalse(source.formatStartupLog("malformed-private-rendering").contains("malformed-private-rendering"));
+    }
+
     private static String scalar(CoreConfigurationType key) {
         return switch (key) {
             case PROFILE, SERVER_NAME, SERVER_ID, SERVER_VERSION_NAME -> "override";

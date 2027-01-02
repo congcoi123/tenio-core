@@ -46,7 +46,7 @@ public interface DrainableTransportConnection extends TransportConnection {
      *
      * @param maximumWait positive drain duration, at most five seconds
      * @throws IllegalArgumentException if the duration is outside that interval
-     * @throws NullPointerException if the duration is null
+     * @throws NullPointerException     if the duration is null
      */
     void beginDrain(Duration maximumWait);
 }

@@ -24,6 +24,7 @@ THE SOFTWARE.
 
 package com.tenio.core.transport.channel;
 
+import java.io.Serial;
 import java.net.SocketTimeoutException;
 
 /**
@@ -33,6 +34,7 @@ import java.net.SocketTimeoutException;
  */
 public final class TransportDrainDeadlineException extends SocketTimeoutException {
 
+    @Serial
     private static final long serialVersionUID = 1L;
 
     /**

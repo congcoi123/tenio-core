@@ -25,6 +25,8 @@ THE SOFTWARE.
 package com.tenio.core.bootstrap.event.handler;
 
 import com.tenio.core.entity.define.result.ConnectionAdmission;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
@@ -162,8 +164,22 @@ class ConnectionEventHandlerTest {
     handler.initialize(em);
     em.subscribe();
     ReliableConnection connection = mock(ManagedConnection.class);
-    Packet packet = mock(Packet.class);
+    Packet packet = new Packet();
+    byte[] data = {1, 2};
+    byte[] fragment = {3, 4};
+    packet.setData(data);
+    packet.setFragmentBuffer(fragment);
+    doAnswer(invocation -> {
+      Packet observed = invocation.getArgument(1);
+      observed.getData()[0] = 9;
+      observed.getFragmentBuffer()[0] = 9;
+      return null;
+    }).when(mockEvent).onWriteMessageToConnection(connection, packet);
+
     em.emit(ServerEvent.CONNECTION_WRITE_MESSAGE, connection, packet);
+
+    assertArrayEquals(new byte[]{1, 2}, data);
+    assertArrayEquals(new byte[]{3, 4}, fragment);
     verify(mockEvent).onWriteMessageToConnection(connection, packet);
   }
 

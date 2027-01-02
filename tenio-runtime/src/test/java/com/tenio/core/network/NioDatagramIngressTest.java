@@ -49,7 +49,7 @@ import com.tenio.core.network.statistic.NetworkReaderStatistic;
 import com.tenio.core.network.datagram.policy.DatagramPacketPolicy;
 import com.tenio.core.network.ingress.DatagramIoHandler;
 import com.tenio.core.transport.nio.LocalDatagramDelivery;
-import com.tenio.core.transport.api.DatagramListenerProviders;
+import com.tenio.core.transport.api.TransportProviders;
 import com.tenio.core.transport.channel.DatagramSender;
 import com.tenio.core.transport.configuration.TransportServerConfig;
 import java.util.Map;
@@ -105,7 +105,7 @@ class NioDatagramIngressTest {
     scope.activate();
     var ingress = new DatagramIngress(connections, decoder, policy, statistics, io, scope);
     var endpoint = new InetSocketAddress("127.0.0.1", port);
-    var provider = DatagramListenerProviders.discover(getClass().getClassLoader()).get("nio-udp");
+    var provider = TransportProviders.discoverDatagrams(getClass().getClassLoader()).get("nio-udp");
     var config = new TransportServerConfig("127.0.0.1", port,
         Map.of("reader-workers", "1", "cache-size", "1", "max-payload-bytes", "65507"));
     try (var server = provider.bind(config, 8, ingress);

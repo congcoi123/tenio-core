@@ -28,20 +28,17 @@ import java.nio.ByteBuffer;
 import java.util.concurrent.CompletionStage;
 
 /**
- * Reliable, ordered, message-oriented channel.
+ * Reliable, ordered outbound message channel. Inbound delivery and terminal notifications
+ * are owned by the configured message listener.
  *
  * @since 2.0.0
  */
 public interface ReliableMessageChannel {
-    /**
-     * Installs the receiver for complete messages.
-     *
-     * @param listener receiver of stream or message callbacks
-     */
-    void setListener(MessageListener listener);
+
     /**
      * Reports whether this channel can accept another local write without exceeding its
      * provider-owned outbound capacity. It is advisory; the write can still fail.
+     *
      * @return whether a local write can be attempted
      */
     boolean isWritable();
@@ -57,6 +54,7 @@ public interface ReliableMessageChannel {
      * @return local write-completion stage, not a remote acknowledgement
      */
     CompletionStage<Void> send(ByteBuffer message);
+
     /**
      * Closes the message channel.
      *

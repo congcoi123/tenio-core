@@ -25,7 +25,6 @@ THE SOFTWARE.
 package com.tenio.core.configuration;
 
 import com.tenio.common.utility.XmlUtility;
-import com.tenio.core.configuration.define.CoreConfigurationType;
 import java.util.HashMap;
 import java.util.Map;
 import javax.xml.xpath.XPathExpressionException;
@@ -55,11 +54,6 @@ final class ConfigurationOverrides {
      * Prefix identifying application extension configuration overrides.
      */
     private static final String EXTENSION_PREFIX = "extension.";
-    /**
-     * XPath expression selecting named scalar settings eligible for overrides.
-     */
-    private static final String SCALAR_NODES = "Properties/Property | Network/Properties/Property"
-            + " | Configuration/Properties/Property";
 
     private ConfigurationOverrides() {
     }
@@ -83,35 +77,10 @@ final class ConfigurationOverrides {
                     addNamedValue(section(server, "Extension", PROPERTIES_ELEMENT), PROPERTY_ELEMENT, name, value);
                 }
             } else {
-                var type = applyScalar(server, key, value);
-                if (type != null) {
-                    fieldPaths.put(key, "/" + type.name());
-                }
+                throw invalid(key, "unknown setting. Use extension.<name> for application properties");
             }
         }
         return fieldPaths;
-    }
-
-    private static Enum<?> applyScalar(Element server, String key, String value)
-            throws XPathExpressionException {
-        var type = CoreConfigurationType.getByValue(key);
-        if (replaceNamedValues(server, SCALAR_NODES, key, value)) {
-            return type;
-        }
-        if (type == null) {
-            throw invalid(key, "unknown setting. Use extension.<name> for application properties");
-        }
-        switch (type) {
-            case PROFILE, SERVER_NAME, SERVER_ID, SERVER_ADDRESS,
-                 SERVER_VERSION_CODE, SERVER_VERSION_NAME ->
-                    addNamedValue(section(server, PROPERTIES_ELEMENT), PROPERTY_ELEMENT, key, value);
-            case NETWORK_PROP_PACKET_COMPRESSION_THRESHOLD_BYTES, NETWORK_PROP_MAX_CONNECTIONS_PER_IP,
-                    NETWORK_PROP_MAX_STREAM_FRAME_BYTES, NETWORK_PROP_MAX_DECODED_PACKET_BYTES,
-                    NETWORK_PROP_REQUIRE_BOUNDED_TRANSFORMS ->
-                    addNamedValue(section(server, "Network", PROPERTIES_ELEMENT), PROPERTY_ELEMENT, key, value);
-            default -> addNamedValue(section(server, "Configuration", PROPERTIES_ELEMENT), PROPERTY_ELEMENT, key, value);
-        }
-        return type;
     }
 
     private static boolean replaceNamedValues(Element root, String xpath, String key, String value)

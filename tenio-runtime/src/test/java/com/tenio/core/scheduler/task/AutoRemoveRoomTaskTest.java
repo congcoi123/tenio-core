@@ -26,7 +26,6 @@ package com.tenio.core.scheduler.task;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import com.tenio.core.api.ServerApi;
 import com.tenio.core.entity.Room;
 import com.tenio.core.entity.RoomState;
 import com.tenio.core.entity.define.mode.RoomRemoveMode;
@@ -99,7 +98,7 @@ class AutoRemoveRoomTaskTest {
     Mockito.when(roomManager.getSnapshotRoomsList()).thenReturn(List.of(room));
     Mockito.when(roomManager.getSnapshotRoomCount()).thenReturn(1);
 
-    Mockito.verify(scan()).removeRoom(room, RoomRemoveMode.WHEN_EMPTY);
+    Mockito.verify(scan()).removeIdleRoom(room);
   }
 
   /**
@@ -131,14 +130,12 @@ class AutoRemoveRoomTaskTest {
     Mockito.verifyNoInteractions(scan());
   }
 
-  private ServerApi scan() {
+  private Server scan() {
     var server = Mockito.mock(Server.class);
-    var api = Mockito.mock(ServerApi.class);
-    Mockito.when(server.getApi()).thenReturn(api);
     try (var servers = Mockito.mockStatic(Server.class)) {
       servers.when(Server::getInstance).thenReturn(server);
       task.scan();
-      return api;
+      return server;
     }
   }
 }

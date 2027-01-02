@@ -28,11 +28,15 @@ import com.tenio.common.data.DataCollection;
 import com.tenio.core.configuration.define.ServerEvent;
 import com.tenio.core.entity.Channel;
 import com.tenio.core.entity.Player;
+import com.tenio.core.entity.internal.PlayerLifecycleGuard;
 import com.tenio.core.event.implement.EventManager;
 import com.tenio.core.exception.ChannelNotExistException;
 import com.tenio.core.exception.CreatedDuplicatedChannelException;
+import com.tenio.core.utility.Cleanup;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -66,15 +70,18 @@ import java.util.stream.Collectors;
 public final class ChannelManager {
 
   private final EventManager eventManager;
-  private final Map<String, Channel> channels;
+  private final PlayerManager players;
+  private final Map<String, Registration> channels;
 
   /**
    * Creates a new instance.
    *
+   * @param players current Player registry
    * @param eventManager instance of {@link EventManager}
    */
-  public ChannelManager(EventManager eventManager) {
+  public ChannelManager(EventManager eventManager, PlayerManager players) {
     this.eventManager = eventManager;
+    this.players = players;
     channels = new ConcurrentHashMap<>();
   }
 
@@ -88,13 +95,11 @@ public final class ChannelManager {
    *                                           registered is added onto server.
    */
   public void createChannel(String id, String description) {
-    Channel channel = new Channel(id, description,
-        (memberChannel, memberPlayer) -> eventManager.emit(ServerEvent.PLAYER_SUBSCRIBED_CHANNEL, memberChannel, memberPlayer),
-        (memberChannel, memberPlayer) -> eventManager.emit(ServerEvent.PLAYER_UNSUBSCRIBED_CHANNEL, memberChannel, memberPlayer));
-    if (channels.putIfAbsent(channel.getId(), channel) != null) {
+    var registration = new Registration(this, id, description);
+    if (channels.putIfAbsent(id, registration) != null) {
       throw new CreatedDuplicatedChannelException(id);
     }
-    eventManager.emit(ServerEvent.CHANNEL_CREATED, channel);
+    eventManager.emit(ServerEvent.CHANNEL_CREATED, registration.channel);
   }
 
   /**
@@ -103,11 +108,21 @@ public final class ChannelManager {
    * @param id the channel's id
    */
   public void removeChannel(String id) {
-    Channel channel = channels.remove(id);
-    if (channel != null) {
-      eventManager.emit(ServerEvent.CHANNEL_WILL_BE_REMOVED, channel);
-      channel.removePlayers();
+    var registration = channels.get(id);
+    if (registration == null) {
+      return;
     }
+    List<Player> members = registration.detach(channels);
+    if (members == null) {
+      return;
+    }
+    var cleanup = new Cleanup();
+    cleanup.attempt(() -> eventManager.emit(ServerEvent.CHANNEL_WILL_BE_REMOVED, registration.channel));
+    registration.members.clear();
+    for (Player member : members) {
+      cleanup.attempt(() -> departed(registration.channel, member));
+    }
+    cleanup.finishUnchecked();
   }
 
   /**
@@ -120,10 +135,24 @@ public final class ChannelManager {
     if (player == null) {
       return;
     }
-    if (channel == null) {
-      throw new ChannelNotExistException();
+    var registration = requireRegistered(channel);
+    String identity = player.getIdentity();
+    Player previous;
+    try (var ignored = PlayerLifecycleGuard.acquire(identity)) {
+      if (players.getPlayerByIdentity(identity) != player) {
+        return;
+      }
+      previous = registration.subscribe(channels, identity, player);
     }
-    channel.addPlayer(player);
+    if (previous == player) {
+      return;
+    }
+    var cleanup = new Cleanup();
+    if (previous != null) {
+      cleanup.attempt(() -> departed(channel, previous));
+    }
+    cleanup.attempt(() -> eventManager.emit(ServerEvent.PLAYER_SUBSCRIBED_CHANNEL, channel, player));
+    cleanup.finishUnchecked();
   }
 
   /**
@@ -136,7 +165,13 @@ public final class ChannelManager {
     if (channel == null || player == null) {
       return;
     }
-    channel.removePlayer(player);
+    var registration = channels.get(channel.getId());
+    if (registration == null || registration.channel != channel) {
+      return;
+    }
+    if (registration.unsubscribe(channels, player.getIdentity(), player)) {
+      departed(channel, player);
+    }
   }
 
   /**
@@ -148,7 +183,11 @@ public final class ChannelManager {
     if (player == null) {
       return;
     }
-    channels.values().forEach(channel -> channel.removePlayer(player));
+    var cleanup = new Cleanup();
+    for (var registration : channels.values()) {
+      cleanup.attempt(() -> unsubscribe(registration.channel, player));
+    }
+    cleanup.finishUnchecked();
   }
 
   /**
@@ -158,11 +197,14 @@ public final class ChannelManager {
    * @param message an instance of {@link DataCollection}
    */
   public void broadcast(Channel channel, DataCollection message) {
-    if (channel == null) {
-      throw new ChannelNotExistException();
+    var registration = requireRegistered(channel);
+    for (Player player : channel.getReadonlyPlayers()) {
+      String identity = player.getIdentity();
+      if (channels.get(channel.getId()) == registration && registration.members.get(identity) == player
+          && players.getPlayerByIdentity(identity) == player) {
+        eventManager.emit(ServerEvent.BROADCAST_TO_CHANNEL, channel, player, message);
+      }
     }
-    channel.getReadonlyPlayers()
-        .forEach(player -> eventManager.emit(ServerEvent.BROADCAST_TO_CHANNEL, channel, player, message));
   }
 
   /**
@@ -172,9 +214,15 @@ public final class ChannelManager {
    * @return a map of subscribing {@link Channel}
    */
   public Map<String, Channel> getSubscribedChannelsForPlayer(Player player) {
+    String identity = player.getIdentity();
+    if (players.getPlayerByIdentity(identity) != player) {
+      return Map.of();
+    }
     return channels.values().stream()
-        .filter(channel -> channel.containsPlayer(player.getIdentity()))
-        .collect(Collectors.toMap(Channel::getId, channel -> channel));
+        .filter(registration -> registration.members.get(identity) == player
+            && channels.get(registration.channel.getId()) == registration)
+        .map(registration -> registration.channel)
+        .collect(Collectors.toUnmodifiableMap(Channel::getId, Function.identity()));
   }
 
   /**
@@ -186,5 +234,47 @@ public final class ChannelManager {
    */
   public void createChannel(String id) throws CreatedDuplicatedChannelException {
     createChannel(id, null);
+  }
+
+  private Registration requireRegistered(Channel channel) {
+    var registration = channel == null ? null : channels.get(channel.getId());
+    if (registration == null || registration.channel != channel) {
+      throw new ChannelNotExistException();
+    }
+    return registration;
+  }
+
+  private void departed(Channel channel, Player player) {
+    eventManager.emit(ServerEvent.PLAYER_UNSUBSCRIBED_CHANNEL, channel, player);
+  }
+
+  /** Exact registration and membership owned by this manager. */
+  private static final class Registration {
+    private final Channel channel;
+    private final Map<String, Player> members;
+
+    private Registration(ChannelManager owner, String id, String description) {
+      members = new ConcurrentHashMap<>();
+      channel = new Channel(id, description, members, owner::subscribe, owner::unsubscribe);
+    }
+
+    private synchronized List<Player> detach(Map<String, Registration> live) {
+      return live.remove(channel.getId(), this) ? List.copyOf(members.values()) : null;
+    }
+
+    private synchronized Player subscribe(Map<String, Registration> live, String identity, Player player) {
+      if (live.get(channel.getId()) != this) {
+        throw new ChannelNotExistException();
+      }
+      return members.put(identity, player);
+    }
+
+    private synchronized boolean unsubscribe(Map<String, Registration> live, String identity, Player player) {
+      if (live.get(channel.getId()) != this || members.get(identity) != player) {
+        return false;
+      }
+      members.remove(identity);
+      return true;
+    }
   }
 }

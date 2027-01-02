@@ -55,6 +55,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -134,10 +135,11 @@ public final class AdminWindow implements AutoCloseable {
      */
     private static final int OUTPUT_MAX_CHARS = 32000;
 
-    /**
-     * Number of oldest command-output characters removed on trimming.
-     */
-    private static final int OUTPUT_TRIM_CHARS = 16000;
+    /** Message appended once when a batch of command output exceeds its capacity. */
+    private static final String OUTPUT_TRUNCATED = "\n[Command output truncated]";
+    private final StringBuilder pendingOutput;
+    private boolean outputScheduled;
+    private boolean outputTruncated;
     private final Query query;
     private final LocalCommands commands;
     private final AtomicBoolean closed;
@@ -175,6 +177,7 @@ public final class AdminWindow implements AutoCloseable {
      */
     public AdminWindow(String title, Query query, LocalCommands commands, PerformanceHistory history) {
         this.closed = new AtomicBoolean();
+        this.pendingOutput = new StringBuilder();
         this.worker = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().daemon(true).name("tenio-admin-ui-query").factory()
         );
@@ -223,7 +226,7 @@ public final class AdminWindow implements AutoCloseable {
         tabs.addTab("Statistics", new JScrollPane(new JTable(table)));
         tabs.addTab("Players", chart);
         if (performanceHistory != null) {
-            tabs.addTab("Performance history", new PerformancePanel(performanceHistory, worker));
+            tabs.addTab("Performance history", new PerformancePanel(performanceHistory, worker, closed::get));
         }
         var lower = new JPanel(new BorderLayout(PANEL_GAP, PANEL_GAP));
         lower.add(new JScrollPane(output));
@@ -270,53 +273,63 @@ public final class AdminWindow implements AutoCloseable {
             input.setText("");
             append("> " + command);
         }
-        worker.execute(() -> {
-            try {
-                String normalized = AdminCommands.normalize(command);
-                boolean fullHelp = normalized.equals("help all");
-                boolean handled = manual && !AdminCommands.handles(command) && commands != null
-                    && commands.execute(command, text -> SwingUtilities.invokeLater(() -> append(text)));
-                if (normalized.equals("help") || !handled) {
-                    var result = fullHelp ? fullHelp() : query.run(normalized);
-                    SwingUtilities.invokeLater(() -> {
-                        if (closed.get()) {
-                            return;
-                        }
-                        if (normalized.equals("stats") || normalized.equals("server stats")) {
-                            table.setRowCount(0);
-                            for (int i = 0; i < result.labels().size(); i++) {
-                                table.addRow(new Object[]{result.labels().get(i), result.values().get(i)});
-                                if (result.labels().get(i).equals("Players")) {
-                                    chart.addSample(Integer.parseInt(result.values().get(i).replace(",", "")));
-                                }
-                            }
-                        } else if (manual && AdminCommands.opensFullList(normalized)
-                            && !result.labels().equals(List.of("Result"))) {
-                            showFullList(normalized, result);
-                        } else if (manual) {
-                            for (int i = 0; i < result.labels().size(); i++) {
-                                append(result.labels().get(i) + ": " + result.values().get(i));
-                            }
-                            if (result.labels().isEmpty()) {
-                                append("No entries");
-                            }
-                        }
-                    });
-                }
-            } catch (Exception failure) {
-                SwingUtilities.invokeLater(() -> append(failure.toString()));
-            } finally {
+        try {
+            worker.execute(() -> runCommand(command, manual));
+        } catch (RejectedExecutionException rejected) {
+            finishCommand();
+        }
+    }
+
+    private void runCommand(String command, boolean manual) {
+        try {
+            String normalized = AdminCommands.normalize(command);
+            boolean fullHelp = normalized.equals("help all");
+            boolean handled = manual && !AdminCommands.handles(command) && commands != null
+                && commands.execute(command, this::queueOutput);
+            if (normalized.equals("help") || !handled) {
+                var result = fullHelp ? fullHelp() : query.run(normalized);
                 SwingUtilities.invokeLater(() -> {
-                    busy = false;
-                    if (pending != null && !closed.get()) {
-                        String next = pending;
-                        pending = null;
-                        input.setEditable(true);
-                        execute(next, true);
+                    if (closed.get()) {
+                        return;
+                    }
+                    if (normalized.equals("stats") || normalized.equals("server stats")) {
+                        table.setRowCount(0);
+                        for (int i = 0; i < result.labels().size(); i++) {
+                            table.addRow(new Object[]{result.labels().get(i), result.values().get(i)});
+                            if (result.labels().get(i).equals("Players")) {
+                                chart.addSample(Integer.parseInt(result.values().get(i).replace(",", "")));
+                            }
+                        }
+                    } else if (manual && AdminCommands.opensFullList(normalized)
+                        && !result.labels().equals(List.of("Result"))) {
+                        showFullList(normalized, result);
+                    } else if (manual) {
+                        for (int i = 0; i < result.labels().size(); i++) {
+                            append(result.labels().get(i) + ": " + result.values().get(i));
+                        }
+                        if (result.labels().isEmpty()) {
+                            append("No entries");
+                        }
                     }
                 });
             }
-        });
+        } catch (Exception failure) {
+            queueOutput("Command failed: " + failure.getClass().getSimpleName());
+        } finally {
+            SwingUtilities.invokeLater(this::finishCommand);
+        }
+    }
+
+    private void finishCommand() {
+        busy = false;
+        String next = pending;
+        pending = null;
+        if (!closed.get()) {
+            input.setEditable(true);
+            if (next != null) {
+                execute(next, true);
+            }
+        }
     }
 
     private InspectionResult fullHelp() throws Exception {
@@ -387,21 +400,65 @@ public final class AdminWindow implements AutoCloseable {
         dialog.setVisible(true);
     }
 
-    private void append(String text) {
-        if (!closed.get()) {
-            if (output.getDocument().getLength() > OUTPUT_MAX_CHARS) {
-                output.replaceRange("", 0, OUTPUT_TRIM_CHARS);
+    private void queueOutput(String outputText) {
+        String text = String.valueOf(outputText);
+        synchronized (pendingOutput) {
+            if (closed.get()) {
+                return;
             }
-            output.append(text + System.lineSeparator());
-            output.setCaretPosition(output.getDocument().getLength());
+            int available = OUTPUT_MAX_CHARS - OUTPUT_TRUNCATED.length() - pendingOutput.length();
+            int copied = Math.min(text.length(), available);
+            pendingOutput.append(text, 0, copied);
+            if (copied < text.length() || copied == available) {
+                outputTruncated = true;
+            } else {
+                pendingOutput.append('\n');
+            }
+            if (outputScheduled) {
+                return;
+            }
+            outputScheduled = true;
         }
+        SwingUtilities.invokeLater(this::flushOutput);
+    }
+
+    private void flushOutput() {
+        String text;
+        synchronized (pendingOutput) {
+            text = outputTruncated ? pendingOutput + OUTPUT_TRUNCATED : pendingOutput.toString();
+            pendingOutput.setLength(0);
+            outputScheduled = false;
+            outputTruncated = false;
+        }
+        append(text);
+    }
+
+    private void append(String text) {
+        if (closed.get()) {
+            return;
+        }
+        if (text.length() >= OUTPUT_MAX_CHARS) {
+            text = text.substring(0, OUTPUT_MAX_CHARS - OUTPUT_TRUNCATED.length() - 1) + OUTPUT_TRUNCATED;
+        }
+        int excess = output.getDocument().getLength() - OUTPUT_MAX_CHARS + text.length() + 1;
+        if (excess > 0) {
+            output.replaceRange("", 0, excess);
+        }
+        output.append(text + '\n');
+        output.setCaretPosition(output.getDocument().getLength());
     }
 
     @Override
     public void close() {
         if (closed.compareAndSet(false, true)) {
             worker.shutdownNow();
+            synchronized (pendingOutput) {
+                pendingOutput.setLength(0);
+                outputTruncated = false;
+            }
             SwingUtilities.invokeLater(() -> {
+                busy = false;
+                pending = null;
                 if (refresh != null) {
                     refresh.stop();
                 }

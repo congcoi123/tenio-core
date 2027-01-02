@@ -105,11 +105,11 @@ public final class EventManager extends SystemLogger {
     }
     if (isEventForTracing(event)) {
       if (isTraceEnabled()) {
-        trace(event.toString(), params);
+        trace(event.name());
       }
     } else {
       if (isDebugEnabled()) {
-        debugEvent(event.toString(), params);
+        debugEvent(event.name());
       }
     }
     return eventProducer.emit(event, params);

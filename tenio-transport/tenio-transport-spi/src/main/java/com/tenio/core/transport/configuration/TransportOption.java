@@ -32,36 +32,26 @@ import java.util.function.UnaryOperator;
  * Implementations must reject invalid values without echoing their contents.
  *
  * @param defaultValue provider-owned default value
- * @param normalizer validates and canonicalizes an option value
+ * @param normalizer   validates and canonicalizes an option value
  * @since 2.0.0
  */
 public record TransportOption(String defaultValue, UnaryOperator<String> normalizer) {
 
-    /** Validates and canonicalizes the declared default at schema creation. */
+    /**
+     * Validates and canonicalizes the declared default at schema creation.
+     */
     public TransportOption {
         Objects.requireNonNull(normalizer, "normalizer");
         defaultValue = Objects.requireNonNull(normalizer.apply(
-                Objects.requireNonNull(defaultValue, "defaultValue")), "normalized default");
-    }
-
-    /**
-     * Validates an explicit option and returns its canonical representation.
-     *
-     * @param value supplied public setting
-     * @return normalized setting
-     * @throws IllegalArgumentException if the value is outside the declared domain
-     */
-    public String normalize(String value) {
-        return Objects.requireNonNull(
-                normalizer.apply(Objects.requireNonNull(value, "value")), "normalized option");
+            Objects.requireNonNull(defaultValue, "defaultValue")), "normalized default");
     }
 
     /**
      * Creates a bounded integer option with a validated default.
      *
      * @param fallback default integer
-     * @param minimum inclusive minimum
-     * @param maximum inclusive maximum
+     * @param minimum  inclusive minimum
+     * @param maximum  inclusive maximum
      * @return integer option rule
      * @throws IllegalArgumentException if the bounds or default are invalid
      */
@@ -79,7 +69,7 @@ public record TransportOption(String defaultValue, UnaryOperator<String> normali
                 // Do not include an untrusted value in startup diagnostics.
             }
             throw new IllegalArgumentException(
-                    "expected an integer from " + minimum + " to " + maximum);
+                "expected an integer from " + minimum + " to " + maximum);
         });
     }
 
@@ -95,5 +85,17 @@ public record TransportOption(String defaultValue, UnaryOperator<String> normali
             case "false" -> "false";
             default -> throw new IllegalArgumentException("expected true or false");
         });
+    }
+
+    /**
+     * Validates an explicit option and returns its canonical representation.
+     *
+     * @param value supplied public setting
+     * @return normalized setting
+     * @throws IllegalArgumentException if the value is outside the declared domain
+     */
+    public String normalize(String value) {
+        return Objects.requireNonNull(
+            normalizer.apply(Objects.requireNonNull(value, "value")), "normalized option");
     }
 }
