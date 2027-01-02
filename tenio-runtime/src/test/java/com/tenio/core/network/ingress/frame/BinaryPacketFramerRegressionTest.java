@@ -104,9 +104,9 @@ class BinaryPacketFramerRegressionTest {
     var framer = new BinaryPacketFramer(4);
     var decoder = mock(BinaryPacketDecoder.class);
     var decoded = new ArrayList<byte[]>();
-    when(decoder.decode(any(PacketHeader.class), any(byte[].class))).thenAnswer(call -> {
+    when(decoder.decodeWithSize(any(PacketHeader.class), any(byte[].class))).thenAnswer(call -> {
       decoded.add(call.getArgument(1));
-      return mock(DataCollection.class);
+      return new BinaryPacketDecoder.DecodedPacket(mock(DataCollection.class), ((byte[]) call.getArgument(1)).length);
     });
     framer.setBinaryPacketDecoder(decoder);
     framer.setPacketFramingResult((it, message) -> { });
@@ -133,9 +133,9 @@ class BinaryPacketFramerRegressionTest {
         var framer = new BinaryPacketFramer();
       var decoder = mock(BinaryPacketDecoder.class);
       var lengths = new ArrayList<Integer>();
-      when(decoder.decode(any(PacketHeader.class), any(byte[].class))).thenAnswer(call -> {
+      when(decoder.decodeWithSize(any(PacketHeader.class), any(byte[].class))).thenAnswer(call -> {
         lengths.add(((byte[]) call.getArgument(1)).length);
-        return mock(DataCollection.class);
+        return new BinaryPacketDecoder.DecodedPacket(mock(DataCollection.class), ((byte[]) call.getArgument(1)).length);
       });
       framer.setBinaryPacketDecoder(decoder);
       framer.setPacketFramingResult((it, message) -> { });

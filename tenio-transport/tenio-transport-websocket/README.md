@@ -52,7 +52,7 @@ socket buffer defaults and boolean TLS setting. The module registers the schema
 for discovery before runtime listener startup.
 
 
-Named Message provider worker, buffer and SSL options remain in the validated provider plan; they are not duplicated as global runtime settings.
+Named Message listener physical capacity is automatically derived from the configured Player limit plus concurrent admission headroom, capped at 65,535; an explicit `max-connections` overrides it. Direct provider construction requires canonical validated options and fails closed on noncanonical TLS intent. Named Message provider worker, buffer and SSL options remain in the validated provider plan; they are not duplicated as global runtime settings. Omit worker and socket-buffer hints in normal XML. The provider defaults to one producer, one consumer and 1,024-byte socket buffer hints; advanced overrides are bounded to 64 workers per group and 1 MiB per socket buffer hint.
 
 ## Installation
 

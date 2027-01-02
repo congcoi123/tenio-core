@@ -1,0 +1,445 @@
+{
+  "schemaVersion": 1,
+  "date": "2027-01-02",
+  "scope": "single-host loopback, synthetic authenticated reliable echo, separate JVMs",
+  "hardware": {
+    "cpu": "AMD Ryzen 7 7800X3D",
+    "logicalCpus": 16,
+    "physicalMemoryBytes": 33378181120,
+    "platform": "Windows-11-10.0.26300-SP0",
+    "java": "openjdk version \"21.0.10\" 2026-01-20 LTS\nOpenJDK Runtime Environment Temurin-21.0.10+7 (build 21.0.10+7-LTS)\nOpenJDK 64-Bit Server VM Temurin-21.0.10+7 (build 21.0.10+7-LTS, mixed mode, sharing)"
+  },
+  "sourceVersion": "2.0.0",
+  "artifactSha256": {
+    "tenio-api": "66eade7082d4d3df17d955227bad7ec8bafd8733eb74aaf3690c374e8eac1505",
+    "tenio-services": "7e2069be1435d43b5c4bbd6fe3b2a8c59a9e32da2391e141b93f4d0db4895185",
+    "tenio-transport-spi": "571f6ca9798265a7b26074e55af296cb6cc4ee5ac0cd8ea99882ea59f7af46ad",
+    "tenio-transport-nio": "dab5dd804014569523baad5cd168c6b034fe1131e9eb00ca39bd54c0f8c78fb0",
+    "tenio-transport-websocket": "d81e95384612e4d5edd46ba04c9314b89dd89cdf4cb34dc136d2ce6f4e501d19",
+    "tenio-http": "d0a32ed808a0bde82b643af39ac18ab09e4f69b9a07ffb304c01794aecec0d0b",
+    "tenio-runtime": "c149005ec3c9489670b8e25158af1ed5e4c74bd2e06b6465842d8e66bce3919e",
+    "tenio-cluster": "30e8e0f61a606c292f09b4b2843e957d5b7913aa87633531bc346e56c5b9e8ca"
+  },
+  "runs": [
+    {
+      "transport": "stream",
+      "format": "zero",
+      "clients": 10000,
+      "rateHz": 1,
+      "proofChars": 1024,
+      "warmup": {
+        "drainDurationSeconds": 0.0159079,
+        "acknowledgedWithinWindow": 99962,
+        "dueToAck": {
+          "p95Ms": 18,
+          "p50Ms": 11,
+          "p99Ms": 37,
+          "overflow": 0,
+          "samples": 100000,
+          "maxMs": 96.2277
+        },
+        "launchLag": {
+          "p95Ms": 15,
+          "p50Ms": 9,
+          "p99Ms": 17,
+          "overflow": 0,
+          "samples": 100000,
+          "maxMs": 28.5822
+        },
+        "offered": 100000,
+        "acknowledged": 100000,
+        "outstanding": 0,
+        "sendToAck": {
+          "p95Ms": 6,
+          "p50Ms": 3,
+          "p99Ms": 12,
+          "overflow": 0,
+          "samples": 100000,
+          "maxMs": 67.7462
+        },
+        "sent": 100000,
+        "unsent": 0,
+        "nominalSeconds": 10,
+        "offeringDurationSeconds": 10.0100452,
+        "ackPerSecond": 9986.16869382368,
+        "encodedSendBytes": 104000000,
+        "completedPerSecondIncludingDrain": 9974.114081981892
+      },
+      "measurement": {
+        "drainDurationSeconds": 0.0167456,
+        "acknowledgedWithinWindow": 299943,
+        "dueToAck": {
+          "p95Ms": 18,
+          "p50Ms": 11,
+          "p99Ms": 20,
+          "overflow": 0,
+          "samples": 300000,
+          "maxMs": 41.2479
+        },
+        "launchLag": {
+          "p95Ms": 15,
+          "p50Ms": 9,
+          "p99Ms": 17,
+          "overflow": 0,
+          "samples": 300000,
+          "maxMs": 24.5705
+        },
+        "offered": 300000,
+        "acknowledged": 300000,
+        "outstanding": 0,
+        "sendToAck": {
+          "p95Ms": 5,
+          "p50Ms": 3,
+          "p99Ms": 9,
+          "overflow": 0,
+          "samples": 300000,
+          "maxMs": 26.0073
+        },
+        "sent": 300000,
+        "unsent": 0,
+        "nominalSeconds": 30,
+        "offeringDurationSeconds": 30.0097091,
+        "ackPerSecond": 9994.865295112108,
+        "encodedSendBytes": 312000000,
+        "completedPerSecondIncludingDrain": 9991.189535939453
+      },
+      "sampledPeakServerHeapBytes": 249783304,
+      "sampledPeakPlatformThreads": 29,
+      "finalServerCounters": {
+        "connections": 0,
+        "players": 0,
+        "rooms": 0,
+        "handled": 400000,
+        "loginCount": 10000,
+        "commandRejected": 0,
+        "commandOutstanding": 0
+      },
+      "inputsUnchanged": true,
+      "status": "passed",
+      "command": "benchmarks/run-live.sh --large --transport stream --clients 10000 --rate 1 --proof-chars 1024 --warmup 10 --seconds 30"
+    },
+    {
+      "transport": "message",
+      "format": "msgpack",
+      "clients": 10000,
+      "rateHz": 1,
+      "proofChars": 1024,
+      "warmup": {
+        "unsent": 0,
+        "nominalSeconds": 10,
+        "offeringDurationSeconds": 10.0027724,
+        "ackPerSecond": 9986.031472634526,
+        "encodedSendBytes": 103500000,
+        "completedPerSecondIncludingDrain": 9980.763475707461,
+        "drainDurationSeconds": 0.0165012,
+        "acknowledgedWithinWindow": 99888,
+        "dueToAck": {
+          "p99Ms": 108,
+          "overflow": 0,
+          "samples": 100000,
+          "maxMs": 217.9436,
+          "p95Ms": 18,
+          "p50Ms": 11
+        },
+        "launchLag": {
+          "p99Ms": 18,
+          "overflow": 0,
+          "samples": 100000,
+          "maxMs": 51.0579,
+          "p95Ms": 16,
+          "p50Ms": 9
+        },
+        "offered": 100000,
+        "acknowledged": 100000,
+        "outstanding": 0,
+        "sendToAck": {
+          "p99Ms": 92,
+          "overflow": 0,
+          "samples": 100000,
+          "maxMs": 204.9047,
+          "p95Ms": 7,
+          "p50Ms": 2
+        },
+        "sent": 100000
+      },
+      "measurement": {
+        "unsent": 0,
+        "nominalSeconds": 30,
+        "offeringDurationSeconds": 30.0092784,
+        "ackPerSecond": 9994.675513423876,
+        "encodedSendBytes": 310500000,
+        "completedPerSecondIncludingDrain": 9991.652740162304,
+        "drainDurationSeconds": 0.0157843,
+        "acknowledgedWithinWindow": 299933,
+        "dueToAck": {
+          "p99Ms": 36,
+          "overflow": 0,
+          "samples": 300000,
+          "maxMs": 154.0081,
+          "p95Ms": 17,
+          "p50Ms": 11
+        },
+        "launchLag": {
+          "p99Ms": 18,
+          "overflow": 0,
+          "samples": 300000,
+          "maxMs": 105.7232,
+          "p95Ms": 15,
+          "p50Ms": 9
+        },
+        "offered": 300000,
+        "acknowledged": 300000,
+        "outstanding": 0,
+        "sendToAck": {
+          "p99Ms": 12,
+          "overflow": 0,
+          "samples": 300000,
+          "maxMs": 102.0795,
+          "p95Ms": 5,
+          "p50Ms": 2
+        },
+        "sent": 300000
+      },
+      "sampledPeakServerHeapBytes": 199985632,
+      "sampledPeakPlatformThreads": 29,
+      "finalServerCounters": {
+        "connections": 0,
+        "players": 0,
+        "rooms": 0,
+        "handled": 400000,
+        "loginCount": 10000,
+        "commandRejected": 0,
+        "commandOutstanding": 0
+      },
+      "inputsUnchanged": true,
+      "status": "passed",
+      "command": "benchmarks/run-live.sh --large --transport message --clients 10000 --rate 1 --proof-chars 1024 --warmup 10 --seconds 30"
+    },
+    {
+      "transport": "stream",
+      "format": "zero",
+      "clients": 10000,
+      "rateHz": 2,
+      "proofChars": 1024,
+      "warmup": {
+        "ackPerSecond": 19957.665606238992,
+        "offeringDurationSeconds": 10.0104894,
+        "nominalSeconds": 10,
+        "unsent": 0,
+        "sent": 200000,
+        "sendToAck": {
+          "maxMs": 179.8007,
+          "samples": 200000,
+          "overflow": 0,
+          "p99Ms": 105,
+          "p50Ms": 5,
+          "p95Ms": 56
+        },
+        "outstanding": 0,
+        "acknowledged": 200000,
+        "offered": 200000,
+        "launchLag": {
+          "maxMs": 38.8168,
+          "samples": 200000,
+          "overflow": 0,
+          "p99Ms": 16,
+          "p50Ms": 8,
+          "p95Ms": 15
+        },
+        "dueToAck": {
+          "maxMs": 215.9306,
+          "samples": 200000,
+          "overflow": 0,
+          "p99Ms": 115,
+          "p50Ms": 13,
+          "p95Ms": 65
+        },
+        "acknowledgedWithinWindow": 199786,
+        "drainDurationSeconds": 0.0249325,
+        "completedPerSecondIncludingDrain": 19929.406256452457,
+        "encodedSendBytes": 208000000
+      },
+      "measurement": {
+        "ackPerSecond": 19989.794318481872,
+        "offeringDurationSeconds": 30.0117145,
+        "nominalSeconds": 30,
+        "unsent": 0,
+        "sent": 600000,
+        "sendToAck": {
+          "maxMs": 15.4414,
+          "samples": 600000,
+          "overflow": 0,
+          "p99Ms": 10,
+          "p50Ms": 4,
+          "p95Ms": 8
+        },
+        "outstanding": 0,
+        "acknowledged": 600000,
+        "offered": 600000,
+        "launchLag": {
+          "maxMs": 21.1253,
+          "samples": 600000,
+          "overflow": 0,
+          "p99Ms": 16,
+          "p50Ms": 8,
+          "p95Ms": 15
+        },
+        "dueToAck": {
+          "maxMs": 29.6259,
+          "samples": 600000,
+          "overflow": 0,
+          "p99Ms": 22,
+          "p50Ms": 12,
+          "p95Ms": 19
+        },
+        "acknowledgedWithinWindow": 599928,
+        "drainDurationSeconds": 0.0168176,
+        "completedPerSecondIncludingDrain": 19980.99667349374,
+        "encodedSendBytes": 624000000
+      },
+      "sampledPeakServerHeapBytes": 234881016,
+      "sampledPeakPlatformThreads": 29,
+      "finalServerCounters": {
+        "connections": 0,
+        "players": 0,
+        "rooms": 0,
+        "handled": 800000,
+        "loginCount": 10000,
+        "commandRejected": 0,
+        "commandOutstanding": 0
+      },
+      "inputsUnchanged": true,
+      "status": "passed",
+      "command": "benchmarks/run-live.sh --large --transport stream --clients 10000 --rate 2 --proof-chars 1024 --warmup 10 --seconds 30"
+    },
+    {
+      "transport": "message",
+      "format": "msgpack",
+      "clients": 10000,
+      "rateHz": 2,
+      "proofChars": 1024,
+      "warmup": {
+        "drainDurationSeconds": 0.0159477,
+        "completedPerSecondIncludingDrain": 19957.357911644507,
+        "encodedSendBytes": 207000000,
+        "ackPerSecond": 19968.97900996429,
+        "offeringDurationSeconds": 10.0054189,
+        "nominalSeconds": 10,
+        "unsent": 0,
+        "sent": 200000,
+        "sendToAck": {
+          "maxMs": 468.5082,
+          "samples": 200000,
+          "overflow": 0,
+          "p99Ms": 403,
+          "p50Ms": 8,
+          "p95Ms": 382
+        },
+        "outstanding": 0,
+        "acknowledged": 200000,
+        "offered": 200000,
+        "launchLag": {
+          "maxMs": 148.0053,
+          "samples": 200000,
+          "overflow": 0,
+          "p99Ms": 101,
+          "p50Ms": 8,
+          "p95Ms": 17
+        },
+        "dueToAck": {
+          "maxMs": 493.9097,
+          "samples": 200000,
+          "overflow": 0,
+          "p99Ms": 411,
+          "p50Ms": 16,
+          "p95Ms": 392
+        },
+        "acknowledgedWithinWindow": 199798
+      },
+      "measurement": {
+        "drainDurationSeconds": 0.0205308,
+        "completedPerSecondIncludingDrain": 19965.59316020307,
+        "encodedSendBytes": 621000000,
+        "ackPerSecond": 19978.709852660944,
+        "offeringDurationSeconds": 30.0311684,
+        "nominalSeconds": 30,
+        "unsent": 0,
+        "sent": 600000,
+        "sendToAck": {
+          "maxMs": 1406.4884,
+          "samples": 600000,
+          "overflow": 0,
+          "p99Ms": 990,
+          "p50Ms": 6,
+          "p95Ms": 592
+        },
+        "outstanding": 0,
+        "acknowledged": 600000,
+        "offered": 600000,
+        "launchLag": {
+          "maxMs": 180.9469,
+          "samples": 600000,
+          "overflow": 0,
+          "p99Ms": 67,
+          "p50Ms": 8,
+          "p95Ms": 15
+        },
+        "dueToAck": {
+          "maxMs": 1410.9279,
+          "samples": 600000,
+          "overflow": 0,
+          "p99Ms": 1023,
+          "p50Ms": 15,
+          "p95Ms": 607
+        },
+        "acknowledgedWithinWindow": 599984
+      },
+      "sampledPeakServerHeapBytes": 208330128,
+      "sampledPeakPlatformThreads": 29,
+      "finalServerCounters": {
+        "connections": 0,
+        "players": 0,
+        "rooms": 0,
+        "handled": 800000,
+        "loginCount": 10000,
+        "commandRejected": 0,
+        "commandOutstanding": 0
+      },
+      "inputsUnchanged": true,
+      "status": "passed",
+      "command": "benchmarks/run-live.sh --large --transport message --clients 10000 --rate 2 --proof-chars 1024 --warmup 10 --seconds 30"
+    }
+  ],
+  "limitations": [
+    "Synthetic echo, not a representative game simulation or production capacity claim.",
+    "Not a long-duration soak or remote-network test.",
+    "Artifact and fixture hashes were unchanged during the benchmark; the separate full regression gate's source-consistency check was inconclusive after an example-XML whitespace edit."
+  ],
+  "failedAttempts": [
+    {
+      "transport": "stream",
+      "format": "zero",
+      "clients": 10000,
+      "rateHz": 5,
+      "proofChars": 1024,
+      "status": "failed",
+      "measurement": {
+        "offered": 1500000,
+        "sent": 1487417,
+        "acknowledged": 1343302,
+        "unsent": 12583,
+        "outstandingAtDeadline": 144115,
+        "acknowledgedWithinWindow": 854893,
+        "nominalSeconds": 30
+      },
+      "warmup": {
+        "offered": 500000,
+        "acknowledged": 500000
+      },
+      "lastSampledServerCallbacks": 1987417,
+      "lastSampledCommandRejections": 0,
+      "reason": "Reliable workload did not fully reconcile within its deadline; server sampled execution of all sent requests, but delayed/unobserved replies and unsent actions preclude a capacity pass. No definitive attribution to server or driver.",
+      "command": "benchmarks/run-live.sh --large --transport stream --clients 10000 --rate 5 --proof-chars 1024 --warmup 10 --seconds 30"
+    }
+  ]
+}

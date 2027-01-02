@@ -73,6 +73,9 @@ public final class ConfiguredTransportApplication {
       // Report HTTP presence from the actual loaded configuration, not an unused port.
       boolean httpConfigured = configuration.get(CoreConfigurationType.NETWORK_HTTP) != null;
       System.out.println("CONFIGURED_TRANSPORT_HTTP=" + (httpConfigured ? "enabled" : "disabled"));
+      System.out.println("CONFIGURED_TRANSPORT_CAPACITY_INPUTS="
+          + configuration.getInt(CoreConfigurationType.PROP_MAX_NUMBER_PLAYERS) + ":"
+          + configuration.getInt(CoreConfigurationType.PROP_MAX_CONCURRENT_ADMISSIONS));
       System.out.println("CONFIGURED_TRANSPORT_READY selection=" + ready);
       while (true) {
         String line = control.readLine();

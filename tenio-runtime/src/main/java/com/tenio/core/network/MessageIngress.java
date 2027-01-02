@@ -97,7 +97,8 @@ public final class MessageIngress extends SystemLogger {
     networkReaderStatistic.updateReadBytes(binaries.length);
     networkReaderStatistic.updateReadPackets(1);
 
-    var message = binaryPacketDecoder.decode(binaries);
+    var decoded = binaryPacketDecoder.decodeWithSize(binaries);
+    var message = decoded.data();
     if (message == null) {
       return;
     }
@@ -110,7 +111,7 @@ public final class MessageIngress extends SystemLogger {
       }
     } else if (connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)) {
       if (Boolean.FALSE.equals(eventManager.emit(
-          ServerEvent.CONNECTION_READ_MESSAGE, connection, message, binaryPacketDecoder.commandCharge(binaries)))) {
+          ServerEvent.CONNECTION_READ_MESSAGE, connection, message, decoded.serializedBytes()))) {
         networkReaderStatistic.updateReadDroppedPackets(1);
       }
     }

@@ -142,7 +142,9 @@ class NamedTransportConfigurationTest {
         "transport.game-udp.enabled", "false",
         "transport.browser.port", "19004",
         "max-pending-player-commands", "256",
-        "max-pending-room-commands", "32"));
+        "max-pending-room-commands", "32",
+        "max-pending-commands", "6000",
+        "max-concurrent-command-lanes", "3000"));
     var config = load(source);
     assertEquals(19003, config.configuredStreams().get("game-tcp").config().port());
     assertEquals(19004, config.configuredMessages().get("browser").config().port());
@@ -151,6 +153,8 @@ class NamedTransportConfigurationTest {
     assertEquals(256, config.configuredStreams().get("game-tcp").maxConnections());
     assertEquals(256, config.getInt(CoreConfigurationType.PROP_MAX_PENDING_PLAYER_COMMANDS));
     assertEquals(32, config.getInt(CoreConfigurationType.PROP_MAX_PENDING_ROOM_COMMANDS));
+    assertEquals(6000, config.getInt(CoreConfigurationType.PROP_MAX_PENDING_COMMANDS));
+    assertEquals(3000, config.getInt(CoreConfigurationType.PROP_MAX_CONCURRENT_COMMAND_LANES));
     assertTrue(source.description().contains("game-udp (nio-udp): disabled"));
     assertTrue(source.formatStartupLog(config.toString()).contains("[overridden]"));
     assertTrue(Files.readString(Path.of(source.path())).contains("port=\"8032\""));
@@ -168,6 +172,19 @@ class NamedTransportConfigurationTest {
     var defaults = load(withUdp);
     assertEquals(100, defaults.getInt(CoreConfigurationType.PROP_MAX_PENDING_PLAYER_COMMANDS));
     assertEquals(64, defaults.getInt(CoreConfigurationType.PROP_MAX_PENDING_ROOM_COMMANDS));
+    var sizing = ResourceSizing.current(
+        defaults.getInt(CoreConfigurationType.PROP_MAX_NUMBER_PLAYERS),
+        defaults.getInt(CoreConfigurationType.PROP_MAX_NUMBER_ROOMS));
+    assertEquals(sizing.pendingCommands(), defaults.getInt(CoreConfigurationType.PROP_MAX_PENDING_COMMANDS));
+    assertEquals(sizing.commandLanes(), defaults.getInt(CoreConfigurationType.PROP_MAX_CONCURRENT_COMMAND_LANES));
+    assertEquals(sizing.pendingCommandBytes(), defaults.getInt(CoreConfigurationType.PROP_MAX_PENDING_COMMAND_BYTES));
+    assertTrue(withUdp.description().contains("[automatic]"));
+    var constrained = load(source(bare, "", Map.of("max-pending-commands", "1")));
+    assertEquals(1, constrained.getInt(CoreConfigurationType.PROP_MAX_CONCURRENT_COMMAND_LANES));
+    assertThrows(IllegalArgumentException.class,
+        () -> source(bare, "", Map.of("max-pending-commands", "2147483647")));
+    assertThrows(IllegalArgumentException.class,
+        () -> source(bare, "", Map.of("max-concurrent-admissions", "2147483647")));
     assertFalse(defaults.toString().contains("WORKER_SOCKET_READER"));
     assertTrue(withUdp.description().contains("game-udp.reader-workers=1"));
     var withoutUdp = source(bare, "", Map.of());
@@ -462,6 +479,9 @@ class NamedTransportConfigurationTest {
         Map.of("primary-connection-receive-scan-interval-seconds", "-1"),
         Map.of("primary-connection-receive-timeout-seconds", "-1"),
         Map.of("max-pending-player-commands", "0"),
+        Map.of("max-pending-commands", "0"),
+        Map.of("max-concurrent-command-lanes", "0"),
+        Map.of("max-pending-commands", "10", "max-concurrent-command-lanes", "11"),
         Map.of("max-pending-room-commands", "0"),
         Map.of("max-pending-room-commands", "-1"),
         Map.of("max-connection-request-queue-size", "100"),
@@ -484,7 +504,9 @@ class NamedTransportConfigurationTest {
         Map.of("transport.game.port", "18532"));
     var config = load(source);
     assertFalse(config.toString().contains("NETWORK_TCP_TRANSPORT_SELECTION"));
-    assertEquals(2048, config.configuredStreams().get("game").maxConnections());
+    assertEquals(ResourceSizing.listenerConnections(config.getInt(CoreConfigurationType.PROP_MAX_NUMBER_PLAYERS),
+            config.getInt(CoreConfigurationType.PROP_MAX_CONCURRENT_ADMISSIONS)),
+            config.configuredStreams().get("game").maxConnections());
     assertEquals(18532, config.configuredStreams().get("game").config().port());
     assertFalse(config.toString().contains("NETWORK_TCP"));
     assertFalse(config.toString().contains("NETWORK_UDP"));
@@ -681,6 +703,11 @@ class NamedTransportConfigurationTest {
     assertEquals(options, plan.config().options());
     overrides.put("transport.browser.property.producer-workers", "0");
     assertThrows(IllegalArgumentException.class, () -> source(TCP + WS, "", overrides));
+    overrides.put("transport.browser.property.producer-workers", "65");
+    assertThrows(IllegalArgumentException.class, () -> source(TCP + WS, "", overrides));
+    overrides.put("transport.browser.property.producer-workers", "1");
+    overrides.put("transport.browser.property.receiver-buffer-size", "1048577");
+    assertThrows(IllegalArgumentException.class, () -> source(TCP + WS, "", overrides));
   }
 
   /**
@@ -714,5 +741,22 @@ class NamedTransportConfigurationTest {
     var configuration = new CoreConfiguration();
     configuration.loadPrepared(source.path(), source);
     return configuration;
+  }
+
+  /** Both reliable listeners derive one default from population and admission limits, while explicit overrides win. */
+  @Test
+  void automaticReliableCapacityAppliesToStreamAndMessage() throws Exception {
+    String bare = """
+        <Transport name="game" provider="nio-tcp" port="8032"/>
+        <Transport name="browser" provider="netty-websocket" port="8033"/>
+        """;
+    var settings = Map.of("max-number-players", "100", "max-concurrent-admissions", "8");
+    var config = load(source(bare, "", settings));
+    assertEquals(108, config.configuredStreams().get("game").maxConnections());
+    assertEquals("108", config.configuredMessages().get("browser").config().options().get("max-connections"));
+    var explicit = load(source(bare, "", Map.of("max-number-players", "100", "max-concurrent-admissions", "8",
+        "transport.game.property.max-connections", "17", "transport.browser.property.max-connections", "19")));
+    assertEquals(17, explicit.configuredStreams().get("game").maxConnections());
+    assertEquals("19", explicit.configuredMessages().get("browser").config().options().get("max-connections"));
   }
 }

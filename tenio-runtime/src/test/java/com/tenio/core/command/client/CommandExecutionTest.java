@@ -274,6 +274,39 @@ class CommandExecutionTest {
         }
     }
 
+    /** Admits over 128 distinct active lanes while still enforcing a configurable global cap. */
+    @Test
+    void configurableGlobalExecutionCapacityRemainsBounded() throws Exception {
+        var manager = new ClientCommandManager();
+        manager.configureExecutionCapacity(130, 129);
+        manager.enableInboundDispatch();
+        var entered = new CountDownLatch(129);
+        var release = new CountDownLatch(1);
+        try {
+            for (int i = 0; i < 129; i++) {
+                var player = mock(PlayerOwnership.class);
+                var connection = mock(ManagedConnection.class);
+                when(connection.getId()).thenReturn((long) i + 1);
+                manager.submitInbound(player, connection, () -> {
+                    entered.countDown();
+                    CommandDispatcherTest.await(release);
+                });
+            }
+            CommandDispatcherTest.await(entered);
+            var overflow = mock(ManagedConnection.class);
+            when(overflow.getId()).thenReturn(130L);
+            assertThrows(RejectedExecutionException.class,
+                    () -> manager.submitInbound(mock(PlayerOwnership.class), overflow, () -> {
+                        throw new AssertionError("Unexpected callback");
+                    }));
+            assertEquals(129, manager.outstandingCommands());
+            assertEquals(1, manager.rejectedCommands());
+        } finally {
+            release.countDown();
+            manager.clear();
+        }
+    }
+
     /** A stopped common dispatcher refuses new authenticated work without a replacement queue. */
     @Test
     void inboundDispatchDoesNotReopenAfterStop() {
@@ -286,6 +319,7 @@ class CommandExecutionTest {
                 () -> manager.submitInbound(player, connection,
                         () -> { throw new AssertionError("Unexpected callback"); }));
         assertThrows(IllegalStateException.class, () -> manager.configureMailboxCapacities(4, 4));
+        assertThrows(IllegalStateException.class, () -> manager.configureExecutionCapacity(4, 4));
         manager.clear();
     }
 

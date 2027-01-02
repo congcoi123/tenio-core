@@ -26,6 +26,7 @@ package com.tenio.core.network;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -46,6 +47,7 @@ import com.tenio.core.network.entity.connection.internal.DatagramAssociationScop
 import com.tenio.core.network.entity.connection.manager.ConnectionManager;
 import com.tenio.core.network.entity.outbound.packet.DeliveryOptions;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueueBudget;
 import com.tenio.core.network.entity.outbound.packet.Packet;
 import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
@@ -77,6 +79,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * Exercises provider-neutral message admission, bounded delivery, and close ordering.
@@ -471,6 +475,90 @@ class MessageEndpointTest {
         }
     }
 
+    /**
+     * A saturated shared budget cannot leave a rejected final response open. A timed-out late
+     * callback cannot reclaim an unrelated connection's newly reserved charge.
+     *
+     * @param kind reliable route packet kind
+     * @throws Exception if a connection operation fails
+     */
+    @ParameterizedTest
+    @EnumSource(value = TransportKind.class, names = {"STREAM", "MESSAGE"})
+    void sharedBudgetRejectsFinalAndReclaimsStalledWriteExactlyOnce(TransportKind kind) throws Exception {
+        long charge = OutboundQueueBudget.packetCharge(1);
+        var budget = new OutboundQueueBudget(2 * charge);
+        var stalled = new Fixture(3, true, budget);
+        var busy = new Fixture(3, true, budget);
+        var refused = new Fixture(3, true, budget);
+        var healthy = new Fixture(3, true, budget);
+        var write = new CompletableFuture<Void>();
+        var retirements = new AtomicInteger();
+        var counters = new ReliableOutboundRoute.Counters();
+        var route = new ReliableOutboundRoute(stalled.connection, stalled.scope, Runnable::run,
+                mock(BinaryPacketEncoder.class), (packet, allowed) -> write,
+                () -> CompletableFuture.completedFuture(null), () -> { }, retirements::incrementAndGet,
+                stalled.statistics, counters, null);
+        route.offer(packet(1, kind));
+        busy.send(packet(2));
+        assertEquals(2 * charge, budget.usedBytes());
+
+        var last = packet(3);
+        last.setMarkedAsLast(true);
+        refused.send(last);
+        verify(refused.connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+        verify(refused.statistics).updateWrittenDroppedPacketsByFull(1);
+        assertTrue(refused.writes.isEmpty());
+        assertEquals(2 * charge, budget.usedBytes());
+
+        route.checkDeadlines(System.nanoTime(), 0, Long.MAX_VALUE);
+        assertEquals(1, retirements.get());
+        assertEquals(charge, budget.usedBytes());
+
+        healthy.send(packet(4));
+        assertEquals(List.of(4), healthy.writes);
+        assertEquals(2 * charge, budget.usedBytes());
+        write.complete(null);
+        assertEquals(1, retirements.get());
+        assertEquals(2 * charge, budget.usedBytes());
+
+        busy.complete(0);
+        healthy.complete(0);
+        assertEquals(0, budget.usedBytes());
+    }
+
+    /**
+     * Replacement keeps the in-flight and final charges, while discarding ordinary pending work
+     * permits a separate connection to proceed.
+     *
+     * @throws Exception if a connection operation fails
+     */
+    @Test
+    void sharedBudgetReplacementPreservesFinalAndReleasesDiscardedUpdate() throws Exception {
+        long charge = OutboundQueueBudget.packetCharge(1);
+        var budget = new OutboundQueueBudget(3 * charge);
+        var replacing = new Fixture(3, true, budget);
+        var unrelated = new Fixture(3, true, budget);
+        replacing.send(packet(1));
+        replacing.send(packet(2));
+        var last = packet(3);
+        last.setMarkedAsLast(true);
+        replacing.send(last);
+        assertEquals(3 * charge, budget.usedBytes());
+
+        replacing.queue.discardPending();
+        assertEquals(2 * charge, budget.usedBytes());
+        unrelated.send(packet(4));
+        assertEquals(List.of(4), unrelated.writes);
+        replacing.complete(0);
+        assertEquals(List.of(1, 3), replacing.writes);
+        verify(replacing.connection, never()).close(any(), any());
+        replacing.complete(1);
+        verify(replacing.connection).close(ConnectionDisconnectMode.CLIENT_REQUEST, PlayerDisconnectMode.CLIENT_REQUEST);
+        assertEquals(charge, budget.usedBytes());
+        unrelated.complete(0);
+        assertEquals(0, budget.usedBytes());
+    }
+
     /** Supplies an in-memory physical peer with controllable write completions. */
     private static final class Fixture {
 
@@ -491,6 +579,10 @@ class MessageEndpointTest {
         }
 
         private Fixture(int capacity, boolean admitted) {
+            this(capacity, admitted, null);
+        }
+
+        private Fixture(int capacity, boolean admitted, OutboundQueueBudget budget) {
             scope = new DatagramAssociationScope("game", 20004);
             manager = mock(ConnectionManager.class);
             ingress = mock(MessageIngress.class);
@@ -498,7 +590,7 @@ class MessageEndpointTest {
             peer = mock(ClientConnection.class);
             channel = mock(ReliableMessageChannel.class);
             statistics = mock(NetworkWriterStatistic.class);
-            queue = new OutboundQueue();
+            queue = new OutboundQueue(budget);
             queue.configureMaxSize(capacity);
             queue.configureOutboundQueuePolicy(new DefaultOutboundQueuePolicy());
             writes = new ArrayList<>();
@@ -541,5 +633,34 @@ class MessageEndpointTest {
         private void complete(int index) {
             completions.get(index).complete(null);
         }
+    }
+
+    /** Direct provider validation rejects noncanonical TLS intent and out-of-range settings before bind. */
+    @Test
+    void directMessageOptionsCannotBeValidatedThenInterpretedDifferently() {
+        var provider = new NettyMessageListenerProvider();
+        var options = new HashMap<String, String>();
+        new WebSocketConfigurationSchema().options().forEach((key, option) -> options.put(key, option.defaultValue()));
+        provider.validate(new TransportServerConfig("127.0.0.1", 0, options));
+        options.put("ssl", "true");
+        provider.validate(new TransportServerConfig("127.0.0.1", 0, options));
+        options.put("ssl", " true ");
+        var padded = new TransportServerConfig("127.0.0.1", 0, options);
+        assertThrows(IllegalArgumentException.class, () -> provider.validate(padded));
+        assertThrows(IllegalArgumentException.class, () -> provider.bind(padded, null));
+        options.put("ssl", "false");
+        options.put("producer-workers", " 1 ");
+        assertThrows(IllegalArgumentException.class,
+                () -> provider.validate(new TransportServerConfig("127.0.0.1", 0, options)));
+        options.put("producer-workers", "64");
+        options.put("sender-buffer-size", "1048576");
+        provider.validate(new TransportServerConfig("127.0.0.1", 0, options));
+        options.put("producer-workers", "65");
+        assertThrows(IllegalArgumentException.class,
+                () -> provider.validate(new TransportServerConfig("127.0.0.1", 0, options)));
+        options.put("producer-workers", "1");
+        options.put("sender-buffer-size", "1048577");
+        assertThrows(IllegalArgumentException.class,
+                () -> provider.validate(new TransportServerConfig("127.0.0.1", 0, options)));
     }
 }

@@ -58,7 +58,9 @@ The handler map is read-only; register commands through the manager to keep rout
 
 ### Mailbox capacity and command rate limits
 
-Configure the shared execution lanes in the server XML, not in individual annotations:
+Configure per-Player and per-Room mailbox capacities in server XML, not in individual annotations.
+The shared command limits are automatically sized from effective JVM processors, heap and configured
+population; see [automatic resource protection](configuration-overrides.md#automatic-resource-protection):
 
 ```xml
 <Configuration>
@@ -75,6 +77,8 @@ The former `mailboxCapacity` annotation attribute has been removed.
 
 | Setting | Unit and scope | Default and validation |
 | --- | --- | --- |
+| `max-pending-commands` | Maximum outstanding application invocations across all execution lanes. | Automatic; positive advanced override. |
+| `max-concurrent-command-lanes` | Maximum active Player, Room and independent execution lanes, not connected Players. | Automatic; positive and no greater than the global invocation limit. |
 | `max-pending-player-commands = 100` | Maximum outstanding work (queued **plus running**) per authenticated Player lane. | 100; must be positive. |
 | `max-pending-room-commands = 64` | Maximum outstanding work (queued **plus running**) per Room lane. | 64; must be positive. |
 | `requestsPerSecond = 2` | Sustained token refill rate for each authenticated player identity and command code, at the command manager. | 0 disables this command's limiter; must be non-negative. |
@@ -253,8 +257,9 @@ The admission-capacity observer can run on a transport caller thread.
 The server first admits authenticated decoded messages into the bounded Player lane.
 After the policy resolves a command, the manager checks its rate bucket before executing or
 dispatching it to the required lane. This means the mailbox and rate limiter protect
-different stages. The shared dispatcher admits at most 1,024 queued/running invocations
-across lanes and 128 active workers. A new lane or independent CONCURRENT invocation
+different stages. The shared dispatcher automatically sizes queued/running invocations across all lanes and active lanes from effective JVM processors, heap and population. Advanced overrides use
+`max-pending-commands` and `max-concurrent-command-lanes`; the latter must not exceed the former.
+The ingress charge is the validated serialized length after transformations, not the configured maximum decoded size. ROOM and CONCURRENT handoffs temporarily require a second reservation until detachment is accounted for; an explicit count or lane limit of one can reject secondary work, without running it inline or bypassing the ceiling. Idle Players hold no execution lane. A new lane or independent CONCURRENT invocation
 can be rejected if no worker slot is available; an existing lane can accept further work
 within its bounds. These limits can reject a request even when its own rate bucket allows it.
 
@@ -474,7 +479,10 @@ replaceable/best-effort for purchases or final match results.
 Responses with no delivery metadata retain basic FIFO behavior without replacement or expiry,
 subject to the same transport admission policy. Every queued occurrence, including the writer's
 head, counts toward the shared packet and serialized payload limits. The default payload budget
-is 1 MiB and can be set with `max-connection-response-queue-bytes`. Framing, transforms and
+is 1 MiB and can be set with `max-connection-response-queue-bytes`. Runtime queues also share a finite
+logical workload budget derived from effective JVM heap (heap / 8, capped at 256 MiB), including
+128 estimated entry bytes per packet. Charges are released on every queue removal and physical
+retirement; late offers cannot repopulate retired queues. Framing, transforms and
 provider buffers have separate costs. Treat payload data as immutable after submission.
 Replacement removes
 one unclaimed update with the same key and transport and appends the newer one, preserving FIFO

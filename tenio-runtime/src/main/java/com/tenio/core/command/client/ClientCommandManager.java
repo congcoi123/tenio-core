@@ -59,15 +59,6 @@ public final class ClientCommandManager extends SystemLogger {
      * Default maximum outstanding work for one Room lane.
      */
     public static final int DEFAULT_ROOM_MAILBOX_CAPACITY = 64;
-    /**
-     * Default pending command capacity for the dispatch service.
-     */
-    private static final int DISPATCH_CAPACITY = 1024;
-    /**
-     * Default simultaneous command execution limit.
-     */
-    private static final int DISPATCH_CONCURRENCY = 128;
-
     private final Map<Short, AbstractClientCommandHandler<Player, DataCollection>> commands;
     private final Map<Short, AbstractClientCommandHandler<Player, DataCollection>> handlerView;
     private final Map<Short, CommandMetadata> metadata;
@@ -140,7 +131,7 @@ public final class ClientCommandManager extends SystemLogger {
         var registered = commandMetadata(command, binding);
         if (binding != null) {
             if (registered.mode() != ExecutionMode.INLINE && dispatcher == null) {
-                dispatcher = new CommandDispatcher(DISPATCH_CAPACITY, DISPATCH_CONCURRENCY);
+                dispatcher = new CommandDispatcher(CommandDispatcher.DEFAULT_MAX_COMMANDS, CommandDispatcher.DEFAULT_MAX_LANES);
                 executionFeatures = true;
             }
             int rate = binding.requestsPerSecond();
@@ -333,7 +324,7 @@ public final class ClientCommandManager extends SystemLogger {
     public void enableInboundDispatch() {
         inboundDispatchEnabled = true;
         if (dispatcher == null) {
-            dispatcher = new CommandDispatcher(DISPATCH_CAPACITY, DISPATCH_CONCURRENCY);
+            dispatcher = new CommandDispatcher(CommandDispatcher.DEFAULT_MAX_COMMANDS, CommandDispatcher.DEFAULT_MAX_LANES);
         }
         executionFeatures = true;
     }
@@ -389,13 +380,31 @@ public final class ClientCommandManager extends SystemLogger {
     }
 
     /**
+     * Sets global execution limits before network activation. Per-Player and per-Room
+     * mailbox limits and the shared logical byte ceiling remain independent.
+     *
+     * @param maximumCommands maximum outstanding commands across all lanes
+     * @param maximumLanes maximum simultaneously admitted lanes
+     */
+    public void configureExecutionCapacity(int maximumCommands, int maximumLanes) {
+        if (inboundDispatchEnabled) {
+            throw new IllegalStateException("Execution capacity cannot change after inbound dispatch starts");
+        }
+        if (dispatcher == null) {
+            dispatcher = new CommandDispatcher(maximumCommands, maximumLanes);
+        } else {
+            dispatcher.configureCapacity(maximumCommands, maximumLanes);
+        }
+    }
+
+    /**
      * Configures the shared logical command byte capacity before inbound work is admitted.
      *
      * @param maximumBytes positive serialized payload capacity
      */
     public void configureMailboxBytes(int maximumBytes) {
         if (dispatcher == null) {
-            dispatcher = new CommandDispatcher(DISPATCH_CAPACITY, DISPATCH_CONCURRENCY);
+            dispatcher = new CommandDispatcher(CommandDispatcher.DEFAULT_MAX_COMMANDS, CommandDispatcher.DEFAULT_MAX_LANES);
         }
         dispatcher.configureByteCapacity(maximumBytes);
     }

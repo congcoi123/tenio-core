@@ -67,7 +67,7 @@ class MessageIngressTest {
     when(connection.isActivated()).thenReturn(true);
     when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.NONE)).thenReturn(true);
     when(connection.tryQueueInitialConnectionRequest()).thenReturn(true, false);
-    when(decoder.decode(packet)).thenReturn(message);
+    when(decoder.decodeWithSize(packet)).thenReturn(new BinaryPacketDecoder.DecodedPacket(message, 0));
 
     var ingress = new MessageIngress(events, decoder, statistics);
     ingress.receive(connection, packet);
@@ -112,12 +112,12 @@ class MessageIngressTest {
     byte[] packet = {1, 2, 3};
     when(connection.isActivated()).thenReturn(true);
     when(connection.isAssociatedToPlayer(ReliableConnection.AssociatedState.DONE)).thenReturn(true);
-    when(decoder.decode(packet)).thenReturn(message);
+    when(decoder.decodeWithSize(packet)).thenReturn(new BinaryPacketDecoder.DecodedPacket(message, 0));
     when(events.emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message, 0)).thenReturn(false);
 
     new MessageIngress(events, decoder, statistics).receive(connection, packet);
 
-    verify(decoder).decode(packet);
+    verify(decoder).decodeWithSize(packet);
     verify(events).emit(ServerEvent.CONNECTION_READ_MESSAGE, connection, message, 0);
     verify(statistics).updateReadBytes(packet.length);
     verify(statistics).updateReadDroppedPackets(1);

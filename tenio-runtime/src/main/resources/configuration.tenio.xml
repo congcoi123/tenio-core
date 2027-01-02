@@ -17,17 +17,14 @@
 	</Properties>
 
 	<Network>
+		<!-- Provider and runtime safety limits have bounded defaults; see docs/configuration-overrides.md. -->
 		<Transports>
-			<!-- NIO TCP uses a virtual I/O task per connection and bounded route capacity. -->
+			<!-- NIO TCP uses a shared selector per listener and bounded route capacity. -->
 			<Transport name="game" provider="nio-tcp" port="8032"/>
 		</Transports>
 		<Properties>
 			<!-- Zero or negative disables packet compression. -->
 			<Property name="packet-compression-threshold-bytes">10240</Property>
-			<!-- Maximum encoded inbound Stream frame body in bytes, excluding its header. -->
-			<Property name="max-stream-frame-bytes">1048576</Property>
-			<Property name="max-decoded-packet-bytes">8388608</Property>
-			<Property name="require-bounded-packet-transforms">false</Property>
 			<!-- Address admission: positive maximum of simultaneous admitted reliable Connections from one IP.
 			     Shared across reliable listeners; counts unauthenticated Connections until retirement.
 			     Refused before registration (REACHED_MAX_CONNECTION_PER_IP); no application reply.
@@ -38,23 +35,11 @@
 
 	<Configuration>
 		<Properties>
-			<!-- Execution admission: positive shared maximum of live login, recovery and Datagram
-			     companion authentication tasks. Each accepted task owns one virtual-thread slot until
-			     completion, including time blocked on application I/O. No pending queue; zero is invalid.
-			     Saturation reports REACHED_MAX_CONCURRENT_ADMISSIONS; a registered reliable Connection may
-			     send one final reply and close, while a Datagram access request is dropped before validation; its result has no companion.
-			     Established gameplay, idle Connections, chat and Cluster requests do not consume these slots. -->
-			<Property name="max-concurrent-admissions">256</Property>
             <Property name="max-pending-player-commands">100</Property>
             <Property name="max-pending-room-commands">64</Property>
 			<!-- Outbound packet count per reliable Connection (Stream or Message), including its
 			     authenticated Datagram companion and in-flight head. 0 removes the packet-count bound. -->
 			<Property name="max-connection-response-queue-size">100</Property>
-			<Property name="max-connection-response-queue-bytes">1048576</Property>
-			<Property name="reliable-write-timeout-seconds">30</Property>
-			<Property name="final-response-timeout-seconds">5</Property>
-			<Property name="max-pending-command-bytes">67108864</Property>
-			<Property name="max-concurrent-admin-commands">4</Property>
 			<!-- Retain unenrolled Players after eligible connection loss; requires active retry/resumed events.
 			     Token-enrolled Players follow RecoveryPolicy independently. See docs/reconnection.md. -->
 			<Property name="keep-player-on-disconnection">false</Property>

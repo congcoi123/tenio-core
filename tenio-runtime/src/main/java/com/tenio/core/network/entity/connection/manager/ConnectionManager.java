@@ -38,6 +38,7 @@ import com.tenio.core.network.entity.connection.ReliableConnection;
 import com.tenio.core.network.entity.connection.implement.ManagedConnection;
 import com.tenio.core.network.entity.connection.internal.DatagramAssociationScope;
 import com.tenio.core.network.entity.outbound.packet.OutboundQueue;
+import com.tenio.core.network.entity.outbound.packet.OutboundQueueBudget;
 import com.tenio.core.network.entity.outbound.packet.policy.DefaultOutboundQueuePolicy;
 import com.tenio.core.network.entity.outbound.packet.policy.OutboundQueuePolicy;
 import com.tenio.core.network.security.filter.ConnectionFilter;
@@ -81,6 +82,7 @@ public final class ConnectionManager extends AbstractManager {
   private OutboundQueuePolicy outboundQueuePolicy;
   private ConnectionFilter connectionFilter;
   private int outboundQueueSize;
+  private final OutboundQueueBudget outboundBudget;
   private int outboundQueueBytes;
   private int maxIdleTimeInSeconds;
   private volatile boolean monitoring;
@@ -100,6 +102,8 @@ public final class ConnectionManager extends AbstractManager {
     bindingsByConnectionId = new HashMap<>();
     snapshotConnectionsList = new ArrayList<>();
     outboundQueueSize = DEFAULT_MAX_OUTBOUND_QUEUE_SIZE;
+    outboundBudget = new OutboundQueueBudget(
+        OutboundQueueBudget.capacityForHeap(Runtime.getRuntime().maxMemory()));
     outboundQueueBytes = OutboundQueue.DEFAULT_QUEUE_BYTES;
   }
 
@@ -552,8 +556,26 @@ public final class ConnectionManager extends AbstractManager {
     outboundQueueBytes = maximumBytes;
   }
 
+  /**
+   * Returns logical serialized payload and entry overhead currently reserved across all queues.
+   *
+   * @return aggregate workload bytes; not an actual JVM heap measurement
+   */
+  public long outboundBudgetUsedBytes() {
+    return outboundBudget.usedBytes();
+  }
+
+  /**
+   * Returns the runtime's immutable shared outbound workload ceiling.
+   *
+   * @return configured machine-derived budget
+   */
+  public long outboundBudgetCapacityBytes() {
+    return outboundBudget.capacityBytes();
+  }
+
   private OutboundQueue configureNewOutboundQueue(ReliableConnection connection) {
-    var outboundQueue = new OutboundQueue();
+    var outboundQueue = new OutboundQueue(outboundBudget);
     var operationalHistory = history;
     boolean diagnostics = monitoring;
     if (diagnostics || operationalHistory != null) {

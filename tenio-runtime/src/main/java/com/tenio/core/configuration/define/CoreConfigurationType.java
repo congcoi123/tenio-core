@@ -93,7 +93,8 @@ public enum CoreConfigurationType implements ConfigurationType {
   SERVER_VERSION_NAME("version-name"),
   /**
    * Shared positive limit on concurrently executing initial reliable login, recovery and Datagram
-   * companion authentication tasks (default 256). Every admitted task occupies a virtual-thread
+   * companion authentication tasks. The startup default is derived from effective JVM processors, heap
+   * and the configured Player ceiling (1-256). Every admitted task occupies a virtual-thread
    * slot until completion, including blocked application I/O. Excess work is rejected without a
    * pending queue and reports REACHED_MAX_CONCURRENT_ADMISSIONS through the relevant result event.
    * Established command execution, idle connections, Cluster requests and retained Players do not
@@ -120,7 +121,11 @@ public enum CoreConfigurationType implements ConfigurationType {
    * @since 2.0.0
    */
   PROP_MAX_PENDING_ROOM_COMMANDS("max-pending-room-commands"),
-  /** Total logical serialized payload bytes held by shared command execution. */
+  /** Maximum queued plus running application invocations across all execution lanes; automatically sized when omitted. */
+  PROP_MAX_PENDING_COMMANDS("max-pending-commands"),
+  /** Maximum simultaneously admitted execution lanes; automatically sized when omitted. */
+  PROP_MAX_CONCURRENT_COMMAND_LANES("max-concurrent-command-lanes"),
+  /** Total logical serialized payload bytes held by shared command execution; automatic heap-derived default. */
   PROP_MAX_PENDING_COMMAND_BYTES("max-pending-command-bytes"),
   /**
    * Sets the packet count bound for each {@link ReliableConnection} outbound queue, including the
@@ -132,9 +137,9 @@ public enum CoreConfigurationType implements ConfigurationType {
    * @see OutboundQueue.Admission
    */
   PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE("max-connection-response-queue-size"),
-  /** Maximum serialized payload bytes held per reliable outbound queue. */
+  /** Maximum serialized payload bytes held per reliable outbound queue, in addition to the shared budget. */
   PROP_MAX_CONNECTION_RESPONSE_QUEUE_BYTES("max-connection-response-queue-bytes"),
-  /** Maximum simultaneous background administrative commands. */
+  /** Maximum simultaneous background administrative commands; automatic hardware-aware default. */
   PROP_MAX_CONCURRENT_ADMIN_COMMANDS("max-concurrent-admin-commands"),
   /** Total deadline for one reliable local write in seconds. */
   PROP_RELIABLE_WRITE_TIMEOUT_SECONDS("reliable-write-timeout-seconds"),

@@ -48,8 +48,13 @@ public final class CommandDispatcher implements AutoCloseable {
      * Maximum wait for command shutdown and drain.
      */
     private static final long SHUTDOWN_TIMEOUT_SECONDS = 5;
-    private final int capacity;
-    private final int concurrency;
+    /** Default server-wide queued plus executing invocation ceiling. */
+    public static final int DEFAULT_MAX_COMMANDS = 4096;
+    /** Default server-wide concurrently admitted execution lane ceiling. */
+    public static final int DEFAULT_MAX_LANES = 2048;
+
+    private int capacity;
+    private int concurrency;
     private final Map<Object, Lane> lanes;
     private final Set<Thread> workers;
     private final ThreadLocal<Object> executingLane;
@@ -164,6 +169,23 @@ public final class CommandDispatcher implements AutoCloseable {
             schedule(laneKey, lane);
             return true;
         }
+    }
+
+    /**
+     * Configures global admission before any work is admitted.
+     *
+     * @param maximumCommands maximum queued plus running invocations across every lane
+     * @param maximumLanes maximum concurrently admitted independent or ordered lanes
+     */
+    public synchronized void configureCapacity(int maximumCommands, int maximumLanes) {
+        if (maximumLanes <= 0 || maximumLanes > maximumCommands) {
+            throw new IllegalArgumentException("Expected 0 < maximumLanes <= maximumCommands");
+        }
+        if (outstanding != 0 || !workers.isEmpty() || closed) {
+            throw new IllegalStateException("Configure command capacity before dispatch");
+        }
+        capacity = maximumCommands;
+        concurrency = maximumLanes;
     }
 
     /**

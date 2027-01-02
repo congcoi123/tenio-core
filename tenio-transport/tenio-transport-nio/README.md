@@ -41,7 +41,7 @@ Direct reactor dependencies: [tenio-transport-spi](../tenio-transport-spi/README
 No third-party runtime dependency is declared by this module. The shared integration tests are in the runtime module.
 
 
-The NIO TCP factory can create multiple independent named Stream listener instances on distinct ports. The runtime enforces their individual admission caps and exact outbound ownership. A Datagram companion names one or more eligible Stream or Message listeners (OR eligibility); other reliable listeners may be unpaired. The NIO UDP schema derives the effective receive limit from max-payload-bytes and any eligible NIO Stream reader-buffer-size values, taking the strictest ceiling.
+The NIO TCP factory can create multiple independent named Stream listener instances on distinct ports. The runtime enforces their individual admission caps and exact outbound ownership. The normal named listener default is the configured Player limit plus concurrent admission headroom, capped at 65,535; retain `max-connections` only as a validated advanced per-listener override. A Datagram companion names one or more eligible Stream or Message listeners (OR eligibility); other reliable listeners may be unpaired. The NIO UDP schema derives the effective receive limit from max-payload-bytes and any eligible NIO Stream reader-buffer-size values, taking the strictest ceiling.
 
 ## Installation
 
@@ -65,7 +65,7 @@ its native stream connections; all listener lifecycle tests use the same provide
 The NioDatagramListenerProvider registers nio-udp through SPI discovery.
 It binds through NioDatagramServer independently of either reliable listener kind
 and adapts each shared physical socket to a borrowed DatagramSender
-without exposing native channels to runtime. TCP likewise owns the accepted socket and selector registration; runtime receives generic provider routes and ordered bytes only. The NIO schema owns socket-buffer option limits and uses the generic Stream admission limit.
+without exposing native channels to runtime. TCP likewise owns the accepted socket and selector registration; runtime receives generic provider routes and ordered bytes only. The NIO schema owns socket-buffer option limits and uses the generic Stream admission limit; direct provider construction enforces the same upper hint bounds.
 A bounded selector and dispatch queue are assigned to each configured reader.
 Binding completes before activation; oversized packets and queue overflow
 are dropped rather than decoded as truncated frames. Every bound socket
@@ -75,12 +75,21 @@ login transport. Select `nio-tcp` and `nio-udp` in named XML. NIO is the
 only built-in TCP/UDP engine.
 
 ### Configured TCP
+Each named listener uses one acceptor and one shared selector owner on daemon platform
+threads. Accepted sockets have no individual selector or idle transport thread. A bounded
+coalesced state-update notification wakes the owner when interest or drain state changes.
+Only the owner performs socket I/O; ordered callbacks and local write completions run on
+demand on virtual tasks, so a blocked callback pauses only its own stream. Per-connection
+byte and write-count limits, partial-write resumption and monotonic drain deadlines still
+apply. Stopping admission leaves handed-off connections on the shared owner until the last
+connection retires.
+
 The named `nio-tcp` provider exposes reliable ordered byte streams. It uses the configured
 address and port, bounded connections, existing TenIO framing and Player
 routing. See the
 [configuration manual](../../docs/configuration-overrides.md).
 
-The UDP companion defaults to one exclusive datagram socket. A bounded,
+The UDP companion defaults to one exclusive datagram socket. Omit reader-workers and cache-size in normal XML; explicit advanced values are independent (readers times channels per reader). Omit buffer and max-payload options unless a measured application requirement warrants a validated override. A bounded,
 explicit multi-channel configuration requests address reuse and port reuse
 where supported. If any socket fails to bind, close the entire group instead
 of silently reverting to one socket.

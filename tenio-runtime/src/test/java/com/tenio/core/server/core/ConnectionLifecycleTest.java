@@ -912,7 +912,7 @@ public class ConnectionLifecycleTest {
       stream.onFramedResult(connection, message);
       var decoder = mock(BinaryPacketDecoder.class);
       byte[] packet = {1};
-      when(decoder.decode(packet)).thenReturn(message);
+      when(decoder.decodeWithSize(packet)).thenReturn(new BinaryPacketDecoder.DecodedPacket(message, 0));
       new MessageIngress(realEventManager, decoder, networkReaderStatistic).receive(connection, packet);
       var datagram = new DatagramIoHandler(realEventManager, networkReaderStatistic);
       datagram.connectionRead(connection, message);

@@ -95,7 +95,7 @@ class NioDatagramIngressTest {
     var decoder = mock(BinaryPacketDecoder.class);
     var statistics = new NetworkReaderStatistic();
     var data = mock(DataCollection.class);
-    when(decoder.decode(any(byte[].class))).thenReturn(data);
+    when(decoder.decodeWithSize(any(byte[].class))).thenReturn(new BinaryPacketDecoder.DecodedPacket(data, 0));
     when(policy.applyPolicy(data)).thenReturn(new DecodedDatagram(null, data));
     int port;
     try (var reserve = new DatagramSocket(0, InetAddress.getByName("127.0.0.1"))) {
@@ -118,7 +118,7 @@ class NioDatagramIngressTest {
         Thread.sleep(RETRY_PAUSE_MILLISECONDS);
       }
       assertEquals(1L, statistics.getReadDroppedPackets());
-      verify(decoder, never()).decode(any(byte[].class));
+      verify(decoder, never()).decodeWithSize(any(byte[].class));
       sender.send(ByteBuffer.wrap(new byte[] {1, 2, 3}), endpoint);
       verify(io, timeout(3000)).channelRead(any(), any(), eq(data));
       assertEquals(1L, statistics.getReadDroppedPackets());
@@ -149,7 +149,6 @@ class NioDatagramIngressTest {
     correct.activate();
     stale.activate();
     when(sender.isAvailable()).thenReturn(true);
-    when(decoder.decode(any(byte[].class))).thenReturn(packet);
     when(policy.applyPolicy(packet)).thenReturn(new DecodedDatagram(17, packet));
     when(manager.getConnectionByDatagram(17)).thenReturn(connection);
     when(connection.isActivated()).thenReturn(true);
@@ -166,7 +165,8 @@ class NioDatagramIngressTest {
     var ingress = new DatagramIngress(manager, decoder, policy, statistics, io, correct);
     byte[] bytes = {1, 2, 3};
     int logicalCharge = 127;
-    when(decoder.commandCharge(bytes)).thenReturn(logicalCharge);
+    when(decoder.decodeWithSize(any(byte[].class)))
+        .thenReturn(new BinaryPacketDecoder.DecodedPacket(packet, logicalCharge));
     wrong.packet(sender, remote, bytes);
     verifyNoInteractions(io);
     assertEquals(1L, statistics.getReadDroppedPackets());
@@ -179,8 +179,7 @@ class NioDatagramIngressTest {
     ingress.packet(sender, remote, bytes);
     verify(io, times(1)).connectionRead(connection, packet, logicalCharge);
     verifyNoMoreInteractions(io);
-    verify(decoder).commandCharge(bytes);
-    verify(decoder, times(2)).decode(any(byte[].class));
+    verify(decoder, times(2)).decodeWithSize(any(byte[].class));
     assertEquals(2L, statistics.getReadDroppedPackets());
     assertTrue(correct.availablePort().isEmpty());
     assertFalse(correct.sender(sender).isAvailable());

@@ -233,7 +233,9 @@ class ConfigurationOverridesTest {
     @Test
     void transportSelectionDefaultsToPrimaryNioWhenOmitted() throws Exception {
         var config = load(read());
-        assertEquals(2048, config.configuredStreams().get("game").maxConnections());
+        assertEquals(ResourceSizing.listenerConnections(config.getInt(CoreConfigurationType.PROP_MAX_NUMBER_PLAYERS),
+            config.getInt(CoreConfigurationType.PROP_MAX_CONCURRENT_ADMISSIONS)),
+            config.configuredStreams().get("game").maxConnections());
     }
 
     /**
@@ -270,7 +272,9 @@ class ConfigurationOverridesTest {
                 () -> config.loadPrepared(defaults.path(), defaults));
         config.clear();
         config.loadPrepared(defaults.path(), defaults);
-        assertEquals(2048, config.configuredStreams().get("game").maxConnections());
+        assertEquals(ResourceSizing.listenerConnections(config.getInt(CoreConfigurationType.PROP_MAX_NUMBER_PLAYERS),
+            config.getInt(CoreConfigurationType.PROP_MAX_CONCURRENT_ADMISSIONS)),
+            config.configuredStreams().get("game").maxConnections());
     }
 
     private ConfigurationSource read(String... args) throws Exception {

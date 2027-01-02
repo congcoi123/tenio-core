@@ -24,7 +24,10 @@ THE SOFTWARE.
 
 package com.tenio.core.network.codec.decoder;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
@@ -34,10 +37,13 @@ import static org.mockito.Mockito.when;
 
 import com.tenio.common.data.DataType;
 import com.tenio.common.data.zero.utility.ZeroUtility;
+import com.tenio.core.command.client.CommandDispatcher;
 import com.tenio.core.network.codec.CodecUtility;
 import com.tenio.core.network.codec.compression.BinaryPacketCompressor;
 import com.tenio.core.network.codec.encryption.BinaryPacketEncryptor;
 import com.tenio.core.network.codec.packet.PacketHeader;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -55,6 +61,9 @@ class BinaryPacketDecoderTest {
      */
     BinaryPacketDecoderTest() {
     }
+
+  /** Maximum fixture wait for bounded concurrent work to complete. */
+  private static final long LATCH_WAIT_SECONDS = 5;
 
   private BinaryPacketDecoder decoder;
 
@@ -234,5 +243,36 @@ class BinaryPacketDecoderTest {
     assertThrows(Exception.class, () -> decoder.decode(header, input));
     verify(compressor).uncompress(input);
     verify(encryptor).decrypt(input);
+  }
+
+  /** Tiny valid transformed bodies consume their actual serialized bytes, not the decode ceiling. */
+  @Test
+  void transformedPacketReportsActualDecodedSize() throws Exception {
+    byte[] input = {1, 2};
+    byte[] output = ZeroUtility.newZeroMap().putBoolean("ok", true).toBinaries();
+    var compressor = mock(BinaryPacketCompressor.Bounded.class);
+    var encryptor = mock(BinaryPacketEncryptor.Bounded.class);
+    decoder.setCompressor(compressor);
+    decoder.setEncryptor(encryptor);
+    decoder.configureDecodedLimit(1024, true);
+    when(compressor.uncompress(input, 1024)).thenReturn(input);
+    when(encryptor.decrypt(input, 1024)).thenReturn(output);
+    var header = new PacketHeader(true, true, false, true, DataType.ZERO);
+    var decoded = decoder.decodeWithSize(header, input);
+    assertNotNull(decoded.data());
+    assertEquals(output.length, decoded.serializedBytes());
+    verify(compressor).uncompress(input, 1024);
+    verify(encryptor).decrypt(input, 1024);
+    // A real dispatcher can admit the actual bytes and a secondary detached invocation even
+    // when its whole budget is much smaller than the configured maximum decoded packet size.
+    try (var dispatcher = new CommandDispatcher(2, 2)) {
+      dispatcher.configureByteCapacity(2 * decoded.serializedBytes());
+      var completed = new CountDownLatch(1);
+      assertFalse(dispatcher.submit("too-large", 1, 2 * decoded.serializedBytes() + 1, () -> { }));
+      assertTrue(dispatcher.submit("player", 1, decoded.serializedBytes(), () -> {
+        assertTrue(dispatcher.submit("room", 1, dispatcher.currentPayloadBytes(), completed::countDown));
+      }));
+      assertTrue(completed.await(LATCH_WAIT_SECONDS, TimeUnit.SECONDS));
+    }
   }
 }

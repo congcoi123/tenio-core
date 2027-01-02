@@ -18,6 +18,7 @@ copy it into production without reviewing listener exposure and resource limits.
 - [WebSocket](#websocket-netty-websocket)
 - [HTTP services](#http-services-jetty-http)
 - [Shared network properties](#shared-network-properties)
+- [Automatic resource protection](#automatic-resource-protection)
 - [Authentication and execution limits](#authentication-and-execution-limits)
 - [Connection queues](#connection-queues)
 - [Players, rooms and disconnection](#players-rooms-and-disconnection)
@@ -66,8 +67,9 @@ different file. These are startup settings, not a live configuration reload API.
 
 ## Complete XML example
 
-This example contains every supported built-in property. It is intentionally
-loopback for TCP/UDP/WebSocket. The optional HTTP service is disabled.
+This is a normal deployment example, intentionally loopback for TCP/UDP/WebSocket with HTTP disabled.
+Provider tuning and shared resource limits are omitted so TenIO applies bounded defaults. The tables
+below document advanced overrides and their validation; they are not required XML boilerplate.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -82,22 +84,11 @@ loopback for TCP/UDP/WebSocket. The optional HTTP service is disabled.
     </Properties>
     <Network>
         <Transports>
-            <Transport name="game-tcp" provider="nio-tcp" port="8032">
-                <Property name="max-connections">2048</Property>
-                <Property name="acceptor-buffer-size">1024</Property>
-                <Property name="reader-buffer-size">1024</Property>
-                <Property name="writer-buffer-size">1024</Property>
-            </Transport>
+            <Transport name="game-tcp" provider="nio-tcp" port="8032"/>
             <Transport name="game-udp" provider="nio-udp" port="20004"
-                       depends-on="game-tcp" enabled="false">
-                <Property name="cache-size">1</Property>
-            </Transport>
+                       depends-on="game-tcp" enabled="false"/>
             <Transport name="browser" provider="netty-websocket" port="8033">
-                <Property name="producer-workers">1</Property>
-                <Property name="consumer-workers">1</Property>
                 <Property name="ssl">false</Property>
-                <Property name="sender-buffer-size">1024</Property>
-                <Property name="receiver-buffer-size">1024</Property>
             </Transport>
         </Transports>
         <Properties>
@@ -115,13 +106,6 @@ loopback for TCP/UDP/WebSocket. The optional HTTP service is disabled.
     <Configuration>
 
         <Properties>
-            <!-- Execution admission: positive shared maximum of live login, recovery and Datagram
-                 companion authentication tasks. Each accepted task owns one virtual-thread slot until
-                 completion, including time blocked on application I/O. No pending queue; zero is invalid.
-                 Saturation reports REACHED_MAX_CONCURRENT_ADMISSIONS; a registered reliable Connection may
-                 send one final reply and close, while a Datagram access request is dropped before validation.
-                 Established gameplay, idle Connections, chat and Cluster requests do not consume these slots. -->
-            <Property name="max-concurrent-admissions">256</Property>
             <Property name="max-pending-player-commands">100</Property>
             <Property name="max-pending-room-commands">64</Property>
             <!-- Outbound packet count per reliable Connection, including its Datagram companion
@@ -259,8 +243,7 @@ using its own provider ID and options. Each physical connection still carries
 one reliable bidirectional byte stream. Native datagrams and multiple
 independent streams on a single physical connection are not accepted by
 this adapter. The generic `max-connections`
-admission limit defaults to 2048 when not declared; it is bounded from
-1 to 65535 and is owned by runtime, not passed to the socket factory.
+admission limit defaults to the configured Player limit plus effective concurrent admission headroom, capped at 65,535. It is owned by runtime, not passed to the Stream socket factory. Message providers that expose the same option use the same automatic recommendation, subject to their own schema. Explicit overrides win; a narrower custom provider retains its validated default and logs the unsupported recommendation. Each listener has its own cap, not an aggregate across listeners.
 A connectionless provider registers DatagramListenerProvider with the same
 identifier as its datagram schema. The validated plan carries the provider
 options, common bind address, exact port and receive limit; the provider validates
@@ -300,7 +283,9 @@ into packets; a socket read does not necessarily correspond to one packet.
 | `reader-buffer-size` | 32768 | 1–1048576 bytes | OS connected-socket receive-buffer request; with UDP, at most 65507. |
 | `writer-buffer-size` | 32768 | 1–1048576 bytes | OS connected-socket send-buffer request. |
 
-NIO TCP uses virtual I/O tasks per connection and bounded application queues.
+Each named NIO TCP listener has one acceptor and one shared socket selector owner.
+Idle connections do not occupy virtual-thread carriers. Ordered per-connection callbacks
+run on demand away from the selector; bounded application and socket queues still apply.
 The old reader/writer worker properties do not apply. Actual socket buffer
 sizes may differ from OS requests. A failed bind stops startup; the runtime
 does not silently fall back to another TCP engine.
@@ -321,11 +306,7 @@ UDP has the same reliable delivery semantics as TCP.
 
 ```xml
 <Transport name="movement" provider="nio-udp" port="20004"
-           depends-on="game-tcp">
-    <Property name="reader-workers">1</Property>
-    <Property name="cache-size">1</Property>
-    <Property name="max-payload-bytes">65507</Property>
-</Transport>
+           depends-on="game-tcp"/>
 ```
 
 | Provider property | Default | Range / unit | Meaning |
@@ -338,7 +319,9 @@ An enabled UDP endpoint must reference one or more enabled compatible reliable e
 The application must provide the datagram access validation and result
 handlers (`EventAccessDatagramChannelRequestValidation` and
 `EventAccessDatagramChannelRequestValidationResult`). UDP is not an
-independent login mechanism. Leave both settings at 1 for portable exclusive binding. For explicit multiple
+independent login mechanism. Omit reader-workers and cache-size for portable exclusive binding (both default to 1). They are
+different advanced controls, not aliases; a pair of 2 and 2 means four sockets. Do not select shared
+binding automatically based on processor count. For explicit multiple
 channels, the runtime preflights the endpoint, then requests address reuse
 and port reuse where supported. The OS may concentrate datagrams on a single
 socket; this is not a fairness or capacity guarantee. Shared binding is not
@@ -352,10 +335,10 @@ game transport, not the standalone HTTP application service below.
 
 | Provider property | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
-| `producer-workers` | 1 | Positive thread count | Netty producer/event-loop worker setting. |
-| `consumer-workers` | 1 | Positive thread count | Netty consumer worker setting. The full repository example explicitly uses 2. |
-| `sender-buffer-size` | 1024 | Positive bytes | WebSocket send buffer setting. |
-| `receiver-buffer-size` | 1024 | Positive bytes | WebSocket receive buffer setting. |
+| `producer-workers` | 1 | 1–64 threads | Advanced Netty producer/event-loop worker setting. |
+| `consumer-workers` | 1 | 1–64 threads | Advanced Netty consumer worker setting; one is the normal provider default. |
+| `sender-buffer-size` | 1024 | 1–1048576 bytes | Advanced WebSocket send socket buffer hint. |
+| `receiver-buffer-size` | 1024 | 1–1048576 bytes | Advanced WebSocket receive socket buffer hint. |
 | `ssl` | false | `true` / `false` | Enables TLS for WebSocket (`wss://` instead of `ws://`). |
 | `max-connections` | 2048 | 1–65535 connections | Physical children held by this listener, including pending and upgraded peers before their first message. |
 | `handshake-timeout-seconds` | 10 | 1–300 seconds | Absolute time from physical acceptance through TLS and WebSocket upgrade. |
@@ -439,13 +422,52 @@ It applies after each transformation and before object decoding. Strict mode def
 `false`. With `true`, every installed inbound transform must implement its bounded contract.
 Legacy plugins used with the default get an output check after they return.
 
-## Authentication and execution limits
+## Automatic resource protection
+
+Configure the expected maximum registered Players, Rooms and per-listener physical connections,
+plus per-IP policy, network bindings and application-specific behavior. TenIO resolves the optional
+execution limits once before startup from the **effective JVM processor count and maximum heap**.
+These JVM values reflect limits such as container CPU/memory constraints and explicit JVM options;
+they are not the amount of free system RAM. Leave headroom for application state, the OS, other
+processes, native/direct memory, sockets and provider resources. Automatic values are conservative
+logical limits, not eager allocations, guaranteed throughput or a heap sizing calculation.
+
+| Framework-managed setting | Automatic sizing rule |
+| --- | --- |
+| Active command lanes | Minimum of Player + Room limits, 128 per effective processor, one per 128 KiB of maximum heap, and 16,384; minimum 1. |
+| Outstanding commands | Two per automatic lane, limited to one per 32 KiB of maximum heap; minimum 1. Lanes never exceed commands. |
+| Pending command payload bytes | Maximum heap / 16, capped at 64 MiB; minimum 1 byte. |
+| Concurrent authentication tasks | Minimum of Player cap, 16 per processor, one per 256 KiB heap, and 256; minimum 1. |
+| Background administration tasks | Minimum of effective processors, one per 16 MiB heap and 4; minimum 1. |
+| Shared outbound workload | Maximum heap / 8, capped at 256 MiB; minimum 1 byte. Shared by all reliable connection queues and companion Datagram traffic. Charged serialized payload plus 128 logical bytes per entry, including the in-flight head. |
+
+For a JVM with 1 effective processor, 128 MiB maximum heap, 100 Players and 50 Rooms, the
+defaults are 128 lanes, 256 commands, 8 MiB command payload, 16 admissions, 1 admin task and
+16 MiB shared outbound. With 16 processors, 2 GiB maximum heap, 10,000 Players and 1,000 Rooms,
+they are 2,048 lanes, 4,096 commands, 64 MiB, 256 admissions, 4 admin tasks and 256 MiB shared
+outbound. Idle Players do not consume execution lanes. Measure real application workloads;
+the same population may require different concurrency for memory-heavy or blocking handlers.
+
+An explicit validated XML or CLI value takes precedence over an automatic default. Advanced overrides
+remain subject to effective-heap ceilings: outstanding commands at most min(262144, heap / 8 KiB),
+lanes at most min(65535, heap / 16 KiB), admissions at most min(4096, heap / 32 KiB), and logical
+command bytes at most min(Integer.MAX_VALUE, heap / 4). Each ceiling is at least 1. These are
+conservative accounting heuristics, not exact estimates of application allocations. If only the
+global pending-command cap is explicitly lower, automatic lanes are constrained to it. An explicit
+lane count larger than the effective command count is invalid. The startup report lists CPU/heap,
+configured Player/Room capacity, automatic values and explicit settings with the automatic
+recommendation. Shared outbound protection is always active and cannot be disabled by an
+advanced per-connection override. Provider options are independent and validated by their module.
+
+### Authentication and execution limits
 
 Path: Server/Configuration/Properties/Property.
 
 | Name | Default | Range / unit | Meaning |
 | --- | --- | --- | --- |
-| max-concurrent-admissions | 256 | Positive integer, active tasks | Maximum live authentication, recovery and Datagram companion access tasks. Each accepted task runs on an on-demand virtual thread; excess work is explicitly rejected without waiting in a request queue. A registered reliable refusal supports a best-effort final response. |
+| max-concurrent-admissions | Automatic (1–256) | Positive, within effective-heap ceiling | Maximum live authentication, recovery and Datagram companion access tasks. Each accepted task runs on an on-demand virtual thread; excess work is explicitly rejected without waiting in a request queue. A registered reliable refusal supports a best-effort final response. |
+| max-pending-commands | Automatic | Positive integer | Global queued plus running application invocations across all Player, Room and independent lanes. |
+| max-concurrent-command-lanes | Automatic | Positive integer, at most max-pending-commands | Global simultaneously admitted execution lanes; idle Players consume no lane. |
 | max-pending-player-commands | 100 | Positive integer, admitted queued plus running | Shared authenticated Player incarnation execution lane limit for all command codes and event-mode messages. |
 | max-pending-room-commands | 64 | Positive integer, admitted queued plus running | Shared Room execution lane limit for all ROOM command codes and players in that room. |
 
@@ -453,9 +475,9 @@ Path: Server/Configuration/Properties/Property.
 
 | Setting (default) | Unit and scope | Acquire / release | Exhaustion |
 | --- | --- | --- | --- |
-| `max-connections` (2048 for NIO Stream) | Physical routes in one named provider listener | Provider accept / route retirement | Provider rejects an excess connection before Core registration; do not assume an application event or reply. |
+| `max-connections` (automatic for named reliable listeners) | Physical routes in one named provider listener | Provider accept / route retirement | Provider rejects an excess connection before Core registration; do not assume an application event or reply. |
 | `max-connections-per-ip` (10) | Simultaneous admitted reliable Connections from one remote IP, shared by the default filter | Address reservation before registration / retire or roll back | `REACHED_MAX_CONNECTION_PER_IP`; peer metadata only, immediate close. |
-| `max-concurrent-admissions` (256) | Shared active initial login, recovery and Datagram companion-authentication tasks | Accepted virtual task starts / that task exits | `REACHED_MAX_CONCURRENT_ADMISSIONS`; no pending queue. |
+| `max-concurrent-admissions` (automatic) | Shared active initial login, recovery and Datagram companion-authentication tasks | Accepted virtual task starts / that task exits | `REACHED_MAX_CONCURRENT_ADMISSIONS`; no pending queue. |
 | `max-number-players` (1000) | Registered Players, including retained detached Players and bots | Actual registration / permanent removal | New Player admission at capacity reports `REACHED_MAX_PLAYERS`; actual registration still enforces the limit atomically. |
 
 All four limits are positive; zero does not disable these safeguards. Provider-specific
@@ -464,7 +486,7 @@ reliable listeners and counts clients before login as well as after login. An au
 Datagram companion is not a second reliable Connection. HTTP and Cluster traffic
 have independent provider and service limits.
 
-For example, with the default 256 active admission slots, 200 initial logins,
+For example, with an effective limit of 256 active admission slots, 200 initial logins,
 40 recoveries and 16 Datagram access validations occupy all 256 slots. The next
 admission is rejected rather than queued, even if few Players are registered.
 Each slot remains occupied until the complete task returns (including blocked database
@@ -498,11 +520,10 @@ timeouts. Event-only applications and annotated commands retain explicit orderin
 and stale-owner protection.
 
 The shared `max-pending-command-bytes` setting counts logical serialized payload bytes,
-including running work, across Player, Room and independent lanes. It defaults to 67108864 and
-accepts 1–2147483647 bytes. Transformed ingress is charged conservatively at the configured
-decoded ceiling. The command mailbox reports a normal refusal when its byte budget is exhausted.
-Background administration has a separate `max-concurrent-admin-commands` setting with default
-4 and range 1–256. Excess background commands are refused immediately.
+including running work, across Player, Room and independent lanes. The automatic limit is heap / 16, capped
+at 64 MiB. Advanced overrides must be positive and within the effective-heap ceiling above. Transformed ingress is charged at the validated serialized length after all inbound transformations and before object decoding. The configured decoded ceiling still applies after every transform. Secondary ROOM/CONCURRENT dispatch can temporarily require a second reservation; a count or lane limit of one may reject that handoff. The command mailbox reports a normal refusal when its byte budget is exhausted.
+Background administration has a separate `max-concurrent-admin-commands` setting with an automatic
+1-4 default and explicit range 1-256. Excess background commands are refused immediately.
 
 ## Connection queues
 
@@ -518,8 +539,12 @@ for delivery modes, expiry and admission policies.
 The configured queue capacity is a packet count, including an in-flight packet until local completion.
 The separate `max-connection-response-queue-bytes` setting defaults to 1048576 encoded
 application payload bytes and accepts 1–2147483647 under `Configuration/Properties`.
-It applies from the first offer and includes the writer-claimed head. Provider buffers
-and framing have separate limits. Neither ceiling guarantees throughput. Prefer
+It applies from the first offer and includes the writer-claimed head. Every runtime queue also shares
+the machine-derived outbound workload ceiling (heap / 8, maximum 256 MiB). Each accepted packet
+charges its serialized bytes plus 128 logical bytes of entry overhead. The shared admission check
+never replaces the per-connection caps. Charges are returned on acknowledgement, removal, expiry,
+replacement, discard or retirement. A rejected final response follows normal connection closure.
+Provider buffers and framing have separate limits. None of these ceilings guarantees throughput. Prefer
 bounded queues. A warning does not raise capacity or guarantee that a message
 was sent. Reaching capacity triggers the applicable queue admission policy.
 Actual non-silent capacity or policy rejections warn at most once per connection
@@ -665,6 +690,8 @@ in-memory configuration, not the source file.
 | `--config=<path>` | `--config=server.xml` | Select existing XML file. |
 | `--<shared-property>=<value>` | `--profile=default,metrics` | Change a documented shared property. |
 | `--max-concurrent-admissions=<count>` | `--max-concurrent-admissions=128` | Bound active virtual authentication tasks. |
+| `--max-pending-commands=<count>` | `--max-pending-commands=4096` | Bound all outstanding application work. |
+| `--max-concurrent-command-lanes=<count>` | `--max-concurrent-command-lanes=2048` | Bound simultaneous active execution lanes. |
 | `--max-pending-player-commands=<count>` | `--max-pending-player-commands=100` | Bound outstanding Player lane work. |
 | `--max-pending-room-commands=<count>` | `--max-pending-room-commands=64` | Bound outstanding Room lane work. |
 | `--primary-connection-receive-scan-interval-seconds=<seconds>` | `--primary-connection-receive-scan-interval-seconds=5` | Select the primary receive check interval. |
@@ -713,9 +740,7 @@ documented defaults. It does not open UDP, WebSocket or HTTP.
 
 ```xml
 <Transports>
-    <Transport name="tcp" provider="nio-tcp" port="8032">
-        <Property name="max-connections">2048</Property>
-    </Transport>
+    <Transport name="tcp" provider="nio-tcp" port="8032"/>
     <Transport name="browser" provider="netty-websocket" port="8033"/>
 </Transports>
 ```
@@ -728,9 +753,7 @@ use their corresponding server ports and the supported application protocol.
 
 ```xml
 <Transports>
-    <Transport name="tcp" provider="nio-tcp" port="8032">
-        <Property name="max-connections">2048</Property>
-    </Transport>
+    <Transport name="tcp" provider="nio-tcp" port="8032"/>
     <Transport name="udp" provider="nio-udp" port="20004" depends-on="tcp"/>
 </Transports>
 ```
@@ -760,7 +783,7 @@ configuration prints the effective provider names, addresses/ports, enabled
 state, worker allocation and option values. `Defaults applied` lists omitted
 settings resolved by the parser. The effective runtime log labels overridden
 fields with `[overridden]` where those fields have runtime log paths; the
-provider summary also shows disabled endpoints and the derived effective datagram receive limit in bytes. Application admission and Player/Room execution limits are separate from outbound delivery (PROP_MAX_CONCURRENT_ADMISSIONS, PROP_MAX_PENDING_PLAYER_COMMANDS, PROP_MAX_PENDING_ROOM_COMMANDS, PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE and the outbound warning threshold). Retired request-queue settings and legacy queue property names are rejected for named configuration. Provider options are not represented by artificial global scalar values.
+provider summary also shows disabled endpoints and the derived effective datagram receive limit in bytes. Application admission and Player/Room execution limits are separate from outbound delivery (PROP_MAX_CONCURRENT_ADMISSIONS, PROP_MAX_PENDING_PLAYER_COMMANDS, PROP_MAX_PENDING_ROOM_COMMANDS, PROP_MAX_CONNECTION_RESPONSE_QUEUE_SIZE). Retired request-queue settings and legacy queue property names are rejected for named configuration. Provider options are not represented by artificial global scalar values.
 
 For an invalid named provider configuration, startup fails with the offending
 field, the allowed value or range and a reference to this manual and the full
@@ -799,7 +822,7 @@ and retired inbound queue settings fail validation. Declare the provider and all
 on the named endpoint. Ordinary response routing
 uses the selected connection capability and exact owner, not the listener
 name or provider ID. Queue count settings are the connection-prefixed schema
-2 names above. Set the shared outbound byte bound with `max-connection-response-queue-bytes`.
+2 names above. `max-connection-response-queue-bytes` bounds each reliable connection and its Datagram companion; the separate automatically derived aggregate bound cannot be disabled.
 
 ## Deployment checklist
 

@@ -80,7 +80,9 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
     private static final long PRESSURE_THRESHOLD_PERCENT = 80L;
 
     private final Queue<QueuedPacket> queue;
+    private final OutboundQueueBudget sharedBudget;
     private long queuedBytes;
+    private boolean retired;
     private long maximumBytes;
     private volatile int snapshotSize;
     private OutboundQueuePolicy outboundQueuePolicy;
@@ -94,6 +96,16 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
      * Constructor.
      */
     public OutboundQueue() {
+        this(null);
+    }
+
+    /**
+     * Creates a queue sharing the runtime's aggregate admission budget.
+     *
+     * @param sharedBudget shared budget, or null for a standalone queue
+     */
+    public OutboundQueue(OutboundQueueBudget sharedBudget) {
+        this.sharedBudget = sharedBudget;
         queue = new LinkedList<>();
         maximumBytes = DEFAULT_QUEUE_BYTES;
     }
@@ -156,7 +168,7 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
             if (leasedPacket != packet || headPacket() != packet) {
                 return false;
             }
-            queuedBytes -= queue.remove().bytes();
+            releaseEntry(queue.remove());
             leasedPacket = null;
             if (claimed == packet) {
                 claimed = null;
@@ -202,7 +214,7 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
             QueuedPacket head = queue.poll();
             Packet packet = head == null ? null : head.packet();
             if (head != null) {
-                queuedBytes -= head.bytes();
+                releaseEntry(head);
             }
             if (packet == claimed) {
                 claimed = null;
@@ -308,17 +320,31 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
     public Admission put(Packet packet) {
         Objects.requireNonNull(packet, "packet");
         synchronized (queue) {
+            if (retired) {
+                return Admission.DROPPED;
+            }
             if (delivery != null || packet.getDeliveryOptions() != null) {
                 return enhancedPut(packet);
             }
             snapshotSize = queue.size();
             int bytes = payloadBytes(packet);
-            boolean capacityExceeded = isSnapshotFull() || exceedsByteLimit(bytes, 0);
-            var decision = Objects.requireNonNull(outboundQueuePolicy.applyPolicy(this, packet, capacityExceeded), "policy decision");
-            if (decision != Decision.ACCEPT || capacityExceeded) {
-                return reject(capacityExceeded, decision == Decision.REJECT_SILENTLY);
+            long charge = OutboundQueueBudget.packetCharge(bytes);
+            boolean reserved = !isSnapshotFull() && !exceedsByteLimit(bytes, 0) && reserveShared(charge);
+            boolean capacityExceeded = !reserved;
+            boolean admitted = false;
+            try {
+                var decision = Objects.requireNonNull(
+                        outboundQueuePolicy.applyPolicy(this, packet, capacityExceeded), "policy decision");
+                if (decision != Decision.ACCEPT || capacityExceeded) {
+                    return reject(capacityExceeded, decision == Decision.REJECT_SILENTLY);
+                }
+                enqueue(packet, bytes);
+                admitted = true;
+            } finally {
+                if (reserved && !admitted) {
+                    releaseShared(charge);
+                }
             }
-            enqueue(packet, bytes);
             snapshotSize = queue.size();
             if (monitor != null) {
                 if (monitor.diagnostics) {
@@ -346,7 +372,7 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
                     retained = true;
                 } else if (packet == leasedPacket || !packet.isMarkedAsLast()) {
                     iterator.remove();
-                    queuedBytes -= entry.bytes();
+                    releaseEntry(entry);
                 }
             }
             claimed = leasedPacket;
@@ -362,6 +388,10 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
      */
     public void clear() {
         synchronized (queue) {
+            if (sharedBudget != null) {
+                long charge = queuedBytes + queue.size() * OutboundQueueBudget.packetCharge(0);
+                releaseShared(charge);
+            }
             queue.clear();
             claimed = null;
             leasedPacket = null;
@@ -370,6 +400,17 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
             if (monitor != null) {
                 updatePressure();
             }
+        }
+    }
+
+    /**
+     * Permanently closes admission and releases every charge. A late offer racing physical
+     * retirement cannot repopulate the queue after its final cleanup.
+     */
+    public void retire() {
+        synchronized (queue) {
+            retired = true;
+            clear();
         }
     }
 
@@ -427,6 +468,21 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
         return maximumBytes > 0 && bytes > maximumBytes - (queuedBytes - credit);
     }
 
+    private boolean reserveShared(long charge) {
+        return sharedBudget == null || sharedBudget.reserve(charge);
+    }
+
+    private void releaseShared(long charge) {
+        if (sharedBudget != null) {
+            sharedBudget.release(charge);
+        }
+    }
+
+    private void releaseEntry(QueuedPacket entry) {
+        queuedBytes -= entry.bytes();
+        releaseShared(OutboundQueueBudget.packetCharge(entry.bytes()));
+    }
+
     private void enqueue(Packet packet, int bytes) {
         queue.add(new QueuedPacket(packet, bytes));
         queuedBytes += bytes;
@@ -446,7 +502,7 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
             long deadline = packet.getDeliveryDeadlineNanos();
             if (removable(packet) && deadline != 0 && now - deadline >= 0) {
                 iterator.remove();
-                queuedBytes -= entry.bytes();
+                releaseEntry(entry);
                 if (monitor != null && monitor.diagnostics) {
                     delivery.expired++;
                 }
@@ -492,20 +548,21 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
         int packetBytes = payloadBytes(packet);
         int replacedBytes = replacement == null ? 0 : replacement.bytes();
         long finalSize = (long) queue.size() + (replacement == null ? 1 : 0);
-        boolean capacityExceeded = finalSize > maxSize
-            || exceedsByteLimit(packetBytes, replacedBytes);
+        long charge = OutboundQueueBudget.packetCharge(packetBytes)
+                - (replacement == null ? 0 : OutboundQueueBudget.packetCharge(replacedBytes));
+        boolean localCapacityExceeded = finalSize > maxSize || exceedsByteLimit(packetBytes, replacedBytes);
         int position = replacement == null ? -1 : ((LinkedList<QueuedPacket>) queue).indexOf(replacement);
         if (replacement != null) {
             queue.remove(replacement);
             snapshotSize = queue.size();
         }
+        boolean reserved = !localCapacityExceeded && reserveShared(charge);
+        boolean capacityExceeded = !reserved;
+        boolean admitted = false;
         try {
-            var decision = Objects.requireNonNull(outboundQueuePolicy.applyPolicy(this, packet, capacityExceeded), "policy decision");
+            var decision = Objects.requireNonNull(
+                    outboundQueuePolicy.applyPolicy(this, packet, capacityExceeded), "policy decision");
             if (decision != Decision.ACCEPT || capacityExceeded) {
-                if (replacement != null) {
-                    ((LinkedList<QueuedPacket>) queue).add(position, replacement);
-                }
-                snapshotSize = queue.size();
                 if (capacityExceeded && options != null
                     && options.mode() == DeliveryOptions.Mode.BEST_EFFORT
                     && !packet.isMarkedAsLast()
@@ -514,20 +571,26 @@ public final class OutboundQueue implements OutboundQueuePolicy.QueueView {
                 }
                 return reject(capacityExceeded, decision == Decision.REJECT_SILENTLY);
             }
-        } catch (RuntimeException failure) {
-            if (replacement != null) {
-                ((LinkedList<QueuedPacket>) queue).add(position, replacement);
+            enqueue(packet, packetBytes);
+            admitted = true;
+        } finally {
+            if (!admitted) {
+                if (reserved) {
+                    releaseShared(charge);
+                }
+                if (replacement != null) {
+                    ((LinkedList<QueuedPacket>) queue).add(position, replacement);
+                }
+                snapshotSize = queue.size();
             }
-            snapshotSize = queue.size();
-            throw failure;
         }
         if (replacement != null) {
             queuedBytes -= replacedBytes;
+            releaseShared(-charge);
             if (monitor != null && monitor.diagnostics) {
                 delivery.replaced++;
             }
         }
-        enqueue(packet, packetBytes);
         snapshotSize = queue.size();
         if (monitor != null) {
             if (monitor.diagnostics) {

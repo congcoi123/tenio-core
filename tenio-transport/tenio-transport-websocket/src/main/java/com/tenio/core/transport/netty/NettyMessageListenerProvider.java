@@ -171,7 +171,12 @@ public final class NettyMessageListenerProvider implements MessageListenerProvid
         if (!options.keySet().equals(config.options().keySet())) {
             throw new IllegalArgumentException("Expected normalized message provider options: " + options.keySet());
         }
-        options.forEach((key, rule) -> rule.normalize(config.options().get(key)));
+        options.forEach((key, rule) -> {
+            String raw = config.options().get(key);
+            if (!rule.normalize(raw).equals(raw)) {
+                throw new IllegalArgumentException("Expected canonical message provider option: " + key);
+            }
+        });
     }
 
     @Override

@@ -42,7 +42,7 @@ public interface OutboundQueuePolicy {
      *                         during policy evaluation
      * @param packet           the packet proposed for admission
      * @param capacityExceeded whether admitting the packet would exceed a hard packet or byte bound,
-     *                         after accounting for an eligible replacement
+     *                         after accounting for an eligible replacement and reserving any additional shared bytes
      * @return the admission decision, never {@code null}; expected rejections must return a code
      * @throws RuntimeException if an unexpected policy failure occurs
      */

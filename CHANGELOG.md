@@ -4,6 +4,21 @@
 
 Local source version. Publication is pending.
 
+- Derive named reliable listener capacity from configured Player capacity plus effective admission headroom, with validated explicit overrides.
+- Validate canonical direct Message provider settings before bind and match direct NIO buffer hints to the named schema. Charge admitted commands by validated decoded serialized bytes, preserving transformation ceilings and secondary dispatch limits.
+- Reserve aggregate outbound charge before a policy decision, restore replacements on refusal and release provisional charge on failure; preserve silent Datagram drops. Settle just-written NIO completion stages if callback launch fails without repeating the write.
+- Compute exact rational benchmark tick offsets, check fresh sequenced runtime samples and actual automatic capacity, and protect bounded host RAM/port headroom and strict post-exit refusal. Preserve distinct prior-candidate receipts.
+
+- Multiplex accepted NIO Stream sockets on one selector per listener rather than capturing
+  a JVM carrier per idle connection. Preserve per-connection callback ordering, bounded writes,
+  deadline-driven retirement, and verify admission beyond the carrier limit.
+- Derive bounded shared application execution, admission and administrative defaults from effective
+  JVM CPU/heap limits and intended Player/Room capacity; keep advanced overrides validated.
+- Bound total outbound queued workload across connections with atomic charge and retirement accounting.
+  Keep per-connection limits, final-response behavior and provider-owned buffer bounds. Normal XML
+  omits internal tuning properties. Live benchmarks exercise automatic capacity and verify shared
+  outbound cleanup.
+
 - Use one normalized provider metadata snapshot per endpoint during configuration.
 - Remove obsolete Jetty methods outside the HTTP provider contract.
 - Start Stream retirement before waiting for individual endpoints and share the network shutdown

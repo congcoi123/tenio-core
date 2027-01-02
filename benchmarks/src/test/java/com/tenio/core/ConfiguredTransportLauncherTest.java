@@ -86,6 +86,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.security.KeyStore;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -108,6 +109,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.regex.Pattern;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManagerFactory;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -267,7 +270,7 @@ class ConfiguredTransportLauncherTest {
         "--transport.game-tcp.port=" + ports.tcp(),
         "--transport.game-udp.port=" + ports.udp(),
         "--transport.browser.port=" + ports.websocket())) {
-      child.awaitLine(READY + "named-stream:nio-tcp:2048");
+      child.awaitAutomaticStreamCapacity();
       String configLog = child.log();
       for (String queueSetting : List.of("PROP_MAX_PENDING_PLAYER_COMMANDS",
           "PROP_MAX_PENDING_ROOM_COMMANDS",
@@ -342,7 +345,7 @@ class ConfiguredTransportLauncherTest {
     }
     try (var child = launch(ports, xml, true, overrides);
          var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build()) {
-      child.awaitLine(READY + "named-stream:nio-tcp:2048");
+      child.awaitAutomaticStreamCapacity();
       exchangeHttp(http, ports.http());
       exchangeWebSocket(ports.websocket(), "named-rebind");
       verifyAuthenticatedUdpThroughSelectedTcp(child, ports, "nio-tcp", "named-rebind");
@@ -677,8 +680,12 @@ class ConfiguredTransportLauncherTest {
         <Server schemaVersion="2">
           <Properties><Property name="profile">default</Property></Properties>
           <Network><Transports>
-            <Transport name="game" provider="nio-tcp" port="8032"/>
-            <Transport name="web" provider="netty-websocket" port="8033"/>
+            <Transport name="game" provider="nio-tcp" port="8032">
+              <Property name="max-connections">4</Property>
+            </Transport>
+            <Transport name="web" provider="netty-websocket" port="8033">
+              <Property name="max-connections">4</Property>
+            </Transport>
           </Transports></Network>
           <Configuration><Properties>
             <Property name="max-concurrent-admissions">1</Property>
@@ -689,7 +696,8 @@ class ConfiguredTransportLauncherTest {
     try (var child = launch(ports, xml, true, "--transport.game.port=" + ports.tcp(),
         "--transport.web.port=" + ports.websocket());
          var http = HttpClient.newHttpClient()) {
-      child.awaitLine(READY + "named-stream:nio-tcp:2048");
+      // Leave physical listener headroom to isolate application admission and Player refusal.
+      child.awaitLine(READY + "named-stream:nio-tcp:4");
       try (var first = connect(ports.tcp())) {
         first.getOutputStream().write(encode(DataUtility.newZeroMap()
             .putString("proof", "admission-hold"), true));
@@ -762,7 +770,7 @@ class ConfiguredTransportLauncherTest {
       String second = "tcp-data-serial-second";
       try (var child = launch(ports, xml, true, "--profile=" + profile,
                "--transport.game.port=" + ports.tcp())) {
-        child.awaitLine(READY + "named-stream:nio-tcp:2048");
+        child.awaitAutomaticStreamCapacity();
         try (var client = connect(ports.tcp())) {
           loginStreamPlayer(client, "serial-gameplay", "nio-tcp", -1);
           client.getOutputStream().write(encode(DataUtility.newZeroMap().putString("proof", first), true));
@@ -795,6 +803,52 @@ class ConfiguredTransportLauncherTest {
   }
 
   /**
+   * Holds more idle authenticated streams than the child JVM has carrier threads.
+   * A new login and an established-client response must progress concurrently.
+   *
+   * @throws Exception if a connection, login or shutdown fails
+   */
+  @Test
+  void idleStreamsDoNotExhaustVirtualThreadCarriers() throws Exception {
+    var ports = Ports.allocate();
+    Path xml = Files.writeString(directory.resolve("shared-selector.xml"), """
+        <Server schemaVersion="2">
+          <Properties><Property name="profile">default</Property></Properties>
+          <Network><Transports>
+            <Transport name="game" provider="nio-tcp" port="8032"/>
+          </Transports></Network>
+        </Server>
+        """);
+    try (var child = launchWithVmOptions(ports, xml, false, List.of(),
+        List.of("-Djdk.virtualThreadScheduler.maxPoolSize=64"),
+        "--max-connections-per-ip=104",
+        "--transport.game.port=" + ports.tcp())) {
+      child.awaitAutomaticStreamCapacity();
+      var peers = new ArrayList<Socket>();
+      try {
+        for (int index = 0; index < 97; index++) {
+          var peer = connect(ports.tcp());
+          peers.add(peer);
+          loginStreamPlayer(peer, "selector-" + index, "nio-tcp", -1);
+        }
+        // The first player's command must progress while all 97 sockets remain open.
+        var established = peers.getFirst();
+        String proof = "tcp-data-shared-selector";
+        established.getOutputStream().write(
+            encode(DataUtility.newZeroMap().putString("proof", proof), true));
+        assertEquals(proof, readTcpMap(established).getString("proof"));
+      } finally {
+        for (var peer : peers) {
+          peer.close();
+        }
+      }
+      child.drain();
+      child.stop();
+    }
+    assertClosed(ports.tcp());
+  }
+
+  /**
    * Observes both providers through one refusal callback and proves that a rejected
    * connection neither releases another peer's address slot nor enters application admission.
    *
@@ -816,7 +870,7 @@ class ConfiguredTransportLauncherTest {
         """);
     try (var child = launch(ports, xml, true, "--max-connections-per-ip=1",
         "--transport.game.port=" + ports.tcp(), "--transport.browser.port=" + ports.websocket())) {
-      child.awaitLine(READY + "named-stream:nio-tcp:2048");
+      child.awaitAutomaticStreamCapacity();
       try (var survivor = connect(ports.tcp())) {
         exchangeTcp(survivor, "refusal-survivor", "nio-tcp");
         try (var rejected = connect(ports.tcp())) {
@@ -850,7 +904,7 @@ class ConfiguredTransportLauncherTest {
     var xml = writeConfiguration(ports, 0);
     try (var child = launch(ports, xml, true, "--profile=default,extension-fixture",
         "--max-connections-per-ip=2")) {
-      child.awaitLine(READY + "named-stream:nio-tcp:2048");
+      child.awaitAutomaticStreamCapacity();
       child.awaitLine("CUSTOM_FILTER_CONFIGURED 2");
       try (var survivor = connect(ports.tcp())) {
         exchangeTcp(survivor, "custom-extension-player", "nio-tcp");
@@ -951,7 +1005,7 @@ class ConfiguredTransportLauncherTest {
     var ports = Ports.allocate();
     var xml = writeConfiguration(ports, 0);
     try (var child = launch(ports, xml, true, "--max-stream-frame-bytes=4096")) {
-      child.awaitLine(READY + "named-stream:nio-tcp:2048");
+      child.awaitAutomaticStreamCapacity();
       try (var peer = connect(ports.tcp())) {
         var header = new PacketHeader(true, false, false, false, DataType.ZERO);
         var bytes = ByteBuffer.allocate(1 + Short.BYTES)
@@ -1087,7 +1141,7 @@ class ConfiguredTransportLauncherTest {
       assertTrue(occupied.isOpen());
     }
     try (var child = launch(ports, xml, true, overrides)) {
-      child.awaitLine(READY + "named-stream:nio-tcp:2048");
+      child.awaitAutomaticStreamCapacity();
       String firstIdentity = "udp-auth-" + UUID.randomUUID();
       String secondIdentity = "udp-auth-" + UUID.randomUUID();
       try (var first = connect(ports.tcp());
@@ -1202,7 +1256,7 @@ class ConfiguredTransportLauncherTest {
     for (int attempt = 0; attempt < PROVIDER_RESTART_ROUNDS; attempt++) {
       try (var child = launch(ports, xml, true, List.of(jars.provider()), tcp, udp, ceiling)) {
         child.awaitLine("EXTERNAL_DATAGRAM_RECEIVE_CEILING=2048");
-        child.awaitLine(READY + "named-stream:nio-tcp:2048");
+        child.awaitAutomaticStreamCapacity();
         verifyUnknownUdpRejected(child, ports.udp());
         String identity = "udp-auth-" + UUID.randomUUID();
         try (var connection = connect(ports.tcp());
@@ -1491,7 +1545,7 @@ class ConfiguredTransportLauncherTest {
     Path xml = writeConfiguration(ports, 2);
     try (var occupied = reserveTcp(ports.secondStream());
          var child = launch(ports, xml, "--transport.second.enabled=false", "--transport.motion.enabled=false")) {
-      child.awaitLine(READY + "named-stream:nio-tcp:2048");
+      child.awaitAutomaticStreamCapacity();
       try (var primary = connect(ports.tcp())) {
         exchangeTcp(primary, "override", "nio-tcp");
       }
@@ -1547,7 +1601,7 @@ class ConfiguredTransportLauncherTest {
     // Close clients before changing JVMs so the server isn't holding a live connection
     // or an active-close TIME_WAIT on its well-known port.
     try (var baseline = launch(ports, null, "--transport.motion.enabled=false")) {
-      baseline.awaitLine(READY + "named-stream:nio-tcp:2048");
+      baseline.awaitAutomaticStreamCapacity();
       try (var client = connect(ports.tcp())) {
         exchangeTcp(client, "before-replacement", "nio-tcp");
         client.shutdownOutput();
@@ -1710,7 +1764,7 @@ class ConfiguredTransportLauncherTest {
     var ports = Ports.allocate();
     String selection = "named-stream:nio-tcp:2";
     try (var baseline = launch(ports, null)) {
-      baseline.awaitLine(READY + "named-stream:nio-tcp:2048");
+      baseline.awaitAutomaticStreamCapacity();
       verifyAuthenticatedUdpThroughSelectedTcp(baseline, ports, "nio-tcp", "baseline");
     }
     try (var replacement = launch(ports, null, "--transport.motion.property.reader-workers=1",
@@ -2095,7 +2149,7 @@ class ConfiguredTransportLauncherTest {
         """);
     try (var child = launch(ports, xml, true, "--profile=default,recovery-fixture",
         "--transport.game.port=" + ports.tcp(), "--transport.browser.port=" + ports.websocket())) {
-      child.awaitLine(READY + "named-stream:nio-tcp:2048");
+      child.awaitAutomaticStreamCapacity();
       try (var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
            var first = new MixedWebPeer(http, ports.websocket(), false)) {
         String identity = "ws-auth-recovery-" + UUID.randomUUID();
@@ -2463,12 +2517,16 @@ class ConfiguredTransportLauncherTest {
     }
 
     private MixedWebPeer(HttpClient client, int port, boolean admit) throws Exception {
+      this(client, URI.create("ws://" + HOST + ":" + port + "/ws"), admit);
+    }
+
+    private MixedWebPeer(HttpClient client, URI uri, boolean admit) throws Exception {
       this.replies = new ArrayBlockingQueue<>(1);
       this.fragments = new ByteArrayOutputStream();
       this.failure = new AtomicReference<>();
       this.peerClosed = new CompletableFuture<>();
       web = client.newWebSocketBuilder()
-          .buildAsync(URI.create("ws://" + HOST + ":" + port + "/ws"), this)
+          .buildAsync(uri, this)
           .get(SHORTEST_FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
       try {
         if (admit) {
@@ -2913,6 +2971,43 @@ class ConfiguredTransportLauncherTest {
             ports.websocket(), ports.http()));
   }
 
+  /** Real WSS startup fails closed with a missing key, then rebinds and exchanges a trusted binary message. */
+  @Test
+  void messageTlsRequiresKeyAndRebindsWithTrustedCertificate() throws Exception {
+    var ports = Ports.allocate();
+    var keyFile = directory.resolve("localhost-fixture.jks");
+    try (var key = getClass().getResourceAsStream("/websocket/localhost-test.jks")) {
+      assertNotNull(key);
+      Files.copy(key, keyFile);
+    }
+    var xml = writeConfiguration(ports, 0);
+    try (var invalid = launchWithVmOptions(ports, xml, true, List.of(),
+        List.of("-Dkeystore.file.path=" + directory.resolve("missing-fixture.jks")),
+        "--transport.web.property.ssl= true ")) {
+      invalid.expectFailure("Unable to initialize WebSocket TLS");
+    }
+    assertClosed(ports.websocket());
+    assertClosed(ports.tcp());
+    var store = KeyStore.getInstance("JKS");
+    try (var stream = Files.newInputStream(keyFile)) {
+      store.load(stream, "changeit".toCharArray());
+    }
+    var trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+    trust.init(store);
+    var context = SSLContext.getInstance("TLS");
+    context.init(null, trust.getTrustManagers(), null);
+    try (var child = launchWithVmOptions(ports, xml, true, List.of(),
+             List.of("-Dkeystore.file.path=" + keyFile), "--transport.web.property.ssl= true ");
+         var client = HttpClient.newBuilder().sslContext(context).build()) {
+      child.awaitAutomaticStreamCapacity();
+      try (var peer = new MixedWebPeer(client, URI.create("wss://localhost:" + ports.websocket() + "/ws"), true)) {
+        peer.exchange("ws-data-trusted-tls", false);
+      }
+      child.drain();
+      child.stop();
+    }
+  }
+
   private Child launch(Ports ports, Path xml, String... extras) throws Exception {
     return launch(ports, xml, false, extras);
   }
@@ -2923,6 +3018,24 @@ class ConfiguredTransportLauncherTest {
 
   private Child launch(Ports ports, Path xml, boolean verbose, List<Path> externalJars,
                        String... extras) throws Exception {
+    return launchWithVmOptions(ports, xml, verbose, externalJars, List.of(), extras);
+  }
+
+  /**
+   * Launches the isolated application fixture with explicit JVM-only options.
+   *
+   * @param ports reserved fixture ports
+   * @param xml configuration XML
+   * @param verbose whether to enable informational logs
+   * @param externalJars independently compiled providers
+   * @param vmOptions JVM arguments, before the application entry point
+   * @param extras application arguments
+   * @return owned child process
+   * @throws Exception if launch preparation fails
+   */
+  private Child launchWithVmOptions(Ports ports, Path xml, boolean verbose,
+                                     List<Path> externalJars, List<String> vmOptions,
+                                     String... extras) throws Exception {
     Path runDirectory = Files.createTempDirectory(directory, "launcher-run-");
     Path classes = runDirectory.resolve("fixture-classes");
     // Prevent intentionally invalid bootstrap test components from entering real scanning.
@@ -2963,7 +3076,8 @@ class ConfiguredTransportLauncherTest {
         classpath.add(path.toString());
       }
     }
-    var arguments = new ArrayList<>(List.of("-Djava.awt.headless=true",
+    var arguments = new ArrayList<>(vmOptions);
+    arguments.addAll(List.of("-Djava.awt.headless=true",
         "-Dlog4j.configurationFile=" + loggingConfiguration.toUri(), "-cp",
         String.join(File.pathSeparator, classpath), ConfiguredTransportApplication.class.getName(),
         "--profile=default", "--server-address=" + HOST,
@@ -2983,9 +3097,13 @@ class ConfiguredTransportLauncherTest {
       java = java.resolveSibling("java.exe");
     }
     Path output = runDirectory.resolve("launcher.log");
-    var process = new ProcessBuilder(java.toString(), "@" + args.toAbsolutePath())
-        .directory(runDirectory.toFile()).redirectErrorStream(true)
-        .redirectOutput(output.toFile()).start();
+    var builder = new ProcessBuilder(java.toString(), "@" + args.toAbsolutePath())
+        .directory(runDirectory.toFile()).redirectErrorStream(true).redirectOutput(output.toFile());
+    if (vmOptions.stream().anyMatch(value -> value.startsWith("-Dkeystore.file.path="))) {
+      // Isolated fixture credential, never inherit a deployment password for this test path.
+      builder.environment().put("TENIO_KEYSTORE_PASSWORD", "changeit");
+    }
+    var process = builder.start();
     return new Child(process, output);
   }
 
@@ -3053,6 +3171,28 @@ class ConfiguredTransportLauncherTest {
 
     private String log() throws IOException {
       return new String(Files.readAllBytes(output), StandardCharsets.UTF_8);
+    }
+
+    /** Checks the exact automatic listener capacity against the actual child startup inputs. */
+    private void awaitAutomaticStreamCapacity() throws Exception {
+      var marker = Pattern.compile("CONFIGURED_TRANSPORT_CAPACITY_INPUTS=(\\d+):(\\d+)");
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT);
+      do {
+        var match = marker.matcher(log());
+        if (match.find()) {
+          long players = Long.parseLong(match.group(1));
+          long admissions = Long.parseLong(match.group(2));
+          assertTrue(players > 0 && admissions > 0);
+          long expected = Math.min(65_535, players + admissions);
+          awaitLine(READY + "named-stream:nio-tcp:" + expected);
+          return;
+        }
+        if (!process.isAlive()) {
+          break;
+        }
+        Thread.sleep(LONG_RETRY_PAUSE_MILLISECONDS);
+      } while (System.nanoTime() - deadline < 0);
+      throw new AssertionError("Missing automatic capacity inputs\n" + log());
     }
 
     private void awaitLine(String line) throws Exception {

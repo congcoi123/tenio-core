@@ -24,7 +24,6 @@ THE SOFTWARE.
 
 package com.tenio.core.network.ingress.frame;
 
-import com.tenio.common.data.DataCollection;
 import com.tenio.common.utility.ByteUtility;
 import com.tenio.core.network.codec.CodecUtility;
 import com.tenio.core.network.codec.decoder.BinaryPacketDecoder;
@@ -305,11 +304,10 @@ public final class BinaryPacketFramer {
 
       // now the packet data is completely collected
       discardPending(connection);
-      DataCollection dataCollection = binaryPacketDecoder.decode(packetHeader, dataBuffer.array());
+      var decoded = binaryPacketDecoder.decodeWithSize(packetHeader, dataBuffer.array());
 
       // result a framed packet data
-      packetFramingListener.onFramedResult(connection, dataCollection,
-          binaryPacketDecoder.commandCharge(packetHeader, dataBuffer.capacity()));
+      packetFramingListener.onFramedResult(connection, decoded.data(), decoded.serializedBytes());
 
       // change state for the next process, a new cycle
       packetReadState = PacketReadState.WAIT_NEW_PACKET;

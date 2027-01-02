@@ -51,18 +51,24 @@ This launches packaged peers with disposable TLS credentials and checks configur
 
 Results are written under a new `benchmarks/target/results/<run-id>/` directory. The console groups actual test executions by catalogue; the JSON receipt records completed repetitions, per-suite counts, workload status, source SHA-256 fingerprints, and elapsed wall time. Extended mode also records the microbenchmark measurements and dashboard image. `productionCapacityVerified` is always false for these single-machine tests.
 
-Example summary from a three-repetition quick run (counts come from the executed test suites):
+Verified summary from a three-repetition quick and extended run:
 
 ```text
 BENCHMARK CATALOGUE     RESULT          EVIDENCE
-Transport               PASSED          3/3 runs; 327 tests
+Transport               PASSED          3/3 runs; 426 tests
 Reconnection            PASSED          3/3 runs; 168 tests
-Rollout                 PASSED          3/3 runs; 213 tests
-Fault injection         PASSED          3/3 runs; 66 tests
-Scheduler               PASSED          3/3 runs; 33 tests
-Runtime/headless        SKIPPED         Enable --runtime
-Unique quick test executions: 807 (runtime tests and microbenchmarks reported separately)
+Rollout                 PASSED          3/3 runs; 264 tests
+Fault injection         PASSED          3/3 runs; 222 tests
+Scheduler               PASSED          3/3 runs; 36 tests
+Runtime/headless        PASSED          61 JUnit tests; microbenchmark and dashboard
+Unique quick test executions: 1116 (runtime tests and microbenchmarks reported separately)
 ```
+
+Single-fork median time and allocation: packet creation 8.154 ns / 64 bytes per operation,
+FIFO 37.496 ns / 48 bytes, inline command 1.845 ns / 0 bytes. The headless dashboard
+rendered successfully. All suites passed without failures, errors or skips, and the 636
+benchmark source inputs were unchanged. Timings are informational, not production capacity.
+[Verified audit and live capacity receipts](results/live-audit-verified-2027-01-02.json).
 
 A successful invocation returns exit code 0; any incomplete workload returns nonzero and preserves the logs and receipt. Inspect `receipt.json`, then `quick-*.log`, `runtime-maven.log`, `disabled-feature.log` or `panel.log` as applicable. Run `python -m unittest discover -s benchmarks/tests` to verify the runner and source-license checks. Confirm Java 21, Maven dependencies and free loopback ports before repeating a failed test.
 
@@ -88,18 +94,58 @@ First package the project with Java 21 (`mvn clean verify`) to create the reacto
 | 128 clients, 20 Hz, 1,024 chars (2,560 req/s) | `benchmarks\run-live.cmd --clients 128 --rate 20 --proof-chars 1024 --warmup 30 --seconds 60 --runs 3` | `bash benchmarks/run-live.sh --clients 128 --rate 20 --proof-chars 1024 --warmup 30 --seconds 60 --runs 3` |
 | 256 clients, 20 Hz, 1,024 chars (5,120 req/s) | `benchmarks\run-live.cmd --clients 256 --rate 20 --proof-chars 1024 --warmup 30 --seconds 60 --runs 3` | `bash benchmarks/run-live.sh --clients 256 --rate 20 --proof-chars 1024 --warmup 30 --seconds 60 --runs 3` |
 | 512 clients, 20 Hz, 1,024 chars (10,240 req/s) | `benchmarks\run-live.cmd --clients 512 --rate 20 --proof-chars 1024 --warmup 30 --seconds 60 --runs 3` | `bash benchmarks/run-live.sh --clients 512 --rate 20 --proof-chars 1024 --warmup 30 --seconds 60 --runs 3` |
+| 1,000 clients, 5 Hz, 1,024 chars (5,000 req/s) | `benchmarks\run-live.cmd --clients 1000 --rate 5 --proof-chars 1024 --warmup 10 --seconds 30` | `bash benchmarks/run-live.sh --clients 1000 --rate 5 --proof-chars 1024 --warmup 10 --seconds 30` |
+| 1,000 clients, 10 Hz, 1,024 chars (10,000 req/s) | `benchmarks\run-live.cmd --clients 1000 --rate 10 --proof-chars 1024 --warmup 10 --seconds 30` | `bash benchmarks/run-live.sh --clients 1000 --rate 10 --proof-chars 1024 --warmup 10 --seconds 30` |
 | 1,000 clients, 20 Hz, 1,024 chars (20,000 req/s) | `benchmarks\run-live.cmd --clients 1000 --rate 20 --proof-chars 1024 --warmup 30 --seconds 60 --runs 3` | `bash benchmarks/run-live.sh --clients 1000 --rate 20 --proof-chars 1024 --warmup 30 --seconds 60 --runs 3` |
 | 256 clients, 20 Hz, 4,096 chars (5,120 req/s) | `benchmarks\run-live.cmd --clients 256 --rate 20 --proof-chars 4096 --warmup 30 --seconds 60 --runs 3` | `bash benchmarks/run-live.sh --clients 256 --rate 20 --proof-chars 4096 --warmup 30 --seconds 60 --runs 3` |
+| 2,000 clients, 1 Hz | `benchmarks\run-live.cmd --large --transport stream --clients 2000 --rate 1 --proof-chars 1024 --warmup 5 --seconds 10` | `bash benchmarks/run-live.sh --large --transport stream --clients 2000 --rate 1 --proof-chars 1024 --warmup 5 --seconds 10` |
+| 5,000 clients, 1 Hz | `benchmarks\run-live.cmd --large --transport stream --clients 5000 --rate 1 --proof-chars 1024 --warmup 5 --seconds 10` | `bash benchmarks/run-live.sh --large --transport stream --clients 5000 --rate 1 --proof-chars 1024 --warmup 5 --seconds 10` |
+| 10,000 clients, 1 Hz | `benchmarks\run-live.cmd --large --transport stream --clients 10000 --rate 1 --proof-chars 1024 --warmup 10 --seconds 30` | `bash benchmarks/run-live.sh --large --transport stream --clients 10000 --rate 1 --proof-chars 1024 --warmup 10 --seconds 30` |
+| 10,000 Message clients, 1 Hz | `benchmarks\run-live.cmd --large --transport message --clients 10000 --rate 1 --proof-chars 1024 --warmup 10 --seconds 30` | `bash benchmarks/run-live.sh --large --transport message --clients 10000 --rate 1 --proof-chars 1024 --warmup 10 --seconds 30` |
 
-By default both reliable transports are run sequentially; use `--runs 3` for three independent JVM repetitions per transport (maximum five), or select one with `--transport stream` or `--transport message`. The client count can range from 1 to 1,000, the offered rate from 1 to 50 Hz, and the proof string from 48 to 4,096 characters (`--proof-chars`). These are configured limits of the harness, not verified server capacity. A phase exceeding 120 seconds requires explicit `--allow-long` (maximum 7,200 seconds and ten million scheduled operations per cell). Increase one dimension at a time only after passing smaller profiles. The small smoke profile is capped at 16 clients, 20 Hz, five seconds of warmup and 30 seconds of measurement with smaller JVM heaps. Calibration intentionally inserts one 200 ms scheduling pause in a single client; its unsent ticks must be counted, not hidden. It is not a nominal load result.
+By default both reliable transports are run sequentially; use `--runs 3` for three independent JVM repetitions per transport (maximum five), or select one with `--transport stream` or `--transport message`. The client count can range from 1 to 1,000 normally, or up to 10,000 with explicit `--large`; the offered rate from 1 to 50 Hz, and the proof string from 48 to 4,096 characters (`--proof-chars`). These are configured limits of the harness, not verified server capacity. A phase exceeding 120 seconds requires explicit `--allow-long` (maximum 7,200 seconds and ten million scheduled operations per cell). Increase one dimension at a time only after passing smaller profiles. The small smoke profile is capped at 16 clients, 20 Hz, five seconds of warmup and 30 seconds of measurement with smaller JVM heaps. Calibration intentionally inserts one 200 ms scheduling pause in a single client; its unsent ticks must be counted, not hidden. It is not a nominal load result.
+
+The opt-in large profile increases the disposable fixture's Player target (requested clients plus four fixture slots), per-IP allowance, server/driver maximum heaps to 2 GiB/1 GiB and finite login readiness allowance to ten minutes. Reliable listener capacity and shared execution/admission budgets are derived by the framework rather than explicitly inflated by the harness. Each sample verifies the resulting capacities independently. For a large Message soak only, the independent
+JDK WebSocket driver uses a bounded 2 GiB heap and requires that capacity in available RAM in addition to the
+configured reserve after server startup. This does not increase server heap or change the offered workload. It does not override framework resource defaults, disable backpressure, modify OS settings, or guarantee that a given machine can sustain the requested population. Start at 2,000, then 5,000, then 10,000 clients; increase rate after passing. On Windows, the available dynamic source-port range and residual TCP TIME_WAIT connections may limit closely repeated loopback runs. Wait for ports to become available instead of changing system settings.
 
 The runner replaces reactor classpath entries with the exact packaged JARs (no compiled main or test classes from the reactor), compiles the dedicated non-published fixtures and checks their JavaDocs in the result directory, and fingerprints all eight artifacts, resolved dependencies and fixture inputs before and after the run. Optionally pass `--candidate PATH_TO_ARCHIVED_CANDIDATE` with a passing unchanged-source gate `receipt.json` and eight module JAR directories to require the frozen artifact hashes. The local resolved dependency classpath must still be available. The runner does not clean, reinstall or publish any artifacts. It does not start Cluster as part of this workload.
 
+### Endurance and soak profiles
+
+A short capacity pass is not a long-duration stability test. After passing the smaller
+profiles, run a separate five-minute measurement at 10,000 clients first, then a
+30-minute soak at the same offered rate. A 60-minute soak can be selected explicitly
+if the shorter runs pass and host headroom is sufficient.
+
+| Profile | Windows CMD | Linux/macOS |
+| --- | --- | --- |
+| 5-minute Stream, 10,000 clients, 1 Hz | `benchmarks\run-live.cmd --large --allow-long --transport stream --clients 10000 --rate 1 --proof-chars 1024 --warmup 10 --seconds 300` | `bash benchmarks/run-live.sh --large --allow-long --transport stream --clients 10000 --rate 1 --proof-chars 1024 --warmup 10 --seconds 300` |
+| 5-minute Message, 10,000 clients, 1 Hz | `benchmarks\run-live.cmd --large --allow-long --transport message --clients 10000 --rate 1 --proof-chars 1024 --warmup 10 --seconds 300` | `bash benchmarks/run-live.sh --large --allow-long --transport message --clients 10000 --rate 1 --proof-chars 1024 --warmup 10 --seconds 300` |
+| 30-minute Stream soak, 10,000 clients, 1 Hz | `benchmarks\run-live.cmd --large --allow-long --soak --transport stream --clients 10000 --rate 1 --proof-chars 1024 --warmup 10 --seconds 1800` | `bash benchmarks/run-live.sh --large --allow-long --soak --transport stream --clients 10000 --rate 1 --proof-chars 1024 --warmup 10 --seconds 1800` |
+| 30-minute Message soak, 10,000 clients, 1 Hz | `benchmarks\run-live.cmd --large --allow-long --soak --transport message --clients 10000 --rate 1 --proof-chars 1024 --warmup 10 --seconds 1800` | `bash benchmarks/run-live.sh --large --allow-long --soak --transport message --clients 10000 --rate 1 --proof-chars 1024 --warmup 10 --seconds 1800` |
+
+For a 60-minute soak use `--seconds 3600` with the same explicit options. The
+`--soak` profile permits one transport and one repetition at 1 Hz, 1,800–3,600
+seconds, with at most 37.2 million scheduled actions per run including warmup.
+The ordinary ten-million-action ceiling remains unchanged. Do not run these profiles
+concurrently on the same host; allow Windows TCP ports to recover between runs.
+The memory, CPU, heap, log-disk and deadline safeguards remain enabled. The driver terminates immediately
+on JVM out-of-memory failure and records rotation-bounded GC logs (three 10 MiB files) for diagnosis;
+server and driver resource use are measured separately.
+
+The driver verifies rational per-peer tick offsets for every supported frequency before launching work, including exact minute boundaries. Phases of at least one minute additionally produce fixed-size minute latency cohorts
+associated with intended send times. Every cohort must reconcile sent, unsent,
+acknowledged, and histogram populations against its duration and the aggregate.
+The five-second server snapshots and one-second host RAM samples provide timeseries
+for heap, GC, thread count, live owners and command counters. Retained memory
+after GC and complete final connection cleanup matter more than peak heap alone.
+
 ### Results and bounds
 
-For each cell, the console prints transport, client count, scheduled requests, acknowledgements, unsent requests, achieved acknowledgements per second during the actual offering window and due-to-ACK p99. The JSON records the warmup and measured durations, drain interval, acknowledged-within-window count, encoded application packet bytes (not link-layer bytes), p50/p95/p99/max for intended-due-to-ACK, actual-send-to-ACK and launch lag. Quantiles use bounded one-millisecond upper-bound buckets with an explicit overflow count. A successful reliable nominal cell has no unsent, missing, duplicate or reordered acknowledgements, server callbacks match the acknowledged count, every Player and connection is retired after client close, and the owned JVM exits with an actually refused loopback port. A timeout is not accepted as proof of closure.
+For each cell, the console prints transport, client count, scheduled requests, acknowledgements, unsent requests, achieved acknowledgements per second during the actual offering window and due-to-ACK p99. The JSON records the warmup and measured durations, drain interval, acknowledged-within-window count, encoded application packet bytes (not link-layer bytes), p50/p95/p99/max for intended-due-to-ACK, actual-send-to-ACK and launch lag. Quantiles use bounded one-millisecond upper-bound buckets with an explicit overflow count. A successful reliable nominal cell has no unsent, missing, duplicate or reordered acknowledgements, server callbacks match the acknowledged count, shared command rejection and outstanding counts are zero after draining, every Player and connection is retired after client close, and the owned JVM exits with an actually refused loopback port. A timeout is not accepted as proof of closure.
 
-The live profile uses an absolute available physical RAM reserve, rather than a fixed percentage of the machine's memory. The default is 2,048 MiB (2 GiB), configurable with `--min-free-ram-mib` (range 1,024–65,536). For a machine already running other applications, `--min-free-ram-mib 1024` explicitly permits a smaller 1 GiB reserve; use a small workload first. The reserve cannot be disabled. Preflight checks run before launching the load clients, and on supported Windows/Linux hosts before compilation and server startup as well. While the workload runs, the runner monitors available RAM every second on Windows/Linux and retains the JVM resource snapshots every five seconds as an additional guard and fallback on other systems. An insufficient reserve produces ABORTED with the observed and required available RAM; it is not evidence of a framework failure. The explicitly bounded low-footprint smoke/calibration uses 128/256 MiB server heap and 64/128 MiB driver heap. Sustained heap or process CPU pressure and insufficient log disk space also stop the workload; incomplete results fail. The runner logs JVM heap use/commit/max, direct buffer memory, GC count/time, platform threads, process CPU, connection/Player/Room counts and separate OS samples for the owned server and driver (RSS/private memory or anonymous memory, handles, CPU where supported). Missing OS counters are null. Retained RSS alone does not demonstrate a leak; this is a local synthetic echo workload, not a proof of long-running production stability or cross-host capacity.
+The live profile uses an absolute available physical RAM reserve, rather than a fixed percentage of the machine's memory. The default is 2,048 MiB (2 GiB), configurable with `--min-free-ram-mib` (range 1,024–65,536). For a machine already running other applications, `--min-free-ram-mib 1024` explicitly permits a smaller 1 GiB reserve; use a small workload first. The reserve cannot be disabled. Preflight checks run before launching the load clients, and on supported Windows/Linux hosts before compilation and server startup as well. While the workload runs, the runner monitors available RAM every second on Windows/Linux and retains the JVM resource snapshots every five seconds as an additional guard and fallback on other systems. An insufficient reserve produces ABORTED with the observed and required available RAM; it is not evidence of a framework failure. The explicitly bounded low-footprint smoke/calibration uses 128/256 MiB server heap and 64/128 MiB driver heap. Sustained heap or process CPU pressure and insufficient log disk space also stop the workload; incomplete results fail. The runner logs JVM heap use/commit/max, direct buffer memory, GC count/time, platform threads, process CPU, connection/Player/Room counts, shared command rejection and outstanding-work counts, and separate OS samples for the owned server and driver (RSS/private memory or anonymous memory, handles, CPU where supported). Missing optional OS process counters are null; missing expected Windows/Linux physical RAM telemetry fails the cell. Server samples have strictly increasing sequence identifiers and independently verified automatic capacity (including reliable listener limit); stale or missing responses fail instead of inflating resource observations. Large Windows cells wait a bounded time for dynamic source-port headroom without changing OS settings. Reserve a distinct closure-probe source before the workload and require actual refusal after server exit; a failed cell is not automatically replayed. Retained RSS alone does not demonstrate a leak; this is a local synthetic echo workload, not a proof of long-running production stability or cross-host capacity.
 
 Each invocation writes to a new `benchmarks/target/live/run-*/` directory. Inspect `receipt.json`, individual `cell.json` files (under `round-NN/` for repeated runs), server/client logs, and `os-samples.json` / `host-memory-samples.json`. A failing or incomplete cell returns nonzero and preserves its observed evidence. No automatic multi-hour run or new CI job is enabled; retain the normal benchmark CI profiles. The current live-client suite covers reliable echo, exact acknowledgement and drain; Datagram, recovery churn, room fanout, explicit saturation/fault workloads and cross-host testing remain separate workloads, not implied by a passing echo cell.
 

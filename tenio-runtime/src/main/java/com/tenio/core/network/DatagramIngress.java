@@ -97,7 +97,8 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
       dropped();
       return;
     }
-    var decoded = policy.applyPolicy(decoder.decode(bytes));
+    var packet = decoder.decodeWithSize(bytes);
+    var decoded = policy.applyPolicy(packet.data());
     Integer routing = decoded.routingId();
     var connection = routing == null ? null : connections.getConnectionByDatagram(routing);
     if (connection == null) {
@@ -120,7 +121,7 @@ final class DatagramIngress extends SystemLogger implements BoundDatagramListene
       return;
     }
     ManagedConnection.require(connection).addReadBytes(bytes.length);
-    handler.connectionRead(connection, decoded.payload(), decoder.commandCharge(bytes));
+    handler.connectionRead(connection, decoded.payload(), packet.serializedBytes());
   }
 
   @Override

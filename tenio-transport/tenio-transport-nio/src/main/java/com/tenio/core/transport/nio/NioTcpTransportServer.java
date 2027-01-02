@@ -45,8 +45,9 @@ import java.util.concurrent.CompletionStage;
 
 /**
  * A single-use selector-driven TCP acceptor. One worker owns the listening socket
- * and selector. The listener owns an accepted connection after its callback
- * returns normally; stopping the acceptor does not close handed-off sockets.
+ * and selector; a second provider-owned selector multiplexes all accepted sockets.
+ * The listener owns an accepted connection after its callback returns normally;
+ * stopping the acceptor does not close handed-off sockets.
  * Callbacks run on the acceptor worker and must not wait for that worker to stop.
  *
  * @since 2.0.0
@@ -68,6 +69,7 @@ public final class NioTcpTransportServer implements TransportServer {
     private boolean startRequested;
     private boolean stopRequested;
     private boolean terminated;
+    private Throwable reactorFailure;
 
     NioTcpTransportServer(TransportServerConfig config) {
         this.started = new CompletableFuture<>();
@@ -118,7 +120,7 @@ public final class NioTcpTransportServer implements TransportServer {
             selected = listener;
         }
         try {
-            Thread.ofVirtual().name("tenio-nio-tcp-accept").start(() -> serve(selected));
+            Thread.ofPlatform().daemon().name("tenio-nio-tcp-accept").start(() -> serve(selected));
         } catch (RuntimeException | Error failure) {
             terminate(selected, false, failure);
         }
@@ -150,6 +152,7 @@ public final class NioTcpTransportServer implements TransportServer {
     private void serve(TransportListener selected) {
         boolean ready = false;
         Throwable failure = null;
+        NioTcpStreamReactor reactor = null;
         var bind = new InetSocketAddress(config.bindAddress(), config.port());
         if (bind.isUnresolved()) {
             terminate(selected, false, new IllegalArgumentException("Unresolved NIO TCP bind address"));
@@ -171,6 +174,7 @@ public final class NioTcpTransportServer implements TransportServer {
             }
             server.bind(bind, backlog);
             server.register(selector, SelectionKey.OP_ACCEPT);
+            reactor = new NioTcpStreamReactor(this::reactorFailed);
             InetSocketAddress bound = (InetSocketAddress) server.getLocalAddress();
             synchronized (this) {
                 if (stopRequested) {
@@ -185,17 +189,21 @@ public final class NioTcpTransportServer implements TransportServer {
                 int selectedCount = selector.select();
                 selector.selectedKeys().clear();
                 if (selectedCount != 0 && !stopping()) {
-                    handOff(server.accept(), selected);
+                    handOff(server.accept(), selected, reactor);
                 }
             }
         } catch (IOException | RuntimeException | Error error) {
             failure = error;
         } finally {
+            if (reactor != null) {
+                reactor.retire();
+            }
             terminate(selected, ready, failure);
         }
     }
 
-    private void handOff(SocketChannel candidate, TransportListener selected) throws IOException {
+    private void handOff(SocketChannel candidate, TransportListener selected,
+                         NioTcpStreamReactor reactor) throws IOException {
         if (candidate == null) {
             return;
         }
@@ -211,7 +219,7 @@ public final class NioTcpTransportServer implements TransportServer {
             if (writerBuffer > 0) {
                 candidate.setOption(StandardSocketOptions.SO_SNDBUF, writerBuffer);
             }
-            connection = new NioTcpStreamConnection(candidate);
+            connection = new NioTcpStreamConnection(candidate, reactor);
             selected.onConnection(connection);
         } catch (IOException | RuntimeException | Error failure) {
             try {
@@ -229,6 +237,27 @@ public final class NioTcpTransportServer implements TransportServer {
         }
     }
 
+    /**
+     * Stops admission and wakes the acceptor after a fatal data-plane failure.
+     *
+     * @param cause reactor failure
+     */
+    private void reactorFailed(Throwable cause) {
+        Selector selector;
+        synchronized (this) {
+            if (terminated) {
+                return;
+            }
+            reactorFailure = cause;
+            stopRequested = true;
+            localAddress = null;
+            selector = acceptSelector;
+        }
+        if (selector != null) {
+            selector.wakeup();
+        }
+    }
+
     private synchronized boolean stopping() {
         return stopRequested;
     }
@@ -238,6 +267,11 @@ public final class NioTcpTransportServer implements TransportServer {
             terminated = true;
             acceptSelector = null;
             localAddress = null;
+            if (failure == null) {
+                failure = reactorFailure;
+            } else if (reactorFailure != null && failure != reactorFailure) {
+                failure.addSuppressed(reactorFailure);
+            }
         }
         if (!ready) {
             started.completeExceptionally(failure == null
@@ -275,6 +309,10 @@ public final class NioTcpTransportServer implements TransportServer {
         String raw = config.options().get(name);
         if (raw == null) {
             return 0;
+        }
+        var rule = new NioTcpConfigurationSchema().options().get(name);
+        if (rule != null) {
+            return Integer.parseInt(rule.normalize(raw));
         }
         try {
             int value = Integer.parseInt(raw);

@@ -39,6 +39,7 @@ import com.tenio.core.bootstrap.BootstrapHandler;
 import com.tenio.core.bootstrap.Bootstrapper;
 import com.tenio.core.bootstrap.injector.ProfileSelection;
 import com.tenio.core.command.client.ClientCommandManager;
+import com.tenio.core.command.client.CommandDispatcher;
 import com.tenio.core.command.client.ClientCommandPolicy;
 import com.tenio.core.command.system.SystemCommandManager;
 import com.tenio.core.configuration.ConfigurationSource;
@@ -627,6 +628,15 @@ public final class Server extends SystemLogger {
                 configuration.get(CoreConfigurationType.PROP_MAX_PENDING_ROOM_COMMANDS) == null
                         ? ClientCommandManager.DEFAULT_ROOM_MAILBOX_CAPACITY
                         : configuration.getInt(CoreConfigurationType.PROP_MAX_PENDING_ROOM_COMMANDS));
+        if (clientCommandManager != null) {
+            clientCommandManager.configureExecutionCapacity(
+                    configuration.get(CoreConfigurationType.PROP_MAX_PENDING_COMMANDS) == null
+                            ? CommandDispatcher.DEFAULT_MAX_COMMANDS
+                            : configuration.getInt(CoreConfigurationType.PROP_MAX_PENDING_COMMANDS),
+                    configuration.get(CoreConfigurationType.PROP_MAX_CONCURRENT_COMMAND_LANES) == null
+                            ? CommandDispatcher.DEFAULT_MAX_LANES
+                            : configuration.getInt(CoreConfigurationType.PROP_MAX_CONCURRENT_COMMAND_LANES));
+        }
         if (clientCommandManager != null && configuration.get(CoreConfigurationType.PROP_MAX_PENDING_COMMAND_BYTES)
                 != null) {
             clientCommandManager.configureMailboxBytes(

@@ -483,7 +483,10 @@ class NioTcpStreamTransportProviderTest {
       listener.bind(new InetSocketAddress("127.0.0.1", 0));
       try (var peer = SocketChannel.open(listener.getLocalAddress());
            var accepted = listener.accept()) {
-        var connection = new NioTcpStreamConnection(accepted, TimeUnit.MILLISECONDS.toNanos(100));
+        var reactor = new NioTcpStreamReactor(failure -> { });
+        var connection = new NioTcpStreamConnection(accepted, reactor,
+            TimeUnit.MILLISECONDS.toNanos(100));
+        reactor.retire();
         var stream = get(connection.streams().orElseThrow().openBidirectionalStream());
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
@@ -507,6 +510,78 @@ class NioTcpStreamTransportProviderTest {
           get(connection.closeAsync().handle((value, error) -> null));
         }
       }
+    }
+  }
+
+  /**
+   * Demonstrates that a blocked callback cannot stall another stream on the same
+   * selector, that an idle write wakes the owner, and that stopping the listener
+   * leaves handed-off sockets alive until their own retirement.
+   *
+   * @throws Exception if a connection, callback or shutdown fails
+   */
+  @Test
+  void sharedReactorIsolatesBlockedPeerAndRetiresAfterLastConnection() throws Exception {
+    var before = Thread.getAllStackTraces().keySet();
+    var server = PROVIDER.createServer(new TransportServerConfig("127.0.0.1", 0, Map.of()));
+    var accepted = new LinkedBlockingQueue<TransportConnection>();
+    var connections = new ArrayList<TransportConnection>();
+    var entered = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    server.setListener(new TransportListener() {
+      @Override public void onConnection(TransportConnection candidate) {
+        accepted.add(candidate);
+      }
+      @Override public void onFailure(Throwable failure) { }
+    });
+    try (var first = new Socket(); var healthy = new Socket()) {
+      get(server.start());
+      first.connect(server.localAddress().orElseThrow(), TIMEOUT * 1000);
+      healthy.connect(server.localAddress().orElseThrow(), TIMEOUT * 1000);
+      first.setSoTimeout(TIMEOUT * 1000);
+      healthy.setSoTimeout(TIMEOUT * 1000);
+      var blocked = accepted.poll(TIMEOUT, TimeUnit.SECONDS);
+      assertNotNull(blocked);
+      connections.add(blocked);
+      var active = accepted.poll(TIMEOUT, TimeUnit.SECONDS);
+      assertNotNull(active);
+      connections.add(active);
+      var reactors = Thread.getAllStackTraces().keySet().stream()
+          .filter(thread -> !before.contains(thread))
+          .filter(thread -> thread.getName().equals("tenio-nio-tcp-reactor"))
+          .toList();
+      assertEquals(1, reactors.size());
+      var blockedStream = get(blocked.streams().orElseThrow().openBidirectionalStream());
+      var activeStream = get(active.streams().orElseThrow().openBidirectionalStream());
+      blockedStream.setListener(listener(bytes -> {
+        entered.countDown();
+        await(release);
+      }, cause -> { }));
+      var activeRead = new CompletableFuture<Integer>();
+      activeStream.setListener(listener(bytes -> activeRead.complete((int) bytes.get()), cause -> { }));
+      first.getOutputStream().write(1);
+      assertTrue(entered.await(TIMEOUT, TimeUnit.SECONDS));
+      var delayed = blockedStream.write(ByteBuffer.wrap(new byte[] {3}));
+      get(activeStream.write(ByteBuffer.wrap(new byte[] {7})));
+      assertEquals(7, healthy.getInputStream().read());
+      healthy.getOutputStream().write(9);
+      assertEquals(9, get(activeRead));
+      assertFalse(delayed.toCompletableFuture().isDone());
+      get(server.stop());
+      assertTrue(reactors.getFirst().isAlive());
+      release.countDown();
+      assertEquals(3, first.getInputStream().read());
+      get(delayed);
+      get(blocked.closeAsync());
+      get(active.closeAsync());
+      reactors.getFirst().join(TIMEOUT * 1000L);
+      assertFalse(reactors.getFirst().isAlive());
+    } finally {
+      release.countDown();
+      for (var connection : connections) {
+        get(connection.closeAsync().handle((done, error) -> null));
+      }
+      get(server.stop().handle((done, error) -> null));
     }
   }
 
@@ -598,6 +673,70 @@ class NioTcpStreamTransportProviderTest {
         } catch (Exception failure) {
           throw new IllegalStateException(failure);
         }
+      }
+    }
+  }
+
+  /** Direct provider construction enforces the same upper socket hint bounds as the named schema. */
+  @Test
+  void directSocketHintsRespectProviderSchema() throws Exception {
+    for (String key : List.of("acceptor-buffer-size", "reader-buffer-size", "writer-buffer-size")) {
+      for (String invalid : List.of("0", "-1", "1048577", Integer.toString(Integer.MAX_VALUE))) {
+        var config = new TransportServerConfig("127.0.0.1", 0, Map.of(key, invalid));
+        assertThrows(IllegalArgumentException.class, () -> PROVIDER.createServer(config));
+      }
+      for (String valid : List.of("1", "1048576")) {
+        var config = new TransportServerConfig("127.0.0.1", 0, Map.of(key, valid));
+        var server = PROVIDER.createServer(config);
+        get(server.stop());
+      }
+    }
+  }
+
+  /** A failed callback launch cannot lose the just-written completion or resend its bytes. */
+  @Test
+  void callbackLaunchFailureSettlesWrittenAndPendingStages() throws Exception {
+    try (var listener = ServerSocketChannel.open()) {
+      listener.bind(new InetSocketAddress("127.0.0.1", 0));
+      try (var peer = SocketChannel.open(listener.getLocalAddress());
+           var accepted = listener.accept();
+           var healthyPeer = SocketChannel.open(listener.getLocalAddress());
+           var healthyAccepted = listener.accept()) {
+        var reactor = new NioTcpStreamReactor(failure -> { });
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var launchFailure = new IllegalStateException("fixture callback launch failure");
+        var connection = new NioTcpStreamConnection(accepted, reactor, TimeUnit.SECONDS.toNanos(1), task -> {
+          entered.countDown();
+          try {
+            assertTrue(release.await(TIMEOUT, TimeUnit.SECONDS));
+          } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+          }
+          throw launchFailure;
+        });
+        var healthy = new NioTcpStreamConnection(healthyAccepted, reactor);
+        reactor.retire();
+        var stream = get(connection.streams().orElseThrow().openBidirectionalStream());
+        var healthyStream = get(healthy.streams().orElseThrow().openBidirectionalStream());
+        var written = stream.write(ByteBuffer.wrap(new byte[] {1}));
+        CompletionStage<Void> pending;
+        try {
+          assertTrue(entered.await(TIMEOUT, TimeUnit.SECONDS));
+          pending = stream.write(ByteBuffer.wrap(new byte[] {2}));
+        } finally {
+          release.countDown();
+        }
+        assertSame(launchFailure, failure(written));
+        assertSame(launchFailure, failure(pending));
+        assertSame(launchFailure, failure(connection.closeAsync()));
+        get(healthyStream.write(ByteBuffer.wrap(new byte[] {3})));
+        peer.socket().setSoTimeout((int) TimeUnit.SECONDS.toMillis(TIMEOUT));
+        healthyPeer.socket().setSoTimeout((int) TimeUnit.SECONDS.toMillis(TIMEOUT));
+        assertEquals(1, peer.socket().getInputStream().read());
+        assertEquals(-1, peer.socket().getInputStream().read());
+        assertEquals(3, healthyPeer.socket().getInputStream().read());
+        get(healthy.closeAsync());
       }
     }
   }

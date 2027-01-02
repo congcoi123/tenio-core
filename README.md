@@ -110,6 +110,147 @@ Build and test all modules from the repository root with Java 21 and Maven.
 See the [benchmarks](benchmarks/README.md), [installation](#installation) and [validation](docs/validation.md)
 guides.
 
+## Live performance
+
+**10,000 simultaneous authenticated clients on a single machine**, using real TenIO connections, packet codecs and application callbacks.
+
+### Short capacity tests (30 seconds)
+
+| Transport | Clients | Requests/client/s | Measured ACKs | ACKs/s | p99 due-to-ACK | p99 send-to-ACK | Peak server heap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stream (TCP) | 10,000 | 1 | 300,000 / 300,000 | 9,995 | 20 ms | 9 ms | 238 MiB |
+| Stream (TCP) | 10,000 | 2 | 600,000 / 600,000 | 19,990 | 22 ms | 10 ms | 224 MiB |
+| Message (WebSocket) | 10,000 | 1 | 300,000 / 300,000 | 9,995 | 36 ms | 12 ms | 191 MiB |
+| Message (WebSocket) | 10,000 | 2 | 600,000 / 600,000 | 19,979 | 1,023 ms | 990 ms | 199 MiB |
+
+Each independent 30-second measurement followed a 10-second warmup at the same request rate.
+The Message 2 Hz workload reconciled every request, but its tail latency was considerably higher than the 1 Hz workload.
+Every scheduled request was acknowledged in order, no execution was rejected, and every Player and
+Connection was released after the clients disconnected. The Stream server used at most 29 sampled
+platform threads.
+
+The 10,000-client Stream attempt at 5 requests/client/s (50,000 scheduled requests/s) did not
+reconcile within its deadline and is **not** a capacity pass. See the detailed capacity receipt.
+
+### Endurance tests (5 minutes)
+
+| Transport | Clients | Requests/client/s | Measured ACKs | ACKs/s | p99 due-to-ACK | Minute p99 range | Peak server heap | Peak platform threads |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stream (TCP) | 10,000 | 1 | 3,000,000 / 3,000,000 | 9,999.5 | 20 ms | 19-20 ms | 239 MiB | 29 |
+| Message (WebSocket) | 10,000 | 1 | 3,000,000 / 3,000,000 | 9,999.5 | 45 ms | 37-49 ms | 206 MiB | 29 |
+
+Each run includes an additional 10-second warmup. Both endurance runs acknowledged every
+scheduled request, including the 100,000 warmup requests per transport, with no command rejection or outstanding work;
+all players and connections drained cleanly. The resource timelines and five exact minute cohorts per transport
+are preserved in the endurance evidence.
+
+### Soak tests (30 minutes)
+
+| Transport | Clients | Requests/client/s | Measured ACKs | ACKs/s | p99 due-to-ACK | p99 send-to-ACK | Minute p99 range | Peak server heap | Peak platform threads |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stream (TCP) | 10,000 | 1 | 18,000,000 / 18,000,000 | 9,999.9 | 23 ms | 10 ms | 22-24 ms | 240.4 MiB | 29 |
+| Message (WebSocket) | 10,000 | 1 | 18,000,000 / 18,000,000 | 10,000.0 | 18 ms | 6 ms | 17-24 ms | 209.0 MiB | 29 |
+
+Stream acknowledged all 100,000 warmup requests and 18,000,000 measured requests. All 30 minute cohorts reconciled.
+The sampled active heap ranged from 126.8 to 240.4 MiB; the first and last five-minute sample ranges were
+126.8-238.0 MiB and 128.4-240.4 MiB, respectively. Server GC counters increased by 6,495 collections and
+10.537 seconds of reported GC time. Direct buffer usage peaked at
+8,208 bytes (JVM direct buffer pool only). Minimum sampled host free RAM was
+5.07 GiB. Final Player, Connection, Room and outstanding command counts were zero;
+no command rejection occurred. The first Message soak **failed**: the separate 1 GiB load-generator JVM exhausted its heap after
+15,756,298 sampled server callbacks (including warmup). No final client ACK or latency result was
+produced, and clean framework drain was not verified. Server peak sampled heap was 207.5 MiB,
+with zero observed command rejections. This identifies a load-generator failure, not a proven server
+capacity or memory-leak conclusion. The failed receipt is included in the endurance evidence.
+A retry with a bounded 2 GiB load-generator heap, GC diagnostics and the same server artifacts and
+acceptance criteria **passed** with all 18,000,000 measured and 100,000 warmup ACKs; all 30 minute cohorts
+reconciled, and all Player, Connection, Room and outstanding command counts finished at zero.
+Message sampled active server heap ranged from 57.5 to 209.0 MiB; first and last five-minute sample ranges
+were 57.5-206.6 and 58.8-208.9 MiB. Server GC counters increased by 2,908 collections and
+7.206 seconds of reported GC time. Direct buffer pool peaked at
+1,572,888 bytes and minimum sampled host free RAM was
+3.33 GiB. Separate driver mixed-GC after-collection heap observations
+ranged from 122 to 912 MiB (first/last five minutes of mixed-GC observations:
+122-885 / 704-891 MiB). These are not full-GC retained-heap measurements.
+
+Sampled heap ranges and GC counters are observations, not proof of leak-free operation or production stability.
+
+### Regression and verification (endurance candidate)
+
+| Verification | Result |
+| --- | --- |
+| Full Maven test suite | 1,693 passed; 0 failures, errors or skips |
+| Focused regression | 731 passed in each of 3 independent repetitions |
+| Checkstyle and JavaDocs | Passed |
+| Packaged artifact and source identity checks | 8 verified JARs; unchanged source inputs |
+| Packaged standalone / Cluster | 18 / 16 checks passed |
+| Benchmark harness tests | 25 passed; real 61-second Stream and Message minute-cohort validation and subsequent small smoke (48 ACKs each) passed |
+
+The 30-second capacity, five-minute endurance and 30-minute soak workloads establish different results.
+The soak is a synthetic workload, not a production-stability guarantee.
+
+### Automatic resource configuration verification (separate candidate)
+
+| Verification | Result |
+| --- | --- |
+| Full Maven test suite | 1,703 passed; 0 failures, errors or skips |
+| Focused regression | 751 passed in each of 3 independent repetitions |
+| Checkstyle, JavaDocs, packaging and source identity | Passed; 8 verified JARs; unchanged 702 source inputs |
+| Packaged standalone / Cluster | 18 / 16 checks passed |
+| Small live smoke | Stream and Message each 48/48 ACKs; p99 17 ms |
+
+| Transport | Clients | Requests/client/s | Measured duration | Measured ACKs | ACKs/s | p99 due-to-ACK | p99 send-to-ACK | Peak sampled server heap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stream (TCP) | 10,000 | 1 | 30 s | 300,000 / 300,000 | 9,994.3 | 19 ms | 7 ms | 252.4 MiB |
+| Message (WebSocket) | 10,000 | 1 | 30 s | 300,000 / 300,000 | 9,994.5 | 35 ms | 11 ms | 198.2 MiB |
+
+Both passed using the actual automatic defaults, without inflated command or admission settings: 4,096 outstanding commands, 2,048 active command lanes, 64 MiB pending command payload, 256 concurrent admissions and a 256 MiB aggregate outbound queue budget on the 16-logical-CPU, 2 GiB server JVM. Each acknowledged all 100,000 warmup requests, with no observed command rejections, no unacknowledged or unsent measured requests, and zero remaining Players, Connections, Rooms, outstanding commands and outbound-budget bytes after drain. Caps describe logical accounting, not total process memory. The earlier five- and thirty-minute results belong to the separate endurance candidate above, not this verification.
+
+Earlier configuration gates identified 10 example-XML parsing errors (738 focused tests x3 passed; 1,700 full tests) and two packaging JavaDoc warnings (751 focused tests x3 and 1,703 full tests passed). Both corrections and the final full gate passed. The first automatic-capacity Message attempt acknowledged all 300,000 measured and 100,000 warmup requests and drained, but the runner failed with Windows error 10048 after the workload (20,000 TIME_WAIT sockets observed). It is recorded as a failed run, not a pass. The repeat after normal socket recovery passed without changing OS settings.
+
+### Verified automatic listener and resource limits (current audit candidate)
+
+| Verification | Result |
+| --- | --- |
+| Full Maven test suite | 1,712 passed; 0 failures, errors or skips |
+| Focused regression | 773 passed in each of 3 independent repetitions |
+| Checkstyle, JavaDocs, packaging and source identity | Passed; 8 verified JARs; unchanged 704 source inputs |
+| Packaged standalone / Cluster | 18 / 16 checks passed |
+| Python verification / benchmark runner | 139 / 29 passed |
+| Quick benchmarks | 1,116 scenario executions across 3 repetitions; all 5 catalogues passed |
+| Extended benchmarks | 61 headless/runtime tests, allocation microbenchmark and dashboard smoke passed |
+| Small live smoke | Stream and Message each 48/48 ACKs; p99 17 / 18 ms |
+| Known-pause calibration | 56 ACKs + 4 deliberately unsent ticks; 60 offered |
+| Arbitrary-rate schedule | 1 client, 3 Hz, 61 s: 183/183 ACKs, p99 18 ms; minute cohorts reconciled |
+
+| Transport | Clients | Requests/client/s | Measured duration | Measured ACKs | ACKs/s | p99 due-to-ACK | p99 send-to-ACK | Peak sampled server heap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stream (TCP) | 10,000 | 1 | 30 s | 300,000 / 300,000 | 9,994.5 | 21 ms | 9 ms | 236.4 MiB |
+| Message (WebSocket) | 10,000 | 1 | 30 s | 300,000 / 300,000 | 9,995.9 | 25 ms | 10 ms | 196.7 MiB |
+
+Both runs used a configured Player target of 10,004 (including fixture headroom), 1,000 Rooms,
+and the automatically derived listener limit of 10,260 (10,004 + 256 concurrent admissions).
+On the 16-logical-CPU, 2 GiB JVM, every sample verified 4,096 outstanding commands,
+2,048 command lanes, 64 MiB pending command payload, 4 admin admissions and a 256 MiB
+aggregate outbound queue budget. Both acknowledged all 100,000 warmup requests, with no
+command rejections or missed measured requests; final Player, Connection, Room, outstanding
+command and outbound-budget counts were zero. All 14 samples per transport were fresh and
+sequenced. The Windows source-port recovery check passed before the second transport.
+The 30-second pass is independent of the earlier five-minute and 30-minute endurance candidate.
+
+**Companion verification:** four host adapters built against the same eight frozen Core JARs. Examples root (2 tests) and Examples 15–18 built successfully; the SDK (15 tests) and tools (3 tests) passed, including Java 7 bytecode and all eight real TCP/WebSocket recovery and format walkthroughs with Datagram registration. All 15 Workbench starter ZIPs and all five live server modes passed with desktop Stream/Zero and browser Message/MessagePack peers observing the same revision. Actual listener caps were 1,256 each in Example 14 (1,000 Players + 256 admissions) and 32 each in every starter (16 Players + 16 admissions).
+
+The preceding complete gate passed all individual checks but was not accepted because the
+bundled configuration XML changed while tests were running. The clean repeat above verified
+unchanged source inputs and exact packaged artifacts. See the [audit-candidate evidence](benchmarks/results/live-audit-verified-2027-01-02.json).
+
+Test environment: AMD Ryzen 7 7800X3D (8 cores / 16 threads), 32 GB RAM (31.1 GiB available to the OS),
+Windows 11, Eclipse Temurin Java 21.0.10. Server and load generator ran in separate JVMs on the same host
+using loopback, with a 1,024-character synthetic proof per request. These are reproducible reliable-echo
+results, not a claim about a complete game simulation, long-duration stability or cross-host capacity.
+
+[Run the benchmarks](benchmarks/README.md#run-locally) | [Short capacity evidence](benchmarks/results/live-capacity-2027-01-02.json) | [Endurance evidence and verified artifact fingerprints](benchmarks/results/live-endurance-2027-01-02.json) | [Automatic configuration evidence](benchmarks/results/live-automatic-capacity-2027-01-02.json)
+
 ## Framework features
 
 | Area | Support |
@@ -277,7 +418,9 @@ Rate limits apply before handler dispatch; bounded mailboxes control outstanding
     requestsPerSecond = 2, burst = 4)
 ```
 
-Configure mailbox capacities once under `Server/Configuration/Properties`:
+Configure per-Player and per-Room mailbox capacities once under `Server/Configuration/Properties`.
+TenIO sizes shared command limits from effective JVM processors, heap and configured population. Named reliable listeners default to the configured Player limit plus bounded admission headroom, within the provider limit; advanced explicit overrides remain supported. See the
+[automatic resource protection guide](docs/configuration-overrides.md#automatic-resource-protection):
 
 ```xml
 <Property name="max-pending-player-commands">100</Property>
@@ -286,6 +429,8 @@ Configure mailbox capacities once under `Server/Configuration/Properties`:
 
 | Setting | Meaning in this example | Default |
 | --- | --- | --- |
+| `max-pending-commands` | Maximum outstanding application invocations across all execution lanes. | Automatic; positive advanced override. |
+| `max-concurrent-command-lanes` | Maximum active Player, Room and independent execution lanes, not connected Players. | Automatic; positive and no greater than the global invocation limit. |
 | `max-pending-player-commands = 100` | Up to 100 outstanding invocations per Player lane, including the running one. | 100 |
 | `max-pending-room-commands = 64` | Up to 64 outstanding invocations in the shared room lane (1 running + 63 waiting). | 64 |
 | `requestsPerSecond = 2` | Each authenticated player earns two command tokens per second for code 42, or one every 500 ms. This controls sustained request frequency. | 0 (unlimited by this rule) |

@@ -28,6 +28,8 @@ import com.sun.management.OperatingSystemMXBean;
 import com.tenio.core.ApplicationLauncher;
 import com.tenio.core.bootstrap.Bootstrapper;
 import com.tenio.core.bootstrap.annotation.Bootstrap;
+import com.tenio.core.configuration.CoreConfiguration;
+import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.server.Server;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -62,14 +64,15 @@ public final class LiveBenchmarkApplication {
     try (var control = new BufferedReader(
         new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
       System.out.println("LIVE_READY");
-      sample(server);
+      long sequence = 1;
+      sample(server, sequence);
       String command;
       while ((command = control.readLine()) != null) {
         switch (command) {
-          case "SAMPLE" -> sample(server);
+          case "SAMPLE" -> sample(server, ++sequence);
           case "DRAIN" -> {
             drain(server);
-            sample(server);
+            sample(server, ++sequence);
             System.out.println("LIVE_DRAINED");
           }
           case "STOP" -> {
@@ -93,7 +96,10 @@ public final class LiveBenchmarkApplication {
   private static void drain(Server server) throws InterruptedException {
     long deadline = System.nanoTime() + DRAIN_TIMEOUT.toNanos();
     while (server.getConnectionManager().getConnectionCount() != 0
-      || server.getPlayerManager().getPlayerCount() != 0) {
+      || server.getPlayerManager().getPlayerCount() != 0
+      || server.getRoomManager().getRoomCount() != 0
+      || server.getClientCommandManager().outstandingCommands() != 0
+      || server.getConnectionManager().outboundBudgetUsedBytes() != 0) {
       if (System.nanoTime() - deadline >= 0) {
         throw new IllegalStateException("Live connection or Player did not retire");
       }
@@ -105,8 +111,9 @@ public final class LiveBenchmarkApplication {
    * Emits one JSON resource snapshot from actual JVM and framework counters.
    *
    * @param server started disposable server
+   * @param sequence strictly increasing snapshot sequence
    */
-  private static void sample(Server server) {
+  private static void sample(Server server, long sequence) {
     var memory = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
     var threads = ManagementFactory.getThreadMXBean();
     var os = (OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
@@ -124,15 +131,37 @@ public final class LiveBenchmarkApplication {
       gcCount += Math.max(0, gc.getCollectionCount());
       gcMillis += Math.max(0, gc.getCollectionTime());
     }
+    var configuration = (CoreConfiguration) server.getConfiguration();
+    int listenerCapacity = configuration.configuredStreams().isEmpty()
+        ? Integer.parseInt(configuration.configuredMessages().get("game").config().options().get("max-connections"))
+        : configuration.configuredStreams().get("game").maxConnections();
     System.out.printf(
-        "LIVE_SAMPLE {\"timeMillis\":%d,\"connections\":%d,\"players\":%d,"
+        "LIVE_SAMPLE {\"sequence\":%d,\"effectiveProcessors\":%d,\"effectiveHeapBytes\":%d,\"timeMillis\":%d,\"connections\":%d,\"players\":%d,"
         + "\"rooms\":%d,\"handled\":%d,\"loginCount\":%d,\"heapUsed\":%d,"
+        + "\"commandRejected\":%d,\"commandOutstanding\":%d,"
+        + "\"commandCapacity\":%d,\"commandLaneCapacity\":%d,\"pendingCommandByteCapacity\":%d,"
+        + "\"admissionCapacity\":%d,\"adminCapacity\":%d,\"maxPlayers\":%d,\"maxRooms\":%d,"
+        + "\"listenerCapacity\":%d,"
+        + "\"outboundBudgetUsedBytes\":%d,\"outboundBudgetCapacityBytes\":%d,"
         + "\"heapCommitted\":%d,\"heapMax\":%d,\"directBytes\":%d,\"directCount\":%d,"
         + "\"platformThreads\":%d,\"gcCount\":%d,\"gcMillis\":%d,"
         + "\"processCpuNanos\":%d,\"freePhysicalBytes\":%d,\"totalPhysicalBytes\":%d}%n",
+        sequence, Runtime.getRuntime().availableProcessors(), Runtime.getRuntime().maxMemory(),
         System.currentTimeMillis(), server.getConnectionManager().getConnectionCount(),
         server.getPlayerManager().getPlayerCount(), server.getRoomManager().getRoomCount(),
-        LiveEcho.handled(), LiveEcho.logins(), memory.getUsed(), memory.getCommitted(),
+        LiveEcho.handled(), LiveEcho.logins(), memory.getUsed(),
+        server.getClientCommandManager().rejectedCommands(),
+        server.getClientCommandManager().outstandingCommands(),
+        configuration.getInt(CoreConfigurationType.PROP_MAX_PENDING_COMMANDS),
+        configuration.getInt(CoreConfigurationType.PROP_MAX_CONCURRENT_COMMAND_LANES),
+        configuration.getInt(CoreConfigurationType.PROP_MAX_PENDING_COMMAND_BYTES),
+        configuration.getInt(CoreConfigurationType.PROP_MAX_CONCURRENT_ADMISSIONS),
+        configuration.getInt(CoreConfigurationType.PROP_MAX_CONCURRENT_ADMIN_COMMANDS),
+        configuration.getInt(CoreConfigurationType.PROP_MAX_NUMBER_PLAYERS),
+        configuration.getInt(CoreConfigurationType.PROP_MAX_NUMBER_ROOMS),
+        listenerCapacity,
+        server.getConnectionManager().outboundBudgetUsedBytes(),
+        server.getConnectionManager().outboundBudgetCapacityBytes(), memory.getCommitted(),
         memory.getMax(), direct, directCount, threads.getThreadCount(), gcCount, gcMillis,
         os.getProcessCpuTime(), os.getFreeMemorySize(), os.getTotalMemorySize());
   }

@@ -65,6 +65,9 @@ public final class LiveLoadDriver {
   /** Wire proof field shared with the fixture. */
   private static final String PROOF = "proof";
 
+  /** Maximum proof prefix length retained in a mismatch diagnostic. */
+  private static final int MAX_PROOF_DIAGNOSTIC_CHARS = 64;
+
   /** Per-client in-flight limit, including work awaiting its reply. */
   private static final int PENDING_LIMIT = 64;
 
@@ -76,6 +79,9 @@ public final class LiveLoadDriver {
 
   /** Gives all clients time to reach their first scheduled deadline. */
   private static final Duration START_DELAY = Duration.ofMillis(500);
+
+  /** Additional setup lead time for the large population of virtual sender tasks. */
+  private static final Duration LARGE_START_DELAY = Duration.ofSeconds(5);
 
   /** Bound for connection setup and local provider send completion. */
   private static final Duration IO_TIMEOUT = Duration.ofSeconds(5);
@@ -110,8 +116,11 @@ public final class LiveLoadDriver {
   /** 99th percentile quantile. */
   private static final double P99 = 0.99;
 
-  /** Largest client's admission count for this initial harness. */
-  private static final int MAX_CLIENTS = 1000;
+  /** Largest explicitly selected benchmark population. */
+  private static final int MAX_CLIENTS = 10_000;
+
+  /** Population beyond which extra scheduler setup lead is required. */
+  private static final int STANDARD_MAX_CLIENTS = 1000;
 
   /** Upper rate per peer to limit accidental local load. */
   private static final int MAX_RATE = 50;
@@ -133,6 +142,9 @@ public final class LiveLoadDriver {
 
   /** Conversion between monotonic nanoseconds and seconds. */
   private static final long NANOS_PER_SECOND = TimeUnit.SECONDS.toNanos(1);
+
+  /** Fixed interval for due-time latency cohorts in longer runs. */
+  private static final int LATENCY_WINDOW_SECONDS = 60;
 
   /** Prevents construction of the standalone driver. */
   private LiveLoadDriver() {
@@ -233,15 +245,16 @@ public final class LiveLoadDriver {
     if (steps == 0) {
       return phase;
     }
-    long start = System.nanoTime() + START_DELAY.toNanos();
+    Duration startDelay = peers.size() > STANDARD_MAX_CLIENTS ? LARGE_START_DELAY : START_DELAY;
+    long start = System.nanoTime() + startDelay.toNanos();
+    phase.startNanos = start;
     try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
       var tasks = new ArrayList<CompletableFuture<Void>>();
       for (var peer : peers) {
         tasks.add(CompletableFuture.runAsync(() -> {
           try {
-            long offset = period * peer.index / peers.size();
             for (long step = 0; step < steps; step++) {
-              long due = start + offset + step * period;
+              long due = start + dueOffsetNanos(step, rate, peers.size(), peer.index);
               waitUntil(due);
               if (calibration && step == 1) {
                 Thread.sleep(CALIBRATION_PAUSE);
@@ -252,7 +265,7 @@ public final class LiveLoadDriver {
               phase.lag.record(lag);
               // Do not create a burst to compensate for unsent overdue ticks.
               if (lag >= period || peer.pending.remainingCapacity() == 0) {
-                phase.unsent.increment();
+                phase.recordUnsent(due);
                 continue;
               }
               String prefix = "load-data-" + label + "-" + peer.index + "-" + step + "-";
@@ -266,7 +279,7 @@ public final class LiveLoadDriver {
         }, pool));
       }
       CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new)).get(
-          seconds + DRAIN_TIMEOUT.toSeconds() + IO_TIMEOUT.toSeconds(),
+          seconds + startDelay.toSeconds() + DRAIN_TIMEOUT.toSeconds() + IO_TIMEOUT.toSeconds(),
           TimeUnit.SECONDS);
     }
     waitUntil(start + TimeUnit.SECONDS.toNanos(seconds));
@@ -285,6 +298,21 @@ public final class LiveLoadDriver {
     }
     phase.drainNanos = Math.max(0, System.nanoTime() - offerEnd);
     return phase;
+  }
+
+  /**
+   * Returns the exact rational due offset, keeping each tick in its intended second.
+   *
+   * @param step zero-based tick for this peer
+   * @param rate ticks per second
+   * @param peerCount number of peers
+   * @param index peer index
+   * @return elapsed nanoseconds from phase start
+   */
+  static long dueOffsetNanos(long step, int rate, int peerCount, int index) {
+    long subsecond = (step % rate) * peerCount + index;
+    return TimeUnit.SECONDS.toNanos(step / rate)
+        + subsecond * TimeUnit.SECONDS.toNanos(1) / ((long) rate * peerCount);
   }
 
   /**
@@ -392,6 +420,12 @@ public final class LiveLoadDriver {
     /** Scheduling delay for all due actions, including unsent. */
     private final Histogram lag;
 
+    /** Bounded latency windows indexed by intended due time, only for longer phases. */
+    private final MinuteWindow[] windows;
+
+    /** Monotonic origin shared by all sender tasks. */
+    private long startNanos;
+
     /** Actual elapsed offering window in nanoseconds. */
     private long offerNanos;
 
@@ -420,6 +454,83 @@ public final class LiveLoadDriver {
       sendToAck = new Histogram();
       lag = new Histogram();
       encodedBytes = new LongAdder();
+      windows = seconds < LATENCY_WINDOW_SECONDS ? new MinuteWindow[0]
+          : new MinuteWindow[(seconds + LATENCY_WINDOW_SECONDS - 1) / LATENCY_WINDOW_SECONDS];
+      for (int index = 0; index < windows.length; index++) {
+        int start = index * LATENCY_WINDOW_SECONDS;
+        windows[index] = new MinuteWindow(start, Math.min(LATENCY_WINDOW_SECONDS, seconds - start));
+      }
+    }
+
+    /**
+     * Finds the bounded cohort for the intended due timestamp.
+     *
+     * @param due intended timestamp
+     * @return the cohort or null for a short phase
+     */
+    private MinuteWindow window(long due) {
+      return windows.length == 0 ? null
+          : windows[(int) ((due - startNanos) / TimeUnit.SECONDS.toNanos(LATENCY_WINDOW_SECONDS))];
+    }
+
+    /**
+     * Records one unsent action and its due-time cohort.
+     *
+     * @param due intended timestamp
+     */
+    private void recordUnsent(long due) {
+      unsent.increment();
+      var window = window(due);
+      if (window != null) {
+        window.unsent.increment();
+      }
+    }
+
+    /**
+     * Records one submitted action and its due-time cohort.
+     *
+     * @param due intended timestamp
+     */
+    private void recordSent(long due) {
+      sent.increment();
+      var window = window(due);
+      if (window != null) {
+        window.sent.increment();
+      }
+    }
+
+    /**
+     * Records one matched reply in aggregate and in its original due-time cohort.
+     *
+     * @param due intended timestamp
+     * @param sentAt actual send timestamp
+     * @param observed timestamp of verified reply
+     */
+    private void recordAck(long due, long sentAt, long observed) {
+      long dueLatency = Math.max(0, observed - due);
+      long sendLatency = Math.max(0, observed - sentAt);
+      dueToAck.record(dueLatency);
+      sendToAck.record(sendLatency);
+      var window = window(due);
+      if (window != null) {
+        window.dueToAck.record(dueLatency);
+        window.sendToAck.record(sendLatency);
+        window.acked.increment();
+      }
+      acked.increment();
+    }
+
+    /**
+     * Reports cohorts only after the drain completes.
+     *
+     * @return immutable cohort summaries
+     */
+    private List<Map<String, Object>> minuteReport() {
+      var result = new ArrayList<Map<String, Object>>(windows.length);
+      for (var window : windows) {
+        result.add(window.report());
+      }
+      return List.copyOf(result);
     }
 
     /**
@@ -453,7 +564,52 @@ public final class LiveLoadDriver {
         Map.entry("completedPerSecondIncludingDrain", offerNanos == 0 ? 0
           : acked.sum() * (double) NANOS_PER_SECOND / (offerNanos + drainNanos)),
         Map.entry("dueToAck", dueToAck.report()), Map.entry("sendToAck", sendToAck.report()),
-        Map.entry("launchLag", lag.report()));
+        Map.entry("launchLag", lag.report()), Map.entry("minuteWindows", minuteReport()));
+    }
+  }
+
+  /** Fixed-size latency cohort for one minute of scheduled actions. */
+  private static final class MinuteWindow {
+    /** Start offset in seconds. */
+    private final int startSecond;
+    /** Cohort duration in seconds (last may be shorter). */
+    private final int durationSeconds;
+    /** Submitted actions. */
+    private final LongAdder sent;
+    /** Verified acknowledgements. */
+    private final LongAdder acked;
+    /** Scheduled actions not submitted. */
+    private final LongAdder unsent;
+    /** Intended due time to reply latency. */
+    private final Histogram dueToAck;
+    /** Actual send to reply latency. */
+    private final Histogram sendToAck;
+
+    /**
+     * Creates one bounded cohort.
+     *
+     * @param startSecond start offset in seconds
+     * @param durationSeconds duration in seconds
+     */
+    private MinuteWindow(int startSecond, int durationSeconds) {
+      this.startSecond = startSecond;
+      this.durationSeconds = durationSeconds;
+      sent = new LongAdder();
+      acked = new LongAdder();
+      unsent = new LongAdder();
+      dueToAck = new Histogram();
+      sendToAck = new Histogram();
+    }
+
+    /**
+     * Summarizes one cohort after all replies have drained.
+     *
+     * @return counts and bounded latency histograms
+     */
+    private Map<String, Object> report() {
+      return Map.of("startSecond", startSecond, "durationSeconds", durationSeconds,
+          "sent", sent.sum(), "acknowledged", acked.sum(), "unsent", unsent.sum(),
+          "dueToAck", dueToAck.report(), "sendToAck", sendToAck.report());
     }
   }
 
@@ -582,7 +738,7 @@ public final class LiveLoadDriver {
         throw new IllegalStateException("Client pending ceiling exceeded");
       }
       if (phase != null) {
-        phase.sent.increment();
+        phase.recordSent(due);
         phase.encodedBytes.add(data.length);
       }
       if (stream) {
@@ -630,7 +786,9 @@ public final class LiveLoadDriver {
       };
       var expected = pending.poll();
       if (expected == null || !expected.proof().equals(actual)) {
-        fail(new IOException("Unexpected, duplicate or reordered reply"));
+        fail(new IOException("Unexpected, duplicate or reordered reply: expected="
+            + (expected == null ? "<none>" : expected.proof().substring(0, Math.min(MAX_PROOF_DIAGNOSTIC_CHARS, expected.proof().length())))
+            + ", actual=" + (actual == null ? "<null>" : actual.substring(0, Math.min(MAX_PROOF_DIAGNOSTIC_CHARS, actual.length())))));
         return;
       }
       long observed = System.nanoTime();
@@ -638,9 +796,7 @@ public final class LiveLoadDriver {
         login.complete(null);
       } else {
         var phase = expected.phase();
-        phase.dueToAck.record(Math.max(0, observed - expected.due()));
-        phase.sendToAck.record(Math.max(0, observed - expected.sent()));
-        phase.acked.increment();
+        phase.recordAck(expected.due(), expected.sent(), observed);
       }
     }
 

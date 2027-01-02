@@ -94,6 +94,16 @@ public final class BinaryPacketDecoder {
     return commandCharge(CodecUtility.decodeFirstHeaderByte(packet[0]), packet.length - 1);
   }
 
+  /**
+   * Decoded data and its validated serialized byte length, before object decoding.
+   *
+   * @param data decoded collection, or null for an empty body
+   * @param serializedBytes exact decoded serialized byte length
+   * @since 2.0.0
+   */
+  public record DecodedPacket(DataCollection data, int serializedBytes) {
+  }
+
   private void checkSize(byte[] data) {
     if (data == null || data.length == 0 || data.length > maximumDecodedBytes) {
       throw new IllegalArgumentException("Decoded packet exceeds its permitted size or is empty");
@@ -109,10 +119,18 @@ public final class BinaryPacketDecoder {
    * @since 0.6.7
    */
   public DataCollection decode(byte[] binaries) throws RuntimeException {
-    var packetHeader = CodecUtility.decodeFirstHeaderByte(binaries[0]);
-    binaries = ByteUtility.resizeBytesArray(binaries, 1, binaries.length - 1);
+    return decodeWithSize(binaries).data();
+  }
 
-    return decode(packetHeader, binaries);
+  /**
+   * Decodes a complete unprefixed message and returns the actual serialized charge.
+   *
+   * @param binaries packet including its leading flags
+   * @return the decoded data and its validated serialized size
+   */
+  public DecodedPacket decodeWithSize(byte[] binaries) {
+    var packetHeader = CodecUtility.decodeFirstHeaderByte(binaries[0]);
+    return decodeWithSize(packetHeader, ByteUtility.resizeBytesArray(binaries, 1, binaries.length - 1));
   }
 
   /**
@@ -125,8 +143,20 @@ public final class BinaryPacketDecoder {
    * @since 0.6.7
    */
   public DataCollection decode(PacketHeader packetHeader, byte[] binaries) throws RuntimeException {
+    return decodeWithSize(packetHeader, binaries).data();
+  }
+
+  /**
+   * Decodes a packet body and returns the exact validated length after transformations.
+   * No mutable per-packet size is retained by this shared decoder.
+   *
+   * @param packetHeader decoded flags
+   * @param binaries packet body
+   * @return the decoded data and its validated serialized size
+   */
+  public DecodedPacket decodeWithSize(PacketHeader packetHeader, byte[] binaries) {
     if (binaries == null || binaries.length == 0) {
-      return null;
+      return new DecodedPacket(null, 0);
     }
 
     // Order: uncompression -> decryption (It must be reversed in Encoder)
@@ -156,7 +186,8 @@ public final class BinaryPacketDecoder {
     }
 
     checkSize(binaries);
-    return DataUtility.binariesToCollection(packetHeader.getDataType(), binaries);
+    return new DecodedPacket(DataUtility.binariesToCollection(packetHeader.getDataType(), binaries),
+        binaries.length);
   }
 
   /**

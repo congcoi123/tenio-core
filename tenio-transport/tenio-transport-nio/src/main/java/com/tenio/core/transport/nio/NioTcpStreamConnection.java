@@ -35,7 +35,6 @@ import com.tenio.core.transport.channel.StreamListener;
 import com.tenio.core.transport.channel.StreamManager;
 import com.tenio.core.transport.channel.TransportDrainDeadlineException;
 import com.tenio.core.transport.channel.WriteAfterCloseException;
-import java.io.Closeable;
 import java.io.EOFException;
 import java.io.IOException;
 import java.net.SocketAddress;
@@ -53,11 +52,14 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 
 /**
- * Opt-in single-stream TCP transport. The I/O worker owns reads, writes and socket
- * shutdown. The connection has no dependency on legacy decoding or game connections.
+ * Single-stream TCP connection. The listener-owned reactor owns socket I/O while
+ * this connection owns its bounded output queue, serial callback lane and lifecycle.
+ * No per-connection selector or idle transport thread is created.
  *
  * @since 2.0.0
  */
@@ -90,8 +92,7 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
 
     private final ConnectionId id;
     private final SocketChannel channel;
-    private final Selector selector;
-    private final SelectionKey key;
+    private final NioTcpStreamReactor reactor;
     private final SocketAddress peer;
     private final long drainNanos;
     private final Deque<Pending> pending;
@@ -99,6 +100,10 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
     private final CompletionStage<Void> closeView;
     private final ReliableStream stream;
     private final StreamManager streams;
+    private final AtomicBoolean updateQueued;
+    private final ByteBuffer inbound;
+    private final Consumer<Runnable> callbackLauncher;
+    private SelectionKey key;
     private StreamListener listener;
     private int pendingBytes;
     private boolean closing;
@@ -108,12 +113,48 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
     private boolean terminal;
     private Throwable terminalCause;
     private Throwable abortCause;
+    private boolean callbackRunning;
+    private boolean terminalNotificationScheduled;
+    private boolean preferWrite;
+    private List<Pending> rejectedWrites;
+    private Pending failedCompletion;
 
-    NioTcpStreamConnection(SocketChannel channel) throws IOException {
-        this(channel, DEFAULT_DRAIN_NANOS);
+    /**
+     * Creates and registers a stream on the listener's shared reactor.
+     *
+     * @param channel accepted socket
+     * @param reactor owning shared selector
+     * @throws IOException if the channel cannot be registered
+     */
+    NioTcpStreamConnection(SocketChannel channel, NioTcpStreamReactor reactor) throws IOException {
+        this(channel, reactor, DEFAULT_DRAIN_NANOS);
     }
 
-    NioTcpStreamConnection(SocketChannel channel, long drainNanos) throws IOException {
+    /**
+     * Creates a stream with a specified bounded drain duration.
+     *
+     * @param channel accepted socket
+     * @param reactor owning shared selector
+     * @param drainNanos maximum write drain duration
+     * @throws IOException if the channel cannot be registered
+     */
+    NioTcpStreamConnection(SocketChannel channel, NioTcpStreamReactor reactor, long drainNanos)
+            throws IOException {
+        this(channel, reactor, drainNanos,
+                task -> Thread.ofVirtual().name("tenio-nio-tcp-callback").start(task));
+    }
+
+    /**
+     * Creates a stream using an injectable callback launcher for deterministic launch-failure verification.
+     *
+     * @param channel accepted socket
+     * @param reactor owning shared selector
+     * @param drainNanos maximum write drain duration
+     * @param callbackLauncher asynchronous callback launcher
+     * @throws IOException if the channel cannot be registered
+     */
+    NioTcpStreamConnection(SocketChannel channel, NioTcpStreamReactor reactor, long drainNanos,
+            Consumer<Runnable> callbackLauncher) throws IOException {
         this.id = new ConnectionId("nio-tcp-stream-" + IDS.incrementAndGet());
         this.pending = new ArrayDeque<>();
         this.closed = new CompletableFuture<>();
@@ -121,24 +162,18 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
         this.stream = new SocketStream();
         this.streams = new SingleStreamManager();
         this.channel = Objects.requireNonNull(channel, "channel");
+        this.reactor = Objects.requireNonNull(reactor, "reactor");
+        this.updateQueued = new AtomicBoolean();
+        this.inbound = ByteBuffer.allocate(READ_BYTES);
+        this.callbackLauncher = Objects.requireNonNull(callbackLauncher, "callbackLauncher");
+        this.rejectedWrites = List.of();
         if (drainNanos <= 0 || drainNanos > DEFAULT_DRAIN_NANOS) {
             throw new IllegalArgumentException("Invalid close drain timeout");
         }
         this.drainNanos = drainNanos;
         peer = channel.getRemoteAddress();
         channel.configureBlocking(false);
-        selector = Selector.open();
-        try {
-            key = channel.register(selector, 0);
-            Thread.ofVirtual().name("tenio-nio-tcp-stream").start(this::run);
-        } catch (IOException | RuntimeException | Error failure) {
-            try {
-                selector.close();
-            } catch (IOException cleanup) {
-                failure.addSuppressed(cleanup);
-            }
-            throw failure;
-        }
+        reactor.register(this);
     }
 
     static TransportCapabilities byteStreamCapabilities() {
@@ -149,18 +184,22 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
     public ConnectionId id() {
         return id;
     }
+
     @Override
     public TransportCapabilities capabilities() {
         return CAPABILITIES;
     }
+
     @Override
     public Optional<StreamManager> streams() {
         return Optional.of(streams);
     }
+
     @Override
     public Optional<DatagramChannel> datagrams() {
         return Optional.empty();
     }
+
     @Override
     public Optional<SocketAddress> remoteAddress() {
         return Optional.ofNullable(peer);
@@ -171,7 +210,7 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
         synchronized (this) {
             beginClose();
         }
-        selector.wakeup();
+        reactor.request(this);
         return closeView;
     }
 
@@ -189,7 +228,7 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
                 stagedDrainDeadline = System.nanoTime() + maximumNanos;
             }
         }
-        selector.wakeup();
+        reactor.request(this);
     }
 
     void abort(Throwable cause) {
@@ -199,7 +238,7 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
                 beginClose();
             }
         }
-        selector.wakeup();
+        reactor.request(this);
     }
 
     private void beginClose() {
@@ -228,7 +267,7 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
         CompletableFuture<Void> result = new CompletableFuture<>();
         pending.addLast(new Pending(copy, length, result));
         pendingBytes += length;
-        selector.wakeup();
+        reactor.request(this);
         return result.minimalCompletionStage();
     }
 
@@ -241,7 +280,7 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
             }
             if (!terminal) {
                 listener = next;
-                selector.wakeup();
+                reactor.request(this);
                 return;
             }
             cause = terminalCause;
@@ -249,63 +288,103 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
         next.onClosed(cause);
     }
 
-    private void run() {
+    /**
+     * Claims the single coalesced state-update token.
+     *
+     * @return true if no update was already queued
+     */
+    boolean markUpdate() {
+        return updateQueued.compareAndSet(false, true);
+    }
+
+    /**
+     * Releases a queued update before the reactor refreshes socket state.
+     */
+    void clearUpdate() {
+        updateQueued.set(false);
+    }
+
+    /**
+     * Reports the earliest active drain deadline using monotonic time.
+     *
+     * @return next deadline or the reactor's sentinel
+     */
+    synchronized long nextDeadline() {
+        if (terminal || (!closing && !stagedDraining)) {
+            return NioTcpStreamReactor.NO_DEADLINE;
+        }
+        if (stagedDraining && (!closing || stagedDrainDeadline - deadline <= 0)) {
+            return stagedDrainDeadline;
+        }
+        return deadline;
+    }
+
+    /**
+     * Registers or refreshes the connection's interest set on the reactor only.
+     * Physical deadlines are observed even while a callback is blocked.
+     *
+     * @param selector shared selector
+     * @param now monotonic observation timestamp
+     * @throws IOException if the socket registration fails
+     */
+    void refresh(Selector selector, long now) throws IOException {
         Throwable failure = null;
-        ByteBuffer inbound = ByteBuffer.allocate(READ_BYTES);
-        try {
-            while (true) {
-                int interests;
-                long waitMillis = 0;
-                synchronized (this) {
-                    if (abortCause != null) {
-                        failure = abortCause;
-                        break;
-                    }
-                    if (closing && pending.isEmpty()) {
-                        break;
-                    }
-                    if (closing || stagedDraining) {
-                        long now = System.nanoTime();
-                        long normalRemaining = closing ? deadline - now : Long.MAX_VALUE;
-                        long stagedRemaining = stagedDraining ? stagedDrainDeadline - now : Long.MAX_VALUE;
-                        if (stagedRemaining <= 0 && stagedRemaining <= normalRemaining) {
-                            throw new TransportDrainDeadlineException();
-                        }
-                        if (normalRemaining <= 0) {
-                            throw new IOException("TCP stream did not drain before close deadline");
-                        }
-                        long remaining = Math.min(stagedRemaining, normalRemaining);
-                        waitMillis = Math.max(1, TimeUnit.NANOSECONDS.toMillis(remaining));
-                    }
-                    interests = (listener != null && !closing && !stagedDraining ? SelectionKey.OP_READ : 0)
+        synchronized (this) {
+            if (terminal) {
+                return;
+            }
+            if (abortCause != null) {
+                failure = abortCause;
+            } else if (closing && pending.isEmpty()) {
+                // All admitted socket writes completed locally.
+            } else if (stagedDraining && stagedDrainDeadline - now <= 0
+                    && (!closing || stagedDrainDeadline - deadline <= 0)) {
+                failure = new TransportDrainDeadlineException();
+            } else if (closing && deadline - now <= 0) {
+                failure = new IOException("TCP stream did not drain before close deadline");
+            } else {
+                int interests = callbackRunning ? 0
+                        : (listener != null && !closing && !stagedDraining
+                            ? SelectionKey.OP_READ : 0)
                             | (pending.isEmpty() ? 0 : SelectionKey.OP_WRITE);
-                }
-                key.interestOps(interests);
-                int ready = waitMillis == 0 ? selector.select() : selector.select(waitMillis);
-                selector.selectedKeys().clear();
-                if (ready != 0 && key.isValid()) {
-                    if (key.isReadable()) {
-                        readOnce(inbound);
+                if (key == null) {
+                    key = channel.register(selector, interests, this);
+                } else if (key.isValid()) {
+                    if (key.interestOps() != interests) {
+                        key.interestOps(interests);
                     }
-                    if (key.isValid() && key.isWritable()) {
-                        writeOnce();
-                    }
-                }
-                if (!key.isValid()) {
+                } else {
                     throw new EOFException("TCP stream registration ended");
                 }
+                return;
             }
-        } catch (IOException | RuntimeException | Error issue) {
-            failure = issue;
-        } finally {
-            finish(failure);
+        }
+        finish(failure);
+    }
+
+    /**
+     * Performs one nonblocking socket operation for this selected connection.
+     * Alternates read and write preference when both are ready.
+     *
+     * @param selected readiness notification
+     * @throws IOException if the socket operation fails
+     */
+    void ready(SelectionKey selected) throws IOException {
+        boolean writable = selected.isWritable();
+        boolean readable = selected.isReadable();
+        boolean writeFirst = preferWrite;
+        preferWrite = !preferWrite;
+        if (writable && (writeFirst || !readable)) {
+            writeOnce();
+        } else if (readable) {
+            readOnce();
         }
     }
 
-    private void readOnce(ByteBuffer inbound) throws IOException {
+    private void readOnce() throws IOException {
         StreamListener receiving;
         synchronized (this) {
-            receiving = closing || stagedDraining ? null : listener;
+            receiving = closing || stagedDraining || callbackRunning ? null : listener;
         }
         if (receiving == null) {
             return;
@@ -318,14 +397,16 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
             }
         } else if (count > 0) {
             inbound.flip();
-            receiving.onData(inbound.asReadOnlyBuffer());
+            // The read-only view is valid until the serial callback returns. No
+            // other read can use this buffer while that callback owns it.
+            dispatch(() -> receiving.onData(inbound.asReadOnlyBuffer()));
         }
     }
 
     private void writeOnce() throws IOException {
         Pending item;
         synchronized (this) {
-            item = abortCause == null ? pending.peekFirst() : null;
+            item = abortCause == null && !callbackRunning ? pending.peekFirst() : null;
         }
         if (item == null) {
             return;
@@ -336,28 +417,154 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
                 pending.removeFirst();
                 pendingBytes -= item.size();
             }
-            item.result().complete(null);
+            // Dependent completion actions may execute synchronously; never invoke
+            // them from the shared selector thread.
+            try {
+                dispatch(() -> item.result().complete(null));
+            } catch (RuntimeException | Error failure) {
+                // The bytes have already been written. Retain only the completion for terminal failure,
+                // never return the buffer to the pending write queue or send it again.
+                synchronized (this) {
+                    failedCompletion = item;
+                    beginClose();
+                }
+                throw failure;
+            }
         }
     }
 
-    private void finish(Throwable failure) {
-        List<Pending> rejected;
-        StreamListener receiving;
+    /**
+     * Runs exactly one callback at a time for the connection on a virtual task.
+     * While it runs, the reactor temporarily removes both socket interests.
+     *
+     * @param callback read or local-write completion callback
+     */
+    private void dispatch(Runnable callback) {
         synchronized (this) {
+            if (callbackRunning) {
+                throw new IllegalStateException("TCP callback already running");
+            }
+            callbackRunning = true;
+        }
+        try {
+            callbackLauncher.accept(() -> {
+                try {
+                    callback.run();
+                } catch (RuntimeException | Error failure) {
+                    abort(failure);
+                } finally {
+                    callbackFinished();
+                }
+            });
+        } catch (RuntimeException | Error failure) {
+            synchronized (this) {
+                callbackRunning = false;
+            }
+            throw failure;
+        }
+    }
+
+    /**
+     * Releases the callback lane and wakes the reactor, or publishes a deferred
+     * terminal notification after the in-progress callback ends.
+     */
+    private void callbackFinished() {
+        boolean closedNow;
+        synchronized (this) {
+            callbackRunning = false;
+            closedNow = terminal;
+        }
+        if (closedNow) {
+            scheduleTerminal();
+        } else {
+            reactor.request(this);
+        }
+    }
+
+    /**
+     * Retires the physical socket on the reactor, then publishes completions
+     * outside it once any in-progress callback has finished.
+     *
+     * @param failure terminal cause, null for orderly closure
+     */
+    void finish(Throwable failure) {
+        synchronized (this) {
+            if (terminal) {
+                return;
+            }
             closing = true;
             if (failure == null) {
                 failure = abortCause;
             }
         }
-        failure = closeResource(channel, failure);
-        failure = closeResource(selector, failure);
+        if (key != null) {
+            key.cancel();
+        }
+        try {
+            channel.close();
+        } catch (IOException | RuntimeException closeFailure) {
+            if (failure == null) {
+                failure = closeFailure;
+            } else if (failure != closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
+        }
         synchronized (this) {
+            if (failure == null) {
+                failure = abortCause;
+            }
             terminal = true;
             terminalCause = failure;
-            rejected = new ArrayList<>(pending);
+            rejectedWrites = new ArrayList<>(pending);
+            if (failedCompletion != null) {
+                rejectedWrites.addFirst(failedCompletion);
+                failedCompletion = null;
+            }
             pending.clear();
             pendingBytes = 0;
+        }
+        reactor.detach(this);
+        scheduleTerminal();
+    }
+
+    /**
+     * Schedules terminal callbacks once, after the serial callback lane drains.
+     */
+    private void scheduleTerminal() {
+        synchronized (this) {
+            if (!terminal || callbackRunning || terminalNotificationScheduled) {
+                return;
+            }
+            terminalNotificationScheduled = true;
+        }
+        try {
+            Thread.ofVirtual().name("tenio-nio-tcp-terminal").start(this::notifyTerminal);
+        } catch (RuntimeException | Error failure) {
+            // Escalate a task-launch failure in the close outcome rather than
+            // silently abandoning the futures when the JVM cannot start a task.
+            synchronized (this) {
+                if (terminalCause == null) {
+                    terminalCause = failure;
+                } else if (terminalCause != failure) {
+                    terminalCause.addSuppressed(failure);
+                }
+            }
+            notifyTerminal();
+        }
+    }
+
+    /**
+     * Completes every pending write and close notification outside selector I/O.
+     */
+    private void notifyTerminal() {
+        List<Pending> rejected;
+        StreamListener receiving;
+        Throwable failure;
+        synchronized (this) {
+            rejected = rejectedWrites;
+            rejectedWrites = List.of();
             receiving = listener;
+            failure = terminalCause;
         }
         if (!rejected.isEmpty()) {
             Throwable writeFailure = failure == null
@@ -376,20 +583,6 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
         }
     }
 
-    private static Throwable closeResource(Closeable resource, Throwable failure) {
-        try {
-            resource.close();
-        } catch (IOException | RuntimeException closeFailure) {
-            if (failure == null) {
-                return closeFailure;
-            }
-            if (failure != closeFailure) {
-                failure.addSuppressed(closeFailure);
-            }
-        }
-        return failure;
-    }
-
     /**
      * Adapts the connection-owned ordered socket stream to the reliable stream contract.
      */
@@ -398,14 +591,17 @@ final class NioTcpStreamConnection implements DrainableTransportConnection {
         public StreamId id() {
             return new StreamId(0);
         }
+
         @Override
         public void setListener(StreamListener next) {
             install(next);
         }
+
         @Override
         public CompletionStage<Void> write(ByteBuffer data) {
             return queue(data);
         }
+
         @Override
         public CompletionStage<Void> closeAsync() {
             return NioTcpStreamConnection.this.closeAsync();

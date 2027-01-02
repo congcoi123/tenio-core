@@ -40,6 +40,9 @@ SOURCE = HERE / "live" / "src"
 SERVER_CLASS = "com.tenio.core.benchmark.live.server.LiveBenchmarkApplication"
 DRIVER_CLASS = "com.tenio.core.benchmark.live.client.LiveLoadDriver"
 SAMPLE_SECONDS = 5
+SAMPLE_RESPONSE_SECONDS = 4
+PORT_RECOVERY_SECONDS = 240
+PORT_RESERVE = 64
 RAM_SAMPLE_SECONDS = 1
 DEFAULT_RAM_RESERVE_MIB = 2048
 MIN_RAM_RESERVE_MIB = 1024
@@ -49,6 +52,13 @@ DRAIN_SECONDS = 20
 SHUTDOWN_SECONDS = 25
 MAX_LOG_BYTES = 16 * 1024 * 1024
 MAX_WORK = 10_000_000
+MAX_SOAK_WORK = 37_200_000
+SOAK_MIN_SECONDS = 1800
+SOAK_MAX_SECONDS = 3600
+LATENCY_WINDOW_SECONDS = 60
+STANDARD_MAX_CLIENTS = 1000
+LARGE_MAX_CLIENTS = 10_000
+LARGE_READY_SECONDS = 600
 
 
 def sha(path: Path) -> str:
@@ -155,7 +165,9 @@ def parse_arguments(argv=None):
     parser.add_argument("--candidate", type=Path, help="frozen passing candidate directory")
     parser.add_argument("--java", type=Path, help="Java 21 executable; defaults to JAVA_HOME/bin/java")
     parser.add_argument("--transport", choices=("stream", "message", "both"), default="both")
-    parser.add_argument("--clients", type=bounded_int(1, 1000), default=16)
+    parser.add_argument("--clients", type=bounded_int(1, LARGE_MAX_CLIENTS), default=16)
+    parser.add_argument("--large", action="store_true",
+                        help="explicitly allow more than 1000 loopback clients, up to 10000")
     parser.add_argument("--rate", type=bounded_int(1, 50), default=5)
     parser.add_argument("--runs", type=bounded_int(1, 5), default=1,
                         help="independent JVM repetitions for each selected reliable transport")
@@ -168,16 +180,27 @@ def parse_arguments(argv=None):
                         default=DEFAULT_RAM_RESERVE_MIB,
                         help="absolute available physical RAM reserve in MiB (default 2048, minimum 1024)")
     parser.add_argument("--allow-long", action="store_true", help="explicitly allow a phase beyond 120 seconds")
+    parser.add_argument("--soak", action="store_true",
+                        help="one 30-60 minute, 1 Hz endurance run (requires --allow-long)")
     parser.add_argument("--output", type=Path, help="parent output directory; a fresh run directory is created")
     args = parser.parse_args(argv)
+    if args.clients > STANDARD_MAX_CLIENTS and not args.large:
+        parser.error("more than 1000 clients require --large")
+    if args.large and (args.smoke or args.calibrate):
+        parser.error("--large cannot be combined with smoke or calibration")
     if args.seconds > 120 and not args.allow_long:
         parser.error("durations exceeding 120 seconds require --allow-long")
     if args.calibrate and (args.clients != 1 or args.rate < 10 or not 2 <= args.seconds <= 10 or args.warmup > 5):
         parser.error("calibration requires --clients 1 --rate >=10 --seconds 2..10 --warmup <=5")
     if args.smoke and (args.clients > 16 or args.rate > 20 or args.warmup > 5 or args.seconds > 30):
         parser.error("low-footprint smoke requires <=16 clients, <=20 Hz, <=5s warmup and <=30s measurement")
-    if args.clients * args.rate * (args.warmup + args.seconds) > MAX_WORK:
-        parser.error(f"scheduled workload exceeds {MAX_WORK} operations; lower rate, clients or duration")
+    if args.soak and (not args.allow_long or not SOAK_MIN_SECONDS <= args.seconds <= SOAK_MAX_SECONDS
+                      or args.rate != 1 or args.runs != 1 or args.transport == "both"
+                      or args.smoke or args.calibrate):
+        parser.error("--soak requires --allow-long, 1800..3600 seconds, 1 Hz, one transport and one run")
+    work_limit = MAX_SOAK_WORK if args.soak else MAX_WORK
+    if args.clients * args.rate * (args.warmup + args.seconds) > work_limit:
+        parser.error(f"scheduled workload exceeds {work_limit} operations; lower rate, clients or duration")
     return args
 
 
@@ -212,9 +235,7 @@ def config(path, kind, port, args):
     path.write_text(f"""<Server schemaVersion="2">
   <Properties><Property name="profile">default</Property></Properties>
   <Network>
-    <Transports><Transport name="game" provider="{provider}" port="{port}">
-      <Property name="max-connections">{cap}</Property>
-    </Transport></Transports>
+    <Transports><Transport name="game" provider="{provider}" port="{port}"/></Transports>
     <Properties>
       <Property name="max-connections-per-ip">{cap}</Property>
       <Property name="packet-compression-threshold-bytes">0</Property>
@@ -222,10 +243,7 @@ def config(path, kind, port, args):
   </Network>
   <Configuration><Properties>
     <Property name="max-number-players">{cap}</Property>
-    <Property name="max-concurrent-admissions">32</Property>
     <Property name="keep-player-on-disconnection">false</Property>
-    <Property name="max-connection-response-queue-size">100</Property>
-    <Property name="max-connection-response-queue-bytes">65536</Property>
   </Properties></Configuration>
 </Server>
 """, encoding="utf-8")
@@ -278,22 +296,76 @@ def stop_owned(process):
             process.wait(timeout=5)
 
 
-def verify_refused(port):
-    """Verify closure, avoiding loopback self-connection and rejecting a timeout."""
+def reserve_probe(port):
+    """Reserve a distinct bound source before a large workload consumes ephemeral ports."""
     for _ in range(8):
-        with socket.socket() as sock:
+        sock = socket.socket()
+        try:
             sock.bind((HOST, 0))
-            if sock.getsockname()[1] == port:
-                continue
-            sock.settimeout(5)
-            try:
-                sock.connect((HOST, port))
-            except ConnectionRefusedError:
-                return
-            except TimeoutError as error:
-                raise ValueError("Retired listener did not refuse within the probe deadline") from error
-            raise ValueError("Retired listener is still reachable")
+            if sock.getsockname()[1] != port:
+                return sock
+        except OSError:
+            sock.close()
+            raise
+        sock.close()
     raise ValueError("Could not select distinct source port for closure probe")
+
+
+def verify_refused(port, probe):
+    """Require actual refusal, not a timeout or allocation failure, after server exit."""
+    source = probe.getsockname()
+    if source[1] == port:
+        raise ValueError("Closure probe source and destination must differ")
+    probe.settimeout(5)
+    try:
+        probe.connect((HOST, port))
+    except ConnectionRefusedError:
+        return
+    except TimeoutError as error:
+        raise ValueError("Retired listener did not refuse within the probe deadline") from error
+    raise ValueError("Retired listener is still reachable")
+
+
+def windows_port_headroom():
+    """Read IPv4 dynamic range and unique occupied local ports without changing OS settings."""
+    import re
+    result = subprocess.run(["netsh", "int", "ipv4", "show", "dynamicport", "tcp"],
+                            capture_output=True, text=True, timeout=10, check=True)
+    values = [int(value) for value in re.findall(r":\s*(\d+)\s*$", result.stdout, re.MULTILINE)]
+    if len(values) != 2 or values[0] < 1 or values[1] < 1 or sum(values) > 65536:
+        raise ResourceSafetyError("Unable to determine Windows dynamic TCP port range")
+    start, count = values
+    output = subprocess.run(["netstat", "-ano", "-p", "tcp"], capture_output=True,
+                            text=True, timeout=15, check=True).stdout
+    occupied = set()
+    for row in output.splitlines():
+        fields = row.split()
+        if len(fields) >= 3 and fields[0] == "TCP" and ":" in fields[1]:
+            local = fields[1].rsplit(":", 1)[1]
+            if local.isdecimal() and start <= int(local) < start + count:
+                occupied.add(int(local))
+    return {"rangeStart": start, "rangeCount": count, "occupiedPorts": len(occupied),
+            "availablePorts": count - len(occupied)}
+
+
+def wait_for_port_headroom(args, folder):
+    """Bound the pre-workload wait on Windows; do not replay a failed cell."""
+    if os.name != "nt" or args.clients <= STANDARD_MAX_CLIENTS:
+        return None
+    required = args.clients + PORT_RESERVE
+    deadline = time.monotonic() + PORT_RECOVERY_SECONDS
+    while True:
+        sample = checked_host_memory()
+        if sample is not None:
+            ensure_memory_headroom(sample, args.min_free_ram_mib)
+        if shutil.disk_usage(folder).free < 1024**3:
+            raise ResourceSafetyError("Insufficient disk space during port recovery")
+        ports = windows_port_headroom()
+        if ports["availablePorts"] >= required:
+            return ports
+        if ports["rangeCount"] < required or time.monotonic() >= deadline:
+            raise ResourceSafetyError(f"Only {ports['availablePorts']} dynamic TCP ports available; requires {required}")
+        time.sleep(RAM_SAMPLE_SECONDS)
 
 
 def process_resources(pid):
@@ -363,11 +435,42 @@ def validate_phase(row, planned, calibration):
         raise ValueError("Invalid measured window")
     if row["dueToAck"]["samples"] != ack or row["sendToAck"]["samples"] != ack or row["launchLag"]["samples"] != offered:
         raise ValueError("Missing or duplicate latency observations")
+    if row["nominalSeconds"] >= LATENCY_WINDOW_SECONDS:
+        validate_windows(row, planned)
     if calibration:
         if unsent == 0 or row["launchLag"]["maxMs"] < 100:
             raise ValueError("Known scheduling pause was hidden by the driver")
     elif unsent != 0:
         raise ValueError("Nominal fixed-rate workload missed scheduled actions")
+
+
+def validate_windows(row, planned):
+    """Reconcile bounded minute cohorts from scheduled due times, including the final partial minute."""
+    seconds = row["nominalSeconds"]
+    windows = row.get("minuteWindows")
+    if type(seconds) is not int or seconds <= 0 or planned % seconds != 0:
+        raise ValueError("Invalid minute window duration")
+    expected = (seconds + LATENCY_WINDOW_SECONDS - 1) // LATENCY_WINDOW_SECONDS
+    if not isinstance(windows, list) or len(windows) != expected:
+        raise ValueError("Missing or duplicate minute latency windows")
+    totals = {key: 0 for key in ("sent", "acknowledged", "unsent")}
+    for index, window in enumerate(windows):
+        start = index * LATENCY_WINDOW_SECONDS
+        duration = min(LATENCY_WINDOW_SECONDS, seconds - start)
+        if window["startSecond"] != start or window["durationSeconds"] != duration:
+            raise ValueError("Incorrect minute window boundary")
+        for key in totals:
+            value = window[key]
+            if type(value) is not int or value < 0:
+                raise ValueError("Invalid minute window count")
+            totals[key] += value
+        if (window["sent"] + window["unsent"] != duration * (planned // seconds)
+                or window["sent"] != window["acknowledged"]
+                or window["dueToAck"]["samples"] != window["acknowledged"]
+                or window["sendToAck"]["samples"] != window["acknowledged"]):
+            raise ValueError("Unreconciled minute latency window")
+    if any(totals[key] != row[key] for key in totals):
+        raise ValueError("Minute windows do not reconcile with phase totals")
 
 
 class ResourceSafetyError(ValueError):
@@ -429,6 +532,47 @@ def ensure_memory_headroom(sample, reserve_mib):
             "Free memory before retrying.")
 
 
+def checked_host_memory():
+    """Require OS RAM telemetry where supported; elsewhere the JVM provides the bounded fallback."""
+    sample = host_memory()
+    if sample is None and (os.name == "nt" or sys.platform.startswith("linux")):
+        raise ResourceSafetyError("Host physical memory measurement unavailable")
+    return sample
+
+
+def expected_capacities(processors, heap, players, rooms):
+    """Compute the expected automatic defaults independently from observed JVM and fixture intent."""
+    if min(processors, heap, players, rooms) <= 0:
+        raise ValueError("Invalid effective JVM or fixture inputs")
+    lanes = max(1, min(players + rooms, processors * 128, 16384, heap // (128 * 1024)))
+    commands = max(1, min(2 * lanes, heap // (32 * 1024)))
+    return {"commandCapacity": commands, "commandLaneCapacity": min(lanes, commands),
+            "pendingCommandByteCapacity": max(1, min(64 * 1024**2, heap // 16)),
+            "admissionCapacity": max(1, min(players, processors * 16, 256, heap // (256 * 1024))),
+            "adminCapacity": max(1, min(processors, 4, heap // (16 * 1024**2))),
+            "outboundBudgetCapacityBytes": max(1, min(256 * 1024**2, heap // 8))}
+
+
+def validate_server_sample(sample, sequence, clients, baseline=None):
+    """Validate a fresh sample, population limits, positive capacities and stable effective JVM inputs."""
+    if sample["sequence"] != sequence:
+        raise ValueError(f"Expected fresh server resource sample {sequence}, got {sample['sequence']}")
+    if sample["maxPlayers"] != clients + 4 or sample["maxRooms"] != 1000:
+        raise ValueError("Unexpected fixture population limits")
+    expected = expected_capacities(sample["effectiveProcessors"], sample["effectiveHeapBytes"],
+                                   sample["maxPlayers"], sample["maxRooms"])
+    expected["listenerCapacity"] = min(65535, clients + 4 + expected["admissionCapacity"])
+    if any(sample[key] != value for key, value in expected.items()):
+        raise ValueError("Automatic resource ceilings differ from expected fixture values")
+    stable = ("effectiveProcessors", "effectiveHeapBytes", "heapMax", "maxPlayers", "maxRooms", *expected)
+    if baseline is not None and any(sample[key] != baseline[key] for key in stable):
+        raise ValueError("Effective sizing unexpectedly changed during workload")
+    if not 0 <= sample["heapUsed"] <= sample["heapMax"] or sample["heapMax"] <= 0:
+        raise ValueError("Invalid heap sample")
+    if not 0 <= sample["outboundBudgetUsedBytes"] <= sample["outboundBudgetCapacityBytes"]:
+        raise ValueError("Shared outbound workload budget was exceeded")
+
+
 def await_initial_sample(process, path):
     """Wait for the server's first snapshot before admitting any load clients."""
     deadline = time.monotonic() + 5
@@ -448,7 +592,9 @@ def missing_driver_result(log, server_samples, returncode, clients):
         return "Missing client result from a successful process exit"
     ready = f"LIVE_CLIENTS_READY {clients}" in log
     stage = "after client readiness" if ready else "during client admission"
-    exception = next((line for line in log if line.startswith("Exception in thread ")), "")
+    exception = next((line for line in log if "OutOfMemoryError" in line), "")
+    if not exception:
+        exception = next((line for line in log if line.startswith("Exception in thread ")), "")
     observed = server_samples[-1]["loginCount"] if server_samples else None
     detail = f"Client exited {returncode} {stage}"
     if observed is not None:
@@ -458,29 +604,48 @@ def missing_driver_result(log, server_samples, returncode, clients):
     return detail
 
 
+def driver_heap_mib(kind, args):
+    """Bound the independent driver heap; large Message soaks need additional JDK client headroom."""
+    if args.calibrate or args.smoke:
+        return 128
+    if args.clients <= STANDARD_MAX_CLIENTS:
+        return 512
+    return 2048 if args.soak and kind == "message" else 1024
+
+
 def run_cell(java, cp, kind, args, folder):
     """Run one real server and independent client JVM with owned bounded cleanup."""
     folder.mkdir()
-    port = choose_port()
     xml = folder / "fixture.xml"
-    config(xml, kind, port, args)
     logs = folder / "log4j2.xml"
     logs.write_text('<Configuration status="off"><Appenders><Console name="Probe"><PatternLayout pattern="%level %m%n%throwable"/></Console></Appenders><Loggers><Root level="error"><AppenderRef ref="Probe"/></Root></Loggers></Configuration>', encoding="utf-8")
     server_log, client_log = folder / "server.log", folder / "client.log"
-    server, client = None, None
+    server, client, probe = None, None, None
     samples = []
     ram_samples = []
     low_footprint = args.calibrate or args.smoke
-    result = {"transport": kind, "status": "failed", "port": port,
+    large = args.clients > STANDARD_MAX_CLIENTS
+    driver_heap = driver_heap_mib(kind, args)
+    result = {"transport": kind, "status": "failed", "port": None,
+              "driverHeapMaxMiB": driver_heap,
               "resourceGuard": f"absolute: {args.min_free_ram_mib} MiB available"}
     try:
-        initial_host = host_memory()
+        result["phase"] = "port-preflight"
+        result["portHeadroom"] = wait_for_port_headroom(args, folder)
+        port = choose_port()
+        result["port"] = port
+        config(xml, kind, port, args)
+        probe = reserve_probe(port)
+        result["closureProbeSourcePort"] = probe.getsockname()[1]
+        result["phase"] = "server-startup"
+        initial_host = checked_host_memory()
         if initial_host is not None:
             ram_samples.append({"time": datetime.now(timezone.utc).isoformat(), **initial_host})
             ensure_memory_headroom(initial_host, args.min_free_ram_mib)
         server_args = argfile(folder / "server.args", [
             "-Xms128m" if low_footprint else "-Xms256m",
-            "-Xmx256m" if low_footprint else "-Xmx1g", "-Djava.awt.headless=true",
+            "-Xmx256m" if low_footprint else ("-Xmx2g" if large else "-Xmx1g"),
+            "-Djava.awt.headless=true",
             "-Dlog4j.configurationFile=" + logs.as_uri(), "-cp", cp, SERVER_CLASS,
             "--profile=default", "--server-address=" + HOST, "--config=" + str(xml)])
         with server_log.open("wb") as out:
@@ -488,22 +653,36 @@ def run_cell(java, cp, kind, args, folder):
                                       stdout=out, stderr=subprocess.STDOUT, text=True)
         wait_marker(server, server_log, "LIVE_READY", STARTUP_SECONDS)
         initial = await_initial_sample(server, server_log)
+        validate_server_sample(initial, 1, args.clients)
         ensure_memory_headroom(initial, args.min_free_ram_mib)
+        if driver_heap == 2048:
+            needed = (args.min_free_ram_mib + driver_heap) * 1024**2
+            if initial["freePhysicalBytes"] < needed:
+                raise ResourceSafetyError(
+                    f"Large Message soak driver needs {driver_heap} MiB heap plus the "
+                    f"{args.min_free_ram_mib} MiB RAM reserve after server startup; "
+                    f"observed {initial['freePhysicalBytes'] / 1024**2:.0f} MiB available")
         driver_args = argfile(folder / "client.args", [
             "-Xms64m" if low_footprint else "-Xms128m",
-            "-Xmx128m" if low_footprint else "-Xmx512m", "-cp", cp, DRIVER_CLASS, kind, port, args.clients,
+            f"-Xmx{driver_heap}m", "-XX:+ExitOnOutOfMemoryError",
+            "-Xlog:gc*:file=driver-gc.log:time,uptime,level,tags:filecount=3,filesize=10M",
+            "-cp", cp, DRIVER_CLASS, kind, port, args.clients,
             args.rate, args.warmup, args.seconds, args.proof_chars, str(args.calibrate).lower()])
+        result["phase"] = "client-workload"
         with client_log.open("wb") as out:
             client = subprocess.Popen([str(java), driver_args], cwd=folder, stdout=out,
                                       stderr=subprocess.STDOUT)
         # Admission is serial and every handshake has a finite timeout. Allow a bounded total
         # readiness window, then measure from the actual driver readiness marker.
-        ready_deadline = time.monotonic() + min(120, STARTUP_SECONDS + args.clients * 0.1)
+        ready_deadline = time.monotonic() + min(LARGE_READY_SECONDS if large else 120,
+                                               STARTUP_SECONDS + args.clients * 0.1)
         measure_deadline = None
         next_sample = 0.0
         next_ram_sample = 0.0
         high_heap = 0
         high_cpu = 0
+        last_sequence = 1
+        sample_deadline = None
         while client.poll() is None:
             now = time.monotonic()
             if "LIVE_CLIENTS_READY " + str(args.clients) in lines(client_log) and measure_deadline is None:
@@ -513,13 +692,29 @@ def run_cell(java, cp, kind, args, folder):
             if server.poll() is not None:
                 raise ValueError("Server exited during client workload")
             if now >= next_ram_sample:
-                current_host = host_memory()
+                current_host = checked_host_memory()
                 if current_host is not None:
                     ram_samples.append({"time": datetime.now(timezone.utc).isoformat(), **current_host})
                     ensure_memory_headroom(current_host, args.min_free_ram_mib)
                 next_ram_sample = now + RAM_SAMPLE_SECONDS
-            if now >= next_sample:
+            if sample_deadline is not None:
+                current = records(server_log, "LIVE_SAMPLE ")
+                if len(current) > last_sequence:
+                    if len(current) != last_sequence + 1:
+                        raise ValueError("Unexpected duplicate or extra server resource samples")
+                    last = current[-1]
+                    validate_server_sample(last, last_sequence + 1, args.clients, initial)
+                    last_sequence += 1
+                    sample_deadline = None
+                    high_heap = high_heap + 1 if last["heapUsed"] > last["heapMax"] * 0.85 else 0
+                    ensure_memory_headroom(last, args.min_free_ram_mib)
+                    if high_heap >= 6:
+                        raise ResourceSafetyError("Server heap exceeded 85% for six fresh samples")
+                elif now >= sample_deadline:
+                    raise TimeoutError("Server failed to return a fresh resource sample")
+            if now >= next_sample and sample_deadline is None:
                 control(server, "SAMPLE")
+                sample_deadline = now + SAMPLE_RESPONSE_SECONDS
                 sample = {"time": datetime.now(timezone.utc).isoformat(), "monotonic": now,
                           "server": process_resources(server.pid), "driver": process_resources(client.pid)}
                 if samples:
@@ -541,15 +736,6 @@ def run_cell(java, cp, kind, args, folder):
                 if available_disk < 1024**3:
                     raise ResourceSafetyError(f"Only {available_disk / 1024**3:.2f} GiB log disk space available; requires 1 GiB")
                 next_sample = now + SAMPLE_SECONDS
-                current = records(server_log, "LIVE_SAMPLE ")
-                if current:
-                    last = current[-1]
-                    high_heap = high_heap + 1 if last["heapUsed"] > last["heapMax"] * 0.85 else 0
-                    ensure_memory_headroom(last, args.min_free_ram_mib)
-                    if high_heap >= 6:
-                        raise ResourceSafetyError(
-                            f"Server heap used {last['heapUsed'] / 1024**2:.1f} MiB of "
-                            f"{last['heapMax'] / 1024**2:.1f} MiB; exceeded 85% for six samples")
             time.sleep(0.1)
         output = records(client_log, "LIVE_RESULT ")
         if not output:
@@ -568,31 +754,49 @@ def run_cell(java, cp, kind, args, folder):
         validate_phase(measured["measurement"], args.clients * args.rate * args.seconds, args.calibrate)
         if client.returncode:
             raise ValueError(f"Client exited {client.returncode}")
+        result["phase"] = "drain"
         control(server, "DRAIN")
         wait_marker(server, server_log, "LIVE_DRAINED", DRAIN_SECONDS)
         snapshots = records(server_log, "LIVE_SAMPLE ")
-        if len(snapshots) < 2:
-            raise ValueError("Missing startup and drained server snapshots")
+        expected_samples = last_sequence + (1 if sample_deadline is not None else 0) + 1
+        if len(snapshots) != expected_samples:
+            raise ValueError("Missing, duplicate or extra startup/workload/drained server samples")
+        for sequence, snapshot in enumerate(snapshots, 1):
+            validate_server_sample(snapshot, sequence, args.clients, initial)
         last = snapshots[-1]
         total = measured["warmup"]["acknowledged"] + measured["measurement"]["acknowledged"]
         if last["connections"] != 0 or last["players"] != 0 or last["rooms"] != 0:
             raise ValueError("Framework objects remain after drain")
         if last["handled"] != total or last["loginCount"] != args.clients:
             raise ValueError("Server execution and client acknowledgement counts differ")
+        if last["commandRejected"] != 0 or last["commandOutstanding"] != 0:
+            raise ValueError("Shared execution rejected or retained application work")
+        if last["outboundBudgetUsedBytes"] != 0 or any(
+                not 0 <= sample["outboundBudgetUsedBytes"] <= sample["outboundBudgetCapacityBytes"]
+                for sample in snapshots):
+            raise ValueError("Shared outbound workload budget was exceeded or retained after drain")
+        result["phase"] = "shutdown"
         control(server, "STOP")
         server.wait(timeout=SHUTDOWN_SECONDS)
         if server.returncode or lines(server_log).count("LIVE_STOPPED") != 1:
             raise ValueError("Server failed to stop normally")
-        verify_refused(port)
+        result["phase"] = "closure-probe"
+        verify_refused(port, probe)
         if any(line.startswith("ERROR ") for line in lines(server_log)):
             raise ValueError("Unexpected framework error recorded in server log")
         result["status"] = "passed"
+        result["phase"] = "completed"
     except ResourceSafetyError as error:
         result["status"] = "aborted"
         result["error"] = str(error)
     except (OSError, ValueError, TimeoutError, subprocess.TimeoutExpired, KeyError) as error:
         result["error"] = str(error)
+        if isinstance(error, OSError):
+            result["socketErrno"] = error.errno
+            result["socketWinError"] = getattr(error, "winerror", None)
     finally:
+        if probe is not None:
+            probe.close()
         stop_owned(client)
         stop_owned(server)
         (folder / "os-samples.json").write_text(json.dumps(samples, indent=2), encoding="utf-8")
@@ -620,7 +824,7 @@ def main(argv=None):
                         "logicalCpus": os.cpu_count(), "processor": platform.processor()}}
     print(f"Live benchmark evidence: {run}", flush=True)
     try:
-        initial_host = host_memory()
+        initial_host = checked_host_memory()
         if initial_host is not None:
             receipt["initialHostMemory"] = initial_host
             ensure_memory_headroom(initial_host, args.min_free_ram_mib)
@@ -658,6 +862,14 @@ def main(argv=None):
             subprocess.run([str(javadoc), docs_args], stdout=out, stderr=subprocess.STDOUT,
                            cwd=run, timeout=90, check=True)
         cp = os.pathsep.join((str(classes), cp))
+        verification_args = argfile(run / "schedule.args", ["-cp", cp,
+            "com.tenio.core.benchmark.live.client.LiveScheduleVerification"])
+        with (run / "schedule.log").open("wb") as out:
+            subprocess.run([str(java), verification_args], stdout=out, stderr=subprocess.STDOUT,
+                           cwd=run, timeout=15, check=True)
+        if not any(row.startswith("LIVE_SCHEDULE_VERIFIED ") for row in lines(run / "schedule.log")):
+            raise ValueError("Missing live schedule verification")
+        receipt["scheduleVerified"] = True
         kinds = ("stream", "message") if args.transport == "both" else (args.transport,)
         failed = False
         for repetition in range(1, args.runs + 1):

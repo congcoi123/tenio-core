@@ -188,6 +188,8 @@ final class NamedTransportConfiguration {
       Map.entry("max-concurrent-admissions", "256"),
       Map.entry("max-pending-player-commands", "100"),
       Map.entry("max-pending-room-commands", "64"),
+      Map.entry("max-pending-commands", Integer.toString(CommandDispatcher.DEFAULT_MAX_COMMANDS)),
+      Map.entry("max-concurrent-command-lanes", Integer.toString(CommandDispatcher.DEFAULT_MAX_LANES)),
       Map.entry("max-pending-command-bytes", Integer.toString(CommandDispatcher.DEFAULT_MAX_BYTES)),
       Map.entry("max-connection-response-queue-size", "100"),
       Map.entry("max-connection-response-queue-bytes", Integer.toString(OutboundQueue.DEFAULT_QUEUE_BYTES)),
@@ -299,7 +301,38 @@ final class NamedTransportConfiguration {
     var configuration = section(server, CONFIGURATION_ELEMENT, true);
     requireChildren(configuration, Set.of(PROPERTIES_ELEMENT));
     var general = section(configuration, PROPERTIES_ELEMENT, true);
-    var settings = resolve(general, PROPERTY_ELEMENT, GENERAL_DEFAULTS, GENERAL_DEFAULTS.keySet(),
+    var explicitSettings = properties(general, PROPERTY_ELEMENT, GENERAL_DEFAULTS.keySet(), CONFIGURATION_ELEMENT);
+    int players = configuredCapacity("max-number-players", explicitSettings, overrides);
+    int rooms = configuredCapacity("max-number-rooms", explicitSettings, overrides);
+    var sizing = ResourceSizing.current(players, rooms);
+    var resourceDefaults = new LinkedHashMap<>(GENERAL_DEFAULTS);
+    var automatic = Map.of(
+        "max-concurrent-admissions", sizing.admissions(),
+        "max-pending-commands", sizing.pendingCommands(),
+        "max-concurrent-command-lanes", sizing.commandLanes(),
+        "max-pending-command-bytes", sizing.pendingCommandBytes(),
+        "max-concurrent-admin-commands", sizing.adminCommands());
+    automatic.forEach((key, value) -> resourceDefaults.put(key, Integer.toString(value)));
+    if (!explicitSettings.containsKey("max-concurrent-command-lanes")
+        && !overrides.containsKey("max-concurrent-command-lanes")) {
+      int count = integer("Configuration.max-pending-commands",
+          overrides.getOrDefault("max-pending-commands", explicitSettings.getOrDefault(
+              "max-pending-commands", resourceDefaults.get("max-pending-commands"))).strip(), 1);
+      resourceDefaults.put("max-concurrent-command-lanes", Integer.toString(Math.min(sizing.commandLanes(), count)));
+    }
+    lines.add("Resource sizing: JVM processors=" + sizing.processors() + ", max heap=" + sizing.heapBytes()
+        + " bytes; registered Player limit=" + players + ", Room limit=" + rooms
+        + ". Shared outbound workload budget=" + sizing.outboundBudgetBytes()
+        + " bytes. Logical budgets do not reserve heap or guarantee capacity.");
+    for (String key : automatic.keySet().stream().sorted().toList()) {
+      if (overrides.containsKey(key) || explicitSettings.containsKey(key)) {
+        lines.add("Configuration." + key + " explicitly configured (automatic recommendation "
+            + resourceDefaults.get(key) + ")");
+      } else {
+        lines.add("Configuration." + key + "=" + resourceDefaults.get(key) + " [automatic]");
+      }
+    }
+    var settings = resolve(general, PROPERTY_ELEMENT, resourceDefaults, GENERAL_DEFAULTS.keySet(),
         overrides, paths, defaults, CONFIGURATION_ELEMENT);
     for (var entry : settings.entrySet()) {
       if ("keep-player-on-disconnection".equals(entry.getKey())) {
@@ -314,7 +347,16 @@ final class NamedTransportConfiguration {
     deadline(settings, "reliable-write-timeout-seconds", MAX_RELIABLE_WRITE_TIMEOUT_SECONDS);
     deadline(settings, "final-response-timeout-seconds", MAX_FINAL_RESPONSE_TIMEOUT_SECONDS);
     deadline(settings, "max-concurrent-admin-commands", MAX_BACKGROUND_COMMANDS);
-    integer("Configuration.max-pending-command-bytes", settings.get("max-pending-command-bytes"), 1);
+    int commandCapacity = integer("Configuration.max-pending-commands", settings.get("max-pending-commands"), 1);
+    int commandLanes = integer("Configuration.max-concurrent-command-lanes",
+        settings.get("max-concurrent-command-lanes"), 1);
+    if (commandLanes > commandCapacity) {
+      throw invalid("Configuration.max-concurrent-command-lanes", "must not exceed max-pending-commands");
+    }
+    deadline(settings, "max-pending-commands", sizing.maximumCommands());
+    deadline(settings, "max-concurrent-command-lanes", sizing.maximumLanes());
+    deadline(settings, "max-concurrent-admissions", sizing.maximumAdmissions());
+    deadline(settings, "max-pending-command-bytes", sizing.maximumCommandBytes());
 
     Map<String, TransportConfigurationSchema> schemas;
     TransportProviderRegistry factories;
@@ -338,6 +380,8 @@ final class NamedTransportConfiguration {
           httpFactories);
     }
     applyOverrides(named, overrides, paths);
+    int listenerCapacity = ResourceSizing.listenerConnections(players,
+        integer("Configuration.max-concurrent-admissions", settings.get("max-concurrent-admissions"), 1));
 
     var active = new ArrayList<Endpoint>();
     var streamPorts = new HashSet<Integer>();
@@ -346,6 +390,7 @@ final class NamedTransportConfiguration {
     var datagramListeners = new LinkedHashMap<String, NamedDatagramPlan>();
     var messageListeners = new LinkedHashMap<String, ConfiguredMessageListener>();
     for (Endpoint endpoint : named.values()) {
+      endpoint.applyReliableCapacityDefault(listenerCapacity, lines);
       endpoint.validate(address, defaults);
       if (!endpoint.enabled) {
         lines.add(endpoint.name + " (" + endpoint.provider + "): disabled");
@@ -366,11 +411,11 @@ final class NamedTransportConfiguration {
       }
       if (endpoint.streamProvider != null) {
         if (!endpoint.options.containsKey(MAX_CONNECTIONS_KEY)) {
-          defaults.add(endpoint.name + ".max-connections=" + ConfiguredStreamListener.DEFAULT_CONNECTIONS);
+          defaults.add(endpoint.name + ".max-connections=" + listenerCapacity + " [automatic]");
         }
         int capacity = integer(endpoint.name + ".max-connections",
             endpoint.options.getOrDefault(MAX_CONNECTIONS_KEY,
-                Integer.toString(ConfiguredStreamListener.DEFAULT_CONNECTIONS)), 1);
+                Integer.toString(listenerCapacity)), 1);
         try {
           var providerOptions = new LinkedHashMap<>(endpoint.options);
           // Admission is owned by the shared runtime route, not native socket IO.
@@ -462,6 +507,11 @@ final class NamedTransportConfiguration {
         Collections.unmodifiableMap(new LinkedHashMap<>(streamListeners)),
         Collections.unmodifiableMap(new LinkedHashMap<>(datagramListeners)),
         Collections.unmodifiableMap(new LinkedHashMap<>(messageListeners)), httpService);
+  }
+
+  private static int configuredCapacity(String key, Map<String, String> values, Map<String, String> overrides) {
+    return integer("Configuration." + key,
+        overrides.getOrDefault(key, values.getOrDefault(key, GENERAL_DEFAULTS.get(key))).strip(), 1);
   }
 
   private static Map<String, String> resolve(Element parent, String tag,
@@ -615,6 +665,33 @@ final class NamedTransportConfiguration {
 
     private boolean datagramPort() {
       return datagramPort;
+    }
+
+    private void applyReliableCapacityDefault(int recommendation, List<String> lines) {
+      if (streamProvider == null && messageProvider == null) {
+        return;
+      }
+      if (options.containsKey(MAX_CONNECTIONS_KEY)) {
+        lines.add(name + ".max-connections explicitly configured (automatic recommendation "
+            + recommendation + ")");
+        return;
+      }
+      var rule = optionRules.get(MAX_CONNECTIONS_KEY);
+      if (rule == null) {
+        if (streamProvider != null) {
+          lines.add(name + ".max-connections=" + recommendation + " [automatic]");
+        }
+        return;
+      }
+      try {
+        String value = rule.normalize(Integer.toString(recommendation));
+        options.put(MAX_CONNECTIONS_KEY, value);
+        lines.add(name + ".max-connections=" + value + " [automatic]");
+      } catch (IllegalArgumentException unsupported) {
+        // A custom provider may permit a narrower domain than the general reliable listener limit.
+        lines.add(name + ".max-connections uses provider default; automatic recommendation "
+            + recommendation + " is outside its supported domain");
+      }
     }
 
     private void validate(String commonBind, List<String> defaults) {

@@ -39,6 +39,12 @@ public final class WebSocketConfigurationSchema implements TransportConfiguratio
      * Default configured provider buffer size in bytes.
      */
     private static final int DEFAULT_BUFFER = 1024;
+
+    /** Maximum socket buffer hint accepted by the provider. */
+    private static final int MAX_BUFFER_BYTES = 1024 * 1024;
+
+    /** Absolute ceiling for an explicitly selected listener event-loop group. */
+    private static final int MAX_WORKERS = 64;
     /** Physical child limit per listener, including pending negotiations. */
     static final String MAX_CONNECTIONS = "max-connections";
 
@@ -67,10 +73,10 @@ public final class WebSocketConfigurationSchema implements TransportConfiguratio
             MAX_CONNECTIONS, TransportOption.integer(DEFAULT_CONNECTIONS, 1, CONNECTION_CEILING),
             HANDSHAKE_TIMEOUT, TransportOption.integer(DEFAULT_HANDSHAKE_SECONDS, 1, MAX_TIMEOUT_SECONDS),
             FIRST_MESSAGE_TIMEOUT, TransportOption.integer(DEFAULT_FIRST_MESSAGE_SECONDS, 1, MAX_TIMEOUT_SECONDS),
-            "producer-workers", TransportOption.integer(1, 1, Integer.MAX_VALUE),
-            "consumer-workers", TransportOption.integer(1, 1, Integer.MAX_VALUE),
-            "sender-buffer-size", TransportOption.integer(DEFAULT_BUFFER, 1, Integer.MAX_VALUE),
-            "receiver-buffer-size", TransportOption.integer(DEFAULT_BUFFER, 1, Integer.MAX_VALUE),
+            "producer-workers", TransportOption.integer(1, 1, MAX_WORKERS),
+            "consumer-workers", TransportOption.integer(1, 1, MAX_WORKERS),
+            "sender-buffer-size", TransportOption.integer(DEFAULT_BUFFER, 1, MAX_BUFFER_BYTES),
+            "receiver-buffer-size", TransportOption.integer(DEFAULT_BUFFER, 1, MAX_BUFFER_BYTES),
             "ssl", TransportOption.bool(false));
 
     /** Creates the Netty WebSocket schema for service discovery. */

@@ -861,7 +861,7 @@ public class ManagedConnection extends AbstractLogger implements ConnectionOwner
             cleanup.attempt(() -> connectionFilter.removeAddress(reliableRemoteAddress.getAddress().getHostAddress()));
         }
         if (outboundQueue != null) {
-            cleanup.attempt(outboundQueue::clear);
+            cleanup.attempt(outboundQueue::retire);
         }
         cleanup.attempt(this::retireConnectionResources);
         cleanup.attempt(this::closePhysicalTransport);

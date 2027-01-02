@@ -157,7 +157,8 @@ class BinaryPacketFramerTest {
     when(ManagedConnection.require(connection).getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
     when(ManagedConnection.require(connection).getPendingPacket()).thenReturn(pendingPacket);
     when(ManagedConnection.require(connection).getProcessedPacket()).thenReturn(processedPacket);
-    when(decoder.decode(any(PacketHeader.class), any(byte[].class))).thenReturn(decodedMessage);
+    when(decoder.decodeWithSize(any(PacketHeader.class), any(byte[].class)))
+        .thenReturn(new BinaryPacketDecoder.DecodedPacket(decodedMessage, 0));
 
     // Construct a valid binary packet:
     //   Byte 0:    0x80 = LENGTH_PREFIXED flag (bit 7) + DataType ZERO (bits 0-1 = 0)
@@ -189,7 +190,8 @@ class BinaryPacketFramerTest {
     when(ManagedConnection.require(connection).getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
     when(ManagedConnection.require(connection).getPendingPacket()).thenReturn(pendingPacket);
     when(ManagedConnection.require(connection).getProcessedPacket()).thenReturn(processedPacket);
-    when(decoder.decode(any(PacketHeader.class), any(byte[].class))).thenReturn(decodedMessage);
+    when(decoder.decodeWithSize(any(PacketHeader.class), any(byte[].class)))
+        .thenReturn(new BinaryPacketDecoder.DecodedPacket(decodedMessage, 0));
 
     // Byte 0: 0xC0 = LENGTH_PREFIXED (0x80) | BIG_SIZE (0x40) | DataType ZERO (0x00)
     // Bytes 1-4: int big-endian data size = 3 (0x00, 0x00, 0x00, 0x03)
@@ -253,7 +255,8 @@ class BinaryPacketFramerTest {
     when(ManagedConnection.require(connection).getPacketReadState()).thenReturn(PacketReadState.WAIT_DATA_SIZE_FRAGMENT);
     when(ManagedConnection.require(connection).getPendingPacket()).thenReturn(pendingPacket);
     when(ManagedConnection.require(connection).getProcessedPacket()).thenReturn(processedPacket);
-    when(decoder.decode(any(PacketHeader.class), any(byte[].class))).thenReturn(decodedMessage);
+    when(decoder.decodeWithSize(any(PacketHeader.class), any(byte[].class)))
+        .thenReturn(new BinaryPacketDecoder.DecodedPacket(decodedMessage, 0));
 
     // Byte 0: second size byte → short(0x00, 0x05) = 5
     // Bytes 1-5: the 5 payload bytes
@@ -343,7 +346,8 @@ class BinaryPacketFramerTest {
     when(ManagedConnection.require(connection).getPacketReadState()).thenReturn(PacketReadState.WAIT_NEW_PACKET);
     when(ManagedConnection.require(connection).getPendingPacket()).thenReturn(pendingPacket);
     when(ManagedConnection.require(connection).getProcessedPacket()).thenReturn(processedPacket);
-    when(decoder.decode(any(PacketHeader.class), any(byte[].class))).thenReturn(decodedMessage);
+    when(decoder.decodeWithSize(any(PacketHeader.class), any(byte[].class)))
+        .thenReturn(new BinaryPacketDecoder.DecodedPacket(decodedMessage, 0));
 
     // Two back-to-back small packets: 0x80 | size(short)=3 | 3 data bytes each
     byte[] twoPackets = {
