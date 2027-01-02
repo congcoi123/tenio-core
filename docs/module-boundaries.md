@@ -6,6 +6,7 @@ TenIO separates the application's contracts, reusable framework services, runtim
 
 | Module | Owns | Must not own |
 | --- | --- | --- |
+| tenio-foundation | Shared Java data and codec contracts, configuration, logging, object pools, task and worker utilities | Any game server, transport provider, Runtime ownership or server API dependency |
 | tenio-api | Public application contracts, annotations, events, typed connection handles, small concrete data/configuration values, result enums, required public exceptions | Built-in policy implementations, mutable framework registries, native I/O, server wiring |
 | tenio-services | Concrete implementations of application contracts, reusable in-process state/algorithms, bounded admission/command execution, Player/Room implementations, recovery and replay, replication/discovery, operational history, default security/queue/envelope/room policies and bounded packet queue | Bootstrap, Server singleton, provider instances, listener/channel lifecycles, transport SPI or native I/O, application event dispatch |
 | tenio-runtime | Composition root (bootstrap and configuration), registered Player/Room/connection ownership and event delivery, command handler registration, response/physical endpoint routing, framing and codecs, provider-independent ingress/egress, live shutdown/retirement | A second implementation of a standalone service, provider-specific I/O, API contracts needed by applications |
@@ -23,7 +24,7 @@ The root tenio-core and tenio-transport are Maven parents, not implementation JA
 
 - A top-level **Default...** production class denotes the framework-supplied implementation of an application-facing contract, and belongs exclusively to **tenio-services**. It is not a requirement for every Services class: bounded state/algorithms such as OutboundQueue, CommandDispatcher and PlayerIncarnationRegistry have descriptive names.
 - Runtime's application-facing adapters use names such as RuntimeServerApi and RuntimeResponse; the SPI uses the concrete ClientConnection facade and TransportProviderRegistry; provider implementations extend the physical transport contracts. Subsystems without an alternative implementation use concrete descriptive class names, not an artificial Impl suffix. CoreConfiguration supplies its own no-op extension hook; a custom configuration can still extend it.
-- API and Services have no dependency on Runtime or transport SPI/provider JARs. Both depend only on the JDK, TenIO Common and (for Services) API. SPI is JDK-only. Providers depend on SPI; HTTP and Cluster depend on API. Runtime is the composition layer and depends on API, Services, provider contracts and bundled provider modules. No cycles. Keep the existing Maven graph; add a module only for a meaningful independent dependency/deployment boundary.
+- API and Services have no dependency on Runtime or transport SPI/provider JARs. Both depend only on the JDK, TenIO Foundation and (for Services) API. SPI is JDK-only. Providers depend on SPI; HTTP and Cluster depend on API. Runtime is the composition layer and depends on API, Services, provider contracts and bundled provider modules. No cycles. Keep the existing Maven graph; add a module only for a meaningful independent dependency/deployment boundary.
 - A service can receive API values and explicit settings and can be verified without a Server singleton, bootstrap, real listener, native channel, or runtime event bus. It owns its bounded state, invariants, pure algorithms, policies and any reusable background worker. Runtime selects/configures an implementation, starts and stops it, and connects results to exact registered entities, provider callbacks and application events.
 - Avoid reverse dependencies disguised by an interface placed in API solely for an internal implementation. If a class requires the live runtime or network lifecycle, leave it in Runtime. Extract a reusable operation only when there is a real testable boundary, not just to move a name.
 - Preserve exact public contract packages and wire values unless a coordinated migration actually requires a change. Do not retain obsolete aliases. Keep provider vocabulary in provider-specific modules and explicit configuration/acceptance examples.
@@ -62,7 +63,7 @@ Only documented server-level policy interfaces participate in application compon
 
 Instance state is initialized in the terminal constructor after superclass initialization; static
 shared values and resources requiring explicit lifecycle startup retain their own ownership.
-Logging classes use TenIO Common AbstractLogger/SystemLogger and matching level guards before
+Logging classes use TenIO Foundation AbstractLogger/SystemLogger and matching level guards before
 constructing diagnostics. For enum or serialized value types, use composition instead of adding
 public logger methods. Provider-only modules must remain independent: propagate errors through
 the provider contracts instead of adding a framework logging dependency just to emit diagnostics.
@@ -72,5 +73,13 @@ Use the narrowest real boundary that satisfies these rules. If a candidate would
 
 ## Enforced verification
 
-The reactor artifact verifier rejects a production Default-prefixed class outside Services, misplaced application policy implementations and upward API/Services imports. Its source ownership checks and exact JAR checks reject duplicate or retired implementation classes and preserve the declared dependencies. ModuleBoundaryTest also rejects Default-prefixed production sources outside Services in ordinary Maven/CI tests, compiles API against Common alone and Services against API/Common alone, verifies representative type origins, and compiles an external API-only application policy. Real configured listener fixtures prove custom ConnectionFilter, Player and Room implementations and default room strategy installation. Public verification commands are in [validation](validation.md).
+The reactor artifact verifier rejects a production Default-prefixed class outside Services, misplaced application policy implementations and upward API/Services imports. Its source ownership checks and exact JAR checks reject duplicate or retired implementation classes and preserve the declared dependencies. ModuleBoundaryTest also rejects Default-prefixed production sources outside Services in ordinary Maven/CI tests, compiles API against Foundation alone and Services against API/Foundation alone, verifies representative type origins, and compiles an external API-only application policy. Real configured listener fixtures prove custom ConnectionFilter, Player and Room implementations and default room strategy installation. Public verification commands are in [validation](validation.md).
 
+
+## Foundation
+
+Foundation owns reusable Java data/codec, configuration, logging, pool, task, worker and utility
+classes in com.tenio.common. It has no server-module dependencies. API, Services, HTTP and Runtime
+may directly use it; standalone Engine needs neither Foundation nor Common. Provider SPI and physical transport providers
+remain independent. Application lifecycle, listener options and wire framing remain in Runtime or
+providers. The artifact checker verifies class ownership and rejects the retired Common artifact.

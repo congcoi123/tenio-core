@@ -17,14 +17,14 @@ Use Java 21 and Maven. From the root of the repository, run:
 mvn clean verify checkstyle:check
 ```
 
-This builds the parent and all eight JAR modules, runs the test suite, checks
+This builds the parent and all nine JAR modules, runs the test suite, checks
 production and test source style, and produces main, source and JavaDoc JARs.
 The production MagicNumber check rejects unexplained numeric policy literals.
 Named scalar constants have JavaDocs and shared fixture wait bounds are
 named; inline test data and independently specified expected results remain
 readable. See the [Java conventions](../CONTRIBUTING.md#java-conventions).
 
-The runtime module contains the shared integration tests, including compilation
+Foundation owns its utility/codec tests and 80% line coverage verification. The runtime module contains the shared integration tests, including compilation
 of the published Java examples. No additional local scripts are required for
 the Maven build. Normal verification does not sign, install or publish artifacts.
 
@@ -114,7 +114,7 @@ complement, rather than replace, the reactor and packaged standalone verificatio
 The packaged gate runs separate reliable Stream, reliable Message and connectionless
 Datagram provider canaries compiled against the SPI only. Verify real authenticated traffic,
 unknown provider options, missing and duplicate provider rejection, shutdown
-and exact rebind. Keep the seven non-Cluster host artifact hashes unchanged during the
+and exact rebind. Keep the eight non-Cluster host artifact hashes unchanged during the
 checks. Application acceptance in Ashihara remains separate.
 
 ### Connection contract verification

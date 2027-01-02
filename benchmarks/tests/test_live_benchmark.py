@@ -9,10 +9,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import socket
+import sys
+from zipfile import ZipFile
 
 from test_license_headers import full_header
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "benchmarks"))
 SPEC = importlib.util.spec_from_file_location("live_runner", ROOT / "benchmarks/run-live.py")
 LIVE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(LIVE)
@@ -251,7 +254,8 @@ class LiveRunnerTest(unittest.TestCase):
                 target = root / path / "target"
                 target.mkdir(parents=True)
                 jar = target / f"{module}-2.0.0.jar"
-                jar.write_bytes(b"fixture")
+                with ZipFile(jar, "w") as archive:
+                    archive.writestr("com/tenio/core/" + module + ".class", b"fixture")
                 selected[module] = jar
                 if module in LIVE.STANDALONE:
                     entries.append(str(target / "classes"))

@@ -51,8 +51,8 @@
         </dependency>
         <dependency>
             <groupId>${project.groupId}</groupId>
-            <artifactId>tenio-common</artifactId>
-            <version>${io.github.congcoi123.tenio.common}</version>
+            <artifactId>tenio-foundation</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>org.apache.logging.log4j</groupId>
@@ -121,6 +121,11 @@
             <artifactId>mockito-junit-jupiter</artifactId>
             <version>${org.mockito.core.version}</version>
             <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-core</artifactId>
+            <version>${com.fasterxml.jackson.core.version}</version>
         </dependency>
     </dependencies>
 

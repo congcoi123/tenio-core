@@ -35,6 +35,7 @@ import com.tenio.core.network.jetty.JettyHttpProvider;
 
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectMethod;
 
+import com.tenio.common.data.DataCollection;
 import com.tenio.core.api.ServerApi;
 import com.tenio.core.configuration.define.CoreConfigurationType;
 import com.tenio.core.entity.Player;
@@ -124,6 +125,7 @@ public final class PackagedStandaloneGate {
         Path reactor = Path.of(args[0]).toAbsolutePath().normalize();
         String version = args[1];
         var origins = Map.of(
+                "tenio-foundation", DataCollection.class,
                 "tenio-api", Player.class,
                 "tenio-services", PlayerIncarnationRegistry.class,
                 "tenio-transport-spi", TransportProvider.class,
@@ -480,7 +482,7 @@ public final class PackagedStandaloneGate {
             summary.printFailuresTo(new PrintWriter(System.err, true));
             throw new IllegalStateException("Packaged standalone verification did not pass all selected tests");
         }
-        System.out.println("PACKAGED_STANDALONE_PASSED modules=7 tests=18 playerLifecycle=merged"
+        System.out.println("PACKAGED_STANDALONE_PASSED modules=8 tests=18 playerLifecycle=merged"
                 + " deliveryRoute=capability outboundOwner=exact nativeStreamBridge=retired transportKind=capability namedStartup=independent"
                 + " providerOptions=isolated namedStreamTopology=verified scopedDatagram=verified messageDatagram=verified multiListenerTopology=verified boundedAdmission=verified sharedExecution=verified");
     }

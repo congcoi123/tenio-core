@@ -44,7 +44,7 @@ contracts are available to applications; see the [reconnection guide](../docs/re
 `SwitchedPlayerRoleInRoomResult` distinguishes absent membership, target role
 capacity and explicit participant slot availability. Both directional role-switch
 events use this shared result. See the [room role switching guide](../docs/framework-services.md#room-role-switching).
-Uses the JDK and TenIO Common for shared data messages and room-builder logging.
+Uses the JDK and TenIO Foundation for shared data messages and room-builder logging.
 No runtime or transport-provider dependency. Application registration annotations, including `EventHandler` and `Setting`, are API contracts.
 
 Application extension points: `ConnectionFilter`, `OutboundQueuePolicy`,

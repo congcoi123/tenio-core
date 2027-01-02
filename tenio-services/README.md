@@ -47,7 +47,7 @@ Other independent service algorithms use descriptive concrete names. Services ow
 and bounded state; Runtime selects defaults and connects these services to registered entities,
 provider callbacks and application events. See the [module ownership and naming guide](../docs/module-boundaries.md).
 
-Depends on [tenio-api](../tenio-api/README.md) and TenIO Common for shared messages, logging and the player clock. Runtime wires the services. Services do not select transports or perform native I/O. DefaultRoom owns its identity index and publishes immutable member and role list
+Depends on [tenio-api](../tenio-api/README.md) and TenIO Foundation for shared messages, logging and the player clock. Runtime wires the services. Services do not select transports or perform native I/O. DefaultRoom owns its identity index and publishes immutable member and role list
 snapshots. Room admission keeps the original Player and preserves its authentication,
 retention and connection state. Both directions of role switching use the same
 capacity result (`TARGET_ROLE_FULL`); invalid or occupied explicit participant

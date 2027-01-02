@@ -14,11 +14,13 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 
+from artifact_origins import verify_classpath
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = "com.tenio.core.cluster.ClusterPeerProcess"
 PASSWORD = "disposable-loopback"
-MODULES = ("tenio-api", "tenio-services", "tenio-transport-spi", "tenio-transport-nio",
+MODULES = ("tenio-foundation", "tenio-api", "tenio-services", "tenio-transport-spi", "tenio-transport-nio",
            "tenio-transport-websocket", "tenio-http", "tenio-runtime")
 
 
@@ -28,19 +30,34 @@ def classpaths():
         encoding="utf-8").strip().split(os.pathsep)
     version = ET.parse(ROOT / "pom.xml").getroot().findtext("{*}version")
     found = set()
+    reactor = []
+    external = []
     for entry in original:
         path = Path(entry).resolve()
         if path == runtime / "target/test-classes":
             continue
         if path.parent.name == "target" and path.parent.parent.name in MODULES:
             module = path.parent.parent.name
+            if module in found:
+                raise ValueError(f"Duplicate reactor module: {module}")
             found.add(module)
-            yield path.parent / f"{module}-{version}.jar"
+            reactor.append(path.parent / f"{module}-{version}.jar")
         else:
-            yield path
+            if path.name.startswith("tenio-common-"):
+                raise ValueError("Retired Common artifact in Cluster classpath")
+            if not path.is_file() or path.suffix.lower() != ".jar":
+                raise ValueError(f"Invalid Cluster dependency: {path}")
+            external.append(path)
     if found != set(MODULES):
         raise ValueError(f"Unexpected Maven runtime classpath: {found}")
-    yield ROOT / f"tenio-cluster/target/tenio-cluster-{version}.jar"
+    cluster = ROOT / f"tenio-cluster/target/tenio-cluster-{version}.jar"
+    reactor.append(cluster)
+    if len(set(external)) != len(external):
+        raise ValueError("Duplicate Cluster dependency path")
+    verify_classpath(reactor, external)
+    yield from reactor[:-1]
+    yield from external
+    yield cluster
 
 
 def port():

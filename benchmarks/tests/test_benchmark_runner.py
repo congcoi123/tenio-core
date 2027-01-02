@@ -1,5 +1,6 @@
 """Tests for reporting, source fingerprints and command construction."""
 import importlib.util
+import json
 import sys
 import tempfile
 import unittest
@@ -30,7 +31,8 @@ class BenchmarkRunnerTest(unittest.TestCase):
         self.assertEqual(list(RUN.CATALOGUES), [row["name"] for row in rows])
         self.assertEqual(len(names) * 6, sum(row.get("executedTests", 0) for row in rows))
         self.assertEqual("skipped", rows[-1]["status"])
-        self.assertTrue(all(row["status"] == "passed" for row in rows[:-1]))
+        self.assertTrue(all(row["status"] == "passed" for row in rows[:-2]))
+        self.assertEqual("not-verified", rows[-2]["status"])
         partial = RUN.catalogue_report(checks[:1], 3, True)
         self.assertTrue(all(row["status"] == "not-verified" for row in partial))
 
@@ -48,6 +50,21 @@ class BenchmarkRunnerTest(unittest.TestCase):
         row = RUN.catalogue_report(checks, 3, True)[-1]
         self.assertEqual(len(suites) * 2, row["evidence"]["junitTests"])
         self.assertEqual("not-verified", row["status"])
+
+    def test_foundation_workloads_require_exact_unique_positive_measurements(self):
+        rows = [{"workload": name, "category": RUN.FOUNDATION_CATEGORIES[name],
+                 "operations": 100 if name in ("Create and cancel", "Class discovery") else 10_000,
+                 "elapsedNanos": 1000}
+                for name in sorted(RUN.FOUNDATION_WORKLOADS)]
+        text = "\n".join("BENCHMARK " + json.dumps(row) for row in rows)
+        self.assertEqual(8, len(RUN.foundation_metrics(text, "quick")))
+        for invalid in (text + "\n" + text.splitlines()[0], "\n".join(text.splitlines()[1:]),
+                        text.replace('"operations": 10', '"operations": 0')):
+            with self.assertRaises(ValueError):
+                RUN.foundation_metrics(invalid, "quick")
+
+        with self.assertRaises(ValueError):
+            RUN.foundation_metrics(text, "extended")
 
     def test_microbenchmark_requires_measurements_and_disabled_workers(self):
         sample = ("packet-creation ns/op=35.1 bytes/op=64.0\n"

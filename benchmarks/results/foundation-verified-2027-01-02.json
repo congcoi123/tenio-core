@@ -1,0 +1,2393 @@
+{
+  "schemaVersion": 1,
+  "date": "2027-01-02",
+  "scope": "single-machine synthetic authenticated reliable echo; separate server/load generator JVMs, 64-character proof; not production capacity",
+  "gate": {
+    "run": "run-p5m0n4in",
+    "sha256": "141123784081c63d9681644f9cb98cd5da0d5e1eba122fac2d3e5d2c067e6b79",
+    "sourceInputs": {
+      "status": "unchanged",
+      "before": {
+        "core": {
+          "sha256": "c8296a69f27ef8de02c53c4e9a90fe2de80efc436158509d2ad2557fa0cc2341",
+          "files": 802
+        }
+      },
+      "after": {
+        "core": {
+          "sha256": "c8296a69f27ef8de02c53c4e9a90fe2de80efc436158509d2ad2557fa0cc2341",
+          "files": 802
+        }
+      }
+    },
+    "status": "passed",
+    "tests": 1908,
+    "executedPassed": 1904,
+    "knownPlatformSkips": 4,
+    "failures": 0,
+    "errors": 0,
+    "focusedExecutionsPerRun": 784,
+    "focusedRuns": 3,
+    "packagedStandaloneChecks": 18,
+    "packagedClusterChecks": 16
+  },
+  "artifactSha256": {
+    "tenio-foundation": "8e5578bac14474df2e25e35c55394c8caa42340e67ddda184b579616589e05c5",
+    "tenio-api": "098ecc8cc4ae1fc596bdcb882f539bde7012756bd4be6f7fb178e2ea8e2d7a5b",
+    "tenio-services": "6f0658fa8c5e160c6c05ce0384bb40ea1c2742593afd0546745573505ae9ac85",
+    "tenio-transport-spi": "0f4c248302f07b0e80ceb965b114f07e7ed538268d1d242a624c4b0cea1352b0",
+    "tenio-transport-nio": "8057ced83cacbc57c9ca4d9ab74e8e37a97ec3e0200bdf5b53d8452843a5b24e",
+    "tenio-transport-websocket": "1069f41c41de29f2392c60bbcef92703f6e1f642af72446471ca510ac0a46329",
+    "tenio-http": "6ce9220451e6e28594e3b6f5032bdd633052f425bc97abb51144e0cd93471201",
+    "tenio-runtime": "d0ef49d4d14ae1bf557d467d5c419793169e0bc96a23657d79a396b26e473660",
+    "tenio-cluster": "f1c9e6a8166444233326ad6233f63832ae59d04ada4abbe5a2d55a13ebf92b0c"
+  },
+  "live": [
+    {
+      "receipt": "run-in8c8vt4",
+      "receiptSha256": "0b2c4ac0b6104fe2d26001d4fd7bfd3c19b86535b4b517fd28a229b45d7f3d90",
+      "transport": "stream",
+      "clients": 4,
+      "rateHz": 4,
+      "proofChars": 64,
+      "seconds": 3,
+      "measurement": {
+        "launchLag": {
+          "samples": 48,
+          "maxMs": 15.9971,
+          "p95Ms": 16,
+          "p50Ms": 6,
+          "p99Ms": 16,
+          "overflow": 0
+        },
+        "nominalSeconds": 3,
+        "acknowledgedWithinWindow": 48,
+        "offeringDurationSeconds": 3.0034949,
+        "sendToAck": {
+          "samples": 48,
+          "maxMs": 3.4221,
+          "p95Ms": 4,
+          "p50Ms": 2,
+          "p99Ms": 4,
+          "overflow": 0
+        },
+        "acknowledged": 48,
+        "ackPerSecond": 15.981382222423617,
+        "minuteWindows": [],
+        "unsent": 0,
+        "drainDurationSeconds": 2.26e-05,
+        "encodedSendBytes": 3840,
+        "sent": 48,
+        "completedPerSecondIncludingDrain": 15.981261970339776,
+        "outstanding": 0,
+        "offered": 48,
+        "dueToAck": {
+          "samples": 48,
+          "maxMs": 16.8947,
+          "p95Ms": 17,
+          "p50Ms": 7,
+          "p99Ms": 17,
+          "overflow": 0
+        }
+      },
+      "samples": 4,
+      "peakSampledHeapMiB": 36.2,
+      "peakSampledPlatformThreads": 22,
+      "peakSampledDirectBytes": 8208,
+      "gcCountChange": 0,
+      "gcMillisChange": 0,
+      "final": {
+        "players": 0,
+        "connections": 0,
+        "rooms": 0,
+        "commandRejected": 0,
+        "commandOutstanding": 0,
+        "outboundBudgetUsedBytes": 0
+      }
+    },
+    {
+      "receipt": "run-in8c8vt4",
+      "receiptSha256": "0b2c4ac0b6104fe2d26001d4fd7bfd3c19b86535b4b517fd28a229b45d7f3d90",
+      "transport": "message",
+      "clients": 4,
+      "rateHz": 4,
+      "proofChars": 64,
+      "seconds": 3,
+      "measurement": {
+        "unsent": 0,
+        "drainDurationSeconds": 1.43e-05,
+        "encodedSendBytes": 3552,
+        "sent": 48,
+        "completedPerSecondIncludingDrain": 15.977353167042596,
+        "outstanding": 0,
+        "offered": 48,
+        "dueToAck": {
+          "p95Ms": 16,
+          "p50Ms": 12,
+          "p99Ms": 17,
+          "overflow": 0,
+          "samples": 48,
+          "maxMs": 16.6476
+        },
+        "launchLag": {
+          "p95Ms": 14,
+          "p50Ms": 9,
+          "p99Ms": 15,
+          "overflow": 0,
+          "samples": 48,
+          "maxMs": 14.7683
+        },
+        "nominalSeconds": 3,
+        "acknowledgedWithinWindow": 48,
+        "offeringDurationSeconds": 3.004238,
+        "sendToAck": {
+          "p95Ms": 4,
+          "p50Ms": 2,
+          "p99Ms": 6,
+          "overflow": 0,
+          "samples": 48,
+          "maxMs": 5.8633
+        },
+        "acknowledged": 48,
+        "ackPerSecond": 15.977429218324247,
+        "minuteWindows": []
+      },
+      "samples": 4,
+      "peakSampledHeapMiB": 18.0,
+      "peakSampledPlatformThreads": 27,
+      "peakSampledDirectBytes": 786456,
+      "gcCountChange": 3,
+      "gcMillisChange": 1,
+      "final": {
+        "players": 0,
+        "connections": 0,
+        "rooms": 0,
+        "commandRejected": 0,
+        "commandOutstanding": 0,
+        "outboundBudgetUsedBytes": 0
+      }
+    },
+    {
+      "receipt": "run-lrt1_hbs",
+      "receiptSha256": "e16622967145705fe065ee9f0f5be919249d446ab65cad9ff4eaa583c9a8b9af",
+      "transport": "stream",
+      "clients": 10000,
+      "rateHz": 1,
+      "proofChars": 64,
+      "seconds": 30,
+      "measurement": {
+        "minuteWindows": [],
+        "unsent": 0,
+        "drainDurationSeconds": 0.01702,
+        "encodedSendBytes": 24000000,
+        "sent": 300000,
+        "completedPerSecondIncludingDrain": 9989.77430052974,
+        "outstanding": 0,
+        "offered": 300000,
+        "dueToAck": {
+          "p95Ms": 18,
+          "p50Ms": 11,
+          "p99Ms": 20,
+          "overflow": 0,
+          "samples": 300000,
+          "maxMs": 33.9759
+        },
+        "launchLag": {
+          "p95Ms": 15,
+          "p50Ms": 9,
+          "p99Ms": 16,
+          "overflow": 0,
+          "samples": 300000,
+          "maxMs": 25.6552
+        },
+        "nominalSeconds": 30,
+        "acknowledgedWithinWindow": 299987,
+        "offeringDurationSeconds": 30.0136885,
+        "sendToAck": {
+          "p95Ms": 5,
+          "p50Ms": 3,
+          "p99Ms": 9,
+          "overflow": 0,
+          "samples": 300000,
+          "maxMs": 20.6413
+        },
+        "acknowledged": 300000,
+        "ackPerSecond": 9995.006111961215
+      },
+      "samples": 14,
+      "peakSampledHeapMiB": 237.4,
+      "peakSampledPlatformThreads": 29,
+      "peakSampledDirectBytes": 8208,
+      "gcCountChange": 84,
+      "gcMillisChange": 259,
+      "final": {
+        "players": 0,
+        "connections": 0,
+        "rooms": 0,
+        "commandRejected": 0,
+        "commandOutstanding": 0,
+        "outboundBudgetUsedBytes": 0
+      }
+    },
+    {
+      "receipt": "run-lrt1_hbs",
+      "receiptSha256": "e16622967145705fe065ee9f0f5be919249d446ab65cad9ff4eaa583c9a8b9af",
+      "transport": "message",
+      "clients": 10000,
+      "rateHz": 1,
+      "proofChars": 64,
+      "seconds": 30,
+      "measurement": {
+        "unsent": 0,
+        "minuteWindows": [],
+        "ackPerSecond": 9994.983242515398,
+        "acknowledged": 300000,
+        "sendToAck": {
+          "maxMs": 11.6711,
+          "samples": 300000,
+          "overflow": 0,
+          "p99Ms": 7,
+          "p50Ms": 2,
+          "p95Ms": 4
+        },
+        "offeringDurationSeconds": 30.0012509,
+        "acknowledgedWithinWindow": 299862,
+        "nominalSeconds": 30,
+        "launchLag": {
+          "maxMs": 22.4343,
+          "samples": 300000,
+          "overflow": 0,
+          "p99Ms": 17,
+          "p50Ms": 9,
+          "p95Ms": 16
+        },
+        "dueToAck": {
+          "maxMs": 27.0599,
+          "samples": 300000,
+          "overflow": 0,
+          "p99Ms": 18,
+          "p50Ms": 11,
+          "p95Ms": 17
+        },
+        "offered": 300000,
+        "outstanding": 0,
+        "completedPerSecondIncludingDrain": 9994.536586520344,
+        "sent": 300000,
+        "encodedSendBytes": 22200000,
+        "drainDurationSeconds": 0.0151483
+      },
+      "samples": 14,
+      "peakSampledHeapMiB": 198.4,
+      "peakSampledPlatformThreads": 29,
+      "peakSampledDirectBytes": 786456,
+      "gcCountChange": 58,
+      "gcMillisChange": 255,
+      "final": {
+        "players": 0,
+        "connections": 0,
+        "rooms": 0,
+        "commandRejected": 0,
+        "commandOutstanding": 0,
+        "outboundBudgetUsedBytes": 0
+      }
+    },
+    {
+      "receipt": "run-gltnasml",
+      "receiptSha256": "5af9e22d57af5de73e341a2604d254ea3a94cd71d7aec64d23070df8a311d62f",
+      "transport": "stream",
+      "clients": 10000,
+      "rateHz": 1,
+      "proofChars": 64,
+      "seconds": 300,
+      "measurement": {
+        "ackPerSecond": 9999.385466778402,
+        "acknowledged": 3000000,
+        "sendToAck": {
+          "maxMs": 724.582,
+          "samples": 3000000,
+          "overflow": 0,
+          "p99Ms": 17,
+          "p50Ms": 3,
+          "p95Ms": 6
+        },
+        "offeringDurationSeconds": 300.0049363,
+        "acknowledgedWithinWindow": 2999865,
+        "nominalSeconds": 300,
+        "launchLag": {
+          "maxMs": 118.6461,
+          "samples": 3000000,
+          "overflow": 0,
+          "p99Ms": 16,
+          "p50Ms": 8,
+          "p95Ms": 15
+        },
+        "dueToAck": {
+          "maxMs": 732.9405,
+          "samples": 3000000,
+          "overflow": 0,
+          "p99Ms": 28,
+          "p50Ms": 11,
+          "p95Ms": 18
+        },
+        "offered": 3000000,
+        "outstanding": 0,
+        "completedPerSecondIncludingDrain": 9999.347442585897,
+        "sent": 3000000,
+        "encodedSendBytes": 240000000,
+        "drainDurationSeconds": 0.0146417,
+        "unsent": 0,
+        "minuteWindows": [
+          {
+            "sendToAck": {
+              "maxMs": 724.582,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 384,
+              "p50Ms": 3,
+              "p95Ms": 10
+            },
+            "startSecond": 0,
+            "durationSeconds": 60,
+            "dueToAck": {
+              "maxMs": 732.9405,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 395,
+              "p50Ms": 11,
+              "p95Ms": 21
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0
+          },
+          {
+            "sendToAck": {
+              "maxMs": 29.8111,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 9,
+              "p50Ms": 3,
+              "p95Ms": 5
+            },
+            "startSecond": 60,
+            "durationSeconds": 60,
+            "dueToAck": {
+              "maxMs": 53.4039,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 20,
+              "p50Ms": 11,
+              "p95Ms": 17
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0
+          },
+          {
+            "sendToAck": {
+              "maxMs": 85.1972,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 10,
+              "p50Ms": 3,
+              "p95Ms": 5
+            },
+            "startSecond": 120,
+            "durationSeconds": 60,
+            "dueToAck": {
+              "maxMs": 102.8492,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 21,
+              "p50Ms": 11,
+              "p95Ms": 17
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0
+          },
+          {
+            "sendToAck": {
+              "maxMs": 85.3142,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 12,
+              "p50Ms": 3,
+              "p95Ms": 6
+            },
+            "startSecond": 180,
+            "durationSeconds": 60,
+            "dueToAck": {
+              "maxMs": 164.8678,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 23,
+              "p50Ms": 11,
+              "p95Ms": 18
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0
+          },
+          {
+            "sendToAck": {
+              "maxMs": 18.4543,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7,
+              "p50Ms": 3,
+              "p95Ms": 4
+            },
+            "startSecond": 240,
+            "durationSeconds": 60,
+            "dueToAck": {
+              "maxMs": 33.6301,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19,
+              "p50Ms": 11,
+              "p95Ms": 17
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0
+          }
+        ]
+      },
+      "samples": 67,
+      "peakSampledHeapMiB": 220.9,
+      "peakSampledPlatformThreads": 29,
+      "peakSampledDirectBytes": 8208,
+      "gcCountChange": 563,
+      "gcMillisChange": 1467,
+      "final": {
+        "players": 0,
+        "connections": 0,
+        "rooms": 0,
+        "commandRejected": 0,
+        "commandOutstanding": 0,
+        "outboundBudgetUsedBytes": 0
+      }
+    },
+    {
+      "receipt": "run-4ondudgj",
+      "receiptSha256": "67fc85f9c7593dbca5c8fc690a3ab8bf4ab2d82256ce1d137a6b9fa39e2ccba4",
+      "transport": "message",
+      "clients": 10000,
+      "rateHz": 1,
+      "proofChars": 64,
+      "seconds": 300,
+      "measurement": {
+        "sendToAck": {
+          "samples": 3000000,
+          "overflow": 0,
+          "p99Ms": 6,
+          "p50Ms": 2,
+          "p95Ms": 4,
+          "maxMs": 130.4225
+        },
+        "offeringDurationSeconds": 300.0090587,
+        "acknowledgedWithinWindow": 2999977,
+        "nominalSeconds": 300,
+        "launchLag": {
+          "samples": 3000000,
+          "overflow": 0,
+          "p99Ms": 16,
+          "p50Ms": 8,
+          "p95Ms": 15,
+          "maxMs": 134.8604
+        },
+        "dueToAck": {
+          "samples": 3000000,
+          "overflow": 0,
+          "p99Ms": 18,
+          "p50Ms": 10,
+          "p95Ms": 16,
+          "maxMs": 195.2583
+        },
+        "offered": 3000000,
+        "outstanding": 0,
+        "completedPerSecondIncludingDrain": 9999.235841731583,
+        "sent": 3000000,
+        "encodedSendBytes": 222000000,
+        "drainDurationSeconds": 0.0138678,
+        "unsent": 0,
+        "minuteWindows": [
+          {
+            "sendToAck": {
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7,
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 22.4716
+            },
+            "startSecond": 0,
+            "durationSeconds": 60,
+            "dueToAck": {
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 18,
+              "p50Ms": 10,
+              "p95Ms": 16,
+              "maxMs": 30.2799
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0
+          },
+          {
+            "sendToAck": {
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 6,
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 26.945
+            },
+            "startSecond": 60,
+            "durationSeconds": 60,
+            "dueToAck": {
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 18,
+              "p50Ms": 10,
+              "p95Ms": 16,
+              "maxMs": 44.4565
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0
+          },
+          {
+            "sendToAck": {
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 6,
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 25.9519
+            },
+            "startSecond": 120,
+            "durationSeconds": 60,
+            "dueToAck": {
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 18,
+              "p50Ms": 10,
+              "p95Ms": 16,
+              "maxMs": 34.3757
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0
+          },
+          {
+            "sendToAck": {
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7,
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 130.4225
+            },
+            "startSecond": 180,
+            "durationSeconds": 60,
+            "dueToAck": {
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19,
+              "p50Ms": 10,
+              "p95Ms": 16,
+              "maxMs": 195.2583
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0
+          },
+          {
+            "sendToAck": {
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 6,
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 13.8179
+            },
+            "startSecond": 240,
+            "durationSeconds": 60,
+            "dueToAck": {
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 18,
+              "p50Ms": 10,
+              "p95Ms": 16,
+              "maxMs": 84.8722
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0
+          }
+        ],
+        "ackPerSecond": 9999.621388099105,
+        "acknowledged": 3000000
+      },
+      "samples": 68,
+      "peakSampledHeapMiB": 205.6,
+      "peakSampledPlatformThreads": 29,
+      "peakSampledDirectBytes": 786456,
+      "gcCountChange": 348,
+      "gcMillisChange": 1230,
+      "final": {
+        "players": 0,
+        "connections": 0,
+        "rooms": 0,
+        "commandRejected": 0,
+        "commandOutstanding": 0,
+        "outboundBudgetUsedBytes": 0
+      }
+    },
+    {
+      "receipt": "run-5081w0px",
+      "receiptSha256": "874887eb90e13c95a944685132dc683af715f3ba3e1d078eefd5b0863a8aa31c",
+      "transport": "stream",
+      "clients": 10000,
+      "rateHz": 1,
+      "proofChars": 64,
+      "seconds": 1800,
+      "measurement": {
+        "outstanding": 0,
+        "completedPerSecondIncludingDrain": 9999.85369269617,
+        "sent": 18000000,
+        "encodedSendBytes": 1440000000,
+        "drainDurationSeconds": 0.0165461,
+        "unsent": 0,
+        "minuteWindows": [
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 27.4857,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 11.703,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 0
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 29.2597,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 13.9704,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 60
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 28.4027,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 12.6676,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 120
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 28.9848,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 11.6813,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 180
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 42.0713,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 26.2886,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 240
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 28.2366,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 13.7428,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 300
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 29.0933,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 14.3136,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 360
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 27.0725,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 12.2703,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 420
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 27.8937,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 12.2777,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 480
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 36.4054,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 21.055,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 540
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 26.2511,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 9.9184,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 600
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 37.6609,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 23.7966,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 660
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 28.4253,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 13.3661,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 720
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 27.6759,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 12.6499,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 780
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 26.8784,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 12.3344,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 840
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 26.7062,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 12.1279,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 900
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 27.1472,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 12.9689,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 960
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 40.4721,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 20
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 26.2021,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 1020
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 30.9938,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 12.7057,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 1080
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 31.3867,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 16.1514,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 1140
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 37.0883,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 14.3562,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 1200
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 29.438,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 13.4107,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 1260
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 42.6181,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 28.605,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 1320
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 25.7003,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 10.3924,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 1380
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 29.7353,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 11.6833,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 1440
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 30.5414,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 11.8945,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 1500
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 31.7515,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p95Ms": 4,
+              "maxMs": 17.6559,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 1560
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 30.0233,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 3,
+              "p95Ms": 4,
+              "maxMs": 15.5099,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 1620
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 30.4377,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 3,
+              "p95Ms": 4,
+              "maxMs": 13.5983,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 1680
+          },
+          {
+            "durationSeconds": 60,
+            "dueToAck": {
+              "p50Ms": 11,
+              "p95Ms": 17,
+              "maxMs": 37.508,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 19
+            },
+            "acknowledged": 600000,
+            "sent": 600000,
+            "unsent": 0,
+            "sendToAck": {
+              "p50Ms": 3,
+              "p95Ms": 4,
+              "maxMs": 24.157,
+              "samples": 600000,
+              "overflow": 0,
+              "p99Ms": 7
+            },
+            "startSecond": 1740
+          }
+        ],
+        "ackPerSecond": 9999.907836056804,
+        "acknowledged": 18000000,
+        "sendToAck": {
+          "p50Ms": 2,
+          "p95Ms": 4,
+          "maxMs": 28.605,
+          "samples": 18000000,
+          "overflow": 0,
+          "p99Ms": 7
+        },
+        "offeringDurationSeconds": 1800.0097896,
+        "acknowledgedWithinWindow": 17999932,
+        "nominalSeconds": 1800,
+        "launchLag": {
+          "p50Ms": 9,
+          "p95Ms": 16,
+          "maxMs": 28.1056,
+          "samples": 18000000,
+          "overflow": 0,
+          "p99Ms": 17
+        },
+        "dueToAck": {
+          "p50Ms": 11,
+          "p95Ms": 17,
+          "maxMs": 42.6181,
+          "samples": 18000000,
+          "overflow": 0,
+          "p99Ms": 19
+        },
+        "offered": 18000000
+      },
+      "samples": 365,
+      "peakSampledHeapMiB": 240.3,
+      "peakSampledPlatformThreads": 29,
+      "peakSampledDirectBytes": 8208,
+      "gcCountChange": 3283,
+      "gcMillisChange": 7006,
+      "final": {
+        "players": 0,
+        "connections": 0,
+        "rooms": 0,
+        "commandRejected": 0,
+        "commandOutstanding": 0,
+        "outboundBudgetUsedBytes": 0
+      }
+    },
+    {
+      "receipt": "run-jqhye8_e",
+      "receiptSha256": "1c14f74e28e9150b87f31b87de0d6c98860dc4fdbbb860e82b52dad23e882887",
+      "transport": "message",
+      "clients": 10000,
+      "rateHz": 1,
+      "proofChars": 64,
+      "seconds": 1800,
+      "measurement": {
+        "encodedSendBytes": 1332000000,
+        "sent": 18000000,
+        "completedPerSecondIncludingDrain": 9999.824914732206,
+        "outstanding": 0,
+        "offered": 18000000,
+        "dueToAck": {
+          "p50Ms": 10,
+          "p99Ms": 17,
+          "overflow": 0,
+          "samples": 18000000,
+          "maxMs": 97.8439,
+          "p95Ms": 16
+        },
+        "launchLag": {
+          "p50Ms": 8,
+          "p99Ms": 16,
+          "overflow": 0,
+          "samples": 18000000,
+          "maxMs": 36.7186,
+          "p95Ms": 15
+        },
+        "nominalSeconds": 1800,
+        "acknowledgedWithinWindow": 17999998,
+        "offeringDurationSeconds": 1800.015588,
+        "sendToAck": {
+          "p50Ms": 2,
+          "p99Ms": 6,
+          "overflow": 0,
+          "samples": 18000000,
+          "maxMs": 86.5141,
+          "p95Ms": 3
+        },
+        "acknowledged": 18000000,
+        "ackPerSecond": 9999.91228964846,
+        "minuteWindows": [
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 18,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 27.7078,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 0,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 15.8475,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 25.7487,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 60,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 13.8402,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 25.8715,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 120,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 10.6977,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 18,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 46.7127,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 180,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 31.2466,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 31.9024,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 240,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 17.3062,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 27.0661,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 300,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 13.4049,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 39.4745,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 360,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 24.6918,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 18,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 42.7086,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 420,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 27.2466,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 26.4807,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 480,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 12.1829,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 27.6042,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 540,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 12.2787,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 44.4324,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 600,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 29.7398,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 25.2294,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 660,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 10.8096,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 26.5889,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 720,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 11.5068,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 25.5435,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 780,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 10.1775,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 45.7225,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 840,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 32.0315,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 27.8269,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 900,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 14.9477,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 32.1429,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 960,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 18.7037,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 42.8828,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 1020,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 28.384,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 27.7896,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 1080,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 12.8904,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 25.9421,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 1140,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 11.4866,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 36.6429,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 1200,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 22.6577,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 37.4753,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 1260,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 27.5884,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 25.4846,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 1320,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 12.4656,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 97.8439,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 1380,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 86.5141,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 33.7328,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 1440,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 19.6922,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 42.6031,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 1500,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 27.6529,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 25.808,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 1560,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 12.0416,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 25.8397,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 1620,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 11.8202,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 42.4338,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 1680,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 28.7447,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          },
+          {
+            "dueToAck": {
+              "p50Ms": 10,
+              "p99Ms": 17,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 26.0093,
+              "p95Ms": 16
+            },
+            "durationSeconds": 60,
+            "startSecond": 1740,
+            "sendToAck": {
+              "p50Ms": 2,
+              "p99Ms": 6,
+              "overflow": 0,
+              "samples": 600000,
+              "maxMs": 10.4359,
+              "p95Ms": 3
+            },
+            "unsent": 0,
+            "sent": 600000,
+            "acknowledged": 600000
+          }
+        ],
+        "unsent": 0,
+        "drainDurationSeconds": 0.0159279
+      },
+      "samples": 366,
+      "peakSampledHeapMiB": 214.0,
+      "peakSampledPlatformThreads": 29,
+      "peakSampledDirectBytes": 786456,
+      "gcCountChange": 1963,
+      "gcMillisChange": 6125,
+      "final": {
+        "players": 0,
+        "connections": 0,
+        "rooms": 0,
+        "commandRejected": 0,
+        "commandOutstanding": 0,
+        "outboundBudgetUsedBytes": 0
+      }
+    }
+  ],
+  "failedAttempt": {
+    "receipt": "run-oxd7c2lz",
+    "receiptSha256": "2827effc487c53821689d69c6e7421d81adbb78b83a3c5e3507ad3ab688f0c9e",
+    "status": "failed",
+    "phase": "client-workload",
+    "reason": "Client exited 1 during client admission; last sampled login count 0/10000; Exception in thread \"main\" java.net.SocketException: No buffer space available (maximum connections reached?): bind",
+    "retry": "run-gltnasml"
+  },
+  "benchmarkSuite": {
+    "receipt": "20270102-164424-pc7v9yu5",
+    "receiptSha256": "7597ccc4c0703cd4540dd86ec3b82585dce47e530ceb85cabcb9d064cf9f36ec",
+    "status": "passed",
+    "source": {
+      "files": 734,
+      "sha256": "a2ab038c73c328ee0026b729b5e586959bec137328a2d0f67cc079d4fc671f03"
+    },
+    "quickTestExecutions": 1116,
+    "elapsedSeconds": 284.03,
+    "catalogues": [
+      {
+        "name": "Transport",
+        "status": "passed",
+        "plannedRuns": 3,
+        "completedRuns": 3,
+        "executedTests": 426,
+        "evidence": {
+          "suiteExecutions": {
+            "NioTcpListenerLifecycleTest": 66,
+            "NioTcpStreamTransportProviderTest": 54,
+            "NioDatagramIngressTest": 6,
+            "MessageIngressTest": 9,
+            "OrderedReliablePacketWriterTest": 33,
+            "ReliablePacketStreamTest": 12,
+            "OutboundQueueAdmissionTest": 33,
+            "BinaryPacketFramerRegressionTest": 9,
+            "MessageEndpointTest": 51,
+            "OutboundQueueDispatcherTest": 21,
+            "NetworkImplementationTest": 132
+          }
+        }
+      },
+      {
+        "name": "Reconnection",
+        "status": "passed",
+        "plannedRuns": 3,
+        "completedRuns": 3,
+        "executedTests": 168,
+        "evidence": {
+          "suiteExecutions": {
+            "RecoveryProcessorTest": 9,
+            "RecoveryRetentionTest": 63,
+            "PlayerIncarnationConcurrencyTest": 12,
+            "ConnectionBindingAssociationTest": 9,
+            "ConnectionManagerTest": 75
+          }
+        }
+      },
+      {
+        "name": "Rollout",
+        "status": "passed",
+        "plannedRuns": 3,
+        "completedRuns": 3,
+        "executedTests": 264,
+        "evidence": {
+          "suiteExecutions": {
+            "ServerImplementationTest": 99,
+            "StreamPacketEndpointTest": 21,
+            "NamedTransportConfigurationTest": 123,
+            "StreamEndpointConnectionTest": 21
+          }
+        }
+      },
+      {
+        "name": "Fault injection",
+        "status": "passed",
+        "plannedRuns": 3,
+        "completedRuns": 3,
+        "executedTests": 222,
+        "evidence": {
+          "suiteExecutions": {
+            "ConnectionLifecycleTest": 159,
+            "CommandContextRejectionTest": 18,
+            "FinalWriteFailureTest": 3,
+            "ConnectionAdmissionTest": 9,
+            "CommandExecutionTest": 27,
+            "OutboundRejectionWarningTest": 6
+          }
+        }
+      },
+      {
+        "name": "Scheduler",
+        "status": "passed",
+        "plannedRuns": 3,
+        "completedRuns": 3,
+        "executedTests": 36,
+        "evidence": {
+          "suiteExecutions": {
+            "CronScheduleTest": 12,
+            "ScheduledJobsTest": 18,
+            "InjectorScheduledJobsTest": 6
+          }
+        }
+      },
+      {
+        "name": "Foundation",
+        "status": "passed",
+        "evidence": {
+          "suite": "extended",
+          "metrics": [
+            {
+              "category": "Serialization",
+              "workload": "Zero round trip",
+              "operations": 100000,
+              "elapsedNanos": 124144800,
+              "verifiedSink": 600000,
+              "operationsPerSecond": 805510.9839477771
+            },
+            {
+              "category": "Serialization",
+              "workload": "MessagePack round trip",
+              "operations": 100000,
+              "elapsedNanos": 187340700,
+              "verifiedSink": 600000,
+              "operationsPerSecond": 533786.8386314346
+            },
+            {
+              "category": "Snapshots",
+              "workload": "Detached Zero reads",
+              "operations": 100000,
+              "elapsedNanos": 24047200,
+              "verifiedSink": 22700000,
+              "operationsPerSecond": 4158488.3063308825
+            },
+            {
+              "category": "Snapshots",
+              "workload": "Immutable generic copy",
+              "operations": 100000,
+              "elapsedNanos": 58618400,
+              "verifiedSink": 400000,
+              "operationsPerSecond": 1705948.9853015435
+            },
+            {
+              "category": "Concurrency",
+              "workload": "Builder borrow and repay",
+              "operations": 100000,
+              "elapsedNanos": 28095900,
+              "verifiedSink": 700000,
+              "operationsPerSecond": 3559238.1806598115
+            },
+            {
+              "category": "Concurrency",
+              "workload": "Worker task execution",
+              "operations": 100000,
+              "elapsedNanos": 67574500,
+              "verifiedSink": 100000,
+              "operationsPerSecond": 1479848.1675780064
+            },
+            {
+              "category": "Scheduler",
+              "workload": "Create and cancel",
+              "operations": 1000,
+              "elapsedNanos": 10282900,
+              "verifiedSink": 1000,
+              "operationsPerSecond": 97248.83058281224
+            },
+            {
+              "category": "Startup discovery",
+              "workload": "Class discovery",
+              "operations": 1000,
+              "elapsedNanos": 621916000,
+              "verifiedSink": 17000,
+              "operationsPerSecond": 1607.9341904694525
+            }
+          ],
+          "scope": "single synthetic JVM"
+        }
+      },
+      {
+        "name": "Runtime/headless",
+        "status": "passed",
+        "evidence": {
+          "junitSuites": {
+            "ApplicationLauncherProfilesTest": {
+              "tests": 8,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0
+            },
+            "ModuleBoundaryTest": {
+              "tests": 11,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0
+            },
+            "ConfiguredTransportLauncherTest": {
+              "tests": 42,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0
+            }
+          },
+          "junitTests": 61,
+          "microbenchmark": {
+            "scope": "single synthetic JVM fork",
+            "metrics": {
+              "packet-creation": {
+                "nanosPerOperation": 7.215,
+                "allocatedBytesPerOperation": 64.0
+              },
+              "fifo": {
+                "nanosPerOperation": 25.93,
+                "allocatedBytesPerOperation": 48.0
+              },
+              "inline": {
+                "nanosPerOperation": 1.783,
+                "allocatedBytesPerOperation": 0.0
+              }
+            },
+            "output": "packet-creation ns/op=7.215 bytes/op=64.000\nfifo ns/op=25.930 bytes/op=48.000\ninline ns/op=1.783 bytes/op=0.000\ndisabledFeatureWorkers=0 sink=66000000"
+          },
+          "dashboard": {
+            "image": "performance-panel.png"
+          }
+        }
+      }
+    ]
+  },
+  "dependencyCanary": {
+    "commonSha256": "2830449985968556c2831e53c53897607cff4473c402cce61417c13912682668",
+    "foundationSha256": "8e5578bac14474df2e25e35c55394c8caa42340e67ddda184b579616589e05c5",
+    "overlappingClassNames": 56,
+    "positiveClasspathEntries": 57,
+    "mixedClasspathRejected": true,
+    "reason": "Unexpected external TenIO runtime or sibling artifact"
+  },
+  "productionCapacityVerified": false
+}

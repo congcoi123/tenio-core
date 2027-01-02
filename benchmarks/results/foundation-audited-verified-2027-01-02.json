@@ -1,0 +1,752 @@
+{
+  "schemaVersion": 1,
+  "date": "2027-01-02",
+  "scope": "local audited candidate; exact artifacts; standalone synthetic authenticated reliable echo; not production capacity",
+  "gate": {
+    "run": "run-c35zbjqq",
+    "sha256": "ceb71386d296009e153fe5f81766d977cb8a5321b5603aeb749f2e91f1d47767",
+    "sourceInputs": {
+      "status": "unchanged",
+      "before": {
+        "core": {
+          "sha256": "ad99536b132f11ad4fd1a9f77b6c9b5e1ebaa8de6d31db5abc257b36be83eace",
+          "files": 802
+        }
+      },
+      "after": {
+        "core": {
+          "sha256": "ad99536b132f11ad4fd1a9f77b6c9b5e1ebaa8de6d31db5abc257b36be83eace",
+          "files": 802
+        }
+      }
+    },
+    "status": "passed",
+    "tests": 1911,
+    "executedPassed": 1911,
+    "skipped": 0,
+    "failures": 0,
+    "errors": 0,
+    "focusedExecutionsPerRun": 784,
+    "focusedRuns": 3,
+    "packagedStandaloneChecks": 18,
+    "packagedClusterChecks": 16
+  },
+  "artifactSha256": {
+    "tenio-foundation": "099f0706e9e97b76b02782f1da903a4896d08d9bbbd8ad1210bea1612f8642c4",
+    "tenio-api": "796b17365e47e084d4aac768b18d7bab0b5a3d6e44036a8720ea143172cdc7ab",
+    "tenio-services": "0effb650ec2db091cc87faebaa4be887feebb0405e59839f10a33df612faf3c8",
+    "tenio-transport-spi": "c6d33ec7beed307ea1c2ba75df53dd77ca4bb6ae43d448e29eea8d71fab9ce08",
+    "tenio-transport-nio": "563f4908d353abb2dbaf2e0af4d9282c65b5fe779918f61fea69c51eafaf3bea",
+    "tenio-transport-websocket": "a6f98fce55bd058e7f2d835cdfcf963d1c4420c4cbdba09f3b8641f9d7346ad0",
+    "tenio-http": "512487bfe856e2b8968463a4fd65e467d3c7b5e21f6627142445ebe8de000cef",
+    "tenio-runtime": "79579852a0f56b368bc6c126476e22cf9251c99b2c7d7d73cdb6016defddaa90",
+    "tenio-cluster": "21629bb60d6b9990950c03dbff5ee8e5a2a581f914215c8cfa24380cf33092b5"
+  },
+  "archiveSha256": {
+    "tenio-foundation/tenio-foundation-2.0.0.jar": "099f0706e9e97b76b02782f1da903a4896d08d9bbbd8ad1210bea1612f8642c4",
+    "tenio-foundation/tenio-foundation-2.0.0-sources.jar": "2ffc9c7c0fb9cb5817786ad0236503564e2bd64a6e67e30987ce15b1c11db01b",
+    "tenio-foundation/tenio-foundation-2.0.0-javadoc.jar": "758ce1f51c0a189e9afb42c05c509eb39ffe5d9ffcb7e52130f8adf8f2ace42a",
+    "tenio-api/tenio-api-2.0.0.jar": "796b17365e47e084d4aac768b18d7bab0b5a3d6e44036a8720ea143172cdc7ab",
+    "tenio-api/tenio-api-2.0.0-sources.jar": "4f599eb5ecdd7444615f1b81c9cd87a7c7c82efaf5e8fa00baf8516ef0b4300d",
+    "tenio-api/tenio-api-2.0.0-javadoc.jar": "592fe48d1acc1858fb7e7d773e2819969d79db844c4f21089277bec8e6a558a4",
+    "tenio-services/tenio-services-2.0.0.jar": "0effb650ec2db091cc87faebaa4be887feebb0405e59839f10a33df612faf3c8",
+    "tenio-services/tenio-services-2.0.0-sources.jar": "aa52d65668ba9ffbb95c674d51efb61aeb4af3eeb504f5563b6f65014f2ea5ea",
+    "tenio-services/tenio-services-2.0.0-javadoc.jar": "bdd87372482ebf9082c16a7449ba6fdf9619f939ef8e886656820461ac824964",
+    "tenio-transport-spi/tenio-transport-spi-2.0.0.jar": "c6d33ec7beed307ea1c2ba75df53dd77ca4bb6ae43d448e29eea8d71fab9ce08",
+    "tenio-transport-spi/tenio-transport-spi-2.0.0-sources.jar": "3581462089211369d5cadf2456cdb14525290d1e79a822f222cde734b9e0ad08",
+    "tenio-transport-spi/tenio-transport-spi-2.0.0-javadoc.jar": "544a87087715ae3d87ccdfde273c0c3fd34ebdd0763f85c195559514375980cb",
+    "tenio-transport-nio/tenio-transport-nio-2.0.0.jar": "563f4908d353abb2dbaf2e0af4d9282c65b5fe779918f61fea69c51eafaf3bea",
+    "tenio-transport-nio/tenio-transport-nio-2.0.0-sources.jar": "0d75b8aa455cdedb7bb7809c83931625e3f9a805372f3301e71c25c5bd470f19",
+    "tenio-transport-nio/tenio-transport-nio-2.0.0-javadoc.jar": "26e481dcfdbb6b28250b3349c747e7c332c1bfe01d107ffcd70a6438a6689035",
+    "tenio-transport-websocket/tenio-transport-websocket-2.0.0.jar": "a6f98fce55bd058e7f2d835cdfcf963d1c4420c4cbdba09f3b8641f9d7346ad0",
+    "tenio-transport-websocket/tenio-transport-websocket-2.0.0-sources.jar": "d4c21acd6626cc10db279260797c88feff2cb7d2e265bbfe812c297067e0270a",
+    "tenio-transport-websocket/tenio-transport-websocket-2.0.0-javadoc.jar": "447ba9bc46ab7727c2d9d155c1bba429db9c7f1c2b124da8dd8b85e73d75ec07",
+    "tenio-http/tenio-http-2.0.0.jar": "512487bfe856e2b8968463a4fd65e467d3c7b5e21f6627142445ebe8de000cef",
+    "tenio-http/tenio-http-2.0.0-sources.jar": "fac138fbdbe50a9d163805a6d181f600c3e45b5a4c157f91f8132e4c18720e71",
+    "tenio-http/tenio-http-2.0.0-javadoc.jar": "fc90633cbe11569f978929a236a95eac9295c760564df99d7c97839df22b7168",
+    "tenio-runtime/tenio-runtime-2.0.0.jar": "79579852a0f56b368bc6c126476e22cf9251c99b2c7d7d73cdb6016defddaa90",
+    "tenio-runtime/tenio-runtime-2.0.0-sources.jar": "5c15476d5d2832157205224dfad3933646e1b2b305effa37f46ac616a9c2d701",
+    "tenio-runtime/tenio-runtime-2.0.0-javadoc.jar": "c14e4182ba75ec6f776774018ae4a6089221c7e3acb8e2552dbcc16fc66fd2d1",
+    "tenio-cluster/tenio-cluster-2.0.0.jar": "21629bb60d6b9990950c03dbff5ee8e5a2a581f914215c8cfa24380cf33092b5",
+    "tenio-cluster/tenio-cluster-2.0.0-sources.jar": "e4c787439f7db25ba5aa074b8509552c61c237ff2cba91cff535bdf76fd5535d",
+    "tenio-cluster/tenio-cluster-2.0.0-javadoc.jar": "18e2362db51f4e99c0bea67f330f42f3857a812c8b0ab7808cfe7b8a2fe06f30"
+  },
+  "live": [
+    {
+      "receipt": "run-jcuol68j",
+      "receiptSha256": "8970ceb46556c047112409e4a42f041786e365c9ac0d62d857ca42a9ee7977f6",
+      "transport": "stream",
+      "clients": 4,
+      "rateHz": 4,
+      "proofChars": 64,
+      "seconds": 3,
+      "measurement": {
+        "sent": 48,
+        "completedPerSecondIncludingDrain": 15.91779678325867,
+        "outstanding": 0,
+        "offered": 48,
+        "dueToAck": {
+          "p50Ms": 9,
+          "p99Ms": 18,
+          "overflow": 0,
+          "samples": 48,
+          "maxMs": 17.2596,
+          "p95Ms": 16
+        },
+        "launchLag": {
+          "p50Ms": 8,
+          "p99Ms": 17,
+          "overflow": 0,
+          "samples": 48,
+          "maxMs": 16.544,
+          "p95Ms": 16
+        },
+        "nominalSeconds": 3,
+        "acknowledgedWithinWindow": 48,
+        "offeringDurationSeconds": 3.0154844,
+        "sendToAck": {
+          "p50Ms": 1,
+          "p99Ms": 2,
+          "overflow": 0,
+          "samples": 48,
+          "maxMs": 1.272,
+          "p95Ms": 2
+        },
+        "acknowledged": 48,
+        "ackPerSecond": 15.917840596356593,
+        "minuteWindows": [],
+        "unsent": 0,
+        "drainDurationSeconds": 8.3e-06,
+        "encodedSendBytes": 3840
+      },
+      "samples": 4,
+      "peakSampledHeapMiB": 35.1,
+      "peakSampledPlatformThreads": 20,
+      "peakSampledDirectBytes": 8208,
+      "gcCountChange": 0,
+      "gcMillisChange": 0,
+      "final": {
+        "players": 0,
+        "connections": 0,
+        "rooms": 0,
+        "commandRejected": 0,
+        "commandOutstanding": 0,
+        "outboundBudgetUsedBytes": 0
+      }
+    },
+    {
+      "receipt": "run-jcuol68j",
+      "receiptSha256": "8970ceb46556c047112409e4a42f041786e365c9ac0d62d857ca42a9ee7977f6",
+      "transport": "message",
+      "clients": 4,
+      "rateHz": 4,
+      "proofChars": 64,
+      "seconds": 3,
+      "measurement": {
+        "minuteWindows": [],
+        "ackPerSecond": 15.998259389378436,
+        "acknowledged": 48,
+        "sendToAck": {
+          "maxMs": 1.6039,
+          "samples": 48,
+          "overflow": 0,
+          "p99Ms": 2,
+          "p50Ms": 1,
+          "p95Ms": 2
+        },
+        "offeringDurationSeconds": 3.0003264,
+        "acknowledgedWithinWindow": 48,
+        "nominalSeconds": 3,
+        "launchLag": {
+          "maxMs": 15.6491,
+          "samples": 48,
+          "overflow": 0,
+          "p99Ms": 16,
+          "p50Ms": 9,
+          "p95Ms": 15
+        },
+        "dueToAck": {
+          "maxMs": 16.5359,
+          "samples": 48,
+          "overflow": 0,
+          "p99Ms": 17,
+          "p50Ms": 10,
+          "p95Ms": 16
+        },
+        "offered": 48,
+        "outstanding": 0,
+        "completedPerSecondIncludingDrain": 15.998228996050138,
+        "sent": 48,
+        "encodedSendBytes": 3552,
+        "drainDurationSeconds": 5.7e-06,
+        "unsent": 0
+      },
+      "samples": 4,
+      "peakSampledHeapMiB": 16.9,
+      "peakSampledPlatformThreads": 19,
+      "peakSampledDirectBytes": 786456,
+      "gcCountChange": 3,
+      "gcMillisChange": 2,
+      "final": {
+        "players": 0,
+        "connections": 0,
+        "rooms": 0,
+        "commandRejected": 0,
+        "commandOutstanding": 0,
+        "outboundBudgetUsedBytes": 0
+      }
+    },
+    {
+      "receipt": "run-viv08z4s",
+      "receiptSha256": "42d0525369ba33c1d5c9aae3786f58badda7455b1197b6cd83656f75a57e1e4f",
+      "transport": "stream",
+      "clients": 64,
+      "rateHz": 20,
+      "proofChars": 64,
+      "seconds": 20,
+      "measurement": {
+        "acknowledged": 25600,
+        "sendToAck": {
+          "maxMs": 5.5464,
+          "samples": 25600,
+          "overflow": 0,
+          "p99Ms": 3,
+          "p50Ms": 1,
+          "p95Ms": 1
+        },
+        "offeringDurationSeconds": 20.0119485,
+        "acknowledgedWithinWindow": 25594,
+        "nominalSeconds": 20,
+        "launchLag": {
+          "maxMs": 23.30925,
+          "samples": 25600,
+          "overflow": 0,
+          "p99Ms": 17,
+          "p50Ms": 9,
+          "p95Ms": 16
+        },
+        "dueToAck": {
+          "maxMs": 37.6164,
+          "samples": 25600,
+          "overflow": 0,
+          "p99Ms": 17,
+          "p50Ms": 9,
+          "p95Ms": 16
+        },
+        "offered": 25600,
+        "outstanding": 0,
+        "completedPerSecondIncludingDrain": 1278.1879959603468,
+        "sent": 25600,
+        "encodedSendBytes": 2048000,
+        "drainDurationSeconds": 0.0164042,
+        "unsent": 0,
+        "minuteWindows": [],
+        "ackPerSecond": 1278.9359317010035
+      },
+      "samples": 8,
+      "peakSampledHeapMiB": 111.3,
+      "peakSampledPlatformThreads": 29,
+      "peakSampledDirectBytes": 8208,
+      "gcCountChange": 3,
+      "gcMillisChange": 8,
+      "final": {
+        "players": 0,
+        "connections": 0,
+        "rooms": 0,
+        "commandRejected": 0,
+        "commandOutstanding": 0,
+        "outboundBudgetUsedBytes": 0
+      }
+    },
+    {
+      "receipt": "run-viv08z4s",
+      "receiptSha256": "42d0525369ba33c1d5c9aae3786f58badda7455b1197b6cd83656f75a57e1e4f",
+      "transport": "message",
+      "clients": 64,
+      "rateHz": 20,
+      "proofChars": 64,
+      "seconds": 20,
+      "measurement": {
+        "encodedSendBytes": 1894400,
+        "sent": 25600,
+        "completedPerSecondIncludingDrain": 1278.564485331272,
+        "outstanding": 0,
+        "offered": 25600,
+        "dueToAck": {
+          "p50Ms": 9,
+          "p99Ms": 17,
+          "overflow": 0,
+          "samples": 25600,
+          "maxMs": 34.9771,
+          "p95Ms": 16
+        },
+        "launchLag": {
+          "p50Ms": 9,
+          "p99Ms": 17,
+          "overflow": 0,
+          "samples": 25600,
+          "maxMs": 34.3495,
+          "p95Ms": 16
+        },
+        "nominalSeconds": 20,
+        "acknowledgedWithinWindow": 25586,
+        "offeringDurationSeconds": 20.0051711,
+        "sendToAck": {
+          "p50Ms": 1,
+          "p99Ms": 2,
+          "overflow": 0,
+          "samples": 25600,
+          "maxMs": 5.4358,
+          "p95Ms": 1
+        },
+        "acknowledged": 25600,
+        "ackPerSecond": 1278.9693160884788,
+        "minuteWindows": [],
+        "unsent": 0,
+        "drainDurationSeconds": 0.017284
+      },
+      "samples": 8,
+      "peakSampledHeapMiB": 133.2,
+      "peakSampledPlatformThreads": 29,
+      "peakSampledDirectBytes": 786456,
+      "gcCountChange": 7,
+      "gcMillisChange": 11,
+      "final": {
+        "players": 0,
+        "connections": 0,
+        "rooms": 0,
+        "commandRejected": 0,
+        "commandOutstanding": 0,
+        "outboundBudgetUsedBytes": 0
+      }
+    }
+  ],
+  "classOriginChecks": {
+    "status": "passed",
+    "all27ArchiveLicenseAndHashChecks": true,
+    "soakCandidate": "run-p5m0n4in",
+    "finalCandidate": "run-c35zbjqq",
+    "changedClassEntries": {
+      "tenio-foundation": [
+        "com/tenio/common/task/implement/TaskManagerImpl$Registration.class",
+        "com/tenio/common/task/implement/TaskManagerImpl.class"
+      ],
+      "tenio-api": [],
+      "tenio-services": [],
+      "tenio-transport-spi": [],
+      "tenio-transport-nio": [],
+      "tenio-transport-websocket": [],
+      "tenio-http": [],
+      "tenio-runtime": [],
+      "tenio-cluster": []
+    },
+    "oldCommonSha256": "2830449985968556c2831e53c53897607cff4473c402cce61417c13912682668",
+    "realNestedArtifactOriginChecks": [
+      {
+        "entry": null,
+        "status": "passed",
+        "modules": 8
+      },
+      {
+        "entry": "tenio-common-1.1.0.jar",
+        "status": "rejected",
+        "reason": "Legacy Core, retired module or parent JAR embedded in the application"
+      },
+      {
+        "entry": "legacy-utils.jar",
+        "status": "rejected",
+        "reason": "Duplicate reactor class origin in BOOT-INF/lib/legacy-utils.jar: com/tenio/common/configuration/CommonConfiguration.class"
+      }
+    ]
+  },
+  "benchmarkSuite": {
+    "receipt": "20270102-184028-5a5c7j1v",
+    "receiptSha256": "026bcd588e8aeb37bf35c9649f7a3f6f5da383a5c407574e5f6089522d2c89fb",
+    "status": "passed",
+    "source": {
+      "files": 732,
+      "sha256": "c554a46e994aa685467c6a85818e241de91ccba1e06c4ce77615826a7214f99e"
+    },
+    "quickTestExecutions": 1116,
+    "elapsedSeconds": 288.9,
+    "catalogues": [
+      {
+        "name": "Transport",
+        "status": "passed",
+        "plannedRuns": 3,
+        "completedRuns": 3,
+        "executedTests": 426,
+        "evidence": {
+          "suiteExecutions": {
+            "NioTcpListenerLifecycleTest": 66,
+            "NioTcpStreamTransportProviderTest": 54,
+            "NioDatagramIngressTest": 6,
+            "MessageIngressTest": 9,
+            "OrderedReliablePacketWriterTest": 33,
+            "ReliablePacketStreamTest": 12,
+            "OutboundQueueAdmissionTest": 33,
+            "BinaryPacketFramerRegressionTest": 9,
+            "MessageEndpointTest": 51,
+            "OutboundQueueDispatcherTest": 21,
+            "NetworkImplementationTest": 132
+          }
+        }
+      },
+      {
+        "name": "Reconnection",
+        "status": "passed",
+        "plannedRuns": 3,
+        "completedRuns": 3,
+        "executedTests": 168,
+        "evidence": {
+          "suiteExecutions": {
+            "RecoveryProcessorTest": 9,
+            "RecoveryRetentionTest": 63,
+            "PlayerIncarnationConcurrencyTest": 12,
+            "ConnectionBindingAssociationTest": 9,
+            "ConnectionManagerTest": 75
+          }
+        }
+      },
+      {
+        "name": "Rollout",
+        "status": "passed",
+        "plannedRuns": 3,
+        "completedRuns": 3,
+        "executedTests": 264,
+        "evidence": {
+          "suiteExecutions": {
+            "ServerImplementationTest": 99,
+            "StreamPacketEndpointTest": 21,
+            "NamedTransportConfigurationTest": 123,
+            "StreamEndpointConnectionTest": 21
+          }
+        }
+      },
+      {
+        "name": "Fault injection",
+        "status": "passed",
+        "plannedRuns": 3,
+        "completedRuns": 3,
+        "executedTests": 222,
+        "evidence": {
+          "suiteExecutions": {
+            "ConnectionLifecycleTest": 159,
+            "CommandContextRejectionTest": 18,
+            "FinalWriteFailureTest": 3,
+            "ConnectionAdmissionTest": 9,
+            "CommandExecutionTest": 27,
+            "OutboundRejectionWarningTest": 6
+          }
+        }
+      },
+      {
+        "name": "Scheduler",
+        "status": "passed",
+        "plannedRuns": 3,
+        "completedRuns": 3,
+        "executedTests": 36,
+        "evidence": {
+          "suiteExecutions": {
+            "CronScheduleTest": 12,
+            "ScheduledJobsTest": 18,
+            "InjectorScheduledJobsTest": 6
+          }
+        }
+      },
+      {
+        "name": "Foundation",
+        "status": "passed",
+        "evidence": {
+          "suite": "extended",
+          "metrics": [
+            {
+              "category": "Serialization",
+              "workload": "Zero round trip",
+              "operations": 100000,
+              "elapsedNanos": 129210900,
+              "verifiedSink": 600000,
+              "operationsPerSecond": 773928.515318754
+            },
+            {
+              "category": "Serialization",
+              "workload": "MessagePack round trip",
+              "operations": 100000,
+              "elapsedNanos": 179704900,
+              "verifiedSink": 600000,
+              "operationsPerSecond": 556467.8536867943
+            },
+            {
+              "category": "Snapshots",
+              "workload": "Detached Zero reads",
+              "operations": 100000,
+              "elapsedNanos": 26202300,
+              "verifiedSink": 22700000,
+              "operationsPerSecond": 3816458.8604817134
+            },
+            {
+              "category": "Snapshots",
+              "workload": "Immutable generic copy",
+              "operations": 100000,
+              "elapsedNanos": 58579100,
+              "verifiedSink": 400000,
+              "operationsPerSecond": 1707093.4855605497
+            },
+            {
+              "category": "Concurrency",
+              "workload": "Builder borrow and repay",
+              "operations": 100000,
+              "elapsedNanos": 28366000,
+              "verifiedSink": 700000,
+              "operationsPerSecond": 3525347.2467038003
+            },
+            {
+              "category": "Concurrency",
+              "workload": "Worker task execution",
+              "operations": 100000,
+              "elapsedNanos": 71969500,
+              "verifiedSink": 100000,
+              "operationsPerSecond": 1389477.4869910171
+            },
+            {
+              "category": "Scheduler",
+              "workload": "Create and cancel",
+              "operations": 1000,
+              "elapsedNanos": 9535200,
+              "verifiedSink": 1000,
+              "operationsPerSecond": 104874.57001426294
+            },
+            {
+              "category": "Startup discovery",
+              "workload": "Class discovery",
+              "operations": 1000,
+              "elapsedNanos": 649133300,
+              "verifiedSink": 17000,
+              "operationsPerSecond": 1540.515638313425
+            }
+          ],
+          "scope": "single synthetic JVM"
+        }
+      },
+      {
+        "name": "Runtime/headless",
+        "status": "passed",
+        "evidence": {
+          "junitSuites": {
+            "ApplicationLauncherProfilesTest": {
+              "tests": 8,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0
+            },
+            "ModuleBoundaryTest": {
+              "tests": 11,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0
+            },
+            "ConfiguredTransportLauncherTest": {
+              "tests": 42,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0
+            }
+          },
+          "junitTests": 61,
+          "microbenchmark": {
+            "scope": "single synthetic JVM fork",
+            "metrics": {
+              "packet-creation": {
+                "nanosPerOperation": 7.18,
+                "allocatedBytesPerOperation": 64.0
+              },
+              "fifo": {
+                "nanosPerOperation": 26.043,
+                "allocatedBytesPerOperation": 48.0
+              },
+              "inline": {
+                "nanosPerOperation": 1.796,
+                "allocatedBytesPerOperation": 0.0
+              }
+            },
+            "output": "packet-creation ns/op=7.180 bytes/op=64.000\nfifo ns/op=26.043 bytes/op=48.000\ninline ns/op=1.796 bytes/op=0.000\ndisabledFeatureWorkers=0 sink=66000000"
+          },
+          "dashboard": {
+            "image": "performance-panel.png"
+          }
+        }
+      }
+    ]
+  },
+  "consumers": {
+    "engine": {
+      "status": "passed",
+      "sources": {
+        "engine": {
+          "files": 124,
+          "sha256": "762ac75daaa9ea05d16467c063c0535139359543942ab96ecb72c5fff4846247"
+        },
+        "examples": {
+          "files": 194,
+          "sha256": "1cb2341d140287b5fe654f5280bc3f7b7332c7f89370f1c95eb3a997b83c5cb7"
+        }
+      },
+      "engineClasses": 81,
+      "engineSha256": "a5dfa28f61800a466a2e338150142699e61be2b2fe890c24191628209eaa754a",
+      "examplesSha256": "46b5da4d5977297fbd42f0c6b480d9bc833d5a1462976bdb60b2bc5fdc581557",
+      "legacyOrServerOrLoggingBytecodeAbsent": true
+    },
+    "engineTests": 467,
+    "openWorldTests": 19,
+    "sdkTests": 15,
+    "sdkToolsTests": 3,
+    "examplesTests": 4,
+    "example4LifecycleTests": 2,
+    "sdkWalkthroughs": {
+      "sdkClasses": 180,
+      "toolClasses": 211,
+      "sdkSha256": "98eacde15c160e3e83be10d1272c336ce05fe61894b5a5127f10ec48a516bc98",
+      "toolsSha256": "694364b57464ef6a4a142083676d20e02e557c0bbf62ae9426ed695e02c8e381",
+      "java7BytecodeVerified": true,
+      "bundledSdkVerified": true,
+      "licenseVerified": true,
+      "status": "passed",
+      "serverWalkthroughs": [
+        {
+          "transport": "tcp",
+          "recoveryTransport": "tcp",
+          "format": "zero",
+          "datagramVerified": true,
+          "passed": true
+        },
+        {
+          "transport": "tcp",
+          "recoveryTransport": "tcp",
+          "format": "msgpack",
+          "datagramVerified": true,
+          "passed": true
+        },
+        {
+          "transport": "tcp",
+          "recoveryTransport": "ws",
+          "format": "zero",
+          "datagramVerified": true,
+          "passed": true
+        },
+        {
+          "transport": "tcp",
+          "recoveryTransport": "ws",
+          "format": "msgpack",
+          "datagramVerified": true,
+          "passed": true
+        },
+        {
+          "transport": "ws",
+          "recoveryTransport": "tcp",
+          "format": "zero",
+          "datagramVerified": true,
+          "passed": true
+        },
+        {
+          "transport": "ws",
+          "recoveryTransport": "tcp",
+          "format": "msgpack",
+          "datagramVerified": true,
+          "passed": true
+        },
+        {
+          "transport": "ws",
+          "recoveryTransport": "ws",
+          "format": "zero",
+          "datagramVerified": true,
+          "passed": true
+        },
+        {
+          "transport": "ws",
+          "recoveryTransport": "ws",
+          "format": "msgpack",
+          "datagramVerified": true,
+          "passed": true
+        }
+      ]
+    },
+    "workbench": {
+      "kind": "workbench-generated-starter-verification",
+      "status": "passed",
+      "coreReceiptMatched": true,
+      "artifactSha256": {
+        "tenio-foundation": "099f0706e9e97b76b02782f1da903a4896d08d9bbbd8ad1210bea1612f8642c4",
+        "tenio-api": "796b17365e47e084d4aac768b18d7bab0b5a3d6e44036a8720ea143172cdc7ab",
+        "tenio-services": "0effb650ec2db091cc87faebaa4be887feebb0405e59839f10a33df612faf3c8",
+        "tenio-transport-spi": "c6d33ec7beed307ea1c2ba75df53dd77ca4bb6ae43d448e29eea8d71fab9ce08",
+        "tenio-transport-nio": "563f4908d353abb2dbaf2e0af4d9282c65b5fe779918f61fea69c51eafaf3bea",
+        "tenio-transport-websocket": "a6f98fce55bd058e7f2d835cdfcf963d1c4420c4cbdba09f3b8641f9d7346ad0",
+        "tenio-http": "512487bfe856e2b8968463a4fd65e467d3c7b5e21f6627142445ebe8de000cef",
+        "tenio-runtime": "79579852a0f56b368bc6c126476e22cf9251c99b2c7d7d73cdb6016defddaa90",
+        "tenio-cluster": "21629bb60d6b9990950c03dbff5ee8e5a2a581f914215c8cfa24380cf33092b5",
+        "tenio-spring-boot-starter": "2628b67e0123373f66bbef989c482d166634bc042c700358fac2281754d4dafc",
+        "tenio-micronaut": "2a364d59316534e7e32087a38751bd7a83efc160c0c5eacfce7e0caf57cf5fa9",
+        "tenio-quarkus": "3971cbf1db10baa522bf35fc33c165fc3d98da3acd62faae27590cd2a17f8beb",
+        "tenio-vertx": "33569c4d6693a88eb68db7b8a8fde16fd00bf7e02e17df1f80d2e8a6f070b8cd",
+        "tenio-client": "98eacde15c160e3e83be10d1272c336ce05fe61894b5a5127f10ec48a516bc98"
+      },
+      "modes": [
+        {
+          "mode": "standalone",
+          "status": "passed",
+          "revision": 2,
+          "StreamZero": true,
+          "MessagePack": true,
+          "exactRuntimeModules": 8,
+          "uniqueReactorClassOrigins": true
+        },
+        {
+          "mode": "spring-boot",
+          "status": "passed",
+          "revision": 2,
+          "StreamZero": true,
+          "MessagePack": true,
+          "exactRuntimeModules": 8,
+          "uniqueReactorClassOrigins": true
+        },
+        {
+          "mode": "micronaut",
+          "status": "passed",
+          "revision": 2,
+          "StreamZero": true,
+          "MessagePack": true,
+          "exactRuntimeModules": 8,
+          "uniqueReactorClassOrigins": true
+        },
+        {
+          "mode": "quarkus",
+          "status": "passed",
+          "revision": 2,
+          "StreamZero": true,
+          "MessagePack": true,
+          "exactRuntimeModules": 8,
+          "uniqueReactorClassOrigins": true
+        },
+        {
+          "mode": "vertx",
+          "status": "passed",
+          "revision": 2,
+          "StreamZero": true,
+          "MessagePack": true,
+          "exactRuntimeModules": 8,
+          "uniqueReactorClassOrigins": true
+        }
+      ]
+    },
+    "verifiedStarterZips": 15,
+    "example15to18": "passed",
+    "allClassifierMitResourcesVerified": true
+  },
+  "priorSoakEvidence": {
+    "file": "foundation-verified-2027-01-02.json",
+    "sha256": "544606b909cf3cde38150e5cca56bf6fc510f4337e41a638512d164c7091eea7",
+    "candidate": "run-p5m0n4in",
+    "note": "10,000-client 30 seconds, five minutes and 30 minutes per transport apply only to the earlier frozen candidate; not repeated on this final build. Eight other modules' class entries are byte-identical; only Foundation task manager and registration bytecode changed. Whole-JAR hashes differ."
+  },
+  "productionCapacityVerified": false
+}

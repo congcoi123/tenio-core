@@ -40,12 +40,16 @@ Run it as a standalone game server or embed it in an existing Java application. 
 
 ## Module architecture
 
-![TenIO Maven reactor structure: parent and runtime modules](assets/tenio-core-module-architecture.jpg)
+![TenIO Maven reactor structure: Foundation and nine JAR modules](assets/tenio-core-module-architecture.jpg)
 
-The repository has a Maven parent (`tenio-core`), a nested transport parent (`tenio-transport`) and eight
+Foundation is the independent lowest-level library. API, Services, HTTP and Runtime
+use its shared Java primitives. Engine is an independent simulation library without any server
+or transport module; the Java client SDK remains independent.
+
+The repository has a Maven parent (`tenio-core`), a nested transport parent (`tenio-transport`) and nine
 JAR modules. The application dependency for standalone and embedded use is `tenio-runtime`.
 See the [module ownership and naming guide](docs/module-boundaries.md) for precise placement rules.
-Java package names stay under `com.tenio.core`.
+Server packages stay under `com.tenio.core`. Foundation preserves its public `com.tenio.common` namespace.
 
 Built-in provider implementations support TCP, UDP and WebSocket. Named XML uses `nio-tcp`,
 `nio-udp` and `netty-websocket`; HTTP is a separate service. NIO is the built-in TCP/UDP engine. Transport modules register their own configuration schemas; a compatible
@@ -58,6 +62,7 @@ Cluster Messaging example in the companion examples repository.
 
 | Module | Responsibility |
 | --- | --- |
+| [tenio-foundation](tenio-foundation/README.md) | Shared serialization, configuration, logging, object pooling, tasks, workers and utilities |
 | [tenio-api](tenio-api/README.md) | Server operations, Player, Room, Channel, Connection, responses, events, registration annotations and service contracts |
 | [tenio-services](tenio-services/README.md) | Default application policy/entity implementations, admission, command execution, recovery, outbound queue, discovery, replication and history |
 | [tenio-transport](tenio-transport/README.md) | Parent POM organizing transport modules (not a JAR) |
@@ -1043,7 +1048,7 @@ See the [checklist](./CHECKLIST.md) and [contribution guide](./CONTRIBUTING.md).
 
 `tenio-core` is the root Maven parent. Applications depend on `tenio-runtime`
 2.0.0 and add `tenio-cluster` 2.0.0 when private peer messaging is needed.
-The reactor builds eight JARs, including Cluster. Build matching source
+The reactor builds nine JARs, including Foundation and Cluster. Build matching source
 artifacts in an isolated Maven repository and use that repository for consumers.
 
 For an isolated build from the repository root:
@@ -1053,8 +1058,7 @@ set "TENIO_M2=%TEMP%\tenio-build-%RANDOM%-%RANDOM%"
 mvn.cmd "-Dmaven.repo.local=%TENIO_M2%" install
 ```
 
-If TenIO Common 1.1.0 is not already resolvable, install its pinned checkout
-into that same isolated Maven repository first.
+Foundation is built by this reactor. Do not mix the former Common artifact with Foundation on the same classpath. Engine is independent of Foundation and can be used alongside Core.
 
 The source-built dependency, using that cache for the consumer, is:
 

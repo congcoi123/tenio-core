@@ -49,7 +49,7 @@ and the configuration contract. REST registration annotations
 belong to [tenio-api](../tenio-api/README.md). Runtime coordinates application
 controller discovery and passes the servlet mappings to the selected provider.
 
-Direct reactor dependency: [tenio-api](../tenio-api/README.md). TenIO Common
+Direct reactor dependency: [tenio-api](../tenio-api/README.md). TenIO Foundation
 supplies shared logging and JSON utilities; Jetty and the Jakarta Servlet API
 supply HTTP I/O. See the [HTTP configuration manual](../docs/configuration-overrides.md#http-services-jetty-http).
 

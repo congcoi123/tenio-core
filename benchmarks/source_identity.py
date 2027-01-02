@@ -8,12 +8,12 @@ def source_identity(root: Path):
     for module in sorted((*root.glob("tenio-*"), *root.glob("tenio-transport/tenio-*"))):
         if (module / "pom.xml").is_file():
             paths.append(module / "pom.xml")
-            paths.extend(p for p in (module / "src").rglob("*") if p.is_file())
-    for directory in ("src", "tests"):
+            paths.extend(p for p in (module / "src").rglob("*") if p.is_file() and p.name != ".DS_Store")
+    for directory in ("src", "tests", "foundation/src"):
         paths.extend(p for p in (root / "benchmarks" / directory).rglob("*")
                      if p.is_file() and "__pycache__" not in p.parts)
-    paths.extend(p for p in (root / "benchmarks").glob("*.py") if p.is_file())
-    paths.extend(p for p in (root / "docs/examples").rglob("*.java") if p.is_file())
+    paths.extend(p for p in (root / "benchmarks").glob("*.py") if p.is_file() and p.name != ".DS_Store")
+    paths.extend(p for p in (root / "docs/examples").rglob("*.java") if p.is_file() and p.name != ".DS_Store")
     paths.extend(p for p in (root / "benchmarks").glob("*") if p.is_file() and p.suffix in {".cmd", ".sh"})
     digest = hashlib.sha256()
     for path in sorted(set(paths)):

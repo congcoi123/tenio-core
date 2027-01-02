@@ -31,7 +31,10 @@ QUICK_SUITES = {
                         "OutboundRejectionWarningTest"),
     "Scheduler": ("CronScheduleTest", "ScheduledJobsTest", "InjectorScheduledJobsTest"),
 }
-CATALOGUES = (*QUICK_SUITES, "Runtime/headless")
+CATALOGUES = (*QUICK_SUITES, "Foundation", "Runtime/headless")
+FOUNDATION_WORKLOADS = {"Zero round trip", "MessagePack round trip", "Detached Zero reads",
+                        "Immutable generic copy", "Builder borrow and repay", "Worker task execution",
+                        "Create and cancel", "Class discovery"}
 RUNTIME_TESTS = ("ConfiguredTransportLauncherTest", "ApplicationLauncherProfilesTest", "ModuleBoundaryTest")
 CLASS_RESULT = re.compile(r"^.*?Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+).*? -- in ([\w.$]+)\s*$", re.MULTILINE)
 
@@ -132,6 +135,44 @@ def runtime(java, maven, out, record):
     record("Headless performance dashboard", "archive loaded; panel painted", {"image": panel.name})
 
 
+FOUNDATION_CATEGORIES = {
+    "Zero round trip": "Serialization", "MessagePack round trip": "Serialization",
+    "Detached Zero reads": "Snapshots", "Immutable generic copy": "Snapshots",
+    "Builder borrow and repay": "Concurrency", "Worker task execution": "Concurrency",
+    "Create and cancel": "Scheduler", "Class discovery": "Startup discovery",
+}
+
+
+def foundation_metrics(output, suite):
+    """Validate all eight named measurements from the current Maven invocation."""
+    metrics = [json.loads(row) for row in re.findall(r"^BENCHMARK (\{.*\})\s*$", output, re.MULTILINE)]
+    if {row["workload"] for row in metrics} != FOUNDATION_WORKLOADS or len(metrics) != len(FOUNDATION_WORKLOADS):
+        raise ValueError("Incomplete Foundation benchmark evidence")
+    if suite not in ("quick", "extended"):
+        raise ValueError("Unknown Foundation benchmark suite")
+    expected = 100_000 if suite == "extended" else 10_000
+    for row in metrics:
+        count = expected // 100 if row["workload"] in ("Create and cancel", "Class discovery") else expected
+        if row["category"] != FOUNDATION_CATEGORIES[row["workload"]] or row["operations"] != count:
+            raise ValueError("Unexpected Foundation workload category or operation count")
+        if row["operations"] <= 0 or row["elapsedNanos"] <= 0:
+            raise ValueError("Invalid Foundation measurement")
+        row["operationsPerSecond"] = row["operations"] * 1e9 / row["elapsedNanos"]
+    return metrics
+
+
+def foundation(maven, out, extended, record):
+    suite = "extended" if extended else "quick"
+    print(f"  Foundation {suite} workloads ...", flush=True)
+    command = [maven, "--batch-mode", "--no-transfer-progress", "-Dstyle.color=never",
+               "-pl", "tenio-foundation", "-am", "-Pbenchmarks", "-Djacoco.skip=true",
+               "-Dtest=CommonBenchmarkTest", f"-Dtenio.benchmark.suite={suite}", "test"]
+    output = execute(command, out / "foundation-maven.log", 600)
+    metrics = foundation_metrics(output, suite)
+    record("Foundation workloads", f"{suite}: {len(metrics)} workloads",
+           {"suite": suite, "metrics": metrics, "scope": "single synthetic JVM"})
+
+
 def positive(value):
     count = int(value)
     if not 1 <= count <= 100:
@@ -149,6 +190,9 @@ def catalogue_report(checks, runs, runtime_requested):
                            "plannedRuns": runs, "completedRuns": len(local), "executedTests": sum(detail.values()),
                            "evidence": {"suiteExecutions": detail}})
     by_name = {row["name"]: row["evidence"] for row in checks}
+    measured = by_name.get("Foundation workloads")
+    categories.append({"name": "Foundation", "status": "passed" if measured else "not-verified",
+                       "evidence": measured or {"metrics": []}})
     runtime = by_name.get("Full-runtime headless tests")
     micro = by_name.get("Disabled-feature microbenchmark")
     panel = by_name.get("Headless performance dashboard")
@@ -170,6 +214,11 @@ def print_catalogues(categories):
             print(f"{name:<23} {status:<15} {row['completedRuns']}/{row['plannedRuns']} runs; {row['executedTests']} tests")
             for suite, count in sorted(detail["suiteExecutions"].items()):
                 print(f"  {suite}: {count} executed")
+        elif name == "Foundation":
+            print(f"{name:<23} {status:<15} {len(detail['metrics'])} workloads")
+            for metric in detail["metrics"]:
+                print(f"  {metric['category']} / {metric['workload']}: "
+                      f"{metric['operations']:,} ops, {metric['operationsPerSecond']:,.0f} ops/s")
         else:
             summary = "Enable --runtime" if status == "SKIPPED" else f"{detail['junitTests']} executed JUnit tests"
             print(f"{name:<23} {status:<15} {summary}")
@@ -213,6 +262,7 @@ def main():
         if not re.search(r'version "21(?:[.+"-])', version):
             raise ValueError("Java 21 is required; set JAVA_HOME or PATH")
         headless(args.maven, out, args.runs, record)
+        foundation(args.maven, out, args.runtime, record)
         if args.runtime:
             runtime(java, args.maven, out, record)
         evidence["sourceAfter"] = source_identity(ROOT)

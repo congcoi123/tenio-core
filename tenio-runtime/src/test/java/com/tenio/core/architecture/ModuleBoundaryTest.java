@@ -291,15 +291,15 @@ class ModuleBoundaryTest {
         Path protocol = Files.createDirectory(temp.resolve("protocol"));
         Path staging = Files.createDirectory(temp.resolve("staging"));
 
-        Path common;
+        Path foundation;
         // Resolve paths with URL-to-URI semantics (including Windows drives and spaces).
         try {
-            common = Path.of(DataCollection.class.getProtectionDomain()
+            foundation = Path.of(DataCollection.class.getProtectionDomain()
                     .getCodeSource().getLocation().toURI()).toAbsolutePath().normalize();
         } catch (URISyntaxException failure) {
-            throw new IOException("Cannot resolve TenIO Common artifact", failure);
+            throw new IOException("Cannot resolve TenIO Foundation artifact", failure);
         }
-        compile("public API", files(main("tenio-api"), ""), common, empty, api);
+        compile("public API", files(main("tenio-api"), ""), foundation, empty, api);
         Path extension = temp.resolve("ApplicationPolicies.java");
         Files.writeString(extension, """
                 import com.tenio.core.bootstrap.annotation.Component;
@@ -330,9 +330,9 @@ class ModuleBoundaryTest {
                 }
                 """);
         compile("application policies on API-only classpath", List.of(extension),
-                String.join(File.pathSeparator, api.toString(), common.toString()), empty,
+                String.join(File.pathSeparator, api.toString(), foundation.toString()), empty,
                 Files.createDirectory(temp.resolve("application")));
-        String serviceClasspath = String.join(File.pathSeparator, api.toString(), common.toString());
+        String serviceClasspath = String.join(File.pathSeparator, api.toString(), foundation.toString());
         compile("services without runtime or transport providers", files(main("tenio-services"), ""),
                 serviceClasspath, empty, connection);
 
@@ -344,7 +344,7 @@ class ModuleBoundaryTest {
         compile("NIO provider", files(main("tenio-transport-nio").resolve("transport/nio"), ""), spi, empty, nio);
         compile("stream protocol", files(main("tenio-runtime").resolve("transport/protocol"), ""), spi, empty, protocol);
         String stagingClasspath = String.join(File.pathSeparator,
-                api.toString(), common.toString(), connection.toString(), spi.toString(), protocol.toString());
+                api.toString(), foundation.toString(), connection.toString(), spi.toString(), protocol.toString());
         compile("staging orchestration", files(main("tenio-runtime").resolve("transport/staging"), ""),
                 stagingClasspath, empty, staging);
 
@@ -363,7 +363,7 @@ class ModuleBoundaryTest {
                 files(main("tenio-transport-websocket"), ""),
                 String.join(File.pathSeparator, spi.toString(), external), empty, websocket);
         compile("HTTP listener and servlet mapping", files(main("tenio-http"), ""),
-                String.join(File.pathSeparator, api.toString(), external), empty, http);
+                String.join(File.pathSeparator, api.toString(), foundation.toString(), external), empty, http);
     }
 
     /**
@@ -401,6 +401,7 @@ class ModuleBoundaryTest {
     void classesLoadFromSeparateReactorOutputs() throws Exception {
         assertThrows(ClassNotFoundException.class, () -> Class.forName("com.tenio.core.manager.Manager"));
         var moduleTypes = Map.of(
+                "tenio-foundation", DataCollection.class,
                 "tenio-api", Player.class,
                 "tenio-services", PlayerIncarnationRegistry.class,
                 "tenio-transport-spi", DrainableTransportConnection.class,
@@ -618,11 +619,14 @@ class ModuleBoundaryTest {
     }
 
     /**
-     * Verifies the actual Maven-resolved classpath excludes modules deferred to 2.1.0.
+     * Verifies the actual Maven-resolved classpath excludes the retired shared artifact and deferred providers.
      */
     @Test
     void noDeferredNettyProtocolsOnRuntimeClasspath() {
         String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        assertFalse(Arrays.stream(classpath.split(Pattern.quote(File.pathSeparator)))
+                .map(entry -> Path.of(entry).getFileName().toString().toLowerCase(Locale.ROOT))
+                .anyMatch(name -> name.startsWith("tenio-common-")), "Retired Common artifact on runtime classpath");
         var resolved = Arrays.stream(classpath.split(
                         Pattern.quote(File.pathSeparator)))
                 .map(entry -> Path.of(entry).getFileName().toString().toLowerCase(Locale.ROOT))

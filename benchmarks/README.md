@@ -1,6 +1,6 @@
 # TenIO benchmarks
 
-Reproducible, headless framework workloads. Benchmark classes are test sources compiled into the runtime test classpath; no benchmark JAR is published. Both profiles execute the current framework, without an external server, database or graphical client.
+Reproducible, headless framework workloads. Benchmark classes are test sources compiled into the runtime or Foundation test classpath; no benchmark JAR is published. Both profiles execute the current framework and Foundation, without an external server, database or graphical client.
 
 ## Requirements and commands
 
@@ -109,7 +109,7 @@ The opt-in large profile increases the disposable fixture's Player target (reque
 JDK WebSocket driver uses a bounded 2 GiB heap and requires that capacity in available RAM in addition to the
 configured reserve after server startup. This does not increase server heap or change the offered workload. It does not override framework resource defaults, disable backpressure, modify OS settings, or guarantee that a given machine can sustain the requested population. Start at 2,000, then 5,000, then 10,000 clients; increase rate after passing. On Windows, the available dynamic source-port range and residual TCP TIME_WAIT connections may limit closely repeated loopback runs. Wait for ports to become available instead of changing system settings.
 
-The runner replaces reactor classpath entries with the exact packaged JARs (no compiled main or test classes from the reactor), compiles the dedicated non-published fixtures and checks their JavaDocs in the result directory, and fingerprints all eight artifacts, resolved dependencies and fixture inputs before and after the run. Optionally pass `--candidate PATH_TO_ARCHIVED_CANDIDATE` with a passing unchanged-source gate `receipt.json` and eight module JAR directories to require the frozen artifact hashes. The local resolved dependency classpath must still be available. The runner does not clean, reinstall or publish any artifacts. It does not start Cluster as part of this workload.
+The runner replaces reactor classpath entries with the exact packaged JARs (no compiled main or test classes from the reactor), compiles the dedicated non-published fixtures and checks their JavaDocs in the result directory, and fingerprints all nine candidate artifacts, resolved dependencies and fixture inputs before and after the run, selecting eight modules for standalone execution. Optionally pass `--candidate PATH_TO_ARCHIVED_CANDIDATE` with a passing unchanged-source gate `receipt.json` and nine module JAR directories to require the frozen artifact hashes. The local resolved dependency classpath must still be available. The runner does not clean, reinstall or publish any artifacts. It does not start Cluster as part of this workload.
 
 ### Endurance and soak profiles
 
@@ -155,3 +155,36 @@ Each invocation writes to a new `benchmarks/target/live/run-*/` directory. Inspe
 Update this guide and the catalogue whenever a workload changes. Retain tests of current public contracts, actual providers and runtime behavior; do not introduce independent implementations of framework features into the benchmark fixtures. Compare only identical workloads, hardware and JVM settings. For production capacity, measure representative application logic, persistence, visibility, latency, CPU, memory, garbage collection and multi-host behavior.
 
 > Happy coding !
+
+## Verified current candidate results
+
+See the [current Core verification table](../README.md#foundation-candidate-verification-current-module-layout) and [final audited evidence](results/foundation-audited-verified-2027-01-02.json). The final exact candidate passed 4-client smoke and 64-client, 20 Hz, 20-second Stream and Message workloads with zero unreconciled requests. The [earlier frozen Foundation candidate](results/foundation-verified-2027-01-02.json) passed the 10,000-client 64-character proof workloads at 1 Hz for 30 seconds, five minutes and 30 minutes per reliable transport. The long workloads were not repeated against the audited rebuild. The current headless suite passed:
+
+| Catalogue | Executions |
+| --- | ---: |
+| Transport | 426 |
+| Reconnection | 168 |
+| Rollout | 264 |
+| Fault injection | 222 |
+| Scheduler | 36 |
+| Foundation | 8 extended workloads |
+| Runtime/headless | 61 tests |
+
+Foundation extended measurements (one synthetic JVM):
+
+| Workload | Operations | Operations/s |
+| --- | ---: | ---: |
+| Serialization / Zero round trip | 100,000 | 773,929 |
+| Serialization / MessagePack round trip | 100,000 | 556,468 |
+| Snapshots / Detached Zero reads | 100,000 | 3,816,459 |
+| Snapshots / Immutable generic copy | 100,000 | 1,707,093 |
+| Concurrency / Builder borrow and repay | 100,000 | 3,525,347 |
+| Concurrency / Worker task execution | 100,000 | 1,389,477 |
+| Scheduler / Create and cancel | 1,000 | 104,875 |
+| Startup discovery / Class discovery | 1,000 | 1,541 |
+
+Runtime microbenchmark: packet creation 7.180 ns/op (64 bytes/op), FIFO 26.043 ns/op (48 bytes/op), inline dispatch 1.796 ns/op (0 bytes/op). These are synthetic single-fork observations, not production throughput.
+
+## Foundation catalogue
+
+Quick runs the eight Foundation workloads once (10,000 sequential operations, 100 lifecycle/discovery operations). Extended selects 100,000 sequential operations and 1,000 lifecycle/discovery operations, with 1,000 warmup iterations for the four measure-based workloads in both profiles. Pool, worker, scheduler and discovery workloads use their own lifecycle timing. The suite validates Zero and MessagePack round trips, detached Zero reads, immutable generic copies, builder borrow/repay, bounded worker execution, task creation/cancellation and class discovery. Its operation counts and measured times are reported separately from Core regression-test executions. No extra server, database or production-capacity claim.

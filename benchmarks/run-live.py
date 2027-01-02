@@ -22,11 +22,13 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 
+from artifact_origins import verify_classpath
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 HOST = "127.0.0.1"
 MODULES = {
-    "tenio-api": "tenio-api",
+    "tenio-foundation": "tenio-foundation",    "tenio-api": "tenio-api",
     "tenio-services": "tenio-services",
     "tenio-transport-spi": "tenio-transport/tenio-transport-spi",
     "tenio-transport-nio": "tenio-transport/tenio-transport-nio",
@@ -81,7 +83,7 @@ def version(root: Path) -> str:
 
 
 def artifacts(root: Path, candidate: Path | None):
-    """Select all eight binaries; a frozen candidate must match its passing receipt."""
+    """Select all nine binaries; a frozen candidate must match its passing receipt."""
     release = version(root)
     expected = None
     if candidate is not None:
@@ -129,12 +131,14 @@ def classpath(root: Path, selected):
             continue
         if path.suffix.lower() != ".jar" or not path.is_file():
             raise ValueError(f"Invalid dependency entry: {path.name}")
-        if any(path.name.startswith(name + "-") for name in (*MODULES, "tenio-core", "tenio-parent",
+        if any(path.name.startswith(name + "-") for name in (*MODULES, "tenio-common", "tenio-core", "tenio-parent",
                                                             "tenio-transport", "tenio-protocol")):
             raise ValueError(f"Unexpected duplicate TenIO artifact: {path.name}")
         actual.append(path)
     if seen != STANDALONE or len(set(actual)) != len(actual):
         raise ValueError("Incomplete or duplicate standalone classpath")
+    reactor = [selected[module] for module in STANDALONE]
+    verify_classpath(reactor, [path for path in actual if path not in reactor])
     return actual
 
 

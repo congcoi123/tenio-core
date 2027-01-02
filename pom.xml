@@ -34,7 +34,9 @@
     </scm>
 
     <properties>
-        <io.github.congcoi123.tenio.common>1.1.0</io.github.congcoi123.tenio.common>
+        <org.json.version>20240303</org.json.version>
+        <com.fasterxml.jackson.core.version>2.18.6</com.fasterxml.jackson.core.version>
+        <org.msgpack.version>0.9.10</org.msgpack.version>
 
         <io.netty.version>4.2.13.Final</io.netty.version>
         <google.guava.version>33.5.0-jre</google.guava.version>
@@ -73,6 +75,7 @@
     </properties>
 
     <modules>
+        <module>tenio-foundation</module>
         <module>tenio-api</module>
         <module>tenio-services</module>
         <module>tenio-transport</module>
@@ -82,6 +85,29 @@
     </modules>
 
     <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>3.4.0</version>
+                <executions>
+                    <execution>
+                        <id>javadoc-license</id>
+                        <phase>prepare-package</phase>
+                        <goals><goal>copy-resources</goal></goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/reports/apidocs</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${project.basedir}/src/main/resources</directory>
+                                    <includes><include>META-INF/LICENSE</include></includes>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
         <pluginManagement>
             <plugins>
                 <plugin>

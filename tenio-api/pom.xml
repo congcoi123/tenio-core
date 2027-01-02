@@ -21,8 +21,8 @@
     <dependencies>
         <dependency>
             <groupId>${project.groupId}</groupId>
-            <artifactId>tenio-common</artifactId>
-            <version>${io.github.congcoi123.tenio.common}</version>
+            <artifactId>tenio-foundation</artifactId>
+            <version>${project.version}</version>
         </dependency>
     </dependencies>
 

@@ -4,6 +4,8 @@
 
 Local source version. Publication is pending.
 
+- Consolidate the shared Java foundation into the Core reactor as tenio-foundation; retain public packages and wire formats, migrate the Common correctness/coverage/benchmark suites, and reject mixed legacy Common classpaths.
+
 - Derive named reliable listener capacity from configured Player capacity plus effective admission headroom, with validated explicit overrides.
 - Validate canonical direct Message provider settings before bind and match direct NIO buffer hints to the named schema. Charge admitted commands by validated decoded serialized bytes, preserving transformation ceilings and secondary dispatch limits.
 - Reserve aggregate outbound charge before a policy decision, restore replacements on refusal and release provisional charge on failure; preserve silent Datagram drops. Settle just-written NIO completion stages if callback launch fails without repeating the write.
