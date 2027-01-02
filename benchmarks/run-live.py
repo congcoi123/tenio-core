@@ -40,6 +40,10 @@ SOURCE = HERE / "live" / "src"
 SERVER_CLASS = "com.tenio.core.benchmark.live.server.LiveBenchmarkApplication"
 DRIVER_CLASS = "com.tenio.core.benchmark.live.client.LiveLoadDriver"
 SAMPLE_SECONDS = 5
+RAM_SAMPLE_SECONDS = 1
+DEFAULT_RAM_RESERVE_MIB = 2048
+MIN_RAM_RESERVE_MIB = 1024
+MAX_RAM_RESERVE_MIB = 65536
 STARTUP_SECONDS = 35
 DRAIN_SECONDS = 20
 SHUTDOWN_SECONDS = 25
@@ -160,6 +164,9 @@ def parse_arguments(argv=None):
     parser.add_argument("--proof-chars", type=bounded_int(48, 4096), default=64)
     parser.add_argument("--calibrate", action="store_true", help="one fixed-rate peer and a deliberate 200ms scheduler pause")
     parser.add_argument("--smoke", action="store_true", help="restricted low-footprint validation profile")
+    parser.add_argument("--min-free-ram-mib", type=bounded_int(MIN_RAM_RESERVE_MIB, MAX_RAM_RESERVE_MIB),
+                        default=DEFAULT_RAM_RESERVE_MIB,
+                        help="absolute available physical RAM reserve in MiB (default 2048, minimum 1024)")
     parser.add_argument("--allow-long", action="store_true", help="explicitly allow a phase beyond 120 seconds")
     parser.add_argument("--output", type=Path, help="parent output directory; a fresh run directory is created")
     args = parser.parse_args(argv)
@@ -363,6 +370,94 @@ def validate_phase(row, planned, calibration):
         raise ValueError("Nominal fixed-rate workload missed scheduled actions")
 
 
+class ResourceSafetyError(ValueError):
+    """The host cannot safely run the requested workload at this moment."""
+
+
+def host_memory():
+    """Read available host physical memory without starting another process."""
+    try:
+        if os.name == "nt":
+            from ctypes import wintypes
+
+            class MemoryStatus(ctypes.Structure):
+                _fields_ = [
+                    ("length", wintypes.DWORD), ("load", wintypes.DWORD),
+                    ("totalPhysical", ctypes.c_ulonglong), ("availablePhysical", ctypes.c_ulonglong),
+                    ("totalPageFile", ctypes.c_ulonglong), ("availablePageFile", ctypes.c_ulonglong),
+                    ("totalVirtual", ctypes.c_ulonglong), ("availableVirtual", ctypes.c_ulonglong),
+                    ("availableExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            status = MemoryStatus()
+            status.length = ctypes.sizeof(status)
+            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel.GlobalMemoryStatusEx.argtypes = [ctypes.POINTER(MemoryStatus)]
+            kernel.GlobalMemoryStatusEx.restype = wintypes.BOOL
+            if kernel.GlobalMemoryStatusEx(ctypes.byref(status)):
+                return {"totalPhysicalBytes": status.totalPhysical,
+                        "freePhysicalBytes": status.availablePhysical, "source": "windows"}
+            return None
+        if sys.platform.startswith("linux"):
+            values = {}
+            for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
+                key, _, value = line.partition(":")
+                if key in ("MemTotal", "MemAvailable"):
+                    values[key] = int(value.split()[0]) * 1024
+            if "MemAvailable" in values and "MemTotal" in values:
+                return {"totalPhysicalBytes": values["MemTotal"],
+                        "freePhysicalBytes": values["MemAvailable"], "source": "linux"}
+    except (OSError, ValueError, AttributeError):
+        return None
+    return None
+
+
+def ensure_memory_headroom(sample, reserve_mib):
+    """Reject insufficient host RAM with measured and required headroom."""
+    total = sample["totalPhysicalBytes"]
+    available = sample["freePhysicalBytes"]
+    if total <= 0 or not 0 <= available <= total:
+        raise ValueError("Invalid host memory measurement")
+    if not MIN_RAM_RESERVE_MIB <= reserve_mib <= MAX_RAM_RESERVE_MIB:
+        raise ValueError("Invalid configured RAM reserve")
+    required = reserve_mib * 1024**2
+    if available < required:
+        raise ResourceSafetyError(
+            f"Available physical RAM {available / 1024**3:.2f} GiB "
+            f"({available / total:.1%} of {total / 1024**3:.2f} GiB); "
+            f"requires at least {required / 1024**3:.2f} GiB ({required / total:.1%}). "
+            "Free memory before retrying.")
+
+
+def await_initial_sample(process, path):
+    """Wait for the server's first snapshot before admitting any load clients."""
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        samples = records(path, "LIVE_SAMPLE ")
+        if samples:
+            return samples[-1]
+        if process.poll() is not None:
+            raise ValueError("Server exited before initial resource sample")
+        time.sleep(0.05)
+    raise TimeoutError("Missing initial server resource sample")
+
+
+def missing_driver_result(log, server_samples, returncode, clients):
+    """Distinguish a client process failure from a malformed result."""
+    if returncode == 0:
+        return "Missing client result from a successful process exit"
+    ready = f"LIVE_CLIENTS_READY {clients}" in log
+    stage = "after client readiness" if ready else "during client admission"
+    exception = next((line for line in log if line.startswith("Exception in thread ")), "")
+    observed = server_samples[-1]["loginCount"] if server_samples else None
+    detail = f"Client exited {returncode} {stage}"
+    if observed is not None:
+        detail += f"; last sampled login count {observed}/{clients}"
+    if exception:
+        detail += f"; {exception}"
+    return detail
+
+
 def run_cell(java, cp, kind, args, folder):
     """Run one real server and independent client JVM with owned bounded cleanup."""
     folder.mkdir()
@@ -374,10 +469,15 @@ def run_cell(java, cp, kind, args, folder):
     server_log, client_log = folder / "server.log", folder / "client.log"
     server, client = None, None
     samples = []
+    ram_samples = []
     low_footprint = args.calibrate or args.smoke
     result = {"transport": kind, "status": "failed", "port": port,
-              "resourceGuard": "low-footprint: max(2GiB,10% free)" if low_footprint else "normal: 20% free"}
+              "resourceGuard": f"absolute: {args.min_free_ram_mib} MiB available"}
     try:
+        initial_host = host_memory()
+        if initial_host is not None:
+            ram_samples.append({"time": datetime.now(timezone.utc).isoformat(), **initial_host})
+            ensure_memory_headroom(initial_host, args.min_free_ram_mib)
         server_args = argfile(folder / "server.args", [
             "-Xms128m" if low_footprint else "-Xms256m",
             "-Xmx256m" if low_footprint else "-Xmx1g", "-Djava.awt.headless=true",
@@ -387,6 +487,8 @@ def run_cell(java, cp, kind, args, folder):
             server = subprocess.Popen([str(java), server_args], cwd=folder, stdin=subprocess.PIPE,
                                       stdout=out, stderr=subprocess.STDOUT, text=True)
         wait_marker(server, server_log, "LIVE_READY", STARTUP_SECONDS)
+        initial = await_initial_sample(server, server_log)
+        ensure_memory_headroom(initial, args.min_free_ram_mib)
         driver_args = argfile(folder / "client.args", [
             "-Xms64m" if low_footprint else "-Xms128m",
             "-Xmx128m" if low_footprint else "-Xmx512m", "-cp", cp, DRIVER_CLASS, kind, port, args.clients,
@@ -399,6 +501,7 @@ def run_cell(java, cp, kind, args, folder):
         ready_deadline = time.monotonic() + min(120, STARTUP_SECONDS + args.clients * 0.1)
         measure_deadline = None
         next_sample = 0.0
+        next_ram_sample = 0.0
         high_heap = 0
         high_cpu = 0
         while client.poll() is None:
@@ -409,6 +512,12 @@ def run_cell(java, cp, kind, args, folder):
                 raise TimeoutError("Driver readiness or finite workload deadline exceeded")
             if server.poll() is not None:
                 raise ValueError("Server exited during client workload")
+            if now >= next_ram_sample:
+                current_host = host_memory()
+                if current_host is not None:
+                    ram_samples.append({"time": datetime.now(timezone.utc).isoformat(), **current_host})
+                    ensure_memory_headroom(current_host, args.min_free_ram_mib)
+                next_ram_sample = now + RAM_SAMPLE_SECONDS
             if now >= next_sample:
                 control(server, "SAMPLE")
                 sample = {"time": datetime.now(timezone.utc).isoformat(), "monotonic": now,
@@ -426,21 +535,28 @@ def run_cell(java, cp, kind, args, folder):
                             utilizations.append(utilization)
                     high_cpu = high_cpu + 1 if utilizations and max(utilizations) > 0.85 else 0
                 samples.append(sample)
-                if high_cpu >= 6 or shutil.disk_usage(folder).free < 1024**3:
-                    raise ValueError("Sustained CPU or log disk safety ceiling reached")
+                if high_cpu >= 6:
+                    raise ResourceSafetyError("Server or driver CPU exceeded 85% of host capacity for six samples")
+                available_disk = shutil.disk_usage(folder).free
+                if available_disk < 1024**3:
+                    raise ResourceSafetyError(f"Only {available_disk / 1024**3:.2f} GiB log disk space available; requires 1 GiB")
                 next_sample = now + SAMPLE_SECONDS
                 current = records(server_log, "LIVE_SAMPLE ")
                 if current:
                     last = current[-1]
                     high_heap = high_heap + 1 if last["heapUsed"] > last["heapMax"] * 0.85 else 0
-                    floor = (max(2 * 1024**3, last["totalPhysicalBytes"] * 0.10) if low_footprint
-                             else last["totalPhysicalBytes"] * 0.20)
-                    if high_heap >= 6 or last["freePhysicalBytes"] < floor:
-                        raise ValueError("Resource safety ceiling reached; workload aborted")
+                    ensure_memory_headroom(last, args.min_free_ram_mib)
+                    if high_heap >= 6:
+                        raise ResourceSafetyError(
+                            f"Server heap used {last['heapUsed'] / 1024**2:.1f} MiB of "
+                            f"{last['heapMax'] / 1024**2:.1f} MiB; exceeded 85% for six samples")
             time.sleep(0.1)
         output = records(client_log, "LIVE_RESULT ")
+        if not output:
+            raise ValueError(missing_driver_result(lines(client_log), records(server_log, "LIVE_SAMPLE "),
+                                                   client.returncode, args.clients))
         if len(output) != 1:
-            raise ValueError("Missing or duplicate client result")
+            raise ValueError("Duplicate client result")
         measured = output[0]
         result["driver"] = measured
         expected_format = "zero" if kind == "stream" else "msgpack"
@@ -471,12 +587,16 @@ def run_cell(java, cp, kind, args, folder):
         if any(line.startswith("ERROR ") for line in lines(server_log)):
             raise ValueError("Unexpected framework error recorded in server log")
         result["status"] = "passed"
+    except ResourceSafetyError as error:
+        result["status"] = "aborted"
+        result["error"] = str(error)
     except (OSError, ValueError, TimeoutError, subprocess.TimeoutExpired, KeyError) as error:
         result["error"] = str(error)
     finally:
         stop_owned(client)
         stop_owned(server)
         (folder / "os-samples.json").write_text(json.dumps(samples, indent=2), encoding="utf-8")
+        (folder / "host-memory-samples.json").write_text(json.dumps(ram_samples, indent=2), encoding="utf-8")
         try:
             result["serverSamples"] = records(server_log, "LIVE_SAMPLE ")
         except (ValueError, json.JSONDecodeError):
@@ -500,6 +620,10 @@ def main(argv=None):
                         "logicalCpus": os.cpu_count(), "processor": platform.processor()}}
     print(f"Live benchmark evidence: {run}", flush=True)
     try:
+        initial_host = host_memory()
+        if initial_host is not None:
+            receipt["initialHostMemory"] = initial_host
+            ensure_memory_headroom(initial_host, args.min_free_ram_mib)
         java, javac, identity = java_tools(args.java)
         selected, verified = artifacts(ROOT, args.candidate)
         dependencies = classpath(ROOT, selected)
@@ -544,7 +668,7 @@ def main(argv=None):
                 cell["repetition"] = repetition
                 receipt["cells"].append(cell)
                 if cell["status"] != "passed":
-                    print(f"{kind:8} FAILED round={repetition} {cell.get('error', '')}", flush=True)
+                    print(f"{kind:8} {cell['status'].upper()} round={repetition} {cell.get('error', '')}", flush=True)
                     failed = True
                     break
                 row = cell["driver"]["measurement"]
@@ -560,6 +684,10 @@ def main(argv=None):
         if receipt["inputsUnchanged"] and len(receipt["cells"]) == expected and all(
                 cell["status"] == "passed" for cell in receipt["cells"]):
             receipt["status"] = "passed"
+    except ResourceSafetyError as error:
+        receipt["status"] = "aborted"
+        receipt["error"] = str(error)
+        print(f"Live benchmark ABORTED: {error}", file=sys.stderr)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         receipt["error"] = str(error)
         print(f"Live benchmark failed: {error}", file=sys.stderr)

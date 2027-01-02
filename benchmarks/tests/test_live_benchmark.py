@@ -27,6 +27,40 @@ def phase(offered=20, sent=20, acknowledged=20, unsent=0, lag=1):
 
 
 class LiveRunnerTest(unittest.TestCase):
+    def test_resource_guard_reports_actual_required_headroom(self):
+        sample = {"totalPhysicalBytes": 32 * 1024**3, "freePhysicalBytes": 5 * 1024**3}
+        LIVE.ensure_memory_headroom(sample, LIVE.DEFAULT_RAM_RESERVE_MIB)
+        with self.assertRaisesRegex(LIVE.ResourceSafetyError,
+                                    r"5\.00 GiB.*15\.6%.*6\.00 GiB.*18\.8%"):
+            LIVE.ensure_memory_headroom(sample, 6144)
+        sample["freePhysicalBytes"] = 1536 * 1024**2
+        with self.assertRaisesRegex(LIVE.ResourceSafetyError, r"1\.50 GiB.*2\.00 GiB"):
+            LIVE.ensure_memory_headroom(sample, LIVE.DEFAULT_RAM_RESERVE_MIB)
+        LIVE.ensure_memory_headroom(sample, 1024)
+        sample["freePhysicalBytes"] = 768 * 1024**2
+        with self.assertRaises(LIVE.ResourceSafetyError):
+            LIVE.ensure_memory_headroom(sample, 1024)
+        with self.assertRaises(ValueError):
+            LIVE.ensure_memory_headroom(sample, 0)
+
+    def test_ram_reserve_cli_bound(self):
+        self.assertEqual(LIVE.DEFAULT_RAM_RESERVE_MIB, LIVE.parse_arguments([]).min_free_ram_mib)
+        self.assertEqual(1024, LIVE.parse_arguments(["--min-free-ram-mib", "1024"]).min_free_ram_mib)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            LIVE.parse_arguments(["--min-free-ram-mib", "0"])
+
+
+    def test_driver_failure_discloses_admission_timeout(self):
+        message = LIVE.missing_driver_result(
+            ['Exception in thread "main" java.util.concurrent.TimeoutException'],
+            [{"loginCount": 254}], 1, 256)
+        self.assertIn("during client admission", message)
+        self.assertIn("254/256", message)
+        self.assertIn("TimeoutException", message)
+        self.assertIn("after client readiness",
+                      LIVE.missing_driver_result(["LIVE_CLIENTS_READY 16"], [], 1, 16))
+        self.assertIn("successful process exit", LIVE.missing_driver_result([], [], 0, 1))
+
     def test_accepts_exact_nominal_counts(self):
         LIVE.validate_phase(phase(), 20, False)
 
