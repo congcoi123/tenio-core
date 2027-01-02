@@ -70,6 +70,34 @@ A successful invocation returns exit code 0; any incomplete workload returns non
 
 The [Benchmarks workflow](../.github/workflows/benchmarks.yml) runs the quick profile on Ubuntu and Windows for pull requests targeting develop or master and pushes to either branch. Pushes, including merges, also run the extended profile on Ubuntu. Results are archived even on failure. Shared-runner timings are informational; do not treat them as production capacity guarantees.
 
+## Sustained live-client benchmark
+
+This additional profile runs separate, disposable server and client JVMs over real loopback listeners. It does not replace the quick, extended or Cluster profiles above. It starts authenticated Players, sends unique echo requests at a fixed offered rate independent of replies, validates each acknowledgement in order, and reconciles every scheduled action. The Stream workload uses the Zero codec; the Message workload uses MessagePack on WebSocket. Both use the actual Core packet codec and runtime event/response path, not a simulated transport or a separate echo engine.
+
+### Run locally
+
+First package the project with Java 21 (`mvn clean verify`) to create the reactor JARs and resolved standalone classpath. Run from the repository root with Python 3.10+ and `JAVA_HOME` pointing to the JDK.
+
+| Profile | Windows CMD | Linux/macOS |
+| --- | --- | --- |
+| Small smoke | `benchmarks\run-live.cmd --smoke` | `bash benchmarks/run-live.sh --smoke` |
+| 16 clients, 10 Hz | `benchmarks\run-live.cmd --smoke --clients 16 --rate 10 --warmup 3 --seconds 10` | `bash benchmarks/run-live.sh --smoke --clients 16 --rate 10 --warmup 3 --seconds 10` |
+| Known-pause calibration | `benchmarks\run-live.cmd --calibrate --clients 1 --rate 20 --warmup 1 --seconds 3` | `bash benchmarks/run-live.sh --calibrate --clients 1 --rate 20 --warmup 1 --seconds 3` |
+| 64 clients, 20 Hz | `benchmarks\run-live.cmd --clients 64 --rate 20 --warmup 30 --seconds 60` | `bash benchmarks/run-live.sh --clients 64 --rate 20 --warmup 30 --seconds 60` |
+
+By default both reliable transports are run sequentially; use `--runs 3` for three independent JVM repetitions per transport (maximum five), or select one with `--transport stream` or `--transport message`. The client count can range from 1 to 1,000, the offered rate from 1 to 50 Hz, and the proof string from 48 to 4,096 characters (`--proof-chars`). These are configured limits of the harness, not verified server capacity. A phase exceeding 120 seconds requires explicit `--allow-long` (maximum 7,200 seconds and ten million scheduled operations per cell). Increase one dimension at a time only after passing smaller profiles. The small smoke profile is capped at 16 clients, 20 Hz, five seconds of warmup and 30 seconds of measurement with smaller JVM heaps. Calibration intentionally inserts one 200 ms scheduling pause in a single client; its unsent ticks must be counted, not hidden. It is not a nominal load result.
+
+The runner replaces reactor classpath entries with the exact packaged JARs (no compiled main or test classes from the reactor), compiles the dedicated non-published fixtures and checks their JavaDocs in the result directory, and fingerprints all eight artifacts, resolved dependencies and fixture inputs before and after the run. Optionally pass `--candidate PATH_TO_ARCHIVED_CANDIDATE` with a passing unchanged-source gate `receipt.json` and eight module JAR directories to require the frozen artifact hashes. The local resolved dependency classpath must still be available. The runner does not clean, reinstall or publish any artifacts. It does not start Cluster as part of this workload.
+
+### Results and bounds
+
+For each cell, the console prints transport, client count, scheduled requests, acknowledgements, unsent requests, achieved acknowledgements per second during the actual offering window and due-to-ACK p99. The JSON records the warmup and measured durations, drain interval, acknowledged-within-window count, encoded application packet bytes (not link-layer bytes), p50/p95/p99/max for intended-due-to-ACK, actual-send-to-ACK and launch lag. Quantiles use bounded one-millisecond upper-bound buckets with an explicit overflow count. A successful reliable nominal cell has no unsent, missing, duplicate or reordered acknowledgements, server callbacks match the acknowledged count, every Player and connection is retired after client close, and the owned JVM exits with an actually refused loopback port. A timeout is not accepted as proof of closure.
+
+The normal load profile aborts if available physical memory falls below 20%. The explicitly bounded low-footprint smoke/calibration uses 128/256 MiB server heap and 64/128 MiB driver heap with a separate floor of at least 2 GiB and 10% free physical memory. Sustained heap or process CPU pressure and insufficient log disk space also stop the workload; incomplete results fail. The runner logs JVM heap use/commit/max, direct buffer memory, GC count/time, platform threads, process CPU, connection/Player/Room counts and separate OS samples for the owned server and driver (RSS/private memory or anonymous memory, handles, CPU where supported). Missing OS counters are null. Retained RSS alone does not demonstrate a leak; this is a local synthetic echo workload, not a proof of long-running production stability or cross-host capacity.
+
+Each invocation writes to a new `benchmarks/target/live/run-*/` directory. Inspect `receipt.json`, individual `cell.json` files (under `round-NN/` for repeated runs), server/client logs, and `os-samples.json`. A failing or incomplete cell returns nonzero and preserves its observed evidence. No automatic multi-hour run or new CI job is enabled; retain the normal benchmark CI profiles. The current live-client suite covers reliable echo, exact acknowledgement and drain; Datagram, recovery churn, room fanout, explicit saturation/fault workloads and cross-host testing remain separate workloads, not implied by a passing echo cell.
+
+
 ## Maintaining benchmarks
 
 Update this guide and the catalogue whenever a workload changes. Retain tests of current public contracts, actual providers and runtime behavior; do not introduce independent implementations of framework features into the benchmark fixtures. Compare only identical workloads, hardware and JVM settings. For production capacity, measure representative application logic, persistence, visibility, latency, CPU, memory, garbage collection and multi-host behavior.
